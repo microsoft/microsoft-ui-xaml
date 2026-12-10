@@ -193,6 +193,51 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void FontCollectionIntegrationTests::VerifyAppDataFontFileResolvesTypographicFamilyName()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(700, 400), 1.0f);
+
+        // Segoe UI Black (deployed with the test fonts) names its family "Segoe UI Black" in the legacy font names and
+        // "Segoe UI" (weight Black) in the typographic names, which XAML uses for font lookup.
+        const std::wstring source = std::wstring(static_cast<const wchar_t*>(GetTestDeploymentDir()))
+            + L"resources\\native\\external\\foundation\\graphics\\rendering\\seguibl.ttf";
+        VERIFY_ARE_NOT_EQUAL(INVALID_FILE_ATTRIBUTES, ::GetFileAttributesW(source.c_str()), L"The test font is deployed");
+
+        AppDataFontCopy copy(source, L"seguibl.ttf");
+        const float expected = ExpectedSampleWidth(copy.Path());
+        LOG_OUTPUT(L"Expected width of the sample in Segoe UI Black: %f", expected);
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_docs::Run^ typographicNameRun = nullptr;
+        xaml_docs::Run^ defaultFontRun = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto create = [&](Platform::String^ family)
+            {
+                auto block = CreateRichTextBlock(650, c_fontSize, family);
+                block->TextWrapping = xaml::TextWrapping::NoWrap;
+                root->Children->Append(block);
+                return AppendParagraphWithRun(block, ref new Platform::String(c_sampleText));
+            };
+            root = CreateTopLeftPanel();
+            typographicNameRun = create(copy.Uri(L"Segoe UI"));
+            defaultFontRun = create(L"Segoe UI");
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            const float typographicName = SampleWidth(typographicNameRun);
+            const float defaultFont = SampleWidth(defaultFontRun);
+            LOG_OUTPUT(L"Sample width: app font by typographic family name %f, default font %f", typographicName, defaultFont);
+
+            VERIFY_IS_GREATER_THAN(std::abs(defaultFont - expected), 2.0f, L"Segoe UI Black and the default Segoe UI have different 'm' widths");
+            VerifyAreClose(expected, typographicName, L"The typographic family name finds the face in the app data file", 1.0f);
+        });
+    }
+
     void FontCollectionIntegrationTests::VerifyFontStretchSelectsVariableFontWidth()
     {
         TestCleanupWrapper cleanup;

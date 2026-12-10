@@ -27,6 +27,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(VerifyAppDataFontFileResolvesTypographicFamilyName)
+                TEST_METHOD_PROPERTY(L"Description", L"A FontFamily that names an app data font file by its typographic family name (Segoe UI Black is in the typographic family Segoe UI) lays text out with that file's face, not with the default font.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyFontStretchSelectsVariableFontWidth)
                 TEST_METHOD_PROPERTY(L"Description", L"Every FontStretch value selects the matching width of a variable font, clamped to the width range of the font; Condensed and Normal select the same widths when the font is loaded from an app data file.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

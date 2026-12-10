@@ -8,7 +8,7 @@
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Foundation { namespace Text {
 
-        // RichTextBlock line layout: tab stops, character spacing, trimming, side bearings and overflow line breaks.
+        // RichTextBlock line layout: tab stops, character spacing, trimming, side bearings, overflow line breaks, content-detected alignment and digit substitution.
         class TextLayoutCallbacksIntegrationTests : public WEX::TestClass<TextLayoutCallbacksIntegrationTests>
         {
         public:
@@ -28,7 +28,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyCharacterSpacingClampAndZeroWidthSpace)
-                TEST_METHOD_PROPERTY(L"Description", L"A zero width space takes no horizontal space, and a large negative CharacterSpacing never moves a character before the previous one.")
+                TEST_METHOD_PROPERTY(L"Description", L"A zero width space takes no horizontal space, also in a font whose U+200B glyph has an advance, and a large negative CharacterSpacing never moves a character before the previous one.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
@@ -42,8 +42,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(VerifyDetectFromContentAlignsToDetectedReadingDirection)
+                TEST_METHOD_PROPERTY(L"Description", L"TextAlignment=DetectFromContent aligns a paragraph to the left edge when its detected reading direction is left-to-right and to the right edge when it is right-to-left, for both FlowDirection values.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifyDigitsFollowNativeDigitSubstitutionOfRunLanguage)
+                TEST_METHOD_PROPERTY(L"Description", L"Digits in a run whose Language uses native digit substitution (bn-BD) are laid out as that language's native digits; the percent sign is kept.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyPositiveCharacterSpacingAfterReverseDirectionRun)
-                TEST_METHOD_PROPERTY(L"Description", L"Positive CharacterSpacing widens a left-to-right run that follows a right-to-left run by the same amount per character as an all left-to-right line.")
+                TEST_METHOD_PROPERTY(L"Description", L"Positive CharacterSpacing widens a left-to-right run that follows a right-to-left run by the same amount per character as an all left-to-right line, and the last letter of the right-to-left run keeps its spacing when the left-to-right run follows it directly.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 

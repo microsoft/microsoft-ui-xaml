@@ -67,31 +67,50 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestServices::WindowHelper->WaitForIdle();
         }
 
-        // Right side bearing, in pixels at 'fontSize', of the glyph for 'ch' in the test Segoe UI font (the font the test
-        // system font collection uses for "Segoe UI"), computed with DWrite directly from the font's design metrics.
-        float RightSideBearing(wchar_t ch, float fontSize)
+        // Design metrics of the glyph that the deployed test font 'fontFile' maps 'ch' to, read with DWrite directly from
+        // the font file. 'glyph' is 0 when the font has no glyph for the character.
+        struct GlyphDesignMetrics
+        {
+            UINT16 glyph;
+            DWRITE_GLYPH_METRICS metrics;
+            UINT16 designUnitsPerEm;
+        };
+
+        GlyphDesignMetrics ReadGlyphDesignMetrics(const wchar_t* fontFile, wchar_t ch)
         {
             const std::wstring path = std::wstring(static_cast<const wchar_t*>(GetTestDeploymentDir()))
-                + L"resources\\native\\external\\foundation\\graphics\\rendering\\segoeui.ttf";
+                + L"resources\\native\\external\\foundation\\graphics\\rendering\\" + fontFile;
             wrl::ComPtr<IDWriteFactory> factory;
             VERIFY_SUCCEEDED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_ISOLATED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(factory.GetAddressOf())));
             wrl::ComPtr<IDWriteFontFile> file;
             VERIFY_SUCCEEDED(factory->CreateFontFileReference(path.c_str(), nullptr, &file));
             wrl::ComPtr<IDWriteFontFace> face;
             VERIFY_SUCCEEDED(factory->CreateFontFace(DWRITE_FONT_FACE_TYPE_TRUETYPE, 1, file.GetAddressOf(), 0, DWRITE_FONT_SIMULATIONS_NONE, &face));
+            GlyphDesignMetrics result = {};
             const UINT32 codePoint = ch;
-            UINT16 glyph = 0;
-            VERIFY_SUCCEEDED(face->GetGlyphIndices(&codePoint, 1, &glyph));
-            VERIFY_ARE_NOT_EQUAL(static_cast<UINT16>(0), glyph, L"The test Segoe UI font has the glyph");
-            DWRITE_GLYPH_METRICS glyphMetrics = {};
-            VERIFY_SUCCEEDED(face->GetDesignGlyphMetrics(&glyph, 1, &glyphMetrics, FALSE));
+            VERIFY_SUCCEEDED(face->GetGlyphIndices(&codePoint, 1, &result.glyph));
+            if (result.glyph != 0)
+            {
+                VERIFY_SUCCEEDED(face->GetDesignGlyphMetrics(&result.glyph, 1, &result.metrics, FALSE));
+            }
             DWRITE_FONT_METRICS fontMetrics = {};
             face->GetMetrics(&fontMetrics);
             VERIFY_IS_GREATER_THAN(fontMetrics.designUnitsPerEm, static_cast<UINT16>(0));
-            return static_cast<float>(glyphMetrics.rightSideBearing) * fontSize / fontMetrics.designUnitsPerEm;
+            result.designUnitsPerEm = fontMetrics.designUnitsPerEm;
+            return result;
         }
-        // First and last pixel column of 'element' that contains ink (alpha above half), rendered with RenderTargetBitmap at
-        // scale 1; first > last when nothing is drawn.
+
+        // Right side bearing, in pixels at 'fontSize', of the glyph for 'ch' in the test Segoe UI font (the font the test
+        // system font collection uses for "Segoe UI").
+        float RightSideBearing(wchar_t ch, float fontSize)
+        {
+            const GlyphDesignMetrics glyph = ReadGlyphDesignMetrics(L"segoeui.ttf", ch);
+            VERIFY_ARE_NOT_EQUAL(static_cast<UINT16>(0), glyph.glyph, L"The test Segoe UI font has the glyph");
+            return static_cast<float>(glyph.metrics.rightSideBearing) * fontSize / glyph.designUnitsPerEm;
+        }
+
+        // First and last pixel column (or row) of 'element' that contains ink (alpha above half), rendered with
+        // RenderTargetBitmap at scale 1; first > last when nothing is drawn. 'width' is the rendered extent along that axis.
         struct InkRange
         {
             int first;
@@ -99,7 +118,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             int width;
         };
 
-        InkRange RenderedInkColumns(xaml::UIElement^ element)
+        enum class InkAxis
+        {
+            Columns,
+            Rows,
+        };
+
+        InkRange RenderedInk(xaml::UIElement^ element, InkAxis axis = InkAxis::Columns)
         {
             struct State
             {
@@ -147,15 +172,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             auto bytes = ref new Platform::Array<unsigned char>(state->pixels->Length);
             ::Windows::Storage::Streams::DataReader::FromBuffer(state->pixels)->ReadBytes(bytes);
-            InkRange range{ width, -1, width };
-            for (int x = 0; x < width; x++)
+            const bool rows = (axis == InkAxis::Rows);
+            const int extent = rows ? height : width;
+            const int crossExtent = rows ? width : height;
+            InkRange range{ extent, -1, extent };
+            for (int i = 0; i < extent; i++)
             {
-                for (int y = 0; y < height; y++)
+                for (int j = 0; j < crossExtent; j++)
                 {
+                    const int x = rows ? j : i;
+                    const int y = rows ? i : j;
                     if (bytes[(y * width + x) * 4 + 3] > 128)
                     {
-                        range.first = (std::min)(range.first, x);
-                        range.last = (std::max)(range.last, x);
+                        range.first = (std::min)(range.first, i);
+                        range.last = (std::max)(range.last, i);
                         break;
                     }
                 }
@@ -242,6 +272,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         xaml_docs::Run^ withZeroWidthSpace = nullptr;
         xaml_docs::Run^ narrow = nullptr;
         xaml_docs::Run^ compressed = nullptr;
+        xaml_docs::Run^ consolasPlain = nullptr;
+        xaml_docs::Run^ consolasWithZeroWidthSpace = nullptr;
+
+        // Unlike Segoe UI, the test Consolas font maps U+200B to a glyph with a non-zero advance, so in Consolas only
+        // the text layout itself can give the zero width space no width.
+        const GlyphDesignMetrics consolasZeroWidthSpace = ReadGlyphDesignMetrics(L"consola.ttf", L'\u200B');
+        VERIFY_ARE_NOT_EQUAL(static_cast<UINT16>(0), consolasZeroWidthSpace.glyph, L"The test Consolas font maps U+200B to a glyph");
+        const float consolasZeroWidthSpaceAdvance = static_cast<float>(consolasZeroWidthSpace.metrics.advanceWidth) * 20.0f / consolasZeroWidthSpace.designUnitsPerEm;
+        LOG_OUTPUT(L"Design advance of the Consolas U+200B glyph at 20 px: %f", consolasZeroWidthSpaceAdvance);
+        VERIFY_IS_GREATER_THAN(consolasZeroWidthSpaceAdvance, 5.0f, L"The Consolas U+200B glyph has a non-zero advance");
 
         RunOnUIThread([&]()
         {
@@ -253,6 +293,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             // -2000 thousandths of an em (-40 px) is far more than the width of an 'i'.
             compressed = AppendParagraphWithRun(richTextBlock, L"iiii");
             compressed->CharacterSpacing = -2000;
+            consolasPlain = AppendParagraphWithRun(richTextBlock, L"ab");
+            consolasPlain->FontFamily = ref new xaml_media::FontFamily(L"Consolas");
+            consolasWithZeroWidthSpace = AppendParagraphWithRun(richTextBlock, L"a\u200Bb");
+            consolasWithZeroWidthSpace->FontFamily = ref new xaml_media::FontFamily(L"Consolas");
 
             root = CreateTopLeftPanel();
             root->Children->Append(richTextBlock);
@@ -281,6 +325,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 previous = x;
             }
             VERIFY_IS_LESS_THAN(AdvanceTo(compressed, 4), AdvanceTo(narrow, 4) - 1.0f, L"The negative spacing narrows the text");
+
+            const float consolasA = AdvanceTo(consolasPlain, 1);
+            const float consolasAB = AdvanceTo(consolasPlain, 2);
+            LOG_OUTPUT(L"Consolas 'a' %f, 'ab' %f, with ZWSP: %f %f %f", consolasA, consolasAB,
+                AdvanceTo(consolasWithZeroWidthSpace, 1), AdvanceTo(consolasWithZeroWidthSpace, 2), AdvanceTo(consolasWithZeroWidthSpace, 3));
+            VERIFY_IS_GREATER_THAN(consolasA, 1.0f);
+            VerifyAreClose(consolasA, AdvanceTo(consolasWithZeroWidthSpace, 2), L"Consolas: the zero width space adds no width");
+            VerifyAreClose(consolasAB, AdvanceTo(consolasWithZeroWidthSpace, 3), L"Consolas: 'b' ends where it ends without the zero width space");
         });
     }
 
@@ -406,8 +458,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         // Left-to-right text starts at the left edge and is cut at the right edge of the content area (x = 40); the
         // right-to-left element is mirrored, so its padding is on the left and its text is cut at x = 40 from the right.
-        const InkRange leftToRight = RenderedInkColumns(clipLeftToRight);
-        const InkRange rightToLeft = RenderedInkColumns(clipRightToLeft);
+        const InkRange leftToRight = RenderedInk(clipLeftToRight);
+        const InkRange rightToLeft = RenderedInk(clipRightToLeft);
         LOG_OUTPUT(L"Clipped ink columns: left-to-right %d..%d of %d, right-to-left %d..%d of %d",
             leftToRight.first, leftToRight.last, leftToRight.width, rightToLeft.first, rightToLeft.last, rightToLeft.width);
         VERIFY_ARE_EQUAL(80, leftToRight.width);
@@ -476,6 +528,127 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void TextLayoutCallbacksIntegrationTests::VerifyDetectFromContentAlignsToDetectedReadingDirection()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(700, 600), 1.0f);
+
+        struct Case
+        {
+            xaml::FlowDirection flow;
+            const wchar_t* text;
+            bool rightToLeftText;
+            xaml_controls::RichTextBlock^ detect;
+            xaml_controls::RichTextBlock^ left;
+            xaml_controls::RichTextBlock^ right;
+        };
+        std::vector<Case> cases = {
+            { xaml::FlowDirection::LeftToRight, L"abc def", false },
+            { xaml::FlowDirection::LeftToRight, c_hebrewText, true },
+            { xaml::FlowDirection::RightToLeft, L"abc def", false },
+            { xaml::FlowDirection::RightToLeft, c_hebrewText, true },
+        };
+
+        xaml_controls::StackPanel^ root = nullptr;
+        RunOnUIThread([&]()
+        {
+            root = CreateTopLeftPanel();
+            auto create = [&](const Case& c, xaml::TextAlignment alignment)
+            {
+                auto block = CreateRichTextBlock(300, 20, L"Segoe UI");
+                block->FlowDirection = c.flow;
+                block->TextAlignment = alignment;
+                block->TextReadingOrder = xaml::TextReadingOrder::DetectFromContent;
+                AppendParagraphWithRun(block, ref new Platform::String(c.text));
+                root->Children->Append(block);
+                return block;
+            };
+            for (auto& c : cases)
+            {
+                c.detect = create(c, xaml::TextAlignment::DetectFromContent);
+                c.left = create(c, xaml::TextAlignment::Left);
+                c.right = create(c, xaml::TextAlignment::Right);
+            }
+        });
+        LoadContent(root);
+
+        for (const auto& c : cases)
+        {
+            // References: the same paragraph aligned to each side (which alignment value is which visual side depends on
+            // FlowDirection, so take the reference whose ink is on the side of the detected reading direction's start).
+            const InkRange detect = RenderedInk(c.detect);
+            const InkRange first = RenderedInk(c.left);
+            const InkRange second = RenderedInk(c.right);
+            const InkRange& visualLeft = (first.first < second.first) ? first : second;
+            const InkRange& visualRight = (first.first < second.first) ? second : first;
+            LOG_OUTPUT(L"FlowDirection %d, %s text: DetectFromContent ink %d..%d, visual left %d..%d, visual right %d..%d",
+                static_cast<int>(c.flow), c.rightToLeftText ? L"Hebrew" : L"Latin", detect.first, detect.last,
+                visualLeft.first, visualLeft.last, visualRight.first, visualRight.last);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(visualLeft.first, 5, L"Precondition: one reference starts at the left edge");
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(visualRight.last, 294, L"Precondition: the other reference ends at the right edge");
+            VERIFY_IS_GREATER_THAN(visualRight.first - visualLeft.first, 50, L"Precondition: the references are far apart");
+
+            // The paragraph starts at the left edge for left-to-right text and at the right edge for right-to-left text,
+            // whatever the element's FlowDirection.
+            const InkRange& expected = c.rightToLeftText ? visualRight : visualLeft;
+            VERIFY_IS_TRUE(std::abs(detect.first - expected.first) <= 1 && std::abs(detect.last - expected.last) <= 1,
+                c.rightToLeftText ? L"Right-to-left text is aligned to the right edge" : L"Left-to-right text is aligned to the left edge");
+        }
+    }
+
+    void TextLayoutCallbacksIntegrationTests::VerifyDigitsFollowNativeDigitSubstitutionOfRunLanguage()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(700, 500), 1.0f);
+
+        // Bengali (Bangladesh) uses native digit substitution with Bengali digits in the system locale data.
+        int digitSubstitution = -1;
+        const int read = ::GetLocaleInfoEx(L"bn-BD", LOCALE_IDIGITSUBSTITUTION | LOCALE_RETURN_NUMBER,
+            reinterpret_cast<LPWSTR>(&digitSubstitution), sizeof(digitSubstitution) / sizeof(wchar_t));
+        wchar_t nativeDigits[11] = {};
+        ::GetLocaleInfoEx(L"bn-BD", LOCALE_SNATIVEDIGITS, nativeDigits, ARRAYSIZE(nativeDigits));
+        LOG_OUTPUT(L"bn-BD digit substitution %d, native zero U+%04X", digitSubstitution, static_cast<unsigned int>(nativeDigits[0]));
+        if (read == 0 || digitSubstitution != 2 || nativeDigits[0] != L'\u09E6')
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"bn-BD does not use native Bengali digits on this machine.");
+            return;
+        }
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_docs::Run^ western = nullptr;
+        xaml_docs::Run^ bengaliLanguage = nullptr;
+        xaml_docs::Run^ bengaliDigits = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto richTextBlock = CreateRichTextBlock(650, 20, L"Segoe UI");
+            richTextBlock->TextWrapping = xaml::TextWrapping::NoWrap;
+            western = AppendParagraphWithRun(richTextBlock, L"1234%");
+            western->Language = L"en-US";
+            bengaliLanguage = AppendParagraphWithRun(richTextBlock, L"1234%");
+            bengaliLanguage->Language = L"bn-BD";
+            bengaliDigits = AppendParagraphWithRun(richTextBlock, L"\u09E7\u09E8\u09E9\u09EA%");
+            bengaliDigits->Language = L"en-US";
+            root = CreateTopLeftPanel();
+            root->Children->Append(richTextBlock);
+        });
+        LoadContent(root);
+
+        RunOnUIThread([&]()
+        {
+            for (int k = 1; k <= 5; k++)
+            {
+                LOG_OUTPUT(L"caret %d: en-US digits %f, bn-BD digits %f, Bengali digits %f", k,
+                    AdvanceTo(western, k), AdvanceTo(bengaliLanguage, k), AdvanceTo(bengaliDigits, k));
+            }
+            VERIFY_IS_GREATER_THAN(std::abs(AdvanceTo(western, 4) - AdvanceTo(bengaliDigits, 4)), 1.0f, L"Precondition: Western and Bengali digits have different widths");
+            // The digits of the bn-BD run are laid out as the Bengali digits; the percent sign stays the Western one.
+            for (int k = 1; k <= 5; k++)
+            {
+                VerifyAreClose(AdvanceTo(bengaliDigits, k), AdvanceTo(bengaliLanguage, k), L"bn-BD digits are laid out as Bengali digits");
+            }
+        });
+    }
+
     void TextLayoutCallbacksIntegrationTests::VerifyPositiveCharacterSpacingAfterReverseDirectionRun()
     {
         TestCleanupWrapper cleanup;
@@ -489,6 +662,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         xaml_docs::Run^ latinAfterHebrew = nullptr;
         xaml_docs::Run^ hebrewSpaced = nullptr;
         xaml_docs::Run^ latinAfterHebrewSpaced = nullptr;
+        xaml_docs::Run^ adjacentHebrew = nullptr;
+        xaml_docs::Run^ latinAdjacentToHebrew = nullptr;
+        xaml_docs::Run^ adjacentHebrewSpaced = nullptr;
+        xaml_docs::Run^ latinAdjacentToHebrewSpaced = nullptr;
 
         RunOnUIThread([&]()
         {
@@ -498,23 +675,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             latinOnlySpaced = AppendParagraphWithRun(richTextBlock, L"abcd");
             latinOnlySpaced->CharacterSpacing = 500;
 
-            auto appendMixed = [&](int spacing, xaml_docs::Run^& rtl, xaml_docs::Run^& ltr)
+            auto appendMixed = [&](xaml_controls::RichTextBlock^ target, int spacing, const wchar_t* rtlText, xaml_docs::Run^& rtl, xaml_docs::Run^& ltr)
             {
                 auto paragraph = ref new xaml_docs::Paragraph();
                 paragraph->CharacterSpacing = spacing;
                 rtl = ref new xaml_docs::Run();
-                rtl->Text = ref new Platform::String(L"\u05D0\u05D1 ");
+                rtl->Text = ref new Platform::String(rtlText);
                 ltr = ref new xaml_docs::Run();
                 ltr->Text = L"abcd";
                 paragraph->Inlines->Append(rtl);
                 paragraph->Inlines->Append(ltr);
-                richTextBlock->Blocks->Append(paragraph);
+                target->Blocks->Append(paragraph);
             };
-            appendMixed(0, hebrew, latinAfterHebrew);
-            appendMixed(500, hebrewSpaced, latinAfterHebrewSpaced);
+            appendMixed(richTextBlock, 0, L"\u05D0\u05D1 ", hebrew, latinAfterHebrew);
+            appendMixed(richTextBlock, 500, L"\u05D0\u05D1 ", hebrewSpaced, latinAfterHebrewSpaced);
+
+            // The Latin run directly follows the last Hebrew letter (no space in between). The paragraph direction is
+            // left-to-right (not detected from the leading Hebrew letters), so the Hebrew run is the reverse-direction run.
+            auto adjacentBlock = CreateRichTextBlock(650, 20, L"Consolas");
+            adjacentBlock->TextWrapping = xaml::TextWrapping::NoWrap;
+            adjacentBlock->FlowDirection = xaml::FlowDirection::LeftToRight;
+            adjacentBlock->TextReadingOrder = xaml::TextReadingOrder::UseFlowDirection;
+            appendMixed(adjacentBlock, 0, L"\u05D0\u05D1", adjacentHebrew, latinAdjacentToHebrew);
+            appendMixed(adjacentBlock, 500, L"\u05D0\u05D1", adjacentHebrewSpaced, latinAdjacentToHebrewSpaced);
 
             root = CreateTopLeftPanel();
             root->Children->Append(richTextBlock);
+            root->Children->Append(adjacentBlock);
         });
         LoadContent(root);
 
@@ -531,6 +718,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             for (int k = 1; k <= 3; k++)
             {
                 VerifyAreClose(AdvanceTo(latinAfterHebrew, k) + 10.0f * k, AdvanceTo(latinAfterHebrewSpaced, k), L"Spacing after the reverse run");
+            }
+
+            // Line-relative caret positions in the Latin run that directly follows the Hebrew run: with the spacing, each of
+            // the two Hebrew letters and each Latin letter before caret k is followed by 10 px, so the caret after Latin
+            // letter k (k = 1..3, not the last letter of the line) moves by 10 px * (2 + k).
+            for (int k = 1; k <= 3; k++)
+            {
+                const float unspaced = CharacterRect(latinAdjacentToHebrew->ContentStart, k, xaml_docs::LogicalDirection::Forward).X;
+                const float spaced = CharacterRect(latinAdjacentToHebrewSpaced->ContentStart, k, xaml_docs::LogicalDirection::Forward).X;
+                LOG_OUTPUT(L"Latin caret %d after the adjacent Hebrew run: unspaced %f, spaced %f", k, unspaced, spaced);
+                VerifyAreClose(unspaced + 10.0f * (2 + k), spaced, L"Spacing of every character before the caret, including the last Hebrew letter");
             }
         });
     }
