@@ -5,6 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 using Common;
@@ -12,6 +13,8 @@ using Microsoft.UI.Private.Controls;
 using MUXControlsTestApp.Utilities;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
+using NativeNotifyPropertyChanged = global::ABI.System.ComponentModel.INotifyPropertyChangedMethods;
+using NativePropertyChangedHandler = global::ABI.System.ComponentModel.PropertyChangedEventHandler;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
@@ -52,104 +55,76 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.AreEqual(2, peerAtIdle, "No deferred callbacks to the peer listener.");
         }
 
-#if BUTTON_INTERACTION_TABULAR_TESTS
         [TestMethod]
-        public void RemovedInteractionDoesNotTriggerNativeLiveShaping()
+        public void NativePropertyChangedRemovalRevokesOnlyTheRequestedToken()
         {
-            var evaluatedItems = new ConcurrentQueue<object>();
-            ButtonInteraction removed = null;
-            ButtonInteraction retained = null;
-            global::Microsoft.UI.Xaml.Controls.Tabular.TableViewSource source = null;
-            var rows = new global::System.Collections.ObjectModel.ObservableCollection<ButtonInteraction>();
+            VerifyNativePropertyChangedRemoval(removeFirst: true);
+            VerifyNativePropertyChangedRemoval(removeFirst: false);
+        }
 
-            try
+        private static unsafe void VerifyNativePropertyChangedRemoval(bool removeFirst)
+        {
+            var context = removeFirst ? "Removing the first registration: " : "Removing the second registration: ";
+            int removedCount = 0;
+            int retainedCount = 0;
+            OnUIThread(() =>
             {
-                OnUIThread(() =>
-                {
-                    removed = new ButtonInteraction();
-                    retained = new ButtonInteraction();
-                    rows.Add(removed);
-                    rows.Add(retained);
-                    source = global::Microsoft.UI.Xaml.Controls.Tabular.TableViewSource.From(rows).Filter(item =>
-                    {
-                        evaluatedItems.Enqueue(item);
-                        return item is ButtonInteraction interaction && interaction.InvokeMode != ButtonInteractionInvokeMode.Hover;
-                    });
-                    source.IsLiveShaping = true;
-                });
-                IdleSynchronizer.Wait();
-                OnUIThread(() =>
-                {
-                    Verify.IsTrue(WasEvaluated(evaluatedItems, removed), "The filter initially sees the row that will be removed.");
-                    Verify.IsTrue(WasEvaluated(evaluatedItems, retained), "The filter initially sees the row that will remain.");
-                    VerifyState(removed, ButtonInteractionInvokeMode.Release, "Outgoing interaction before its tracked change");
-                    evaluatedItems.Clear();
-                    removed.InvokeMode = ButtonInteractionInvokeMode.Hover;
-                    VerifyState(removed, ButtonInteractionInvokeMode.Hover, "Outgoing interaction after its tracked filter-affecting change");
-                });
-                IdleSynchronizer.Wait();
-                OnUIThread(() =>
-                {
-                    Verify.IsTrue(WasEvaluated(evaluatedItems, removed), "Changing the outgoing interaction while it is still in the source must reach the live filter.");
-                    rows.RemoveAt(0);
-                });
-                IdleSynchronizer.Wait();
-                OnUIThread(() =>
-                {
-                    Verify.AreEqual(1, rows.Count, "The source has one row after removal.");
-                    Verify.IsTrue(rows[0] == retained, "Only the retained interaction remains in the source.");
-                    VerifyState(removed, ButtonInteractionInvokeMode.Hover, "Outgoing interaction after removal and before its detached change");
-                    evaluatedItems.Clear();
-                    removed.InvokeMode = ButtonInteractionInvokeMode.Press;
-                    VerifyState(removed, ButtonInteractionInvokeMode.Press, "Removed interaction after its detached filter-affecting change");
-                });
-                IdleSynchronizer.Wait();
-                // Check the detached write before a retained write can refresh subscriptions.
-                Verify.AreEqual(0, evaluatedItems.Count, "Changing a removed interaction must not refresh the live filter.");
-                OnUIThread(() =>
-                {
-                    Verify.IsTrue(source.IsLiveShaping, "Live shaping is still enabled after the detached change.");
-                    Verify.AreEqual(1, rows.Count, "The detached change must not change source membership.");
-                    Verify.IsTrue(rows[0] == retained, "Source membership still contains only the retained interaction.");
-                    VerifyState(retained, ButtonInteractionInvokeMode.Release, "Remaining interaction after the detached change");
-                    evaluatedItems.Clear();
-                    retained.InvokeMode = ButtonInteractionInvokeMode.Hover;
-                    VerifyState(retained, ButtonInteractionInvokeMode.Hover, "Remaining interaction after its filter-affecting change");
-                });
-                IdleSynchronizer.Wait();
+                var interaction = new ButtonInteraction();
+                using var notifier = ((global::WinRT.IWinRTObject)interaction).NativeObject.As(NativeNotifyPropertyChanged.IID);
+                using var removedHandler = NativePropertyChangedHandler.CreateMarshaler((_, _) => Interlocked.Increment(ref removedCount));
+                using var retainedHandler = NativePropertyChangedHandler.CreateMarshaler((_, _) => Interlocked.Increment(ref retainedCount));
 
-                var retainedItemWasEvaluated = false;
-                OnUIThread(() =>
+                // The managed event wrapper clears its callback before revoking the native token.
+                const int AddPropertyChangedSlot = 6; // First slot after IInspectable.
+                const int RemovePropertyChangedSlot = 7;
+                var source = notifier.ThisPtr;
+                var vtable = *(IntPtr**)source;
+                var add = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, global::WinRT.EventRegistrationToken*, int>)vtable[AddPropertyChangedSlot];
+                var remove = (delegate* unmanaged[Stdcall]<IntPtr, global::WinRT.EventRegistrationToken, int>)vtable[RemovePropertyChangedSlot];
+
+                var firstHandler = removeFirst ? removedHandler : retainedHandler;
+                var secondHandler = removeFirst ? retainedHandler : removedHandler;
+                global::WinRT.EventRegistrationToken firstToken;
+                Marshal.ThrowExceptionForHR(add(source, firstHandler.ThisPtr, &firstToken));
+                bool firstRevoked = false;
+                try
                 {
-                    retainedItemWasEvaluated = WasEvaluated(evaluatedItems, retained);
-                    Verify.IsFalse(WasEvaluated(evaluatedItems, removed), "The live filter must not evaluate a removed row.");
-                });
-                Verify.IsTrue(retainedItemWasEvaluated, "Changing a retained interaction must reach the live filter after removal.");
-            }
-            finally
-            {
-                OnUIThread(() =>
-                {
-                    if (source != null)
+                    global::WinRT.EventRegistrationToken secondToken;
+                    Marshal.ThrowExceptionForHR(add(source, secondHandler.ThisPtr, &secondToken));
+                    bool secondRevoked = false;
+                    try
                     {
-                        source.IsLiveShaping = false;
+                        interaction.InvokeMode = ButtonInteractionInvokeMode.Hover;
+                        Verify.AreEqual(1, removedCount, context + "The token to be removed receives the initial notification.");
+                        Verify.AreEqual(1, retainedCount, context + "The retained token receives the initial notification.");
+
+                        Marshal.ThrowExceptionForHR(remove(source, removeFirst ? firstToken : secondToken));
+                        firstRevoked = removeFirst;
+                        secondRevoked = !removeFirst;
+                        interaction.InvokeMode = ButtonInteractionInvokeMode.Press;
+                        Verify.AreEqual(1, removedCount, context + "The removed token must not receive another callback.");
+                        Verify.AreEqual(2, retainedCount, context + "The retained token still receives notifications.");
                     }
-                });
-            }
-        }
-
-        private static bool WasEvaluated(ConcurrentQueue<object> items, ButtonInteraction expected)
-        {
-            foreach (var item in items)
-            {
-                if (item is ButtonInteraction interaction && interaction == expected)
-                {
-                    return true;
+                    finally
+                    {
+                        if (!secondRevoked)
+                        {
+                            Marshal.ThrowExceptionForHR(remove(source, secondToken));
+                        }
+                    }
                 }
-            }
-            return false;
+                finally
+                {
+                    if (!firstRevoked)
+                    {
+                        Marshal.ThrowExceptionForHR(remove(source, firstToken));
+                    }
+                }
+            });
+            IdleSynchronizer.Wait();
+            Verify.AreEqual(1, Volatile.Read(ref removedCount), context + "No deferred callback to the removed token.");
+            Verify.AreEqual(2, Volatile.Read(ref retainedCount), context + "No duplicate deferred callback to the retained token.");
         }
-#endif
 
         private static InteractionState[] CaptureIndependentStates()
         {

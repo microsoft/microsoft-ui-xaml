@@ -9,9 +9,6 @@
   <PropertyGroup Label="Configuration">
     <Import_RootNamespace>ButtonInteraction_APITests</Import_RootNamespace>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(FeatureTableViewEnabled)' == 'true' And '$(UseInternalSDK)' != 'true'">
-    <DefineConstants>$(DefineConstants);BUTTON_INTERACTION_TABULAR_TESTS</DefineConstants>
-  </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)ButtonInteractionTests.cs" Condition="'$(UseInternalSDK)' == 'true' Or '$(MSBuildProjectExtension)' == '.shproj'" />
     <Compile Include="$(MSBuildThisFileDirectory)ButtonInteractionCoverageTests.cs" Condition="'$(UseInternalSDK)' != 'true'" />
