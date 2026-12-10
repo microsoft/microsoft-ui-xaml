@@ -536,6 +536,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var rowTemplate = selector.SelectTemplate(((IList<Person>)tableView.ItemsSource)[0]);
             return rowTemplate != null && Microsoft.UI.Xaml.Controls.RecyclePool.GetPoolInstance(rowTemplate) != null;
         }
+        [TestMethod]
+        [TestProperty("Description", "Verifies a page holding a TableView over a hierarchical CollectionViewSource, whose items and CustomSort refer back to the page, is collected with its table, view and items once unloaded, with rows expanded and realized.")]
+        public void VerifyHierarchicalTableWhoseItemsHoldThePageIsCollected()
+        {
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunOnUIThread.Execute(() => CreateAndLoadHierarchicalPage(tracked));
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() => Content = null);
+
+            AssertCollected(tracked);
+        }
+
+        // A page (Grid) whose items and the CollectionViewSource's CustomSort refer to it; every tree row is expanded and
+        // shown, so the table holds the items, nodes and Children lists of its tree rows and has stamped realized rows.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CreateAndLoadHierarchicalPage(Dictionary<string, WeakReference> tracked)
+        {
+            var page = new Grid();
+            var items = new ObservableCollection<PageBoundNode>();
+            for (var i = 1; i <= 30; i++)
+            {
+                items.Add(new PageBoundNode { Id = i, ParentId = i > 3 ? (i % 3) + 1 : (int?)null, Name = $"N{i}", Page = page });
+            }
+
+            var cvs = new CollectionViewSource
+            {
+                Source = items,
+                HierarchyDescription = new PropertyHierarchyDescription("Id", "ParentId"),
+            };
+            cvs.CustomSort = (left, right) => page == null ? 0 : ((PageBoundNode)left).Id.CompareTo(((PageBoundNode)right).Id);
+
+            var tableView = CreateTableView(cvs.View, headers: new[] { "Name" }, width: 400, height: 300);
+            page.Children.Add(tableView);
+            LoadContent(page);
+            tableView.ExpandAllRows();
+            tableView.UpdateLayout();
+            Verify.IsGreaterThan(GetRealizedRows(tableView).Count, 3, "Precondition: tree rows are realized.");
+            Verify.IsTrue(Microsoft.UI.Private.Controls.TableViewTestHooks.IsTreeRow(GetRealizedRows(tableView)[0]), "Precondition: the rows are tree rows.");
+
+            tracked["Page"] = new WeakReference(page);
+            tracked["TableView"] = new WeakReference(tableView);
+            tracked["View"] = new WeakReference(cvs.View);
+            tracked["Item"] = new WeakReference(items[0]);
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void CreateAndLoadTable(object itemsSource, Dictionary<string, WeakReference> tracked)
         {
@@ -699,6 +746,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             add { base.CollectionChanged += value; Subscribers++; }
             remove { base.CollectionChanged -= value; Subscribers--; }
         }
+    }
+
+    // A tree item that refers to the page holding its table, as a view model's item can.
+    internal sealed class PageBoundNode
+    {
+        public int Id { get; set; }
+        public int? ParentId { get; set; }
+        public string Name { get; set; } = "";
+        public object Page { get; set; }
     }
 
     internal sealed class NotifyingPerson : INotifyPropertyChanged
