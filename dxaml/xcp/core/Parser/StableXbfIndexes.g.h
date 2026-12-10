@@ -3851,9 +3851,10 @@ namespace Parser
         WindowsXamlManager_XamlShutdownCompletedOnThread = 339,
         CollectionViewSource_Filter = 340,
         GroupDescription_PropertyChanged = 341,
+        HierarchyDescription_PropertyChanged = 342,
     };
 
     static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::PropertyHierarchyDescription) + 1;
     static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::PropertyHierarchyDescription_ParentKeyPath) + 1;
-    static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
+    static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::HierarchyDescription_PropertyChanged) + 1;
 }

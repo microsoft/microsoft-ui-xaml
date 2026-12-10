@@ -2799,6 +2799,23 @@ _Check_return_ HRESULT HierarchyDescription::NotifyOwners()
     return S_OK;
 }
 
+// PropertyChanged is raised even when a view failed to rebuild, and that failure is returned after it.
+_Check_return_ HRESULT HierarchyDescription::OnPropertiesChanged(std::initializer_list<const WCHAR*> names)
+{
+    const HRESULT hrOwners = NotifyOwners();
+    PropertyChangedEventSourceType* pEventSource = nullptr;
+    IFC_RETURN(GetPropertyChangedEventSourceNoRef(&pEventSource));
+    for (const WCHAR* pName : names)
+    {
+        ctl::ComPtr<PropertyChangedEventArgs> spArgs;
+        IFC_RETURN(ctl::make(&spArgs));
+        IFC_RETURN(spArgs->put_PropertyName(wrl_wrappers::HStringReference(pName).Get()));
+        IFC_RETURN(pEventSource->Raise(ctl::as_iinspectable(this), spArgs.Get()));
+    }
+    IFC_RETURN(hrOwners);
+    return S_OK;
+}
+
 _Check_return_ HRESULT PropertyHierarchyDescriptionFactory::CreateInstanceWithKeyPathsImpl(
     _In_opt_ HSTRING itemKeyPath,
     _In_opt_ HSTRING parentKeyPath,
@@ -2819,8 +2836,11 @@ _Check_return_ HRESULT PropertyHierarchyDescription::OnPropertyChanged2(_In_ con
     switch (args.m_pDP->GetIndex())
     {
     case KnownPropertyIndex::PropertyHierarchyDescription_ItemKeyPath:
+        IFC_RETURN(OnPropertiesChanged({ L"ItemKeyPath" }));
+        break;
+
     case KnownPropertyIndex::PropertyHierarchyDescription_ParentKeyPath:
-        IFC_RETURN(NotifyOwners());
+        IFC_RETURN(OnPropertiesChanged({ L"ParentKeyPath" }));
         break;
     }
     return S_OK;

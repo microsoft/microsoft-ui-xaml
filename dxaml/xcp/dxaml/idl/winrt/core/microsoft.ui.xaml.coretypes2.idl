@@ -2202,6 +2202,9 @@ namespace Microsoft.UI.Xaml.Data
     [default_interface]
     unsealed runtimeclass HierarchyDescription
         : Microsoft.UI.Xaml.DependencyObject
+        , [feature(Feature_ExperimentalApi)]
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        Microsoft.UI.Xaml.Data.INotifyPropertyChanged
     {
     };
 

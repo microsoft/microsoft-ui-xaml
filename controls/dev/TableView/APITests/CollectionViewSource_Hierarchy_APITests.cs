@@ -808,6 +808,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a PropertyHierarchyDescription raises PropertyChanged for ItemKeyPath and ParentKeyPath (INotifyPropertyChanged on HierarchyDescription, as on GroupDescription), after the views that use it rebuilt.")]
+        public void VerifyHierarchyDescriptionRaisesPropertyChanged()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var description = new PropertyHierarchyDescription(IdPath, ManagerPath);
+                var cvs = new CollectionViewSource { Source = MakeTree(), HierarchyDescription = description };
+                var log = new List<string>();
+                ((INotifyPropertyChanged)description).PropertyChanged += (s, e) => log.Add($"{e.PropertyName}:{Tree(cvs.View).Split(' ')[1]}");
+                description.ParentKeyPath = "MentorId";
+                description.ItemKeyPath = "Id";
+                description.ItemKeyPath = "Code";
+                Verify.AreEqual("ParentKeyPath:Fay(1),ItemKeyPath:Ben(0)", string.Join(",", log), "One event per change, raised after the view rebuilt; setting the same value raises none.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies only the item that owns a key reports it as its node's Key; a later duplicate's node has none.")]
         public void VerifyDuplicateNodeHasNoKey()
         {
