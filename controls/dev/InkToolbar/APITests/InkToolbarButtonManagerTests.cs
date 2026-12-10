@@ -831,7 +831,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         // An app may keep a ruler button it supplied after its InkToolbar is gone. When the toolbar is released the
         // ruler must be left as an ordinary toggle button: clicking it still checks and unchecks it and no longer
-        // reaches the released toolbar.
+        // reaches the released toolbar. Releasing the toolbar is best effort (it depends on the garbage collector), so
+        // the test only logs whether it happened; the toggle checks hold either way.
         [TestMethod]
         public void InkToolbarAppRulerButtonOutlivingItsToolbarStillToggles()
         {
@@ -852,7 +853,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
                 IdleSynchronizer.Wait();
             }
-            Log.Comment($"InkToolbar wrapper collected before the ruler is clicked: {!toolbarReference.IsAlive}.");
+            if (toolbarReference.IsAlive)
+            {
+                Log.Warning("The InkToolbar was not collected, so this run clicks the ruler of a live toolbar and does not exercise the released-toolbar path.");
+            }
+            else
+            {
+                Log.Comment("The InkToolbar wrapper was collected before the ruler is clicked.");
+            }
 
             RunOnUIThread.Execute(() =>
             {
