@@ -29,6 +29,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(GetPropertyBagRoutesFrameworkResourcesAndFallsBackToAppPri)
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(NamedFrameworkResourceMapResolvesFromFrameworkPriWhileIsolatingOtherMaps)
+        END_TEST_METHOD()
     };
 
 } } } } }

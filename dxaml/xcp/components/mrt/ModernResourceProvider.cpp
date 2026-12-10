@@ -198,12 +198,17 @@ HRESULT ModernResourceProvider::Create(
     }
 
     xstring_ptr frameworkPackageResourcesPriPath;
-    IFC_RETURN(ProbeForFrameworkPackageResourcesPri(&frameworkPackageResourcesPriPath, resourceProvider->m_shouldUseSystemLanguage));
+    xstring_ptr frameworkPackageResourceMapName;
+    IFC_RETURN(ProbeForFrameworkPackageResourcesPri(
+        &frameworkPackageResourcesPriPath,
+        &frameworkPackageResourceMapName,
+        resourceProvider->m_shouldUseSystemLanguage));
     if (!frameworkPackageResourcesPriPath.IsNullOrEmpty())
     {
         IFC_RETURN(resourceManagerFactory->CreateInstance(
             wrl_wrappers::HStringReference(frameworkPackageResourcesPriPath.GetBuffer(), frameworkPackageResourcesPriPath.GetCount()).Get(),
             &(resourceProvider->m_frameworkPackageResourceManager)));
+        resourceProvider->m_frameworkPackageResourceMapName = std::move(frameworkPackageResourceMapName);
     }
 
     IFC_RETURN(resourceProvider->InitializeContext());
@@ -673,9 +678,7 @@ HRESULT ModernResourceProvider::TryGetResourceCandidate(
         return S_OK;
     };
 
-    if (m_frameworkPackageResourceManager &&
-        strResourceMapName.IsNullOrEmpty() &&
-        IsProjectReunionFrameworkPackageResource(strResourceName))
+    if (ShouldTryFrameworkPackageResourceManager(strResourceMapName, strResourceName))
     {
         IFC_RETURN(tryGetCandidate(m_frameworkPackageResourceManager.Get(), m_frameworkPackageResourceContext.Get()));
     }
@@ -794,9 +797,7 @@ HRESULT ModernResourceProvider::GetPropertyBag(
         return S_OK;
     };
 
-    if (m_frameworkPackageResourceManager &&
-        host.IsNullOrEmpty() &&
-        IsProjectReunionFrameworkPackageResource(path))
+    if (ShouldTryFrameworkPackageResourceManager(host, path))
     {
         IFC_RETURN(tryGetSubtree(m_frameworkPackageResourceManager.Get(), m_frameworkPackageResourceContext.Get()));
     }
@@ -889,10 +890,32 @@ HRESULT ModernResourceProvider::PrepareModernResourceName(
     return S_OK;
 }
 
+bool ModernResourceProvider::ShouldTryFrameworkPackageResourceManager(
+    const xstring_ptr& resourceMapName,
+    const xstring_ptr& resourcePath) const
+{
+    if (!m_frameworkPackageResourceManager)
+    {
+        return false;
+    }
+
+    if (resourceMapName.IsNullOrEmpty())
+    {
+        return IsProjectReunionFrameworkPackageResource(resourcePath);
+    }
+
+    return !m_frameworkPackageResourceMapName.IsNullOrEmpty() &&
+        resourceMapName.Equals(m_frameworkPackageResourceMapName, xstrCompareCaseInsensitive);
+}
+
 /* static */ _Check_return_ HRESULT
-ModernResourceProvider::ProbeForFrameworkPackageResourcesPri(_Out_ xstring_ptr* frameworkPackageResourcePriPath, _Out_ bool& isUsingCbsPackage)
+ModernResourceProvider::ProbeForFrameworkPackageResourcesPri(
+    _Out_ xstring_ptr* frameworkPackageResourcePriPath,
+    _Out_ xstring_ptr* frameworkPackageResourceMapName,
+    _Out_ bool& isUsingCbsPackage)
 {
     *frameworkPackageResourcePriPath = xstring_ptr::EmptyString();
+    *frameworkPackageResourceMapName = xstring_ptr::EmptyString();
     isUsingCbsPackage = false;
 
     const UINT32 c_filter{ PACKAGE_FILTER_HEAD | PACKAGE_FILTER_DIRECT | PACKAGE_FILTER_STATIC | PACKAGE_FILTER_DYNAMIC | PACKAGE_INFORMATION_BASIC };
@@ -935,6 +958,10 @@ ModernResourceProvider::ProbeForFrameworkPackageResourcesPri(_Out_ xstring_ptr* 
                 else
                 {
                     IFC_RETURN(xstring_ptr::CloneBuffer(candidatePath.get(), frameworkPackageResourcePriPath));
+                    if (packageInfo.packageId.name)
+                    {
+                        IFC_RETURN(xstring_ptr::CloneBuffer(packageInfo.packageId.name, frameworkPackageResourceMapName));
+                    }
                     return S_OK;
                 }
             }

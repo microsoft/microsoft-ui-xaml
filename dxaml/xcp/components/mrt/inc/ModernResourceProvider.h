@@ -70,7 +70,14 @@ private:
         );
 
     static _Check_return_ HRESULT ProbeForAppResourcesPri(_Out_ xstring_ptr* appResourcePriPath);
-    static _Check_return_ HRESULT ProbeForFrameworkPackageResourcesPri(_Out_ xstring_ptr* frameworkPackageResourcePriPath, _Out_ bool& isUsingCbsPackage);
+    static _Check_return_ HRESULT ProbeForFrameworkPackageResourcesPri(
+        _Out_ xstring_ptr* frameworkPackageResourcePriPath,
+        _Out_ xstring_ptr* frameworkPackageResourceMapName,
+        _Out_ bool& isUsingCbsPackage);
+
+    bool ShouldTryFrameworkPackageResourceManager(
+        const xstring_ptr& resourceMapName,
+        const xstring_ptr& resourcePath) const;
 
     _Check_return_ HRESULT InitializeContext();
 
@@ -98,6 +105,7 @@ private:
     // The MRT Resource Manager used for loading the Project Reunion framework package's resources.pri
     wrl::ComPtr<mwar::IResourceManager> m_frameworkPackageResourceManager;
     wrl::ComPtr<mwar::IResourceContext> m_frameworkPackageResourceContext;
+    xstring_ptr m_frameworkPackageResourceMapName;
 
     xref_ptr<CommonResourceProvider> m_pFallbackResourceProvider;
 

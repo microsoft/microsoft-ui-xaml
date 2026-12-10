@@ -572,4 +572,96 @@ namespace
         }
     }
 
+    void ModernResourceProviderUnitTests::NamedFrameworkResourceMapResolvesFromFrameworkPriWhileIsolatingOtherMaps()
+    {
+        auto appManager = wrl::Make<FakeResourceManager>();
+        auto frameworkManager = wrl::Make<FakeResourceManager>();
+
+        const wchar_t* fwCoreThemeKey = L"ms-resource://Microsoft.WindowsAppRuntime.1.8/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+        const wchar_t* fwCoreThemeLowerKey = L"ms-resource://microsoft.windowsappruntime.1.8/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+        const wchar_t* otherVersionKey = L"ms-resource://Microsoft.WindowsAppRuntime.1.7/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+        const wchar_t* customMapKey = L"ms-resource://CustomMap/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+
+        frameworkManager->Map()->AddFile(fwCoreThemeKey, L"from-framework-named");
+        frameworkManager->Map()->AddFile(fwCoreThemeLowerKey, L"from-framework-named-lower");
+        frameworkManager->Map()->AddFile(otherVersionKey, L"wrong-framework-version");
+        frameworkManager->Map()->AddFile(customMapKey, L"wrong-framework-custom");
+        appManager->Map()->AddFile(otherVersionKey, L"from-app-other-version");
+        appManager->Map()->AddFile(customMapKey, L"from-app-custom");
+
+        frameworkManager->Map()->AddSubtree(
+            L"ms-resource://Microsoft.WindowsAppRuntime.1.8/Microsoft.UI.Xaml/Resources/CoreUid",
+            { { L"Text", L"fw-named-uid" } });
+        appManager->Map()->AddSubtree(
+            L"ms-resource://Microsoft.WindowsAppRuntime.1.7/Microsoft.UI.Xaml/Resources/CoreUid",
+            { { L"Text", L"app-other-version-uid" } });
+
+        xref_ptr<ModernResourceProvider> provider;
+        provider.attach(new ModernResourceProvider(nullptr));
+        provider->m_appResourceManager = appManager;
+        provider->m_appResourceContext = appManager->Context();
+        provider->m_frameworkPackageResourceManager = frameworkManager;
+        provider->m_frameworkPackageResourceContext = frameworkManager->Context();
+        VERIFY_SUCCEEDED(xstring_ptr::CloneBuffer(L"Microsoft.WindowsAppRuntime.1.8", &provider->m_frameworkPackageResourceMapName));
+
+        // 1. Named framework map URIs (exact and case-insensitive) resolve from framework PRI
+        // even when absent from app PRI.
+        for (const auto& c : std::vector<std::pair<const wchar_t*, const wchar_t*>>{
+                 { fwCoreThemeKey, L"from-framework-named" },
+                 { fwCoreThemeLowerKey, L"from-framework-named-lower" },
+             })
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+
+            auto uri = CreateMsResourceUri(c.first);
+            wrl::ComPtr<mwar::IResourceCandidate> candidate;
+            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
+            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadCandidateString(candidate.Get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedKeys().size());
+        }
+
+        // 2. Unrelated named maps (including a different framework package version) skip framework PRI.
+        for (const auto& c : std::vector<std::pair<const wchar_t*, const wchar_t*>>{
+                 { otherVersionKey, L"from-app-other-version" },
+                 { customMapKey, L"from-app-custom" },
+             })
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+
+            auto uri = CreateMsResourceUri(c.first);
+            wrl::ComPtr<mwar::IResourceCandidate> candidate;
+            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
+            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadCandidateString(candidate.Get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
+        }
+
+        // 3. GetPropertyBag resolves the framework's own named map from framework PRI while isolating other maps.
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(L"ms-resource://Microsoft.WindowsAppRuntime.1.8/Microsoft.UI.Xaml/Resources/CoreUid");
+            PropertyBag bag;
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"fw-named-uid"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedSubtrees().size());
+        }
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(L"ms-resource://Microsoft.WindowsAppRuntime.1.7/Microsoft.UI.Xaml/Resources/CoreUid");
+            PropertyBag bag;
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"app-other-version-uid"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedSubtrees().size());
+        }
+    }
+
 } } } } }
