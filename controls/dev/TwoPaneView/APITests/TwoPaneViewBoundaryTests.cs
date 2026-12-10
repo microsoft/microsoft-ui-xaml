@@ -4,10 +4,14 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
+using System.Threading.Tasks;
+using Microsoft.UI.Private.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using MUXControlsTestApp.Utilities;
 using Windows.Foundation;
+using Windows.Graphics;
 using WEX.Logging.Interop;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -131,6 +135,167 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 CollectionAssertModes(fixedLengths, TwoPaneViewMode.Tall);
                 Verify.IsTrue(fixedLengths.EventSenderMatches);
             }
+        }
+
+        [TestMethod]
+        public void RootResizeReevaluatesSinglePaneConfigurationAcrossRegions()
+        {
+            const double viewSize = 336;
+            Window window = null;
+            TwoPaneView view = null;
+            (bool Enabled, TwoPaneViewMode Mode)? priorSimulation = null;
+
+            try
+            {
+                ExecuteOnUIThread(() =>
+                {
+                    priorSimulation = (DisplayRegionHelperTestApi.SimulateDisplayRegions, DisplayRegionHelperTestApi.SimulateMode);
+                    DisplayRegionHelperTestApi.SimulateMode = TwoPaneViewMode.SinglePane;
+                    DisplayRegionHelperTestApi.SimulateDisplayRegions = true;
+
+                    // This size crosses either simulated hinge without resizing the control itself.
+                    view = new TwoPaneView
+                    {
+                        Width = viewSize,
+                        Height = viewSize,
+                        UseLayoutRounding = false,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        MinWideModeWidth = 200,
+                        MinTallModeHeight = 200,
+                        WideModeConfiguration = TwoPaneViewWideModeConfiguration.SinglePane,
+                        Pane1 = new Border(),
+                        Pane2 = new Border()
+                    };
+                    window = new Window
+                    {
+                        Content = new Grid { Name = "SimulatedWindow", Children = { view } }
+                    };
+                    window.AppWindow.Resize(new SizeInt32(650, 600));
+                    window.Activate();
+                });
+                IdleSynchronizer.Wait();
+                VerifyMode(TwoPaneViewMode.Tall, "Within a single region, the eligible Tall split should win.");
+
+                ResizeRoot(TwoPaneViewMode.Wide, 40);
+                VerifyMode(TwoPaneViewMode.SinglePane, "Spanning wide regions must respect the disabled Wide split.");
+                ResizeRoot(TwoPaneViewMode.SinglePane, -40);
+                VerifyMode(TwoPaneViewMode.Tall, "Returning to one region must restore the Tall split.");
+
+                ExecuteOnUIThread(() =>
+                {
+                    view.WideModeConfiguration = TwoPaneViewWideModeConfiguration.LeftRight;
+                    view.TallModeConfiguration = TwoPaneViewTallModeConfiguration.SinglePane;
+                });
+                IdleSynchronizer.Wait();
+                VerifyMode(TwoPaneViewMode.Wide, "The Wide split should be eligible before simulating tall regions.");
+
+                ResizeRoot(TwoPaneViewMode.Tall, 40);
+                VerifyMode(TwoPaneViewMode.SinglePane, "Spanning tall regions must respect the disabled Tall split.");
+                ResizeRoot(TwoPaneViewMode.SinglePane, -40);
+                VerifyMode(TwoPaneViewMode.Wide, "Returning to one region must restore the Wide split.");
+            }
+            finally
+            {
+                ExecuteOnUIThread(() =>
+                {
+                    try
+                    {
+                        window?.Close();
+                    }
+                    finally
+                    {
+                        if (priorSimulation is { } saved)
+                        {
+                            DisplayRegionHelperTestApi.SimulateMode = saved.Mode;
+                            DisplayRegionHelperTestApi.SimulateDisplayRegions = saved.Enabled;
+                        }
+                        if (window != null)
+                        {
+                            MUXControlsTestApp.App.CurrentWindow.Activate();
+                        }
+                    }
+                });
+                IdleSynchronizer.Wait();
+            }
+
+            void VerifyMode(TwoPaneViewMode expected, string message)
+            {
+                (TwoPaneViewMode Mode, double Width, double Height) state = default;
+                ExecuteOnUIThread(() => state = (view.Mode, view.ActualWidth, view.ActualHeight));
+                Verify.AreEqual(viewSize, state.Width, "The control width must stay fixed during a host resize.");
+                Verify.AreEqual(viewSize, state.Height, "The control height must stay fixed during a host resize.");
+                Verify.AreEqual(expected, state.Mode, message);
+            }
+
+            void ResizeRoot(TwoPaneViewMode simulationMode, int delta)
+            {
+                var resized = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                XamlRoot root = null;
+                double rootWidth = 0;
+                bool controlResized = false;
+                SizeChangedEventHandler sizeChanged = (sender, args) => controlResized = true;
+                TypedEventHandler<XamlRoot, XamlRootChangedEventArgs> rootChanged = (sender, args) =>
+                {
+                    try
+                    {
+                        if (sender.Size.Width != rootWidth)
+                        {
+                            resized.TrySetResult(true);
+                        }
+                    }
+                    catch (Exception error)
+                    {
+                        resized.TrySetException(error);
+                    }
+                };
+                try
+                {
+                    ExecuteOnUIThread(() =>
+                    {
+                        root = view.XamlRoot;
+                        rootWidth = root.Size.Width;
+                        root.Changed += rootChanged;
+                        view.SizeChanged += sizeChanged;
+
+                        // The simulation setter only changes the display data; the resize must trigger recomputation.
+                        DisplayRegionHelperTestApi.SimulateMode = simulationMode;
+                        var size = window.AppWindow.Size;
+                        window.AppWindow.Resize(new SizeInt32(size.Width + delta, size.Height));
+                    });
+                    Verify.IsTrue(resized.Task.Wait(DefaultWaitTimeInMS), "The host resize must change XamlRoot width.");
+                    IdleSynchronizer.Wait();
+                }
+                finally
+                {
+                    ExecuteOnUIThread(() =>
+                    {
+                        if (root != null)
+                        {
+                            root.Changed -= rootChanged;
+                            view.SizeChanged -= sizeChanged;
+                        }
+                    });
+                }
+                Verify.IsFalse(controlResized, "A control SizeChanged event would mask the XamlRoot recomputation.");
+            }
+        }
+
+        private static void ExecuteOnUIThread(Action action)
+        {
+            ExceptionDispatchInfo failure = null;
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception error)
+                {
+                    failure = ExceptionDispatchInfo.Capture(error);
+                }
+            });
+            failure?.Throw();
         }
 
         private static void ReverseWide(TwoPaneView view) => view.WideModeConfiguration = TwoPaneViewWideModeConfiguration.RightLeft;
