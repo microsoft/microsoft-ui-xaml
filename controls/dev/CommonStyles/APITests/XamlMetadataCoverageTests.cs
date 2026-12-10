@@ -1162,6 +1162,86 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsGreaterThan(nonVirtualizingMeasures, 0, "The custom NonVirtualizingLayout was measured");
         }
 
+        // Scenario: metadata members the per-type sweep does not reach - read-only enum members declared on non-constructible
+        // base types (InkToolbarMenuButton.MenuKind, InkToolbarToggleButton.ToggleKind, InkToolbarToolButton.ToolKind,
+        // Layout.IndexBasedLayoutOrientation), read on concrete derived instances, and writable non-DP members whose values
+        // the sweep cannot create (ScrollPresenter.HorizontalScrollController/VerticalScrollController take an
+        // IScrollController, RecyclingElementFactory.Templates an IMap<String, DataTemplate>).
+        // Expected: the inherited members report the derived instance's kind (MenuKind Stencil, ToggleKind Ruler, ToolKind
+        // Pencil) and the same IndexBasedLayoutOrientation as the CLR getter; values written through the metadata are the
+        // values the CLR getters return.
+        [TestMethod]
+        public void VerifyInheritedAndInterfaceTypedMembersThroughMetadata()
+        {
+            var failures = new List<string>();
+            ScrollPresenter scrollPresenter = null;
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    var provider = MuxcReflectionSweep.CreateProvider();
+                    Func<Type, string, IXamlMember> getMember = (type, name) =>
+                    {
+                        var member = provider.GetXamlType(type.FullName)?.GetMember(name);
+                        Verify.IsNotNull(member, type.Name + "." + name + " metadata member");
+                        return member;
+                    };
+
+                    Check(failures, "InkToolbarMenuButton.MenuKind of an InkToolbarStencilButton", InkToolbarMenuKind.Stencil,
+                        getMember(typeof(InkToolbarMenuButton), "MenuKind").GetValue(new InkToolbarStencilButton()));
+                    Check(failures, "InkToolbarToggleButton.ToggleKind of an InkToolbarRulerButton", InkToolbarToggle.Ruler,
+                        getMember(typeof(InkToolbarToggleButton), "ToggleKind").GetValue(new InkToolbarRulerButton()));
+                    Check(failures, "InkToolbarToolButton.ToolKind of an InkToolbarPencilButton", InkToolbarTool.Pencil,
+                        getMember(typeof(InkToolbarToolButton), "ToolKind").GetValue(new InkToolbarPencilButton()));
+
+                    var orientationMember = getMember(typeof(Layout), "IndexBasedLayoutOrientation");
+                    foreach (var orientation in new[] { Orientation.Vertical, Orientation.Horizontal })
+                    {
+                        var stackLayout = new StackLayout { Orientation = orientation };
+                        Check(failures, "Layout.IndexBasedLayoutOrientation of a " + orientation + " StackLayout",
+                            stackLayout.IndexBasedLayoutOrientation, orientationMember.GetValue(stackLayout));
+                    }
+
+                    scrollPresenter = new ScrollPresenter();
+                    var horizontalController = new CompositionScrollController();
+                    var verticalController = new CompositionScrollController();
+                    getMember(typeof(ScrollPresenter), "HorizontalScrollController").SetValue(scrollPresenter, horizontalController);
+                    getMember(typeof(ScrollPresenter), "VerticalScrollController").SetValue(scrollPresenter, verticalController);
+                    Verify.IsTrue(ReferenceEquals(horizontalController, scrollPresenter.HorizontalScrollController),
+                        "ScrollPresenter.HorizontalScrollController written through the metadata is the CLR value");
+                    Verify.IsTrue(ReferenceEquals(verticalController, scrollPresenter.VerticalScrollController),
+                        "ScrollPresenter.VerticalScrollController written through the metadata is the CLR value");
+
+                    var factory = new RecyclingElementFactory();
+                    var template = (DataTemplate)XamlReader.Load(
+                        "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock /></DataTemplate>");
+                    getMember(typeof(RecyclingElementFactory), "Templates").SetValue(factory, new Dictionary<string, DataTemplate> { { "Item", template } });
+                    var templates = factory.Templates;
+                    Verify.IsNotNull(templates, "RecyclingElementFactory.Templates written through the metadata");
+                    if (templates != null)
+                    {
+                        Verify.AreEqual(1, templates.Count, "RecyclingElementFactory.Templates holds exactly the written entry");
+                        Verify.IsTrue(templates.ContainsKey("Item") && ReferenceEquals(template, templates["Item"]),
+                            "RecyclingElementFactory.Templates maps the written key to the written template");
+                    }
+                }
+                catch (Exception e)
+                {
+                    failures.Add(MuxcReflectionSweep.Describe(e is TargetInvocationException && e.InnerException != null ? e.InnerException : e));
+                }
+                finally
+                {
+                    if (scrollPresenter != null)
+                    {
+                        scrollPresenter.HorizontalScrollController = null;
+                        scrollPresenter.VerticalScrollController = null;
+                    }
+                }
+            });
+
+            ReportFailures(failures);
+        }
+
         private static void Check(List<string> failures, string what, object expected, object actual)
         {
             if (!MuxcReflectionSweep.AreEquivalent(expected, actual))

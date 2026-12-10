@@ -11,6 +11,7 @@ using Common;
 using MUXControlsTestApp.Utilities;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
@@ -35,7 +36,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     // Get/Set statics, On<Prop>PropertyChanged forwarding and coercion callbacks, DP-factory/EnsureProperties of private
     // projected types, and event add/remove of events that public APIs can raise.
     [TestClass]
-    public class GeneratedPropertyAccessorCoverageTests : ApiTestBase
+    public partial class GeneratedPropertyAccessorCoverageTests : ApiTestBase
     {
         // Properties whose value cannot be changed on a detached, freshly constructed instance without an environment or
         // collaborator the sweep does not provide. Each entry keeps its read checks; only the write/clear checks are skipped.
@@ -599,6 +600,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     d => infoBar.Closed -= (TypedEventHandler<InfoBar, InfoBarClosedEventArgs>)d,
                     () => { infoBar.IsOpen = true; infoBar.IsOpen = false; }) { ExactlyOnce = true });
 
+#if MUX_PRERELEASE
+                // InfoBar::OnIsOpenPropertyChanged raises Opened for every false -> true change (InfoBar.cpp RaiseOpenedEvent,
+                // compiled under MUX_PRERELEASE like the preview IDL member).
+                VerifyUnsubscribeStopsDelivery(new EventCase("InfoBar.Opened", () => infoBar,
+                    h => { TypedEventHandler<InfoBar, InfoBarOpenedEventArgs> d = (s, e) => h(s); infoBar.Opened += d; return d; },
+                    d => infoBar.Opened -= (TypedEventHandler<InfoBar, InfoBarOpenedEventArgs>)d,
+                    () => { infoBar.IsOpen = false; infoBar.IsOpen = true; }) { ExactlyOnce = true });
+#endif
+
                 VerifyUnsubscribeStopsDelivery(new EventCase("InkToolbarFlyoutItem.Checked", () => flyoutItem,
                     h => { TypedEventHandler<InkToolbarFlyoutItem, object> d = (s, e) => h(s); flyoutItem.Checked += d; return d; },
                     d => flyoutItem.Checked -= (TypedEventHandler<InkToolbarFlyoutItem, object>)d,
@@ -880,6 +890,431 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             finally
             {
                 RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        // Scenario: events raised by buttons of loaded control templates, clicked through each button's automation peer
+        // (ButtonAutomationPeer Invoke, the UIA route of a click): InfoBar's close button, NavigationView's back button,
+        // TabView's add-tab button, a TabViewItem's close button and AnnotatedScrollBar's increment repeat button. The app
+        // keeps the closed tab, so every raise is repeatable.
+        // Expected: the unsubscribe contract for InfoBar.CloseButtonClick, NavigationView.BackRequested,
+        // TabView.AddTabButtonClick, TabView.TabCloseRequested, TabViewItem.CloseRequested and AnnotatedScrollBar.Scrolling
+        // (exactly once per click).
+        [TestMethod]
+        public void VerifyTemplateButtonEventsStopAfterUnsubscribe()
+        {
+            InfoBar infoBar = null;
+            NavigationView navigationView = null;
+            TabView tabView = null;
+            TabViewItem tab = null;
+            Button infoBarCloseButton = null;
+            Button backButton = null;
+            Button addTabButton = null;
+            Button tabCloseButton = null;
+            AnnotatedScrollBar annotatedScrollBar = null;
+            RepeatButton incrementButton = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                infoBar = new InfoBar { Title = "Info", IsOpen = true, IsClosable = true };
+                navigationView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsBackEnabled = true,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Visible,
+                    Width = 800,
+                    Height = 250,
+                };
+                navigationView.MenuItems.Add(new NavigationViewItem { Content = "Home" });
+                tab = new TabViewItem { Header = "One", IsClosable = true };
+                tabView = new TabView { Width = 400, Height = 150, IsAddTabButtonVisible = true };
+                tabView.TabItems.Add(tab);
+
+                var panel = new StackPanel();
+                panel.Children.Add(infoBar);
+                panel.Children.Add(navigationView);
+                panel.Children.Add(tabView);
+                annotatedScrollBar = new AnnotatedScrollBar { Height = 200 };
+                panel.Children.Add(annotatedScrollBar);
+                Content = panel;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Template part names: InfoBar.cpp c_closeButtonName, NavigationView.cpp c_navViewBackButton,
+                // TabView.cpp "AddButton", TabViewItem.h s_closeButtonName, AnnotatedScrollBar.h
+                // s_verticalIncrementRepeatButtonPartName. The TabViewItem is realized by the TabView's list after the first
+                // layout pass, so the parts are looked up once the tree is idle.
+                infoBarCloseButton = infoBar.FindVisualChildByName("CloseButton") as Button;
+                backButton = navigationView.FindVisualChildByName("NavigationViewBackButton") as Button;
+                addTabButton = tabView.FindVisualChildByName("AddButton") as Button;
+                tabCloseButton = tab.FindVisualChildByName("CloseButton") as Button;
+                incrementButton = annotatedScrollBar.FindVisualChildByName("PART_VerticalIncrementRepeatButton") as RepeatButton;
+            });
+
+            try
+            {
+                Verify.IsNotNull(infoBarCloseButton, "InfoBar template has its CloseButton part");
+                Verify.IsNotNull(backButton, "NavigationView template has its NavigationViewBackButton part");
+                Verify.IsNotNull(addTabButton, "TabView template has its AddButton part");
+                Verify.IsNotNull(tabCloseButton, "TabViewItem template has its CloseButton part");
+                Verify.IsNotNull(incrementButton, "AnnotatedScrollBar template has its PART_VerticalIncrementRepeatButton part");
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("InfoBar.CloseButtonClick", () => infoBar,
+                    h => { TypedEventHandler<InfoBar, object> d = (s, e) => h(s); infoBar.CloseButtonClick += d; return d; },
+                    d => infoBar.CloseButtonClick -= (TypedEventHandler<InfoBar, object>)d,
+                    () =>
+                    {
+                        // Clicking the close button closes the InfoBar; reopen it so every raise clicks an open InfoBar.
+                        if (!infoBar.IsOpen)
+                        {
+                            infoBar.IsOpen = true;
+                            infoBar.UpdateLayout();
+                        }
+                        InvokeButton(infoBarCloseButton);
+                    }) { ExactlyOnce = true });
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("NavigationView.BackRequested", () => navigationView,
+                    h => { TypedEventHandler<NavigationView, NavigationViewBackRequestedEventArgs> d = (s, e) => h(s); navigationView.BackRequested += d; return d; },
+                    d => navigationView.BackRequested -= (TypedEventHandler<NavigationView, NavigationViewBackRequestedEventArgs>)d,
+                    () => InvokeButton(backButton)) { ExactlyOnce = true });
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("TabView.AddTabButtonClick", () => tabView,
+                    h => { TypedEventHandler<TabView, object> d = (s, e) => h(s); tabView.AddTabButtonClick += d; return d; },
+                    d => tabView.AddTabButtonClick -= (TypedEventHandler<TabView, object>)d,
+                    () => InvokeButton(addTabButton)) { ExactlyOnce = true });
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("TabView.TabCloseRequested", () => tabView,
+                    h => { TypedEventHandler<TabView, TabViewTabCloseRequestedEventArgs> d = (s, e) => h(s); tabView.TabCloseRequested += d; return d; },
+                    d => tabView.TabCloseRequested -= (TypedEventHandler<TabView, TabViewTabCloseRequestedEventArgs>)d,
+                    () => InvokeButton(tabCloseButton)) { ExactlyOnce = true });
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("TabViewItem.CloseRequested", () => tab,
+                    h => { TypedEventHandler<TabViewItem, TabViewTabCloseRequestedEventArgs> d = (s, e) => h(s); tab.CloseRequested += d; return d; },
+                    d => tab.CloseRequested -= (TypedEventHandler<TabViewItem, TabViewTabCloseRequestedEventArgs>)d,
+                    () => InvokeButton(tabCloseButton)) { ExactlyOnce = true });
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("AnnotatedScrollBar.Scrolling", () => annotatedScrollBar,
+                    h => { TypedEventHandler<AnnotatedScrollBar, AnnotatedScrollBarScrollingEventArgs> d = (s, e) => h(s); annotatedScrollBar.Scrolling += d; return d; },
+                    d => annotatedScrollBar.Scrolling -= (TypedEventHandler<AnnotatedScrollBar, AnnotatedScrollBarScrollingEventArgs>)d,
+                    () =>
+                    {
+                        var peer = FrameworkElementAutomationPeer.CreatePeerForElement(incrementButton);
+                        ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+                    }) { ExactlyOnce = true });
+
+                int tabCount = 0;
+                RunOnUIThread.Execute(() => tabCount = tabView.TabItems.Count);
+                Verify.AreEqual(1, tabCount, "TabView leaves closing a tab to the app: the requested tab is still there");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        // Scenario: item-level events of loaded controls raised through public APIs - NavigationView.ItemInvoked through the
+        // item's SelectionItem pattern (NavigationViewItemAutomationPeer::Select invokes the item), NavigationView
+        // Expanding/Collapsed through NavigationViewItem.IsExpanded, BreadcrumbBar.ItemClicked through the item's Invoke
+        // pattern, and RefreshContainer.RefreshRequested through RequestRefresh (the deferral completes when no handler takes it).
+        // Expected: the unsubscribe contract for each, delivered exactly once per raise.
+        [TestMethod]
+        public void VerifyItemAndRefreshEventsStopAfterUnsubscribe()
+        {
+            NavigationView navigationView = null;
+            NavigationViewItem homeItem = null;
+            NavigationViewItem otherItem = null;
+            NavigationViewItem parentItem = null;
+            BreadcrumbBar breadcrumbBar = null;
+            BreadcrumbBarItem rootCrumb = null;
+            RefreshContainer refreshContainer = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                navigationView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsPaneOpen = true,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 300,
+                };
+                homeItem = new NavigationViewItem { Content = "Home" };
+                otherItem = new NavigationViewItem { Content = "Other" };
+                parentItem = new NavigationViewItem { Content = "Parent" };
+                parentItem.MenuItems.Add(new NavigationViewItem { Content = "Child" });
+                navigationView.MenuItems.Add(homeItem);
+                navigationView.MenuItems.Add(otherItem);
+                navigationView.MenuItems.Add(parentItem);
+
+                breadcrumbBar = new BreadcrumbBar { ItemsSource = new List<string> { "Root", "Folder", "File" } };
+
+                refreshContainer = new RefreshContainer
+                {
+                    Height = 150,
+                    Content = new ScrollViewer { Content = new Border { Width = 100, Height = 600 } },
+                };
+
+                var panel = new StackPanel();
+                panel.Children.Add(navigationView);
+                panel.Children.Add(breadcrumbBar);
+                panel.Children.Add(refreshContainer);
+                Content = panel;
+                Content.UpdateLayout();
+
+                rootCrumb = FindDescendants<BreadcrumbBarItem>(breadcrumbBar).FirstOrDefault(item => "Root".Equals(item.Content));
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                Verify.IsNotNull(rootCrumb, "BreadcrumbBar realized an item for \"Root\"");
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("NavigationView.ItemInvoked", () => navigationView,
+                    h => { TypedEventHandler<NavigationView, NavigationViewItemInvokedEventArgs> d = (s, e) => h(s); navigationView.ItemInvoked += d; return d; },
+                    d => navigationView.ItemInvoked -= (TypedEventHandler<NavigationView, NavigationViewItemInvokedEventArgs>)d,
+                    () =>
+                    {
+                        var target = homeItem.IsSelected ? otherItem : homeItem;
+                        var peer = FrameworkElementAutomationPeer.CreatePeerForElement(target);
+                        ((ISelectionItemProvider)peer.GetPattern(PatternInterface.SelectionItem)).Select();
+                    }) { ExactlyOnce = true });
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("NavigationView.Expanding", () => navigationView,
+                    h => { TypedEventHandler<NavigationView, NavigationViewItemExpandingEventArgs> d = (s, e) => h(s); navigationView.Expanding += d; return d; },
+                    d => navigationView.Expanding -= (TypedEventHandler<NavigationView, NavigationViewItemExpandingEventArgs>)d,
+                    () => { parentItem.IsExpanded = false; parentItem.IsExpanded = true; }) { ExactlyOnce = true });
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("NavigationView.Collapsed", () => navigationView,
+                    h => { TypedEventHandler<NavigationView, NavigationViewItemCollapsedEventArgs> d = (s, e) => h(s); navigationView.Collapsed += d; return d; },
+                    d => navigationView.Collapsed -= (TypedEventHandler<NavigationView, NavigationViewItemCollapsedEventArgs>)d,
+                    () => { parentItem.IsExpanded = true; parentItem.IsExpanded = false; }) { ExactlyOnce = true });
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("BreadcrumbBar.ItemClicked", () => breadcrumbBar,
+                    h => { TypedEventHandler<BreadcrumbBar, BreadcrumbBarItemClickedEventArgs> d = (s, e) => h(s); breadcrumbBar.ItemClicked += d; return d; },
+                    d => breadcrumbBar.ItemClicked -= (TypedEventHandler<BreadcrumbBar, BreadcrumbBarItemClickedEventArgs>)d,
+                    () =>
+                    {
+                        var peer = FrameworkElementAutomationPeer.CreatePeerForElement(rootCrumb);
+                        ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+                    }) { ExactlyOnce = true });
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("RefreshContainer.RefreshRequested", () => refreshContainer,
+                    h => { TypedEventHandler<RefreshContainer, RefreshRequestedEventArgs> d = (s, e) => h(s); refreshContainer.RefreshRequested += d; return d; },
+                    d => refreshContainer.RefreshRequested -= (TypedEventHandler<RefreshContainer, RefreshRequestedEventArgs>)d,
+                    () => refreshContainer.RequestRefresh()) { ExactlyOnce = true });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        // Scenario: a loaded InkToolbar with a ballpoint pen, a pencil and a stencil button (no target canvas, so stencils
+        // are not shown) - ActiveTool switches between the pens, the active pen's SelectedStrokeWidth changes (which rebuilds
+        // the toolbar's InkDrawingAttributes), and IsStencilButtonChecked toggles.
+        // Expected: the unsubscribe contract for InkToolbar.ActiveToolChanged and IsStencilButtonCheckedChanged (exactly once
+        // per change) and InkDrawingAttributesChanged.
+        [TestMethod]
+        public void VerifyInkToolbarEventsStopAfterUnsubscribe()
+        {
+            InkToolbar toolbar = null;
+            InkToolbarBallpointPenButton ballpointPen = null;
+            InkToolbarPencilButton pencil = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var root = (Grid)XamlReader.Load(
+                    @"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                           xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                           xmlns:controls='using:Microsoft.UI.Xaml.Controls'>
+                        <controls:InkToolbar x:Name='Toolbar' InitialControls='None'>
+                            <controls:InkToolbarBallpointPenButton x:Name='BallpointPen' />
+                            <controls:InkToolbarPencilButton x:Name='Pencil' />
+                            <controls:InkToolbarStencilButton />
+                        </controls:InkToolbar>
+                    </Grid>");
+                toolbar = (InkToolbar)root.FindName("Toolbar");
+                ballpointPen = (InkToolbarBallpointPenButton)root.FindName("BallpointPen");
+                pencil = (InkToolbarPencilButton)root.FindName("Pencil");
+                Content = root;
+                Content.UpdateLayout();
+                toolbar.ActiveTool = ballpointPen;
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                VerifyUnsubscribeStopsDelivery(new EventCase("InkToolbar.ActiveToolChanged", () => toolbar,
+                    h => { TypedEventHandler<InkToolbar, object> d = (s, e) => h(s); toolbar.ActiveToolChanged += d; return d; },
+                    d => toolbar.ActiveToolChanged -= (TypedEventHandler<InkToolbar, object>)d,
+                    () => toolbar.ActiveTool = toolbar.ActiveTool == ballpointPen ? (InkToolbarToolButton)pencil : ballpointPen) { ExactlyOnce = true });
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("InkToolbar.InkDrawingAttributesChanged", () => toolbar,
+                    h => { TypedEventHandler<InkToolbar, object> d = (s, e) => h(s); toolbar.InkDrawingAttributesChanged += d; return d; },
+                    d => toolbar.InkDrawingAttributesChanged -= (TypedEventHandler<InkToolbar, object>)d,
+                    () =>
+                    {
+                        var activePen = (InkToolbarPenButton)toolbar.ActiveTool;
+                        activePen.SelectedStrokeWidth = activePen.SelectedStrokeWidth == 4.0 ? 8.0 : 4.0;
+                    }));
+
+                VerifyUnsubscribeStopsDelivery(new EventCase("InkToolbar.IsStencilButtonCheckedChanged", () => toolbar,
+                    h => { TypedEventHandler<InkToolbar, InkToolbarIsStencilButtonCheckedChangedEventArgs> d = (s, e) => h(s); toolbar.IsStencilButtonCheckedChanged += d; return d; },
+                    d => toolbar.IsStencilButtonCheckedChanged -= (TypedEventHandler<InkToolbar, InkToolbarIsStencilButtonCheckedChangedEventArgs>)d,
+                    () => toolbar.IsStencilButtonChecked = !toolbar.IsStencilButtonChecked) { ExactlyOnce = true });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        // Scenario: generated accessors the reflection sweeps cannot reach - the static attached property of the static class
+        // CommandBarFlyoutCommandBarAutomationProperties, and the typed properties of the preview RevealBrush types (not in the
+        // controls XAML metadata) on both concrete brushes.
+        // Expected: IDL defaults (ControlType Custom, TargetTheme Light, AlwaysUseFallback false); every value set through a
+        // typed setter is returned by the typed getter and by GetValue, and a value set through SetValue by the typed getter;
+        // ControlType is forwarded to AutomationProperties.AutomationControlType (CommandBarFlyoutCommandBarAutomationProperties.cpp
+        // OnControlTypePropertyChanged); ClearValue restores the default.
+        [TestMethod]
+        public void VerifyStaticAttachedAndRevealBrushAccessors()
+        {
+            RunOnUIThreadReportingExceptions("CommandBarFlyoutCommandBarAutomationProperties", () =>
+            {
+                var target = new Button();
+                var property = CommandBarFlyoutCommandBarAutomationProperties.ControlTypeProperty;
+                Verify.IsNotNull(property, "ControlTypeProperty");
+                Verify.AreEqual(AutomationControlType.Custom, CommandBarFlyoutCommandBarAutomationProperties.GetControlType(target), "ControlType defaults to Custom");
+
+                CommandBarFlyoutCommandBarAutomationProperties.SetControlType(target, AutomationControlType.Menu);
+                Verify.AreEqual(AutomationControlType.Menu, CommandBarFlyoutCommandBarAutomationProperties.GetControlType(target), "GetControlType returns the SetControlType value");
+                MuxcReflectionSweep.VerifyEquivalent(AutomationControlType.Menu, target.GetValue(property), "GetValue(ControlTypeProperty) returns the SetControlType value");
+                Verify.AreEqual(AutomationControlType.Menu, AutomationProperties.GetAutomationControlType(target), "ControlType is forwarded to AutomationProperties");
+
+                target.SetValue(property, AutomationControlType.MenuBar);
+                Verify.AreEqual(AutomationControlType.MenuBar, CommandBarFlyoutCommandBarAutomationProperties.GetControlType(target), "GetControlType returns a SetValue value");
+                Verify.AreEqual(AutomationControlType.MenuBar, AutomationProperties.GetAutomationControlType(target), "A SetValue change is forwarded to AutomationProperties");
+
+                target.ClearValue(property);
+                Verify.AreEqual(AutomationControlType.Custom, CommandBarFlyoutCommandBarAutomationProperties.GetControlType(target), "ClearValue restores Custom");
+            });
+
+            foreach (var create in new Func<RevealBrush>[] { () => new RevealBackgroundBrush(), () => new RevealBorderBrush() })
+            {
+                RunOnUIThreadReportingExceptions("RevealBrush accessors", () =>
+                {
+                    var brush = create();
+                    string name = brush.GetType().Name;
+                    Verify.AreEqual(ApplicationTheme.Light, brush.TargetTheme, name + ".TargetTheme defaults to Light");
+                    Verify.IsFalse(brush.AlwaysUseFallback, name + ".AlwaysUseFallback defaults to false");
+                    MuxcReflectionSweep.VerifyEquivalent(brush.Color, brush.GetValue(RevealBrush.ColorProperty), name + ".Color typed getter matches GetValue");
+
+                    var color = global::Windows.UI.Color.FromArgb(0xFF, 0x12, 0x34, 0x56);
+                    brush.Color = color;
+                    Verify.AreEqual(color, brush.Color, name + ".Color reads back the typed value");
+                    MuxcReflectionSweep.VerifyEquivalent(color, brush.GetValue(RevealBrush.ColorProperty), name + ".Color GetValue after the typed set");
+
+                    brush.TargetTheme = ApplicationTheme.Dark;
+                    Verify.AreEqual(ApplicationTheme.Dark, brush.TargetTheme, name + ".TargetTheme reads back the typed value");
+                    MuxcReflectionSweep.VerifyEquivalent(ApplicationTheme.Dark, brush.GetValue(RevealBrush.TargetThemeProperty), name + ".TargetTheme GetValue after the typed set");
+
+                    brush.AlwaysUseFallback = true;
+                    Verify.IsTrue(brush.AlwaysUseFallback, name + ".AlwaysUseFallback reads back the typed value");
+                    MuxcReflectionSweep.VerifyEquivalent(true, brush.GetValue(RevealBrush.AlwaysUseFallbackProperty), name + ".AlwaysUseFallback GetValue after the typed set");
+
+                    var otherColor = global::Windows.UI.Color.FromArgb(0x80, 0x65, 0x43, 0x21);
+                    brush.SetValue(RevealBrush.ColorProperty, otherColor);
+                    Verify.AreEqual(otherColor, brush.Color, name + ".Color typed getter after SetValue");
+                    brush.SetValue(RevealBrush.TargetThemeProperty, ApplicationTheme.Light);
+                    Verify.AreEqual(ApplicationTheme.Light, brush.TargetTheme, name + ".TargetTheme typed getter after SetValue");
+                    brush.SetValue(RevealBrush.AlwaysUseFallbackProperty, false);
+                    Verify.IsFalse(brush.AlwaysUseFallback, name + ".AlwaysUseFallback typed getter after SetValue");
+                });
+            }
+        }
+
+        // Scenario: generated typed accessors of properties the sweep skips - stroke-width limits declared on the
+        // non-constructible InkToolbarPenButton (set on a ballpoint pen), InkToolbarCustomPenButton.CustomPen (needs an app
+        // subclass of InkToolbarCustomPen), and IVector-typed read-write properties (MapControl.Layers,
+        // MapElementsLayer.MapElements, AnnotatedScrollBar.Labels) for which the sweep has no generic value.
+        // Expected: every value set through a typed setter is returned by the typed getter and by GetValue; replaced
+        // collections expose exactly the new elements.
+        [TestMethod]
+        public void VerifyPenButtonAndCollectionPropertyAccessors()
+        {
+            RunOnUIThreadReportingExceptions("InkToolbarPenButton stroke widths", () =>
+            {
+                var pen = new InkToolbarBallpointPenButton();
+                pen.MaxStrokeWidth = 30.0;
+                Verify.AreEqual(30.0, pen.MaxStrokeWidth, "MaxStrokeWidth reads back the typed value");
+                MuxcReflectionSweep.VerifyEquivalent(30.0, pen.GetValue(InkToolbarPenButton.MaxStrokeWidthProperty), "MaxStrokeWidth GetValue after the typed set");
+                pen.MinStrokeWidth = 2.0;
+                Verify.AreEqual(2.0, pen.MinStrokeWidth, "MinStrokeWidth reads back the typed value");
+                MuxcReflectionSweep.VerifyEquivalent(2.0, pen.GetValue(InkToolbarPenButton.MinStrokeWidthProperty), "MinStrokeWidth GetValue after the typed set");
+                pen.SetValue(InkToolbarPenButton.MinStrokeWidthProperty, 3.0);
+                Verify.AreEqual(3.0, pen.MinStrokeWidth, "MinStrokeWidth typed getter after SetValue");
+            });
+
+            RunOnUIThreadReportingExceptions("InkToolbarCustomPenButton.CustomPen", () =>
+            {
+                var button = new InkToolbarCustomPenButton();
+                var customPen = new SweepCustomPen();
+                button.CustomPen = customPen;
+                Verify.IsTrue(ReferenceEquals(customPen, button.CustomPen), "CustomPen returns the pen set through the typed setter");
+                Verify.IsTrue(ReferenceEquals(customPen, button.GetValue(InkToolbarCustomPenButton.CustomPenProperty)), "GetValue(CustomPenProperty) returns the same pen");
+                button.CustomPen = null;
+                Verify.IsNull(button.CustomPen, "CustomPen can be reset to null");
+            });
+
+            RunOnUIThreadReportingExceptions("IVector-typed properties", () =>
+            {
+                var mapControl = new MapControl();
+                var layer = new MapElementsLayer();
+                mapControl.Layers = new List<MapLayer> { layer };
+                MuxcReflectionSweep.VerifyEquivalent(new List<MapLayer> { layer }, mapControl.Layers, "MapControl.Layers exposes the assigned layers");
+                MuxcReflectionSweep.VerifyEquivalent(new List<MapLayer> { layer }, mapControl.GetValue(MapControl.LayersProperty), "GetValue(LayersProperty) exposes the assigned layers");
+
+                var icon = new MapIcon();
+                layer.MapElements = new List<MapElement> { icon };
+                MuxcReflectionSweep.VerifyEquivalent(new List<MapElement> { icon }, layer.MapElements, "MapElementsLayer.MapElements exposes the assigned elements");
+                MuxcReflectionSweep.VerifyEquivalent(new List<MapElement> { icon }, layer.GetValue(MapElementsLayer.MapElementsProperty), "GetValue(MapElementsProperty) exposes the assigned elements");
+
+                var scrollBar = new AnnotatedScrollBar();
+                var label = new AnnotatedScrollBarLabel("Label", 10.0);
+                scrollBar.Labels = new List<AnnotatedScrollBarLabel> { label };
+                MuxcReflectionSweep.VerifyEquivalent(new List<AnnotatedScrollBarLabel> { label }, scrollBar.Labels, "AnnotatedScrollBar.Labels exposes the assigned labels");
+                MuxcReflectionSweep.VerifyEquivalent(new List<AnnotatedScrollBarLabel> { label }, scrollBar.GetValue(AnnotatedScrollBar.LabelsProperty), "GetValue(LabelsProperty) exposes the assigned labels");
+            });
+        }
+
+        // InkToolbarCustomPen has a protected constructor; an app subclass is the public way to create one.
+        private sealed partial class SweepCustomPen : InkToolbarCustomPen
+        {
+        }
+
+        private static void InvokeButton(Button button)
+        {
+            var peer = FrameworkElementAutomationPeer.CreatePeerForElement(button);
+            ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+        }
+
+        private static IEnumerable<T> FindDescendants<T>(DependencyObject root) where T : DependencyObject
+        {
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is T match)
+                {
+                    yield return match;
+                }
+                foreach (var descendant in FindDescendants<T>(child))
+                {
+                    yield return descendant;
+                }
             }
         }
 
