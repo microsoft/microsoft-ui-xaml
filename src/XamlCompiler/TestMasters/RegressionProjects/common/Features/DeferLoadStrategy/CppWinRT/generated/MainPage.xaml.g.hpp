@@ -285,15 +285,12 @@ namespace winrt::CppWinRT::implementation
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // MainPage.xaml line 27
+                obj8TextDeferredValue = ::winrt::to_hstring(obj);
+                hasDeferredValue_obj8_Text = true;
                 if (obj8)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj8, ::winrt::to_hstring(obj));
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj8, obj8TextDeferredValue);
                 }
-                else
-                {
-                    obj8TextDeferredValue = ::winrt::to_hstring(obj);
-                }
-                hasDeferredValue_obj8_Text = true;
             }
         }
 
@@ -403,25 +400,19 @@ namespace winrt::CppWinRT::implementation
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // MainPage.xaml line 15
+                obj2TagDeferredValue = obj;
+                hasDeferredValue_obj2_Tag = true;
                 if (obj2)
                 {
-                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj2, obj, std::nullopt);
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj2, obj2TagDeferredValue, std::nullopt);
                 }
-                else
-                {
-                    obj2TagDeferredValue = obj;
-                }
-                hasDeferredValue_obj2_Tag = true;
                 // MainPage.xaml line 16
+                obj9ContentDeferredValue = obj;
+                hasDeferredValue_obj9_Content = true;
                 if (obj9)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj9, obj, std::nullopt);
+                    Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj9, obj9ContentDeferredValue, std::nullopt);
                 }
-                else
-                {
-                    obj9ContentDeferredValue = obj;
-                }
-                hasDeferredValue_obj9_Content = true;
             }
         }
 

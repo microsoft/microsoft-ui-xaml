@@ -3065,6 +3065,27 @@ this.Write(")\r\n");
 this.Write("                End If\r\n");
 
          } else { 
+             // Keep every value the bindings assign, and mark it as assigned, so that unloading only snapshots values that were assigned (and not inherited or default ones), 
+             // and the value that Connect() applies is never the default of the member type, which is not always valid. The setter is passed the stored value, so that it is only computed once. 
+             bool storesDeferredValue = includeDeferredSet && element.CanBeInstantiatedLater && bindAssignment.HasDeferredValueProxy; 
+             string setterValue = value; 
+             if (storesDeferredValue) { 
+this.Write("                Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write("\r\n                Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(" = True\r\n");
+
+                 setterValue = "Me." + bindAssignment.ObjectDeferredAssignmentCodeName.VBName(); 
+             } 
              // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) 
              var guards = new List<string>(); 
              if (element.NeedsNullCheckBeforeSetValue) { guards.Add(objRef + " IsNot Nothing"); } 
@@ -3093,7 +3114,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(", ");
 
@@ -3116,35 +3137,14 @@ this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(")\r\n");
 
              }
              if (guards.Count > 0) { 
                  PopIndent();
-                 if (element.NeedsNullCheckBeforeSetValue && includeDeferredSet && element.CanBeInstantiatedLater) { 
-this.Write("                Else\r\n                    Me.");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
-
-this.Write(" = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
-
-this.Write("\r\n");
-
-                 }
 this.Write("                End If\r\n");
-
-             }
-             // Track that the bindings assigned a value, so that unloading only snapshots values that were assigned (and not inherited or default ones) 
-             if (includeDeferredSet && element.CanBeInstantiatedLater && bindAssignment.HasDeferredValueProxy) { 
-this.Write("                Me.");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
-
-this.Write(" = True\r\n");
 
              }
          }

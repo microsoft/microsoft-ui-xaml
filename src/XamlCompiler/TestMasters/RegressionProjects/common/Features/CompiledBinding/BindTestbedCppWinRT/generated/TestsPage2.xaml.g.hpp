@@ -1249,15 +1249,12 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // TestsPage2.xaml line 152
+                obj35TextDeferredValue = obj;
+                hasDeferredValue_obj35_Text = true;
                 if (obj35)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj35, obj);
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj35, obj35TextDeferredValue);
                 }
-                else
-                {
-                    obj35TextDeferredValue = obj;
-                }
-                hasDeferredValue_obj35_Text = true;
             }
         }
 
@@ -1434,15 +1431,12 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // TestsPage2.xaml line 152
+                obj35TextDeferredValue = L"Bobby";
+                hasDeferredValue_obj35_Text = true;
                 if (obj35)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj35, L"Bobby");
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj35, obj35TextDeferredValue);
                 }
-                else
-                {
-                    obj35TextDeferredValue = L"Bobby";
-                }
-                hasDeferredValue_obj35_Text = true;
             }
         }
 

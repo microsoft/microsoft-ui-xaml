@@ -533,15 +533,12 @@ namespace BindTestbed
                     // PhasingTests.xaml line 46
                     if (!isobj17TextDisabled)
                     {
+                        this.obj17TextDeferredValue = obj;
+                        this.hasDeferredValue_obj17_Text = true;
                         if (this.obj17 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj17, obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj17, this.obj17TextDeferredValue, null);
                         }
-                        else
-                        {
-                            this.obj17TextDeferredValue = obj;
-                        }
-                        this.hasDeferredValue_obj17_Text = true;
                     }
                 }
                 if ((phase & ((1 << 2) | NOT_PHASED | DATA_CHANGED)) != 0)
@@ -673,15 +670,12 @@ namespace BindTestbed
                     // PhasingTests.xaml line 47
                     if (!isobj18TextDisabled)
                     {
+                        this.obj18TextDeferredValue = obj;
+                        this.hasDeferredValue_obj18_Text = true;
                         if (this.obj18 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj18, obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj18, this.obj18TextDeferredValue, null);
                         }
-                        else
-                        {
-                            this.obj18TextDeferredValue = obj;
-                        }
-                        this.hasDeferredValue_obj18_Text = true;
                     }
                 }
             }
@@ -1292,15 +1286,12 @@ namespace BindTestbed
                     // PhasingTests.xaml line 27
                     if (!isobj34TextDisabled)
                     {
+                        this.obj34TextDeferredValue = obj;
+                        this.hasDeferredValue_obj34_Text = true;
                         if (this.obj34 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj34, obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj34, this.obj34TextDeferredValue, null);
                         }
-                        else
-                        {
-                            this.obj34TextDeferredValue = obj;
-                        }
-                        this.hasDeferredValue_obj34_Text = true;
                     }
                 }
             }
@@ -1404,15 +1395,12 @@ namespace BindTestbed
                     // PhasingTests.xaml line 28
                     if (!isobj35TextDisabled)
                     {
+                        this.obj35TextDeferredValue = obj;
+                        this.hasDeferredValue_obj35_Text = true;
                         if (this.obj35 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj35, obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj35, this.obj35TextDeferredValue, null);
                         }
-                        else
-                        {
-                            this.obj35TextDeferredValue = obj;
-                        }
-                        this.hasDeferredValue_obj35_Text = true;
                     }
                 }
             }

@@ -221,15 +221,12 @@ namespace CSharp
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // MainPage.xaml line 27
+                    this.obj8TextDeferredValue = obj.ToString();
+                    this.hasDeferredValue_obj8_Text = true;
                     if (this.obj8 != null)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj8, obj.ToString(), null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj8, this.obj8TextDeferredValue, null);
                     }
-                    else
-                    {
-                        this.obj8TextDeferredValue = obj.ToString();
-                    }
-                    this.hasDeferredValue_obj8_Text = true;
                 }
             }
         }
@@ -382,25 +379,19 @@ namespace CSharp
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // MainPage.xaml line 15
+                    this.obj2TagDeferredValue = obj;
+                    this.hasDeferredValue_obj2_Tag = true;
                     if (this.obj2 != null)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this.obj2, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_FrameworkElement_Tag(this.obj2, this.obj2TagDeferredValue, null);
                     }
-                    else
-                    {
-                        this.obj2TagDeferredValue = obj;
-                    }
-                    this.hasDeferredValue_obj2_Tag = true;
                     // MainPage.xaml line 16
+                    this.obj9ContentDeferredValue = obj;
+                    this.hasDeferredValue_obj9_Content = true;
                     if (this.obj9 != null)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(this.obj9, obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(this.obj9, this.obj9ContentDeferredValue, null);
                     }
-                    else
-                    {
-                        this.obj9ContentDeferredValue = obj;
-                    }
-                    this.hasDeferredValue_obj9_Content = true;
                 }
             }
         }

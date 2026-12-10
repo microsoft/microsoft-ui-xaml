@@ -245,15 +245,12 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // Templates.xaml line 62
+                    this.obj6TextDeferredValue = (global::System.String)obj;
+                    this.hasDeferredValue_obj6_Text = true;
                     if (this.obj6 != null)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj6, (global::System.String)obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj6, this.obj6TextDeferredValue, null);
                     }
-                    else
-                    {
-                        this.obj6TextDeferredValue = (global::System.String)obj;
-                    }
-                    this.hasDeferredValue_obj6_Text = true;
                 }
             }
             private void Update_IsEnabled(global::System.Boolean obj, int phase)
@@ -578,15 +575,12 @@ namespace BindTestbed
                     // Templates.xaml line 52
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj8, (global::System.String)obj, null);
                     // Templates.xaml line 55
+                    this.obj11TextDeferredValue = (global::System.String)obj;
+                    this.hasDeferredValue_obj11_Text = true;
                     if (this.obj11 != null)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj11, (global::System.String)obj, null);
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj11, this.obj11TextDeferredValue, null);
                     }
-                    else
-                    {
-                        this.obj11TextDeferredValue = (global::System.String)obj;
-                    }
-                    this.hasDeferredValue_obj11_Text = true;
                 }
             }
             private void Update_Foreground(global::Microsoft.UI.Xaml.Media.Brush obj, int phase)

@@ -1178,6 +1178,29 @@ this.Write(");\r\n");
 this.Write("            }\r\n");
 
      } else { 
+         var potentiallyBoxedValue = ba.NeedsBox ? $"::winrt::box_value({value})" : value; 
+         // Keep every value the bindings assign, and mark it as assigned, so that unloading only snapshots values that were assigned (and not inherited or default ones), 
+         // and the value that Connect() applies is never the default of the member type, which is not always valid. The setter is passed the stored value, so that it is only computed once. 
+         bool storesDeferredValue = includeDeferredSet && element.CanBeInstantiatedLater && ba.HasDeferredValueProxy; 
+         string setterValue = potentiallyBoxedValue; 
+         if (storesDeferredValue) { 
+this.Write("            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
+
+this.Write(";\r\n            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(" = true;\r\n");
+
+             string storedValue = ba.ObjectDeferredAssignmentCodeName.CppWinRTName(); 
+             setterValue = ba.NeedsBox ? $"::winrt::box_value({storedValue})" : storedValue; 
+         } 
          // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) 
          var guards = new List<string>(); 
          if (element.NeedsNullCheckBeforeSetValue) { guards.Add(element.ObjectCodeName); } 
@@ -1191,7 +1214,6 @@ this.Write(")\r\n            {\r\n");
 
              PushIndent();
          }
-         var potentiallyBoxedValue = ba.NeedsBox ? $"::winrt::box_value({value})" : value; 
          if (ba.MemberType.IsNullable) { 
 this.Write("            Set_");
 
@@ -1207,7 +1229,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression))
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(", ");
 
@@ -1230,7 +1252,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression))
 
 this.Write(", ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
 
 this.Write(");\r\n");
 
@@ -1238,27 +1260,6 @@ this.Write(");\r\n");
          if (guards.Count > 0) {
              PopIndent();
 this.Write("            }\r\n");
-
-             if (element.NeedsNullCheckBeforeSetValue && includeDeferredSet && element.CanBeInstantiatedLater) { 
-this.Write("            else\r\n            {\r\n                ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
-
-this.Write(" = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
-
-this.Write(";\r\n            }\r\n");
-
-             }
-         }
-         // Track that the bindings assigned a value, so that unloading only snapshots values that were assigned (and not inherited or default ones) 
-         if (includeDeferredSet && element.CanBeInstantiatedLater && ba.HasDeferredValueProxy) { 
-this.Write("            ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentIsSetCodeName));
-
-this.Write(" = true;\r\n");
 
          }
      }

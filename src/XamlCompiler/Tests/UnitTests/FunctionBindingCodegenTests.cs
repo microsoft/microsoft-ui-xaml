@@ -303,8 +303,8 @@ namespace UnitTests
         // An x:Load element that is realized before its bindings ran must not get the default value
         // of a bound property applied by Connect(): for FontSize (0) or FontFamily (null) that is
         // rejected, which fails the realization. Each deferred field has a flag that is set whenever
-        // the bindings assign the property (to the live element or parked), and Connect() only
-        // applies set fields. Unloading only copies back the values of properties that were assigned,
+        // the bindings assign the property, which also stores the value (whether the element is live or
+        // not), and Connect() only applies set fields. Unloading only copies back the values of properties that were assigned,
         // so that a value that was never assigned (and is e.g. inherited) doesn't become a local one.
         private const string DeferredElement =
             "<StackPanel><TextBlock x:Name='d' x:Load='False' Text='{x:Bind StringProperty}' FontSize='{x:Bind Double3dot0}'/></StackPanel>";
@@ -321,6 +321,8 @@ namespace UnitTests
             AssertGenerated(code, snapshot);
             // The font size is tracked as well, as a value type whose default is invalid.
             AssertGenerated(code, @"(&&|AndAlso) (this\.|this->|Me\.)?hasDeferredValue_obj\d+_FontSize\)?( Then)?");
+            // The value is stored once and the setter gets the stored value, so that it is only computed once and the stored value is the one that was applied.
+            Assert.IsFalse(Regex.IsMatch(code, @"Set_\w+_TextBlock_Text\((this\.|this->|Me\.)?obj\d+, obj[,)]"), "The setter must be passed the stored value.");
             // Unloading never marks a property as assigned: the flag is only set where the bindings write.
             Assert.IsFalse(
                 Regex.IsMatch(code, @"obj\d+TextDeferredValue = (this\.|this->|Me\.)?obj\d+(\.|->)Text(\(\))?;?\s*(this\.|this->|Me\.)?hasDeferredValue_obj\d+_Text = (true|True)"),
@@ -334,7 +336,8 @@ namespace UnitTests
                 @"private global::System\.Boolean hasDeferredValue_obj(\d+)_Text;",
                 @"if \(this\.obj(\d+) != null && this\.hasDeferredValue_obj\1_Text\)\s*\{\s*" +
                 @"XamlBindingSetters\.Set_\w+_TextBlock_Text\(this\.obj\1, this\.obj\1TextDeferredValue, null\);",
-                @"else\s*\{\s*this\.obj(\d+)TextDeferredValue = obj;\s*\}\s*this\.hasDeferredValue_obj\1_Text = true;",
+                @"this\.obj(\d+)TextDeferredValue = obj;\s*this\.hasDeferredValue_obj\1_Text = true;\s*if \(this\.obj\1 != null\)\s*\{\s*" +
+                @"XamlBindingSetters\.Set_\w+_TextBlock_Text\(this\.obj\1, this\.obj\1TextDeferredValue, null\);\s*\}",
                 @"if \(this\.hasDeferredValue_obj(\d+)_Text\)\s*\{\s*this\.obj\1TextDeferredValue = this\.obj\1\.Text;\s*\}");
         }
 
@@ -345,7 +348,8 @@ namespace UnitTests
                 @"Private hasDeferredValue_obj(\d+)_Text As Global\.System\.Boolean",
                 @"If Me\.obj(\d+) IsNot Nothing AndAlso Me\.hasDeferredValue_obj\1_Text Then\s*" +
                 @"XamlBindingSetters\.Set_\w+_TextBlock_Text\(Me\.obj\1, Me\.obj\1TextDeferredValue, Nothing\)",
-                @"Else\s*Me\.obj(\d+)TextDeferredValue = obj\s*End If\s*Me\.hasDeferredValue_obj\1_Text = True",
+                @"Me\.obj(\d+)TextDeferredValue = obj\s*Me\.hasDeferredValue_obj\1_Text = True\s*If Me\.obj\1 IsNot Nothing Then\s*" +
+                @"XamlBindingSetters\.Set_\w+_TextBlock_Text\(Me\.obj\1, Me\.obj\1TextDeferredValue, Nothing\)\s*End If",
                 @"If \(Me\.hasDeferredValue_obj(\d+)_Text\) Then\s*Me\.obj\1TextDeferredValue = Me\.obj\1\.Text\s*End If");
         }
 
@@ -357,7 +361,8 @@ namespace UnitTests
                 @"bool hasDeferredValue_obj(\d+)_Text = false;",
                 @"if \(this->obj(\d+) != nullptr && this->hasDeferredValue_obj\1_Text\)\s*\{\s*" +
                 @"Set_\w+_TextBlock_Text\(this->obj\1, this->obj\1TextDeferredValue, nullptr\);",
-                @"else\s*\{\s*this->obj(\d+)TextDeferredValue = obj;\s*\}\s*this->hasDeferredValue_obj\1_Text = true;",
+                @"this->obj(\d+)TextDeferredValue = obj;\s*this->hasDeferredValue_obj\1_Text = true;\s*if \(this->obj\1 != nullptr\)\s*\{\s*" +
+                @"Set_\w+_TextBlock_Text\(this->obj\1, this->obj\1TextDeferredValue, nullptr\);\s*\}",
                 @"if \(this->hasDeferredValue_obj(\d+)_Text\)\s*\{\s*this->obj\1TextDeferredValue = this->obj\1->Text;\s*\}");
         }
 
@@ -368,7 +373,8 @@ namespace UnitTests
                 @"bool hasDeferredValue_obj(\d+)_Text \{ false \};",
                 @"if \(obj(\d+) && hasDeferredValue_obj\1_Text\)\s*\{\s*" +
                 @"Set_\w+_TextBlock_Text\(obj\1, obj\1TextDeferredValue\);",
-                @"else\s*\{\s*obj(\d+)TextDeferredValue = obj;\s*\}\s*hasDeferredValue_obj\1_Text = true;",
+                @"obj(\d+)TextDeferredValue = obj;\s*hasDeferredValue_obj\1_Text = true;\s*if \(obj\1\)\s*\{\s*" +
+                @"Set_\w+_TextBlock_Text\(obj\1, obj\1TextDeferredValue\);\s*\}",
                 @"if \(hasDeferredValue_obj(\d+)_Text\)\s*\{\s*obj\1TextDeferredValue = obj\1\.Text\(\);\s*\}");
         }
 

@@ -305,15 +305,12 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // Templates.xaml line 48
+                obj6TextDeferredValue = ::winrt::unbox_value_or<::winrt::hstring>(obj, L"");
+                hasDeferredValue_obj6_Text = true;
                 if (obj6)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj6, ::winrt::unbox_value_or<::winrt::hstring>(obj, L""));
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj6, obj6TextDeferredValue);
                 }
-                else
-                {
-                    obj6TextDeferredValue = ::winrt::unbox_value_or<::winrt::hstring>(obj, L"");
-                }
-                hasDeferredValue_obj6_Text = true;
             }
         }
 
@@ -602,15 +599,12 @@ namespace winrt::BindTestbed::implementation
                 // Templates.xaml line 38
                 Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj8, ::winrt::unbox_value_or<::winrt::hstring>(obj, L""));
                 // Templates.xaml line 41
+                obj11TextDeferredValue = ::winrt::unbox_value_or<::winrt::hstring>(obj, L"");
+                hasDeferredValue_obj11_Text = true;
                 if (obj11)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj11, ::winrt::unbox_value_or<::winrt::hstring>(obj, L""));
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj11, obj11TextDeferredValue);
                 }
-                else
-                {
-                    obj11TextDeferredValue = ::winrt::unbox_value_or<::winrt::hstring>(obj, L"");
-                }
-                hasDeferredValue_obj11_Text = true;
             }
         }
 

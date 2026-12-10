@@ -270,15 +270,12 @@ namespace BindTestbed
                     // Templates.xaml line 62
                     if (!isobj6TextDisabled)
                     {
+                        this.obj6TextDeferredValue = (global::System.String)obj;
+                        this.hasDeferredValue_obj6_Text = true;
                         if (this.obj6 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj6, (global::System.String)obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj6, this.obj6TextDeferredValue, null);
                         }
-                        else
-                        {
-                            this.obj6TextDeferredValue = (global::System.String)obj;
-                        }
-                        this.hasDeferredValue_obj6_Text = true;
                     }
                 }
             }
@@ -666,15 +663,12 @@ namespace BindTestbed
                     // Templates.xaml line 55
                     if (!isobj11TextDisabled)
                     {
+                        this.obj11TextDeferredValue = (global::System.String)obj;
+                        this.hasDeferredValue_obj11_Text = true;
                         if (this.obj11 != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj11, (global::System.String)obj, null);
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj11, this.obj11TextDeferredValue, null);
                         }
-                        else
-                        {
-                            this.obj11TextDeferredValue = (global::System.String)obj;
-                        }
-                        this.hasDeferredValue_obj11_Text = true;
                     }
                 }
             }
