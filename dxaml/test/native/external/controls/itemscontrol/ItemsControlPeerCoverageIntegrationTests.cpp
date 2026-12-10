@@ -239,6 +239,18 @@ namespace
     void VerifyUiaFocusedListItem(const wchar_t* expectedName, const wchar_t* listAutomationId, const std::function<void()>& verifyWhileHeld,
         const std::function<void()>& verifyBeforeAncestorWalk = nullptr)
     {
+        // GetFocusedElement is system-wide, so the test window must hold the foreground focus.
+        if (!TestServices::Utilities->IsOneCore && !TestServices::Utilities->IsXBox)
+        {
+            if (!TestServices::WindowHelper->IsFocusedWindow)
+            {
+                LOG_OUTPUT(L"Test app does not have window focus; bringing it to the foreground.");
+                TestServices::WindowHelper->RestoreForegroundWindow();
+                TestServices::WindowHelper->WaitForIdle();
+            }
+            VERIFY_IS_TRUE(TestServices::WindowHelper->IsFocusedWindow);
+        }
+
         UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
         {
             auto clientManager = std::make_shared<AutomationClient::AutomationClientManager>();
@@ -259,6 +271,8 @@ namespace
             }
             AutoBSTR name;
             VERIFY_SUCCEEDED(focused->get_CurrentName(name.ReleaseAndGetAddressOf()));
+            // AutoBSTR::VerifyAreEqual calls wcscmp, so a null name must fail here.
+            VERIFY_IS_NOT_NULL(name.Get());
             AutoBSTR::VerifyAreEqual(expectedName, name);
             CONTROLTYPEID controlType = 0;
             VERIFY_SUCCEEDED(focused->get_CurrentControlType(&controlType));
@@ -299,8 +313,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         return true;
     }
 
+    bool ItemsControlPeerCoverageIntegrationTests::TestSetup()
+    {
+        TestServices::WindowHelper->InitializeXaml();
+        return true;
+    }
+
     bool ItemsControlPeerCoverageIntegrationTests::TestCleanup()
     {
+        TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;
     }
@@ -395,10 +416,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VerifyStringValue(L"Item 250", ItemOfProvider(selected));
             }
 
-            LOG_OUTPUT(L"A property that ItemContainer does not support is rejected.");
-            VERIFY_THROWS_WINRT(
+            LOG_OUTPUT(L"A property that ItemContainer does not support is rejected with UIA_E_INVALIDOPERATION.");
+            VERIFY_THROWS_SPECIFIC_WINRT(
                 provider->FindItemByProperty(nullptr, xaml_automation::AutomationElementIdentifiers::ClassNameProperty, ref new Platform::String(L"ListViewItem")),
-                Platform::COMException^);
+                Platform::COMException^,
+                [](Platform::COMException^ e) { return e->HResult == UIA_E_INVALIDOPERATION; });
         });
     }
 

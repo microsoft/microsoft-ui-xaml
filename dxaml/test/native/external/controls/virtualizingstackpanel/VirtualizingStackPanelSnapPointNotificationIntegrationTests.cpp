@@ -129,8 +129,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         return true;
     }
 
+    bool VirtualizingStackPanelSnapPointNotificationIntegrationTests::TestSetup()
+    {
+        TestServices::WindowHelper->InitializeXaml();
+        return true;
+    }
+
     bool VirtualizingStackPanelSnapPointNotificationIntegrationTests::TestCleanup()
     {
+        TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;
     }
@@ -204,7 +211,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_FALSE(panel->AreVerticalSnapPointsRegular);
             {
                 DisableErrorReportingScopeGuard disableErrorReporting;
-                VERIFY_THROWS_WINRT(panel->GetIrregularSnapPoints(c_horizontal, xaml_primitives::SnapPointsAlignment::Center), Platform::COMException^);
+                // VirtualizingStackPanel::GetIrregularSnapPoints fails with E_FAIL while AreScrollSnapPointsRegular is set.
+                VERIFY_THROWS_SPECIFIC_WINRT(panel->GetIrregularSnapPoints(c_horizontal, xaml_primitives::SnapPointsAlignment::Center), Platform::COMException^,
+                    [](Platform::COMException^ e) { return e->HResult == E_FAIL; });
             }
 
             // Regular snap points use the first item's size as the interval.

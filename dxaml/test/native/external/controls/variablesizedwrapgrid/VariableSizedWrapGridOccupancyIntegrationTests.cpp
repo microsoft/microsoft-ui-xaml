@@ -38,8 +38,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         return true;
     }
 
+    bool VariableSizedWrapGridOccupancyIntegrationTests::TestSetup()
+    {
+        TestServices::WindowHelper->InitializeXaml();
+        return true;
+    }
+
     bool VariableSizedWrapGridOccupancyIntegrationTests::TestCleanup()
     {
+        TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;
     }
@@ -114,20 +121,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto pressFrom = [&](int startIndex, void (*pressKey)())
         {
             xaml_controls::GridViewItem^ container = nullptr;
-            bool hasFocus = false;
             RunOnUIThread([&]()
             {
                 container = dynamic_cast<xaml_controls::GridViewItem^>(gridView->ContainerFromIndex(startIndex));
-                hasFocus = container && container->FocusState != xaml::FocusState::Unfocused;
             });
             VERIFY_IS_NOT_NULL(container);
             if (!container) return -1;
-            // EnsureFocus waits for GotFocus, which never comes when the item already has focus.
-            if (!hasFocus)
-            {
-                FocusTestHelper::EnsureFocus(container, xaml::FocusState::Keyboard);
-                TestServices::WindowHelper->WaitForIdle();
-            }
+            FocusTestHelper::EnsureFocus(container, xaml::FocusState::Keyboard);
+            TestServices::WindowHelper->WaitForIdle();
             VERIFY_ARE_EQUAL(startIndex, focusedIndex());
             pressKey();
             TestServices::WindowHelper->WaitForIdle();

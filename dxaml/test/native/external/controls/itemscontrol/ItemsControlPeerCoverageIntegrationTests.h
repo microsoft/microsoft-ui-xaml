@@ -18,6 +18,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_CLASS()
 
         TEST_CLASS_SETUP(ClassSetup)
+        TEST_METHOD_SETUP(TestSetup)
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(FindItemByPropertyRescanAndUnavailableItems)

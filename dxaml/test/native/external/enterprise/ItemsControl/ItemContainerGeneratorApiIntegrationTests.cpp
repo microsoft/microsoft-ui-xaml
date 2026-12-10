@@ -32,6 +32,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return position;
         }
 
+        // The generator rejects invalid requests through IFCEXPECT, which fails with E_UNEXPECTED.
+        bool IsUnexpected(Platform::COMException^ e)
+        {
+            return e->HResult == E_UNEXPECTED;
+        }
+
         void VerifyPosition(xaml_primitives::GeneratorPosition expected, xaml_primitives::GeneratorPosition actual)
         {
             VERIFY_ARE_EQUAL(expected.Index, actual.Index);
@@ -140,8 +146,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         return true;
     }
 
+    bool ItemContainerGeneratorApiIntegrationTests::TestSetup()
+    {
+        TestServices::WindowHelper->InitializeXaml();
+        return true;
+    }
+
     bool ItemContainerGeneratorApiIntegrationTests::TestCleanup()
     {
+        TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;
     }
@@ -172,7 +185,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_FALSE(detachedPanel->IsItemsHost);
             {
                 DisableErrorReportingScopeGuard disableErrors;
-                VERIFY_THROWS_WINRT(generator->GetItemContainerGeneratorForPanel(detachedPanel), Platform::COMException^);
+                VERIFY_THROWS_SPECIFIC_WINRT(generator->GetItemContainerGeneratorForPanel(detachedPanel), Platform::COMException^, IsUnexpected);
                 VERIFY_THROWS_WINRT(generator->GetItemContainerGeneratorForPanel(nullptr), Platform::InvalidArgumentException^);
             }
 
@@ -222,7 +235,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 {
                     DisableErrorReportingScopeGuard disableErrors;
                     // Only one generation can be in progress.
-                    VERIFY_THROWS_WINRT(generator->StartAt(MakePosition(0, 0), xaml_primitives::GeneratorDirection::Forward, true), Platform::COMException^);
+                    VERIFY_THROWS_SPECIFIC_WINRT(generator->StartAt(MakePosition(0, 0), xaml_primitives::GeneratorDirection::Forward, true), Platform::COMException^, IsUnexpected);
                 }
                 generation.Stop();
             }
@@ -230,13 +243,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 DisableErrorReportingScopeGuard disableErrors;
                 // No generation is in progress any more.
-                VERIFY_THROWS_WINRT(generator->Stop(), Platform::COMException^);
+                VERIFY_THROWS_SPECIFIC_WINRT(generator->Stop(), Platform::COMException^, IsUnexpected);
                 bool isNewlyRealized = false;
                 VERIFY_IS_NULL(generator->GenerateNext(&isNewlyRealized));
 
                 // Remove requires a realized position (offset 0) and a positive count.
-                VERIFY_THROWS_WINRT(generator->Remove(MakePosition(3, 1), 1), Platform::COMException^);
-                VERIFY_THROWS_WINRT(generator->Remove(MakePosition(3, 0), 0), Platform::COMException^);
+                VERIFY_THROWS_SPECIFIC_WINRT(generator->Remove(MakePosition(3, 1), 1), Platform::COMException^, IsUnexpected);
+                VERIFY_THROWS_SPECIFIC_WINRT(generator->Remove(MakePosition(3, 0), 0), Platform::COMException^, IsUnexpected);
             }
 
             // The generator is still usable and its map unchanged.
@@ -330,13 +343,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 generation.Stop();
             }
 
-            // Removing an item in the same block before the generator's position while generating.
-            // Suspected product bug: ItemContainerGenerator::OnItemRemoved shifts the block entries with MoveItems,
-            // which already moves the in-progress Generator's cached offset (Generator::OnMapChanged, block-move
-            // case), and then calls Generator::OnMapChanged again for the removed index, which shifts the same
-            // offset a second time, so generation would resume one item early. Once fixed, assert that the next
-            // GenerateNext returns the container of the item that was at index 10 (now ContainerFromIndex(9)).
-            // Until then generation is stopped and restarted.
+            // Removing an item in the same block before the generator's position while a generation is in progress.
+            // Verified here: the item map follows the removal (the removed container is detached and unmapped, the item
+            // and child counts drop) and a new generation at indices 10 and 11 returns their containers. Not verified:
+            // where the interrupted generation resumes. Product bug: ItemContainerGenerator::OnItemRemoved shifts the
+            // block entries with MoveItems, which already moves the in-progress Generator's cached offset
+            // (Generator::OnMapChanged, block-move case), and then calls Generator::OnMapChanged again for the removed
+            // index, which shifts the same offset a second time, so the next GenerateNext returns i10 (the item before
+            // the generator's position) instead of i11. Once fixed, call GenerateNext before Stop and assert that it
+            // returns ContainerFromIndex(9) (i11).
             auto removedContainer = itemsControl->ContainerFromIndex(4);
             {
                 GenerationScope generation(generator, generator->GeneratorPositionFromIndex(10), forward, true);

@@ -151,8 +151,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         return true;
     }
 
+    bool ItemsPresenterSnapPointNotificationIntegrationTests::TestSetup()
+    {
+        TestServices::WindowHelper->InitializeXaml();
+        return true;
+    }
+
     bool ItemsPresenterSnapPointNotificationIntegrationTests::TestCleanup()
     {
+        TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;
     }
@@ -278,7 +285,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(0.0f, offset);
 
                 DisableErrorReportingScopeGuard disableErrorReporting;
-                VERIFY_THROWS_WINRT(presenter->GetIrregularSnapPoints(c_vertical, xaml_primitives::SnapPointsAlignment::Near), Platform::COMException^);
+                // ItemsPresenter::GetIrregularSnapPointsImpl fails with E_FAIL while the snap points are regular.
+                VERIFY_THROWS_SPECIFIC_WINRT(presenter->GetIrregularSnapPoints(c_vertical, xaml_primitives::SnapPointsAlignment::Near), Platform::COMException^,
+                    [](Platform::COMException^ e) { return e->HResult == E_FAIL; });
             });
         }
 

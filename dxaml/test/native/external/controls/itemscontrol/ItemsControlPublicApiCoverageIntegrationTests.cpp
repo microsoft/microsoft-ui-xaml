@@ -90,8 +90,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         return true;
     }
 
+    bool ItemsControlPublicApiCoverageIntegrationTests::TestSetup()
+    {
+        TestServices::WindowHelper->InitializeXaml();
+        return true;
+    }
+
     bool ItemsControlPublicApiCoverageIntegrationTests::TestCleanup()
     {
+        TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;
     }
@@ -138,8 +145,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 // Verified: no header container is returned for a container the ItemsControl does not own (a null result or a
                 // failure). Product behaviour: ItemsControl::GroupHeaderContainerFromItemContainerImpl asks the items host for its
-                // group-header mapping, which only modern panels (ItemsStackPanel/ItemsWrapGrid) provide, and fails instead of
-                // returning null without one; the failure code is deliberately not asserted. Once fixed, drop the try/catch.
+                // group-header mapping, which only modern panels (ItemsStackPanel/ItemsWrapGrid) provide, and fails with E_UNEXPECTED
+                // instead of returning null without one; E_UNEXPECTED is the only failure accepted. Once fixed, drop the try/catch.
                 DisableErrorReportingScopeGuard errorReportingGuard;
                 auto itemsControl = ref new xaml_controls::ItemsControl();
                 xaml::DependencyObject^ headerContainer = nullptr;
@@ -150,6 +157,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 catch (Platform::Exception^ e)
                 {
                     LOG_OUTPUT(L"GroupHeaderContainerFromItemContainer failed with 0x%08x.", e->HResult);
+                    VERIFY_ARE_EQUAL(static_cast<int>(E_UNEXPECTED), e->HResult);
                 }
                 VERIFY_IS_NULL(headerContainer);
                 VERIFY_ARE_EQUAL(0u, itemsControl->Items->Size);
