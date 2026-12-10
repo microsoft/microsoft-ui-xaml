@@ -189,6 +189,8 @@ namespace
     uint64_t g_drawPhase[8] = {};
     // BeginCachedLayer ticks (layer storage allocation + target setup), outside the rebuild phase.
     uint64_t g_layerBeginTicks = 0;
+    // EndCachedLayer ticks (EndDraw on the cache context = GPU submit), inside the rebuild phase.
+    uint64_t g_layerEndTicks = 0;
     struct WalkPhaseTimer
     {
         bool active = false;
@@ -5030,7 +5032,10 @@ static void ReplayCommands(
                 const std::vector<RectF> none;
                 DrawTimer rebuildTimer(profile, g_drawPhase[2]);
                 ReplayCommands(painter, local, list, c_unbounded, true, none, false, elementsRendered);
-                painter.EndCachedLayer();
+                {
+                    DrawTimer endTimer(profile, g_layerEndTicks);
+                    painter.EndCachedLayer();
+                }
                 entry.signature = info->signature;
                 entry.pixelWidth = info->pixelWidth;
                 entry.pixelHeight = info->pixelHeight;
@@ -6109,9 +6114,10 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                 }
                 fprintf(statsFile, " %llu", g_drawPhase[7]);
                 std::fill(std::begin(g_drawPhase), std::end(g_drawPhase), 0ull);
-                fprintf(statsFile, " | layer-begin us %.0f allocs %llu", g_layerBeginTicks * 1e6 / static_cast<double>(freq.QuadPart),
-                    RenderingBackend::g_layerBitmapAllocs);
+                fprintf(statsFile, " | layer-begin us %.0f allocs %llu end us %.0f", g_layerBeginTicks * 1e6 / static_cast<double>(freq.QuadPart),
+                    RenderingBackend::g_layerBitmapAllocs, g_layerEndTicks * 1e6 / static_cast<double>(freq.QuadPart));
                 g_layerBeginTicks = 0;
+                g_layerEndTicks = 0;
                 RenderingBackend::g_layerBitmapAllocs = 0;
                 const uint64_t q0 = WalkPhaseTimer::Now();
                 for (int i = 0; i < 1000; ++i)
