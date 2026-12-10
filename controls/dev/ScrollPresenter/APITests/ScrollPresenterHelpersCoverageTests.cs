@@ -103,6 +103,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             RunOnUIThread.Execute(() =>
             {
+                Log.Comment("RepeatedScrollSnapPoint: empty or inverted range.");
+                Verify.Throws<ArgumentException>(() => { new RepeatedScrollSnapPoint(offset: 10, interval: 10, start: 10, end: 10, alignment: ScrollSnapPointsAlignment.Near); });
+                Verify.Throws<ArgumentException>(() => { new RepeatedScrollSnapPoint(offset: 10, interval: 10, start: 20, end: 10, alignment: ScrollSnapPointsAlignment.Near); });
+                Verify.AreEqual<double?>(10.001, VerifySucceeds(() => new RepeatedScrollSnapPoint(offset: 10, interval: 10, start: 10, end: 10.001, alignment: ScrollSnapPointsAlignment.Near), "RepeatedScrollSnapPoint end slightly greater than start")?.End, "end slightly greater than start is accepted");
+
                 Log.Comment("RepeatedScrollSnapPoint: offset outside [start, end].");
                 Verify.Throws<ArgumentException>(() => { new RepeatedScrollSnapPoint(offset: 9.999, interval: 10, start: 10, end: 100, alignment: ScrollSnapPointsAlignment.Near); });
                 Verify.Throws<ArgumentException>(() => { new RepeatedScrollSnapPoint(offset: 100.001, interval: 10, start: 10, end: 100, alignment: ScrollSnapPointsAlignment.Near); });
@@ -601,7 +606,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies the data contract of ScrollControllerScrollByRequestedEventArgs and ScrollControllerPanRequestedEventArgs created by an IScrollController implementation.")]
+        [TestProperty("Description", "Verifies the data contract of ScrollControllerScrollByRequestedEventArgs created by an IScrollController implementation.")]
         public void ScrollControllerRequestEventArgsDataContract()
         {
             RunOnUIThread.Execute(() =>
@@ -635,20 +640,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(0.0, zeroDeltaArgs.OffsetDelta);
                 Verify.AreEqual(-1, zeroDeltaArgs.CorrelationId);
 
-                // No public API returns a PointerPoint without live pointer input (PointerPoint.GetCurrentPoint(1) fails with E_INVALIDARG in
-                // this test host), so a null one is used here; ScrollPresenterHelpersCoverageInteractionTests covers a real mouse PointerPoint.
-                // The constructor's verbose trace (ScrollControllerPanRequestedEventArgs.cpp:15) formats the PointerPoint and would dereference
-                // null if ScrollPresenter verbose tracing were enabled, either by an active verbose ETW session for the MUXC provider or by
-                // process-wide ScrollPresenter debug output; this test enables neither (both are off by default).
-                ScrollControllerPanRequestedEventArgs panArgs = new ScrollControllerPanRequestedEventArgs(null);
-                ScrollControllerPanRequestedEventArgs otherPanArgs = new ScrollControllerPanRequestedEventArgs(null);
-                Verify.IsNull(panArgs.PointerPoint, "PointerPoint is the provided (null) pointer point");
-                Verify.IsFalse(panArgs.Handled, "Handled defaults to False");
-                panArgs.Handled = true;
-                Verify.IsTrue(panArgs.Handled, "Handled set to True");
-                Verify.IsFalse(otherPanArgs.Handled, "Instances do not share their Handled flag");
-                panArgs.Handled = false;
-                Verify.IsFalse(panArgs.Handled, "Handled set back to False");
+                // ScrollControllerPanRequestedEventArgs needs a real PointerPoint: its constructor's verbose trace
+                // (ScrollControllerPanRequestedEventArgs.cpp:15) formats the PointerPoint without a null check, and no public API returns a
+                // PointerPoint without live pointer input in this test host. ScrollPresenterHelpersCoverageInteractionTests covers it with a mouse press.
             });
         }
 
@@ -827,16 +821,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             ScrollToAndVerify(scrollPresenter, 400.0, 0.0, ScrollingSnapPointsMode.Ignore, 400.0, 0.0, "scroll to the middle of the content");
 
-            RunOnUIThread.Execute(() => { Verify.AreEqual(expectedAnchor, scrollPresenter.CurrentAnchor, "The child centered on the viewport anchor point is the anchor"); });
+            double anchorLeftBeforeInsertion = 0.0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(expectedAnchor, scrollPresenter.CurrentAnchor, "The child centered on the viewport anchor point is the anchor");
+                anchorLeftBeforeInsertion = expectedAnchor.TransformToVisual(stackPanel).TransformPoint(new Point(0, 0)).X;
+            });
 
             Log.Comment("Inserting a 50px wide child before the anchor.");
             AutoResetEvent viewChangedEvent = new AutoResetEvent(false);
             TypedEventHandler<ScrollPresenter, object> viewChangedHandler = (sender, args) => { viewChangedEvent.Set(); };
+            Border inserted = null;
 
             RunOnUIThread.Execute(() =>
             {
                 scrollPresenter.ViewChanged += viewChangedHandler;
-                Border inserted = new Border() { Width = 50, Height = 150, Background = new SolidColorBrush(Microsoft.UI.Colors.Orange) };
+                inserted = new Border() { Width = 50, Height = 150, Background = new SolidColorBrush(Microsoft.UI.Colors.Orange) };
                 stackPanel.Children.Insert(0, inserted);
                 scrollPresenter.RegisterAnchorCandidate(inserted);
             });
@@ -844,10 +845,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsTrue(viewChangedEvent.WaitOne(DefaultWaitTimeInMS), "Waiting for the ViewChanged event caused by the anchoring offset adjustment");
             IdleSynchronizer.Wait();
 
+            double adjustedHorizontalOffset = 0.0;
+
             RunOnUIThread.Execute(() =>
             {
                 scrollPresenter.ViewChanged -= viewChangedHandler;
-                Verify.AreEqual(450.0, scrollPresenter.HorizontalOffset, "HorizontalOffset grows by the inserted width to keep the anchor in place");
+
+                // Layout rounding snaps the inserted width to physical pixels (for example 62.5 -> 63 pixels, 50.4 DIPs, at 125% scale),
+                // so the expected adjustment is the inserted child's arranged width, which is also how far the anchor moved.
+                double insertedWidth = inserted.ActualWidth;
+                double anchorLeft = expectedAnchor.TransformToVisual(stackPanel).TransformPoint(new Point(0, 0)).X;
+                Log.Comment("Inserted child arranged width: {0}, anchor left in the Content: {1} -> {2}", insertedWidth.ToString(CultureInfo.InvariantCulture), anchorLeftBeforeInsertion.ToString(CultureInfo.InvariantCulture), anchorLeft.ToString(CultureInfo.InvariantCulture));
+                VerifyIsClose(50.0, insertedWidth, 1.0, "The inserted child's arranged width is its Width up to layout rounding");
+                VerifyIsClose(anchorLeftBeforeInsertion + insertedWidth, anchorLeft, 0.01, "The anchor moved right by the inserted child's arranged width");
+
+                adjustedHorizontalOffset = scrollPresenter.HorizontalOffset;
+                VerifyIsClose(400.0 + insertedWidth, adjustedHorizontalOffset, 0.01, "HorizontalOffset grows by the inserted child's arranged width to keep the anchor in place");
                 Verify.AreEqual(0.0, scrollPresenter.VerticalOffset, "VerticalOffset is unaffected");
                 Verify.AreEqual(expectedAnchor, scrollPresenter.CurrentAnchor, "The anchor element is unchanged");
 
@@ -860,7 +873,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual(450.0, scrollPresenter.HorizontalOffset, "HorizontalOffset is unchanged after inserting content after the anchor");
+                Verify.AreEqual(adjustedHorizontalOffset, scrollPresenter.HorizontalOffset, "HorizontalOffset is unchanged after inserting content after the anchor");
                 Verify.AreEqual(0.0, scrollPresenter.VerticalOffset, "VerticalOffset is unchanged after inserting content after the anchor");
             });
 
@@ -1101,6 +1114,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.Fail(description + " unexpectedly threw " + e.GetType().Name + ": " + e.Message);
                 return null;
             }
+        }
+
+        private static void VerifyIsClose(double expected, double actual, double tolerance, string message)
+        {
+            Verify.IsLessThanOrEqual(Math.Abs(expected - actual), tolerance,
+                string.Format(CultureInfo.InvariantCulture, "{0}: expected {1} (+/- {2}), actual {3}", message, expected, tolerance, actual));
         }
 
         private static void VerifySucceeds(Action operation, string description)

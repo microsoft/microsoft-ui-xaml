@@ -185,7 +185,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "A ScrollControllerPanRequestedEventArgs created from the PointerPoint of a real mouse press returns that PointerPoint and Handled=False.")]
+        [TestProperty("Description", "A ScrollControllerPanRequestedEventArgs created from the PointerPoint of a real mouse press returns that PointerPoint, Handled defaults to False and round-trips per instance.")]
         public void PanRequestedEventArgsReturnTheMousePointerPoint()
         {
             using (var setup = new TestSetupHelper("ScrollPresenter Tests"))
@@ -211,9 +211,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Log.Comment("Result: " + resultTextBox.Value);
                 Verify.AreEqual(
-                    "PointerDeviceType=Mouse, SamePointerId=True, SameTimestamp=True, SamePosition=True, Handled=False",
+                    "PointerDeviceType=Mouse, SamePointerId=True, SameTimestamp=True, SamePosition=True, Handled=False, HandledAfterSetTrue=True, OtherHandled=False, HandledAfterSetFalse=False",
                     resultTextBox.Value,
-                    "ScrollControllerPanRequestedEventArgs.PointerPoint is the provided mouse PointerPoint and Handled defaults to False");
+                    "ScrollControllerPanRequestedEventArgs.PointerPoint is the provided mouse PointerPoint, Handled defaults to False, round-trips and is per instance");
 
                 TestSetupHelper.GoBack();
             }
@@ -390,9 +390,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             public void RotateWheelWithControlKey(int wheelDelta)
             {
                 Log.Comment("Ctrl+mouse-wheel delta " + wheelDelta.ToString(CultureInfo.InvariantCulture));
-                KeyboardHelper.PressDownModifierKey(ModifierKey.Control);
                 try
                 {
+                    // Inside the try: PressDownModifierKey sends Control down before it waits for idle, so a failed wait must still release it.
+                    KeyboardHelper.PressDownModifierKey(ModifierKey.Control);
                     InputHelper.RotateWheel(ScrollPresenter, wheelDelta);
                 }
                 finally

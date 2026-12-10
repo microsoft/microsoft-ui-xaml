@@ -24,18 +24,28 @@ namespace MUXControlsTestApp
             {
                 PointerPoint pointerPoint = e.GetCurrentPoint(null);
                 ScrollControllerPanRequestedEventArgs args = new ScrollControllerPanRequestedEventArgs(pointerPoint);
+                ScrollControllerPanRequestedEventArgs otherArgs = new ScrollControllerPanRequestedEventArgs(pointerPoint);
                 PointerPoint storedPointerPoint = args.PointerPoint;
+                bool defaultHandled = args.Handled;
+                args.Handled = true;
+                bool handledAfterSetTrue = args.Handled;
+                bool otherHandled = otherArgs.Handled;
+                args.Handled = false;
+                bool handledAfterSetFalse = args.Handled;
 
                 txtPanRequestedEventArgsResult.Text = storedPointerPoint == null ?
                     "PointerPoint=null" :
                     string.Format(
                         CultureInfo.InvariantCulture,
-                        "PointerDeviceType={0}, SamePointerId={1}, SameTimestamp={2}, SamePosition={3}, Handled={4}",
+                        "PointerDeviceType={0}, SamePointerId={1}, SameTimestamp={2}, SamePosition={3}, Handled={4}, HandledAfterSetTrue={5}, OtherHandled={6}, HandledAfterSetFalse={7}",
                         storedPointerPoint.PointerDeviceType,
                         storedPointerPoint.PointerId == pointerPoint.PointerId,
                         storedPointerPoint.Timestamp == pointerPoint.Timestamp,
                         storedPointerPoint.Position == pointerPoint.Position,
-                        args.Handled);
+                        defaultHandled,
+                        handledAfterSetTrue,
+                        otherHandled,
+                        handledAfterSetFalse);
             }
             catch (Exception ex)
             {
