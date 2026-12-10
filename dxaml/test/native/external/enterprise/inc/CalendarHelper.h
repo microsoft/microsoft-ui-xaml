@@ -5,6 +5,7 @@
 
 #include <XamlTailored.h>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <tuple>
 
@@ -495,17 +496,54 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
         // Moves the mouse to the center of 'target' and waits for XAML to route the pointer there.
-        // Callers must move from a distinct location because zero-delta moves may be suppressed by Win32.
+        // If the OS cursor is already at the target center (for example on a test retry or /iterations:2
+        // where EnsureInputReady does not re-run), nudges away first and waits for routing so Win32
+        // cannot suppress a zero-delta move or coalesce the nudge with the return move.
         void MoveMouseAndWait(xaml::FrameworkElement^ target)
         {
             auto state = m_state;
-            RunOnUIThread([state, target]()
+            wf::Point centerLogical{};
+            RunOnUIThread([&centerLogical, target]()
             {
-                state->arrived->Reset();
-                state->target = Platform::WeakReference(target);
+                centerLogical.X = static_cast<float>(target->ActualWidth * 0.5);
+                centerLogical.Y = static_cast<float>(target->ActualHeight * 0.5);
+                centerLogical = target->TransformToVisual(nullptr)->TransformPoint(centerLogical);
             });
-            TestServices::InputHelper->MoveMouse(target);
-            state->arrived->WaitForDefault();
+
+            const auto targetPhysical = TestServices::WindowHelper->ConvertToPhysicalDisplayLocation(centerLogical);
+            const LONG targetX = static_cast<LONG>(targetPhysical.X);
+            const LONG targetY = static_cast<LONG>(targetPhysical.Y);
+
+            POINT cursor{};
+            const bool haveCursor = (::GetPhysicalCursorPos(&cursor) != FALSE) || (::GetCursorPos(&cursor) != FALSE);
+            const bool alreadyAtTarget = !haveCursor
+                || (std::abs(cursor.x - targetX) <= 1 && std::abs(cursor.y - targetY) <= 1);
+
+            auto moveAndWait = [&](int dx, int dy)
+            {
+                RunOnUIThread([state, target]()
+                {
+                    state->arrived->Reset();
+                    state->target = Platform::WeakReference(target);
+                });
+                if (dx == 0 && dy == 0)
+                {
+                    TestServices::InputHelper->MoveMouse(target);
+                }
+                else
+                {
+                    TestServices::InputHelper->MoveMouse(target, dx, dy);
+                }
+                state->arrived->WaitForDefault();
+            };
+
+            if (alreadyAtTarget)
+            {
+                const int nudgeX = (haveCursor && cursor.x > targetX) ? -2 : 2;
+                moveAndWait(nudgeX, 0);
+            }
+
+            moveAndWait(0, 0);
             TestServices::WindowHelper->WaitForIdle();
         }
 
