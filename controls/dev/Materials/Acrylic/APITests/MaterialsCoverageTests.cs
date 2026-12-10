@@ -443,6 +443,68 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: host a MicaBackdrop in a SystemBackdropElement in the test content and read the displayed screen pixel at
+        //           its center: first for a backdrop created with Kind=BaseAlt, then for a new one with the default Kind (Base),
+        //           then change Kind of that connected backdrop to BaseAlt and back to Base.
+        // Expected: the two kinds render differently (checked first, as a precondition); changing Kind on the connected
+        //           backdrop repaints it like a backdrop created with that Kind.
+        // A failure means: Kind changes are not applied to a MicaBackdrop that is already in use.
+        [TestMethod]
+        public void MicaBackdropKindChangeRepaintsConnectedBackdrop()
+        {
+            SystemBackdropElement host = null;
+            MicaBackdrop mica = null;
+            (int X, int Y) center = default;
+
+            RunOnUIThread.Execute(() =>
+            {
+                Log.Comment("MicaController.IsSupported() = " + MicaController.IsSupported());
+                Verify.IsTrue(MicaController.IsSupported(), "Environment precondition: Mica is supported on this machine");
+                host = new SystemBackdropElement
+                {
+                    Width = 200,
+                    Height = 200,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                };
+                Content = host;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    center = GetScreenPixelAtCenter(host);
+                    CallProduct("Connecting a BaseAlt MicaBackdrop", () => host.SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt });
+                });
+                Color baseAltPixel = ReadSettledScreenPixel(center, "a new BaseAlt backdrop");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    mica = new MicaBackdrop();
+                    Verify.AreEqual(MicaKind.Base, mica.Kind, "Default Kind");
+                    CallProduct("Connecting a Base MicaBackdrop", () => host.SystemBackdrop = mica);
+                });
+                Color basePixel = ReadSettledScreenPixel(center, "a new Base backdrop");
+                Verify.IsFalse(ColorsMatch(basePixel, baseAltPixel), string.Format(CultureInfo.InvariantCulture,
+                    "Precondition: Base ({0}) and BaseAlt ({1}) Mica render differently on this machine", basePixel, baseAltPixel));
+
+                VerifyKindChangeRepaints(mica, MicaKind.BaseAlt, center, baseAltPixel);
+                VerifyKindChangeRepaints(mica, MicaKind.Base, center, basePixel);
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    CallProduct("Disconnecting the MicaBackdrop", () => host.SystemBackdrop = null);
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
         // Scenario (needs the per-user "Transparency effects" setting to be changeable on the test machine): save the
         //           setting and turn transparency effects on, connect an acrylic brush, then turn transparency off and on again
         //           the way the Settings app does (EnableTransparency plus a WM_SETTINGCHANGE broadcast); finally restore the
@@ -509,9 +571,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         //           is specific to updating the running cross-fade).
         //           A later FallbackColor change on the settled fallback brush animates that same color brush to the new
         //           color; the animated value is only visible in the rendered output, so the test samples the screen pixel at
-        //           the center of the painted rectangle until it shows the new (opaque) color.
-        // A failure means: a FallbackColor change during the acrylic-to-fallback transition is lost when animations are off, or
-        //                  a settled fallback brush does not follow FallbackColor changes.
+        //           the center of the painted rectangle every frame until it shows the new (opaque) color. With animations
+        //           off that change is not visibly animated: the frames go from the old color to the new one without a
+        //           color ramp in between.
+        // A failure means: a FallbackColor change during the acrylic-to-fallback transition is lost when animations are off,
+        //                  a settled fallback brush does not follow FallbackColor changes, or it animates them although
+        //                  animations are off.
         [TestMethod]
         public void FallbackColorChangedDuringCrossFadeIsUsedWhenSystemAnimationsAreOff()
         {
@@ -549,11 +614,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var repaintColor = Color.FromArgb(255, 220, 40, 40);
                     CompositionBrush settled = null;
                     (int X, int Y) center = default;
+                    Color before = default;
                     RunOnUIThread.Execute(() =>
                     {
                         settled = api.CompositionBrush;
                         center = GetScreenPixelAtCenter((FrameworkElement)Content);
-                        var before = ReadScreenPixel(center);
+                        before = ReadScreenPixel(center);
                         Log.Comment(string.Format(CultureInfo.InvariantCulture, "Screen pixel ({0},{1}) before the repaint: {2}", center.X, center.Y, before));
                         Verify.AreEqual((byte)255, before.A, "Precondition: the screen pixel at the rectangle's center can be read");
                         Verify.IsFalse(ColorsMatch(before, repaintColor), "Precondition: the rectangle is not already painted with the new color");
@@ -563,12 +629,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     });
 
                     Color lastPixel = default;
+                    var transitionPixels = new List<Color>();
                     bool repainted = WaitForFrameCondition(() =>
                         {
                             lastPixel = ReadScreenPixel(center);
-                            return ReferenceEquals(settled, api.CompositionBrush) && ColorsMatch(lastPixel, repaintColor);
+                            if (!ReferenceEquals(settled, api.CompositionBrush))
+                            {
+                                return false;
+                            }
+                            if (ColorsMatch(lastPixel, repaintColor))
+                            {
+                                return true;
+                            }
+                            if (!ColorsMatch(lastPixel, before))
+                            {
+                                transitionPixels.Add(lastPixel);
+                            }
+                            return false;
                         });
                     Verify.IsTrue(repainted, "The settled fallback brush should paint the new FallbackColor (last screen pixel " + lastPixel + ")");
+                    // With animations off the color change is not animated (AcrylicBrush::MakeColorAnimation uses the shortest
+                    // allowed duration), so the rendered frames jump from the old color to the new one. One or two frames in
+                    // between are tolerated for frame timing; an animated transition shows a color ramp over many frames.
+                    Verify.IsTrue(transitionPixels.Count <= 2, string.Format(CultureInfo.InvariantCulture,
+                        "With animations off the FallbackColor change should not be animated: {0} frames showed a color between {1} and {2} ({3})",
+                        transitionPixels.Count, before, repaintColor, string.Join(", ", transitionPixels.GetRange(0, Math.Min(5, transitionPixels.Count)))));
                     RunOnUIThread.Execute(() => Log.Comment("CompositionColorBrush.Color after the repaint: " + ((CompositionColorBrush)settled).Color));
                 }
                 finally
@@ -736,6 +821,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Runs a product call that may throw on the UI thread and reports the exception as a test failure.
+        private static void CallProduct(string what, Action call)
+        {
+            try
+            {
+                call();
+            }
+            catch (Exception e)
+            {
+                Verify.Fail(string.Format(CultureInfo.InvariantCulture, "{0} threw {1} (0x{2:X8}): {3}", what, e.GetType().Name, e.HResult, e.Message));
+            }
+        }
+
         [StructLayout(LayoutKind.Sequential)]
         private struct NativePoint
         {
@@ -791,6 +889,49 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static bool ColorsMatch(Color actual, Color expected)
         {
             return actual.A == 255 && Math.Abs(actual.R - expected.R) <= 2 && Math.Abs(actual.G - expected.G) <= 2 && Math.Abs(actual.B - expected.B) <= 2;
+        }
+
+        // Waits until the displayed screen pixel at 'point' is readable and has not changed for SettledFrameCount rendered
+        // frames (a newly connected system backdrop fades in), and returns it.
+        private static Color ReadSettledScreenPixel((int X, int Y) point, string what)
+        {
+            const int SettledFrameCount = 10;
+            Color candidate = default;
+            int sameFrames = 0;
+            bool settled = WaitForFrameCondition(() =>
+            {
+                var pixel = ReadScreenPixel(point);
+                if (pixel.A == 255 && ColorsMatch(pixel, candidate))
+                {
+                    sameFrames++;
+                }
+                else
+                {
+                    candidate = pixel;
+                    sameFrames = 0;
+                }
+                return sameFrames >= SettledFrameCount;
+            });
+            Verify.IsTrue(settled, string.Format(CultureInfo.InvariantCulture, "The screen pixel ({0},{1}) should settle for {2} (last {3})", point.X, point.Y, what, candidate));
+            Log.Comment(string.Format(CultureInfo.InvariantCulture, "Settled screen pixel for {0}: {1}", what, candidate));
+            return candidate;
+        }
+
+        private static void VerifyKindChangeRepaints(MicaBackdrop mica, MicaKind kind, (int X, int Y) center, Color expectedPixel)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                CallProduct("Changing MicaBackdrop.Kind to " + kind, () => mica.Kind = kind);
+                Verify.AreEqual(kind, mica.Kind, "Kind changed on the connected backdrop");
+            });
+            Color lastPixel = default;
+            bool repainted = WaitForFrameCondition(() =>
+            {
+                lastPixel = ReadScreenPixel(center);
+                return ColorsMatch(lastPixel, expectedPixel);
+            });
+            Verify.IsTrue(repainted, string.Format(CultureInfo.InvariantCulture,
+                "Changing Kind to {0} on the connected backdrop should paint it like a new {0} backdrop ({1}); last screen pixel {2}", kind, expectedPixel, lastPixel));
         }
 
         private static bool IsColorBrush(CompositionBrush brush, Color color)
