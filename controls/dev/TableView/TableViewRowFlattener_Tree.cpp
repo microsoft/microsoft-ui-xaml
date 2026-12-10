@@ -747,6 +747,10 @@ void TableViewRowFlattener::RebuildTreeRows()
         m_treeRowsInFlight = true;
         m_treeRowsPending = false;
         auto const done = wil::scope_exit([this]() noexcept { m_treeRowsInFlight = false; });
+        if (std::exchange(m_treeRootsResetPending, false))
+        {
+            m_filterOverlayCollapsed.clear();
+        }
 
         std::vector<winrt::IInspectable> items;
         std::vector<NodeRow> rows;
@@ -1295,8 +1299,17 @@ void TableViewRowFlattener::InsertTreeRows(int32_t index, std::vector<winrt::IIn
     for (size_t i = 0; i < rows.size(); ++i)
     {
         m_nodeRows.insert(m_nodeRows.begin() + index + i, std::move(rows[i]));
-        SubscribeToNode(m_nodeRows[index + i]);
-        SubscribeToChildren(m_nodeRows[index + i]);
+        // App code: a row that cannot follow its node is still inserted, so m_nodeRows and m_treeRows stay in step, and
+        // the rows are rebuilt on the next turn.
+        try
+        {
+            SubscribeToNode(m_nodeRows[index + i]);
+            SubscribeToChildren(m_nodeRows[index + i]);
+        }
+        catch (...)
+        {
+            QueueTreeRowsRebuild();
+        }
         m_treeRows.get().InsertAt(static_cast<uint32_t>(index + i), items[i]);
     }
 }
@@ -1355,14 +1368,16 @@ void TableViewRowFlattener::OnNodeListChanged(
         return;
     }
 
+    const auto change = args.CollectionChange();
+    const bool isRootsReset = isRoots && change == winrt::Windows::Foundation::Collections::CollectionChange::Reset;
     if (m_treeRowsInFlight)
     {
+        // A recompute during a rebuild or splice: the rebuild it waits for starts context rows expanded again too.
+        m_treeRootsResetPending = m_treeRootsResetPending || isRootsReset;
         m_treeRowsPending = true;
         return;
     }
 
-    const auto change = args.CollectionChange();
-    const bool isRootsReset = isRoots && change == winrt::Windows::Foundation::Collections::CollectionChange::Reset;
     if (m_treeRowsStale && !isRootsReset)
     {
         // Rebuilt once the change ends (OnViewItemsChanged), not per node list it touches.

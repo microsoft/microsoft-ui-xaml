@@ -335,17 +335,24 @@ void TableViewRowFlattener::Start()
         m_viewPropertyChangedToken = notify.PropertyChanged(
             [weakThis](winrt::IInspectable const&, winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventArgs const& args)
             {
+                // Only these two names matter; any other (CanGroup, IsLive*...) pins nothing.
+                auto const name = args.PropertyName();
+                const bool isGroups = name == L"CollectionGroups";
+                if (!isGroups && name != L"CollectionNodes")
+                {
+                    return;
+                }
                 // The owner is released after the flattener, whose tracker references it owns.
                 winrt::IInspectable owner{ nullptr };
                 if (auto strongThis = weakThis.lock())
                 {
                     if ((owner = strongThis->m_pinOwner()))
                     {
-                        if (args.PropertyName() == L"CollectionGroups")
+                        if (isGroups)
                         {
                             strongThis->AttachViewGroups();
                         }
-                        else if (args.PropertyName() == L"CollectionNodes")
+                        else
                         {
                             strongThis->m_attachViewNodesPending = true;
                             strongThis->RunPendingAttachViewGroups();

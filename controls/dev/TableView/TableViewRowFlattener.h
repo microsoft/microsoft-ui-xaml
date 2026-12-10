@@ -484,6 +484,9 @@ private:
     bool m_treeRowsInFlight{ false };
     bool m_treeRowsPending{ false };
     bool m_treeRowsStale{ false };
+    // A roots Reset (the view recomputed) arrived while the rows were being changed: the pending rebuild clears the
+    // filter overlay, as the Reset itself would have.
+    bool m_treeRootsResetPending{ false };
     bool m_treeRebuildQueued{ false };
     // A handler that changes the tree on every rebuild: after this many passes the next one waits a turn.
     static constexpr int c_maxTreeRebuildPasses = 8;
