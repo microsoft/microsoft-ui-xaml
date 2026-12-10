@@ -129,6 +129,151 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VerifyFocusIsOnElementWithName(L"myOverflow");
 }
 
+        static void VerifyHyperlinkWithoutSelection(const wchar_t* hostMarkup)
+        {
+            TestCleanupWrapper cleanup;
+            auto caretCleanup = wil::scope_exit([]
+            {
+                TestServices::WindowHelper->SetCaretBrowsingModeGlobal(false, false);
+            });
+            StackPanel^ root;
+            Button^ button;
+            TextBlock^ textBlock;
+            RichTextBlock^ richTextBlock;
+            Hyperlink^ hyperlink;
+            int clickCount = 0;
+            auto clickRegistration = CreateSafeEventRegistration(Hyperlink, Click);
+
+            RunOnUIThread([&]
+            {
+                Platform::String^ markup =
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                    L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"<Button x:Name='before' Content='Before hyperlink'/>";
+                markup += ref new Platform::String(hostMarkup);
+                markup += L"</StackPanel>";
+                root = safe_cast<StackPanel^>(XamlReader::Load(markup));
+                button = safe_cast<Button^>(root->FindName(L"before"));
+                textBlock = dynamic_cast<TextBlock^>(root->FindName(L"host"));
+                richTextBlock = dynamic_cast<RichTextBlock^>(root->FindName(L"host"));
+                hyperlink = safe_cast<Hyperlink^>(root->FindName(L"link"));
+                clickRegistration.Attach(hyperlink, [&clickCount] { ++clickCount; });
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]
+            {
+                auto overflow = dynamic_cast<RichTextBlockOverflow^>(root->FindName(L"overflow"));
+                if (overflow != nullptr)
+                {
+                    VERIFY_IS_TRUE(richTextBlock->HasOverflowContent);
+                    VERIFY_IS_TRUE(hyperlink->ContentStart->VisualParent->Equals(overflow));
+                }
+            });
+
+            for (bool caretEnabled : { false, true })
+            {
+                TestServices::WindowHelper->SetCaretBrowsingModeGlobal(caretEnabled, false);
+                for (int reentry = 0; reentry < 2; ++reentry)
+                {
+                    RunOnUIThread([&] { VERIFY_IS_TRUE(button->Focus(FocusState::Keyboard)); });
+                    TestServices::WindowHelper->WaitForIdle();
+                    TestServices::KeyboardHelper->Tab();
+                    TestServices::WindowHelper->WaitForIdle();
+                    RunOnUIThread([&]
+                    {
+                        VERIFY_IS_TRUE(FocusManager::GetFocusedElement(root->XamlRoot)->Equals(hyperlink));
+                        VERIFY_ARE_EQUAL(FocusState::Keyboard, hyperlink->FocusState);
+                        if (textBlock != nullptr)
+                        {
+                            VERIFY_IS_FALSE(textBlock->IsTextSelectionEnabled);
+                            VERIFY_IS_NULL(textBlock->SelectionStart);
+                            VERIFY_IS_NULL(textBlock->SelectionEnd);
+                        }
+                        else
+                        {
+                            VERIFY_IS_FALSE(richTextBlock->IsTextSelectionEnabled);
+                            VERIFY_IS_NULL(richTextBlock->SelectionStart);
+                            VERIFY_IS_NULL(richTextBlock->SelectionEnd);
+                        }
+                    });
+                    TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+                    TestServices::WindowHelper->WaitForIdle();
+                    RunOnUIThread([&]
+                    {
+                        VERIFY_ARE_EQUAL((caretEnabled ? 2 : 0) + reentry + 1, clickCount);
+                    });
+                }
+            }
+
+            RunOnUIThread([&]
+            {
+                VERIFY_IS_TRUE(button->Focus(FocusState::Keyboard));
+                if (textBlock != nullptr)
+                {
+                    textBlock->IsTextSelectionEnabled = true;
+                    textBlock->Select(textBlock->ContentStart, textBlock->ContentStart);
+                }
+                else
+                {
+                    richTextBlock->IsTextSelectionEnabled = true;
+                    richTextBlock->Select(richTextBlock->ContentStart, richTextBlock->ContentStart);
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]
+            {
+                VERIFY_IS_TRUE(hyperlink->Focus(FocusState::Keyboard));
+                auto start = textBlock != nullptr ? textBlock->SelectionStart : richTextBlock->SelectionStart;
+                auto end = textBlock != nullptr ? textBlock->SelectionEnd : richTextBlock->SelectionEnd;
+                VERIFY_IS_NOT_NULL(start);
+                VERIFY_IS_NOT_NULL(end);
+                VERIFY_ARE_EQUAL(hyperlink->ContentStart->Offset, start->Offset);
+                VERIFY_ARE_EQUAL(start->Offset, end->Offset);
+
+                if (textBlock != nullptr)
+                {
+                    textBlock->Select(hyperlink->ContentStart, hyperlink->ContentEnd);
+                }
+                else
+                {
+                    richTextBlock->Select(hyperlink->ContentStart, hyperlink->ContentEnd);
+                }
+                VERIFY_IS_TRUE(button->Focus(FocusState::Keyboard));
+                VERIFY_IS_TRUE(hyperlink->Focus(FocusState::Keyboard));
+                start = textBlock != nullptr ? textBlock->SelectionStart : richTextBlock->SelectionStart;
+                end = textBlock != nullptr ? textBlock->SelectionEnd : richTextBlock->SelectionEnd;
+                VERIFY_IS_NOT_NULL(start);
+                VERIFY_IS_NOT_NULL(end);
+                VERIFY_ARE_EQUAL(hyperlink->ContentStart->Offset, start->Offset);
+                VERIFY_ARE_EQUAL(hyperlink->ContentEnd->Offset, end->Offset);
+            });
+        }
+
+        void CaretBrowsingAutomationIntegrationTests::TextBlockHyperlinkWithoutSelection()
+        {
+            VerifyHyperlinkWithoutSelection(
+                L"<TextBlock x:Name='host'>Before <Hyperlink x:Name='link'>Hyperlink</Hyperlink></TextBlock>");
+        }
+
+        void CaretBrowsingAutomationIntegrationTests::RichTextBlockHyperlinkWithoutSelection()
+        {
+            VerifyHyperlinkWithoutSelection(
+                L"<RichTextBlock x:Name='host' IsTextSelectionEnabled='False'>"
+                L"<Paragraph>Before <Hyperlink x:Name='link'>Hyperlink</Hyperlink></Paragraph></RichTextBlock>");
+        }
+
+        void CaretBrowsingAutomationIntegrationTests::OverflowHyperlinkWithoutSelection()
+        {
+            VerifyHyperlinkWithoutSelection(
+                L"<RichTextBlock x:Name='host' IsTextSelectionEnabled='False' Width='300' Height='20' "
+                L"FontSize='15' LineHeight='20' LineStackingStrategy='BlockLineHeight' "
+                L"OverflowContentTarget='{Binding ElementName=overflow}'>"
+                L"<Paragraph>Before<LineBreak/><Hyperlink x:Name='link'>Hyperlink</Hyperlink></Paragraph>"
+                L"</RichTextBlock><RichTextBlockOverflow x:Name='overflow' Width='300'/>");
+        }
+
         void VerifyCurrentSelection(const wchar_t* selection)
         {
             UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
