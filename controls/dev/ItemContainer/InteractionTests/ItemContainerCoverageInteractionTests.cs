@@ -401,6 +401,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 }
             }
         }
+
         // Scenario: OuterItemContainer contains InnerItemContainer. The mouse hovers the outer container only, then the inner
         //   one (which is also inside the outer one) with two moves, then leaves both.
         // Expected: hovering only the outer container shows UnselectedPointerOver on it and UnselectedNormal on the inner one;
