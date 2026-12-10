@@ -635,10 +635,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(0.0, zeroDeltaArgs.OffsetDelta);
                 Verify.AreEqual(-1, zeroDeltaArgs.CorrelationId);
 
-                // A PointerPoint can only be obtained from real pointer input, so a null one is used. The constructor's verbose trace
-                // (ScrollControllerPanRequestedEventArgs.cpp:15) formats the PointerPoint and would dereference null if ScrollPresenter
-                // verbose tracing were enabled, either by an active verbose ETW session for the MUXC provider or by process-wide
-                // ScrollPresenter debug output; this test enables neither (both are off by default).
+                // No public API returns a PointerPoint without live pointer input (PointerPoint.GetCurrentPoint(1) fails with E_INVALIDARG in
+                // this test host), so a null one is used here; ScrollPresenterHelpersCoverageInteractionTests covers a real mouse PointerPoint.
+                // The constructor's verbose trace (ScrollControllerPanRequestedEventArgs.cpp:15) formats the PointerPoint and would dereference
+                // null if ScrollPresenter verbose tracing were enabled, either by an active verbose ETW session for the MUXC provider or by
+                // process-wide ScrollPresenter debug output; this test enables neither (both are off by default).
                 ScrollControllerPanRequestedEventArgs panArgs = new ScrollControllerPanRequestedEventArgs(null);
                 ScrollControllerPanRequestedEventArgs otherPanArgs = new ScrollControllerPanRequestedEventArgs(null);
                 Verify.IsNull(panArgs.PointerPoint, "PointerPoint is the provided (null) pointer point");
