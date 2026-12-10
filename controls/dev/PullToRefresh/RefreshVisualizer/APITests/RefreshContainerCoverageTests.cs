@@ -16,6 +16,7 @@ using Microsoft.UI.Private.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 using Common;
@@ -39,8 +40,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Values the product defines: RefreshContainer.cpp DEFAULT_PULL_DIMENSION_SIZE, RefreshInfoProviderImpl.h
         // DEFAULT_EXECUTION_RATIO and the composition property name published by RefreshInfoProviderImpl.
         private const double c_defaultPullDimension = 100.0;
-        private const double c_nativeExecutionRatio = 0.8;
-        private const string c_interactionRatioProperty = "InteractionRatio";
+        internal const double c_nativeExecutionRatio = 0.8;
+        internal const string c_interactionRatioProperty = "InteractionRatio";
 
         private const float c_halfPi = (float)(Math.PI / 2.0);
         private const float c_angleTolerance = 0.0001f;
@@ -833,6 +834,68 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
             Verify.IsTrue(tooDeepNotAttached, "A provider 11 levels below the template Root is not found.");
             Verify.AreEqual(0, tooDeepSubscribers, "Nothing subscribed to the provider that was not found.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "When an app template's Root panel is itself an info provider and the tree has neither a first-child provider nor an adaptable ScrollViewer, the Root becomes the Visualizer's provider and drives its state.")]
+        public void TemplateRootInfoProviderIsUsedWhenTreeHasNoScrollViewer()
+        {
+            var container = LoadContainer(200, 300, () => new TextBlock { Text = "Content" }, c =>
+            {
+                c.Template = (ControlTemplate)XamlReader.Load(
+                    @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                        xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                        xmlns:controls='using:Microsoft.UI.Xaml.Controls'
+                        xmlns:local='using:Microsoft.UI.Xaml.Tests.MUXControls.ApiTests'
+                        TargetType='controls:RefreshContainer'>
+                        <local:RefreshContainerCoverageProviderGrid x:Name='Root'>
+                            <ContentPresenter x:Name='ContentPresenter' Content='{TemplateBinding Content}'/>
+                            <Grid x:Name='RefreshVisualizerPresenter'/>
+                        </local:RefreshContainerCoverageProviderGrid>
+                    </ControlTemplate>");
+            });
+
+            bool rootIsProvider = false;
+            bool visualizerHosted = false;
+            bool rootAttached = false;
+            int rootSubscribers = -1;
+            var stateChanges = new List<(RefreshVisualizerState Old, RefreshVisualizerState New)>();
+            TypedEventHandler<RefreshVisualizer, RefreshStateChangedEventArgs> stateHandler = (s, e) => stateChanges.Add((e.OldState, e.NewState));
+            RefreshVisualizerState stateAfterRatio = RefreshVisualizerState.Idle;
+            RefreshVisualizerState stateAfterZero = RefreshVisualizerState.Peeking;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var root = VisualTreeHelper.GetChildrenCount(container) > 0 ? VisualTreeHelper.GetChild(container, 0) as RefreshContainerCoverageProviderGrid : null;
+                rootIsProvider = root != null;
+                var presenter = GetVisualizerPresenter(container);
+                visualizerHosted = presenter != null && ReferenceEquals(presenter, VisualTreeHelper.GetParent(container.Visualizer));
+                if (root != null)
+                {
+                    rootAttached = ReferenceEquals(root, GetInfoProvider(container.Visualizer));
+                    rootSubscribers = root.InteractionRatioChangedSubscriberCount;
+
+                    container.Visualizer.RefreshStateChanged += stateHandler;
+                    root.RaiseInteractionRatio(0.5);
+                    stateAfterRatio = container.Visualizer.State;
+                    root.RaiseInteractionRatio(0.0);
+                    stateAfterZero = container.Visualizer.State;
+                    container.Visualizer.RefreshStateChanged -= stateHandler;
+                }
+            });
+
+            Verify.IsTrue(rootIsProvider, "The app template's Root panel (an info provider) is the container's template root.");
+            Verify.IsTrue(visualizerHosted, "The default Visualizer is hosted by the app template's RefreshVisualizerPresenter.");
+            Verify.IsTrue(rootAttached, "With no provider below it and no ScrollViewer to adapt, the template Root itself becomes the Visualizer's info provider.");
+            Verify.AreEqual(1, rootSubscribers, "The Visualizer subscribed once to the Root's InteractionRatioChanged.");
+            Verify.AreEqual(RefreshVisualizerState.Peeking, stateAfterRatio, "A positive interaction ratio from the Root provider makes the Visualizer peek.");
+            Verify.AreEqual(RefreshVisualizerState.Idle, stateAfterZero, "A zero interaction ratio from the Root provider returns the Visualizer to Idle.");
+            Verify.AreEqual(2, stateChanges.Count, "Exactly two state changes.");
+            if (stateChanges.Count == 2)
+            {
+                VerifyStateChange(stateChanges[0], RefreshVisualizerState.Idle, RefreshVisualizerState.Peeking, "peek");
+                VerifyStateChange(stateChanges[1], RefreshVisualizerState.Peeking, RefreshVisualizerState.Idle, "unpeek");
+            }
         }
 
         [TestMethod]
@@ -1736,76 +1799,91 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        // A UI element that is itself an info provider, as an app could place in RefreshContainer content. It raises
-        // InteractionRatioChanged with args created by the product's PullToRefreshHelperTestApi and counts subscribers.
-        private partial class ProviderGrid : Grid, IRefreshInfoProvider
+        // The info provider grid used by most tests (see RefreshContainerCoverageProviderGrid).
+        private partial class ProviderGrid : RefreshContainerCoverageProviderGrid
         {
-            private CompositionPropertySet _compositionProperties;
-            private TypedEventHandler<IRefreshInfoProvider, RefreshInteractionRatioChangedEventArgs> _interactionRatioChanged;
-
-            public ProviderGrid(Compositor compositor)
+            public ProviderGrid(Compositor compositor) : base(compositor)
             {
-                if (compositor != null)
-                {
-                    _compositionProperties = compositor.CreatePropertySet();
-                    _compositionProperties.InsertScalar(c_interactionRatioProperty, 0.0f);
-                }
             }
+        }
+    }
 
-            public int InteractionRatioChangedSubscriberCount { get; private set; }
+    // A UI element that is itself an info provider, as an app could place in RefreshContainer content or use as the
+    // Root of a RefreshContainer template. It raises InteractionRatioChanged with args created by the product's
+    // PullToRefreshHelperTestApi and counts subscribers. It is public, top-level and Bindable so that XamlReader can
+    // create it from template markup.
+    [Microsoft.UI.Xaml.Data.Bindable]
+    public partial class RefreshContainerCoverageProviderGrid : Grid, IRefreshInfoProvider
+    {
+        private CompositionPropertySet _compositionProperties;
+        private TypedEventHandler<IRefreshInfoProvider, RefreshInteractionRatioChangedEventArgs> _interactionRatioChanged;
 
-            public void RaiseInteractionRatio(double ratio)
+        public RefreshContainerCoverageProviderGrid() : this(null)
+        {
+        }
+
+        public RefreshContainerCoverageProviderGrid(Compositor compositor)
+        {
+            if (compositor != null)
             {
-                _compositionProperties?.InsertScalar(c_interactionRatioProperty, (float)ratio);
-                _interactionRatioChanged?.Invoke(this, PullToRefreshHelperTestApi.CreateRefreshInteractionRatioChangedEventArgsInstance(ratio));
+                _compositionProperties = compositor.CreatePropertySet();
+                _compositionProperties.InsertScalar(RefreshContainerCoverageTests.c_interactionRatioProperty, 0.0f);
             }
+        }
 
-            public double ExecutionRatio => c_nativeExecutionRatio;
+        public int InteractionRatioChangedSubscriberCount { get; private set; }
 
-            public CompositionPropertySet CompositionProperties
+        public void RaiseInteractionRatio(double ratio)
+        {
+            _compositionProperties?.InsertScalar(RefreshContainerCoverageTests.c_interactionRatioProperty, (float)ratio);
+            _interactionRatioChanged?.Invoke(this, PullToRefreshHelperTestApi.CreateRefreshInteractionRatioChangedEventArgsInstance(ratio));
+        }
+
+        public double ExecutionRatio => RefreshContainerCoverageTests.c_nativeExecutionRatio;
+
+        public CompositionPropertySet CompositionProperties
+        {
+            get
             {
-                get
+                if (_compositionProperties == null)
                 {
-                    if (_compositionProperties == null)
-                    {
-                        _compositionProperties = ElementCompositionPreview.GetElementVisual(this).Compositor.CreatePropertySet();
-                        _compositionProperties.InsertScalar(c_interactionRatioProperty, 0.0f);
-                    }
-                    return _compositionProperties;
+                    _compositionProperties = ElementCompositionPreview.GetElementVisual(this).Compositor.CreatePropertySet();
+                    _compositionProperties.InsertScalar(RefreshContainerCoverageTests.c_interactionRatioProperty, 0.0f);
                 }
+                return _compositionProperties;
             }
+        }
 
-            public string InteractionRatioCompositionProperty => c_interactionRatioProperty;
+        public string InteractionRatioCompositionProperty => RefreshContainerCoverageTests.c_interactionRatioProperty;
 
-            public bool IsInteractingForRefresh => false;
+        public bool IsInteractingForRefresh => false;
 
-            public event TypedEventHandler<IRefreshInfoProvider, RefreshInteractionRatioChangedEventArgs> InteractionRatioChanged
+        public event TypedEventHandler<IRefreshInfoProvider, RefreshInteractionRatioChangedEventArgs> InteractionRatioChanged
+        {
+            add
             {
-                add
-                {
-                    _interactionRatioChanged += value;
-                    InteractionRatioChangedSubscriberCount++;
-                }
-                remove
-                {
-                    _interactionRatioChanged -= value;
-                    InteractionRatioChangedSubscriberCount--;
-                }
+                _interactionRatioChanged += value;
+                InteractionRatioChangedSubscriberCount++;
             }
+            remove
+            {
+                _interactionRatioChanged -= value;
+                InteractionRatioChangedSubscriberCount--;
+            }
+        }
 
 #pragma warning disable CS0067 // These events are part of the interface; this provider never raises them.
-            public event TypedEventHandler<IRefreshInfoProvider, object> IsInteractingForRefreshChanged;
-            public event TypedEventHandler<IRefreshInfoProvider, object> RefreshStarted;
-            public event TypedEventHandler<IRefreshInfoProvider, object> RefreshCompleted;
+        public event TypedEventHandler<IRefreshInfoProvider, object> IsInteractingForRefreshChanged;
+        public event TypedEventHandler<IRefreshInfoProvider, object> RefreshStarted;
+        public event TypedEventHandler<IRefreshInfoProvider, object> RefreshCompleted;
 #pragma warning restore CS0067
 
-            public void OnRefreshStarted()
-            {
-            }
+        public void OnRefreshStarted()
+        {
+        }
 
-            public void OnRefreshCompleted()
-            {
-            }
+        public void OnRefreshCompleted()
+        {
         }
     }
 }
