@@ -43,5 +43,21 @@
             <TextBlock Text="Other ItemInvoked triggers:"/>
             <TextBlock x:Name="OtherItemInvokedLogTextBlock" AutomationProperties.Name="OtherItemInvokedLogTextBlock"/>
         </StackPanel>
+
+        <TextBlock Text="ItemContainer nested in another ItemContainer" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,16,0,0"/>
+        <controls:ItemContainer x:Name="OuterItemContainer" AutomationProperties.Name="OuterItemContainer" Width="260" Height="72" HorizontalAlignment="Left">
+            <Grid Background="Transparent">
+                <TextBlock Text="Outer" VerticalAlignment="Center" Margin="8,0"/>
+                <controls:ItemContainer x:Name="InnerItemContainer" AutomationProperties.Name="InnerItemContainer" Width="110" Height="44" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <TextBlock Text="Inner" VerticalAlignment="Center" Margin="8,0"/>
+                </controls:ItemContainer>
+            </Grid>
+        </controls:ItemContainer>
+        <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="OuterItemContainer CombinedStates:"/>
+            <TextBlock x:Name="OuterContainerStateTextBlock" AutomationProperties.Name="OuterContainerStateTextBlock"/>
+            <TextBlock Text="InnerItemContainer CombinedStates:"/>
+            <TextBlock x:Name="InnerContainerStateTextBlock" AutomationProperties.Name="InnerContainerStateTextBlock"/>
+        </StackPanel>
     </StackPanel>
 </local:TestPage>

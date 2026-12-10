@@ -19,8 +19,9 @@ using Point = System.Drawing.Point;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 {
-    // Interaction tests for the checked visual states of ToggleSplitButton that need real mouse or keyboard input, using the
-    // "SplitButtonCoverage" test page (a checked ToggleSplitButton whose CommonStates visual state is exposed to UIA).
+    // Interaction tests for the checked visual states of ToggleSplitButton that need real mouse or keyboard input (also with
+    // simulated touch), and for the UIA invoke of a SplitButton whose primary button has no Invoke pattern, using the
+    // "SplitButtonCoverage" test page.
     [TestClass]
     public class SplitButtonCoverageInteractionTests
     {
@@ -160,6 +161,123 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         Wait.ForIdle();
                     }
                 }
+            }
+        }
+
+        // Scenario: the mouse hovers the primary part of the checked ToggleSplitButton and moves away (positive control). Then
+        //   SplitButtonTestApi.SimulateTouch is turned on through the UIA Toggle pattern of SimulateTouchCheckBox (the mouse
+        //   does not move), and the primary part is hovered, clicked, and clicked again.
+        // Expected: without simulated touch the hovered checked button shows CheckedPrimaryPointerOver; with simulated touch the
+        //   hovered checked button shows plain Checked (touch has no hover visuals), a press shows CheckedTouchPressed, the first
+        //   click toggles it off (Normal, TouchPressed while pressed) and the second click checks it again (Checked).
+        // A failure means: touch users see mouse hover visuals or unchecked visuals on a checked ToggleSplitButton.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the checked ToggleSplitButton visual states when the last pointer input is touch.")]
+        public void VerifyCheckedToggleSplitButtonUnderSimulatedTouchShowsTouchStates()
+        {
+            using (var setup = new TestSetupHelper("SplitButtonCoverage Tests"))
+            {
+                UIObject toggleSplitButton = FindElement.ById("CoverageToggleSplitButton");
+                Verify.IsNotNull(toggleSplitButton, "CoverageToggleSplitButton was found.");
+                var toggle = new ToggleButton(toggleSplitButton);
+                UIObject stateTextBlock = FindElement.ById("ToggleSplitButtonStateTextBlock");
+                UIObject neutralButton = FindElement.ById("NeutralButton");
+                var simulateTouchToggle = new ToggleImplementation(FindElement.ById("SimulateTouchCheckBox"));
+
+                Verify.AreEqual(ToggleState.On, toggle.ToggleState, "The ToggleSplitButton starts checked.");
+                Verify.AreEqual(ToggleState.Off, simulateTouchToggle.ToggleState, "Touch is not simulated initially.");
+
+                var bounds = toggleSplitButton.BoundingRectangle;
+                var primaryPoint = new Point(bounds.X + 20, bounds.Y + bounds.Height / 2);
+
+                bool isLeftButtonDown = false;
+                try
+                {
+                    Log.Comment("Positive control: hovering the primary part with the mouse.");
+                    InputHelper.MoveMouse(primaryPoint);
+                    Verify.AreEqual("CheckedPrimaryPointerOver", stateTextBlock.GetText(), "Hovering the primary part of a checked button with the mouse.");
+                    InputHelper.MoveMouse(neutralButton, 0, 0);
+                    Verify.AreEqual("Checked", stateTextBlock.GetText(), "A checked button without pointer interaction.");
+
+                    Log.Comment("Simulating touch input through the UIA Toggle pattern of SimulateTouchCheckBox.");
+                    simulateTouchToggle.Toggle();
+                    Wait.ForIdle();
+                    Verify.AreEqual(ToggleState.On, simulateTouchToggle.ToggleState);
+
+                    InputHelper.MoveMouse(primaryPoint);
+                    Verify.AreEqual("Checked", stateTextBlock.GetText(), "With touch input a hovered checked button shows no pointer-over state.");
+
+                    PointerInput.Press(PointerButtons.Primary);
+                    isLeftButtonDown = true;
+                    Wait.ForIdle();
+                    Verify.AreEqual("CheckedTouchPressed", stateTextBlock.GetText(), "Pressing a checked button with touch input.");
+                    Verify.AreEqual(ToggleState.On, toggle.ToggleState, "The button toggles on release, not on press.");
+
+                    PointerInput.Release(PointerButtons.Primary);
+                    isLeftButtonDown = false;
+                    Wait.ForIdle();
+                    Verify.AreEqual(ToggleState.Off, toggle.ToggleState, "Clicking the primary part toggles the button off.");
+                    Verify.AreEqual("Normal", stateTextBlock.GetText(), "An unchecked button after a touch click.");
+
+                    PointerInput.Press(PointerButtons.Primary);
+                    isLeftButtonDown = true;
+                    Wait.ForIdle();
+                    Verify.AreEqual("TouchPressed", stateTextBlock.GetText(), "Pressing an unchecked button with touch input.");
+
+                    PointerInput.Release(PointerButtons.Primary);
+                    isLeftButtonDown = false;
+                    Wait.ForIdle();
+                    Verify.AreEqual(ToggleState.On, toggle.ToggleState, "Clicking the primary part again checks the button.");
+                    Verify.AreEqual("Checked", stateTextBlock.GetText(), "A checked, hovered button after a touch click shows plain Checked.");
+                }
+                finally
+                {
+                    if (isLeftButtonDown)
+                    {
+                        PointerInput.Release(PointerButtons.Primary);
+                        Wait.ForIdle();
+                    }
+
+                    if (simulateTouchToggle.ToggleState != ToggleState.Off)
+                    {
+                        simulateTouchToggle.Toggle();
+                        Wait.ForIdle();
+                    }
+                }
+            }
+        }
+
+        // Scenario: a SplitButton whose template uses a PrimaryButton that offers no Invoke pattern is invoked twice through
+        //   its UIA Invoke pattern; then its primary part is clicked with the mouse (positive control for the template wiring).
+        // Expected: each UIA invoke raises SplitButton.Click once, and so does the mouse click.
+        // A failure means: assistive technology cannot invoke a SplitButton whose primary button cannot be invoked through UIA.
+        [TestMethod]
+        [TestProperty("Description", "Verifies UIA Invoke raises SplitButton.Click when the template's PrimaryButton offers no Invoke pattern.")]
+        public void VerifyUiaInvokeClicksSplitButtonWithoutPrimaryInvokePattern()
+        {
+            using (var setup = new TestSetupHelper("SplitButtonCoverage Tests"))
+            {
+                UIObject splitButton = FindElement.ById("NoInvokePatternSplitButton");
+                Verify.IsNotNull(splitButton, "NoInvokePatternSplitButton was found.");
+                UIObject clickCountTextBlock = FindElement.ById("NoInvokePatternClickCountTextBlock");
+                Verify.AreEqual("0", clickCountTextBlock.GetText(), "No Click was raised yet.");
+
+                var invokableSplitButton = new Button(splitButton);
+                invokableSplitButton.Invoke();
+                Wait.ForIdle();
+                Verify.AreEqual("1", clickCountTextBlock.GetText(), "A UIA invoke raises Click once.");
+
+                invokableSplitButton.Invoke();
+                Wait.ForIdle();
+                Verify.AreEqual("2", clickCountTextBlock.GetText(), "A second UIA invoke raises Click again.");
+
+                Log.Comment("Positive control: clicking the primary part with the mouse.");
+                var bounds = splitButton.BoundingRectangle;
+                InputHelper.MoveMouse(new Point(bounds.X + 20, bounds.Y + bounds.Height / 2));
+                PointerInput.Press(PointerButtons.Primary);
+                PointerInput.Release(PointerButtons.Primary);
+                Wait.ForIdle();
+                Verify.AreEqual("3", clickCountTextBlock.GetText(), "A mouse click on the primary part raises Click.");
             }
         }
     }

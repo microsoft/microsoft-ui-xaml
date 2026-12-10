@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
 
@@ -236,6 +237,110 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
             IdleSynchronizer.Wait();
         }
+
+#if MUX_PRERELEASE
+        // Scenario: an ItemContainer in MultiSelectMode=Multiple (which loads the selection check box of its default template)
+        //   gets a new, minimal ControlTemplate after the default one was applied; it is then selected and disabled.
+        // Expected: the new template root replaces the old one, and the container drives the new template's visual state groups:
+        //   Enabled and Multiple, an unselected CombinedStates state, then a selected one, then Disabled.
+        // A failure means: re-templating an ItemContainer (for example through a new Style) leaves it without visual states.
+        // The new template has no PART_SelectionCheckbox, so the test does not depend on how the old check box is handled
+        // (reported as a product concern in the PR).
+        [TestMethod]
+        [TestProperty("Description", "Verifies a Multiple-mode ItemContainer that gets a new template drives the visual states of the new template.")]
+        public void VerifyReTemplatedMultipleModeContainerDrivesNewTemplateStates()
+        {
+            const string newTemplateXaml =
+                @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                    <Grid x:Name='PART_ContainerRoot' Background='Transparent'>
+                      <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name='CombinedStates'>
+                          <VisualState x:Name='UnselectedNormal'/>
+                          <VisualState x:Name='UnselectedPointerOver'/>
+                          <VisualState x:Name='UnselectedPressed'/>
+                          <VisualState x:Name='SelectedNormal'/>
+                          <VisualState x:Name='SelectedPointerOver'/>
+                          <VisualState x:Name='SelectedPressed'/>
+                        </VisualStateGroup>
+                        <VisualStateGroup x:Name='MultiSelectStates'>
+                          <VisualState x:Name='Single'/>
+                          <VisualState x:Name='Multiple'/>
+                        </VisualStateGroup>
+                        <VisualStateGroup x:Name='DisabledStates'>
+                          <VisualState x:Name='Enabled'/>
+                          <VisualState x:Name='Disabled'/>
+                        </VisualStateGroup>
+                      </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                  </ControlTemplate>";
+
+            ItemContainer itemContainer = null;
+            Panel oldContainerRoot = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemContainer = new ItemContainer()
+                {
+                    Width = 120,
+                    Height = 60,
+                    MultiSelectMode = ItemContainerMultiSelectMode.Multiple
+                };
+                Content = itemContainer;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                oldContainerRoot = GetContainerRoot(itemContainer);
+                Verify.AreEqual("Multiple", GetCurrentStateName(itemContainer, "MultiSelectStates"), "The default template shows the Multiple state.");
+                bool hasSelectionCheckbox = false;
+                foreach (UIElement child in oldContainerRoot.Children)
+                {
+                    hasSelectionCheckbox |= child is CheckBox && ((CheckBox)child).Name == "PART_SelectionCheckbox";
+                }
+                Verify.IsTrue(hasSelectionCheckbox, "Multiple mode loaded the selection check box of the default template.");
+
+                Log.Comment("Applying a new template to the templated container.");
+                itemContainer.Template = (ControlTemplate)XamlReader.Load(newTemplateXaml);
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Panel newContainerRoot = GetContainerRoot(itemContainer);
+                Verify.AreNotSame(oldContainerRoot, newContainerRoot, "The new template root replaced the old one.");
+                Verify.AreEqual(0, newContainerRoot.Children.Count, "The new template root has no children (no Child is set).");
+                Verify.IsNull(VisualTreeHelper.GetParent(oldContainerRoot), "The old template root left the tree.");
+                Verify.AreEqual("Enabled", GetCurrentStateName(itemContainer, "DisabledStates"), "The new template shows the Enabled state.");
+                Verify.AreEqual("Multiple", GetCurrentStateName(itemContainer, "MultiSelectStates"), "The new template shows the Multiple state.");
+                VerifyIsUnpressedCombinedState(itemContainer, isSelected: false);
+
+                Log.Comment("Selecting the re-templated container.");
+                itemContainer.IsSelected = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyIsUnpressedCombinedState(itemContainer, isSelected: true);
+
+                Log.Comment("Disabling the re-templated container.");
+                itemContainer.IsEnabled = false;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Disabled", GetCurrentStateName(itemContainer, "DisabledStates"), "The new template shows the Disabled state.");
+                Verify.AreEqual("SelectedNormal", GetCurrentStateName(itemContainer, "CombinedStates"), "The disabled selected container shows SelectedNormal.");
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+#endif
 
 #if MUX_PRERELEASE
         // Scenario: an ItemContainer with CanUserInvoke=UserCanInvoke is invoked through its UIA Invoke provider, once with an

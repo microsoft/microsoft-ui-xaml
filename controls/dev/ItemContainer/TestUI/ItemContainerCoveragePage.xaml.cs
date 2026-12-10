@@ -17,11 +17,15 @@ namespace MUXControlsTestApp
     //   the ItemInvoked events (trigger and OriginalSource name) are exposed through UIA-readable TextBlocks;
     //   CaptureContainerEnabledCheckBox toggles its IsEnabled, and the PointerExited events it receives (including handled
     //   ones) are counted.
+    // - OuterItemContainer / InnerItemContainer: an ItemContainer nested in another one; both CombinedStates visual states
+    //   are exposed through UIA-readable TextBlocks.
     [TopLevelTestPage(Name = "ItemContainerCoverage", Icon = "ItemContainer.png")]
     public sealed partial class ItemContainerCoveragePage : TestPage
     {
         private int _captureLostCount = 0;
         private VisualStateGroup _combinedStatesGroup = null;
+        private VisualStateGroup _outerCombinedStatesGroup = null;
+        private VisualStateGroup _innerCombinedStatesGroup = null;
         private int _pointerExitedCount = 0;
         private PointerEventHandler _pointerExitedHandler = null;
 
@@ -42,22 +46,36 @@ namespace MUXControlsTestApp
             CaptureItemContainer.RemoveHandler(UIElement.PointerExitedEvent, _pointerExitedHandler);
             CaptureItemContainer.AddHandler(UIElement.PointerExitedEvent, _pointerExitedHandler, true /*handledEventsToo*/);
 
-            if (_combinedStatesGroup != null ||
-                VisualTreeHelper.GetChildrenCount(CaptureItemContainer) == 0 ||
-                !(VisualTreeHelper.GetChild(CaptureItemContainer, 0) is FrameworkElement templateRoot))
+            if (_outerCombinedStatesGroup == null)
+            {
+                _outerCombinedStatesGroup = FindCombinedStatesGroup(OuterItemContainer);
+                if (_outerCombinedStatesGroup != null)
+                {
+                    _outerCombinedStatesGroup.CurrentStateChanged += OuterCombinedStates_CurrentStateChanged;
+                    OuterContainerStateTextBlock.Text = _outerCombinedStatesGroup.CurrentState?.Name ?? string.Empty;
+                }
+            }
+
+            if (_innerCombinedStatesGroup == null)
+            {
+                _innerCombinedStatesGroup = FindCombinedStatesGroup(InnerItemContainer);
+                if (_innerCombinedStatesGroup != null)
+                {
+                    _innerCombinedStatesGroup.CurrentStateChanged += InnerCombinedStates_CurrentStateChanged;
+                    InnerContainerStateTextBlock.Text = _innerCombinedStatesGroup.CurrentState?.Name ?? string.Empty;
+                }
+            }
+
+            if (_combinedStatesGroup != null)
             {
                 return;
             }
 
-            foreach (VisualStateGroup group in VisualStateManager.GetVisualStateGroups(templateRoot))
+            _combinedStatesGroup = FindCombinedStatesGroup(CaptureItemContainer);
+            if (_combinedStatesGroup != null)
             {
-                if (group.Name == "CombinedStates")
-                {
-                    _combinedStatesGroup = group;
-                    group.CurrentStateChanged += CombinedStates_CurrentStateChanged;
-                    CaptureContainerStateTextBlock.Text = group.CurrentState?.Name ?? string.Empty;
-                    break;
-                }
+                _combinedStatesGroup.CurrentStateChanged += CombinedStates_CurrentStateChanged;
+                CaptureContainerStateTextBlock.Text = _combinedStatesGroup.CurrentState?.Name ?? string.Empty;
             }
         }
 
@@ -73,11 +91,53 @@ namespace MUXControlsTestApp
                 _combinedStatesGroup.CurrentStateChanged -= CombinedStates_CurrentStateChanged;
                 _combinedStatesGroup = null;
             }
+
+            if (_outerCombinedStatesGroup != null)
+            {
+                _outerCombinedStatesGroup.CurrentStateChanged -= OuterCombinedStates_CurrentStateChanged;
+                _outerCombinedStatesGroup = null;
+            }
+
+            if (_innerCombinedStatesGroup != null)
+            {
+                _innerCombinedStatesGroup.CurrentStateChanged -= InnerCombinedStates_CurrentStateChanged;
+                _innerCombinedStatesGroup = null;
+            }
+        }
+
+        // The template root of a templated ItemContainer holds its CombinedStates visual state group.
+        private static VisualStateGroup FindCombinedStatesGroup(ItemContainer itemContainer)
+        {
+            if (VisualTreeHelper.GetChildrenCount(itemContainer) == 0 ||
+                !(VisualTreeHelper.GetChild(itemContainer, 0) is FrameworkElement templateRoot))
+            {
+                return null;
+            }
+
+            foreach (VisualStateGroup group in VisualStateManager.GetVisualStateGroups(templateRoot))
+            {
+                if (group.Name == "CombinedStates")
+                {
+                    return group;
+                }
+            }
+
+            return null;
         }
 
         private void CombinedStates_CurrentStateChanged(object sender, VisualStateChangedEventArgs e)
         {
             CaptureContainerStateTextBlock.Text = e.NewState?.Name ?? string.Empty;
+        }
+
+        private void OuterCombinedStates_CurrentStateChanged(object sender, VisualStateChangedEventArgs e)
+        {
+            OuterContainerStateTextBlock.Text = e.NewState?.Name ?? string.Empty;
+        }
+
+        private void InnerCombinedStates_CurrentStateChanged(object sender, VisualStateChangedEventArgs e)
+        {
+            InnerContainerStateTextBlock.Text = e.NewState?.Name ?? string.Empty;
         }
 
         private void MultipleModeCheckBox_Checked(object sender, RoutedEventArgs e)

@@ -30,5 +30,26 @@
             <TextBlock Text="Flyout closed:"/>
             <TextBlock x:Name="FlyoutClosedCountTextBlock" AutomationProperties.Name="FlyoutClosedCountTextBlock" Text="0"/>
         </StackPanel>
+        <CheckBox x:Name="SimulateTouchCheckBox" AutomationProperties.Name="SimulateTouchCheckBox" Content="SplitButtonTestApi.SimulateTouch" Checked="SimulateTouchCheckBox_Checked" Unchecked="SimulateTouchCheckBox_Unchecked"/>
+
+        <controls:SplitButton x:Name="NoInvokePatternSplitButton" AutomationProperties.Name="NoInvokePatternSplitButton" Click="NoInvokePatternSplitButton_Click" Width="220" Height="32">
+            <controls:SplitButton.Template>
+                <ControlTemplate TargetType="controls:SplitButton">
+                    <Grid Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="36"/>
+                        </Grid.ColumnDefinitions>
+                        <local:SplitButtonCoverageNoInvokePatternButton x:Name="PrimaryButton" Content="{TemplateBinding Content}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                        <Button x:Name="SecondaryButton" Grid.Column="1" Content="v" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                    </Grid>
+                </ControlTemplate>
+            </controls:SplitButton.Template>
+            <TextBlock Text="Primary button without Invoke pattern"/>
+        </controls:SplitButton>
+        <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="NoInvokePatternSplitButton Click events:"/>
+            <TextBlock x:Name="NoInvokePatternClickCountTextBlock" AutomationProperties.Name="NoInvokePatternClickCountTextBlock" Text="0"/>
+        </StackPanel>
     </StackPanel>
 </local:TestPage>

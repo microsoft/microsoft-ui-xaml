@@ -20,7 +20,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 {
     // Interaction tests for ItemContainer behaviors that need a real UIA client or real mouse input, using the
     // "ItemContainerCoverage" test page: SelectionItem automation events, pointer capture loss during a press and
-    // non-primary mouse buttons, and disabling a hovered container.
+    // non-primary mouse buttons, disabling a hovered or pressed container, and hovering nested containers.
     [TestClass]
     public class ItemContainerCoverageInteractionTests
     {
@@ -305,6 +305,129 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         Wait.ForIdle();
                     }
                 }
+            }
+        }
+
+        // Scenario: the mouse hovers CaptureItemContainer and holds its right button down (the container shows a pressed state;
+        //   the child only captures left presses). Without moving the mouse, the container is disabled through the UIA Toggle
+        //   pattern of the page's IsEnabled check box, the right button is released while it is disabled, and the container is
+        //   enabled again through the same check box.
+        // Expected: the disabled container shows UnselectedNormal; after re-enabling it shows no pressed state, because the
+        //   button it saw pressed was released (UnselectedNormal or UnselectedPointerOver are both accepted: the mouse is still
+        //   over it); moving the mouse over it shows UnselectedPointerOver (positive control).
+        // A failure means: an ItemContainer disabled during a press stays stuck in its pressed state after it is re-enabled.
+        [TestMethod]
+        [TestProperty("Description", "Verifies an ItemContainer disabled while a mouse button is held does not show a pressed state after it is re-enabled.")]
+        public void VerifyButtonReleasedWhileDisabledDoesNotLeavePressedState()
+        {
+            using (var setup = new TestSetupHelper("ItemContainerCoverage Tests"))
+            {
+                UIObject container = FindElement.ById("CaptureItemContainer");
+                Verify.IsNotNull(container, "CaptureItemContainer was found.");
+                UIObject stateTextBlock = FindElement.ById("CaptureContainerStateTextBlock");
+                UIObject captureLostTextBlock = FindElement.ById("CaptureLostCountTextBlock");
+                UIObject enabledCheckBox = FindElement.ById("CaptureContainerEnabledCheckBox");
+                var enabledToggle = new ToggleImplementation(enabledCheckBox);
+                Verify.AreEqual(ToggleState.On, enabledToggle.ToggleState, "CaptureItemContainer starts enabled.");
+
+                bool isRightButtonDown = false;
+                try
+                {
+                    InputHelper.MoveMouse(container, 0, 0);
+                    Verify.AreEqual("UnselectedPointerOver", stateTextBlock.GetText(), "Hovering the enabled container shows UnselectedPointerOver.");
+
+                    Log.Comment("Holding the right mouse button down over the container.");
+                    PointerInput.Press(PointerButtons.Secondary);
+                    isRightButtonDown = true;
+                    Wait.ForIdle();
+                    Verify.AreEqual("UnselectedPressed", stateTextBlock.GetText(), "A right-button press presses the container.");
+                    Verify.AreEqual("0", captureLostTextBlock.GetText(), "The child did not capture the pointer for a right press.");
+
+                    Log.Comment("Disabling the pressed container through the UIA Toggle pattern (the mouse does not move).");
+                    enabledToggle.Toggle();
+                    Wait.ForIdle();
+                    Verify.AreEqual(ToggleState.Off, enabledToggle.ToggleState);
+                    Verify.AreEqual("UnselectedNormal", stateTextBlock.GetText(), "The disabled container shows UnselectedNormal.");
+
+                    Log.Comment("Releasing the right mouse button while the container is disabled.");
+                    PointerInput.Release(PointerButtons.Secondary);
+                    isRightButtonDown = false;
+                    Wait.ForIdle();
+
+                    Log.Comment("Re-enabling the container through the UIA Toggle pattern.");
+                    enabledToggle.Toggle();
+                    Wait.ForIdle();
+                    Verify.AreEqual(ToggleState.On, enabledToggle.ToggleState);
+                    string reEnabledState = stateTextBlock.GetText();
+                    Log.Comment("CombinedStates after re-enabling: " + reEnabledState);
+                    Verify.IsTrue(reEnabledState == "UnselectedNormal" || reEnabledState == "UnselectedPointerOver",
+                        "After re-enabling, the container whose button was released shows no pressed state, actual: " + reEnabledState);
+
+                    Log.Comment("Positive control: moving the mouse over the re-enabled container.");
+                    InputHelper.MoveMouse(container, 5, 5);
+                    Verify.AreEqual("UnselectedPointerOver", stateTextBlock.GetText(), "Hovering the re-enabled container shows UnselectedPointerOver.");
+                }
+                finally
+                {
+                    if (isRightButtonDown)
+                    {
+                        PointerInput.Release(PointerButtons.Secondary);
+                        Wait.ForIdle();
+                    }
+
+                    if (enabledToggle.ToggleState != ToggleState.On)
+                    {
+                        enabledToggle.Toggle();
+                        Wait.ForIdle();
+                    }
+                }
+            }
+        }
+
+        // Scenario: OuterItemContainer contains InnerItemContainer. The mouse hovers the outer container only, then the inner
+        //   one (which is also inside the outer one) with two moves, then leaves both.
+        // Expected: hovering only the outer container shows UnselectedPointerOver on it and UnselectedNormal on the inner one;
+        //   hovering the inner container shows UnselectedPointerOver on both (the pointer is over both) and keeps it while the
+        //   mouse moves inside the inner one; after leaving both the outer container shows UnselectedNormal.
+        // A failure means: hovering a nested ItemContainer clears or never shows the pointer-over state of its parent or itself.
+        // The inner container's state after the mouse leaves it is only logged: it keeps UnselectedPointerOver (reported as a
+        // product concern in the PR).
+        [TestMethod]
+        [TestProperty("Description", "Verifies nested ItemContainers both show their pointer-over state while the inner one is hovered.")]
+        public void VerifyNestedItemContainersShowPointerOverWhileInnerIsHovered()
+        {
+            using (var setup = new TestSetupHelper("ItemContainerCoverage Tests"))
+            {
+                UIObject outer = FindElement.ById("OuterItemContainer");
+                Verify.IsNotNull(outer, "OuterItemContainer was found.");
+                UIObject inner = FindElement.ById("InnerItemContainer");
+                Verify.IsNotNull(inner, "InnerItemContainer was found.");
+                UIObject outerState = FindElement.ById("OuterContainerStateTextBlock");
+                UIObject innerState = FindElement.ById("InnerContainerStateTextBlock");
+                UIObject neutral = FindElement.ById("MultipleModeCheckBox");
+
+                InputHelper.MoveMouse(neutral, 0, 0);
+                Verify.AreEqual("UnselectedNormal", outerState.GetText(), "The outer container starts without pointer-over state.");
+                Verify.AreEqual("UnselectedNormal", innerState.GetText(), "The inner container starts without pointer-over state.");
+
+                Log.Comment("Hovering the outer container away from the inner one.");
+                InputHelper.MoveMouse(outer, 5, 5);
+                Verify.AreEqual("UnselectedPointerOver", outerState.GetText(), "Hovering the outer container shows its pointer-over state.");
+                Verify.AreEqual("UnselectedNormal", innerState.GetText(), "The inner container is not hovered yet.");
+
+                Log.Comment("Hovering the inner container.");
+                InputHelper.MoveMouse(inner, 5, 5);
+                Verify.AreEqual("UnselectedPointerOver", innerState.GetText(), "Hovering the inner container shows its pointer-over state.");
+                Verify.AreEqual("UnselectedPointerOver", outerState.GetText(), "The outer container is still under the pointer.");
+
+                InputHelper.MoveMouse(inner, 15, 10);
+                Verify.AreEqual("UnselectedPointerOver", innerState.GetText(), "Moving inside the inner container keeps its pointer-over state.");
+                Verify.AreEqual("UnselectedPointerOver", outerState.GetText(), "Moving inside the inner container keeps the outer pointer-over state.");
+
+                Log.Comment("Leaving both containers.");
+                InputHelper.MoveMouse(neutral, 0, 0);
+                Verify.AreEqual("UnselectedNormal", outerState.GetText(), "The outer container loses its pointer-over state when the mouse leaves it.");
+                Log.Comment("Diagnostic: inner container state after the mouse left both containers = " + innerState.GetText());
             }
         }
     }
