@@ -1479,6 +1479,14 @@ Entry c_typeEntries[] =
                         false, /* isDependencyProperty */
                         false /* isAttachable */);
                     xamlType.AddMember(
+                        L"IsPenHapticFeedbackEnabled", /* propertyName */
+                        L"Boolean", /* propertyType */
+                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkInputConfiguration>().IsPenHapticFeedbackEnabled()); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkInputConfiguration>().IsPenHapticFeedbackEnabled(unbox_value<bool>(value)); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
                         L"IsPrimaryBarrelButtonInputEnabled", /* propertyName */
                         L"Boolean", /* propertyType */
                         [](winrt::IInspectable instance) { return box_value(instance.as<winrt::InkInputConfiguration>().IsPrimaryBarrelButtonInputEnabled()); },
@@ -1629,7 +1637,7 @@ Entry c_typeEntries[] =
                         L"StrokeContainer", /* propertyName */
                         L"Microsoft.UI.Xaml.Controls.InkStrokeContainer", /* propertyType */
                         [](winrt::IInspectable instance) { return instance.as<winrt::InkPresenter>().StrokeContainer(); },
-                        nullptr, /* setter */
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::InkPresenter>().StrokeContainer(value.as<winrt::Microsoft::UI::Xaml::Controls::InkStrokeContainer>()); },
                         false, /* isContent */
                         false, /* isDependencyProperty */
                         false /* isAttachable */);
@@ -1666,7 +1674,7 @@ Entry c_typeEntries[] =
                 /* Arg 2 - BaseTypeName */ 
                 (PCWSTR)L"Object",
                 /* Arg 3 - Activator func */ 
-                nullptr,
+                (std::function<winrt::IInspectable()>)[](){ return ActivateInstance(L"Microsoft.UI.Xaml.Controls.InkStrokeContainer"); },
                 /* Arg 4 - Populate properties func */ 
                 (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
                 {
