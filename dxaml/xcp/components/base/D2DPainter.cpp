@@ -1151,18 +1151,36 @@ namespace RenderingBackend
                 }
                 m_context->SetTransform(D2D1::Matrix3x2F::Identity());
                 m_transform = {};
+                bool cleared = false;
                 if (atlasReady || layer.allocW > pixelWidth || layer.allocH > pixelHeight)
                 {
                     // The copied/sampled region includes a transparent right/bottom border column/row.
-                    m_context->PushAxisAlignedClip(ToDips(PixelRect{ ox, oy, ox + pixelWidth + 1, oy + pixelHeight + 1 }), D2D1_ANTIALIAS_MODE_ALIASED);
-                    m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
-                    m_context->PopAxisAlignedClip();
+                    const D2D1_RECT_F slotRect = ToDips(PixelRect{ ox, oy, ox + pixelWidth + 1, oy + pixelHeight + 1 });
+                    if (LayerFillClearEnabled())
+                    {
+                        // One copy-blend fill instead of clip+Clear+pop: fewer D2D batch breaks (each costs a buffer
+                        // Map, which is a kernel Lock/Unlock on some drivers). It also covers the content clear below.
+                        m_brush->SetColor(D2D1::ColorF(0, 0, 0, 0));
+                        m_context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+                        m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
+                        m_context->FillRectangle(slotRect, m_brush.Get());
+                        cleared = true;
+                    }
+                    else
+                    {
+                        m_context->PushAxisAlignedClip(slotRect, D2D1_ANTIALIAS_MODE_ALIASED);
+                        m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
+                        m_context->PopAxisAlignedClip();
+                    }
                 }
                 m_context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                 m_context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
                 m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
                 m_context->PushAxisAlignedClip(ToDips(m_damageBounds), D2D1_ANTIALIAS_MODE_ALIASED);
-                m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
+                if (!cleared)
+                {
+                    m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
+                }
                 m_clipState = ClipState{ DeviceRect{ static_cast<float>(ox), static_cast<float>(oy), static_cast<float>(ox + pixelWidth),
                     static_cast<float>(oy + pixelHeight) }, true, 0 };
                 m_clipState.layers = 1;
@@ -1342,6 +1360,12 @@ namespace RenderingBackend
             static bool LayerSlackEnabled() noexcept
             {
                 static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_LAYER_SLACK", nullptr, 0) != 0;
+                return enabled;
+            }
+
+            static bool LayerFillClearEnabled() noexcept
+            {
+                static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_LAYER_FILLCLEAR", nullptr, 0) != 0;
                 return enabled;
             }
 
