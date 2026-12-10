@@ -22,7 +22,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateIndicatorStateStoryboardsInCustomTemplate)
-            TEST_METHOD_PROPERTY(L"Description", L"A custom template with storyboards on all scrolling indicator states cycles NoIndicator -> MouseIndicator -> NoIndicator on mouse moves, and a later keyboard scroll shows TouchIndicator; with animations disabled, hovering a scroll bar shows the separator without animation and a disabled ScrollViewer collapses it.")
+            TEST_METHOD_PROPERTY(L"Description", L"A custom template with storyboards on all scrolling indicator states cycles NoIndicator -> MouseIndicator -> NoIndicator on mouse moves, and a later keyboard scroll shows TouchIndicator; with animations disabled, hovering a scroll bar shows the separator without animation and a disabled ScrollViewer collapses it. Skipped when Windows 'Always show scrollbars' is on (UISettings.AutoHideScrollBars false).")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 

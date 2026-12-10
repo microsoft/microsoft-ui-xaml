@@ -209,11 +209,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         };
         // VerticalOffset whenever a key bubbles to the Grid, i.e. right after the ScrollViewer processed it (UI thread only).
         auto keyOffsets = std::make_shared<std::vector<double>>();
+        auto keyEvent = std::make_shared<Event>();
         auto keyDownRegistration = CreateSafeEventRegistrationForHandledEvents(xaml::UIElement, KeyDownEvent);
         auto scrollViewer = scene.scrollViewer;
-        keyDownRegistration.Attach(scene.root, ref new xaml_input::KeyEventHandler([keyOffsets, scrollViewer](Platform::Object^, xaml_input::KeyRoutedEventArgs^)
+        keyDownRegistration.Attach(scene.root, ref new xaml_input::KeyEventHandler([keyOffsets, keyEvent, scrollViewer](Platform::Object^, xaml_input::KeyRoutedEventArgs^)
         {
             keyOffsets->push_back(scrollViewer->VerticalOffset);
+            keyEvent->Set();
         }));
 
         // Two page-down presses injected back to back: the second one is processed while the first animated scroll is under way.
@@ -230,21 +232,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(offsets.size() > 1 && offsets[1] < 199.0);
         VERIFY_IS_LESS_THAN(std::abs(twoPages.verticalOffset - 400.0), 0.5);
 
-        // A page-down during mouse-wheel inertia pages from the end-of-inertia offset.
+        // A page-down during mouse-wheel inertia pages from the end-of-inertia offset. The key is injected without the
+        // default wait-for-idle (which would also wait for the inertia to finish), so it is processed mid-inertia.
         ChangeViewAndWait(scene.scrollViewer, nullptr, 0.0, nullptr, true /*disableAnimation*/);
         TestServices::InputHelper->MoveMouse(scene.scrollViewer);
         TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { keyOffsets->clear(); });
+        keyEvent->Reset();
         arm();
         TestServices::InputHelper->ScrollMouseWheel(scene.scrollViewer, -3);
         VERIFY_IS_TRUE(changing->event->WaitForNoThrow(std::chrono::milliseconds(5000)));
-        TestServices::KeyboardHelper->GamepadRightTrigger();
+        {
+            KeyboardInjectionIgnoreEventWaitOverride noWait(KeyboardWaitKind::None);
+            TestServices::KeyboardHelper->GamepadRightTrigger();
+        }
+        VERIFY_IS_TRUE(keyEvent->WaitForNoThrow(std::chrono::milliseconds(5000)));
         const ViewState afterInertia = SettledView(scene.scrollViewer);
         double inertiaEnd = -1.0;
         bool isInertial = false;
-        RunOnUIThread([&]() { inertiaEnd = changing->finalVerticalOffset; isInertial = changing->isInertial; });
-        LOG_OUTPUT(L"Wheel inertia end %.1f (inertial=%d), after page %.1f", inertiaEnd, isInertial, afterInertia.verticalOffset);
+        RunOnUIThread([&]() { inertiaEnd = changing->finalVerticalOffset; isInertial = changing->isInertial; offsets = *keyOffsets; });
+        const double offsetAtKey = offsets.empty() ? -1.0 : offsets[0];
+        LOG_OUTPUT(L"Wheel inertia end %.1f (inertial=%d), page key processed at %.1f, after page %.1f", inertiaEnd, isInertial, offsetAtKey, afterInertia.verticalOffset);
         VERIFY_IS_TRUE(isInertial);
         VERIFY_IS_GREATER_THAN(inertiaEnd, 0.0);
+        VERIFY_ARE_EQUAL(1u, offsets.size());
+        // Precondition: the wheel inertia had not reached its target when the page key was processed.
+        VERIFY_IS_LESS_THAN(offsetAtKey, inertiaEnd - 0.5);
         VERIFY_IS_LESS_THAN(std::abs(afterInertia.verticalOffset - (inertiaEnd + 200.0)), 0.5);
         VERIFY_ARE_EQUAL(0.0, afterInertia.horizontalOffset);
     }

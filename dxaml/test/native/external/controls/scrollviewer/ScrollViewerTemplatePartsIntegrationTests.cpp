@@ -15,6 +15,10 @@
 #include <ScrollingCoverageTestHelpers.h>
 #include <collection.h>
 #include <vector>
+#include <roapi.h>
+#include <wrl/client.h>
+#include <wrl/wrappers/corewrappers.h>
+#include <windows.ui.viewmanagement.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -94,6 +98,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             RunOnUIThread([&]() { count = log->noIndicatorCompleted; });
             return count;
         }
+
+        // ABI::Windows::UI::ViewManagement::IUISettings5 (UniversalApiContract 8), which this project's contract version
+        // does not declare; only the first method is used.
+        struct __declspec(uuid("5349d588-0cb5-5f05-bd34-706b3231f0bd")) __declspec(novtable) IUISettings5AutoHide : public IInspectable
+        {
+            virtual HRESULT STDMETHODCALLTYPE get_AutoHideScrollBars(boolean* value) = 0;
+        };
+
+        // The setting DXamlCore::ShouldUseDynamicScrollbars reads: UISettings.AutoHideScrollBars, or the DynamicScrollbars
+        // registry value (default on) where IUISettings5 is not available.
+        bool AreScrollBarsAutoHidden()
+        {
+            ::Microsoft::WRL::ComPtr<IInspectable> inspectable;
+            VERIFY_SUCCEEDED(::RoActivateInstance(::Microsoft::WRL::Wrappers::HStringReference(RuntimeClass_Windows_UI_ViewManagement_UISettings).Get(), &inspectable));
+            ::Microsoft::WRL::ComPtr<IUISettings5AutoHide> settings5;
+            if (inspectable && SUCCEEDED(inspectable.As(&settings5)))
+            {
+                boolean autoHide = TRUE;
+                VERIFY_SUCCEEDED(settings5->get_AutoHideScrollBars(&autoHide));
+                return !!autoHide;
+            }
+            DWORD value = 0;
+            DWORD size = sizeof(value);
+            return ::RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Accessibility", L"DynamicScrollbars", RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS || value != 0;
+        }
     }
 
     bool ScrollViewerTemplatePartsIntegrationTests::ClassSetup()
@@ -145,6 +174,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     void ScrollViewerTemplatePartsIntegrationTests::ValidateIndicatorStateStoryboardsInCustomTemplate()
     {
+        // With Windows' "Always show scrollbars" (AutoHideScrollBars off) ScrollViewer::ChangeVisualState shows the indicators
+        // instead of returning to NoIndicator, so the auto-hide cycle checked below does not exist on that host.
+        const bool autoHideScrollBars = AreScrollBarsAutoHidden();
+        if (!autoHideScrollBars)
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"Windows 'Always show scrollbars' is enabled (UISettings.AutoHideScrollBars is false); the scrolling indicators never auto-hide.");
+            return;
+        }
+
         TestCleanupWrapper cleanup;
         TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 400));
         sh::EnsureForegroundWindow();
