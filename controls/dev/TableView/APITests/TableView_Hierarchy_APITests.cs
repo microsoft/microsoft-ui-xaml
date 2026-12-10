@@ -2303,7 +2303,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // An app's view (A > { A0 > { A00 } }, B) loaded into a table; setup runs on the UI thread before the table is made.
-        private static TableView PlacePlainView(out PlainHierarchyView view, out PlainNode a, out PlainNode a0, Action<PlainHierarchyView, PlainNode, PlainNode> setup = null)
+        private TableView PlacePlainView(out PlainHierarchyView view, out PlainNode a, out PlainNode a0, Action<PlainHierarchyView, PlainNode, PlainNode> setup = null)
         {
             TableView tableView = null;
             PlainHierarchyView madeView = null;

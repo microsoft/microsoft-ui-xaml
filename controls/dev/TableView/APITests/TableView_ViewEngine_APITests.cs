@@ -3616,7 +3616,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(tableView);
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual("A C D", RowLabels(tableView), "Precondition: B left the filter.");
+                Verify.AreEqual("A C D", TreeLabels(tableView), "Precondition: B left the filter.");
                 Verify.AreEqual("C", NameOf(tableView.SelectedItem), "The app's selection after B left the filter is kept.");
                 Verify.AreEqual(1, tableView.SelectedIndex);
                 Verify.AreEqual("-B+C", string.Join(" ", events), "One SelectionChanged, from B to C.");
@@ -3628,7 +3628,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(tableView);
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual("A D C", RowLabels(tableView), "Precondition: C moved to the end.");
+                Verify.AreEqual("A D C", TreeLabels(tableView), "Precondition: C moved to the end.");
                 Verify.AreEqual("A", NameOf(tableView.SelectedItem), "The app's selection made during the move is kept.");
                 Verify.AreEqual(0, tableView.SelectedIndex);
                 Verify.AreEqual("-C+A", string.Join(" ", events), "One SelectionChanged, from C to A.");
