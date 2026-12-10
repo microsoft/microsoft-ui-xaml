@@ -76,6 +76,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestCleanupWrapper cleanup;
 
             ::CustomTypes::XamlCompilerPage^ rootPage;
+            TextBlock^ firstInstance;
             RunOnUIThread([&]()
             {
                 rootPage = ref new ::CustomTypes::XamlCompilerPage();
@@ -99,6 +100,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 auto textBlock = dynamic_cast<TextBlock^>(TreeHelper::GetVisualChildByName(rootPage, L"deferredTextBlock"));
                 VERIFY_IS_NOT_NULL(textBlock);
                 VERIFY_IS_NOT_NULL(textBlock->FontFamily);
+                VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Consolas", textBlock->FontFamily->Source) == 0);
+                VERIFY_ARE_EQUAL(20.0, textBlock->FontSize);
+                VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Chester", textBlock->Text) == 0);
+
+                // Unload the element without the generated helper, which copies the values of the element,
+                // so that its values are only the ones that were stored by the bindings.
+                firstInstance = textBlock;
+                ::Microsoft::UI::Xaml::Markup::XamlMarkupHelper::UnloadObject(textBlock);
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Loading it again without evaluating the bindings gives it the values the bindings assigned.
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NULL(TreeHelper::GetVisualChildByName(rootPage, L"deferredTextBlock"));
+
+                rootPage->FindName(L"deferredTextBlock");
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto textBlock = dynamic_cast<TextBlock^>(TreeHelper::GetVisualChildByName(rootPage, L"deferredTextBlock"));
+                VERIFY_IS_NOT_NULL(textBlock);
+                VERIFY_IS_FALSE(firstInstance == textBlock);
                 VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Consolas", textBlock->FontFamily->Source) == 0);
                 VERIFY_ARE_EQUAL(20.0, textBlock->FontSize);
                 VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Chester", textBlock->Text) == 0);
