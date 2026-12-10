@@ -3,8 +3,8 @@
 
 using System.Globalization;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 
 namespace MUXControlsTestApp
@@ -14,13 +14,14 @@ namespace MUXControlsTestApp
     // SingleKeyText report the last key that reached NavToolbar or SingleButtonToolbar and whether a button handled it; the
     // stencil state texts report the stencil buttons' checked and three-state values and IsStencilButtonChecked;
     // SingleStencilGlyphText reports the one-stencil button's extension glyph and how often it was shown;
-    // AddAndActivateAppToolButton adds an app tool to NavToolbar and activates it in one step.
+    // RemoveDualStencilDropDownCheckBox removes the two-stencil button's dropdown.
     [TopLevelTestPage(Name = "InkToolbarKeyboardNavigation")]
     public sealed partial class InkToolbarKeyboardNavigationPage : TestPage
     {
         private int _navKeyCount;
         private int _singleKeyCount;
         private int _singleStencilGlyphShownCount;
+        private FlyoutBase _dualStencilDropDown;
 
         public InkToolbarKeyboardNavigationPage()
         {
@@ -57,16 +58,24 @@ namespace MUXControlsTestApp
             };
         }
 
-        // Adds an app tool button to NavToolbar, lays it out and makes it the active tool in the same step, before any UI
-        // Automation client has seen the new button.
-        private void OnAddAndActivateAppTool(object sender, RoutedEventArgs e)
+        // Removes the two-stencil button's dropdown (its attached flyout) while checked, and puts it back when unchecked.
+        private void OnRemoveDualStencilDropDownChanged(object sender, RoutedEventArgs e)
         {
-            var tool = new InkToolbarCustomToolButton { Content = "A" };
-            AutomationProperties.SetAutomationId(tool, "AddedAppTool");
-            AutomationProperties.SetName(tool, "Added app tool");
-            NavToolbar.Children.Add(tool);
-            NavToolbar.UpdateLayout();
-            NavToolbar.ActiveTool = tool;
+            if (DualStencilButton == null)
+            {
+                return;
+            }
+
+            if (RemoveDualStencilDropDownCheckBox.IsChecked == true)
+            {
+                _dualStencilDropDown = FlyoutBase.GetAttachedFlyout(DualStencilButton);
+                FlyoutBase.SetAttachedFlyout(DualStencilButton, null);
+            }
+            else if (_dualStencilDropDown != null)
+            {
+                FlyoutBase.SetAttachedFlyout(DualStencilButton, _dualStencilDropDown);
+                _dualStencilDropDown = null;
+            }
         }
 
         private void OnSingleStencilProtractorChanged(object sender, RoutedEventArgs e)

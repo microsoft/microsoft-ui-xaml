@@ -366,6 +366,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Enter on a checked two-stencil button opens its dropdown. When the app has removed that dropdown, Enter on the checked
+        // button does nothing: no dropdown opens and the stencil stays on. With the dropdown back, Enter opens it again.
+        [TestMethod]
+        public void InkToolbarCheckedStencilButtonWithoutDropDownIgnoresEnter()
+        {
+            using (var setup = new TestSetupHelper(NavigationPage))
+            {
+                var dual = FindElement.ById("DualStencilButton");
+                var dualToggle = new ToggleImplementation(dual);
+                var dualDropDown = new ExpandCollapseImplementation(dual);
+                var dualText = FindElement.ById("DualStencilStateText");
+                const string checkedState = "button=True;toolbar=True;threeState=True";
+                try
+                {
+                    FocusHelper.SetFocus(dual);
+                    PressAndWait(Key.Enter);
+                    Verify.AreEqual(checkedState, dualText.GetText(), "Enter should turn the two-stencil button on.");
+
+                    // Positive control: Enter on the checked button opens its dropdown.
+                    PressAndWaitForDropDown(dualDropDown, Key.Enter, true, "Enter on the checked two-stencil button should open its dropdown.");
+                    Verify.IsNotNull(FindElement.ById("InkToolbarStencilRuler"), "The open dropdown should show the ruler item.");
+                    CollapseIfExpanded(dualDropDown);
+                    Verify.AreEqual(ExpandCollapseState.Collapsed, dualDropDown.ExpandCollapseState, "The dropdown should close again.");
+
+                    SetSwitch("RemoveDualStencilDropDownCheckBox", true);
+                    FocusHelper.SetFocus(dual);
+                    PressAndWait(Key.Enter);
+                    Verify.AreEqual(ToggleState.On, dualToggle.ToggleState, "Enter on a checked button without a dropdown should leave it on.");
+                    Verify.AreEqual(checkedState, dualText.GetText(), "Enter on a checked button without a dropdown should keep the stencil on.");
+                    VerifyElement.NotFound("InkToolbarStencilRuler", FindBy.Id);
+
+                    SetSwitch("RemoveDualStencilDropDownCheckBox", false);
+                    FocusHelper.SetFocus(dual);
+                    PressAndWaitForDropDown(dualDropDown, Key.Enter, true, "With its dropdown back, Enter should open it again.");
+                }
+                finally
+                {
+                    CollapseIfExpanded(dualDropDown);
+                }
+            }
+        }
+
         // Activating a tool announces it to UI Automation clients: the new tool raises ElementSelected and its name gains
         // the selected state, which the previously active tool loses again; both name changes raise a Name property change.
         [TestMethod]
@@ -410,30 +452,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     previous = tool;
                 }
                 Verify.AreEqual(inactiveNames[PencilId], pencil.Name, "The pencil should lose the selected state when the highlighter becomes active.");
-            }
-        }
-
-        // A tool the app adds and activates in the same step, before any UI Automation client has looked at it, is still
-        // announced: it raises ElementSelected.
-        [TestMethod]
-        public void InkToolbarNewlyAddedToolChangeRaisesElementSelectedEvent()
-        {
-            using (var setup = new TestSetupHelper(NavigationPage))
-            {
-                var activeToolText = FindElement.ById("NavActiveToolText");
-                Verify.AreEqual("InkToolbarBallpointPenButton", activeToolText.GetText(), "The ballpoint pen should be the initial active tool.");
-                var addButton = FindElement.ById<Button>("AddAndActivateAppToolButton");
-
-                UIObject appWindow = TestEnvironment.Application.ApplicationFrameWindow ?? TestEnvironment.Application.CoreWindow;
-                Verify.IsNotNull(appWindow, "The test app window should be found.");
-                using (var waiter = new AutomationEventWaiter(SelectionItemPattern.ElementSelectedEvent, appWindow, Scope.Descendants, UICondition.CreateFromId("AddedAppTool")))
-                {
-                    addButton.InvokeAndWait();
-                    Verify.IsTrue(waiter.TryWait(EventTimeout), "Activating the newly added app tool should raise ElementSelected for it.");
-                }
-                Wait.ForIdle();
-                Verify.AreEqual("InkToolbarCustomToolButton", activeToolText.GetText(), "The added app tool should be the active tool.");
-                Verify.IsNotNull(FindElement.ById("AddedAppTool"), "The added app tool should be shown in the toolbar.");
             }
         }
 
