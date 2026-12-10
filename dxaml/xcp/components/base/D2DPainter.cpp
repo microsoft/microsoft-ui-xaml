@@ -636,7 +636,7 @@ namespace RenderingBackend
                     return;
                 }
                 m_brush->SetColor(ToD2D(color));
-                if (radiusX > 0 && radiusY > 0)
+                if (radiusX > 0 && radiusY > 0 && !DiagSquareRectsEnabled())
                 {
                     m_context->FillRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), m_brush.Get());
                 }
@@ -658,7 +658,7 @@ namespace RenderingBackend
                     return;
                 }
                 m_brush->SetColor(ToD2D(color));
-                if (radiusX > 0 && radiusY > 0)
+                if (radiusX > 0 && radiusY > 0 && !DiagSquareRectsEnabled())
                 {
                     m_context->DrawRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), m_brush.Get(), thickness);
                 }
@@ -1369,6 +1369,19 @@ namespace RenderingBackend
                 return enabled;
             }
 
+            // Diagnostics only: isolate which primitive drives cached-layer flush cost.
+            static bool DiagSkipTextEnabled() noexcept
+            {
+                static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_SKIP_TEXT", nullptr, 0) != 0;
+                return enabled;
+            }
+
+            static bool DiagSquareRectsEnabled() noexcept
+            {
+                static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_SQUARE_RECTS", nullptr, 0) != 0;
+                return enabled;
+            }
+
             static bool SharedLayerContextEnabled() noexcept
             {
                 static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_LAYER_SHARED_CTX", nullptr, 0) != 0;
@@ -1785,7 +1798,10 @@ namespace RenderingBackend
                 }
                 m_brush->SetColor(ToD2D(color));
                 const D2D1_POINT_2F origin = D2D1::Point2F(run.baselineOrigin.x, run.baselineOrigin.y);
-                if (!run.useColorFont || !DrawColorGlyphRun(origin, glyphRun, color))
+                if (DiagSkipTextEnabled())
+                {
+                }
+                else if (!run.useColorFont || !DrawColorGlyphRun(origin, glyphRun, color))
                 {
                     m_context->DrawGlyphRun(origin, &glyphRun, m_brush.Get(), DWRITE_MEASURING_MODE_NATURAL);
                 }
