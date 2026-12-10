@@ -1228,6 +1228,8 @@ private:
     std::optional<winrt::ExpandCollapseState> TryGetGroupExpandCollapseState(winrt::hstring const& identity);
     using RowExpansionStates = std::vector<std::pair<winrt::hstring, winrt::ExpandCollapseState>>;
     RowExpansionStates CaptureRealizedRowExpansionStates(winrt::hstring const& rootIdentity, bool includeDescendants);
+    // Of the realized rows ExpandAllRows (expand) or CollapseAllRows leaves shown.
+    RowExpansionStates CaptureRealizedRowExpansionStatesForBulk(bool expand);
     void RaisePendingRowExpansionEvents();
     void RaisePendingRowExpansionEvent(winrt::TableViewRow const& row);
     // Tree row identity -> ExpandCollapseState before a toggle, until the rows settle (RaisePendingRowExpansionEvents).

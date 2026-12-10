@@ -909,6 +909,38 @@ std::optional<winrt::ExpandCollapseState> TableView::TryGetGroupExpandCollapseSt
     return std::nullopt;
 }
 
+// A row no container shows was never read by a client, so it gets no event when it is shown later.
+TableView::RowExpansionStates TableView::CaptureRealizedRowExpansionStatesForBulk(bool expand)
+{
+    // The expandable tree rows a container shows now that stay shown: every one on ExpandAllRows, only the roots on
+    // CollapseAllRows.
+    RowExpansionStates states;
+    auto const repeater = m_rowsRepeater.get();
+    auto const provider = m_tableViewSourceRowMetadata;
+    if (!repeater || !provider)
+    {
+        return states;
+    }
+    ForEachRealizedRow([&](winrt::TableViewRow const& row)
+    {
+        try
+        {
+            const auto index = repeater.GetElementIndex(row);
+            TableViewRowInfo info{};
+            if (index < 0 || !TryGetRowInfo(index, info) || info.Kind != TableViewRowKind::Data || info.Level <= 0 ||
+                !info.IsExpandable || (!expand && !info.ParentIdentity.empty()))
+            {
+                return;
+            }
+            states.emplace_back(provider->GetIdentity(index), GroupExpandCollapseState(info.IsExpandable, info.IsExpanded));
+        }
+        catch (...)
+        {
+        }
+    });
+    return states;
+}
+
 // The states a client may hold for tree rows a container shows now: the root's and, with includeDescendants, its shown
 // descendants'. A row no container shows was never read by a client, so it gets no event when it is shown later.
 TableView::RowExpansionStates TableView::CaptureRealizedRowExpansionStates(winrt::hstring const& rootIdentity, bool includeDescendants)
@@ -1377,6 +1409,14 @@ void TableView::ApplyBulkExpansion(bool expand, BulkExpansionAxis axis)
     // Both axes: row expansion under groups also recycles focused header containers.
     auto const focusedGroupIdentity = CaptureFocusedContainerForRestore();
 
+    // As for one row (ApplyGroupExpansionByIdentity): the rows are re-prepared, which forgets the state a UI Automation
+    // client read from a row that stays shown, so the change is raised once the rows settle.
+    RowExpansionStates rowStatesBefore;
+    if (axis == BulkExpansionAxis::Rows && TableViewTestHooks::AutomationListenerExists(winrt::AutomationEvents::PropertyChanged))
+    {
+        rowStatesBefore = CaptureRealizedRowExpansionStatesForBulk(expand);
+    }
+
     bool finished = false;
     auto finishOnThrow = wil::scope_exit([this, &finished, &focusedGroupIdentity]() noexcept
     {
@@ -1471,6 +1511,10 @@ void TableView::ApplyBulkExpansion(bool expand, BulkExpansionAxis axis)
 
     if (changed)
     {
+        for (auto const& [rowIdentity, state] : rowStatesBefore)
+        {
+            m_pendingRowExpansionStates.try_emplace(rowIdentity, state);
+        }
         QueueGroupExpansionRowRefresh();
         // Sync for rows that kept their index; queued for rows whose index the splice shifted.
         if (IsHierarchicalRowSource())

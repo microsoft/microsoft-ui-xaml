@@ -1783,6 +1783,44 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies ExpandAllRows and CollapseAllRows (the table rebuilds its rows) raise ExpandCollapseState once for each expandable row a client read that stays shown, as a single row's expansion does.")]
+        public void VerifyBulkExpansionRaisesExpandCollapseStateForShownRows()
+        {
+            var tableView = Place(MakeTree());
+            foreach (var expand in new[] { true, false })
+            {
+                var context = expand ? "ExpandAllRows" : "CollapseAllRows";
+                var log = new List<string>();
+                CountRowAutomationPropertyChanges(tableView, () =>
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (expand)
+                        {
+                            tableView.ExpandAllRows();
+                        }
+                        else
+                        {
+                            tableView.CollapseAllRows();
+                        }
+                    });
+                    SettleLayout(tableView);
+                }, log, withItem: true);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyTree(tableView, expand ? FullTree : Roots, context);
+                    var events = log.Where(e => e.EndsWith(":ExpandCollapseState")).ToList();
+                    foreach (var name in new[] { "Ada", "Eve" })
+                    {
+                        Verify.AreEqual(1, events.Count(e => e == $"{name}:ExpandCollapseState"), $"{context}: {name} raised once. Events: [{string.Join(",", events)}]");
+                    }
+                    Verify.AreEqual(events.Count, events.Distinct().Count(), $"{context}: no row twice. Events: [{string.Join(",", events)}]");
+                });
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies ExpandRow and CollapseRow on a row no container shows raise no ExpandCollapseState when the row is later scrolled into view.")]
         public void VerifyOffScreenToggleRaisesNoEventWhenShown()
         {
