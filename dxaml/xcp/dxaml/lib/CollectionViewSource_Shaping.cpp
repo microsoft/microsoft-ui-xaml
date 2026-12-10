@@ -56,6 +56,30 @@ namespace
             m_kind = kind;
         }
 
+        using T_abi = typename ObservableTrackerCollection<T>::T_abi;
+
+        // A group description is rejected before it is added while a hierarchy is set, so the rules never hold both.
+        IFACEMETHODIMP SetAt(_In_ UINT index, _In_opt_ T_abi item) override
+        {
+            IFC_RETURN(CheckCanGroup());
+            IFC_RETURN(ObservableTrackerCollection<T>::SetAt(index, item));
+            return S_OK;
+        }
+
+        IFACEMETHODIMP InsertAt(_In_ unsigned index, _In_opt_ T_abi item) override
+        {
+            IFC_RETURN(CheckCanGroup());
+            IFC_RETURN(ObservableTrackerCollection<T>::InsertAt(index, item));
+            return S_OK;
+        }
+
+        IFACEMETHODIMP Append(_In_opt_ T_abi item) override
+        {
+            IFC_RETURN(CheckCanGroup());
+            IFC_RETURN(ObservableTrackerCollection<T>::Append(item));
+            return S_OK;
+        }
+
     protected:
         ShapingDescriptionCollection() = default;
 
@@ -116,6 +140,39 @@ namespace
                 }
             }
 
+            return S_OK;
+        }
+
+        _Check_return_ HRESULT CheckCanGroup()
+        {
+            if (m_kind != DescriptionsKind::GroupDescriptions || !m_ownerRef || !VectorCollectionView::IsHierarchyEnabled())
+            {
+                return S_OK;
+            }
+
+            bool hasHierarchy = false;
+            if (m_ownerKind == OwnerKind::View)
+            {
+                ctl::ComPtr<xaml_data::ICollectionView> spView;
+                IFC_RETURN(m_ownerRef.As(&spView));
+                hasHierarchy = spView && static_cast<VectorCollectionView*>(static_cast<CollectionView*>(spView.Get()))->HasHierarchyDescription();
+            }
+            else if (m_ownerKind == OwnerKind::Source)
+            {
+                ctl::ComPtr<xaml_data::ICollectionViewSource> spOwner;
+                IFC_RETURN(m_ownerRef.As(&spOwner));
+                if (spOwner)
+                {
+                    ctl::ComPtr<xaml_data::IHierarchyDescription> spHierarchy;
+                    IFC_RETURN(spOwner.Cast<CollectionViewSource>()->get_HierarchyDescription(spHierarchy.ReleaseAndGetAddressOf()));
+                    hasHierarchy = !!spHierarchy;
+                }
+            }
+
+            if (hasHierarchy)
+            {
+                IFC_RETURN(VectorCollectionView::CheckHierarchyWithoutGrouping(1));
+            }
             return S_OK;
         }
 
@@ -991,7 +1048,7 @@ _Check_return_ HRESULT CollectionViewSource::OnRulesChanged(UINT rules)
     }
 
     // Culture and live shaping alone shape nothing.
-    if ((rules & (c_sortRules | c_groupRules | c_filterRules)) == 0)
+    if ((rules & (c_sortRules | c_groupRules | c_filterRules | c_hierarchyRules)) == 0)
     {
         return S_OK;
     }
@@ -1299,6 +1356,51 @@ _Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICo
         }
         m_isFilterStale = false;
 
+        // Hierarchy, as set here. A view cannot group and build a hierarchy at the same time, so one that goes is
+        // cleared before the groups are copied and one that comes is set after them.
+        ctl::ComPtr<xaml_data::IHierarchyDescription> spHierarchy;
+        ctl::ComPtr<xaml_data::ICollectionViewHierarchy> spViewHierarchy;
+        bool isSameHierarchy = true;
+        if (VectorCollectionView::IsHierarchyEnabled())
+        {
+            IFC_RETURN(get_HierarchyDescription(spHierarchy.ReleaseAndGetAddressOf()));
+            spViewHierarchy = ctl::query_interface_cast<xaml_data::ICollectionViewHierarchy>(pView);
+            if (spViewHierarchy)
+            {
+                ctl::ComPtr<xaml_data::IHierarchyDescription> spViewDescription;
+                IFC_RETURN(spViewHierarchy->get_HierarchyDescription(spViewDescription.ReleaseAndGetAddressOf()));
+                IFC_RETURN(IsSameObject(spViewDescription.Get(), spHierarchy.Get(), &isSameHierarchy));
+                if (isReplaced())
+                {
+                    return S_OK;
+                }
+            }
+            else if (spHierarchy)
+            {
+                static constexpr WCHAR c_message[] = L"The CollectionViewSource's View cannot build a hierarchy (it does not implement ICollectionViewHierarchy), so its HierarchyDescription must be null.";
+                IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_message) - 1, c_message));
+            }
+        }
+        auto writeHierarchy = [&]() -> HRESULT
+        {
+            IFC_RETURN(beginWrite());
+            if (isReplaced())
+            {
+                return S_OK;
+            }
+            IFC_RETURN(spViewHierarchy->put_HierarchyDescription(spHierarchy.Get()));
+            *pIsRuleWritten = true;
+            return S_OK;
+        };
+        if (!isSameHierarchy && !spHierarchy)
+        {
+            IFC_RETURN(writeHierarchy());
+            if (isReplaced())
+            {
+                return S_OK;
+            }
+        }
+
         // Group.
         {
             BOOLEAN canGroup = FALSE;
@@ -1343,6 +1445,26 @@ _Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICo
                     static constexpr WCHAR c_message[] = L"The CollectionViewSource's View cannot group (CanGroup is false), so its GroupDescriptions must be empty.";
                     IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_message) - 1, c_message));
                 }
+            }
+        }
+
+        if (!isSameHierarchy && spHierarchy)
+        {
+            BOOLEAN canBuildHierarchy = FALSE;
+            IFC_RETURN(spViewHierarchy->get_CanBuildHierarchy(&canBuildHierarchy));
+            if (isReplaced())
+            {
+                return S_OK;
+            }
+            if (!canBuildHierarchy)
+            {
+                static constexpr WCHAR c_message[] = L"The CollectionViewSource's View cannot build a hierarchy (CanBuildHierarchy is false), so its HierarchyDescription must be null.";
+                IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_message) - 1, c_message));
+            }
+            IFC_RETURN(writeHierarchy());
+            if (isReplaced())
+            {
+                return S_OK;
             }
         }
 
@@ -1526,6 +1648,33 @@ _Check_return_ HRESULT CollectionViewSource::OnCultureChanged(_In_ const Propert
     }
 
     IFC_RETURN(OnRulesChanged(c_cultureRules));
+    return S_OK;
+}
+
+// Like Culture, the CollectionViewSource's own value, applied to each view it creates and to View when it changes. A
+// hierarchy is refused, and the value undone, while the CollectionViewSource groups.
+_Check_return_ HRESULT CollectionViewSource::OnHierarchyDescriptionChanged(_In_ const PropertyChangedParams& args)
+{
+    if (m_isRestoringHierarchy)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<xaml_data::IHierarchyDescription> spHierarchy;
+    IFC_RETURN(get_HierarchyDescription(spHierarchy.ReleaseAndGetAddressOf()));
+    UINT groupCount = 0;
+    if (spHierarchy && m_tpGroupDescriptions && VectorCollectionView::IsHierarchyEnabled())
+    {
+        IFC_RETURN(m_tpGroupDescriptions->get_Size(&groupCount));
+    }
+    if (groupCount > 0)
+    {
+        static constexpr WCHAR c_message[] = L"CollectionViewSource.HierarchyDescription cannot be set while GroupDescriptions has items; the change was undone.";
+        IFC_RETURN(RestorePreviousValue(this, args, &m_isRestoringHierarchy, c_message));
+        IFC_RETURN(VectorCollectionView::CheckHierarchyWithoutGrouping(groupCount));
+    }
+
+    IFC_RETURN(OnRulesChanged(c_hierarchyRules));
     return S_OK;
 }
 
@@ -1866,7 +2015,9 @@ _Check_return_ HRESULT CollectionViewSource::HasShapingRules(_Out_ bool* pHasRul
         IFC_RETURN(m_tpGroupDescriptions->get_Size(&groupCount));
     }
 
-    *pHasRules = sortCount > 0 || groupCount > 0 || m_tpCustomSort || HasFilterEventHandlers();
+    ctl::ComPtr<xaml_data::IHierarchyDescription> spHierarchy;
+    IFC_RETURN(get_HierarchyDescription(spHierarchy.ReleaseAndGetAddressOf()));
+    *pHasRules = sortCount > 0 || groupCount > 0 || m_tpCustomSort || HasFilterEventHandlers() || spHierarchy;
     return S_OK;
 }
 
@@ -1917,10 +2068,10 @@ _Check_return_ HRESULT CollectionViewSource::CheckShapingSupported(_In_ IInspect
     {
         if (ctl::is<xaml_data::ICollectionViewFactory>(pSource))
         {
-            static constexpr WCHAR c_factoryMessage[] = L"A CollectionViewSource over an ICollectionViewFactory whose view does not implement ICollectionViewShaping cannot sort, filter or group its View.";
+            static constexpr WCHAR c_factoryMessage[] = L"A CollectionViewSource over an ICollectionViewFactory whose view does not implement ICollectionViewShaping cannot sort, filter, group or build a hierarchy in its View.";
             IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_factoryMessage) - 1, c_factoryMessage));
         }
-        static constexpr WCHAR c_message[] = L"A CollectionViewSource with IsSourceGrouped set cannot sort, filter or group its View.";
+        static constexpr WCHAR c_message[] = L"A CollectionViewSource with IsSourceGrouped set cannot sort, filter, group or build a hierarchy in its View.";
         IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_message) - 1, c_message));
     }
     return S_OK;

@@ -1,0 +1,57 @@
+//  Copyright (c) Microsoft Corporation. All rights reserved.
+
+import "oaidl.idl";
+import "inspectable.idl";
+import "eventtoken.idl";
+
+// Private interfaces between a hierarchical CollectionView's node lists (CollectionNodes and each node's Children) and
+// TableView, which lays out a tree of many rows. Not for public consumption and not shipped in the SDK. Change the IIDs
+// on any change to these declarations; TableView keeps its per-node path for a list that does not answer them.
+
+const UINT32 COLLECTIONVIEWNODEROW_KEYCHARS = 48;
+
+// A node of a list, read without its node object (ICollectionViewNode). Its key: a scalar key's text, formatted as
+// ICollectionViewNodeRows::FormatKey formats it (in KeyChars, KeyLength characters, or in KeyText when longer), or
+// KeyObject (an object key); none of them when the node reports no Key.
+typedef struct CollectionViewNodeRow
+{
+    IInspectable* Item;
+    IInspectable* KeyObject;
+    HSTRING KeyText;
+    UINT32 KeyLength;
+    WCHAR KeyChars[COLLECTIONVIEWNODEROW_KEYCHARS];
+    BOOLEAN HasChildren;
+    BOOLEAN IsContext;
+} CollectionViewNodeRow;
+
+[
+    object,
+    uuid( 0ed594fc-3c44-47bc-a78e-890d2cfa6207 ),
+    local,
+    pointer_default(unique)
+]
+interface ICollectionViewNodeRowsHandler : IUnknown
+{
+    // The node at index of the list the handler was added to (with cookie) changed HasChildren.
+    HRESULT OnHasChildrenChanged([in] UINT64 cookie, [in] UINT32 index);
+};
+
+[
+    object,
+    uuid( 13a69dc0-82fc-466d-ae05-bdda683b5db0 ),
+    local,
+    pointer_default(unique)
+]
+interface ICollectionViewNodeRows : IUnknown
+{
+    // The nodes [begin, begin + count): each Item, KeyObject and KeyText with a reference the caller releases; all
+    // null on failure.
+    HRESULT GetRows([in] UINT32 begin, [in] UINT32 count, [out, size_is(count), annotation("_Out_writes_(count)")] CollectionViewNodeRow* rows);
+
+    // A key (ICollectionViewNode.Key) as a row has it: text for a scalar, else the object (both null for none).
+    HRESULT FormatKey([in, unique, annotation("_In_opt_")] IInspectable* key, [out, annotation("_Outptr_result_maybenull_")] HSTRING* text, [out, annotation("_Outptr_result_maybenull_")] IInspectable** keyObject);
+
+    // The handler hears of this list's nodes' HasChildren changes, with cookie.
+    HRESULT AddRowsHandler([in] ICollectionViewNodeRowsHandler* handler, [in] UINT64 cookie, [out] EventRegistrationToken* token);
+    HRESULT RemoveRowsHandler([in] EventRegistrationToken token);
+};
