@@ -356,6 +356,8 @@ namespace DirectUI::ShapingEngine
         _Check_return_ HRESULT FindInsertPosition(NodeId id, const std::vector<NodeId>& list, _Out_ UINT* pPosition);
         _Check_return_ HRESULT Attach(NodeId id, const HierarchyOutput& output);
         _Check_return_ HRESULT Detach(NodeId id, const HierarchyOutput& output);
+        // Detaches many kept roots in one pass, announced as one Reset of the roots (rows: their kept rows in total).
+        _Check_return_ HRESULT DetachRoots(const std::vector<NodeId>& ids, UINT rows, const HierarchyOutput& output);
         _Check_return_ HRESULT PromoteAncestors(NodeId child, const HierarchyOutput& output);
         _Check_return_ HRESULT DemoteAncestors(NodeId from, const HierarchyOutput& output);
         void AddMatches(NodeId from, int delta);

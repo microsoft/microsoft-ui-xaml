@@ -1824,6 +1824,32 @@ _Check_return_ HRESULT HierarchyStore::Detach(NodeId id, const HierarchyOutput& 
     }
     return S_OK;
 }
+
+_Check_return_ HRESULT HierarchyStore::DetachRoots(const std::vector<NodeId>& ids, UINT rows, const HierarchyOutput& output)
+{
+    std::vector<bool> isDetached(nodes.size(), false);
+    for (NodeId id : ids)
+    {
+        if (nodes[id].isKept)
+        {
+            ASSERT(nodes[id].parent == c_noNode);
+            isDetached[id] = true;
+        }
+    }
+
+    const bool isPublished = output.pFlat && IsFlatPublished(rows);
+    roots.erase(std::remove_if(roots.begin(), roots.end(), [&isDetached](NodeId id) { return isDetached[id]; }), roots.end());
+
+    if (auto spVector = NodeVector(c_noNode, output))
+    {
+        IFC_RETURN(spVector->RaiseChanged(wfc::CollectionChange_Reset, 0));
+    }
+    if (isPublished)
+    {
+        IFC_RETURN(RepublishFlat(output));
+    }
+    return S_OK;
+}
 void HierarchyStore::AddMatches(NodeId from, int delta)
 {
     for (NodeId ancestor = from; ancestor != c_noNode && delta != 0; ancestor = nodes[ancestor].parent)
@@ -1970,11 +1996,29 @@ _Check_return_ HRESULT HierarchyStore::InsertNode(NodeId id, const HierarchyOutp
         }
     }
 
+    // Many adopted roots leave the roots in one pass and one Reset, so a consumer does not renumber the roots per root.
+    UINT keptAdopted = 0;
+    UINT keptRows = 0;
     for (NodeId orphan : adopted)
     {
         if (nodes[orphan].isKept)
         {
-            IFC_RETURN(Detach(orphan, output));
+            ++keptAdopted;
+            keptRows += nodes[orphan].keptSubtree;
+        }
+    }
+    if (keptAdopted > c_maxFlatEvents)
+    {
+        IFC_RETURN(DetachRoots(adopted, keptRows, output));
+    }
+    else
+    {
+        for (NodeId orphan : adopted)
+        {
+            if (nodes[orphan].isKept)
+            {
+                IFC_RETURN(Detach(orphan, output));
+            }
         }
     }
 

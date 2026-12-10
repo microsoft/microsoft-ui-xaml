@@ -982,6 +982,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies adding the missing parent of more than 64 roots moves them under it with one Reset of CollectionNodes, not one removal per root, and the result replays and equals a recompute.")]
+        public void VerifyAdoptingManyRootsResetsRootsOnce()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var list = new ObservableCollection<TreeEmployee> { new TreeEmployee { Id = 2, Name = "Solo" } };
+                for (var i = 0; i < 100; i++)
+                {
+                    list.Add(new TreeEmployee { Id = 10 + i, ManagerId = 1, Name = $"R{i}" });
+                }
+                var cvs = MakeTreeSource(list);
+                var roots = ((ICollectionViewHierarchy)cvs.View).CollectionNodes;
+                Verify.AreEqual(101, roots.Count, "Precondition: every orphan is a root.");
+                var checker = new ReplayChecker(cvs.View);
+                var changes = new List<CollectionChange>();
+                roots.VectorChanged += (s, e) => changes.Add(e.CollectionChange);
+
+                list.Add(new TreeEmployee { Id = 1, Name = "Top" });
+                checker.Check("add the parent of 100 roots", list, cvs);
+                Verify.AreEqual(0, changes.Count(c => c == CollectionChange.ItemRemoved), "No removal per adopted root.");
+                Verify.AreEqual(1, changes.Count(c => c == CollectionChange.Reset), "One Reset of the roots.");
+                Verify.AreEqual(2, roots.Count, "Solo and Top.");
+                Verify.AreEqual(1, checker.Resets, "One Reset of the flat list.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies context ancestors that lose their last match leave together: while one's Children raises its Reset, another's Children of the same chain is already empty and holds no null node.")]
         public void VerifyDemotedContextChainIsEmptyDuringReset()
         {
