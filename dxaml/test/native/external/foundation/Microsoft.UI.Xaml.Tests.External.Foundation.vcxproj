@@ -160,6 +160,9 @@
     <ClInclude Include="graphics\SwapChain\SCPTestHelper.h" />
     <ClInclude Include="graphics\SwapChain\SwapChainPanelTests.h" />
     <ClInclude Include="hosting\XamlIslandTests.h" />
+    <ClInclude Include="hosting\ApplicationCoverageHostingTests.h" />
+    <ClInclude Include="hosting\MainContentRootUiaHostWindowTests.h" />
+    <ClInclude Include="hosting\XamlCoreHostingCoverageTests.h" />
     <ClInclude Include="input\AccessKeys\AccessKeyIntegrationTests.h" />
     <ClInclude Include="input\AccessKeys\AccessKeyTestHelper.h" />
     <ClInclude Include="input\AccessKeys\BasicAccessKeysTests.h" />
@@ -186,6 +189,7 @@
     <ClInclude Include="input\Focus\AllowFocusOnInteractionTests.h" />
     <ClInclude Include="input\Focus\AllowFocusWhenDisabledTests.h" />
     <ClInclude Include="input\Focus\BasicFocusTests.h" />
+    <ClInclude Include="input\JupiterControlInjectedMessageTests.h" />
     <ClInclude Include="input\Focus\FocusInputActivationTests.h" />
     <ClInclude Include="input\Focus\WindowLoseFocusTest.h" />
     <ClInclude Include="input\Focus\XYFocusTests.h" />
@@ -198,6 +202,7 @@
     <ClInclude Include="input\HitTest\HitTestTransform3D.h" />
     <ClInclude Include="input\HitTest\TouchTargeting.h" />
     <ClInclude Include="input\Keyboard\BasicKeyboardTests.h" />
+    <ClInclude Include="input\Keyboard\WindowMessageCoverageIntegrationTests.h" />
     <ClInclude Include="input\Pointer\BasicPointerTests.h" />
     <ClInclude Include="input\Pointer\CoreWindowInteropTests.h" />
     <ClInclude Include="input\Pointer\PointerRegressionTests.h" />
@@ -325,6 +330,9 @@
     <ClCompile Include="graphics\SwapChain\SCPTestHelper.cpp" />
     <ClCompile Include="hosting\XamlIslandTests.cpp" />
     <ClCompile Include="hosting\WindowlessXamlIslandTests.cpp" />
+    <ClCompile Include="hosting\ApplicationCoverageHostingTests.cpp" />
+    <ClCompile Include="hosting\MainContentRootUiaHostWindowTests.cpp" />
+    <ClCompile Include="hosting\XamlCoreHostingCoverageTests.cpp" />
     <ClCompile Include="input\AccessKeys\BasicAccessKeysTests.cpp" />
     <ClCompile Include="input\AccessKeys\ButtonAccessKeyIntegrationTests.cpp" />
     <ClCompile Include="input\AccessKeys\ContentDialogAccessKeyIntegrationTests.cpp" />
@@ -352,6 +360,7 @@
     <ClCompile Include="input\ElementSoundPlayer\ElementSoundPlayerTests.cpp" />
     <ClCompile Include="input\Engagement\BasicEngagementTests.cpp" />
     <ClCompile Include="input\Focus\BasicFocusTests.cpp" />
+    <ClCompile Include="input\JupiterControlInjectedMessageTests.cpp" />
     <ClCompile Include="input\Focus\FocusInputActivationTests.cpp" />
     <ClCompile Include="input\Focus\WindowLoseFocusTest.cpp" />
     <ClCompile Include="input\Focus\AllowFocusOnInteractionTests.cpp" />
@@ -366,6 +375,7 @@
     <ClCompile Include="input\HitTest\TouchTargeting.cpp" />
     <ClCompile Include="input\HitTest\GlobalBoundsTests.cpp" />
     <ClCompile Include="input\Keyboard\BasicKeyboardTests.cpp" />
+    <ClCompile Include="input\Keyboard\WindowMessageCoverageIntegrationTests.cpp" />
     <ClCompile Include="input\Pointer\BasicPointerTests.cpp" />
     <ClCompile Include="input\Pointer\ReplayPointerUpdateTests.cpp" />
     <ClCompile Include="input\Pointer\PointerReentrancyTests.cpp" />
