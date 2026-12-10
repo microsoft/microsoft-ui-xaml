@@ -235,6 +235,8 @@ unsealed runtimeclass TableViewRow : Microsoft.UI.Xaml.Controls.Control
     [MUX_DEFAULT_VALUE("false")]
     Boolean IsSelected { get; };
 
+    static Microsoft.UI.Xaml.DependencyProperty IsSelectedProperty { get; };
+
     [MUX_DEFAULT_VALUE("0")]
     Int32 Level { get; };
 
@@ -244,7 +246,6 @@ unsealed runtimeclass TableViewRow : Microsoft.UI.Xaml.Controls.Control
     [MUX_DEFAULT_VALUE("false")]
     Boolean IsExpanded { get; };
 
-    static Microsoft.UI.Xaml.DependencyProperty IsSelectedProperty { get; };
     static Microsoft.UI.Xaml.DependencyProperty LevelProperty { get; };
     static Microsoft.UI.Xaml.DependencyProperty IsExpandableProperty { get; };
     static Microsoft.UI.Xaml.DependencyProperty IsExpandedProperty { get; };
@@ -363,10 +364,6 @@ unsealed runtimeclass TableView : Microsoft.UI.Xaml.Controls.Control
     void CollapseGroup(Object groupKey);
     void ExpandAllGroups();
     void CollapseAllGroups();
-    void ExpandRow(Object item);
-    void CollapseRow(Object item);
-    void ExpandAllRows();
-    void CollapseAllRows();
     Boolean SortByColumn(MU_XC_NAMESPACE.TableViewColumn column, SortDirection direction);
     Boolean ToggleSortDirection(MU_XC_NAMESPACE.TableViewColumn column);
     Boolean ClearSort();
@@ -381,6 +378,10 @@ unsealed runtimeclass TableView : Microsoft.UI.Xaml.Controls.Control
     // Appended after the existing members, so their slots do not move.
     [overload("StartBringItemIntoView")]
     void StartBringItemIntoViewByItem(Object item, Microsoft.UI.Xaml.BringIntoViewOptions options);
+    void ExpandRow(Object item);
+    void CollapseRow(Object item);
+    void ExpandAllRows();
+    void CollapseAllRows();
 
     static Microsoft.UI.Xaml.DependencyProperty ItemsSourceProperty { get; };
     static Microsoft.UI.Xaml.DependencyProperty ColumnsProperty { get; };
