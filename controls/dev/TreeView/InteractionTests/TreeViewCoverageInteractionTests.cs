@@ -120,6 +120,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Description", "After the page removes its DragItemsStarting and DragItemsCompleted handlers and attaches replacements, a drag calls only the replacements.")]
+        public void RemovedDragHandlersAreNotCalledForALaterDrag()
+        {
+            using (var setup = new TestSetupHelper("TreeView Coverage Tests"))
+            {
+                ClickButton("ReplaceDragHandlersButton");
+                Verify.AreEqual("attached", GetText("ReplacementDragTextBlock"), "Precondition: the replacement handlers are attached");
+
+                DragTo("Root.0", "NoDropAreaText");
+
+                Verify.AreEqual("starting=Root.0;completed=Root.0;DropResult=None", GetText("ReplacementDragTextBlock"),
+                    "The replacement handlers get DragItemsStarting and DragItemsCompleted for Root.0");
+                Verify.AreEqual("none", GetText("DragStartingTextBlock"), "The removed DragItemsStarting handler is not called");
+                Verify.AreEqual("none", GetText("DragCompletedTextBlock"), "The removed DragItemsCompleted handler is not called");
+                Verify.AreEqual("order=Root.0,Root.1,Root.2;expanded=Root;selected=", GetState(), "The tree is unchanged");
+            }
+        }
+
         private static void ClickButton(string name)
         {
             var button = new Button(FindElement.ByName(name));

@@ -17,6 +17,8 @@
                     Content="Multiple selection" Click="SetMultipleSelectionButton_Click" />
             <Button x:Name="GetStateButton" AutomationProperties.Name="GetStateButton" Content="Get state" Click="GetStateButton_Click" />
             <CheckBox x:Name="CancelDragCheckBox" AutomationProperties.Name="CancelDragCheckBox" Content="Cancel DragItemsStarting" />
+            <Button x:Name="ReplaceDragHandlersButton" AutomationProperties.Name="ReplaceDragHandlersButton"
+                    Content="Replace drag handlers" Click="ReplaceDragHandlersButton_Click" />
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <TextBlock Text="State:" />
                 <TextBlock x:Name="StateTextBlock" AutomationProperties.Name="StateTextBlock" Text="none" TextWrapping="Wrap" />
@@ -28,6 +30,10 @@
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <TextBlock Text="Drag completed:" />
                 <TextBlock x:Name="DragCompletedTextBlock" AutomationProperties.Name="DragCompletedTextBlock" Text="none" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Replacement handlers:" />
+                <TextBlock x:Name="ReplacementDragTextBlock" AutomationProperties.Name="ReplacementDragTextBlock" Text="none" />
             </StackPanel>
             <!-- Nothing here accepts drops. -->
             <Border x:Name="NoDropArea" AutomationProperties.Name="NoDropArea" Height="150"

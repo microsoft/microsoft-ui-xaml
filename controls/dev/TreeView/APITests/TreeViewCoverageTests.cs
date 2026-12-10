@@ -1139,8 +1139,94 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             GC.KeepAlive(flatList);
         }
 
+        // Scenario: Content mode (TreeViewItem template that binds ItemsSource to Children), Multiple. Data [P(c0, c1, c2), Q]
+        //   with P expanded. Replace Q with Q2 in the data; select P, which selects its children; replace c1 with c1b in P's
+        //   children; then remove c2 from P's children.
+        // Expected: each data change is mirrored in the nodes and rows: a replaced entry gets a new node in the same place and
+        //   its old node is detached. Under the selected P the new child c1b is selected like its siblings, the detached
+        //   nodes of c1 and c2 leave SelectedNodes and their items leave SelectedItems, and P stays selected.
+        // Failure means: TreeViewNode no longer handles a Replace of its items source, or ViewModel::SelectedNodeChildrenChanged
+        //   no longer keeps the selection in sync when the children of a selected node are replaced or removed.
+        [TestMethod]
+        public void VerifyThatReplacedAndRemovedChildrenOfASelectedNodeKeepTheSelectionInSync()
+        {
+            RunCoverageStep(() =>
+            {
+                var c0 = new TreeViewItemSource() { Content = "c0" };
+                var c1 = new TreeViewItemSource() { Content = "c1" };
+                var c2 = new TreeViewItemSource() { Content = "c2" };
+                var c1b = new TreeViewItemSource() { Content = "c1b" };
+                var p = new TreeViewItemSource() { Content = "P" };
+                p.Children.Add(c0);
+                p.Children.Add(c1);
+                p.Children.Add(c2);
+                var q = new TreeViewItemSource() { Content = "Q" };
+                var q2 = new TreeViewItemSource() { Content = "Q2" };
+                var data = new ObservableCollection<TreeViewItemSource>() { p, q };
+                var treeView = LoadContentModeTreeView(400, string.Empty);
+                treeView.SelectionMode = TreeViewSelectionMode.Multiple;
+                treeView.ItemsSource = data;
+                Content = treeView;
+                Content.UpdateLayout();
+                var nodeP = treeView.RootNodes[0];
+                var nodeQ = treeView.RootNodes[1];
+                nodeP.IsExpanded = true;
+                Content.UpdateLayout();
+                Verify.AreEqual("P,c0,c1,c2,Q", DescribeItems(GetFlatList(treeView)), "Precondition: P is expanded");
+                Verify.AreEqual("c0,c1,c2", DescribeItems(nodeP.Children), "Precondition: P's children have nodes");
+                if (nodeP.Children.Count != 3)
+                {
+                    return;
+                }
+                var nodeC1 = nodeP.Children[1];
+                var nodeC2 = nodeP.Children[2];
+
+                data[1] = q2;
+                Content.UpdateLayout();
+                Verify.AreEqual("P,Q2", DescribeItems(treeView.RootNodes), "Replacing Q with Q2 in the data replaces the root node's content");
+                Verify.AreSame(nodeP, treeView.RootNodes[0], "P keeps its node");
+                Verify.IsNull(nodeQ.Parent, "Q's node is detached");
+                Verify.IsFalse(treeView.RootNodes.Contains(nodeQ), "Q's node is no longer a root node");
+                Verify.AreEqual("P,c0,c1,c2,Q2", DescribeItems(GetFlatList(treeView)), "The rows show Q2 in place of Q");
+
+                treeView.SelectedNodes.Add(nodeP);
+                Content.UpdateLayout();
+                Verify.AreEqual("P,c0,c1,c2", DescribeSorted(treeView.SelectedNodes), "Selecting P selects its children");
+                Verify.AreEqual("P,c0,c1,c2", DescribeSorted(treeView.SelectedItems), "SelectedItems holds P and its children");
+
+                p.Children[1] = c1b;
+                Content.UpdateLayout();
+                Verify.AreEqual("c0,c1b,c2", DescribeItems(nodeP.Children), "Replacing c1 with c1b replaces P's second child");
+                Verify.IsNull(nodeC1.Parent, "c1's node is detached");
+                Verify.IsFalse(nodeP.Children.Contains(nodeC1), "c1's node is no longer a child of P");
+                Verify.AreEqual("P,c0,c1b,c2", DescribeSorted(treeView.SelectedNodes), "c1b's node is selected and c1's node is not");
+                Verify.IsFalse(treeView.SelectedNodes.Contains(nodeC1), "c1's detached node left SelectedNodes");
+                Verify.AreEqual("P,c0,c1b,c2", DescribeSorted(treeView.SelectedItems), "SelectedItems holds c1b and not c1");
+                Verify.AreEqual("P,c0,c1b,c2,Q2", DescribeItems(GetFlatList(treeView)), "The rows show c1b in place of c1");
+                if (nodeP.Children.Count == 3)
+                {
+                    VerifyCheckBoxes(treeView, "After replacing c1", nodeP, true, nodeP.Children[0], true, nodeP.Children[1], true, nodeC2, true);
+                }
+
+                p.Children.Remove(c2);
+                Content.UpdateLayout();
+                Verify.AreEqual("c0,c1b", DescribeItems(nodeP.Children), "Removing c2 removes P's last child");
+                Verify.IsNull(nodeC2.Parent, "c2's node is detached");
+                Verify.AreEqual("P,c0,c1b", DescribeSorted(treeView.SelectedNodes), "c2's detached node left SelectedNodes and P is still selected");
+                Verify.AreEqual("P,c0,c1b", DescribeSorted(treeView.SelectedItems), "c2 left SelectedItems");
+                Verify.AreEqual("P,c0,c1b,Q2", DescribeItems(GetFlatList(treeView)), "c2's row is gone");
+                VerifyCheckBoxes(treeView, "After removing c2", nodeP, true);
+            });
+        }
+
         // ---------------------------------------------------------------------------------------------------------------
         // Helpers for the VerifyThat tests.
+
+        // The names of the items (see DescribeItem) in ordinal order, for selections whose order the test doesn't check.
+        private static string DescribeSorted(IEnumerable<object> items)
+        {
+            return String.Join(",", items.Select(DescribeItem).OrderBy(name => name, StringComparer.Ordinal));
+        }
 
         // Runs a step on the UI thread. An exception thrown by the step is reported as a test failure on the test thread
         // instead of escaping on the UI thread and taking down the test host.

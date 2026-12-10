@@ -15,10 +15,12 @@ namespace MUXControlsTestApp
     // expanded. StateTextBlock shows, after "Get state", the children order of Root, which nodes are expanded and the
     // selected nodes. The drag handlers record TreeViewDragItemsStartingEventArgs.Cancel (before and after the handler's
     // own change) and TreeViewDragItemsCompletedEventArgs.DropResult; CancelDragCheckBox makes the starting handler cancel.
+    // "Replace drag handlers" removes those two handlers and attaches replacements that write to ReplacementDragTextBlock.
     [TopLevelTestPage(Name = "TreeView Coverage")]
     public sealed partial class TreeViewCoverageTestPage : TestPage
     {
         private readonly TreeViewNode _root;
+        private bool _dragHandlersReplaced;
 
         public TreeViewCoverageTestPage()
         {
@@ -79,6 +81,35 @@ namespace MUXControlsTestApp
         private void CoverageTreeView_DragItemsCompleted(TreeView sender, TreeViewDragItemsCompletedEventArgs args)
         {
             DragCompletedTextBlock.Text = string.Format(CultureInfo.InvariantCulture, "{0};DropResult={1}",
+                DescribeItems(args.Items), args.DropResult);
+        }
+
+        // Removes the drag handlers attached in markup and attaches replacements that write to ReplacementDragTextBlock,
+        // so a drag shows which handlers the TreeView still calls.
+        private void ReplaceDragHandlersButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_dragHandlersReplaced)
+            {
+                return;
+            }
+            _dragHandlersReplaced = true;
+
+            CoverageTreeView.DragItemsStarting -= CoverageTreeView_DragItemsStarting;
+            CoverageTreeView.DragItemsCompleted -= CoverageTreeView_DragItemsCompleted;
+            CoverageTreeView.DragItemsStarting += ReplacementDragItemsStarting;
+            CoverageTreeView.DragItemsCompleted += ReplacementDragItemsCompleted;
+            ReplacementDragTextBlock.Text = "attached";
+        }
+
+        private void ReplacementDragItemsStarting(TreeView sender, TreeViewDragItemsStartingEventArgs args)
+        {
+            args.Data.RequestedOperation = DataPackageOperation.Move;
+            ReplacementDragTextBlock.Text = string.Format(CultureInfo.InvariantCulture, "starting={0}", DescribeItems(args.Items));
+        }
+
+        private void ReplacementDragItemsCompleted(TreeView sender, TreeViewDragItemsCompletedEventArgs args)
+        {
+            ReplacementDragTextBlock.Text += string.Format(CultureInfo.InvariantCulture, ";completed={0};DropResult={1}",
                 DescribeItems(args.Items), args.DropResult);
         }
 
