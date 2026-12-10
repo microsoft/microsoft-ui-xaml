@@ -1583,6 +1583,10 @@ winrt::FrameworkElement TableViewRow::EnsureExpanderGutter()
     // toggle itself fires on release-inside, matching TableViewGroupHeader.
     if (gutter)
     {
+        // Mirrors the lead cell's Translation (SyncExpanderGutterWithLeadCell), above the frozen cells it scrolls over.
+        winrt::ElementCompositionPreview::SetIsTranslationEnabled(gutter, true);
+        winrt::Canvas::SetZIndex(gutter, TableViewCellsPanel::c_expanderGutterZIndex);
+
         m_gutterPointerPressedRevoker = gutter.PointerPressed(
             winrt::auto_revoke,
             { this, &TableViewRow::OnExpanderGutterPointerPressed });
@@ -1728,27 +1732,6 @@ void TableViewRow::OnExpanderGutterPointerCanceled(
     winrt::PointerRoutedEventArgs const& /*args*/)
 {
     m_isGutterPressed = false;
-}
-
-bool TableViewRow::IsWithinExpanderGutter(const winrt::IInspectable& source) const
-{
-    auto const gutter = m_rowExpanderGutter.get();
-    if (!gutter)
-    {
-        return false;
-    }
-
-    auto const self = static_cast<winrt::DependencyObject>(*this);
-    for (auto current = source.try_as<winrt::DependencyObject>(); current && current != self;
-        current = winrt::VisualTreeHelper::GetParent(current))
-    {
-        if (current == gutter)
-        {
-            return true;
-        }
-    }
-
-    return false;
 }
 
 void TableViewRow::OnCellsArrangedInternal(double leadLeft, double leadWidth, double height)
@@ -2669,15 +2652,10 @@ void TableViewRow::SyncExpanderGutterWithLeadCell(winrt::Panel const& host)
         }
     }
 
-    winrt::ElementCompositionPreview::SetIsTranslationEnabled(gutter, true);
     auto const translation = gutter.Translation();
     if (translation.x != offset || translation.y != 0.0f || translation.z != 0.0f)
     {
         gutter.Translation({ offset, 0.0f, 0.0f });
-    }
-    if (winrt::Canvas::GetZIndex(gutter) != 2)
-    {
-        winrt::Canvas::SetZIndex(gutter, 2);
     }
 }
 

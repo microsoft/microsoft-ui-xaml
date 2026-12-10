@@ -39,6 +39,8 @@ public:
     // Frozen cells paint above scrolled ones, and a reorder-dragged header above both.
     static constexpr int32_t c_frozenZIndex = 1;
     static constexpr int32_t c_reorderDragZIndex = 2;
+    // A tree row's chevron gutter, a sibling of the cells host: above the frozen cells it scrolls over.
+    static constexpr int32_t c_expanderGutterZIndex = c_frozenZIndex + 1;
 
     // Returns the first cell in host whose Tag is the given column (or null). Cells are Tagged with
     // their owning TableViewColumn; this is the inverse of ColumnForCell, shared by the header/row

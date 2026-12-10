@@ -168,8 +168,6 @@ private:
     // True when focus is on the row itself, not cell content (which keeps its own arrow keys).
     bool IsRowItselfFocused();
 
-    // Directional expand/collapse for the keyboard, routed through the owner like the chevron.
-
     // Installs a generated display element as a cell's content, wiring the ContentPresenter Content
     // binding a template column needs. GenerateDisplayElement alone is not a complete cell.
     void AttachCellContent(const winrt::Grid& cellWrapper, const winrt::FrameworkElement& cellElement);
@@ -215,7 +213,6 @@ private:
     void OnExpanderGutterPointerCanceled(
         const winrt::IInspectable& sender,
         const winrt::PointerRoutedEventArgs& args);
-    bool IsWithinExpanderGutter(const winrt::IInspectable& source) const;
     void UpdateExpanderGutterClip();
 
     // Returns true when the rebuild reached the row-chrome refresh (grid lines and row background).
