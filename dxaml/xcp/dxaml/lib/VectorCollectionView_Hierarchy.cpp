@@ -2326,6 +2326,9 @@ _Check_return_ HRESULT VectorCollectionView::RefreshHierarchy()
     std::vector<ctl::ComPtr<IInspectable>> outputItems;
     std::vector<NodeId> order;
     const UINT sourceChangeCount = m_sourceListChangeCount;
+    // As RefreshOverride: Refresh() reads every item again, and live changes app code makes while this runs stay marked.
+    const bool isSourceReread = std::exchange(m_isSourceRereadRequested, false);
+    const UINT64 liveChangeSerial = m_liveChangeSerial;
     UINT size = 0;
 
     IFC_RETURN(spSort->comparer.Initialize(m_tpSortDescriptions.Get(), m_tpCustomSort.Get(), m_culture.Get(), spSort->references));
@@ -2349,6 +2352,9 @@ _Check_return_ HRESULT VectorCollectionView::RefreshHierarchy()
     spFilter = m_tpFilter.Get();
     spStore->Reserve(size);
 
+    // Observed before the items are read, so a change app code makes to an item already read marks it.
+    IFC_RETURN(RebuildLiveShapingItems(liveChangeSerial, true /* isBeforeEvaluation */, isSourceReread));
+
     for (UINT i = 0; i < size; ++i)
     {
         ctl::ComPtr<IInspectable> spItem;
@@ -2361,7 +2367,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshHierarchy()
     IFC_RETURN(spStore->BuildTree(&diagnostics));
     spStore->CollectPreOrder(order);
     IFC_RETURN(spStore->FlatItems(order, &outputItems));
-    IFC_RETURN(RebuildLiveShapingItems());
+    IFC_RETURN(RebuildLiveShapingItems(liveChangeSerial));
     LogHierarchyDataError(diagnostics.duplicateCount, diagnostics.cycleCount);
 
     const bool wasHierarchical = m_isHierarchical;

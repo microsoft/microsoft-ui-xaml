@@ -416,6 +416,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => Verify.AreEqual("Ann(0) Cat(1) Bob(1) Dee(0)* Eli(1)", Tree(cvs.View), "Eli brings Dee back as context."));
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a live sort key that the Filter changes during a Refresh of a tree, after the Refresh read it, is restored: the node moves to its place at the next live restore, as on a flat view.")]
+        public void VerifyLiveKeyChangedByFilterDuringTreeRefreshIsRestored()
+        {
+            ICollectionView view = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var list = MakeLiveTree();
+                var cvs = MakeTreeSource(list, IdPath, ParentIdPath);
+                cvs.IsLiveSortingRequested = true;
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                view = cvs.View;
+                var isArmed = false;
+                var shaping = (ICollectionViewShaping)view;
+                shaping.Filter = item =>
+                {
+                    if (isArmed && ((LiveRow)item).Name == "Eli")
+                    {
+                        isArmed = false;
+                        Named(list, "Ann").Score = 1; // read before Eli
+                    }
+                    return true;
+                };
+                Verify.AreEqual("Dee(0) Eli(1) Ann(0) Cat(1) Bob(1)", Tree(view), "Precondition.");
+                isArmed = true;
+                shaping.Refresh();
+                Verify.IsFalse(isArmed, "The filter changed Ann's score during the refresh.");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() => Verify.AreEqual("Ann(0) Cat(1) Bob(1) Dee(0) Eli(1)", Tree(view), "Ann was moved by her new score."));
+        }
+
         #endregion
 
         #region Consumers
