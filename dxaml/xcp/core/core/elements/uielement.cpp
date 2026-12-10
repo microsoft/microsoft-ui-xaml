@@ -6422,9 +6422,14 @@ _Check_return_ HRESULT CUIElement::Focus(_In_ DirectUI::FocusState focusState, _
     FocusMovement movement(this, focusNavigationDirection, focusState);
     movement.animateIfBringIntoView = animateIfBringIntoView;
     movement.requestInputActivation = (inputActivationBehavior == InputActivationBehavior::RequestActivation);
+    const bool reportUnchangedFallbackAsFailure =
+        RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector()->IsFeatureEnabled(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::ReportUnchangedFocusFallbackAsFailure) &&
+        !pFocusManager->IsFocusable(this, true /*ignoreOffScreenPosition*/);
     const FocusMovementResult result = pFocusManager->SetFocusedElement(movement);
     IFC_RETURN(result.GetHResult());
-    *focusChanged = result.WasMoved();
+    // Keep successful same-element requests, but do not report an unchanged descendant as a transfer.
+    *focusChanged = result.WasMoved() && !(reportUnchangedFallbackAsFailure && result.WasNoOp());
 
     return S_OK;
 }
