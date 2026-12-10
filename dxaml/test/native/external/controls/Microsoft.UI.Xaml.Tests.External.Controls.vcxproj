@@ -223,7 +223,9 @@
     <ClInclude Include="relativepanel\RelativePanelIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxAutomationIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxIntegrationTests.h" />
+    <ClInclude Include="richeditbox\RichEditBoxCoverageIntegrationTests.h" />
     <ClInclude Include="richtextblock\RichTextBlockIntegrationTests.h" />
+    <ClInclude Include="richtextblock\RichTextBlockCoverageIntegrationTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerInFlipViewTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerInGridViewTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerInListBoxTests.h" />
@@ -247,6 +249,9 @@
     <ClInclude Include="textbox\TextBoxAutomationIntegrationTests.h" />
     <ClInclude Include="textbox\TextBoxIntegrationTests.h" />
     <ClInclude Include="timepicker\TimePickerCoverageIntegrationTests.h" />
+    <ClInclude Include="textbox\TextControlFlyoutCoverageIntegrationTests.h" />
+    <ClInclude Include="textbox\TextBoxViewCoverageIntegrationTests.h" />
+    <ClInclude Include="textbox\TextBoxCoverageIntegrationTests.h" />
     <ClInclude Include="timepicker\TimePickerIntegrationTests.h" />
     <ClInclude Include="timepickerflyout\TimePickerFlyoutAutomationIntegrationTests.h" />
     <ClInclude Include="timepickerflyout\TimePickerFlyoutIntegrationTests.h" />
@@ -386,8 +391,10 @@
     <ClCompile Include="relativepanel\RelativePanelConstraintIntegrationTests.cpp" />
     <ClCompile Include="relativepanel\RelativePanelIntegrationTests.cpp" />
     <ClCompile Include="richeditbox\RichEditBoxIntegrationTests.cpp" />
+    <ClCompile Include="richeditbox\RichEditBoxCoverageIntegrationTests.cpp" />
     <ClCompile Include="richeditbox\RichEditBoxAutomationIntegrationTests.cpp" />
     <ClCompile Include="richtextblock\RichTextBlockIntegrationTests.cpp" />
+    <ClCompile Include="richtextblock\RichTextBlockCoverageIntegrationTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerIntegrationTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerInFlipViewTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerInGridViewTests.cpp" />
@@ -409,6 +416,9 @@
     <ClCompile Include="textbox\ContextMenuEventArgsIntegrationTests.cpp" />
     <ClCompile Include="textbox\InputValidationCommandParentIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxIntegrationTests.cpp" />
+    <ClCompile Include="textbox\TextControlFlyoutCoverageIntegrationTests.cpp" />
+    <ClCompile Include="textbox\TextBoxViewCoverageIntegrationTests.cpp" />
+    <ClCompile Include="textbox\TextBoxCoverageIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxAutomationIntegrationTests.cpp" />
     <ClCompile Include="timepicker\TimePickerCoverageIntegrationTests.cpp" />
     <ClCompile Include="timepicker\TimePickerIntegrationTests.cpp" />
