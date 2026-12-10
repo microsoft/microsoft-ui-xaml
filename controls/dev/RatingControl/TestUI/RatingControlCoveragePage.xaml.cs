@@ -1,0 +1,81 @@
+﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+
+namespace MUXControlsTestApp
+{
+    // Test page for RatingControlCoverageInteractionTests: reports which images an image RatingControl shows in
+    // its foreground while the mouse is over it.
+    [TopLevelTestPage(Name = "RatingControlCoverage")]
+    public sealed partial class RatingControlCoveragePage : TestPage
+    {
+        public RatingControlCoveragePage()
+        {
+            this.InitializeComponent();
+
+            // handledEventsToo: the rating marks its pointer events handled. These handlers run after the rating has
+            // updated its items for the pointer-over state.
+            CoverageImageRating.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnRatingPointerMoved), true);
+            CoverageImageRating.AddHandler(UIElement.PointerExitedEvent, new PointerEventHandler(OnRatingPointerExited), true);
+        }
+
+        private void OnRatingPointerMoved(object sender, PointerRoutedEventArgs e)
+        {
+            CoverageImageRatingForeground.Text = DescribeForegroundImages();
+        }
+
+        private void OnRatingPointerExited(object sender, PointerRoutedEventArgs e)
+        {
+            CoverageImageRatingForeground.Text = "none";
+        }
+
+        // Distinct file names of the foreground item images, in item order, e.g. "rating_set.png".
+        private string DescribeForegroundImages()
+        {
+            var panel = FindDescendantByName(CoverageImageRating, "RatingForegroundStackPanel") as Panel;
+            if (panel == null)
+            {
+                return "no foreground panel";
+            }
+
+            var names = new List<string>();
+            foreach (var child in panel.Children)
+            {
+                var uri = ((child as Image)?.Source as BitmapImage)?.UriSource;
+                string name = uri == null ? "?" : uri.ToString().Substring(uri.ToString().LastIndexOf('/') + 1);
+                if (!names.Contains(name))
+                {
+                    names.Add(name);
+                }
+            }
+            return names.Count == 0 ? "no items" : string.Join(",", names);
+        }
+
+        private static DependencyObject FindDescendantByName(DependencyObject root, string name)
+        {
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is FrameworkElement element && element.Name == name)
+                {
+                    return child;
+                }
+                var found = FindDescendantByName(child, name);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+            return null;
+        }
+    }
+}
