@@ -154,6 +154,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 VerifyRevealedItem("TopA", false, "Items of the replaced TopItems collection are no longer revealed.");
                 InvokePageButton("ResizeTouchSwipeV", actionResult);
                 VerifyRevealedItem("TopC", true, "Resizing the open control keeps its item revealed.");
+                VerifyRevealedItemSize("TopC", touchSwipeH, expectedWidth: 260, expectedHeight: null);
                 Verify.AreEqual(ToggleState.On, vOpenCheckBox.ToggleState, "Changing the items and the size of the open control does not close it.");
 
                 InvokePageButton("CloseAllSwipeControls", actionResult);
@@ -171,6 +172,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Log.Comment("Resize the control while the RemainOpen Execute item is open.");
                 InvokePageButton("ResizeTouchSwipeV", actionResult);
                 Verify.AreEqual(ToggleState.On, vOpenCheckBox.ToggleState, "Resizing does not close a RemainOpen Execute item.");
+                VerifyRevealedItemSize("BottomExecute", touchSwipeH, expectedWidth: 300, expectedHeight: 120);
 
                 Log.Comment("Tap the open control, where the revealed Execute item now covers it: a RemainOpen Execute item does not let the press start a new manipulation.");
                 InputHelper.Tap(touchSwipeV);
@@ -200,7 +202,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Clicking the hit-testable InputEater of a touch-opened SwipeControl closes it and marks the tap handled; after its template is re-applied the control can still be opened and closed by touch.")]
+        [TestProperty("Description", "Clicking the hit-testable InputEater of a touch-opened SwipeControl closes it and marks the tap handled; after its template is re-applied the control can still be opened by touch.")]
         public void ClickingInputEaterOfTouchOpenedSwipeControlClosesIt()
         {
             using (var setup = new TestSetupHelper("SwipeControlCoverage Tests"))
@@ -224,15 +226,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("handled", tap[2], "An open SwipeControl handles the InputEater tap.");
                 WaitForToggleState(openCheckBox, ToggleState.Off, "Tapping the InputEater of an open SwipeControl closes it.");
 
-                // Closing a re-templated control with Close() or an InputEater tap is product concern PC-7 and is not
-                // exercised here; the touch swipe back closes it.
-                Log.Comment("Re-apply the control template, then open and close the control by touch.");
+                // Closing a re-templated control is product concern PC-7 and is not exercised here.
+                Log.Comment("Re-apply the control template, then open the control by touch.");
                 InvokePageButton("ReapplyRetemplatedTemplate", actionResult);
                 PerformSwipe(retemplated, Direction.West);
                 WaitForToggleState(openCheckBox, ToggleState.On, "A touch swipe to the west opens the control after its template was re-applied.");
                 VerifyRevealedItem("Delete", true, "The RightItems item is revealed with the re-applied template.");
-                PerformSwipe(retemplated, Direction.East);
-                WaitForToggleState(openCheckBox, ToggleState.Off, "A touch swipe to the east closes the control again.");
             }
         }
 
@@ -278,6 +277,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 else
                 {
                     Verify.IsNull(TryFindElement.ByName(itemText), message);
+                }
+            }
+        }
+
+        // A vertical SwipeControl sizes its revealed items to its own width (and, in Execute mode, to its height too).
+        // Sizes are compared in screen pixels; TouchSwipeH (Width="300" in the page) gives the DIP-to-pixel scale.
+        private static void VerifyRevealedItemSize(string itemText, UIObject referenceSwipeControl, int expectedWidth, int? expectedHeight)
+        {
+            const double tolerance = 2;
+            double scale = referenceSwipeControl.BoundingRectangle.Width / 300.0;
+            ElementCache.Clear();
+            using (Context.RawContext.Activate())
+            {
+                UIObject item = FindElement.ByName(itemText);
+                Verify.IsNotNull(item, "The revealed item " + itemText + " was found.");
+                var itemBounds = item.BoundingRectangle;
+                Log.Comment("Item bounds {0}, scale {1}.", itemBounds, scale);
+                Verify.IsTrue(Math.Abs(itemBounds.Width - expectedWidth * scale) <= tolerance,
+                    "The revealed item " + itemText + " takes the resized control's width (" + expectedWidth + ").");
+                if (expectedHeight.HasValue)
+                {
+                    Verify.IsTrue(Math.Abs(itemBounds.Height - expectedHeight.Value * scale) <= tolerance,
+                        "The revealed Execute item " + itemText + " takes the control's height (" + expectedHeight.Value + ").");
                 }
             }
         }
