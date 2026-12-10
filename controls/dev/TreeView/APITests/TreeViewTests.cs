@@ -3165,6 +3165,182 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario (#9093 review): Multiple mode. P: P0, P1, P2 | Q: Q0 | X: X0, X1, all expanded. Check P0 and P1, then
+        //   P.Children[2] = P2b. Check X0, remove it from X, then ReplaceAll Q's children with X0 and a new Q1.
+        // Expected: the replacement P2b stays unchecked and P stays partially selected; Q becomes partially selected and
+        //   Q1 stays unchecked.
+        // Failure means: TreeViewNodeVector::SetAt or ReplaceAll no longer updates the parent once, after the whole edit
+        //   (TreeViewChildrenEditScope): a new child inherited the selection of a parent that was fully selected only
+        //   between the edit's removals and insertions.
+        [TestMethod]
+        public void TreeViewMultiSelectReplacingChildrenUpdatesParentState()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var p = new TreeViewNode() { Content = "P", IsExpanded = true };
+                var p0 = new TreeViewNode() { Content = "P0" };
+                var p1 = new TreeViewNode() { Content = "P1" };
+                p.Children.Add(p0);
+                p.Children.Add(p1);
+                p.Children.Add(new TreeViewNode() { Content = "P2" });
+                var q = new TreeViewNode() { Content = "Q", IsExpanded = true };
+                q.Children.Add(new TreeViewNode() { Content = "Q0" });
+                var x = new TreeViewNode() { Content = "X", IsExpanded = true };
+                var x0 = new TreeViewNode() { Content = "X0" };
+                x.Children.Add(x0);
+                x.Children.Add(new TreeViewNode() { Content = "X1" });
+
+                var treeView = new TreeView() { Width = 400, Height = 600, SelectionMode = TreeViewSelectionMode.Multiple };
+                treeView.RootNodes.Add(p);
+                treeView.RootNodes.Add(q);
+                treeView.RootNodes.Add(x);
+                Content = treeView;
+                Content.UpdateLayout();
+
+                bool? CheckState(TreeViewNode node) =>
+                    GetMultiSelectCheckBox(treeView.ContainerFromNode(node) as TreeViewItem).IsChecked;
+
+                // 1. Replacing the only unchecked child.
+                treeView.SelectedNodes.Add(p0);
+                treeView.SelectedNodes.Add(p1);
+                Verify.IsNull(CheckState(p));
+                var p2b = new TreeViewNode() { Content = "P2b" };
+                p.Children[2] = p2b;
+                Content.UpdateLayout();
+                Verify.AreEqual(false, CheckState(p2b), "The replacement stays unchecked");
+                Verify.IsNull(CheckState(p), "P has checked and unchecked children");
+                VerifySelectedNodeSet(treeView, p0, p1);
+
+                // 2. ReplaceAll clears Q and then appends the checked X0 and the unchecked Q1.
+                treeView.SelectedNodes.Add(x0);
+                x.Children.Remove(x0);
+                Verify.AreEqual(false, CheckState(x));
+                var q1 = new TreeViewNode() { Content = "Q1" };
+                Verify.AreEqual(0, NativeTreeViewNodeVector.ReplaceAll(q.Children, x0, q1), "ReplaceAll HRESULT");
+                Verify.IsNull(CheckState(q), "Q has a checked and an unchecked child");
+                treeView.Expand(q);
+                Content.UpdateLayout();
+                Verify.AreEqual(true, CheckState(x0));
+                Verify.AreEqual(false, CheckState(q1), "Q1 stays unchecked");
+                VerifySelectedNodeSet(treeView, p0, p1, x0);
+            });
+        }
+
+        // Scenario (#9093 review): Content mode, Multiple: P (expanded) with items P.0, P.1, P.2. Check P.0 and P.1, then
+        //   replace P.2 in the source collection.
+        // Expected: the new node stays unchecked, P stays partially selected and the selection is unchanged.
+        // Failure means: TreeViewNode::OnItemsSourceChanged no longer updates P once, after the whole Replace
+        //   (TreeViewChildrenEditScope), so the new node inherited the selection of a P that was fully selected in between.
+        [TestMethod]
+        public void TreeViewMultiSelectContentModeReplaceKeepsTheNewItemUnselected()
+        {
+            TreeView treeView = null;
+            TreeViewItemSource parent = null;
+            RunOnUIThread.Execute(() =>
+            {
+                parent = new TreeViewItemSource() { Content = "P" };
+                for (int i = 0; i < 3; i++)
+                {
+                    parent.Children.Add(new TreeViewItemSource() { Content = "P." + i });
+                }
+
+                treeView = XamlReader.Load(@"
+                    <TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                              Width='400' Height='400' SelectionMode='Multiple' ItemsSource='{Binding}'>
+                        <TreeView.ItemTemplate>
+                            <DataTemplate>
+                                <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'/>
+                            </DataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>") as TreeView;
+                treeView.DataContext = new ObservableCollection<TreeViewItemSource>() { parent };
+                Content = treeView;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var parentNode = treeView.RootNodes[0];
+                treeView.Expand(parentNode);
+                Content.UpdateLayout();
+
+                bool? CheckState(TreeViewNode node) =>
+                    GetMultiSelectCheckBox(treeView.ContainerFromNode(node) as TreeViewItem).IsChecked;
+
+                treeView.SelectedNodes.Add(parentNode.Children[0]);
+                treeView.SelectedNodes.Add(parentNode.Children[1]);
+                Verify.IsNull(CheckState(parentNode));
+
+                var replacement = new TreeViewItemSource() { Content = "P.2b" };
+                parent.Children[2] = replacement;
+                Content.UpdateLayout();
+                var replacementNode = parentNode.Children[2];
+                Verify.AreEqual(replacement, replacementNode.Content);
+                Verify.AreEqual(false, CheckState(replacementNode), "The new node stays unchecked");
+                Verify.IsNull(CheckState(parentNode), "P has checked and unchecked children");
+                Verify.AreEqual(2, treeView.SelectedNodes.Count);
+                Verify.AreEqual(2, treeView.SelectedItems.Count);
+                Verify.IsFalse(treeView.SelectedItems.Contains(replacement));
+            });
+        }
+
+        // Scenario (#9093 review): Multiple mode, G: P: P0, P1 (all expanded). Check P0. A SelectedNodes.VectorChanged
+        //   handler clears the selection the first time P (then, in a second tree, G) is added. Remove the unchecked P1, which
+        //   makes P and then G fully selected.
+        // Expected: the selection stays cleared and no check box is checked.
+        // Failure means: ViewModel::UpdateParentSelectionOnChildrenChanged (P) or UpdateSelectionStateOfAncestors (G) shows
+        //   the state it set instead of the node's current state, and the check box selects the cleared branch again.
+        [TestMethod]
+        public void TreeViewMultiSelectParentSelectedByARemovalKeepsAReentrantClear()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var clearWhenSelected in new[] { "P", "G" })
+                {
+                    Log.Comment("Clear the selection when " + clearWhenSelected + " is selected");
+                    var g = new TreeViewNode() { Content = "G", IsExpanded = true };
+                    var p = new TreeViewNode() { Content = "P", IsExpanded = true };
+                    var p0 = new TreeViewNode() { Content = "P0" };
+                    var p1 = new TreeViewNode() { Content = "P1" };
+                    p.Children.Add(p0);
+                    p.Children.Add(p1);
+                    g.Children.Add(p);
+
+                    var treeView = new TreeView() { Width = 400, Height = 600, SelectionMode = TreeViewSelectionMode.Multiple };
+                    treeView.RootNodes.Add(g);
+                    Content = treeView;
+                    Content.UpdateLayout();
+
+                    bool? CheckState(TreeViewNode node) =>
+                        GetMultiSelectCheckBox(treeView.ContainerFromNode(node) as TreeViewItem).IsChecked;
+
+                    treeView.SelectedNodes.Add(p0);
+                    Verify.IsNull(CheckState(p));
+                    Verify.IsNull(CheckState(g));
+
+                    bool clearPending = true;
+                    ((IObservableVector<TreeViewNode>)treeView.SelectedNodes).VectorChanged += (s, e) =>
+                    {
+                        if (clearPending && e.CollectionChange == CollectionChange.ItemInserted &&
+                            (s[(int)e.Index].Content as string) == clearWhenSelected)
+                        {
+                            clearPending = false;
+                            treeView.SelectedNodes.Clear();
+                        }
+                    };
+
+                    p.Children.Remove(p1);
+                    Verify.IsFalse(clearPending, clearWhenSelected + " was selected");
+                    Verify.AreEqual(0, treeView.SelectedNodes.Count);
+                    Verify.AreEqual(0, treeView.SelectedItems.Count);
+                    Verify.AreEqual(false, CheckState(g));
+                    Verify.AreEqual(false, CheckState(p));
+                    Verify.AreEqual(false, CheckState(p0));
+                }
+            });
+        }
+
         // Scenario: Content mode, Multiple (ItemsSource a,b,c); SelectedItems[0] = c, items[1] = b2, then
         //   RootNodes Insert/RemoveAt/Clear.
         // Expected: SelectedNodes/check boxes follow SelectedItems SetAt; source Replace swaps node and container;
