@@ -178,3 +178,44 @@ bool TableViewTestHooks::IsTreeRow(winrt::IInspectable const& row)
     auto const tableViewRow = row.try_as<winrt::TableViewRow>();
     return tableViewRow && winrt::get_self<TableViewRow>(tableViewRow)->IsTreeRow();
 }
+
+bool TableViewTestHooks::PressTreeRowKey(winrt::IInspectable const& row, winrt::Windows::System::VirtualKey key, winrt::Windows::System::VirtualKeyModifiers modifiers)
+{
+    using winrt::Windows::System::VirtualKeyModifiers;
+    auto const tableViewRow = row.try_as<winrt::TableViewRow>();
+    if (!tableViewRow)
+    {
+        return false;
+    }
+    auto const rowImpl = winrt::get_self<TableViewRow>(tableViewRow);
+    const bool isControlDown = (modifiers & VirtualKeyModifiers::Control) == VirtualKeyModifiers::Control;
+    const bool isShiftDown = (modifiers & VirtualKeyModifiers::Shift) == VirtualKeyModifiers::Shift;
+    const bool isMenuDown = (modifiers & VirtualKeyModifiers::Menu) == VirtualKeyModifiers::Menu;
+    if (rowImpl->TryHandleTreeRowKey(key, isControlDown, isShiftDown, isMenuDown))
+    {
+        return true;
+    }
+    auto const owner = rowImpl->GetOwningTableView();
+    return owner && !isControlDown && !isShiftDown && !isMenuDown &&
+        winrt::get_self<TableView>(owner)->TryHandleTreeRowArrowKey(tableViewRow, key);
+}
+
+bool TableViewTestHooks::ClickRowExpander(winrt::IInspectable const& row, bool releaseInside)
+{
+    auto const tableViewRow = row.try_as<winrt::TableViewRow>();
+    if (!tableViewRow)
+    {
+        return false;
+    }
+    auto const rowImpl = winrt::get_self<TableViewRow>(tableViewRow);
+    if (!rowImpl->BeginExpanderGutterPress())
+    {
+        return false;
+    }
+    if (!releaseInside)
+    {
+        rowImpl->CancelExpanderGutterPress();
+        return rowImpl->EndExpanderGutterPress();
+    }
+    return rowImpl->EndExpanderGutterPress();
+}

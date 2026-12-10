@@ -4027,6 +4027,48 @@ bool TableView::TryHandleCellInteractionEscapeKey(const winrt::KeyRoutedEventArg
     return true;
 }
 
+// Treegrid level: forward expands a collapsed node (else the caller drills in); backward collapses an expanded node,
+// else moves to the parent, and is consumed even at a root, for the same reason as a flat row's Left.
+bool TableView::TryHandleTreeRowArrow(winrt::TableViewRow const& row, bool drillIn)
+{
+    if (!row || !winrt::get_self<TableViewRow>(row)->IsTreeRow())
+    {
+        return false;
+    }
+
+    if (drillIn)
+    {
+        if (row.IsExpandable() && !row.IsExpanded())
+        {
+            SetGroupExpansion(row, true);
+            return true;
+        }
+        return false;
+    }
+
+    if (row.IsExpandable() && row.IsExpanded())
+    {
+        SetGroupExpansion(row, false);
+    }
+    else if (!TryFocusParentRow(row))
+    {
+        ScrollBodyHorizontallyInternal(false);
+    }
+    return true;
+}
+
+// An unmodified Left or Right on a focused tree row (TableViewTestHooks.PressTreeRowKey), mirrored in RTL.
+bool TableView::TryHandleTreeRowArrowKey(winrt::TableViewRow const& row, winrt::VirtualKey key)
+{
+    const bool isRight = key == winrt::VirtualKey::Right;
+    if (!isRight && key != winrt::VirtualKey::Left)
+    {
+        return false;
+    }
+    const bool isRtl = FlowDirection() == winrt::FlowDirection::RightToLeft;
+    return TryHandleTreeRowArrow(row, isRight != isRtl);
+}
+
 // In the ARIA treegrid model, Right drills from row to first cell and Left from first cell pops
 // back to row; group headers own expand/collapse above.
 bool TableView::TryHandleRowLevelDrillKey(const winrt::KeyRoutedEventArgs& args)
@@ -4066,32 +4108,11 @@ bool TableView::TryHandleRowLevelDrillKey(const winrt::KeyRoutedEventArgs& args)
             return false;
         }
 
-        // Treegrid level: forward expands a collapsed node else drills in; backward collapses an
-        // expanded node else moves to the parent. Shift chords keep the plain drill.
-        if (winrt::get_self<TableViewRow>(row)->IsTreeRow() && !IsKeyDown(winrt::VirtualKey::Shift))
+        // Shift chords keep the plain drill.
+        if (!IsKeyDown(winrt::VirtualKey::Shift) && TryHandleTreeRowArrow(row, drillIn))
         {
-            if (drillIn && row.IsExpandable() && !row.IsExpanded())
-            {
-                SetGroupExpansion(row, true);
-                args.Handled(true);
-                return true;
-            }
-
-            if (!drillIn)
-            {
-                if (row.IsExpandable() && row.IsExpanded())
-                {
-                    SetGroupExpansion(row, false);
-                }
-                else if (!TryFocusParentRow(row))
-                {
-                    ScrollBodyHorizontallyInternal(false);
-                }
-
-                // Consumed even at a root, for the same reason as the flat row below.
-                args.Handled(true);
-                return true;
-            }
+            args.Handled(true);
+            return true;
         }
 
         if (!drillIn)

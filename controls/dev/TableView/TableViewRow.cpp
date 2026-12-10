@@ -889,18 +889,11 @@ void TableViewRow::OnKeyDown(winrt::KeyRoutedEventArgs const& args)
         SuppressCellContentTabStopsForTabWalkInternal();
     }
 
-    // Unmodified only: Ctrl+arrow is focus-without-select; Shift/Alt chords belong to the app.
     if (!args.Handled() && m_isTreeRow && IsRowItselfFocused() &&
-        !IsKeyDown(winrt::VirtualKey::Control) &&
-        !IsKeyDown(winrt::VirtualKey::Shift) &&
-        !IsKeyDown(winrt::VirtualKey::Menu))
+        TryHandleTreeRowKey(args.Key(),
+            IsKeyDown(winrt::VirtualKey::Control), IsKeyDown(winrt::VirtualKey::Shift), IsKeyDown(winrt::VirtualKey::Menu)))
     {
-        auto const owner = GetOwningTableView();
-        if (args.Key() == winrt::VirtualKey::Multiply && IsExpandable() && owner)
-        {
-            winrt::get_self<TableView>(owner)->ExpandRowSubtree(*this);
-            args.Handled(true);
-        }
+        args.Handled(true);
     }
 
     // Row-level Up/Down too, or PART_BodyScroller would focus a control in this row's own cells.
@@ -1686,44 +1679,71 @@ void TableViewRow::ApplyHierarchyIndentToCells(double indent)
     }
 }
 
-void TableViewRow::OnExpanderGutterPointerPressed(
-    winrt::IInspectable const& /*sender*/,
-    winrt::PointerRoutedEventArgs const& args)
+// Ctrl and Alt chords belong to the app (Ctrl+arrow is focus-without-select). * (numpad Multiply, or Shift+8 on the main
+// keyboard) expands the subtree, as TreeViewItem's; Left and Right go through TableView::TryHandleRowLevelDrillKey.
+bool TableViewRow::TryHandleTreeRowKey(winrt::VirtualKey key, bool isControlDown, bool isShiftDown, bool isMenuDown)
+{
+    if (!m_isTreeRow || isControlDown || isMenuDown || !IsExpandable())
+    {
+        return false;
+    }
+    const bool isStar = (key == winrt::VirtualKey::Multiply && !isShiftDown) || (key == winrt::VirtualKey::Number8 && isShiftDown);
+    auto const owner = GetOwningTableView();
+    if (!isStar || !owner)
+    {
+        return false;
+    }
+    winrt::get_self<TableView>(owner)->ExpandRowSubtree(*this);
+    return true;
+}
+
+bool TableViewRow::BeginExpanderGutterPress()
 {
     if (!IsExpandable())
     {
         // Defensive: a leaf's gutter is not hit-testable. Unhandled, so the row still selects.
-        return;
+        return false;
     }
-
-    // Primary only (incl. touch/pen) so context-menu presses reach the row.
-    if (!args.GetCurrentPoint(*this).Properties().IsLeftButtonPressed())
-    {
-        return;
-    }
-
-    // Keep the press from arming the row's release-time selection latch.
-    args.Handled(true);
     m_isGutterPressed = true;
+    return true;
+}
+
+bool TableViewRow::EndExpanderGutterPress()
+{
+    // Released over the gutter (no capture is taken), so a press that drags off never toggles.
+    const bool wasPressed = std::exchange(m_isGutterPressed, false);
+    if (!wasPressed || !IsExpandable())
+    {
+        return false;
+    }
+
+    if (auto const owner = GetOwningTableView())
+    {
+        // Shared with group headers: resolves identity now, defers the reshape.
+        winrt::get_self<TableView>(owner)->ToggleGroupExpansion(*this);
+    }
+    return true;
+}
+
+void TableViewRow::OnExpanderGutterPointerPressed(
+    winrt::IInspectable const& /*sender*/,
+    winrt::PointerRoutedEventArgs const& args)
+{
+    // Primary only (incl. touch/pen) so context-menu presses reach the row. Handled, so the press does not arm the row's
+    // release-time selection latch.
+    if (IsExpandable() && args.GetCurrentPoint(*this).Properties().IsLeftButtonPressed() && BeginExpanderGutterPress())
+    {
+        args.Handled(true);
+    }
 }
 
 void TableViewRow::OnExpanderGutterPointerReleased(
     winrt::IInspectable const& /*sender*/,
     winrt::PointerRoutedEventArgs const& args)
 {
-    // Released over the gutter (no capture is taken), so a press that drags off never toggles.
-    const bool wasPressed = std::exchange(m_isGutterPressed, false);
-    if (!wasPressed || !IsExpandable())
+    if (EndExpanderGutterPress())
     {
-        return;
-    }
-
-    args.Handled(true);
-
-    if (auto const owner = GetOwningTableView())
-    {
-        // Shared with group headers: resolves identity now, defers the reshape.
-        winrt::get_self<TableView>(owner)->ToggleGroupExpansion(*this);
+        args.Handled(true);
     }
 }
 

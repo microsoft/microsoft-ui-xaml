@@ -1839,6 +1839,11 @@ private:
 
     // Row-level Left/Right drill between row and cells; group headers use Left/Right for expand/collapse.
     bool TryHandleRowLevelDrillKey(const winrt::KeyRoutedEventArgs& args);
+    public:
+    // The tree-row arrows (see TryHandleRowLevelDrillKey); TryHandleTreeRowArrowKey also maps the key for RTL.
+    bool TryHandleTreeRowArrow(winrt::TableViewRow const& row, bool drillIn);
+    bool TryHandleTreeRowArrowKey(winrt::TableViewRow const& row, winrt::VirtualKey key);
+    private:
     bool ScrollBodyHorizontallyInternal(bool forward, bool toEdge = false, winrt::UIElement const& keepInView = nullptr);
     bool TryHandleGroupHeaderExpandCollapseKey(const winrt::KeyRoutedEventArgs& args);
     // Enter from a focused cell moves into interactive display content; Escape moves back out.

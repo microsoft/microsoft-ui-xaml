@@ -2156,6 +2156,152 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => Verify.AreEqual("A", SelectedName(tableView), "A is still in the view, so it stays selected; C only took its old key."));
         }
 
+        private static bool PressKey(TableView tableView, string name, global::Windows.System.VirtualKey key,
+            global::Windows.System.VirtualKeyModifiers modifiers = global::Windows.System.VirtualKeyModifiers.None)
+            => Microsoft.UI.Private.Controls.TableViewTestHooks.PressTreeRowKey(FindTreeRow(tableView, name), key, modifiers);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies the tree keys on a row: Right expands a collapsed row and is left to the cell drill on an expanded one; Left collapses an expanded row, moves focus and selection to the parent of a collapsed one, and is consumed at a collapsed root.")]
+        public void VerifyTreeRowArrowKeys()
+        {
+            var tableView = Place(MakeTree());
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(FindTreeRow(tableView, "Ada").Focus(FocusState.Keyboard), "Precondition: Ada takes focus.");
+                Verify.IsTrue(PressKey(tableView, "Ada", global::Windows.System.VirtualKey.Right), "Right on a collapsed row is handled.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ada1- Ben2+ Cy2 Eve1+ Gus1", "Right expanded Ada");
+                Verify.IsFalse(PressKey(tableView, "Ada", global::Windows.System.VirtualKey.Right), "Right on an expanded row is left to the drill into its cells.");
+                Verify.IsFalse(PressKey(tableView, "Gus", global::Windows.System.VirtualKey.Right), "Right on a leaf is left to the drill into its cells.");
+                Verify.IsTrue(FindTreeRow(tableView, "Ben").Focus(FocusState.Keyboard), "Precondition: Ben takes focus.");
+                Verify.IsTrue(PressKey(tableView, "Ben", global::Windows.System.VirtualKey.Left), "Left on a collapsed child is handled.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Ada", NameOf(FocusedTreeRowItem(tableView)), "Left on a collapsed child moves focus to its parent.");
+                Verify.AreEqual("Ada", SelectedName(tableView), "Selection follows the keyboard to the parent.");
+                Verify.IsTrue(PressKey(tableView, "Ada", global::Windows.System.VirtualKey.Left), "Left on an expanded row is handled.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, Roots, "Left collapsed Ada");
+                Verify.IsTrue(PressKey(tableView, "Ada", global::Windows.System.VirtualKey.Left), "Left on a collapsed root is consumed.");
+                Verify.IsFalse(PressKey(tableView, "Ada", global::Windows.System.VirtualKey.Left, global::Windows.System.VirtualKeyModifiers.Control),
+                    "Ctrl chords belong to the app.");
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "nothing else changed"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies * expands the row's subtree from the numpad (Multiply) and from the main keyboard (Shift+8), and that 8 alone, Ctrl+* and * on a leaf do nothing.")]
+        public void VerifyStarExpandsSubtreeFromBothKeyboards()
+        {
+            foreach (var shifted in new[] { false, true })
+            {
+                var tableView = Place(MakeTree());
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(FindTreeRow(tableView, "Ada").Focus(FocusState.Keyboard), "Precondition: Ada takes focus.");
+                    Verify.IsFalse(PressKey(tableView, "Ada", global::Windows.System.VirtualKey.Number8), "8 alone is not *.");
+                    Verify.IsFalse(PressKey(tableView, "Ada", global::Windows.System.VirtualKey.Multiply, global::Windows.System.VirtualKeyModifiers.Control), "Ctrl+* belongs to the app.");
+                    Verify.IsFalse(PressKey(tableView, "Gus", global::Windows.System.VirtualKey.Multiply), "* on a leaf does nothing.");
+                    Verify.IsTrue(shifted
+                        ? PressKey(tableView, "Ada", global::Windows.System.VirtualKey.Number8, global::Windows.System.VirtualKeyModifiers.Shift)
+                        : PressKey(tableView, "Ada", global::Windows.System.VirtualKey.Multiply), $"* is handled (shifted: {shifted}).");
+                });
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Ben2- Dan3 Cy2 Eve1+ Gus1", $"* expanded Ada's subtree only (shifted: {shifted})"));
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies the tree arrows mirror in RTL: Left expands a collapsed row and Right collapses an expanded one.")]
+        public void VerifyTreeRowArrowKeysMirrorInRtl()
+        {
+            var tableView = Place(MakeTree());
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.FlowDirection = FlowDirection.RightToLeft;
+                Verify.IsTrue(FindTreeRow(tableView, "Ada").Focus(FocusState.Keyboard), "Precondition: Ada takes focus.");
+                Verify.IsTrue(PressKey(tableView, "Ada", global::Windows.System.VirtualKey.Left), "Left is forward in RTL.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ada1- Ben2+ Cy2 Eve1+ Gus1", "Left expanded Ada in RTL");
+                Verify.IsTrue(PressKey(tableView, "Ada", global::Windows.System.VirtualKey.Right), "Right is backward in RTL.");
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "Right collapsed Ada in RTL"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a chevron click toggles the row without selecting it, a press that is cancelled (dragged off) does not toggle, and a leaf's chevron takes no press.")]
+        public void VerifyChevronClickTogglesWithoutSelecting()
+        {
+            var tableView = Place(MakeTree());
+            var changes = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.SelectionChanged += (s, e) => changes++;
+                Verify.IsFalse(Microsoft.UI.Private.Controls.TableViewTestHooks.ClickRowExpander(FindTreeRow(tableView, "Ada"), false), "A cancelled press does not toggle.");
+                Verify.IsFalse(Microsoft.UI.Private.Controls.TableViewTestHooks.ClickRowExpander(FindTreeRow(tableView, "Gus"), true), "A leaf's chevron takes no press.");
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, Roots, "no toggle yet");
+                Verify.IsTrue(Microsoft.UI.Private.Controls.TableViewTestHooks.ClickRowExpander(FindTreeRow(tableView, "Ada"), true), "A click toggles.");
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ada1- Ben2+ Cy2 Eve1+ Gus1", "the click expanded Ada");
+                Verify.AreEqual("null", SelectedName(tableView), "The chevron does not select its row.");
+                Verify.AreEqual(0, changes, "No SelectionChanged.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies Left on a child selects its parent even when a focus handler inserts a row above it while focus moves.")]
+        public void VerifyLeftToParentSelectsParentAfterFocusHandlerShiftsRows()
+        {
+            var list = MakeTree();
+            var tableView = Place(list);
+            Toggle(tableView, "Ada", true);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var ben = FindTreeRow(tableView, "Ben");
+                Verify.IsTrue(ben.Focus(FocusState.Keyboard), "Precondition: Ben takes focus.");
+                var inserted = false;
+                ben.LosingFocus += (s, e) =>
+                {
+                    if (!inserted)
+                    {
+                        inserted = true;
+                        list.Insert(0, new TreeEmployee { Id = 50, Name = "New" });
+                    }
+                };
+                Verify.IsTrue(PressKey(tableView, "Ben", global::Windows.System.VirtualKey.Left), "Left on a collapsed child is handled.");
+                Verify.IsTrue(inserted, "Precondition: the handler inserted a row above the parent.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => Verify.AreEqual("Ada", SelectedName(tableView), "The parent is selected, not the row now at its old index."));
+        }
+
         #endregion
 
         // Collects until isReleased holds (bounded): a single GC pass can miss objects a pending finalizer or the

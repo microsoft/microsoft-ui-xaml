@@ -34,6 +34,13 @@ runtimeclass TableViewTestHooks
 
     // True for a row of a tree (hierarchical) source, whose Level is its 0-based depth.
     static Boolean IsTreeRow(Object row);
+
+    // A key pressed on a focused tree row (Left, Right, * as Multiply or Shift+8), with the modifiers given instead of
+    // the physical keyboard's; true when the row or the table handled it.
+    static Boolean PressTreeRowKey(Object row, Windows.System.VirtualKey key, Windows.System.VirtualKeyModifiers modifiers);
+    // A primary press on the row's chevron, then its release over the chevron (releaseInside) or a cancel; true when the
+    // release toggled the row.
+    static Boolean ClickRowExpander(Object row, Boolean releaseInside);
 }
 
 }

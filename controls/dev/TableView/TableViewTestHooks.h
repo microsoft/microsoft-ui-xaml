@@ -31,6 +31,8 @@ public:
     static uint32_t GetRowHierarchyRestampCount();
     static void ExpandRowSubtree(winrt::IInspectable const& tableView, winrt::IInspectable const& row);
     static bool IsTreeRow(winrt::IInspectable const& row);
+    static bool PressTreeRowKey(winrt::IInspectable const& row, winrt::Windows::System::VirtualKey key, winrt::Windows::System::VirtualKeyModifiers modifiers);
+    static bool ClickRowExpander(winrt::IInspectable const& row, bool releaseInside);
     // Called by TableView each time it restamps its realized rows.
     static void NoteRowHierarchyRestamp();
 };

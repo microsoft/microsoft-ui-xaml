@@ -75,6 +75,13 @@ public:
     // Owner-only writer for the read-only hierarchy DPs. Level 0 clears (flat/grouped sources).
     // level: the 0-based tree depth; 0 for a row that is not a tree row.
     void SetHierarchyStateInternal(bool isTreeRow, int32_t level, bool isExpandable, bool isExpanded);
+    // The tree row's own keys (*), with the modifier state given; true when handled.
+    bool TryHandleTreeRowKey(winrt::VirtualKey key, bool isControlDown, bool isShiftDown, bool isMenuDown);
+    // The chevron's press and release-inside (the pointer handlers, and TableViewTestHooks.ClickRowExpander); the
+    // release toggles the row only after a press on it. True when the press or release was the chevron's.
+    bool BeginExpanderGutterPress();
+    bool EndExpanderGutterPress();
+    void CancelExpanderGutterPress() { m_isGutterPressed = false; }
     // A row of a tree (hierarchical) source, at any Level.
     bool IsTreeRow() const noexcept { return m_isTreeRow; }
 

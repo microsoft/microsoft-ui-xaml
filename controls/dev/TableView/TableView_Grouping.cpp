@@ -306,13 +306,19 @@ bool TableView::TryFocusParentRow(winrt::UIElement const& container)
         return false;
     }
 
+    const auto generation = m_rowMetadataGeneration;
     if (!FocusRow(parentIndex))
     {
         return false;
     }
 
-    // Selection follows the keyboard cursor, as for Up/Down (drill is never Ctrl here).
-    SelectRowIndexFromInteraction(parentIndex, false /* toggle */);
+    // Selection follows the keyboard cursor, as for Up/Down (drill is never Ctrl here). Focus handlers are app code that
+    // can change the rows, so the parent is found again.
+    if (generation == m_rowMetadataGeneration && m_tableViewSourceRowMetadata &&
+        m_tableViewSourceRowMetadata->TryGetIndexForIdentity(info.ParentIdentity, parentIndex))
+    {
+        SelectRowIndexFromInteraction(parentIndex, false /* toggle */);
+    }
     return true;
 }
 

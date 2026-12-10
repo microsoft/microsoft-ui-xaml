@@ -474,7 +474,7 @@ Keyboard handling follows the WAI-ARIA treegrid model. `TableView` handles bubbl
 | Row | `Up`/`Down`, `PageUp`/`PageDown` | Move at the same level (row or cell); `Up` from row 0 enters the header. Paging works like `ListView`. |
 | Row | `Home`/`End` | First or last row. |
 | Row | `Right`/`Left` | Drill into the first cell / nothing. On a tree row, `Right` first expands a collapsed row and `Left` collapses an expanded row, else moves to the parent row (`TableView_Keyboard.cpp`). |
-| Tree row | `*` (Multiply) | Expand the row's subtree (`TableViewRow::OnKeyDown`). |
+| Tree row | `*` (numpad Multiply, or `Shift+8` on the main keyboard) | Expand the row's subtree (`TableViewRow::TryHandleTreeRowKey`). |
 | Group header | `Enter`, `Space` / `Right`/`Left` | Toggle / expand / collapse. |
 | Cell | `Left`/`Right`, `Home`/`End` | Move within the row, no wrap; `Left` on the first cell returns to the row. |
 | Cell | `Ctrl+Home`/`Ctrl+End` | First or last cell of the table. |
