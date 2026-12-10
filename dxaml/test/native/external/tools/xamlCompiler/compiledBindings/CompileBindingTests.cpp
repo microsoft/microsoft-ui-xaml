@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
@@ -93,11 +93,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->WaitForIdle();
 
             // Look for the element in the tree rather than with FindName, which would load it.
-            // The stored font size of the binding is not set when the element is loaded, and its default is not a valid font size.
+            // The stored font family and size of the bindings are not set when the element is loaded, and their defaults are not valid values.
             RunOnUIThread([&]()
             {
                 auto textBlock = dynamic_cast<TextBlock^>(TreeHelper::GetVisualChildByName(rootPage, L"deferredTextBlock"));
                 VERIFY_IS_NOT_NULL(textBlock);
+                VERIFY_IS_NOT_NULL(textBlock->FontFamily);
+                VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Consolas", textBlock->FontFamily->Source) == 0);
                 VERIFY_ARE_EQUAL(20.0, textBlock->FontSize);
                 VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"Chester", textBlock->Text) == 0);
 

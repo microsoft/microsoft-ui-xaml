@@ -16,6 +16,7 @@ namespace CustomTypes
         XamlCompilerPage();
         property Platform::String^ foo;
         property bool showDeferred;
+        property Microsoft::UI::Xaml::Media::FontFamily^ deferredFontFamily;
         property double deferredFontSize;
 
         // Evaluates the bindings again, after the properties above have changed.

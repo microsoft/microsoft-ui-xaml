@@ -22,6 +22,7 @@ XamlCompilerPage::XamlCompilerPage()
 {
     foo = "Chester";
     showDeferred = true;
+    deferredFontFamily = ref new Microsoft::UI::Xaml::Media::FontFamily(L"Consolas");
     deferredFontSize = 20;
 }
 
