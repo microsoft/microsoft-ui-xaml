@@ -286,8 +286,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsTrue(itemContainer0.Focus(FocusState.Keyboard), "Keyboard focus on ItemContainer 0 succeeds");
                     Verify.AreEqual(0, itemsView.CurrentItemIndex, "Item 0 is the current item");
                     VerifySelectedIndexes(itemsView, itemCount, new int[0], "None mode, after focusing item 0");
-                    Verify.IsGreaterThanOrEqual(referenceChangedCount, 1, "KeyboardNavigationReferenceOffsetChanged is raised when the reference is established");
-                    Verify.AreSame(itemsView, referenceChangedSender, "KeyboardNavigationReferenceOffsetChanged sender is the ItemsView");
+                    // ItemsView raises KeyboardNavigationReferenceOffsetChanged only in Debug (DBG) builds of the product.
+                    if (PlatformConfiguration.IsDebugBuildConfiguration())
+                    {
+                        Verify.IsGreaterThanOrEqual(referenceChangedCount, 1, "KeyboardNavigationReferenceOffsetChanged is raised when the reference is established");
+                        Verify.AreSame(itemsView, referenceChangedSender, "KeyboardNavigationReferenceOffsetChanged sender is the ItemsView");
+                    }
                     VerifyPointsAreClose(GetElementCenterInItemsRepeater(itemsView, itemContainer0), ItemsViewTestHooks.GetKeyboardNavigationReferenceOffset(itemsView), "Reference offset is the center of ItemContainer 0");
 
                     Log.Comment("None mode: moving keyboard focus to item 3 changes the current item but selects nothing.");

@@ -708,13 +708,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 try
                 {
-                    int columnCount = GetOnScreenItemCountInRowOfItem0();
+                    int columnCount = GetOnScreenItemCountInRowOfItem0(skipUnboundContainers: true);
                     Verify.IsGreaterThan(columnCount, 1, "Precondition: the UniformGridLayout shows several items per row");
 
                     // Clicking a ToggleButton inside an item focuses the ToggleButton without making its item the current item:
                     // the ToggleButton handles the pointer input, so the ItemContainer does not process the click.
                     Log.Comment("No current item: arrow keys pressed on the ToggleButton of item 1 do not move focus.");
-                    UIObject toggleButtonOfItem1 = GetInnerToggleButton(GetItemContainerUIObject(1));
+                    UIObject toggleButtonOfItem1 = GetInnerToggleButton(GetItemContainerUIObject(1, skipUnboundContainers: true));
                     InputHelper.LeftClick(toggleButtonOfItem1);
                     VerifyHasKeyboardFocus(toggleButtonOfItem1, "Clicking the ToggleButton of item 1 gives it focus");
                     KeyboardHelper.PressKey(Key.Right);
@@ -724,7 +724,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                     Log.Comment("Making item 0 the current item, then scrolling it out of view.");
                     ScrollInteractiveItemsViewTo(0);
-                    InputHelper.LeftClick(GetItemContainerUIObject(0));
+                    InputHelper.LeftClick(GetItemContainerUIObject(0, skipUnboundContainers: true));
                     Verify.AreEqual(0, GetFocusedItemIndex(), "Clicking item 0 gives it keyboard focus");
                     int focusedOwnerIndex = FocusToggleButtonOfOnScreenItemAfterScrollingAway(currentItemIndex: 0);
 
@@ -806,17 +806,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         // Returns the realized ItemContainer that displays the item at the provided index.
-        private static UIObject GetItemContainerUIObject(int index)
+        private static UIObject GetItemContainerUIObject(int index, bool skipUnboundContainers = false)
         {
-            Dictionary<int, UIObject> realizedItems = GetRealizedItemContainers();
+            Dictionary<int, UIObject> realizedItems = GetRealizedItemContainers(skipUnboundContainers);
             Verify.IsTrue(realizedItems.ContainsKey(index), $"ItemContainer {index} is realized");
             return realizedItems[index];
         }
 
         // The realized ItemContainers are the automation children of the ScrollPresenter. Each is keyed by the item index it
         // displays (see TryGetDisplayedItemIndex), so the lookup does not depend on the order of the automation children.
-        // A container that displays no item index (a recycled container that is not bound to an item) is skipped.
-        private static Dictionary<int, UIObject> GetRealizedItemContainers()
+        // On the Interactive page, a recycled container that is not bound to an item can be listed and displays no item index;
+        // callers on that page pass skipUnboundContainers to ignore it. Elsewhere every container must display its item index.
+        private static Dictionary<int, UIObject> GetRealizedItemContainers(bool skipUnboundContainers = false)
         {
             UIObject scrollPresenter = FindElement.ById("PART_ScrollPresenter");
             Verify.IsNotNull(scrollPresenter, "Verifying that PART_ScrollPresenter was found");
@@ -826,11 +827,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 if (child.ClassName.EndsWith("ItemContainer", StringComparison.Ordinal))
                 {
                     int itemIndex;
-                    if (!TryGetDisplayedItemIndex(child, out itemIndex))
+                    if (skipUnboundContainers && !TryGetDisplayedItemIndex(child, out itemIndex))
                     {
                         Log.Comment("Skipping an ItemContainer that displays no item index");
                         continue;
                     }
+                    itemIndex = GetDisplayedItemIndex(child);
                     Verify.IsFalse(realizedItems.ContainsKey(itemIndex), $"Item {itemIndex} is displayed by a single ItemContainer");
                     realizedItems.Add(itemIndex, child);
                 }
@@ -947,9 +949,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         // Counts the on-screen items that share item 0's row.
-        private static int GetOnScreenItemCountInRowOfItem0()
+        private static int GetOnScreenItemCountInRowOfItem0(bool skipUnboundContainers = false)
         {
-            Dictionary<int, UIObject> realizedItems = GetRealizedItemContainers();
+            Dictionary<int, UIObject> realizedItems = GetRealizedItemContainers(skipUnboundContainers);
             Verify.IsTrue(realizedItems.ContainsKey(0), "Precondition: item 0 is realized");
             Rectangle item0Rect = realizedItems[0].BoundingRectangle;
             Verify.IsFalse(IsEmptyRectangle(item0Rect), "Precondition: item 0 is on screen");
@@ -1016,14 +1018,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             Verify.IsTrue(element.HasKeyboardFocus, message);
         }
 
-        // Scrolls the Interactive page's ItemsView without animation through the page's ScrollTo button.
+        // Scrolls the Interactive page's ItemsView without animation through the page's ScrollTo button, and waits until the page
+        // reports that the ScrollView completed that scroll request.
         private void ScrollInteractiveItemsViewTo(int verticalOffset)
         {
             string verticalOffsetText = verticalOffset.ToString(System.Globalization.CultureInfo.InvariantCulture);
             SetEditValueIfDifferent("txtScrollViewHorizontalOffset", "0");
             SetEditValueIfDifferent("txtScrollViewVerticalOffset", verticalOffsetText);
             InvokeButton("btnScrollViewScrollTo");
+            Verify.IsTrue(WaitForEditValue("txtStatus", "ScrollView scrolled", TimeSpan.FromSeconds(10)), "The ScrollView completes the ScrollTo request");
+            Wait.ForIdle();
+            // The page writes the ScrollView's offset into this TextBox on every ViewChanged notification.
             Verify.AreEqual(verticalOffsetText, GetEditValue("txtScrollViewVerticalOffset"), $"The ItemsView is scrolled to vertical offset {verticalOffsetText}");
+        }
+
+        private static bool WaitForEditValue(string editId, string value, TimeSpan timeout)
+        {
+            Edit edit = new Edit(FindElement.ById(editId));
+            Verify.IsNotNull(edit, $"Verifying that {editId} was found");
+            if (edit.Value != value)
+            {
+                using (var waiter = new ValueChangedEventWaiter(edit, value))
+                {
+                    waiter.TryWait(timeout);
+                }
+            }
+            Log.Comment($"{editId}={edit.Value}");
+            return edit.Value == value;
         }
 
         private void SetEditValueIfDifferent(string editId, string value)
@@ -1035,11 +1056,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         // Moves focus out of the ItemsView, so its ItemsRepeater can recycle the current item, and scrolls far away from that
-        // item. Then focuses, with the mouse, the ToggleButton of the first item that is entirely on screen, which leaves the
+        // item. Then focuses, with the mouse, the ToggleButton of the first item whose ToggleButton is on screen, which leaves the
         // current item unchanged. Returns the index of the item that owns the focused ToggleButton.
         private int FocusToggleButtonOfOnScreenItemAfterScrollingAway(int currentItemIndex)
         {
             const int scrolledAwayVerticalOffset = 4000;
+            const int maxAttempts = 5;
 
             UIObject buttonBefore = FindElement.ByName("btnBefore");
             Verify.IsNotNull(buttonBefore, "Verifying that btnBefore was found");
@@ -1047,29 +1069,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             VerifyHasKeyboardFocus(buttonBefore, "Clicking btnBefore moves focus out of the ItemsView");
 
             ScrollInteractiveItemsViewTo(scrolledAwayVerticalOffset);
-            Dictionary<int, UIObject> realizedItems = GetRealizedItemContainers();
-            Verify.IsFalse(realizedItems.ContainsKey(currentItemIndex), $"Precondition: the current item {currentItemIndex} is no longer realized");
 
             UIObject itemsView = FindElement.ByName("itemsView");
             Verify.IsNotNull(itemsView, "Verifying that itemsView was found");
             Rectangle itemsViewRect = itemsView.BoundingRectangle;
             Log.Comment($"ItemsView bounds: {itemsViewRect}");
-            List<int> realizedIndexes = new List<int>(realizedItems.Keys);
-            realizedIndexes.Sort();
             var candidateBounds = new System.Text.StringBuilder();
-            foreach (int itemIndex in realizedIndexes)
+
+            // UI Automation may report the bounds of newly realized items once the UI is idle again: the realized items are
+            // read again, a bounded number of times.
+            for (int attempt = 1; attempt <= maxAttempts; attempt++)
             {
-                // Realized items outside the viewport, and parts of items clipped by the viewport, have empty UIA bounds.
-                UIObject toggleButton = GetInnerToggleButton(realizedItems[itemIndex]);
-                Rectangle toggleButtonRect = toggleButton.BoundingRectangle;
-                if (!IsEmptyRectangle(toggleButtonRect) && itemsViewRect.Contains(toggleButtonRect))
+                Dictionary<int, UIObject> realizedItems = GetRealizedItemContainers(skipUnboundContainers: true);
+                Verify.IsFalse(realizedItems.ContainsKey(currentItemIndex), $"Precondition: the current item {currentItemIndex} is no longer realized");
+
+                List<int> realizedIndexes = new List<int>(realizedItems.Keys);
+                realizedIndexes.Sort();
+                candidateBounds.Clear();
+                foreach (int itemIndex in realizedIndexes)
                 {
-                    Log.Comment($"Clicking the ToggleButton of item {itemIndex} at {toggleButtonRect}");
-                    InputHelper.LeftClick(toggleButton);
-                    VerifyHasKeyboardFocus(toggleButton, $"Clicking the ToggleButton of item {itemIndex} gives it focus");
-                    return itemIndex;
+                    // Realized items outside the viewport, and parts of items clipped by the viewport, have empty UIA bounds.
+                    UIObject toggleButton = GetInnerToggleButton(realizedItems[itemIndex]);
+                    Rectangle toggleButtonRect = toggleButton.BoundingRectangle;
+                    if (!IsEmptyRectangle(toggleButtonRect) && itemsViewRect.Contains(toggleButtonRect))
+                    {
+                        Log.Comment($"Clicking the ToggleButton of item {itemIndex} at {toggleButtonRect}");
+                        InputHelper.LeftClick(toggleButton);
+                        VerifyHasKeyboardFocus(toggleButton, $"Clicking the ToggleButton of item {itemIndex} gives it focus");
+                        return itemIndex;
+                    }
+                    candidateBounds.AppendLine($"Item {itemIndex}: {realizedItems[itemIndex].BoundingRectangle}, ToggleButton: {toggleButtonRect}");
                 }
-                candidateBounds.AppendLine($"Item {itemIndex}: {realizedItems[itemIndex].BoundingRectangle}, ToggleButton: {toggleButtonRect}");
+                Log.Comment($"Attempt {attempt}: no ToggleButton is on screen yet.");
+                Wait.ForIdle();
             }
             Log.Comment(candidateBounds.ToString());
             Verify.IsTrue(false, "The ToggleButton of a realized item is on screen after scrolling");
