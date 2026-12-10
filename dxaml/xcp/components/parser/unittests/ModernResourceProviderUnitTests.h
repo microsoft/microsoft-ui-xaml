@@ -32,6 +32,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(NamedFrameworkResourceMapResolvesFromFrameworkPriWhileIsolatingOtherMaps)
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CbsFrameworkPackageResolvesNonCbsNamedResourceMapWhileIsolatingOtherMaps)
+        END_TEST_METHOD()
     };
 
 } } } } }

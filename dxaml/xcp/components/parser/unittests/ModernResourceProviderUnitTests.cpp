@@ -664,4 +664,132 @@ namespace
         }
     }
 
+    void ModernResourceProviderUnitTests::CbsFrameworkPackageResolvesNonCbsNamedResourceMapWhileIsolatingOtherMaps()
+    {
+        auto appManager = wrl::Make<FakeResourceManager>();
+        auto frameworkManager = wrl::Make<FakeResourceManager>();
+
+        const wchar_t* nonCbsThemeKey = L"ms-resource://Microsoft.WindowsAppRuntime.2/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+        const wchar_t* nonCbsThemeLowerKey = L"ms-resource://microsoft.windowsappruntime.2/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+        const wchar_t* exactCbsThemeKey = L"ms-resource://Microsoft.WindowsAppRuntime.CBS.2/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+        const wchar_t* otherVersionKey = L"ms-resource://Microsoft.WindowsAppRuntime.1.8/Files/Microsoft.UI.Xaml/Themes/themeresources.xbf";
+        const wchar_t* customMapKey = L"ms-resource://CustomExtensionMap/Files/Microsoft.UI.Xaml.Controls.Custom/Themes/Generic.xbf";
+
+        frameworkManager->Map()->AddFile(nonCbsThemeKey, L"from-cbs-non-cbs-map");
+        frameworkManager->Map()->AddFile(nonCbsThemeLowerKey, L"from-cbs-non-cbs-map-lower");
+        frameworkManager->Map()->AddFile(exactCbsThemeKey, L"from-cbs-exact-map");
+        frameworkManager->Map()->AddFile(otherVersionKey, L"wrong-framework-version");
+        frameworkManager->Map()->AddFile(customMapKey, L"wrong-framework-custom");
+        appManager->Map()->AddFile(otherVersionKey, L"from-app-other-version");
+        appManager->Map()->AddFile(customMapKey, L"from-app-custom");
+
+        frameworkManager->Map()->AddSubtree(
+            L"ms-resource://Microsoft.WindowsAppRuntime.2/Microsoft.UI.Xaml/Resources/CoreUid",
+            { { L"Text", L"cbs-non-cbs-uid" } });
+        appManager->Map()->AddSubtree(
+            L"ms-resource://Microsoft.WindowsAppRuntime.1.8/Microsoft.UI.Xaml/Resources/CoreUid",
+            { { L"Text", L"app-other-version-uid" } });
+
+        xref_ptr<ModernResourceProvider> provider;
+        provider.attach(new ModernResourceProvider(nullptr));
+        provider->m_appResourceManager = appManager;
+        provider->m_appResourceContext = appManager->Context();
+        provider->m_frameworkPackageResourceManager = frameworkManager;
+        provider->m_frameworkPackageResourceContext = frameworkManager->Context();
+        VERIFY_SUCCEEDED(xstring_ptr::CloneBuffer(L"Microsoft.WindowsAppRuntime.CBS.2", &provider->m_frameworkPackageResourceMapName));
+
+        // 1. Versioned CBS package resolves both its non-CBS PRI ResourceMap name and its exact package name.
+        for (const auto& c : std::vector<std::pair<const wchar_t*, const wchar_t*>>{
+                 { nonCbsThemeKey, L"from-cbs-non-cbs-map" },
+                 { nonCbsThemeLowerKey, L"from-cbs-non-cbs-map-lower" },
+                 { exactCbsThemeKey, L"from-cbs-exact-map" },
+             })
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+
+            auto uri = CreateMsResourceUri(c.first);
+            wrl::ComPtr<mwar::IResourceCandidate> candidate;
+            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
+            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadCandidateString(candidate.Get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedKeys().size());
+        }
+
+        // 2. Other framework versions and unrelated named maps remain isolated from CBS framework PRI.
+        for (const auto& c : std::vector<std::pair<const wchar_t*, const wchar_t*>>{
+                 { otherVersionKey, L"from-app-other-version" },
+                 { customMapKey, L"from-app-custom" },
+             })
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+
+            auto uri = CreateMsResourceUri(c.first);
+            wrl::ComPtr<mwar::IResourceCandidate> candidate;
+            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
+            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadCandidateString(candidate.Get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
+        }
+
+        // 3. GetPropertyBag resolves non-CBS named map on CBS package while isolating other versions.
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(L"ms-resource://Microsoft.WindowsAppRuntime.2/Microsoft.UI.Xaml/Resources/CoreUid");
+            PropertyBag bag;
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"cbs-non-cbs-uid"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedSubtrees().size());
+        }
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(L"ms-resource://Microsoft.WindowsAppRuntime.1.8/Microsoft.UI.Xaml/Resources/CoreUid");
+            PropertyBag bag;
+            VERIFY_SUCCEEDED(provider->GetPropertyBag(uri.get(), bag));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), bag.size());
+            VERIFY_ARE_EQUAL(std::wstring(L"app-other-version-uid"), std::wstring(bag[0].second.GetBuffer()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedSubtrees().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedSubtrees().size());
+        }
+
+        // 4. Versionless CBS package name ("Microsoft.WindowsAppRuntime.CBS") resolves versioned non-CBS map
+        // while keeping other CBS versions and unrelated maps isolated.
+        VERIFY_SUCCEEDED(xstring_ptr::CloneBuffer(L"Microsoft.WindowsAppRuntime.CBS", &provider->m_frameworkPackageResourceMapName));
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(nonCbsThemeKey);
+            wrl::ComPtr<mwar::IResourceCandidate> candidate;
+            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-cbs-non-cbs-map"), ReadCandidateString(candidate.Get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedKeys().size());
+        }
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(exactCbsThemeKey);
+            wrl::ComPtr<mwar::IResourceCandidate> candidate;
+            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
+            VERIFY_IS_NULL(candidate.Get());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
+        }
+        {
+            frameworkManager->Map()->ResetQueries();
+            appManager->Map()->ResetQueries();
+            auto uri = CreateMsResourceUri(customMapKey);
+            wrl::ComPtr<mwar::IResourceCandidate> candidate;
+            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-app-custom"), ReadCandidateString(candidate.Get()));
+            VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedKeys().size());
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
+        }
+    }
+
 } } } } }

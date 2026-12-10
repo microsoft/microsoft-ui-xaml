@@ -79,6 +79,60 @@ namespace
                 TRUE) == CSTR_EQUAL);
     }
 
+    // CBS packages (e.g. "Microsoft.WindowsAppRuntime.CBS.2") repack the standard
+    // framework package's resources.pri whose root ResourceMap retains the non-CBS
+    // name ("Microsoft.WindowsAppRuntime.2"). Match either the exact package name or
+    // its non-CBS equivalent so explicit named-map URIs resolve on CBS while other
+    // framework versions and unrelated maps remain isolated.
+    bool MatchesFrameworkPackageResourceMapName(
+        const xstring_ptr& resourceMapName,
+        const xstring_ptr& frameworkPackageName)
+    {
+        if (resourceMapName.IsNullOrEmpty() || frameworkPackageName.IsNullOrEmpty())
+        {
+            return false;
+        }
+
+        if (resourceMapName.Equals(frameworkPackageName, xstrCompareCaseInsensitive))
+        {
+            return true;
+        }
+
+        const XUINT32 fwPrefixLength = static_cast<XUINT32>(c_frameworkPackageNamePrefixLength);
+        const XUINT32 cbsPrefixLength = static_cast<XUINT32>(c_cbsPackageNamePrefixLength);
+        const XUINT32 pkgLength = frameworkPackageName.GetCount();
+        const XUINT32 mapLength = resourceMapName.GetCount();
+        const wchar_t* pkgBuffer = frameworkPackageName.GetBuffer();
+        const wchar_t* mapBuffer = resourceMapName.GetBuffer();
+
+        if (pkgLength < cbsPrefixLength ||
+            CompareStringOrdinal(pkgBuffer, cbsPrefixLength, c_cbsPackageNamePrefix, cbsPrefixLength, TRUE) != CSTR_EQUAL)
+        {
+            return false;
+        }
+
+        if (pkgLength == cbsPrefixLength)
+        {
+            const bool mapIsAnotherCbsPackage = mapLength >= cbsPrefixLength &&
+                CompareStringOrdinal(mapBuffer, cbsPrefixLength, c_cbsPackageNamePrefix, cbsPrefixLength, TRUE) == CSTR_EQUAL;
+            return !mapIsAnotherCbsPackage &&
+                mapLength > fwPrefixLength + 1 &&
+                mapBuffer[fwPrefixLength] == L'.' &&
+                CompareStringOrdinal(mapBuffer, fwPrefixLength, c_frameworkPackageNamePrefix, fwPrefixLength, TRUE) == CSTR_EQUAL;
+        }
+
+        if (pkgLength > cbsPrefixLength + 1 && pkgBuffer[cbsPrefixLength] == L'.')
+        {
+            const XUINT32 cbsInfixLength = cbsPrefixLength - fwPrefixLength;
+            const XUINT32 suffixLength = pkgLength - cbsPrefixLength;
+            return mapLength == pkgLength - cbsInfixLength &&
+                CompareStringOrdinal(mapBuffer, fwPrefixLength, c_frameworkPackageNamePrefix, fwPrefixLength, TRUE) == CSTR_EQUAL &&
+                CompareStringOrdinal(mapBuffer + fwPrefixLength, suffixLength, pkgBuffer + cbsPrefixLength, suffixLength, TRUE) == CSTR_EQUAL;
+        }
+
+        return false;
+    }
+
     // Detect resources belonging to WinUI framework package components
     // ("Microsoft.UI.Xaml/..." and split control DLLs under "Microsoft.UI.Xaml.*").
     bool IsProjectReunionFrameworkPackageResource(const xstring_ptr& resourceName)
@@ -904,8 +958,7 @@ bool ModernResourceProvider::ShouldTryFrameworkPackageResourceManager(
         return IsProjectReunionFrameworkPackageResource(resourcePath);
     }
 
-    return !m_frameworkPackageResourceMapName.IsNullOrEmpty() &&
-        resourceMapName.Equals(m_frameworkPackageResourceMapName, xstrCompareCaseInsensitive);
+    return MatchesFrameworkPackageResourceMapName(resourceMapName, m_frameworkPackageResourceMapName);
 }
 
 /* static */ _Check_return_ HRESULT
