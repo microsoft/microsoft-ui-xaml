@@ -689,5 +689,242 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 VerifyPanelChildren(toolbarWithoutPens, new UIElement[] { onlyTool }, "The app tool should be shown");
             });
         }
+
+        // GetToolButton, GetToggleButton and GetMenuButton return the single built-in button of a kind. App
+        // (custom) kinds can have any number of buttons, so those lookups return null even while app buttons of
+        // that kind are registered, and an undefined menu kind returns null instead of failing.
+        [TestMethod]
+        public void InkToolbarButtonLookupsReturnNullForAppAndUndefinedKinds()
+        {
+            InkToolbarCustomPenButton customPen = null;
+            InkToolbarCustomToolButton customTool = null;
+            InkToolbarCustomToggleButton customToggle = null;
+            InkToolbarRulerButton ruler = null;
+            var toolbar = CreateLoadedToolbar(t =>
+            {
+                customPen = new InkToolbarCustomPenButton();
+                customTool = new InkToolbarCustomToolButton();
+                customToggle = new InkToolbarCustomToggleButton();
+                ruler = new InkToolbarRulerButton();
+                t.Children.Add(customPen);
+                t.Children.Add(customTool);
+                t.Children.Add(customToggle);
+                t.Children.Add(ruler);
+            });
+
+            RunOnUIThread.Execute(() =>
+            {
+                var shown = GetPanelChildren(toolbar);
+                Verify.IsTrue(shown.Contains(customPen), "The app pen should be registered and shown.");
+                Verify.IsTrue(shown.Contains(customTool), "The app tool should be registered and shown.");
+                Verify.IsTrue(shown.Contains(customToggle), "The app toggle should be registered and shown.");
+
+                Verify.IsNotNull(toolbar.GetToolButton(InkToolbarTool.BallpointPen), "The built-in ballpoint pen should be returned.");
+                Verify.AreSame(ruler, toolbar.GetToggleButton(InkToolbarToggle.Ruler), "The app-supplied ruler is the toolbar's ruler.");
+                Verify.IsNotNull(toolbar.GetMenuButton(InkToolbarMenuKind.Stencil), "The built-in stencil button should be returned.");
+
+                Verify.IsNull(toolbar.GetToolButton(InkToolbarTool.CustomPen), "GetToolButton(CustomPen) has no single button to return.");
+                Verify.IsNull(toolbar.GetToolButton(InkToolbarTool.CustomTool), "GetToolButton(CustomTool) has no single button to return.");
+                Verify.IsNull(toolbar.GetToggleButton(InkToolbarToggle.Custom), "GetToggleButton(Custom) has no single button to return.");
+                Verify.IsNull(toolbar.GetMenuButton((InkToolbarMenuKind)1), "GetMenuButton with an undefined menu kind should return null.");
+            });
+        }
+
+        // The same app button instance can be in Children more than once; it is registered and shown only once.
+        // Clearing Children unregisters it (the extra entries are ignored), so its clicks no longer drive the
+        // toolbar, and adding it again afterwards registers it normally.
+        [TestMethod]
+        public void InkToolbarDuplicateAppButtonEntriesAreShownOnceAndClearedTogether()
+        {
+            InkToolbarCustomPenButton customPen = null;
+            InkToolbarCustomToolButton customTool = null;
+            InkToolbarCustomToggleButton customToggle = null;
+            var toolbar = CreateLoadedToolbar(t =>
+            {
+                customPen = new InkToolbarCustomPenButton();
+                customTool = new InkToolbarCustomToolButton();
+                customToggle = new InkToolbarCustomToggleButton();
+                t.Children.Add(customPen);
+                t.Children.Add(customTool);
+                t.Children.Add(customToggle);
+                t.Children.Add(customToggle);
+                t.Children.Add(customTool);
+                t.Children.Add(customPen);
+            });
+
+            int activeToolChangedCount = 0;
+            TypedEventHandler<InkToolbar, object> activeToolChangedHandler = (s, e) => activeToolChangedCount++;
+            InkToolbarToolButton ballpoint = null;
+            UIElement[] builtIns = null;
+            ISelectionItemProvider penSelection = null;
+            ISelectionItemProvider toolSelection = null;
+            bool ready = false;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    ballpoint = toolbar.GetToolButton(InkToolbarTool.BallpointPen);
+                    var pencil = toolbar.GetToolButton(InkToolbarTool.Pencil);
+                    var highlighter = toolbar.GetToolButton(InkToolbarTool.Highlighter);
+                    var eraser = toolbar.GetToolButton(InkToolbarTool.Eraser);
+                    var stencil = toolbar.GetMenuButton(InkToolbarMenuKind.Stencil);
+                    Verify.IsNotNull(ballpoint, "InitialControls=All should add the ballpoint pen.");
+                    Verify.IsNotNull(pencil, "InitialControls=All should add the pencil.");
+                    Verify.IsNotNull(highlighter, "InitialControls=All should add the highlighter.");
+                    Verify.IsNotNull(eraser, "InitialControls=All should add the eraser.");
+                    Verify.IsNotNull(stencil, "InitialControls=All should add the stencil button.");
+                    if (ballpoint == null || pencil == null || highlighter == null || eraser == null || stencil == null) { return; } // Verify logged the failure.
+
+                    Verify.AreEqual(6, toolbar.Children.Count, "Children keeps every entry the app added, including the repeated ones.");
+                    Verify.AreSame(ballpoint, toolbar.ActiveTool, "The ballpoint pen should be the initial active tool.");
+                    builtIns = new UIElement[] { ballpoint, pencil, highlighter, eraser, stencil };
+                    VerifyPanelChildren(toolbar, new UIElement[] { ballpoint, pencil, highlighter, customPen, eraser, customTool, stencil, customToggle },
+                        "Each app button should be shown once although it is in Children twice");
+
+                    penSelection = FrameworkElementAutomationPeer.CreatePeerForElement(customPen)?.GetPattern(PatternInterface.SelectionItem) as ISelectionItemProvider;
+                    toolSelection = FrameworkElementAutomationPeer.CreatePeerForElement(customTool)?.GetPattern(PatternInterface.SelectionItem) as ISelectionItemProvider;
+                    Verify.IsNotNull(penSelection, "The app pen should expose ISelectionItemProvider.");
+                    Verify.IsNotNull(toolSelection, "The app tool should expose ISelectionItemProvider.");
+                    if (penSelection == null || toolSelection == null) { return; } // Verify logged the failure.
+                    ready = true;
+                    toolbar.ActiveToolChanged += activeToolChangedHandler;
+
+                    toolbar.Children.Clear();
+                    toolbar.UpdateLayout();
+                    Verify.AreEqual(0, toolbar.Children.Count, "Clear should empty Children.");
+                    VerifyPanelChildren(toolbar, builtIns, "Clear should remove the app buttons and keep the built-in buttons");
+                });
+                IdleSynchronizer.Wait();
+                if (!ready) { return; }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    penSelection.Select();
+                    toolSelection.Select();
+                    Verify.AreSame(ballpoint, toolbar.ActiveTool, "Selecting app buttons that were cleared must not change the active tool.");
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(ballpoint, toolbar.ActiveTool, "Pending work must not activate a cleared app button.");
+                    Verify.AreEqual(0, activeToolChangedCount, "No ActiveToolChanged should follow clicks on cleared app buttons.");
+
+                    // The cleared tool checked itself when selected; reset it so that selecting it again is a real click.
+                    customTool.IsChecked = false;
+                    toolbar.Children.Add(customTool);
+                    toolbar.UpdateLayout();
+                    VerifyPanelChildren(toolbar, new UIElement[] { builtIns[0], builtIns[1], builtIns[2], builtIns[3], customTool, builtIns[4] },
+                        "The cleared app tool should be shown again once re-added");
+                    toolSelection.Select();
+                    Verify.AreSame(customTool, toolbar.ActiveTool, "The re-added app tool should drive the toolbar again.");
+                    Verify.AreEqual(1, activeToolChangedCount, "Activating the re-added app tool should raise ActiveToolChanged once.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => toolbar.ActiveToolChanged -= activeToolChangedHandler);
+            }
+        }
+
+        // An app may replace or remove the stencil button's dropdown (FlyoutBase.SetAttachedFlyout). Without a
+        // dropdown, or with a dropdown that has no content, IsStencilButtonChecked still checks and unchecks the
+        // stencil button and raises IsStencilButtonCheckedChanged; with the original dropdown restored, turning
+        // the stencil on selects the matching dropdown item again.
+        [TestMethod]
+        public void InkToolbarStencilWithoutDropDownContentStillTogglesStencil()
+        {
+            var toolbar = CreateLoadedToolbar(null);
+            InkToolbarStencilButton stencil = null;
+            FlyoutBase originalFlyout = null;
+            int changedCount = 0;
+            InkToolbarIsStencilButtonCheckedChangedEventArgs lastArgs = null;
+            bool ready = false;
+            TypedEventHandler<InkToolbar, InkToolbarIsStencilButtonCheckedChangedEventArgs> handler = (s, e) =>
+            {
+                changedCount++;
+                lastArgs = e;
+            };
+
+            void TurnStencilOnAndOff(string dropDown, int expectedCountBefore)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    toolbar.IsStencilButtonChecked = true;
+                    Verify.AreEqual(true, stencil.IsChecked, $"IsStencilButtonChecked=true should check the stencil button {dropDown}.");
+                    Verify.AreEqual(expectedCountBefore + 1, changedCount, $"Turning the stencil on {dropDown} should raise IsStencilButtonCheckedChanged.");
+                    Verify.AreSame(stencil, lastArgs?.StencilButton, $"The event should name the stencil button {dropDown}.");
+                    Verify.AreEqual(InkToolbarStencilKind.Protractor, lastArgs?.StencilKind, $"The event should report the selected stencil {dropDown}.");
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(toolbar.IsStencilButtonChecked, $"The stencil should stay on after pending work ran {dropDown}.");
+                    toolbar.IsStencilButtonChecked = false;
+                    Verify.AreEqual(false, stencil.IsChecked, $"IsStencilButtonChecked=false should uncheck the stencil button {dropDown}.");
+                    Verify.AreEqual(expectedCountBefore + 2, changedCount, $"Turning the stencil off {dropDown} should raise IsStencilButtonCheckedChanged.");
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsFalse(toolbar.IsStencilButtonChecked, $"The stencil should stay off after pending work ran {dropDown}.");
+                    Verify.AreEqual(false, stencil.IsChecked, $"The stencil button should stay unchecked {dropDown}.");
+                });
+            }
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    stencil = toolbar.GetMenuButton(InkToolbarMenuKind.Stencil) as InkToolbarStencilButton;
+                    Verify.IsNotNull(stencil, "The stencil button should be present after load.");
+                    if (stencil == null) { return; } // Verify logged the failure.
+                    originalFlyout = FlyoutBase.GetAttachedFlyout(stencil);
+                    Verify.IsNotNull(originalFlyout, "The stencil button should have a dropdown.");
+                    if (originalFlyout == null) { return; } // Verify logged the failure.
+                    ready = true;
+
+                    stencil.SelectedStencil = InkToolbarStencilKind.Protractor;
+                    toolbar.IsStencilButtonCheckedChanged += handler;
+                    FlyoutBase.SetAttachedFlyout(stencil, null);
+                });
+                IdleSynchronizer.Wait();
+                if (!ready) { return; }
+
+                TurnStencilOnAndOff("without a dropdown", 0);
+
+                RunOnUIThread.Execute(() => FlyoutBase.SetAttachedFlyout(stencil, new Flyout()));
+                TurnStencilOnAndOff("with an empty dropdown", 2);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    FlyoutBase.SetAttachedFlyout(stencil, originalFlyout);
+                    toolbar.IsStencilButtonChecked = true;
+                    Verify.AreEqual(true, stencil.IsChecked, "IsStencilButtonChecked=true should check the stencil button with its dropdown restored.");
+                    var items = ((originalFlyout as Flyout)?.Content as Panel)?.Children.OfType<InkToolbarFlyoutItem>().ToList();
+                    Verify.IsNotNull(items, "The restored dropdown should still hold its items.");
+                    if (items == null) { return; } // Verify logged the failure.
+                    var protractorItem = items.FirstOrDefault(i => i.Name == "StencilProtractor");
+                    var rulerItem = items.FirstOrDefault(i => i.Name == "StencilRuler");
+                    Verify.IsNotNull(protractorItem, "The restored dropdown should contain the protractor item.");
+                    Verify.IsNotNull(rulerItem, "The restored dropdown should contain the ruler item.");
+                    Verify.AreEqual(true, protractorItem?.IsChecked, "With its dropdown back, showing the protractor should select the protractor item.");
+                    Verify.AreEqual(false, rulerItem?.IsChecked, "The ruler item should not be selected.");
+                });
+                IdleSynchronizer.Wait();
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    toolbar.IsStencilButtonCheckedChanged -= handler;
+                    if (stencil != null && originalFlyout != null)
+                    {
+                        FlyoutBase.SetAttachedFlyout(stencil, originalFlyout);
+                    }
+                });
+            }
+        }
     }
 }

@@ -404,6 +404,100 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Selecting a stencil item with the mouse raises the UI Automation ElementSelected event for that item, and
+        // clicking the selected item again (which deselects it) raises ElementRemovedFromSelection, so assistive
+        // technology is told about both changes.
+        [TestMethod]
+        public void InkToolbarStencilDropDownItemSelectionRaisesUiaEvents()
+        {
+            using (var setup = new TestSetupHelper("InkToolbar Tests"))
+            {
+                var stencil = FindElement.ById(StencilId);
+                var stencilDropDown = new ExpandCollapseImplementation(stencil);
+
+                try
+                {
+                    ExpandAndWait(stencilDropDown, "The stencil dropdown should open.");
+                    Verify.IsFalse(IsItemSelected(ProtractorItemId), "The protractor item should not be selected at start.");
+                    var protractor = FindElement.ById(ProtractorItemId);
+                    using (var selectedWaiter = new AutomationEventWaiter(SelectionItemPattern.ElementSelectedEvent, protractor, Scope.Element))
+                    using (var closedWaiter = stencilDropDown.GetCollapsedWaiter())
+                    {
+                        InputHelper.LeftClick(protractor);
+                        Verify.IsTrue(selectedWaiter.TryWait(DropDownTimeout), "Selecting the protractor item should raise ElementSelected for it.");
+                        Verify.IsTrue(closedWaiter.TryWait(DropDownTimeout), "Selecting an item should close the dropdown.");
+                    }
+                    Wait.ForIdle();
+                    Verify.AreEqual(ToggleState.On, new ToggleImplementation(stencil).ToggleState, "Selecting an item should show a stencil.");
+
+                    ExpandAndWait(stencilDropDown, "The stencil dropdown should reopen.");
+                    Verify.IsTrue(IsItemSelected(ProtractorItemId), "The protractor item should be selected on reopen.");
+                    protractor = FindElement.ById(ProtractorItemId);
+                    using (var removedWaiter = new AutomationEventWaiter(SelectionItemPattern.ElementRemovedFromSelectionEvent, protractor, Scope.Element))
+                    using (var closedWaiter = stencilDropDown.GetCollapsedWaiter())
+                    {
+                        InputHelper.LeftClick(protractor);
+                        Verify.IsTrue(removedWaiter.TryWait(DropDownTimeout), "Deselecting the protractor item should raise ElementRemovedFromSelection for it.");
+                        Verify.IsTrue(closedWaiter.TryWait(DropDownTimeout), "Clicking the selected item should close the dropdown.");
+                    }
+                    Wait.ForIdle();
+                    Verify.AreEqual(ToggleState.Off, new ToggleImplementation(stencil).ToggleState, "Deselecting the shown stencil should turn the stencil off.");
+                }
+                finally
+                {
+                    CollapseIfExpanded(stencilDropDown);
+                }
+            }
+        }
+
+        // Pressing the mouse on one stencil item and releasing it over the other item is not a click: neither item's
+        // selection changes and the dropdown stays open.
+        [TestMethod]
+        public void InkToolbarStencilDropDownItemPressReleasedElsewhereSelectsNothing()
+        {
+            using (var setup = new TestSetupHelper("InkToolbar Tests"))
+            {
+                var stencil = FindElement.ById(StencilId);
+                var stencilDropDown = new ExpandCollapseImplementation(stencil);
+
+                try
+                {
+                    ExpandAndWait(stencilDropDown, "The stencil dropdown should open.");
+                    var ruler = FindElement.ById(RulerItemId);
+                    var protractor = FindElement.ById(ProtractorItemId);
+                    Verify.IsTrue(IsItemSelected(RulerItemId), "The ruler item should be selected when the dropdown opens.");
+                    Verify.IsFalse(IsItemSelected(ProtractorItemId), "The protractor item should not be selected when the dropdown opens.");
+
+                    bool pressed = false;
+                    try
+                    {
+                        InputHelper.LeftMouseButtonDown(protractor);
+                        pressed = true;
+                        InputHelper.LeftMouseButtonUp(ruler);
+                        pressed = false;
+                    }
+                    finally
+                    {
+                        if (pressed)
+                        {
+                            InputHelper.LeftMouseButtonUp();
+                        }
+                    }
+
+                    Verify.AreEqual(ExpandCollapseState.Expanded, stencilDropDown.ExpandCollapseState, "Releasing outside the pressed item should keep the dropdown open.");
+                    Verify.IsTrue(IsItemSelected(RulerItemId), "The ruler item should stay selected.");
+                    Verify.IsFalse(IsItemSelected(ProtractorItemId), "The pressed protractor item should not be selected.");
+                    Verify.AreEqual(ToggleState.On, new ToggleImplementation(stencil).ToggleState, "The ruler stencil shown when the dropdown opened should stay shown.");
+
+                    PressAndWaitForDropDown(stencilDropDown, Key.Escape, false, "Escape should close the stencil dropdown.");
+                }
+                finally
+                {
+                    CollapseIfExpanded(stencilDropDown);
+                }
+            }
+        }
+
         // ---- Helpers ----------------------------------------------------------------------------------
 
         private static void PressAndWait(Key key)

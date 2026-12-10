@@ -163,6 +163,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Kind is public, so an app can turn the stencil items into plain Radio items. Invoking a Radio item selects
+        // it and deselects the other item of its group; unlike a RadioCheck item, invoking the selected Radio item
+        // again keeps it selected, so the stencil stays shown.
+        [TestMethod]
+        public void InkToolbarStencilRadioKindItemInvokeKeepsItSelected()
+        {
+            var toolbar = CreateLoadedToolbar(null);
+            var dropDown = GetStencilDropDown(toolbar);
+            if (dropDown == null)
+            {
+                return; // GetStencilDropDown logged the failed Verify.
+            }
+
+            // Set to false (after a Verify logged the failure) when a provider is missing, to stop the dependent steps.
+            bool ok = true;
+            try
+            {
+                OpenDropDown(dropDown);
+                RunAndWaitForFlyoutEvent(dropDown.Flyout, false, "The stencil dropdown", () =>
+                {
+                    dropDown.Ruler.Kind = InkToolbarFlyoutItemKind.Radio;
+                    dropDown.Protractor.Kind = InkToolbarFlyoutItemKind.Radio;
+                    Verify.AreEqual(true, dropDown.Ruler.IsChecked, "The ruler item should be selected when the dropdown opens.");
+                    Verify.AreEqual(false, dropDown.Protractor.IsChecked, "The protractor item should not be selected when the dropdown opens.");
+                    var protractorInvoke = GetInvoke(dropDown.Protractor);
+                    if (protractorInvoke == null) { ok = false; return; }
+                    protractorInvoke.Invoke();
+                    Verify.AreEqual(true, dropDown.Protractor.IsChecked, "Invoke should select the Radio protractor item.");
+                    Verify.AreEqual(false, dropDown.Ruler.IsChecked, "Invoke should deselect the other Radio item of the group.");
+                    Verify.AreEqual(InkToolbarStencilKind.Protractor, dropDown.Stencil.SelectedStencil, "The protractor stencil should be selected.");
+                    Verify.IsTrue(toolbar.IsStencilButtonChecked, "A stencil should be shown.");
+                });
+                if (!ok) { return; }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var protractorInvoke = GetInvoke(dropDown.Protractor);
+                    if (protractorInvoke == null) { ok = false; return; }
+                    protractorInvoke.Invoke();
+                    Verify.AreEqual(true, dropDown.Protractor.IsChecked, "Invoking the selected Radio item should keep it selected.");
+                    Verify.AreEqual(false, dropDown.Ruler.IsChecked, "The ruler item should stay deselected.");
+                    Verify.AreEqual(InkToolbarStencilKind.Protractor, dropDown.Stencil.SelectedStencil, "The protractor stencil should stay selected.");
+                    Verify.IsTrue(toolbar.IsStencilButtonChecked, "The stencil should stay shown.");
+                });
+                if (!ok) { return; }
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(toolbar.IsStencilButtonChecked, "The stencil should stay shown once pending work ran.");
+                    Verify.AreEqual(true, dropDown.Protractor.IsChecked, "The protractor item should stay selected once pending work ran.");
+                });
+            }
+            finally
+            {
+                CloseIfOpen(dropDown.Flyout);
+            }
+        }
+
         // Invoking "Clear all" in the eraser dropdown raises EraseAllClicked once and returns to the last
         // tool that was not the eraser; the item itself is an action and does not stay selected.
         [TestMethod]
