@@ -317,6 +317,9 @@ bool TableViewRowFlattener::AttachViewNodesNow()
     NodeList nodes{ nullptr };
     try
     {
+        // App code (an app's view): a PropertyChanged("CollectionNodes") it raises is attached after this one.
+        m_attachingViewNodes = true;
+        auto const done = wil::scope_exit([this]() noexcept { m_attachingViewNodes = false; });
         nodes = m_hierarchy.get().CollectionNodes();
     }
     catch (...)
@@ -346,6 +349,7 @@ bool TableViewRowFlattener::AttachViewNodesNow()
     m_hasNodeRows = static_cast<bool>(m_viewNodeRows);
 
     if (nodes)
+    try
     {
         // Without the roots' reports the rows follow their nodes.
         m_hasNodeRows = m_hasNodeRows && AddRowsHandler(nodes, m_viewNodeRowsToken);
@@ -372,6 +376,23 @@ bool TableViewRowFlattener::AttachViewNodesNow()
                     strongThis->OnViewItemsChanged(args);
                 }
             });
+    }
+    catch (...)
+    {
+        // An app's list or view that refused a handler: its items are shown flat, and the next CollectionNodes change
+        // attaches again (the list is not kept, so the same one is tried again).
+        TVDiag::LogRetailF(L"[TableView] The view's CollectionNodes could not be followed (HRESULT 0x%08X); showing its items flat.",
+            static_cast<unsigned int>(winrt::to_hresult()));
+        if (m_viewNodesChangedToken.value)
+        {
+            ShapingHelpers::SafeRevokeWith([&] { nodes.VectorChanged(m_viewNodesChangedToken); });
+        }
+        RemoveRowsHandler(nodes, m_viewNodeRowsToken);
+        m_viewNodesChangedToken = {};
+        m_viewItemsChangedToken = {};
+        m_viewNodes.set(nullptr);
+        m_viewNodeRows.set(nullptr);
+        m_hasNodeRows = false;
     }
 
     // Read again by the next Update.
@@ -658,6 +679,7 @@ void TableViewRowFlattener::RebuildTreeRows()
 
         std::vector<winrt::IInspectable> items;
         std::vector<NodeRow> rows;
+        bool isComplete = true;
         if (auto const nodes = m_viewNodes.get())
         {
             try
@@ -670,9 +692,29 @@ void TableViewRowFlattener::RebuildTreeRows()
                     static_cast<unsigned int>(winrt::to_hresult()));
                 items.clear();
                 rows.clear();
+                // A transient failure (an app getter) keeps the rows shown and tries again on the next turn; one that
+                // persists shows the tree empty, as before the rows could be read.
+                if (m_treeRebuildFailures < c_maxTreeRebuildPasses)
+                {
+                    ++m_treeRebuildFailures;
+                    m_treeRowsPending = false;
+                    QueueTreeRowsRebuild();
+                    break;
+                }
+                isComplete = false;
             }
         }
-        ApplyTreeRows(std::move(items), std::move(rows));
+        isComplete = ApplyTreeRows(std::move(items), std::move(rows)) && isComplete;
+        if (isComplete)
+        {
+            m_treeRebuildFailures = 0;
+        }
+        else if (m_treeRebuildFailures < c_maxTreeRebuildPasses)
+        {
+            // A row the app's node or list would not let follow: the rows are shown, and rebuilt on the next turn.
+            ++m_treeRebuildFailures;
+            QueueTreeRowsRebuild();
+        }
     } while (m_treeRowsPending);
 
     RunPendingAttachViewGroups();
@@ -701,13 +743,14 @@ void TableViewRowFlattener::QueueTreeRowsRebuild()
     });
 }
 
-void TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& items, std::vector<NodeRow>&& rows)
+bool TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& items, std::vector<NodeRow>&& rows)
 {
     auto previous = std::exchange(m_nodeRows, std::move(rows));
     // App code below (a node's Children, a revoke) may look rows up.
     InvalidateNodeKeyIndex();
 
     // A row whose node and Children list stay keeps its subscriptions, so a rebuild does not resubscribe every row.
+    bool isComplete = true;
     std::unordered_map<void*, NodeRow*> kept;
     kept.reserve(previous.size());
     for (auto& row : previous)
@@ -742,8 +785,19 @@ void TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& ite
             }
             kept.erase(found);
         }
-        SubscribeToNode(row);
-        SubscribeToChildren(row);
+        // App code (an app node's Children, an add accessor): a row that throws is shown without following its node,
+        // and the swap below still runs, so m_nodeRows never describes other rows than m_treeRows.
+        try
+        {
+            SubscribeToNode(row);
+            SubscribeToChildren(row);
+        }
+        catch (...)
+        {
+            TVDiag::LogRetailF(L"[TableView] A tree row's node could not be followed (HRESULT 0x%08X).",
+                static_cast<unsigned int>(winrt::to_hresult()));
+            isComplete = false;
+        }
     }
     for (auto& row : previous)
     {
@@ -751,6 +805,7 @@ void TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& ite
     }
     InvalidateNodeKeyIndex();
     m_treeRows.get().ReplaceAll(items);
+    return isComplete;
 }
 
 void TableViewRowFlattener::SubscribeToNode(NodeRow& row)
@@ -1634,9 +1689,11 @@ void TableViewRowFlattener::ExpandSubtree(winrt::hstring const& nodeKey)
     }
 
     {
-        // One rebuild for the whole subtree: the toggles below only record intent.
+        // One rebuild for the whole subtree: the toggles below only record intent. The walk runs app getters, so the
+        // keys are collected first and recorded only once all were read: a throw records none.
         auto const wasInFlight = std::exchange(m_treeRowsInFlight, true);
         auto const done = wil::scope_exit([this, wasInFlight]() noexcept { m_treeRowsInFlight = wasInFlight; });
+        std::vector<winrt::hstring> keys;
         std::vector<ViewNode> stack;
         // A row without a node object is a leaf of the framework view.
         if (auto const node = m_nodeRows[row].Node.get())
@@ -1652,9 +1709,7 @@ void TableViewRowFlattener::ExpandSubtree(winrt::hstring const& nodeKey)
                 continue;
             }
             auto const children = node.Children();
-            auto const key = NodeKeyFor(node);
-            m_filterOverlayCollapsed.erase(key);
-            m_nodeExpansion.SetExpanded(key, true);
+            keys.push_back(NodeKeyFor(node));
             for (auto const& child : children)
             {
                 if (auto const childNode = child.try_as<ViewNode>())
@@ -1662,6 +1717,11 @@ void TableViewRowFlattener::ExpandSubtree(winrt::hstring const& nodeKey)
                     stack.push_back(childNode);
                 }
             }
+        }
+        for (auto const& key : keys)
+        {
+            m_filterOverlayCollapsed.erase(key);
+            m_nodeExpansion.SetExpanded(key, true);
         }
     }
     RebuildTreeRows();

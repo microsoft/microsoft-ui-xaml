@@ -196,7 +196,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     // An app's hierarchical view whose nodes implement ICollectionViewNode only (no INotifyPropertyChanged): HasChildren
     // changes are seen only through Children. The flat list is a plain view over every item, appended after the node
     // lists change, as the framework view orders them.
-    internal sealed partial class PlainHierarchyView : ICollectionView, ICollectionViewHierarchy
+    internal sealed partial class PlainHierarchyView : ICollectionView, ICollectionViewHierarchy, INotifyPropertyChanged
     {
         private readonly ObservableCollection<TreeEmployee> _items = new ObservableCollection<TreeEmployee>();
         private readonly ICollectionView _inner;
@@ -217,6 +217,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             _items.Add(item);
             return node;
         }
+
+        internal PlainNodeList Roots => _roots;
+
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        internal void RaiseCollectionNodesChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CollectionNodes)));
 
         public void RemoveLastChild(PlainNode parent)
         {
@@ -289,7 +295,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public object Item { get; }
         public object Key => ((TreeEmployee)Item).Id;
         public ICollectionViewNode Parent { get; }
-        public global::Windows.Foundation.Collections.IObservableVector<object> Children => ChildList;
+
+        // Reads of Children that throw before the getter answers again.
+        internal int ThrowOnChildrenReads;
+
+        public global::Windows.Foundation.Collections.IObservableVector<object> Children
+        {
+            get
+            {
+                if (ThrowOnChildrenReads > 0)
+                {
+                    ThrowOnChildrenReads--;
+                    throw new InvalidOperationException("Children is not available yet.");
+                }
+                return ChildList;
+            }
+        }
         public bool IsContext => false;
         public bool HasChildren => ChildList.Count > 0;
     }
@@ -297,8 +318,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     internal sealed partial class PlainNodeList : global::Windows.Foundation.Collections.IObservableVector<object>
     {
         private readonly List<object> _items = new List<object>();
+        private global::Windows.Foundation.Collections.VectorChangedEventHandler<object> _vectorChanged;
 
-        public event global::Windows.Foundation.Collections.VectorChangedEventHandler<object> VectorChanged;
+        // Subscriptions to VectorChanged that throw before one is taken.
+        internal int ThrowOnSubscribe;
+
+        public event global::Windows.Foundation.Collections.VectorChangedEventHandler<object> VectorChanged
+        {
+            add
+            {
+                if (ThrowOnSubscribe > 0)
+                {
+                    ThrowOnSubscribe--;
+                    throw new InvalidOperationException("VectorChanged cannot be subscribed yet.");
+                }
+                _vectorChanged += value;
+            }
+            remove { _vectorChanged -= value; }
+        }
+
+        // A Reset that keeps the items, as a view raises after a recompute.
+        internal void RaiseReset() => Raise(global::Windows.Foundation.Collections.CollectionChange.Reset, 0);
 
         public object this[int index]
         {
@@ -347,7 +387,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         global::System.Collections.IEnumerator global::System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 
         private void Raise(global::Windows.Foundation.Collections.CollectionChange change, int index)
-            => VectorChanged?.Invoke(this, new PlainVectorChangedEventArgs(change, (uint)index));
+            => _vectorChanged?.Invoke(this, new PlainVectorChangedEventArgs(change, (uint)index));
     }
 
     internal sealed partial class PlainVectorChangedEventArgs : global::Windows.Foundation.Collections.IVectorChangedEventArgs

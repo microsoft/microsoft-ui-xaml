@@ -278,7 +278,8 @@ private:
     // isDestroying: only unsubscribes; no new row list.
     void DetachTreeRows(bool isDestroying = false);
     void RebuildTreeRows();
-    void ApplyTreeRows(std::vector<winrt::IInspectable>&& items, std::vector<NodeRow>&& rows);
+    // False when a row could not subscribe to its node or Children list (app code threw); the rows are applied anyway.
+    bool ApplyTreeRows(std::vector<winrt::IInspectable>&& items, std::vector<NodeRow>&& rows);
     // Appends the rows of the nodes in a list and, under each expanded node, its children; explicit stack.
     void EmitNodeRows(
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& list,
@@ -384,8 +385,9 @@ private:
     std::vector<StoredViewGroup> m_groups;
     bool m_attachingViewGroups{ false };
     bool m_attachViewGroupsPending{ false };
-    // A CollectionNodes change, deferred the same way (and while tree rows are spliced).
+    // A CollectionNodes change, deferred the same way (and while tree rows are spliced or CollectionNodes is read).
     bool m_attachViewNodesPending{ false };
+    bool m_attachingViewNodes{ false };
     bool m_runningPendingAttach{ false };
     bool m_readingGroups{ false };
     bool m_readGroupsPending{ false };
@@ -474,4 +476,7 @@ private:
     bool m_treeRebuildQueued{ false };
     // A handler that changes the tree on every rebuild: after this many passes the next one waits a turn.
     static constexpr int c_maxTreeRebuildPasses = 8;
+    // Consecutive rebuilds that could not read or follow every node (app code threw); each retries on the next turn,
+    // up to c_maxTreeRebuildPasses.
+    int m_treeRebuildFailures{ 0 };
 };

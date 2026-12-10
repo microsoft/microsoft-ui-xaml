@@ -362,7 +362,7 @@ void TableViewRowFlattener::Start()
 
 bool TableViewRowFlattener::IsBusyWithGroups() const noexcept
 {
-    return m_attachingViewGroups || m_readingGroups || m_groupRowsInFlight || m_treeRowsInFlight || m_updating;
+    return m_attachingViewGroups || m_attachingViewNodes || m_readingGroups || m_groupRowsInFlight || m_treeRowsInFlight || m_updating;
 }
 
 void TableViewRowFlattener::AttachViewGroups()

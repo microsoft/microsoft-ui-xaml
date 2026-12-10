@@ -2302,6 +2302,112 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => Verify.AreEqual("Ada", SelectedName(tableView), "The parent is selected, not the row now at its old index."));
         }
 
+        // An app's view (A > { A0 > { A00 } }, B) loaded into a table; setup runs on the UI thread before the table is made.
+        private static TableView PlacePlainView(out PlainHierarchyView view, out PlainNode a, out PlainNode a0, Action<PlainHierarchyView, PlainNode, PlainNode> setup = null)
+        {
+            TableView tableView = null;
+            PlainHierarchyView madeView = null;
+            PlainNode madeA = null;
+            PlainNode madeA0 = null;
+            RunOnUIThread.Execute(() =>
+            {
+                EnsureTabularControlsResources();
+                madeView = new PlainHierarchyView();
+                madeA = madeView.Add(null, "A");
+                madeA0 = madeView.Add(madeA, "A0");
+                madeView.Add(madeA0, "A00");
+                madeView.Add(null, "B");
+                setup?.Invoke(madeView, madeA, madeA0);
+                tableView = CreateTreeTable(madeView);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+            view = madeView;
+            a = madeA;
+            a0 = madeA0;
+            return tableView;
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an app's CollectionNodes that refuses its VectorChanged handler once shows the items flat instead of failing ItemsSource, and the tree once the view reports CollectionNodes again.")]
+        public void VerifyCollectionNodesThatRefusesAHandlerShowsFlatThenRecovers()
+        {
+            var tableView = PlacePlainView(out var view, out _, out _, (v, a, a0) => v.Roots.ThrowOnSubscribe = 1);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "A A0 A00 B", "the nodes could not be followed, so the items show flat");
+                view.RaiseCollectionNodesChanged();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "A1+ B1", "the next CollectionNodes change attaches the tree"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an app node whose Children getter throws while its row subscribes still shows the rows in step with their items, and the row follows its node after the retry.")]
+        public void VerifyNodeThatThrowsWhileSubscribingKeepsRowsInStep()
+        {
+            var tableView = PlacePlainView(out var view, out var a, out _, (v, node, child) => node.ThrowOnChildrenReads = 1);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "A1+ B1", "the rows are shown");
+                tableView.ExpandRow(a.Item);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "A1- A02+ B1", "the row expands its own node");
+                view.Add(a, "A1");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "A1- A02+ A12 B1", "the row follows its node's children"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a node getter that throws once during ExpandAllRows keeps the rows shown and applies the expansion on the retry, instead of blanking the table.")]
+        public void VerifyTransientNodeReadFailureKeepsRowsAndRetries()
+        {
+            var tableView = PlacePlainView(out _, out var a, out _);
+
+            RunOnUIThread.Execute(() =>
+            {
+                a.ThrowOnChildrenReads = 1;
+                tableView.ExpandAllRows();
+                Verify.AreEqual(2, GetProjectedCount(tableView), "The rows shown are kept while the read is retried.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "A1- A02- A003 B1", "the retry applied ExpandAllRows"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies * on a row whose subtree walk throws part-way records no expansion, so no node opens on a later rebuild.")]
+        public void VerifySubtreeExpandThatThrowsRecordsNoIntent()
+        {
+            var tableView = PlacePlainView(out var view, out var a, out var a0);
+
+            RunOnUIThread.Execute(() =>
+            {
+                a0.ThrowOnChildrenReads = 1;
+                Verify.IsTrue(FindTreeRow(tableView, "A").Focus(FocusState.Keyboard), "Precondition: A takes focus.");
+                Verify.IsTrue(PressKey(tableView, "A", global::Windows.System.VirtualKey.Multiply), "* is handled.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "A1+ B1", "the walk failed, so nothing expanded");
+                view.Roots.RaiseReset();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "A1+ B1", "a later rebuild opens no node the failed walk reached"));
+        }
+
         #endregion
 
         // Collects until isReleased holds (bounded): a single GC pass can miss objects a pending finalizer or the
