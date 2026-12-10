@@ -1507,6 +1507,52 @@ bool HierarchyStore::IsRemoveComplex(NodeId id) const
     return cycleBrokenCount > 0 || (node.isOwner && duplicates.find(node.key) != duplicates.end());
 }
 
+// The siblings are the kept list InsertNode attaches the node to: its parent's (by parent key) or the roots. A parent that
+// is not kept yet starts its kept list with the node, so the node is compared with nobody there.
+_Check_return_ HRESULT HierarchyStore::CheckPlacement(_In_opt_ IInspectable* pItem, UINT sourceIndex, const NodeKey& key, const NodeKey& parentKey, const SortKeys& keys, NodeId replacing)
+{
+    if (!sort || !sort->comparer.HasCustomSort())
+    {
+        return S_OK;
+    }
+
+    NodeId parent = c_noNode;
+    auto owner = key.IsEmpty() ? owners.end() : owners.find(key);
+    const bool isDuplicate = owner != owners.end() && owner->second != replacing;
+    if (!isDuplicate && !parentKey.IsEmpty())
+    {
+        auto found = owners.find(parentKey);
+        if (found != owners.end() && found->second != replacing)
+        {
+            parent = found->second;
+        }
+    }
+    if (parent != c_noNode && !nodes[parent].isKept)
+    {
+        return S_OK;
+    }
+
+    const auto& list = KeptList(parent);
+    const bool isReplacedSibling = replacing != c_noNode && nodes[replacing].isKept && nodes[replacing].parent == parent;
+    UINT position = 0;
+    IFC_RETURN(FindSortedRange(
+        static_cast<UINT>(list.size()),
+        isReplacedSibling ? PositionOf(replacing) : UINT_MAX,
+        [&](UINT other, int* pResult) -> HRESULT
+        {
+            ctl::ComPtr<IInspectable> spOther;
+            IFC_RETURN(m_items.GetAt(list[other], spOther.ReleaseAndGetAddressOf()));
+            IFC_RETURN(sort->comparer.Compare(
+                pItem, keys.data(), sourceIndex,
+                spOther.Get(), sort->keys.At(nodes[list[other]].slot), sourceIndexOf[list[other]], pResult));
+            return S_OK;
+        },
+        [&](UINT other) { return sourceIndexOf[list[other]]; },
+        [this](UINT otherSourceIndex) { return isSortSkipped && isSortSkipped(otherSourceIndex); },
+        &position));
+    return S_OK;
+}
+
 ctl::ComPtr<NodeListVector> HierarchyStore::NodeVector(NodeId parent, const HierarchyOutput& output)
 {
     if (parent == c_noNode)
@@ -2064,20 +2110,59 @@ _Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectab
 {
     const NodeId parent = nodes[id].parent;
     const bool wasKept = nodes[id].isKept;
+    const bool isKept = isMatch || nodes[id].matchingBelow > 0;
 
     ctl::ComPtr<IInspectable> spOldItem;
     IFC_RETURN(m_items.GetAt(id, spOldItem.ReleaseAndGetAddressOf()));
-    if (spOldItem.Get() != pItem)
+    const bool isItemChanged = spOldItem.Get() != pItem;
+    auto storeItem = [&](_In_opt_ IInspectable* pFrom, _In_opt_ IInspectable* pTo) -> HRESULT
     {
         if (m_isIdentityIndexed)
         {
-            IndexIdentity(id, spOldItem.Get(), false /* isAdded */);
+            IndexIdentity(id, pFrom, false /* isAdded */);
         }
-        IFC_RETURN(m_items.SetAt(id, pItem));
+        IFC_RETURN(m_items.SetAt(id, pTo));
         if (m_isIdentityIndexed)
         {
-            IndexIdentity(id, pItem, true /* isAdded */);
+            IndexIdentity(id, pTo, true /* isAdded */);
         }
+        return S_OK;
+    };
+    if (isItemChanged)
+    {
+        IFC_RETURN(storeItem(spOldItem.Get(), pItem));
+    }
+
+    // The new place is found before anything is published, so a CustomSort that fails for the item fails the change
+    // with the store and the outputs as they were (the flat engine also plans a change before it raises).
+    bool isMoving = false;
+    if (wasKept && isKept && pKeys && sort && !sort->comparer.IsEmpty())
+    {
+        auto& list = KeptList(parent);
+        const UINT position = PositionOf(id);
+        UINT newPosition = 0;
+        UINT first = 0;
+        UINT last = 0;
+        const HRESULT hr = FindSortedRange(
+            static_cast<UINT>(list.size()),
+            position,
+            [&](UINT other, int* pResult) { return CompareWithKeys(id, *pKeys, list[other], pResult); },
+            [&](UINT other) { return sourceIndexOf[list[other]]; },
+            [this](UINT sourceIndex) { return isSortSkipped && isSortSkipped(sourceIndex); },
+            &newPosition, &first, &last);
+        if (FAILED(hr))
+        {
+            if (isItemChanged)
+            {
+                IGNOREHR(storeItem(pItem, spOldItem.Get()));
+            }
+            IFC_RETURN(hr);
+        }
+        isMoving = position < first || position > last;
+    }
+
+    if (isItemChanged)
+    {
         // The node first, so a handler of the flat change finds the item on it.
         if (auto spProjection = LiveProjection(id))
         {
@@ -2094,25 +2179,7 @@ _Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectab
         nodes[id].isMatch = isMatch;
         AddMatches(parent, isMatch ? 1 : -1);
     }
-    const bool isKept = nodes[id].IsKeptByRule();
-
-    bool isMoving = false;
-    if (wasKept && isKept && pKeys && sort && !sort->comparer.IsEmpty())
-    {
-        auto& list = KeptList(parent);
-        const UINT position = PositionOf(id);
-        UINT newPosition = 0;
-        UINT first = 0;
-        UINT last = 0;
-        IFC_RETURN(FindSortedRange(
-            static_cast<UINT>(list.size()),
-            position,
-            [&](UINT other, int* pResult) { return CompareWithKeys(id, *pKeys, list[other], pResult); },
-            [&](UINT other) { return sourceIndexOf[list[other]]; },
-            [this](UINT sourceIndex) { return isSortSkipped && isSortSkipped(sourceIndex); },
-            &newPosition, &first, &last));
-        isMoving = position < first || position > last;
-    }
+    ASSERT(isKept == nodes[id].IsKeptByRule());
 
     if (isMoving)
     {
@@ -2459,12 +2526,12 @@ _Check_return_ HRESULT VectorCollectionView::AllocateHierarchyNode(
     return S_OK;
 }
 
-// A source Add, Remove or Replace on a hierarchical view. App code (key and sort getters, the filter) runs before
-// anything changes, and so does the check whether the change needs a recompute (a key taken from a later duplicate, a
-// cycle), which leaves *pIsApplied false and the store untouched. Then the tree is updated in place and each vector
-// raises what changed in it. A change the store did not follow leaves it stale: only a recompute uses it again, even if
-// the recompute the caller starts fails (a CurrentChanging handler that throws). One that fails or is overtaken once it
-// began to change the store also invalidates the source indices.
+// A source Add, Remove or Replace on a hierarchical view. App code (key and sort getters, the filter, and a CustomSort on
+// the new item's siblings, CheckPlacement) runs before anything changes, and so does the check whether the change needs
+// a recompute (a key taken from a later duplicate, a cycle), which leaves *pIsApplied false and the store untouched. Then
+// the tree is updated in place and each vector raises what changed in it. A change the store did not follow leaves it
+// stale: only a recompute uses it again, even if the recompute the caller starts fails (a CurrentChanging handler that
+// throws). One that fails or is overtaken once it began to change the store also invalidates the source indices.
 _Check_return_ HRESULT VectorCollectionView::ProcessHierarchyCollectionChanged(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied)
 {
     auto spStore = m_spHierarchy;
@@ -2585,6 +2652,7 @@ _Check_return_ HRESULT VectorCollectionView::ProcessHierarchyCollectionChanged(w
     {
         return S_OK;
     }
+    IFC_RETURN(spStore->CheckPlacement(spItem.Get(), index, key, parentKey, keys, replaced));
 
     isMutating = true;
     spStore->BeginFlatBatch();

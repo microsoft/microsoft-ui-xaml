@@ -321,6 +321,10 @@ namespace DirectUI::ShapingEngine
         // duplicate, or close a cycle). replacing: a node the item replaces, as if it were already removed.
         bool IsInsertComplex(UINT sourceIndex, const NodeKey& key, const NodeKey& parentKey, NodeId replacing = c_noNode) const;
         bool IsRemoveComplex(NodeId id) const;
+        // Runs the CustomSort comparisons that placing a new item among its future siblings makes, before a change
+        // publishes anything, so a comparer that fails for the item fails the change with nothing changed. replacing: a
+        // node the item replaces, as if it were already removed.
+        _Check_return_ HRESULT CheckPlacement(_In_opt_ IInspectable* pItem, UINT sourceIndex, const NodeKey& key, const NodeKey& parentKey, const SortKeys& keys, NodeId replacing);
 
         _Check_return_ HRESULT GetProjection(NodeId id, _Outptr_ xaml_data::ICollectionViewNode** ppNode);
         // The node object of a node, or its Children list, if one exists; null otherwise.

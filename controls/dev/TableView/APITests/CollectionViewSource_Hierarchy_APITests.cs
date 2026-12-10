@@ -551,6 +551,45 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a CustomSort that fails for a replacing item leaves the tree and the view's list as they were, for a Replace that moves the node (new key) and one that keeps it (same keys), as a flat view keeps its output; a later change recomputes.")]
+        public void VerifyFailingCustomSortOnReplaceKeepsTree()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var list = MakeTree();
+                var cvs = MakeTreeSource(list);
+                var view = cvs.View;
+                cvs.CustomSort = (x, y) =>
+                {
+                    if (NameOf(x) == "Zed" || NameOf(y) == "Zed")
+                    {
+                        throw new InvalidOperationException("Zed cannot be compared.");
+                    }
+                    return string.CompareOrdinal(NameOf(x), NameOf(y));
+                };
+                const string tree = "Ada(0) Ben(1) Dan(2) Cy(1) Eve(0) Fay(1) Gus(0)";
+                const string flat = "Ada Ben Dan Cy Eve Fay Gus";
+                Verify.AreEqual(tree, Tree(view), "Precondition.");
+
+                using (var unhandled = new UnhandledErrors())
+                {
+                    Log.Comment("New key: " + ThrownTypeName(() => list[2] = new TreeEmployee { Id = 30, ManagerId = 1, Name = "Zed" }));
+                    Verify.AreEqual(tree, Tree(view), "A Replace that moves the node keeps the tree.");
+                    Verify.AreEqual(flat, Flat(view), "And the view's list.");
+
+                    list[2] = Named(MakeTree(), "Cy");
+                    Log.Comment("Same keys: " + ThrownTypeName(() => list[2] = new TreeEmployee { Id = 3, ManagerId = 1, Name = "Zed" }));
+                    Verify.AreEqual(tree, Tree(view), "A Replace with the same keys keeps the tree.");
+                    Verify.AreEqual(flat, Flat(view), "And the view's list.");
+                    Log.Comment("Reported: " + string.Join(" | ", unhandled.Messages));
+                }
+
+                list[2] = new TreeEmployee { Id = 3, ManagerId = 1, Name = "Cy" };
+                Verify.AreEqual(tree, Tree(view), "The next change recomputes.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a node's custom properties ({Binding Item.Name}) read only nodes: another ICustomPropertyProvider, or any other object, is an invalid argument, and the node reports its own TypeName.")]
         public void VerifyNodePropertiesRejectOtherTargets()
         {
