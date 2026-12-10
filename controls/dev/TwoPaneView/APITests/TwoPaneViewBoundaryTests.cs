@@ -145,7 +145,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TwoPaneView view = null;
             (bool Enabled, TwoPaneViewMode Mode)? priorSimulation = null;
 
-            try
+            RunWithCleanup(RunScenario, CloseWindow);
+
+            void RunScenario()
             {
                 ExecuteOnUIThread(() =>
                 {
@@ -195,7 +197,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 ResizeRoot(TwoPaneViewMode.SinglePane, -40);
                 VerifyMode(TwoPaneViewMode.Wide, "Returning to one region must restore the Wide split.");
             }
-            finally
+            void CloseWindow()
             {
                 ExecuteOnUIThread(() =>
                 {
@@ -249,35 +251,54 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         resized.TrySetException(error);
                     }
                 };
-                try
-                {
-                    ExecuteOnUIThread(() =>
+                RunWithCleanup(
+                    () =>
                     {
-                        root = view.XamlRoot;
-                        rootWidth = root.Size.Width;
-                        root.Changed += rootChanged;
-                        view.SizeChanged += sizeChanged;
+                        ExecuteOnUIThread(() =>
+                        {
+                            root = view.XamlRoot;
+                            rootWidth = root.Size.Width;
+                            root.Changed += rootChanged;
+                            view.SizeChanged += sizeChanged;
 
-                        // The simulation setter only changes the display data; the resize must trigger recomputation.
-                        DisplayRegionHelperTestApi.SimulateMode = simulationMode;
-                        var size = window.AppWindow.Size;
-                        window.AppWindow.Resize(new SizeInt32(size.Width + delta, size.Height));
-                    });
-                    Verify.IsTrue(resized.Task.Wait(DefaultWaitTimeInMS), "The host resize must change XamlRoot width.");
-                    IdleSynchronizer.Wait();
-                }
-                finally
-                {
-                    ExecuteOnUIThread(() =>
+                            // The simulation setter only changes the display data; the resize must trigger recomputation.
+                            DisplayRegionHelperTestApi.SimulateMode = simulationMode;
+                            var size = window.AppWindow.Size;
+                            window.AppWindow.Resize(new SizeInt32(size.Width + delta, size.Height));
+                        });
+                        Verify.IsTrue(resized.Task.Wait(DefaultWaitTimeInMS), "The host resize must change XamlRoot width.");
+                        IdleSynchronizer.Wait();
+                    },
+                    () => ExecuteOnUIThread(() =>
                     {
                         if (root != null)
                         {
                             root.Changed -= rootChanged;
                             view.SizeChanged -= sizeChanged;
                         }
-                    });
-                }
+                    }));
                 Verify.IsFalse(controlResized, "A control SizeChanged event would mask the XamlRoot recomputation.");
+            }
+        }
+
+        private static void RunWithCleanup(Action action, Action cleanup)
+        {
+            bool completed = false;
+            try
+            {
+                action();
+                completed = true;
+            }
+            finally
+            {
+                try
+                {
+                    cleanup();
+                }
+                catch (Exception error) when (!completed)
+                {
+                    Log.Warning("TwoPaneView cleanup also failed: " + error);
+                }
             }
         }
 
