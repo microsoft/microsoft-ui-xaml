@@ -1,0 +1,45 @@
+﻿<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.TreeViewCoverageTestPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <Grid Margin="12" ColumnSpacing="24">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Spacing="8" Width="360">
+            <Button x:Name="SetMultipleSelectionButton" AutomationProperties.Name="SetMultipleSelectionButton"
+                    Content="Multiple selection" Click="SetMultipleSelectionButton_Click" />
+            <Button x:Name="GetStateButton" AutomationProperties.Name="GetStateButton" Content="Get state" Click="GetStateButton_Click" />
+            <CheckBox x:Name="CancelDragCheckBox" AutomationProperties.Name="CancelDragCheckBox" Content="Cancel DragItemsStarting" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="State:" />
+                <TextBlock x:Name="StateTextBlock" AutomationProperties.Name="StateTextBlock" Text="none" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Drag starting:" />
+                <TextBlock x:Name="DragStartingTextBlock" AutomationProperties.Name="DragStartingTextBlock" Text="none" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Drag completed:" />
+                <TextBlock x:Name="DragCompletedTextBlock" AutomationProperties.Name="DragCompletedTextBlock" Text="none" />
+            </StackPanel>
+            <!-- Nothing here accepts drops. -->
+            <Border x:Name="NoDropArea" AutomationProperties.Name="NoDropArea" Height="150"
+                    BorderThickness="1" BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}">
+                <TextBlock x:Name="NoDropAreaText" AutomationProperties.Name="NoDropAreaText" Text="No drop area"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+        </StackPanel>
+
+        <!-- Node mode: Root(Root.0, Root.1(Root.1.0), Root.2), Root expanded. Each row's automation name is its node's content. -->
+        <TreeView x:Name="CoverageTreeView" AutomationProperties.Name="CoverageTreeView" Grid.Column="1" Width="400" Height="400"
+                  HorizontalAlignment="Left" VerticalAlignment="Top" CanDragItems="True" CanReorderItems="True" AllowDrop="True"
+                  DragItemsStarting="CoverageTreeView_DragItemsStarting" DragItemsCompleted="CoverageTreeView_DragItemsCompleted" />
+    </Grid>
+</local:TestPage>
