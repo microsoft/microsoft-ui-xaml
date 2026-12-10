@@ -109,8 +109,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             return static_cast<float>(glyph.metrics.rightSideBearing) * fontSize / glyph.designUnitsPerEm;
         }
 
-        // First and last pixel column of 'element' that contains ink (alpha above half), rendered with RenderTargetBitmap at
-        // scale 1; first > last when nothing is drawn.
+        // First and last pixel column of 'element' that contains ink (alpha above half; with 'redInkOnly', only clearly red
+        // pixels), rendered with RenderTargetBitmap at scale 1; first > last when nothing is drawn.
         struct InkRange
         {
             int first;
@@ -118,7 +118,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             int width;
         };
 
-        InkRange RenderedInkColumns(xaml::UIElement^ element)
+        InkRange RenderedInkColumns(xaml::UIElement^ element, bool redInkOnly = false)
         {
             struct State
             {
@@ -171,7 +171,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 for (int y = 0; y < height; y++)
                 {
-                    if (bytes[(y * width + x) * 4 + 3] > 128)
+                    const unsigned char* pixel = bytes->Data + (y * width + x) * 4; // BGRA
+                    if (pixel[3] > 128 && (!redInkOnly || (pixel[2] > 128 && pixel[1] < 96 && pixel[0] < 96)))
                     {
                         range.first = (std::min)(range.first, x);
                         range.last = (std::max)(range.last, x);
@@ -658,6 +659,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         xaml_docs::Run^ latinAdjacentToHebrew = nullptr;
         xaml_docs::Run^ adjacentHebrewSpaced = nullptr;
         xaml_docs::Run^ latinAdjacentToHebrewSpaced = nullptr;
+        xaml_controls::RichTextBlock^ adjacentBlock = nullptr;
+        xaml_controls::RichTextBlock^ adjacentSpacedBlock = nullptr;
 
         RunOnUIThread([&]()
         {
@@ -684,16 +687,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             // The Latin run directly follows the last Hebrew letter (no space in between). The paragraph direction is
             // left-to-right (not detected from the leading Hebrew letters), so the Hebrew run is the reverse-direction run.
-            auto adjacentBlock = CreateRichTextBlock(650, 20, L"Consolas");
-            adjacentBlock->TextWrapping = xaml::TextWrapping::NoWrap;
-            adjacentBlock->FlowDirection = xaml::FlowDirection::LeftToRight;
-            adjacentBlock->TextReadingOrder = xaml::TextReadingOrder::UseFlowDirection;
+            // Each in a block of its own, with the Latin run in red, so that the drawn Latin glyphs can be found.
+            auto createAdjacentBlock = [&]()
+            {
+                auto block = CreateRichTextBlock(650, 20, L"Consolas");
+                block->TextWrapping = xaml::TextWrapping::NoWrap;
+                block->FlowDirection = xaml::FlowDirection::LeftToRight;
+                block->TextReadingOrder = xaml::TextReadingOrder::UseFlowDirection;
+                return block;
+            };
+            adjacentBlock = createAdjacentBlock();
+            adjacentSpacedBlock = createAdjacentBlock();
             appendMixed(adjacentBlock, 0, L"\u05D0\u05D1", adjacentHebrew, latinAdjacentToHebrew);
-            appendMixed(adjacentBlock, 500, L"\u05D0\u05D1", adjacentHebrewSpaced, latinAdjacentToHebrewSpaced);
+            appendMixed(adjacentSpacedBlock, 500, L"\u05D0\u05D1", adjacentHebrewSpaced, latinAdjacentToHebrewSpaced);
+            latinAdjacentToHebrew->Foreground = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+            latinAdjacentToHebrewSpaced->Foreground = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
 
             root = CreateTopLeftPanel();
             root->Children->Append(richTextBlock);
             root->Children->Append(adjacentBlock);
+            root->Children->Append(adjacentSpacedBlock);
         });
         LoadContent(root);
 
@@ -723,6 +736,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VerifyAreClose(unspaced + 10.0f * (2 + k), spaced, L"Spacing of every character before the caret, including the last Hebrew letter");
             }
         });
+
+        // The drawn Latin glyphs move with their carets: the first one is drawn after the spacing of both Hebrew letters,
+        // 20 px to the right of where it is drawn without spacing.
+        const InkRange latinInk = RenderedInkColumns(adjacentBlock, true);
+        const InkRange latinSpacedInk = RenderedInkColumns(adjacentSpacedBlock, true);
+        LOG_OUTPUT(L"Red Latin ink: unspaced %d..%d, spaced %d..%d", latinInk.first, latinInk.last, latinSpacedInk.first, latinSpacedInk.last);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(latinInk.first, latinInk.last, L"The unspaced Latin run is drawn");
+        VERIFY_IS_LESS_THAN_OR_EQUAL(latinSpacedInk.first, latinSpacedInk.last, L"The spaced Latin run is drawn");
+        VERIFY_IS_TRUE(std::abs(latinSpacedInk.first - (latinInk.first + 20)) <= 1, L"The first Latin glyph is drawn after the spacing of both Hebrew letters");
     }
 
     void TextLayoutCallbacksIntegrationTests::VerifyNarrowerWidthKeepsParagraphBreakPosition()
