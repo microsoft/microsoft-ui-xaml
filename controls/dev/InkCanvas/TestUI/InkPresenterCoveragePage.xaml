@@ -35,6 +35,7 @@
             <Button x:Name="UnsubscribeUnprocessedInputButton" AutomationProperties.AutomationId="UnsubscribeUnprocessedInputButton" Content="Stop UnprocessedInput" Click="OnUnsubscribeUnprocessedInputClick" />
             <Button x:Name="QueryFromWetStrokeHandlerButton" AutomationProperties.AutomationId="QueryFromWetStrokeHandlerButton" Content="Query from wet-stroke handler" Click="OnQueryFromWetStrokeHandlerClick" />
             <Button x:Name="AddCustomDryCanvasButton" AutomationProperties.AutomationId="AddCustomDryCanvasButton" Content="Add custom-dry canvas" Click="OnAddCustomDryCanvasClick" />
+            <Button x:Name="SimpleSinglePointerButton" AutomationProperties.AutomationId="SimpleSinglePointerButton" Content="Single pointer" Click="OnSimpleSinglePointerClick" />
         </StackPanel>
 
         <!-- State read by the interaction tests through UIA. -->

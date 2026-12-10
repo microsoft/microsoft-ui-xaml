@@ -14,22 +14,24 @@ using Color = global::Windows.UI.Color;
 using CoreInputDeviceTypes = global::Windows.UI.Core.CoreInputDeviceTypes;
 using CoreWetStrokeUpdateEventArgs = global::Windows.UI.Input.Inking.Core.CoreWetStrokeUpdateEventArgs;
 using InkDrawingAttributes = global::Windows.UI.Input.Inking.InkDrawingAttributes;
+using InkPresenterPredefinedConfiguration = global::Windows.UI.Input.Inking.InkPresenterPredefinedConfiguration;
 using PointerEventArgs = global::Windows.UI.Core.PointerEventArgs;
 
 namespace MUXControlsTestApp
 {
     // Drives InkCanvas.InkPresenter for the InkPresenter coverage interaction tests: switches the input
-    // processing mode, right-drag action and IsInputEnabled, counts the presenter events, queries the presenter
-    // from a wet-stroke handler, and hosts a canvas that uses custom drying and a canvas that keeps the default
-    // input device types. All state is published as text so the tests read it through UIA.
+    // processing mode, right-drag action, IsInputEnabled and the predefined configuration, counts the presenter
+    // events, queries the presenter from a wet-stroke handler, and hosts a canvas that uses custom drying and a
+    // canvas that keeps the default input device types. All state is published as text so the tests read it
+    // through UIA.
     [TopLevelTestPage(Name = "InkPresenter Coverage")]
     public sealed partial class InkPresenterCoveragePage : TestPage
     {
         private static readonly string[] CounterNames =
         {
             "collected", "collectedStrokes", "lastCollectedId", "lastCollectedWide", "erased", "erasedStrokes", "lastErasedId",
-            "started", "continued", "ended",
-            "entered", "exited", "pressed", "moved", "released",
+            "started", "continued", "ended", "canceled",
+            "entered", "hovered", "exited", "pressed", "moved", "released", "lost",
         };
 
         private readonly Dictionary<string, long> _counters = new Dictionary<string, long>();
@@ -104,13 +106,13 @@ namespace MUXControlsTestApp
             Unloaded -= OnUnloaded;
         }
 
-        // StrokeCanceled is not subscribed: no mouse route raises it deterministically, so it could not be verified.
         private void SubscribeStrokeInput()
         {
             var strokeInput = _presenter.StrokeInput;
             strokeInput.StrokeStarted += OnStrokeStarted;
             strokeInput.StrokeContinued += OnStrokeContinued;
             strokeInput.StrokeEnded += OnStrokeEnded;
+            strokeInput.StrokeCanceled += OnStrokeCanceled;
             _strokeInputSubscribed = true;
         }
 
@@ -125,19 +127,20 @@ namespace MUXControlsTestApp
             strokeInput.StrokeStarted -= OnStrokeStarted;
             strokeInput.StrokeContinued -= OnStrokeContinued;
             strokeInput.StrokeEnded -= OnStrokeEnded;
+            strokeInput.StrokeCanceled -= OnStrokeCanceled;
             _strokeInputSubscribed = false;
         }
 
-        // PointerHovered and PointerLost are not subscribed: mouse input has no deterministic route to them (pen hover,
-        // capture loss mid-contact), so they could not be verified.
         private void SubscribeUnprocessedInput()
         {
             var unprocessed = _presenter.UnprocessedInput;
             unprocessed.PointerEntered += OnPointerEntered;
+            unprocessed.PointerHovered += OnPointerHovered;
             unprocessed.PointerExited += OnPointerExited;
             unprocessed.PointerPressed += OnPointerPressed;
             unprocessed.PointerMoved += OnPointerMoved;
             unprocessed.PointerReleased += OnPointerReleased;
+            unprocessed.PointerLost += OnPointerLost;
             _unprocessedInputSubscribed = true;
         }
 
@@ -150,10 +153,12 @@ namespace MUXControlsTestApp
 
             var unprocessed = _presenter.UnprocessedInput;
             unprocessed.PointerEntered -= OnPointerEntered;
+            unprocessed.PointerHovered -= OnPointerHovered;
             unprocessed.PointerExited -= OnPointerExited;
             unprocessed.PointerPressed -= OnPointerPressed;
             unprocessed.PointerMoved -= OnPointerMoved;
             unprocessed.PointerReleased -= OnPointerReleased;
+            unprocessed.PointerLost -= OnPointerLost;
             _unprocessedInputSubscribed = false;
         }
 
@@ -189,12 +194,15 @@ namespace MUXControlsTestApp
         private void OnStrokeStarted(InkStrokeInput sender, PointerEventArgs args) => Count("started");
         private void OnStrokeContinued(InkStrokeInput sender, PointerEventArgs args) => Count("continued");
         private void OnStrokeEnded(InkStrokeInput sender, PointerEventArgs args) => Count("ended");
+        private void OnStrokeCanceled(InkStrokeInput sender, PointerEventArgs args) => Count("canceled");
 
         private void OnPointerEntered(InkUnprocessedInput sender, PointerEventArgs args) => Count("entered");
+        private void OnPointerHovered(InkUnprocessedInput sender, PointerEventArgs args) => Count("hovered");
         private void OnPointerExited(InkUnprocessedInput sender, PointerEventArgs args) => Count("exited");
         private void OnPointerPressed(InkUnprocessedInput sender, PointerEventArgs args) => Count("pressed");
         private void OnPointerMoved(InkUnprocessedInput sender, PointerEventArgs args) => Count("moved");
         private void OnPointerReleased(InkUnprocessedInput sender, PointerEventArgs args) => Count("released");
+        private void OnPointerLost(InkUnprocessedInput sender, PointerEventArgs args) => Count("lost");
 
         private void Count(string name)
         {
@@ -221,6 +229,7 @@ namespace MUXControlsTestApp
         private void OnDisableInputClick(object sender, RoutedEventArgs e) => _presenter.IsInputEnabled = false;
         private void OnEnableInputClick(object sender, RoutedEventArgs e) => _presenter.IsInputEnabled = true;
         private void OnUnsubscribeStrokeInputClick(object sender, RoutedEventArgs e) => UnsubscribeStrokeInput();
+        private void OnSimpleSinglePointerClick(object sender, RoutedEventArgs e) => _presenter.SetPredefinedConfiguration(InkPresenterPredefinedConfiguration.SimpleSinglePointer);
 
         private void OnRefreshStrokeCountClick(object sender, RoutedEventArgs e)
         {

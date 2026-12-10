@@ -21,9 +21,10 @@ using Point = System.Drawing.Point;
 namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 {
     // Drives the InkPresenter of a real InkCanvas with injected mouse input on the "InkPresenter Coverage"
-    // test page: erasing (StrokesErased), unprocessed input (input processing mode None and right-button
-    // drags), IsInputEnabled, the default (pen-only) input device types, custom drying with real strokes and presenter
-    // queries from a wet-stroke handler.
+    // test page: erasing (StrokesErased), unprocessed input (hover, input processing mode None and right-button
+    // drags), IsInputEnabled (including a stroke canceled and an unprocessed pointer lost by disabling input during a
+    // drag), the SimpleSinglePointer predefined configuration, the default (pen-only) input device types, custom
+    // drying with real strokes and presenter queries from a wet-stroke handler.
     [TestClass]
     public class InkPresenterCoverageInteractionTests
     {
@@ -96,14 +97,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 // A point above the canvas (outside it), relative to the canvas center.
                 int outsideY = -(canvas.BoundingRectangle.Height / 2 + 40);
 
-                // Moving the mouse onto the canvas and off it again raises UnprocessedInput.PointerEntered/PointerExited.
+                // Moving the mouse onto the canvas and off it again raises UnprocessedInput.PointerEntered/PointerExited;
+                // moving it over the canvas without a button pressed raises UnprocessedInput.PointerHovered.
                 var start = ReadCounters();
                 MoveMouse(canvas, 0, outsideY);
                 MoveMouse(canvas, 0, 0);
                 var afterEnter = WaitForCounters(c => c["entered"] > start["entered"], "UnprocessedInput.PointerEntered when the mouse moves onto the canvas");
+                MoveMouse(canvas, 30, 10);
+                MoveMouse(canvas, 60, 20);
+                var afterHover = WaitForCounters(c => c["hovered"] > afterEnter["hovered"], "UnprocessedInput.PointerHovered when the mouse moves over the canvas");
                 MoveMouse(canvas, 0, outsideY);
-                var afterExit = WaitForCounters(c => c["exited"] > afterEnter["exited"], "UnprocessedInput.PointerExited when the mouse leaves the canvas");
+                var afterExit = WaitForCounters(c => c["exited"] > afterHover["exited"], "UnprocessedInput.PointerExited when the mouse leaves the canvas");
                 Verify.AreEqual(0L, afterExit["collected"], "Moving the mouse without a button should not ink.");
+                Verify.AreEqual(0L, afterExit["pressed"], "Moving the mouse without a button should not raise UnprocessedInput.PointerPressed.");
 
                 // Inking mode with RightDragAction = LeaveUnprocessed: a right-button drag is not inked and reaches
                 // UnprocessedInput instead. The value is set explicitly: until it is set, the OS presenter inks right
@@ -135,17 +141,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual(afterNone["released"], afterAllowed["released"], "A processed right drag should not raise UnprocessedInput.PointerReleased.");
                 Verify.AreEqual(1, ReadStrokeCount(), "The processed right drag should add a stroke.");
 
-                // Back to LeaveUnprocessed, and the page removes its UnprocessedInput handlers: a right drag adds no
-                // stroke and the removed handlers are not called. A left (inked) drag afterwards is the barrier: the
-                // presenter's events reach the UI thread in order, so once its StrokesCollected has arrived, anything
-                // raised for the earlier input has arrived too.
+                // Back to LeaveUnprocessed, and the page removes its UnprocessedInput handlers: hovering over the canvas
+                // and a right drag reach no removed handler, and the right drag adds no stroke. A left (inked) drag
+                // afterwards is the barrier: the presenter's events reach the UI thread in order, so once its
+                // StrokesCollected has arrived, anything raised for the earlier input has arrived too.
                 Invoke("LeaveRightDragButton");
                 Invoke("UnsubscribeUnprocessedInputButton");
+                MoveMouse(canvas, 0, outsideY);
+                MoveMouse(canvas, 0, 0);
+                MoveMouse(canvas, 30, 10);
+                MoveMouse(canvas, 60, 20);
                 MoveMouse(canvas, 0, outsideY);
                 MouseDrag(canvas, -100, -40, 100, -40, PointerButtons.Secondary);
                 MouseDrag(canvas, -100, 40, 100, 40, PointerButtons.Primary);
                 var afterRemoved = WaitForCounters(c => c["collected"] == 2, "StrokesCollected for the left drag after removing the UnprocessedInput handlers");
-                foreach (var name in new[] { "entered", "exited", "pressed", "moved", "released" })
+                foreach (var name in new[] { "entered", "hovered", "exited", "pressed", "moved", "released" })
                 {
                     Verify.AreEqual(afterAllowed[name], afterRemoved[name], "A removed UnprocessedInput handler (" + name + ") should not be called.");
                 }
@@ -179,6 +189,101 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual(1L, enabled["collectedStrokes"], "Only one stroke should be collected.");
                 Verify.AreEqual(1L, enabled["started"], "StrokeStarted should be raised only for the stroke drawn after re-enabling input.");
                 Verify.AreEqual(1, ReadStrokeCount(), "The container should hold only the stroke drawn after re-enabling input.");
+            }
+        }
+
+        [TestMethod]
+        public void DisablingInputDuringStrokeRaisesStrokeCanceled()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                var canvas = FindElement.ByName("CoverageInkCanvas");
+                Verify.IsNotNull(canvas, "The coverage InkCanvas should be on the page.");
+
+                // Setting IsInputEnabled to false while a mouse stroke is in progress cancels that stroke: it raises
+                // StrokeInput.StrokeCanceled instead of StrokeEnded and is not collected.
+                var canceled = DisableInputDuringDrag(canvas, -40, "started", c => c["canceled"] == 1, "StrokeInput.StrokeCanceled for the stroke in progress");
+                Verify.AreEqual(1L, canceled["started"], "The canceled stroke should have started.");
+                Verify.AreEqual(0L, canceled["ended"], "A canceled stroke should not raise StrokeEnded.");
+                Verify.AreEqual(0L, canceled["collected"], "A canceled stroke should not be collected.");
+                Verify.AreEqual(0, ReadStrokeCount(), "A canceled stroke should not be added to the container.");
+
+                // Re-enabled, a stroke completes normally and does not raise StrokeCanceled.
+                Invoke("EnableInputButton");
+                MouseDrag(canvas, -100, 0, 100, 0, PointerButtons.Primary);
+                var completed = WaitForCounters(c => c["collected"] == 1, "StrokesCollected for the stroke drawn after re-enabling input");
+                Verify.AreEqual(1L, completed["canceled"], "A completed stroke should not raise StrokeCanceled.");
+                Verify.AreEqual(1L, completed["ended"], "The completed stroke should raise StrokeEnded.");
+
+                // After the page removes its StrokeInput handlers, a canceled stroke no longer reaches StrokeCanceled. The
+                // stroke drawn after re-enabling input is the barrier: the presenter's events reach the UI thread in order.
+                // (StrokeStarted is no longer observed here, so the disable follows the stroke's moves after input idle.)
+                Invoke("UnsubscribeStrokeInputButton");
+                PressAndDisableInput(canvas, 40);
+                Invoke("EnableInputButton");
+                MouseDrag(canvas, -100, 80, 100, 80, PointerButtons.Primary);
+                var afterRemoved = WaitForCounters(c => c["collected"] == 2, "StrokesCollected for the barrier stroke after removing the StrokeInput handlers");
+                Verify.AreEqual(completed["canceled"], afterRemoved["canceled"], "A removed StrokeCanceled handler should not be called.");
+                Verify.AreEqual(completed["started"], afterRemoved["started"], "A removed StrokeStarted handler should not be called.");
+                Verify.AreEqual(2, ReadStrokeCount(), "Only the two completed strokes should be in the container.");
+            }
+        }
+
+        [TestMethod]
+        public void DisablingInputDuringUnprocessedDragRaisesPointerLost()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                var canvas = FindElement.ByName("CoverageInkCanvas");
+                Verify.IsNotNull(canvas, "The coverage InkCanvas should be on the page.");
+
+                // In Mode None a left drag is unprocessed input. Setting IsInputEnabled to false while it is in progress
+                // makes the presenter lose the pointer: UnprocessedInput.PointerLost is raised instead of PointerReleased.
+                Invoke("ModeNoneButton");
+                var lost = DisableInputDuringDrag(canvas, -40, "pressed", c => c["lost"] == 1, "UnprocessedInput.PointerLost for the drag in progress");
+                Verify.AreEqual(1L, lost["pressed"], "The lost drag should have been pressed.");
+                Verify.AreEqual(0L, lost["released"], "A lost pointer should not raise PointerReleased.");
+                Verify.AreEqual(0L, lost["collected"], "An unprocessed drag should not be collected.");
+
+                // Re-enabled, a drag is released normally and does not raise PointerLost.
+                Invoke("EnableInputButton");
+                MouseDrag(canvas, -100, 0, 100, 0, PointerButtons.Primary);
+                var released = WaitForCounters(c => c["released"] == 1, "UnprocessedInput.PointerReleased for the drag after re-enabling input");
+                Verify.AreEqual(1L, released["lost"], "A released drag should not raise PointerLost.");
+
+                // After the page removes its UnprocessedInput handlers, a lost pointer no longer reaches PointerLost. An
+                // inked stroke drawn afterwards is the barrier: the presenter's events reach the UI thread in order.
+                // (PointerPressed is no longer observed here, so the disable follows the drag's moves after input idle.)
+                Invoke("UnsubscribeUnprocessedInputButton");
+                PressAndDisableInput(canvas, 40);
+                Invoke("EnableInputButton");
+                Invoke("ModeInkingButton");
+                MouseDrag(canvas, -100, 80, 100, 80, PointerButtons.Primary);
+                var afterRemoved = WaitForCounters(c => c["collected"] == 1, "StrokesCollected for the barrier stroke after removing the UnprocessedInput handlers");
+                Verify.AreEqual(released["lost"], afterRemoved["lost"], "A removed PointerLost handler should not be called.");
+                Verify.AreEqual(released["pressed"], afterRemoved["pressed"], "A removed PointerPressed handler should not be called.");
+                Verify.AreEqual(1, ReadStrokeCount(), "Only the barrier stroke should be in the container.");
+            }
+        }
+
+        [TestMethod]
+        public void SimpleSinglePointerConfigurationKeepsMouseInking()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                var canvas = FindElement.ByName("CoverageInkCanvas");
+                Verify.IsNotNull(canvas, "The coverage InkCanvas should be on the page.");
+
+                // SimpleSinglePointer is the presenter's default single-pointer inking configuration: applying it keeps
+                // the input device types and processing mode, so a mouse drag is still inked as one stroke.
+                Invoke("SimpleSinglePointerButton");
+                MouseDrag(canvas, -100, 0, 100, 0, PointerButtons.Primary);
+                var collected = WaitForCounters(c => c["collected"] == 1, "StrokesCollected after applying SimpleSinglePointer");
+                Verify.AreEqual(1L, collected["collectedStrokes"], "The drag should be collected as one stroke.");
+                Verify.AreEqual(1L, collected["ended"], "The stroke should end normally.");
+                Verify.AreEqual(0L, collected["canceled"], "The stroke should not be canceled.");
+                Verify.AreEqual(0L, collected["pressed"], "An inked drag should not be reported as unprocessed input.");
+                Verify.AreEqual(1, ReadStrokeCount(), "The stroke should be in the container.");
             }
         }
 
@@ -297,6 +402,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             {
                 PointerInput.Release(button);
                 throw;
+            }
+            Wait.ForIdle();
+        }
+
+        // Presses the left button at (-100, offsetY) from the canvas center and moves right; once the given counter
+        // (StrokeStarted or UnprocessedInput.PointerPressed) has been observed, disables input through the page while the
+        // button is still down, moves on and releases (always).
+        private static Dictionary<string, long> DisableInputDuringDrag(UIObject canvas, int offsetY, string progressCounter, Func<Dictionary<string, long>, bool> condition, string description)
+        {
+            var before = ReadCounters();
+            var center = canvas.GetClickablePoint();
+            PointerInput.Move(new Point(center.X - 100, center.Y + offsetY));
+            PointerInput.Press(PointerButtons.Primary);
+            try
+            {
+                PointerInput.Move(new Point(center.X - 60, center.Y + offsetY));
+                PointerInput.Move(new Point(center.X - 20, center.Y + offsetY));
+                WaitForCounters(c => c[progressCounter] > before[progressCounter], progressCounter + " for the drag in progress");
+                Invoke("DisableInputButton");
+                PointerInput.Move(new Point(center.X + 20, center.Y + offsetY));
+            }
+            finally
+            {
+                PointerInput.Release(PointerButtons.Primary);
+            }
+            return WaitForCounters(condition, description);
+        }
+
+        // Same input as DisableInputDuringDrag for when the progress counter is no longer observed: the disable follows
+        // the moves after input idle.
+        private static void PressAndDisableInput(UIObject canvas, int offsetY)
+        {
+            var center = canvas.GetClickablePoint();
+            PointerInput.Move(new Point(center.X - 100, center.Y + offsetY));
+            PointerInput.Press(PointerButtons.Primary);
+            try
+            {
+                PointerInput.Move(new Point(center.X - 60, center.Y + offsetY));
+                PointerInput.Move(new Point(center.X - 20, center.Y + offsetY));
+                Wait.ForIdle();
+                Invoke("DisableInputButton");
+                PointerInput.Move(new Point(center.X + 20, center.Y + offsetY));
+            }
+            finally
+            {
+                PointerInput.Release(PointerButtons.Primary);
             }
             Wait.ForIdle();
         }
