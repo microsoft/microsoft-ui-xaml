@@ -1041,11 +1041,13 @@ namespace Microsoft.UI.Xaml.Data
     }
 
     // How a view builds a tree from a flat source (ICollectionViewHierarchy). Not activatable or derivable yet, so key
-    // functions and a children-path form can be added later.
+    // functions and a children-path form can be added later. Raises PropertyChanged when it changes, as GroupDescription
+    // does, so any view that uses it (an app's ICollectionViewHierarchy too) can rebuild.
     [DXamlIdlGroup("coretypes2")]
     [CodeGen(partial: true)]
     [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [VelocityFeature("Feature_ExperimentalApi")]
+    [Implements(typeof(Microsoft.UI.Xaml.Data.INotifyPropertyChanged))]
     [Guids(ClassGuid = "ff0d100e-f6ce-4c27-a75e-17bd1d3dd575")]
     public abstract class HierarchyDescription
         : Microsoft.UI.Xaml.DependencyObject
@@ -1086,7 +1088,8 @@ namespace Microsoft.UI.Xaml.Data
     }
 
     // Optional capability of an ICollectionView (like ICollectionViewLiveShaping): the view shows a tree. Its own list
-    // is every node depth-first (parent, then its children); CollectionNodes is the roots.
+    // is every node depth-first (parent, then its children); CollectionNodes is the roots. A change is raised by the node
+    // lists first, then by the view's own list.
     [DXamlIdlGroup("coretypes2")]
     [HideFromOldCodeGen]
     [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
@@ -1133,10 +1136,10 @@ namespace Microsoft.UI.Xaml.Data
         [OrderHint(3)]
         Windows.Foundation.Collections.IObservableVector<Windows.Foundation.Object> Children { get; }
 
-        // Shown only because a descendant passes the filter.
+        // Kept only as context for the filter: the node does not pass the filter, but a descendant does.
         [PropertyKind(PropertyKind.PropertyOnly)]
         [OrderHint(4)]
-        Windows.Foundation.Boolean IsContext { get; }
+        Windows.Foundation.Boolean IsFilterContext { get; }
 
         // Whether Children has any node, without making the list. A node raises PropertyChanged("HasChildren") when it
         // changes (INotifyPropertyChanged); a control watches Children instead for a node that does not implement it.

@@ -8,8 +8,8 @@
 #pragma once
 
 #include "VectorCollectionView_ShapingInternal.h"
-// ICollectionViewNodeRows (TableView's bulk reading of node lists), from microsoft.ui.xaml-com.vcxproj.
-#include "microsoft.ui.xaml.collectionviewnoderows-private.h"
+// ICollectionViewNodeBatch (a node list read a range at a time), from microsoft.ui.xaml-com.vcxproj.
+#include "microsoft.ui.xaml.collectionviewnodebatch-private.h"
 #include <functional>
 #include <memory>
 #include <unordered_map>
@@ -55,11 +55,8 @@ namespace DirectUI::ShapingEngine
         }
     };
 
-    // *pIsObject: the key is an object compared by identity, which the store must keep alive.
+    // pKey->isObject: the key is an object compared by identity, which the store must keep alive.
     _Check_return_ HRESULT MakeNodeKey(_In_opt_ IInspectable* pValue, _Out_ NodeKey* pKey);
-    // The text of a scalar key ("<PropertyType>:<value>"), the one form TableView keys its rows by (ICollectionViewNodeRows);
-    // null for an empty key or an object key.
-    _Check_return_ HRESULT FormatNodeKey(const NodeKey& key, _Outptr_result_maybenull_ HSTRING* pText);
 
     struct HierarchyNode
     {
@@ -100,7 +97,7 @@ namespace DirectUI::ShapingEngine
         public wfc::IObservableVector<IInspectable*>,
         public wfc::IVector<IInspectable*>,
         public wfc::IIterable<IInspectable*>,
-        public ICollectionViewNodeRows,
+        public ICollectionViewNodeBatch,
         public ctl::WeakReferenceSource
     {
     protected:
@@ -136,15 +133,14 @@ namespace DirectUI::ShapingEngine
         IFACEMETHODIMP Clear() override;
         IFACEMETHODIMP First(_Outptr_ wfc::IIterator<IInspectable*>** ppIterator) override;
 
-        // ICollectionViewNodeRows
-        IFACEMETHODIMP GetRows(UINT32 begin, UINT32 count, _Out_writes_(count) CollectionViewNodeRow* pRows) override;
-        IFACEMETHODIMP FormatKey(_In_opt_ IInspectable* pKey, _Outptr_result_maybenull_ HSTRING* pText, _Outptr_result_maybenull_ IInspectable** ppKeyObject) override;
-        IFACEMETHODIMP AddRowsHandler(_In_ ICollectionViewNodeRowsHandler* pHandler, UINT64 cookie, _Out_ EventRegistrationToken* pToken) override;
-        IFACEMETHODIMP RemoveRowsHandler(EventRegistrationToken token) override;
+        // ICollectionViewNodeBatch
+        IFACEMETHODIMP GetNodeInfos(UINT32 begin, UINT32 count, _Out_writes_(count) CollectionViewNodeInfo* pInfos) override;
+        IFACEMETHODIMP AddHasChildrenHandler(_In_ ICollectionViewNodeBatchHandler* pHandler, UINT64 cookie, _Out_ EventRegistrationToken* pToken) override;
+        IFACEMETHODIMP RemoveHasChildrenHandler(EventRegistrationToken token) override;
 
-        bool HasRowsHandlers() const
+        bool HasBatchHandlers() const
         {
-            return !m_rowsHandlers.empty();
+            return !m_batchHandlers.empty();
         }
         _Check_return_ HRESULT RaiseHasChildrenChanged(UINT index);
 
@@ -155,22 +151,23 @@ namespace DirectUI::ShapingEngine
         std::weak_ptr<HierarchyStore> m_store;
         NodeId m_owner = c_noNode;
         TrackerEventSource<wfc::VectorChangedEventHandler<IInspectable*>, wfc::IObservableVector<IInspectable*>, wfc::IVectorChangedEventArgs> m_handlers;
-        // TableView's handlers: native objects that hold no list, so plain references.
-        struct RowsHandler
+        // ICollectionViewNodeBatch handlers: native objects that hold no list, so plain references; one whose consumer is
+        // gone returns RPC_E_DISCONNECTED and is dropped.
+        struct BatchHandler
         {
             INT64 token;
             UINT64 cookie;
-            ctl::ComPtr<ICollectionViewNodeRowsHandler> spHandler;
+            ctl::ComPtr<ICollectionViewNodeBatchHandler> spHandler;
         };
-        std::vector<RowsHandler> m_rowsHandlers;
-        INT64 m_nextRowsToken = 1;
+        std::vector<BatchHandler> m_batchHandlers;
+        INT64 m_nextBatchToken = 1;
     };
 
     // The public node (WPF has none; modelled on CollectionViewGroupInternal). Children is created on first read and
     // follows the store from then on. The store holds both weakly: a node nobody references is released, and the next
     // read makes a new one (with the Children list, if that one is still referenced). The node leaves the store when its
     // item is removed or filtered out, or when the view recomputes. A detached node is inert: it keeps Item, Key and
-    // IsContext, Parent is null, HasChildren is false, Children is empty, and it raises no further changes.
+    // IsFilterContext, Parent is null, HasChildren is false, Children is empty, and it raises no further changes.
     class __declspec(novtable) __declspec(uuid("41f15b16-a44e-4ab2-9e19-dbce5b56ed1b")) CollectionViewNode :
         public xaml_data::ICollectionViewNode,
         public xaml_data::ICustomPropertyProvider,
@@ -190,7 +187,7 @@ namespace DirectUI::ShapingEngine
         void OnReferenceTrackerWalk(INT walkType) override;
 
     public:
-        _Check_return_ HRESULT Initialize(_In_ const std::shared_ptr<HierarchyStore>& spStore, NodeId id, _In_opt_ IInspectable* pItem, _In_opt_ IInspectable* pKey, bool isContext);
+        _Check_return_ HRESULT Initialize(_In_ const std::shared_ptr<HierarchyStore>& spStore, NodeId id, _In_opt_ IInspectable* pItem, _In_opt_ IInspectable* pKey, bool isFilterContext);
 
         // The store lets go of the node; isRaised: its Children tells its handlers it emptied.
         void Detach(bool isRaised);
@@ -202,7 +199,7 @@ namespace DirectUI::ShapingEngine
         void SetChildren(_In_ NodeListVector* pChildren);
         bool IsBoundTo(const HierarchyStore* pStore) const;
         _Check_return_ HRESULT SetItem(_In_opt_ IInspectable* pItem);
-        _Check_return_ HRESULT SetIsContext(bool isContext);
+        _Check_return_ HRESULT SetIsFilterContext(bool isFilterContext);
         _Check_return_ HRESULT RaisePropertyChanged(_In_z_ const WCHAR* pName);
 
         // The node object behind an ICustomPropertyProvider, or E_INVALIDARG for any other object.
@@ -213,7 +210,7 @@ namespace DirectUI::ShapingEngine
         IFACEMETHODIMP get_Key(_Outptr_result_maybenull_ IInspectable** ppValue) override;
         IFACEMETHODIMP get_Parent(_Outptr_result_maybenull_ xaml_data::ICollectionViewNode** ppValue) override;
         IFACEMETHODIMP get_Children(_Outptr_ wfc::IObservableVector<IInspectable*>** ppValue) override;
-        IFACEMETHODIMP get_IsContext(_Out_ BOOLEAN* pValue) override;
+        IFACEMETHODIMP get_IsFilterContext(_Out_ BOOLEAN* pValue) override;
         IFACEMETHODIMP get_HasChildren(_Out_ BOOLEAN* pValue) override;
 
         // INotifyPropertyChanged
@@ -232,7 +229,7 @@ namespace DirectUI::ShapingEngine
         TrackerPtr<IInspectable> m_tpItem;
         TrackerPtr<IInspectable> m_tpKey;
         TrackerPtr<NodeListVector> m_tpChildren;
-        bool m_isContext = false;
+        bool m_isFilterContext = false;
         TrackerEventSource<xaml_data::IPropertyChangedEventHandler, IInspectable, xaml_data::IPropertyChangedEventArgs> m_propertyChangedHandlers;
     };
 
@@ -282,14 +279,15 @@ namespace DirectUI::ShapingEngine
 
         ~HierarchyStore();
 
-        void ReferenceTrackerWalk(EReferenceTrackerWalkType walkType);
+        // isSortWalked: sort is walked by its other owner (the view, while this is its current tree).
+        void ReferenceTrackerWalk(EReferenceTrackerWalkType walkType, bool isSortWalked);
 
         _Check_return_ HRESULT GetItem(NodeId id, _Outptr_result_maybenull_ IInspectable** ppItem)
         {
             return m_items.GetAt(id, ppItem);
         }
-        // A node's Key as a row read in bulk has it (CollectionViewNodeRow): the same as FormatNodeKey of its Key.
-        _Check_return_ HRESULT GetRowKey(NodeId id, _Inout_ CollectionViewNodeRow* pRow);
+        // A node's Key, as its ICollectionViewNode reports it: null for no key and for a duplicate.
+        _Check_return_ HRESULT GetKey(NodeId id, _Outptr_result_maybenull_ IInspectable** ppKey);
 
         // A new node for a source item, not linked.
         _Check_return_ HRESULT AllocateNode(_In_opt_ IInspectable* pItem, UINT sourceIndex, NodeKey&& key, _In_opt_ IInspectable* pKeyObject, NodeKey&& parentKey, _In_opt_ IInspectable* pParentKeyObject, bool isMatch, SortKeys&& keys, _Out_ NodeId* pId);
@@ -324,6 +322,10 @@ namespace DirectUI::ShapingEngine
         // duplicate, or close a cycle). replacing: a node the item replaces, as if it were already removed.
         bool IsInsertComplex(UINT sourceIndex, const NodeKey& key, const NodeKey& parentKey, NodeId replacing = c_noNode) const;
         bool IsRemoveComplex(NodeId id) const;
+        // Runs the CustomSort comparisons that placing a new item among its future siblings makes, before a change
+        // publishes anything, so a comparer that fails for the item fails the change with nothing changed. replacing: a
+        // node the item replaces, as if it were already removed.
+        _Check_return_ HRESULT CheckPlacement(_In_opt_ IInspectable* pItem, UINT sourceIndex, const NodeKey& key, const NodeKey& parentKey, const SortKeys& keys, NodeId replacing);
 
         _Check_return_ HRESULT GetProjection(NodeId id, _Outptr_ xaml_data::ICollectionViewNode** ppNode);
         // The node object of a node, or its Children list, if one exists; null otherwise.
@@ -359,9 +361,9 @@ namespace DirectUI::ShapingEngine
         void AddMatches(NodeId from, int delta);
         void ReleaseProjection(NodeId id);
         _Check_return_ HRESULT RepublishFlat(const HierarchyOutput& output);
-        _Check_return_ HRESULT SetIsContext(NodeId id);
+        _Check_return_ HRESULT SetIsFilterContext(NodeId id);
         _Check_return_ HRESULT NotifyParentChanged(const std::vector<NodeId>& ids);
-        // A kept list's size went from 0 to 1 or back: its owner's HasChildren changed (on the node object, and to the rows
+        // A kept list's size went from 0 to 1 or back: its owner's HasChildren changed (on the node object, and to the batch
         // handlers of the list the owner is in).
         _Check_return_ HRESULT NotifyHasChildrenChanged(NodeId owner, const HierarchyOutput& output);
         // Whether a change of count rows is published to the flat list now (false: the batch publishes it).

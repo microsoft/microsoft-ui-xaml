@@ -254,6 +254,7 @@ namespace DirectUI
         ShapingEngine::HierarchyOutput GetHierarchyOutput() const;
         void WalkHierarchy(EReferenceTrackerWalkType walkType);
         _Check_return_ HRESULT RaiseCapabilityChanges();
+        _Check_return_ HRESULT CanBuildHierarchyNow(_Out_ bool* pValue);
         void ReleaseHierarchy();
         bool HasSortDirtyLiveItems() const;
         bool IsSortDirtyAfterSourceChange(wfc::CollectionChange change, UINT index, UINT sourceIndex) const;
@@ -388,8 +389,10 @@ namespace DirectUI
         std::shared_ptr<ShapingEngine::HierarchyStore> m_spHierarchy;
         TrackerPtr<wfc::IVector<IInspectable*>> m_tpNodeList;
         bool m_isHierarchical = false;
-        // CanGroup / CanBuildHierarchy as last announced (PropertyChanged when a rule change flips them).
+        // CanGroup / CanBuildHierarchy as last announced (PropertyChanged when a rule change flips them; CanBuildHierarchy
+        // only once it was read).
         bool m_lastCanGroup = true;
         bool m_lastCanBuildHierarchy = true;
+        bool m_isCanBuildHierarchyRead = false;
     };
 }

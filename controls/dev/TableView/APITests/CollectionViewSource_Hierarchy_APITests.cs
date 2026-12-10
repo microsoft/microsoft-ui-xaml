@@ -51,7 +51,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies node members: Item, Key (the ItemKeyPath value), Parent, Children and IsContext, and NodeFromItem.")]
+        [TestProperty("Description", "Verifies node members: Item, Key (the ItemKeyPath value), Parent, Children and IsFilterContext, and NodeFromItem.")]
         public void VerifyNodeMembers()
         {
             RunOnUIThread.Execute(() =>
@@ -67,7 +67,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("Ada", NameOf(dan.Parent.Parent.Item));
                 Verify.IsNull(dan.Parent.Parent.Parent, "A root has no parent.");
                 Verify.AreEqual(0, dan.Children.Count, "Dan is a leaf.");
-                Verify.IsFalse(dan.IsContext, "No filter: nothing is context.");
+                Verify.IsFalse(dan.IsFilterContext, "No filter: nothing is context.");
                 Verify.AreSame(hierarchy.CollectionNodes[0], dan.Parent.Parent, "Nodes are one object while the view keeps them.");
                 Verify.IsNull(hierarchy.NodeFromItem(new TreeEmployee()), "An item the view does not have has no node.");
             });
@@ -107,7 +107,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies the filter keeps matches and their ancestors (IsContext), drops non-matching descendants of a match, and a filtered-out parent does not orphan its children.")]
+        [TestProperty("Description", "Verifies the filter keeps matches and their ancestors (IsFilterContext), drops non-matching descendants of a match, and a filtered-out parent does not orphan its children.")]
         public void VerifyFilterKeepsAncestorsAsContext()
         {
             RunOnUIThread.Execute(() =>
@@ -118,7 +118,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("Ada(0) Ben(1)* Dan(2) Eve(0)* Fay(1)", Tree(view), "Ben and Eve are context; Cy is dropped; Gus is filtered out.");
                 Verify.AreEqual("Ada Ben Dan Eve Fay", Flat(view), "Context nodes are in the view's list.");
                 var ben = ((ICollectionViewHierarchy)view).NodeFromItem(Named((IEnumerable<TreeEmployee>)cvs.Source, "Ben"));
-                Verify.IsTrue(ben.IsContext, "Ben is context.");
+                Verify.IsTrue(ben.IsFilterContext, "Ben is context.");
                 Verify.IsNull(((ICollectionViewHierarchy)view).NodeFromItem(Named((IEnumerable<TreeEmployee>)cvs.Source, "Cy")), "Cy is filtered out.");
             });
         }
@@ -193,6 +193,67 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("P:CollectionNodes,Reset", string.Join(",", log), "Toggle off.");
                 Verify.IsNull(((ICollectionViewHierarchy)view).CollectionNodes, "Flat again.");
                 Verify.AreEqual("Ada Ben Cy Dan Eve Fay Gus", Flat(view), "Sorted flat list.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a view that leaves its tree announces PropertyChanged(CollectionNodes) with its new output computed: when it starts grouping, CollectionGroups already has the groups; and a recompute that fails while leaving keeps the tree, as a failed recompute keeps any previous output.")]
+        public void VerifyLeavingHierarchyAnnouncesComputedOutput()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var view = MakeTreeSource(MakeTree()).View;
+                var hierarchy = (ICollectionViewHierarchy)view;
+                var shaping = (ICollectionViewShaping)view;
+                var groupsSeen = new List<string>();
+                ((INotifyPropertyChanged)view).PropertyChanged += (s, e) =>
+                {
+                    if (e.PropertyName == "CollectionNodes")
+                    {
+                        groupsSeen.Add($"nodes={(hierarchy.CollectionNodes == null ? "null" : "set")},groups={view.CollectionGroups?.Count ?? -1}");
+                    }
+                };
+                using (shaping.DeferRefresh())
+                {
+                    hierarchy.HierarchyDescription = null;
+                    shaping.GroupDescriptions.Add(new PropertyGroupDescription("Dept"));
+                }
+                Verify.AreEqual("nodes=null,groups=2", string.Join(";", groupsSeen), "The groups are in place when CollectionNodes turns null.");
+
+                var tree = MakeTreeSource(MakeTree()).View;
+                var treeHierarchy = (ICollectionViewHierarchy)tree;
+                var isThrowing = false;
+                ((ICollectionViewShaping)tree).CustomSort = (x, y) =>
+                {
+                    if (isThrowing)
+                    {
+                        throw new InvalidOperationException("Refused.");
+                    }
+                    return string.CompareOrdinal(NameOf(x), NameOf(y));
+                };
+                Verify.AreEqual("Ada(0) Ben(1) Dan(2) Cy(1) Eve(0) Fay(1) Gus(0)", Tree(tree), "Precondition.");
+                isThrowing = true;
+                Log.Comment("Leave: " + ThrownTypeName(() => treeHierarchy.HierarchyDescription = null));
+                Verify.IsNotNull(treeHierarchy.CollectionNodes, "The failed recompute kept the tree.");
+                Verify.AreEqual("Ada(0) Ben(1) Dan(2) Cy(1) Eve(0) Fay(1) Gus(0)", Tree(tree), "The tree as it was.");
+                isThrowing = false;
+                ((ICollectionViewShaping)tree).Refresh();
+                Verify.IsNull(treeHierarchy.CollectionNodes, "The next recompute leaves the tree.");
+                Verify.AreEqual("Ada Ben Cy Dan Eve Fay Gus", Flat(tree), "Flat, sorted.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a CollectionViewSource without a HierarchyDescription does not read an app view's HierarchyDescription when it copies its other rules: a view whose getter throws still gets a sort.")]
+        public void VerifyRuleCopySkipsUnusedViewHierarchy()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var view = new UnreadableHierarchyAppView(new object[] { "bb", "a", "ccc" });
+                var cvs = new CollectionViewSource { Source = new AppShapingViewFactory(view) };
+                Verify.AreEqual("no exception", ThrownTypeName(() => cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Descending))), "The sort is copied.");
+                Verify.AreEqual(1, view.SortDescriptions.Count, "The view has the sort.");
+                Verify.AreEqual(0, view.HierarchyReads, "Its HierarchyDescription was never read.");
             });
         }
 
@@ -416,6 +477,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => Verify.AreEqual("Ann(0) Cat(1) Bob(1) Dee(0)* Eli(1)", Tree(cvs.View), "Eli brings Dee back as context."));
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a live sort key that the Filter changes during a Refresh of a tree, after the Refresh read it, is restored: the node moves to its place at the next live restore, as on a flat view.")]
+        public void VerifyLiveKeyChangedByFilterDuringTreeRefreshIsRestored()
+        {
+            ICollectionView view = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var list = MakeLiveTree();
+                var cvs = MakeTreeSource(list, IdPath, ParentIdPath);
+                cvs.IsLiveSortingRequested = true;
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                view = cvs.View;
+                var isArmed = false;
+                var shaping = (ICollectionViewShaping)view;
+                shaping.Filter = item =>
+                {
+                    if (isArmed && ((LiveRow)item).Name == "Eli")
+                    {
+                        isArmed = false;
+                        Named(list, "Ann").Score = 1; // read before Eli
+                    }
+                    return true;
+                };
+                Verify.AreEqual("Dee(0) Eli(1) Ann(0) Cat(1) Bob(1)", Tree(view), "Precondition.");
+                isArmed = true;
+                shaping.Refresh();
+                Verify.IsFalse(isArmed, "The filter changed Ann's score during the refresh.");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() => Verify.AreEqual("Ann(0) Cat(1) Bob(1) Dee(0) Eli(1)", Tree(view), "Ann was moved by her new score."));
+        }
+
         #endregion
 
         #region Consumers
@@ -518,6 +612,45 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a CustomSort that fails for a replacing item leaves the tree and the view's list as they were, for a Replace that moves the node (new key) and one that keeps it (same keys), as a flat view keeps its output; a later change recomputes.")]
+        public void VerifyFailingCustomSortOnReplaceKeepsTree()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var list = MakeTree();
+                var cvs = MakeTreeSource(list);
+                var view = cvs.View;
+                cvs.CustomSort = (x, y) =>
+                {
+                    if (NameOf(x) == "Zed" || NameOf(y) == "Zed")
+                    {
+                        throw new InvalidOperationException("Zed cannot be compared.");
+                    }
+                    return string.CompareOrdinal(NameOf(x), NameOf(y));
+                };
+                const string tree = "Ada(0) Ben(1) Dan(2) Cy(1) Eve(0) Fay(1) Gus(0)";
+                const string flat = "Ada Ben Dan Cy Eve Fay Gus";
+                Verify.AreEqual(tree, Tree(view), "Precondition.");
+
+                using (var unhandled = new UnhandledErrors())
+                {
+                    Log.Comment("New key: " + ThrownTypeName(() => list[2] = new TreeEmployee { Id = 30, ManagerId = 1, Name = "Zed" }));
+                    Verify.AreEqual(tree, Tree(view), "A Replace that moves the node keeps the tree.");
+                    Verify.AreEqual(flat, Flat(view), "And the view's list.");
+
+                    list[2] = Named(MakeTree(), "Cy");
+                    Log.Comment("Same keys: " + ThrownTypeName(() => list[2] = new TreeEmployee { Id = 3, ManagerId = 1, Name = "Zed" }));
+                    Verify.AreEqual(tree, Tree(view), "A Replace with the same keys keeps the tree.");
+                    Verify.AreEqual(flat, Flat(view), "And the view's list.");
+                    Log.Comment("Reported: " + string.Join(" | ", unhandled.Messages));
+                }
+
+                list[2] = new TreeEmployee { Id = 3, ManagerId = 1, Name = "Cy" };
+                Verify.AreEqual(tree, Tree(view), "The next change recomputes.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a node's custom properties ({Binding Item.Name}) read only nodes: another ICustomPropertyProvider, or any other object, is an invalid argument, and the node reports its own TypeName.")]
         public void VerifyNodePropertiesRejectOtherTargets()
         {
@@ -534,7 +667,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("ArgumentException", ThrownTypeName(() => item.GetValue(grouped.CollectionGroups[0])), "A group is not a node.");
                 Verify.AreEqual("ArgumentException", ThrownTypeName(() => item.GetValue(new ForeignPropertyProvider())), "An app's provider is not a node.");
                 Verify.AreEqual("ArgumentException", ThrownTypeName(() => node.GetCustomProperty("Children").GetValue(new object())), "Nor is any other object.");
-                Verify.AreEqual("ArgumentException", ThrownTypeName(() => node.GetCustomProperty("IsContext").GetValue(new ForeignPropertyProvider())), "IsContext checks too.");
+                Verify.AreEqual("ArgumentException", ThrownTypeName(() => node.GetCustomProperty("IsFilterContext").GetValue(new ForeignPropertyProvider())), "IsFilterContext checks too.");
             });
         }
 
@@ -649,6 +782,45 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 b.Source = MakeTree();
                 Verify.AreEqual("Ada(0) Ben(1) Dan(2) Cy(1) Eve(0) Fay(1) Gus(0)", Tree(a.View), "A.");
                 Verify.AreEqual("Ada(0) Ben(1) Dan(2) Cy(1) Eve(0) Fay(1) Gus(0)", Tree(b.View), "B.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a key path change on a shared PropertyHierarchyDescription rebuilds every view that uses it even when one view's rebuild fails (a CurrentChanging handler that throws): the failure reaches the setter, and the other view still follows the change.")]
+        public void VerifySharedDescriptionChangeReachesEveryView()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var shared = new PropertyHierarchyDescription(IdPath, ManagerPath);
+                var firstList = MakeTree();
+                var first = new CollectionViewSource { Source = firstList, HierarchyDescription = shared };
+                var second = new CollectionViewSource { Source = MakeTree(), HierarchyDescription = shared };
+                Verify.IsTrue(first.View.MoveCurrentTo(Named(firstList, "Ada")), "Ada is current, so a rebuild raises CurrentChanging.");
+                first.View.CurrentChanging += (s, e) => throw new InvalidOperationException("CurrentChanging refused.");
+
+                using (var unhandled = new UnhandledErrors())
+                {
+                    Log.Comment("Change: " + ThrownTypeName(() => shared.ParentKeyPath = "MentorId"));
+                    Log.Comment("Reported: " + string.Join(" | ", unhandled.Messages));
+                }
+                Verify.AreEqual("Ada(0) Fay(1) Cy(0) Dan(0) Eve(0) Ben(1) Gus(0)", Tree(second.View), "The second view follows the change.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a PropertyHierarchyDescription raises PropertyChanged for ItemKeyPath and ParentKeyPath (INotifyPropertyChanged on HierarchyDescription, as on GroupDescription), after the views that use it rebuilt.")]
+        public void VerifyHierarchyDescriptionRaisesPropertyChanged()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var description = new PropertyHierarchyDescription(IdPath, ManagerPath);
+                var cvs = new CollectionViewSource { Source = MakeTree(), HierarchyDescription = description };
+                var log = new List<string>();
+                ((INotifyPropertyChanged)description).PropertyChanged += (s, e) => log.Add($"{e.PropertyName}:{Tree(cvs.View).Split(' ')[1]}");
+                description.ParentKeyPath = "MentorId";
+                description.ItemKeyPath = "Id";
+                description.ItemKeyPath = "Code";
+                Verify.AreEqual("ParentKeyPath:Fay(1),ItemKeyPath:Ben(0)", string.Join(",", log), "One event per change, raised after the view rebuilt; setting the same value raises none.");
             });
         }
 
@@ -769,11 +941,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
         [TestMethod]
-        [TestProperty("Description", "Verifies the view raises PropertyChanged for CanGroup and CanBuildHierarchy when a hierarchy or a group description turns them off and back on, and not for other rule changes.")]
+        [TestProperty("Description", "Verifies the view raises PropertyChanged for CanGroup and CanBuildHierarchy when a hierarchy or a group description turns them off and back on, and not for other rule changes; CanBuildHierarchy only once it was read, so a view that only groups raises nothing new.")]
         public void VerifyCapabilityChangesRaisePropertyChanged()
         {
             RunOnUIThread.Execute(() =>
             {
+                var grouping = new CollectionViewSource { Source = MakeTree() };
+                var groupingLog = new List<string>();
+                ((INotifyPropertyChanged)grouping.View).PropertyChanged += (s, e) =>
+                {
+                    if (e.PropertyName == "CanGroup" || e.PropertyName == "CanBuildHierarchy")
+                    {
+                        groupingLog.Add(e.PropertyName);
+                    }
+                };
+                grouping.GroupDescriptions.Add(new PropertyGroupDescription("Dept"));
+                grouping.GroupDescriptions.Clear();
+                Verify.AreEqual(string.Empty, string.Join(",", groupingLog), "Nobody read CanBuildHierarchy: grouping raises nothing.");
+
                 var cvs = new CollectionViewSource { Source = MakeTree() };
                 var view = cvs.View;
                 var log = new List<string>();
@@ -856,7 +1041,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             while (stack.Count > 0)
             {
                 var (node, depth) = stack.Pop();
-                parts.Add($"{NameOf(node.Item)}({depth}){(node.IsContext ? "*" : "")}");
+                parts.Add($"{NameOf(node.Item)}({depth}){(node.IsFilterContext ? "*" : "")}");
                 for (var i = node.Children.Count - 1; i >= 0; i--)
                 {
                     stack.Push(((ICollectionViewNode)node.Children[i], depth + 1));
@@ -1040,5 +1225,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Log.Comment($"BENCH|View.Hierarchy.Load|{n}|{samples[1]:F3}");
             }
         }
+    }
+
+    // An app's shaping view that also answers ICollectionViewHierarchy, whose HierarchyDescription getter throws; it
+    // counts the reads.
+    internal sealed partial class UnreadableHierarchyAppView : AppShapingView, ICollectionViewHierarchy
+    {
+        public UnreadableHierarchyAppView(IEnumerable<object> items)
+            : base(items)
+        {
+        }
+
+        public int HierarchyReads { get; private set; }
+
+        public HierarchyDescription HierarchyDescription
+        {
+            get
+            {
+                HierarchyReads++;
+                throw new InvalidOperationException("HierarchyDescription is not readable.");
+            }
+            set { }
+        }
+
+        public bool CanBuildHierarchy => true;
+        public IObservableVector<object> CollectionNodes => null;
+        public ICollectionViewNode NodeFromItem(object item) => null;
     }
 }

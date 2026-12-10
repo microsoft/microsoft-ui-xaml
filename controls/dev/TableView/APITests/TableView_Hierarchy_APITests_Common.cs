@@ -319,7 +319,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 return ChildList;
             }
         }
-        public bool IsContext => false;
+        public bool IsFilterContext => false;
         public bool HasChildren => ChildList.Count > 0;
     }
 
@@ -573,7 +573,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             while (stack.Count > 0)
             {
                 var node = stack.Pop();
-                parts.Add(NameOf(node.Item) + (node.IsContext ? "*" : ""));
+                parts.Add(NameOf(node.Item) + (node.IsFilterContext ? "*" : ""));
                 for (var i = node.Children.Count - 1; i >= 0; i--)
                 {
                     stack.Push((ICollectionViewNode)node.Children[i]);

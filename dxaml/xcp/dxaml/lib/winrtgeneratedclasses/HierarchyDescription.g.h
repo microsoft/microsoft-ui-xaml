@@ -41,6 +41,7 @@ namespace DirectUI
         public DirectUI::DependencyObject
 #if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
         , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Data::IHierarchyDescription, HierarchyDescriptionGenerated >
+        , public ABI::Microsoft::UI::Xaml::Data::INotifyPropertyChanged
 #endif
     {
         friend class DirectUI::HierarchyDescription;
@@ -50,6 +51,7 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(HierarchyDescriptionGenerated, DirectUI::DependencyObject)
 #if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
             INTERFACE_ENTRY(HierarchyDescriptionGenerated, ABI::Microsoft::UI::Xaml::Data::IHierarchyDescription)
+            INTERFACE_ENTRY(HierarchyDescriptionGenerated, ABI::Microsoft::UI::Xaml::Data::INotifyPropertyChanged)
 #else
             INTERFACE_ENTRY(DUMMYINTERFACE, IUnknown)
 #endif
@@ -60,6 +62,7 @@ namespace DirectUI
         ~HierarchyDescriptionGenerated() override;
 
         // Event source typedefs.
+        typedef CEventSource<ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventHandler, IInspectable, ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventArgs> PropertyChangedEventSourceType;
 
         KnownTypeIndex GetTypeIndex() const override
         {
@@ -74,6 +77,9 @@ namespace DirectUI
         // Properties.
 
         // Events.
+        _Check_return_ HRESULT GetPropertyChangedEventSourceNoRef(_Outptr_ PropertyChangedEventSourceType** ppEventSource);
+        _Check_return_ HRESULT STDMETHODCALLTYPE add_PropertyChanged(_In_ ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventHandler* pValue, _Out_ EventRegistrationToken* pToken);
+        _Check_return_ HRESULT STDMETHODCALLTYPE remove_PropertyChanged(EventRegistrationToken token);
 
         // Methods.
 

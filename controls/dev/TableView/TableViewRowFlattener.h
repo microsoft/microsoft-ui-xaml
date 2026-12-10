@@ -18,8 +18,8 @@
 #include "TableViewRowInfo.h"
 #include "RowExpansionModel.h"
 
-// ICollectionViewNodeRows: the framework view's node lists read in bulk (private, from microsoft.ui.xaml-com.vcxproj).
-#include "microsoft.ui.xaml.collectionviewnoderows-private.h"
+// ICollectionViewNodeBatch: the framework view's node lists read in bulk (private, from microsoft.ui.xaml-com.vcxproj).
+#include "microsoft.ui.xaml.collectionviewnodebatch-private.h"
 
 // Lays the ICollectionView TableView displays out as the flat row list its ItemsRepeater realizes (WPF:
 // ItemContainerGenerator). Never sorts, filters or groups: the view does. Rows are flat (the view itself), grouped
@@ -131,15 +131,15 @@ public:
         bool HasChildren{ false };
         bool IsExpanded{ false };
         // Kept only because a descendant passes the view's filter.
-        bool IsContext{ false };
-        // Null for a framework view's row read in bulk (ICollectionViewNodeRows) unless it has or shows children or has no key.
+        bool IsFilterContext{ false };
+        // Null for a framework view's row read in bulk (ICollectionViewNodeBatch) unless it has or shows children or has no key.
         tracker_ref<winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode> Node;
         // The node's PropertyChanged (HasChildren), followed while the row exists.
         winrt::event_token NodeToken{};
         // The node's Children, read and followed only while the row is expanded.
         tracker_ref<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>> Children;
         winrt::event_token ChildrenToken{};
-        // The framework view's Children (ICollectionViewNodeRows): HasChildren of the child rows.
+        // The framework view's Children (ICollectionViewNodeBatch): HasChildren of the child rows.
         EventRegistrationToken RowsToken{};
     };
 
@@ -294,14 +294,14 @@ private:
     NodeRow MakeNodeRow(
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> const& list,
         uint32_t index,
-        CollectionViewNodeRow& data,
+        CollectionViewNodeInfo& data,
         winrt::hstring const& parentKey,
         int32_t depth,
         int32_t siblingCount);
     winrt::hstring NodeKeyFor(winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode const& node, winrt::IInspectable const& item = nullptr) const;
     static size_t HashNodeKey(winrt::hstring const& nodeKey) noexcept;
     // The key of a row read in bulk (item: its item).
-    static winrt::hstring NodeKeyFor(CollectionViewNodeRow const& data, winrt::IInspectable const& item);
+    static winrt::hstring NodeKeyFor(CollectionViewNodeInfo const& data, winrt::IInspectable const& item);
     bool EffectiveExpanded(winrt::hstring const& nodeKey, bool hasChildren, bool isContext) const;
     // An object key or a key-less node's item is keyed by its address, which a new object can reuse once it is freed. The
     // intent for such a key is kept with a weak reference to the object it was recorded for, and ignored (then dropped)
@@ -443,12 +443,12 @@ private:
 
     // The one handler of every row's node PropertyChanged (HasChildren).
     winrt::Microsoft::UI::Xaml::Data::PropertyChangedEventHandler m_nodePropertyChangedHandler{ nullptr };
-    // The view's lists are the framework's (ICollectionViewNodeRows): rows are read in bulk and follow HasChildren through
+    // The view's lists are the framework's (ICollectionViewNodeBatch): rows are read in bulk and follow HasChildren through
     // their lists, so a leaf row holds no node object and follows nothing.
     bool m_hasNodeRows{ false };
-    // CollectionNodes' ICollectionViewNodeRows, also the view's key encoder (FormatKey); null for an app's view.
-    tracker_com_ref<ICollectionViewNodeRows> m_viewNodeRows;
-    winrt::com_ptr<ICollectionViewNodeRowsHandler> m_nodeRowsHandler{ nullptr };
+    // CollectionNodes' ICollectionViewNodeBatch; null for an app's view.
+    tracker_com_ref<ICollectionViewNodeBatch> m_viewNodeRows;
+    winrt::com_ptr<ICollectionViewNodeBatchHandler> m_nodeRowsHandler{ nullptr };
     EventRegistrationToken m_viewNodeRowsToken{};
     tracker_ref<winrt::Microsoft::UI::Xaml::Data::ICollectionViewHierarchy> m_hierarchy;
     // The view's CollectionNodes; null while the view is flat.

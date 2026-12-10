@@ -261,146 +261,6 @@ _Check_return_ HRESULT DirectUI::ShapingEngine::MakeNodeKey(_In_opt_ IInspectabl
     }
 }
 
-namespace
-{
-    // A key's text in a caller's buffer, or in a string once it is longer.
-    class KeyTextWriter
-    {
-    public:
-        KeyTextWriter(_Out_writes_(capacity) WCHAR* pBuffer, UINT32 capacity) : m_pBuffer(pBuffer), m_capacity(capacity) {}
-
-        void Append(std::wstring_view text)
-        {
-            if (!m_isLong && m_length + text.size() <= m_capacity)
-            {
-                std::copy(text.begin(), text.end(), m_pBuffer + m_length);
-                m_length += static_cast<UINT32>(text.size());
-                return;
-            }
-            if (!m_isLong)
-            {
-                m_long.assign(m_pBuffer, m_length);
-                m_isLong = true;
-            }
-            m_long.append(text);
-        }
-
-        void AppendDecimal(UINT64 value, bool isNegative)
-        {
-            WCHAR digits[20] = {};
-            size_t start = ARRAYSIZE(digits);
-            do
-            {
-                digits[--start] = static_cast<WCHAR>(L'0' + value % 10);
-                value /= 10;
-            } while (value != 0 && start > 0);
-            if (isNegative)
-            {
-                Append(L"-");
-            }
-            Append(std::wstring_view(digits + start, ARRAYSIZE(digits) - start));
-        }
-
-        void AppendSigned(INT64 value)
-        {
-            AppendDecimal(value < 0 ? 0 - static_cast<UINT64>(value) : static_cast<UINT64>(value), value < 0);
-        }
-
-        bool IsLong() const
-        {
-            return m_isLong;
-        }
-        UINT32 Length() const
-        {
-            return m_length;
-        }
-        const std::wstring& Long() const
-        {
-            return m_long;
-        }
-
-    private:
-        WCHAR* m_pBuffer;
-        UINT32 m_capacity;
-        UINT32 m_length = 0;
-        bool m_isLong = false;
-        std::wstring m_long;
-    };
-
-    // "<PropertyType>:<value>" for a scalar key (not empty, not an object).
-    _Check_return_ HRESULT WriteNodeKey(const NodeKey& key, KeyTextWriter& writer)
-    {
-        // The type is part of the text, as keys compare (Int32 5 and Int64 5 differ).
-        writer.AppendSigned(static_cast<INT64>(key.type));
-        writer.Append(L":");
-        switch (key.type)
-        {
-        case wf::PropertyType_String:
-            writer.Append(key.text);
-            break;
-        case wf::PropertyType_Boolean:
-            writer.Append(key.bits != 0 ? L"1" : L"0");
-            break;
-        case wf::PropertyType_Int16:
-        case wf::PropertyType_Int32:
-        case wf::PropertyType_Int64:
-        case wf::PropertyType_DateTime:
-        case wf::PropertyType_TimeSpan:
-            writer.AppendSigned(static_cast<INT64>(key.bits));
-            break;
-        case wf::PropertyType_Single:
-        case wf::PropertyType_Double:
-        {
-            // The key's bits, as keys compare: decimal text would merge nearby values (1e-7 and 2e-7), and widening a
-            // Single would merge its NaNs. 8 digits for a Single, 16 for a Double.
-            const int digits = (key.type == wf::PropertyType_Single) ? 8 : 16;
-            UINT64 bits = key.bits;
-            WCHAR hex[16] = {};
-            for (int i = digits - 1; i >= 0; --i, bits >>= 4)
-            {
-                hex[i] = L"0123456789abcdef"[bits & 0xF];
-            }
-            writer.Append(std::wstring_view(hex, digits));            break;
-        }
-        case wf::PropertyType_Guid:
-        {
-            GUID value = {};
-            memcpy(&value, &key.bits, sizeof(UINT64));
-            memcpy(reinterpret_cast<BYTE*>(&value) + sizeof(UINT64), &key.bits2, sizeof(UINT64));
-            WCHAR buffer[40] = {};
-            IFCEXPECT_RETURN(::StringFromGUID2(value, buffer, ARRAYSIZE(buffer)) != 0);
-            writer.Append(buffer);
-            break;
-        }
-        default:
-            // UInt8, UInt16, UInt32, UInt64, Char16.
-            writer.AppendDecimal(key.bits, false);
-            break;
-        }
-        return S_OK;
-    }
-}
-
-_Check_return_ HRESULT DirectUI::ShapingEngine::FormatNodeKey(const NodeKey& key, _Outptr_result_maybenull_ HSTRING* pText)
-{
-    *pText = nullptr;
-    if (key.IsEmpty() || key.isObject)
-    {
-        return S_OK;
-    }
-    WCHAR buffer[COLLECTIONVIEWNODEROW_KEYCHARS] = {};
-    KeyTextWriter writer(buffer, ARRAYSIZE(buffer));
-    IFC_RETURN(WriteNodeKey(key, writer));
-    if (writer.IsLong())
-    {
-        IFC_RETURN(::WindowsCreateString(writer.Long().c_str(), static_cast<UINT32>(writer.Long().size()), pText));
-    }
-    else
-    {
-        IFC_RETURN(::WindowsCreateString(buffer, writer.Length(), pText));
-    }
-    return S_OK;
-}
 // ---- CollectionViewNode ----
 
 HRESULT CollectionViewNode::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -436,11 +296,11 @@ void CollectionViewNode::OnReferenceTrackerWalk(INT walkType)
     ctl::WeakReferenceSource::OnReferenceTrackerWalk(walkType);
 }
 
-_Check_return_ HRESULT CollectionViewNode::Initialize(_In_ const std::shared_ptr<HierarchyStore>& spStore, NodeId id, _In_opt_ IInspectable* pItem, _In_opt_ IInspectable* pKey, bool isContext)
+_Check_return_ HRESULT CollectionViewNode::Initialize(_In_ const std::shared_ptr<HierarchyStore>& spStore, NodeId id, _In_opt_ IInspectable* pItem, _In_opt_ IInspectable* pKey, bool isFilterContext)
 {
     m_store = spStore;
     m_id = id;
-    m_isContext = isContext;
+    m_isFilterContext = isFilterContext;
     SetPtrValue(m_tpItem, pItem);
     SetPtrValue(m_tpKey, pKey);
     return S_OK;
@@ -467,14 +327,14 @@ _Check_return_ HRESULT CollectionViewNode::SetItem(_In_opt_ IInspectable* pItem)
     return S_OK;
 }
 
-_Check_return_ HRESULT CollectionViewNode::SetIsContext(bool isContext)
+_Check_return_ HRESULT CollectionViewNode::SetIsFilterContext(bool isFilterContext)
 {
-    if (m_isContext == isContext)
+    if (m_isFilterContext == isFilterContext)
     {
         return S_OK;
     }
-    m_isContext = isContext;
-    IFC_RETURN(RaisePropertyChanged(L"IsContext"));
+    m_isFilterContext = isFilterContext;
+    IFC_RETURN(RaisePropertyChanged(L"IsFilterContext"));
     return S_OK;
 }
 
@@ -534,11 +394,11 @@ IFACEMETHODIMP CollectionViewNode::get_Children(_Outptr_ wfc::IObservableVector<
     return S_OK;
 }
 
-IFACEMETHODIMP CollectionViewNode::get_IsContext(_Out_ BOOLEAN* pValue)
+IFACEMETHODIMP CollectionViewNode::get_IsFilterContext(_Out_ BOOLEAN* pValue)
 {
     ARG_VALIDRETURNPOINTER(pValue);
     IFC_RETURN(CheckThread());
-    *pValue = m_isContext;
+    *pValue = m_isFilterContext;
     return S_OK;
 }
 
@@ -658,14 +518,14 @@ IFACEMETHODIMP CollectionViewNode::GetCustomProperty(_In_ HSTRING name, _Outptr_
             return S_OK;
         }, ppValue));
     }
-    else if (wrl_wrappers::HStringReference(L"IsContext") == name)
+    else if (wrl_wrappers::HStringReference(L"IsFilterContext") == name)
     {
         IFC_RETURN(CustomProperty::CreateBooleanProperty(name, [](IInspectable* pTarget, IInspectable** ppResult) -> HRESULT
         {
             ctl::ComPtr<CollectionViewNode> spNode;
             BOOLEAN value = FALSE;
             IFC_RETURN(FromTarget(pTarget, spNode.ReleaseAndGetAddressOf()));
-            IFC_RETURN(spNode->get_IsContext(&value));
+            IFC_RETURN(spNode->get_IsFilterContext(&value));
             IFC_RETURN(DirectUI::PropertyValue::CreateFromBoolean(value, ppResult));
             return S_OK;
         }, ppValue));
@@ -722,9 +582,9 @@ HRESULT NodeListVector::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppOb
     {
         *ppObject = static_cast<wfc::IIterable<IInspectable*>*>(this);
     }
-    else if (InlineIsEqualGUID(iid, __uuidof(ICollectionViewNodeRows)))
+    else if (InlineIsEqualGUID(iid, __uuidof(ICollectionViewNodeBatch)))
     {
-        *ppObject = static_cast<ICollectionViewNodeRows*>(this);
+        *ppObject = static_cast<ICollectionViewNodeBatch*>(this);
     }
     else
     {
@@ -737,22 +597,17 @@ HRESULT NodeListVector::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppOb
 
 namespace
 {
-    void ReleaseNodeRow(CollectionViewNodeRow& row)
+    void ReleaseNodeInfo(CollectionViewNodeInfo& info)
     {
-        ReleaseInterface(row.Item);
-        ReleaseInterface(row.KeyObject);
-        if (row.KeyText)
-        {
-            IGNOREHR(::WindowsDeleteString(row.KeyText));
-            row.KeyText = nullptr;
-        }
+        ReleaseInterface(info.Item);
+        ReleaseInterface(info.Key);
     }
 }
 
-IFACEMETHODIMP NodeListVector::GetRows(UINT32 begin, UINT32 count, _Out_writes_(count) CollectionViewNodeRow* pRows)
+IFACEMETHODIMP NodeListVector::GetNodeInfos(UINT32 begin, UINT32 count, _Out_writes_(count) CollectionViewNodeInfo* pInfos)
 {
-    ARG_VALIDRETURNPOINTER(pRows);
-    ZeroMemory(pRows, sizeof(*pRows) * count);
+    ARG_VALIDRETURNPOINTER(pInfos);
+    ZeroMemory(pInfos, sizeof(*pInfos) * count);
     IFC_RETURN(CheckThread());
     auto spStore = m_store.lock();
     const UINT size = spStore ? spStore->KeptCount(m_owner) : 0;
@@ -761,60 +616,40 @@ IFACEMETHODIMP NodeListVector::GetRows(UINT32 begin, UINT32 count, _Out_writes_(
     {
         for (UINT32 i = 0; i < count; ++i)
         {
-            ReleaseNodeRow(pRows[i]);
+            ReleaseNodeInfo(pInfos[i]);
         }
-        ZeroMemory(pRows, sizeof(*pRows) * count);
+        ZeroMemory(pInfos, sizeof(*pInfos) * count);
     });
     for (UINT32 i = 0; i < count; ++i)
     {
         const NodeId id = spStore->KeptAt(m_owner, begin + i);
-        auto& row = pRows[i];
-        IFC_RETURN(spStore->GetItem(id, &row.Item));
-        IFC_RETURN(spStore->GetRowKey(id, &row));
-        row.HasChildren = spStore->KeptCount(id) > 0;
-        row.IsContext = !spStore->nodes[id].isMatch;
+        auto& info = pInfos[i];
+        IFC_RETURN(spStore->GetItem(id, &info.Item));
+        IFC_RETURN(spStore->GetKey(id, &info.Key));
+        info.HasChildren = spStore->KeptCount(id) > 0;
+        info.IsFilterContext = !spStore->nodes[id].isMatch;
     }
     release.release();
     return S_OK;
 }
 
-IFACEMETHODIMP NodeListVector::FormatKey(_In_opt_ IInspectable* pKey, _Outptr_result_maybenull_ HSTRING* pText, _Outptr_result_maybenull_ IInspectable** ppKeyObject)
-{
-    ARG_VALIDRETURNPOINTER(pText);
-    ARG_VALIDRETURNPOINTER(ppKeyObject);
-    *pText = nullptr;
-    *ppKeyObject = nullptr;
-    IFC_RETURN(CheckThread());
-    NodeKey key;
-    IFC_RETURN(MakeNodeKey(pKey, &key));
-    if (key.isObject)
-    {
-        // The key itself, as a node reports it (MakeNodeKey keeps its IUnknown only for comparison).
-        *ppKeyObject = pKey;
-        pKey->AddRef();
-        return S_OK;
-    }
-    IFC_RETURN(FormatNodeKey(key, pText));
-    return S_OK;
-}
-
-IFACEMETHODIMP NodeListVector::AddRowsHandler(_In_ ICollectionViewNodeRowsHandler* pHandler, UINT64 cookie, _Out_ EventRegistrationToken* pToken)
+IFACEMETHODIMP NodeListVector::AddHasChildrenHandler(_In_ ICollectionViewNodeBatchHandler* pHandler, UINT64 cookie, _Out_ EventRegistrationToken* pToken)
 {
     ARG_NOTNULL_RETURN(pHandler, "handler");
     ARG_VALIDRETURNPOINTER(pToken);
     IFC_RETURN(CheckThread());
-    pToken->value = m_nextRowsToken++;
-    m_rowsHandlers.push_back({ pToken->value, cookie, pHandler });
+    pToken->value = m_nextBatchToken++;
+    m_batchHandlers.push_back({ pToken->value, cookie, pHandler });
     return S_OK;
 }
 
-IFACEMETHODIMP NodeListVector::RemoveRowsHandler(EventRegistrationToken token)
+IFACEMETHODIMP NodeListVector::RemoveHasChildrenHandler(EventRegistrationToken token)
 {
     IFC_RETURN(CheckThread());
-    auto found = std::find_if(m_rowsHandlers.begin(), m_rowsHandlers.end(), [&](const RowsHandler& entry) { return entry.token == token.value; });
-    if (found != m_rowsHandlers.end())
+    auto found = std::find_if(m_batchHandlers.begin(), m_batchHandlers.end(), [&](const BatchHandler& entry) { return entry.token == token.value; });
+    if (found != m_batchHandlers.end())
     {
-        m_rowsHandlers.erase(found);
+        m_batchHandlers.erase(found);
     }
     return S_OK;
 }
@@ -822,14 +657,14 @@ IFACEMETHODIMP NodeListVector::RemoveRowsHandler(EventRegistrationToken token)
 _Check_return_ HRESULT NodeListVector::RaiseHasChildrenChanged(UINT index)
 {
     // A copy: a handler may add or remove handlers. A failing handler is contained like a VectorChanged handler.
-    auto handlers = m_rowsHandlers;
+    auto handlers = m_batchHandlers;
     for (const auto& entry : handlers)
     {
         const HRESULT hr = entry.spHandler->OnHasChildrenChanged(entry.cookie, index);
         if (hr == RPC_E_DISCONNECTED)
         {
             // Its listener is gone (a handler it could not remove): drop it.
-            IFC_RETURN(RemoveRowsHandler(EventRegistrationToken{ entry.token }));
+            IFC_RETURN(RemoveHasChildrenHandler(EventRegistrationToken{ entry.token }));
             continue;
         }
         IFC_RETURN(ContainRaiseFailure(hr));
@@ -1041,11 +876,11 @@ NodeId HierarchyStore::KeptAt(NodeId owner, UINT index) const
     return (owner == c_noNode) ? roots[index] : nodes[owner].kept[index];
 }
 
-void HierarchyStore::ReferenceTrackerWalk(EReferenceTrackerWalkType walkType)
+void HierarchyStore::ReferenceTrackerWalk(EReferenceTrackerWalkType walkType, bool isSortWalked)
 {
     m_items.ReferenceTrackerWalk(walkType);
     m_keyObjects.ReferenceTrackerWalk(walkType);
-    if (sort)
+    if (sort && !isSortWalked)
     {
         sort->references.ReferenceTrackerWalk(walkType);
     }
@@ -1672,6 +1507,52 @@ bool HierarchyStore::IsRemoveComplex(NodeId id) const
     return cycleBrokenCount > 0 || (node.isOwner && duplicates.find(node.key) != duplicates.end());
 }
 
+// The siblings are the kept list InsertNode attaches the node to: its parent's (by parent key) or the roots. A parent that
+// is not kept yet starts its kept list with the node, so the node is compared with nobody there.
+_Check_return_ HRESULT HierarchyStore::CheckPlacement(_In_opt_ IInspectable* pItem, UINT sourceIndex, const NodeKey& key, const NodeKey& parentKey, const SortKeys& keys, NodeId replacing)
+{
+    if (!sort || !sort->comparer.HasCustomSort())
+    {
+        return S_OK;
+    }
+
+    NodeId parent = c_noNode;
+    auto owner = key.IsEmpty() ? owners.end() : owners.find(key);
+    const bool isDuplicate = owner != owners.end() && owner->second != replacing;
+    if (!isDuplicate && !parentKey.IsEmpty())
+    {
+        auto found = owners.find(parentKey);
+        if (found != owners.end() && found->second != replacing)
+        {
+            parent = found->second;
+        }
+    }
+    if (parent != c_noNode && !nodes[parent].isKept)
+    {
+        return S_OK;
+    }
+
+    const auto& list = KeptList(parent);
+    const bool isReplacedSibling = replacing != c_noNode && nodes[replacing].isKept && nodes[replacing].parent == parent;
+    UINT position = 0;
+    IFC_RETURN(FindSortedRange(
+        static_cast<UINT>(list.size()),
+        isReplacedSibling ? PositionOf(replacing) : UINT_MAX,
+        [&](UINT other, int* pResult) -> HRESULT
+        {
+            ctl::ComPtr<IInspectable> spOther;
+            IFC_RETURN(m_items.GetAt(list[other], spOther.ReleaseAndGetAddressOf()));
+            IFC_RETURN(sort->comparer.Compare(
+                pItem, keys.data(), sourceIndex,
+                spOther.Get(), sort->keys.At(nodes[list[other]].slot), sourceIndexOf[list[other]], pResult));
+            return S_OK;
+        },
+        [&](UINT other) { return sourceIndexOf[list[other]]; },
+        [this](UINT otherSourceIndex) { return isSortSkipped && isSortSkipped(otherSourceIndex); },
+        &position));
+    return S_OK;
+}
+
 ctl::ComPtr<NodeListVector> HierarchyStore::NodeVector(NodeId parent, const HierarchyOutput& output)
 {
     if (parent == c_noNode)
@@ -1718,23 +1599,10 @@ _Check_return_ HRESULT HierarchyStore::GetProjection(NodeId id, _Outptr_ xaml_da
     auto spProjection = LiveProjection(id);
     if (!spProjection)
     {
-        const auto& node = nodes[id];
         ctl::ComPtr<IInspectable> spItem;
         ctl::ComPtr<IInspectable> spKey;
         IFC_RETURN(m_items.GetAt(id, spItem.ReleaseAndGetAddressOf()));
-        if (node.isDuplicate)
-        {
-            // Only the owner reports the key, so a control that keys rows by Key never takes a duplicate for the
-            // owner. A duplicate becomes the owner only through a recompute, which makes new nodes.
-        }
-        else if (node.key.isObject)
-        {
-            IFC_RETURN(m_keyObjects.GetAt(node.keyObjectSlot, spKey.ReleaseAndGetAddressOf()));
-        }
-        else
-        {
-            IFC_RETURN(BoxNodeKey(node.key, spKey.ReleaseAndGetAddressOf()));
-        }
+        IFC_RETURN(GetKey(id, spKey.ReleaseAndGetAddressOf()));
         IFC_RETURN(ctl::ComObject<CollectionViewNode>::CreateInstance(spProjection.ReleaseAndGetAddressOf()));
         IFC_RETURN(spProjection->Initialize(shared_from_this(), id, spItem.Get(), spKey.Get(), !nodes[id].isMatch));
         if (auto spChildren = LiveChildren(id))
@@ -1749,9 +1617,12 @@ _Check_return_ HRESULT HierarchyStore::GetProjection(NodeId id, _Outptr_ xaml_da
     return S_OK;
 }
 
-// The Key GetProjection gives a node (a duplicate has none), as FormatKey gives that Key.
-_Check_return_ HRESULT HierarchyStore::GetRowKey(NodeId id, _Inout_ CollectionViewNodeRow* pRow)
+// Only the owner of a key reports it, so a consumer that identifies nodes by Key never takes a duplicate for the owner.
+// A duplicate becomes the owner only through a recompute, which makes new nodes. A scalar key is boxed again from its
+// stored value.
+_Check_return_ HRESULT HierarchyStore::GetKey(NodeId id, _Outptr_result_maybenull_ IInspectable** ppKey)
 {
+    *ppKey = nullptr;
     const auto& node = nodes[id];
     if (node.isDuplicate || node.key.IsEmpty())
     {
@@ -1759,19 +1630,10 @@ _Check_return_ HRESULT HierarchyStore::GetRowKey(NodeId id, _Inout_ CollectionVi
     }
     if (node.key.isObject)
     {
-        IFC_RETURN(m_keyObjects.GetAt(node.keyObjectSlot, &pRow->KeyObject));
+        IFC_RETURN(m_keyObjects.GetAt(node.keyObjectSlot, ppKey));
         return S_OK;
     }
-    KeyTextWriter writer(pRow->KeyChars, ARRAYSIZE(pRow->KeyChars));
-    IFC_RETURN(WriteNodeKey(node.key, writer));
-    if (writer.IsLong())
-    {
-        IFC_RETURN(::WindowsCreateString(writer.Long().c_str(), static_cast<UINT32>(writer.Long().size()), &pRow->KeyText));
-    }
-    else
-    {
-        pRow->KeyLength = writer.Length();
-    }
+    IFC_RETURN(BoxNodeKey(node.key, ppKey));
     return S_OK;
 }
 bool HierarchyStore::TryGetPosition(NodeId owner, _In_ CollectionViewNode* pNode, _Out_ UINT* pPosition)
@@ -2025,11 +1887,11 @@ _Check_return_ HRESULT HierarchyStore::DemoteAncestors(NodeId from, const Hierar
     return S_OK;
 }
 
-_Check_return_ HRESULT HierarchyStore::SetIsContext(NodeId id)
+_Check_return_ HRESULT HierarchyStore::SetIsFilterContext(NodeId id)
 {
     if (auto spProjection = LiveProjection(id))
     {
-        IFC_RETURN(spProjection->SetIsContext(!nodes[id].isMatch));
+        IFC_RETURN(spProjection->SetIsFilterContext(!nodes[id].isMatch));
     }
     return S_OK;
 }
@@ -2043,7 +1905,7 @@ _Check_return_ HRESULT HierarchyStore::NotifyHasChildrenChanged(NodeId owner, co
     if (nodes[owner].isKept)
     {
         auto spList = NodeVector(nodes[owner].parent, output);
-        if (spList && spList->HasRowsHandlers())
+        if (spList && spList->HasBatchHandlers())
         {
             const UINT position = PositionOf(owner);
             if (position < KeptCount(nodes[owner].parent))
@@ -2248,20 +2110,59 @@ _Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectab
 {
     const NodeId parent = nodes[id].parent;
     const bool wasKept = nodes[id].isKept;
+    const bool isKept = isMatch || nodes[id].matchingBelow > 0;
 
     ctl::ComPtr<IInspectable> spOldItem;
     IFC_RETURN(m_items.GetAt(id, spOldItem.ReleaseAndGetAddressOf()));
-    if (spOldItem.Get() != pItem)
+    const bool isItemChanged = spOldItem.Get() != pItem;
+    auto storeItem = [&](_In_opt_ IInspectable* pFrom, _In_opt_ IInspectable* pTo) -> HRESULT
     {
         if (m_isIdentityIndexed)
         {
-            IndexIdentity(id, spOldItem.Get(), false /* isAdded */);
+            IndexIdentity(id, pFrom, false /* isAdded */);
         }
-        IFC_RETURN(m_items.SetAt(id, pItem));
+        IFC_RETURN(m_items.SetAt(id, pTo));
         if (m_isIdentityIndexed)
         {
-            IndexIdentity(id, pItem, true /* isAdded */);
+            IndexIdentity(id, pTo, true /* isAdded */);
         }
+        return S_OK;
+    };
+    if (isItemChanged)
+    {
+        IFC_RETURN(storeItem(spOldItem.Get(), pItem));
+    }
+
+    // The new place is found before anything is published, so a CustomSort that fails for the item fails the change
+    // with the store and the outputs as they were (the flat engine also plans a change before it raises).
+    bool isMoving = false;
+    if (wasKept && isKept && pKeys && sort && !sort->comparer.IsEmpty())
+    {
+        auto& list = KeptList(parent);
+        const UINT position = PositionOf(id);
+        UINT newPosition = 0;
+        UINT first = 0;
+        UINT last = 0;
+        const HRESULT hr = FindSortedRange(
+            static_cast<UINT>(list.size()),
+            position,
+            [&](UINT other, int* pResult) { return CompareWithKeys(id, *pKeys, list[other], pResult); },
+            [&](UINT other) { return sourceIndexOf[list[other]]; },
+            [this](UINT sourceIndex) { return isSortSkipped && isSortSkipped(sourceIndex); },
+            &newPosition, &first, &last);
+        if (FAILED(hr))
+        {
+            if (isItemChanged)
+            {
+                IGNOREHR(storeItem(pItem, spOldItem.Get()));
+            }
+            IFC_RETURN(hr);
+        }
+        isMoving = position < first || position > last;
+    }
+
+    if (isItemChanged)
+    {
         // The node first, so a handler of the flat change finds the item on it.
         if (auto spProjection = LiveProjection(id))
         {
@@ -2278,25 +2179,7 @@ _Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectab
         nodes[id].isMatch = isMatch;
         AddMatches(parent, isMatch ? 1 : -1);
     }
-    const bool isKept = nodes[id].IsKeptByRule();
-
-    bool isMoving = false;
-    if (wasKept && isKept && pKeys && sort && !sort->comparer.IsEmpty())
-    {
-        auto& list = KeptList(parent);
-        const UINT position = PositionOf(id);
-        UINT newPosition = 0;
-        UINT first = 0;
-        UINT last = 0;
-        IFC_RETURN(FindSortedRange(
-            static_cast<UINT>(list.size()),
-            position,
-            [&](UINT other, int* pResult) { return CompareWithKeys(id, *pKeys, list[other], pResult); },
-            [&](UINT other) { return sourceIndexOf[list[other]]; },
-            [this](UINT sourceIndex) { return isSortSkipped && isSortSkipped(sourceIndex); },
-            &newPosition, &first, &last));
-        isMoving = position < first || position > last;
-    }
+    ASSERT(isKept == nodes[id].IsKeptByRule());
 
     if (isMoving)
     {
@@ -2319,7 +2202,7 @@ _Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectab
             // A same-object Replace is a refresh; consumers redraw the row in place.
             IFC_RETURN(output.pFlat->InternalSetAt(FlatIndexOf(id), pItem));
         }
-        IFC_RETURN(SetIsContext(id));
+        IFC_RETURN(SetIsFilterContext(id));
     }
     else if (wasKept)
     {
@@ -2385,14 +2268,15 @@ _Check_return_ HRESULT VectorCollectionView::RaiseCapabilityChanges()
         return S_OK;
     }
     BOOLEAN canGroup = TRUE;
-    BOOLEAN canBuildHierarchy = TRUE;
+    bool canBuildHierarchy = true;
     IFC_RETURN(get_CanGroup(&canGroup));
-    IFC_RETURN(get_CanBuildHierarchy(&canBuildHierarchy));
+    IFC_RETURN(CanBuildHierarchyNow(&canBuildHierarchy));
     if (std::exchange(m_lastCanGroup, !!canGroup) != !!canGroup)
     {
         IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"CanGroup"))));
     }
-    if (std::exchange(m_lastCanBuildHierarchy, !!canBuildHierarchy) != !!canBuildHierarchy)
+    // Only once something read it: a view that only groups (WPF-shaped use) raises nothing new.
+    if (std::exchange(m_lastCanBuildHierarchy, canBuildHierarchy) != canBuildHierarchy && m_isCanBuildHierarchyRead)
     {
         IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"CanBuildHierarchy"))));
     }
@@ -2401,6 +2285,8 @@ _Check_return_ HRESULT VectorCollectionView::RaiseCapabilityChanges()
 
 _Check_return_ HRESULT VectorCollectionView::SetHierarchyDescription(_In_opt_ xaml_data::IHierarchyDescription* pValue)
 {
+    auto spPrevious = ctl::query_interface_cast<HierarchyDescription>(m_tpHierarchyDescription.Get());
+    auto spDescription = ctl::query_interface_cast<HierarchyDescription>(pValue);
     if (pValue && IsHierarchyEnabled())
     {
         UINT groupCount = 0;
@@ -2409,13 +2295,18 @@ _Check_return_ HRESULT VectorCollectionView::SetHierarchyDescription(_In_opt_ xa
             IFC_RETURN(m_tpGroupDescriptions->get_Size(&groupCount));
         }
         IFC_RETURN(CheckHierarchyWithoutGrouping(groupCount));
-        auto spDescription = ctl::query_interface_cast<HierarchyDescription>(pValue);
         if (spDescription)
         {
             IFC_RETURN(spDescription->AddOwner(this));
         }
     }
     SetPtrValue(m_tpHierarchyDescription, pValue);
+
+    // The description this view left stops telling it of its changes.
+    if (spPrevious && spPrevious.Get() != spDescription.Get())
+    {
+        spPrevious->RemoveOwner(this);
+    }
     return S_OK;
 }
 
@@ -2442,6 +2333,15 @@ _Check_return_ HRESULT VectorCollectionView::OnHierarchyDescriptionChanged(_In_ 
 IFACEMETHODIMP VectorCollectionView::get_CanBuildHierarchy(_Out_ BOOLEAN* pValue)
 {
     ARG_VALIDRETURNPOINTER(pValue);
+    bool canBuildHierarchy = true;
+    IFC_RETURN(CanBuildHierarchyNow(&canBuildHierarchy));
+    m_isCanBuildHierarchyRead = true;
+    *pValue = canBuildHierarchy;
+    return S_OK;
+}
+
+_Check_return_ HRESULT VectorCollectionView::CanBuildHierarchyNow(_Out_ bool* pValue)
+{
     UINT groupCount = 0;
     if (m_tpGroupDescriptions)
     {
@@ -2510,6 +2410,9 @@ _Check_return_ HRESULT VectorCollectionView::RefreshHierarchy()
     std::vector<ctl::ComPtr<IInspectable>> outputItems;
     std::vector<NodeId> order;
     const UINT sourceChangeCount = m_sourceListChangeCount;
+    // As RefreshOverride: Refresh() reads every item again, and live changes app code makes while this runs stay marked.
+    const bool isSourceReread = std::exchange(m_isSourceRereadRequested, false);
+    const UINT64 liveChangeSerial = m_liveChangeSerial;
     UINT size = 0;
 
     IFC_RETURN(spSort->comparer.Initialize(m_tpSortDescriptions.Get(), m_tpCustomSort.Get(), m_culture.Get(), spSort->references));
@@ -2533,6 +2436,9 @@ _Check_return_ HRESULT VectorCollectionView::RefreshHierarchy()
     spFilter = m_tpFilter.Get();
     spStore->Reserve(size);
 
+    // Observed before the items are read, so a change app code makes to an item already read marks it.
+    IFC_RETURN(RebuildLiveShapingItems(liveChangeSerial, true /* isBeforeEvaluation */, isSourceReread));
+
     for (UINT i = 0; i < size; ++i)
     {
         ctl::ComPtr<IInspectable> spItem;
@@ -2545,7 +2451,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshHierarchy()
     IFC_RETURN(spStore->BuildTree(&diagnostics));
     spStore->CollectPreOrder(order);
     IFC_RETURN(spStore->FlatItems(order, &outputItems));
-    IFC_RETURN(RebuildLiveShapingItems());
+    IFC_RETURN(RebuildLiveShapingItems(liveChangeSerial));
     LogHierarchyDataError(diagnostics.duplicateCount, diagnostics.cycleCount);
 
     const bool wasHierarchical = m_isHierarchical;
@@ -2637,12 +2543,12 @@ _Check_return_ HRESULT VectorCollectionView::AllocateHierarchyNode(
     return S_OK;
 }
 
-// A source Add, Remove or Replace on a hierarchical view. App code (key and sort getters, the filter) runs before
-// anything changes, and so does the check whether the change needs a recompute (a key taken from a later duplicate, a
-// cycle), which leaves *pIsApplied false and the store untouched. Then the tree is updated in place and each vector
-// raises what changed in it. A change the store did not follow leaves it stale: only a recompute uses it again, even if
-// the recompute the caller starts fails (a CurrentChanging handler that throws). One that fails or is overtaken once it
-// began to change the store also invalidates the source indices.
+// A source Add, Remove or Replace on a hierarchical view. App code (key and sort getters, the filter, and a CustomSort on
+// the new item's siblings, CheckPlacement) runs before anything changes, and so does the check whether the change needs
+// a recompute (a key taken from a later duplicate, a cycle), which leaves *pIsApplied false and the store untouched. Then
+// the tree is updated in place and each vector raises what changed in it. A change the store did not follow leaves it
+// stale: only a recompute uses it again, even if the recompute the caller starts fails (a CurrentChanging handler that
+// throws). One that fails or is overtaken once it began to change the store also invalidates the source indices.
 _Check_return_ HRESULT VectorCollectionView::ProcessHierarchyCollectionChanged(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied)
 {
     auto spStore = m_spHierarchy;
@@ -2763,6 +2669,7 @@ _Check_return_ HRESULT VectorCollectionView::ProcessHierarchyCollectionChanged(w
     {
         return S_OK;
     }
+    IFC_RETURN(spStore->CheckPlacement(spItem.Get(), index, key, parentKey, keys, replaced));
 
     isMutating = true;
     spStore->BeginFlatBatch();
@@ -2853,12 +2760,17 @@ void VectorCollectionView::WalkHierarchy(EReferenceTrackerWalkType walkType)
 {
     if (m_spHierarchy)
     {
-        m_spHierarchy->ReferenceTrackerWalk(walkType);
+        // The current tree sorts with the view's sort state, which the view walks itself.
+        m_spHierarchy->ReferenceTrackerWalk(walkType, m_spHierarchy->sort == m_spSortState);
     }
 }
 
 void VectorCollectionView::ReleaseHierarchy()
 {
+    if (!m_spHierarchy)
+    {
+        return;
+    }
     std::shared_ptr<HierarchyStore> spHierarchy;
     {
         AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
@@ -2870,46 +2782,37 @@ void VectorCollectionView::ReleaseHierarchy()
 
 _Check_return_ HRESULT HierarchyDescription::AddOwner(_In_ VectorCollectionView* pView)
 {
-    bool isOwner = false;
-
-    m_owners.erase(std::remove_if(m_owners.begin(), m_owners.end(), [pView, &isOwner](ctl::WeakRefPtr& ownerRef)
-    {
-        ctl::ComPtr<xaml_data::ICollectionView> spOwner;
-        if (FAILED(ownerRef.As(&spOwner)) || !spOwner)
-        {
-            return true;
-        }
-        isOwner = isOwner || (static_cast<CollectionView*>(spOwner.Get()) == static_cast<CollectionView*>(pView));
-        return false;
-    }), m_owners.end());
-
-    if (!isOwner)
-    {
-        ctl::WeakRefPtr ownerRef;
-        IFC_RETURN(ctl::AsWeak(static_cast<CollectionView*>(pView), &ownerRef));
-        m_owners.push_back(std::move(ownerRef));
-    }
+    IFC_RETURN(m_owners.Add(pView));
     return S_OK;
 }
 
-// As GroupDescription.NotifyOwners: every view that builds its tree with this description rebuilds it.
+void HierarchyDescription::RemoveOwner(_In_ VectorCollectionView* pView)
+{
+    m_owners.Remove(pView);
+}
+
+// As GroupDescription.NotifyOwners: every view that builds its tree with this description rebuilds it, even when one
+// fails; the first failure is returned.
 _Check_return_ HRESULT HierarchyDescription::NotifyOwners()
 {
-    std::vector<ctl::ComPtr<xaml_data::ICollectionView>> owners;
-    for (auto& ownerRef : m_owners)
-    {
-        ctl::ComPtr<xaml_data::ICollectionView> spOwner;
-        IFC_RETURN(ownerRef.As(&spOwner));
-        if (spOwner)
-        {
-            owners.push_back(std::move(spOwner));
-        }
-    }
+    IFC_RETURN(m_owners.NotifyAll([this](VectorCollectionView* pView) { return pView->OnHierarchyDescriptionChanged(this); }));
+    return S_OK;
+}
 
-    for (const auto& spOwner : owners)
+// PropertyChanged is raised even when a view failed to rebuild, and that failure is returned after it.
+_Check_return_ HRESULT HierarchyDescription::OnPropertiesChanged(std::initializer_list<const WCHAR*> names)
+{
+    const HRESULT hrOwners = NotifyOwners();
+    PropertyChangedEventSourceType* pEventSource = nullptr;
+    IFC_RETURN(GetPropertyChangedEventSourceNoRef(&pEventSource));
+    for (const WCHAR* pName : names)
     {
-        IFC_RETURN(static_cast<VectorCollectionView*>(static_cast<CollectionView*>(spOwner.Get()))->OnHierarchyDescriptionChanged(this));
+        ctl::ComPtr<PropertyChangedEventArgs> spArgs;
+        IFC_RETURN(ctl::make(&spArgs));
+        IFC_RETURN(spArgs->put_PropertyName(wrl_wrappers::HStringReference(pName).Get()));
+        IFC_RETURN(pEventSource->Raise(ctl::as_iinspectable(this), spArgs.Get()));
     }
+    IFC_RETURN(hrOwners);
     return S_OK;
 }
 
@@ -2933,8 +2836,11 @@ _Check_return_ HRESULT PropertyHierarchyDescription::OnPropertyChanged2(_In_ con
     switch (args.m_pDP->GetIndex())
     {
     case KnownPropertyIndex::PropertyHierarchyDescription_ItemKeyPath:
+        IFC_RETURN(OnPropertiesChanged({ L"ItemKeyPath" }));
+        break;
+
     case KnownPropertyIndex::PropertyHierarchyDescription_ParentKeyPath:
-        IFC_RETURN(NotifyOwners());
+        IFC_RETURN(OnPropertiesChanged({ L"ParentKeyPath" }));
         break;
     }
     return S_OK;

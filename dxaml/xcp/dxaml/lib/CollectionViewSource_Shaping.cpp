@@ -763,7 +763,7 @@ _Check_return_ HRESULT GroupDescription::OnGroupNamesChanged()
     return S_OK;
 }
 
-_Check_return_ HRESULT GroupDescription::AddOwner(_In_ VectorCollectionView* pView)
+_Check_return_ HRESULT ShapingDescriptionOwners::Add(_In_ VectorCollectionView* pView)
 {
     bool isOwner = false;
 
@@ -788,6 +788,48 @@ _Check_return_ HRESULT GroupDescription::AddOwner(_In_ VectorCollectionView* pVi
     return S_OK;
 }
 
+// Also drops the owners that are gone.
+void ShapingDescriptionOwners::Remove(_In_ VectorCollectionView* pView)
+{
+    m_owners.erase(std::remove_if(m_owners.begin(), m_owners.end(), [pView](ctl::WeakRefPtr& ownerRef)
+    {
+        ctl::ComPtr<xaml_data::ICollectionView> spOwner;
+        return FAILED(ownerRef.As(&spOwner)) || !spOwner ||
+            static_cast<CollectionView*>(spOwner.Get()) == static_cast<CollectionView*>(pView);
+    }), m_owners.end());
+}
+
+_Check_return_ HRESULT ShapingDescriptionOwners::NotifyAll(const std::function<HRESULT(VectorCollectionView*)>& notify)
+{
+    std::vector<ctl::ComPtr<xaml_data::ICollectionView>> owners;
+    for (auto& ownerRef : m_owners)
+    {
+        ctl::ComPtr<xaml_data::ICollectionView> spOwner;
+        IFC_RETURN(ownerRef.As(&spOwner));
+        if (spOwner)
+        {
+            owners.push_back(std::move(spOwner));
+        }
+    }
+
+    HRESULT hrFirst = S_OK;
+    for (const auto& spOwner : owners)
+    {
+        const HRESULT hr = notify(static_cast<VectorCollectionView*>(static_cast<CollectionView*>(spOwner.Get())));
+        if (SUCCEEDED(hrFirst))
+        {
+            hrFirst = hr;
+        }
+    }
+    return hrFirst;
+}
+
+_Check_return_ HRESULT GroupDescription::AddOwner(_In_ VectorCollectionView* pView)
+{
+    IFC_RETURN(m_owners.Add(pView));
+    return S_OK;
+}
+
 // WPF: GroupDescription.OnPropertyChanged, which a derived class calls when its grouping changes. The views that group
 // by this regroup, then PropertyChanged is raised, which an app's own view can follow.
 _Check_return_ HRESULT GroupDescription::OnPropertyChangedImpl(_In_opt_ xaml_data::IPropertyChangedEventArgs* pArgs)
@@ -797,10 +839,11 @@ _Check_return_ HRESULT GroupDescription::OnPropertyChangedImpl(_In_opt_ xaml_dat
     return S_OK;
 }
 
-// The views are told once for the change, however many properties it changed.
+// The views are told once for the change, however many properties it changed; PropertyChanged is raised even when a
+// view failed to regroup, and that failure is returned after it.
 _Check_return_ HRESULT GroupDescription::OnPropertiesChanged(std::initializer_list<const WCHAR*> names)
 {
-    IFC_RETURN(NotifyOwners());
+    const HRESULT hrOwners = NotifyOwners();
     for (const WCHAR* pName : names)
     {
         ctl::ComPtr<PropertyChangedEventArgs> spArgs;
@@ -810,6 +853,7 @@ _Check_return_ HRESULT GroupDescription::OnPropertiesChanged(std::initializer_li
         IFC_RETURN(spArgs->put_PropertyName(propertyName.Get()));
         IFC_RETURN(RaisePropertyChangedEvent(spArgs.Get()));
     }
+    IFC_RETURN(hrOwners);
     return S_OK;
 }
 
@@ -823,23 +867,7 @@ _Check_return_ HRESULT GroupDescription::RaisePropertyChangedEvent(_In_opt_ xaml
 
 _Check_return_ HRESULT GroupDescription::NotifyOwners()
 {
-    std::vector<ctl::ComPtr<xaml_data::ICollectionView>> owners;
-
-    for (auto& ownerRef : m_owners)
-    {
-        ctl::ComPtr<xaml_data::ICollectionView> spOwner;
-        IFC_RETURN(ownerRef.As(&spOwner));
-        if (spOwner)
-        {
-            owners.push_back(std::move(spOwner));
-        }
-    }
-
-    for (const auto& spOwner : owners)
-    {
-        IFC_RETURN(static_cast<VectorCollectionView*>(static_cast<CollectionView*>(spOwner.Get()))->OnGroupDescriptionChanged(this));
-    }
-
+    IFC_RETURN(m_owners.NotifyAll([this](VectorCollectionView* pView) { return pView->OnGroupDescriptionChanged(this); }));
     return S_OK;
 }
 
@@ -932,6 +960,7 @@ _Check_return_ HRESULT CollectionViewSource::ApplyPropertiesToView(_In_ xaml_dat
     SetPtrValue(m_tpShapingView, pView);
     m_shapingTargetKind = kind;
     m_tpForwardedCustomSort.Clear();
+    m_tpForwardedHierarchy.Clear();
     m_forwardedCulture.Release();
     m_isRefreshPending = false;
 
@@ -982,6 +1011,7 @@ _Check_return_ HRESULT CollectionViewSource::DetachShapingView()
     m_tpShapingView.Clear();
     m_shapingTargetKind = ShapingTargetKind::None;
     m_tpForwardedCustomSort.Clear();
+    m_tpForwardedHierarchy.Clear();
     m_forwardedCulture.Release();
     m_isCopyPending = false;
 
@@ -1357,25 +1387,30 @@ _Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICo
         m_isFilterStale = false;
 
         // Hierarchy, as set here. A view cannot group and build a hierarchy at the same time, so one that goes is
-        // cleared before the groups are copied and one that comes is set after them.
+        // cleared before the groups are copied and one that comes is set after them. As for CustomSort, the view's own
+        // is read only while this has one or gave it one, and clearing it here clears the view's only if it came from
+        // here: a view that never got one from here is not asked (app code) on every rule copy.
         ctl::ComPtr<xaml_data::IHierarchyDescription> spHierarchy;
         ctl::ComPtr<xaml_data::ICollectionViewHierarchy> spViewHierarchy;
         bool isSameHierarchy = true;
         if (VectorCollectionView::IsHierarchyEnabled())
         {
             IFC_RETURN(get_HierarchyDescription(spHierarchy.ReleaseAndGetAddressOf()));
+            ctl::ComPtr<xaml_data::IHierarchyDescription> spForwarded = m_tpForwardedHierarchy.Get();
             spViewHierarchy = ctl::query_interface_cast<xaml_data::ICollectionViewHierarchy>(pView);
-            if (spViewHierarchy)
+            if (spViewHierarchy && (spHierarchy || spForwarded))
             {
                 ctl::ComPtr<xaml_data::IHierarchyDescription> spViewDescription;
+                bool isViewOurs = false;
                 IFC_RETURN(spViewHierarchy->get_HierarchyDescription(spViewDescription.ReleaseAndGetAddressOf()));
-                IFC_RETURN(IsSameObject(spViewDescription.Get(), spHierarchy.Get(), &isSameHierarchy));
+                IFC_RETURN(IsSameObject(spViewDescription.Get(), spHierarchy ? spHierarchy.Get() : spForwarded.Get(), &isViewOurs));
                 if (isReplaced())
                 {
                     return S_OK;
                 }
+                isSameHierarchy = spHierarchy ? isViewOurs : !isViewOurs;
             }
-            else if (spHierarchy)
+            else if (!spViewHierarchy && spHierarchy)
             {
                 static constexpr WCHAR c_message[] = L"The CollectionViewSource's View cannot build a hierarchy (it does not implement ICollectionViewHierarchy), so its HierarchyDescription must be null.";
                 IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_message) - 1, c_message));
@@ -1466,6 +1501,10 @@ _Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICo
             {
                 return S_OK;
             }
+        }
+        if (spViewHierarchy)
+        {
+            SetPtrValue(m_tpForwardedHierarchy, spHierarchy.Get());
         }
 
         // Live shaping. Under the deferral, the recompute at its close covers the live catch-up as well.

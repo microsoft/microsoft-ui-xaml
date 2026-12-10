@@ -23,25 +23,21 @@ namespace
 
     constexpr std::wstring_view c_nodeKeyPrefix{ L"node:" };
 
-    winrt::com_ptr<ICollectionViewNodeRows> NodeRowsOf(NodeList const& list)
+    winrt::com_ptr<ICollectionViewNodeBatch> NodeRowsOf(NodeList const& list)
     {
-        return list ? list.try_as<ICollectionViewNodeRows>() : nullptr;
+        return list ? list.try_as<ICollectionViewNodeBatch>() : nullptr;
     }
 
     // Drops the references a row read in bulk holds; each field is cleared, so this can run twice.
-    void ReleaseRow(CollectionViewNodeRow& row) noexcept
+    void ReleaseRow(CollectionViewNodeInfo& row) noexcept
     {
         if (auto const item = std::exchange(row.Item, nullptr))
         {
             item->Release();
         }
-        if (auto const keyObject = std::exchange(row.KeyObject, nullptr))
+        if (auto const key = std::exchange(row.Key, nullptr))
         {
-            keyObject->Release();
-        }
-        if (auto const keyText = std::exchange(row.KeyText, nullptr))
-        {
-            ::WindowsDeleteString(keyText);
+            key->Release();
         }
     }
     // A list's rows read a chunk at a time; the ones not taken yet are released with it.
@@ -60,13 +56,13 @@ namespace
         }
 
         // The row at index; the caller takes its references. Rows are taken in order, up to end.
-        CollectionViewNodeRow& Take(ICollectionViewNodeRows* rows, uint32_t index, uint32_t end)
+        CollectionViewNodeInfo& Take(ICollectionViewNodeBatch* rows, uint32_t index, uint32_t end)
         {
             if (m_rows.empty() || index < m_first || index - m_first >= m_rows.size())
             {
                 Clear();
                 m_rows.resize((std::min)(c_chunk, end - index));
-                winrt::check_hresult(rows->GetRows(index, static_cast<uint32_t>(m_rows.size()), m_rows.data()));
+                winrt::check_hresult(rows->GetNodeInfos(index, static_cast<uint32_t>(m_rows.size()), m_rows.data()));
                 m_first = index;
             }
             m_next = static_cast<size_t>(index - m_first) + 1;
@@ -85,7 +81,7 @@ namespace
         }
 
         static constexpr uint32_t c_chunk = 256;
-        std::vector<CollectionViewNodeRow> m_rows;
+        std::vector<CollectionViewNodeInfo> m_rows;
         uint32_t m_first{ 0 };
         size_t m_next{ 0 };
     };
@@ -155,8 +151,7 @@ namespace
         AppendDecimal(out, value < 0 ? 0 - static_cast<uint64_t>(value) : static_cast<uint64_t>(value), value < 0);
     }
 
-    // An app's view: appends "<type>:<value>" for a scalar key (the framework view formats its own, FormatKey); false
-    // for any other object.
+    // Appends "<type>:<value>" for a scalar key; false for any other object.
     bool AppendScalarKey(KeyText& out, winrt::IInspectable const& value)
     {
         using winrt::Windows::Foundation::PropertyType;
@@ -255,6 +250,18 @@ namespace
         return text.ToHString();
     }
 
+    // A node's key in lookup form (ComposeNodeKey): a scalar by its text, another object by its identity, no key by the
+    // item's identity.
+    winrt::hstring NodeKeyOf(winrt::IInspectable const& key, winrt::IInspectable const& item)
+    {
+        if (!key)
+        {
+            return ComposeNodeKey({}, nullptr, item);
+        }
+        KeyText scalar;
+        return AppendScalarKey(scalar, key) ? ComposeNodeKey(scalar.View(), nullptr, nullptr) : ComposeNodeKey({}, key, nullptr);
+    }
+
     bool IsItemKey(winrt::hstring const& nodeKey)
     {
         return std::wstring_view{ nodeKey.c_str(), nodeKey.size() }.starts_with(c_itemKeyPrefix);
@@ -273,39 +280,20 @@ bool TableViewRowFlattener::IsNodeKey(winrt::hstring const& key)
 }
 
 // The node's Key in lookup form, so expansion survives the view recreating its nodes; a node without a key is
-// addressed by its item (item: the one it holds now, when the node may not have it yet). One encoder per view: the
-// framework view formats its keys itself (ICollectionViewNodeRows::FormatKey), as for the rows it gives in bulk.
+// addressed by its item (item: the one it holds now, when the node may not have it yet). One encoder for every view, so
+// expansion intent keys alike whichever view a tree comes from.
 winrt::hstring TableViewRowFlattener::NodeKeyFor(ViewNode const& node, winrt::IInspectable const& item) const
 {
     auto const key = node.Key();
-    auto const itemOf = [&]() { return key ? nullptr : (item ? item : node.Item()); };
-    if (m_viewNodeRows)
-    {
-        winrt::hstring text;
-        winrt::IInspectable keyObject;
-        winrt::check_hresult(m_viewNodeRows.get()->FormatKey(static_cast<::IInspectable*>(winrt::get_abi(key)), reinterpret_cast<HSTRING*>(winrt::put_abi(text)), reinterpret_cast<::IInspectable**>(winrt::put_abi(keyObject))));
-        return ComposeNodeKey(text, keyObject, itemOf());
-    }
-    if (!key)
-    {
-        return ComposeNodeKey({}, nullptr, itemOf());
-    }
-    KeyText scalar;
-    return AppendScalarKey(scalar, key) ? ComposeNodeKey(scalar.View(), nullptr, nullptr) : ComposeNodeKey({}, key, nullptr);
+    return NodeKeyOf(key, key ? nullptr : (item ? item : node.Item()));
 }
 
 // The same key from a row read in bulk.
-winrt::hstring TableViewRowFlattener::NodeKeyFor(CollectionViewNodeRow const& data, winrt::IInspectable const& item)
+winrt::hstring TableViewRowFlattener::NodeKeyFor(CollectionViewNodeInfo const& data, winrt::IInspectable const& item)
 {
-    winrt::IInspectable keyObject;
-    winrt::copy_from_abi(keyObject, data.KeyObject);
-    if (data.KeyLength > 0)
-    {
-        return ComposeNodeKey(std::wstring_view{ data.KeyChars, (std::min)(static_cast<size_t>(data.KeyLength), std::size(data.KeyChars)) }, keyObject, item);
-    }
-    UINT32 length = 0;
-    const wchar_t* const chars = ::WindowsGetStringRawBuffer(data.KeyText, &length);
-    return ComposeNodeKey(std::wstring_view{ chars, length }, keyObject, item);
+    winrt::IInspectable key;
+    winrt::copy_from_abi(key, data.Key);
+    return NodeKeyOf(key, item);
 }
 bool TableViewRowFlattener::AttachViewNodesNow()
 {
@@ -405,7 +393,7 @@ bool TableViewRowFlattener::AttachViewNodesNow()
     return true;
 }
 
-struct TableViewRowFlattener::NodeRowsHandler : winrt::implements<NodeRowsHandler, ICollectionViewNodeRowsHandler>
+struct TableViewRowFlattener::NodeRowsHandler : winrt::implements<NodeRowsHandler, ICollectionViewNodeBatchHandler>
 {
     explicit NodeRowsHandler(std::weak_ptr<TableViewRowFlattener> flattener) : m_flattener(std::move(flattener)) {}
 
@@ -447,9 +435,9 @@ bool TableViewRowFlattener::AddRowsHandler(NodeList const& list, EventRegistrati
     auto const rows = NodeRowsOf(list);
     if (!m_nodeRowsHandler)
     {
-        m_nodeRowsHandler = winrt::make_self<NodeRowsHandler>(weak_from_this()).as<ICollectionViewNodeRowsHandler>();
+        m_nodeRowsHandler = winrt::make_self<NodeRowsHandler>(weak_from_this()).as<ICollectionViewNodeBatchHandler>();
     }
-    if (!rows || FAILED(rows->AddRowsHandler(m_nodeRowsHandler.get(), static_cast<UINT64>(reinterpret_cast<uintptr_t>(winrt::get_abi(list))), &token)))
+    if (!rows || FAILED(rows->AddHasChildrenHandler(m_nodeRowsHandler.get(), static_cast<UINT64>(reinterpret_cast<uintptr_t>(winrt::get_abi(list))), &token)))
     {
         token = {};
         return false;
@@ -465,7 +453,7 @@ void TableViewRowFlattener::RemoveRowsHandler(NodeList const& list, EventRegistr
     }
     if (auto const rows = NodeRowsOf(list))
     {
-        (void)rows->RemoveRowsHandler(token);
+        (void)rows->RemoveHasChildrenHandler(token);
     }
     token = {};
 }
@@ -610,8 +598,8 @@ TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
     row.SiblingCount = siblingCount;
     // HasChildren, not Children.Size: a collapsed row makes no Children list.
     row.HasChildren = node.HasChildren();
-    row.IsContext = node.IsContext();
-    row.IsExpanded = EffectiveExpanded(row.NodeKey, row.HasChildren, row.IsContext);
+    row.IsFilterContext = node.IsFilterContext();
+    row.IsExpanded = EffectiveExpanded(row.NodeKey, row.HasChildren, row.IsFilterContext);
     if (row.IsExpanded)
     {
         row.Children.set(node.Children());
@@ -622,7 +610,7 @@ TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
 TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
     NodeList const& list,
     uint32_t index,
-    CollectionViewNodeRow& data,
+    CollectionViewNodeInfo& data,
     winrt::hstring const& parentKey,
     int32_t depth,
     int32_t siblingCount)
@@ -637,8 +625,8 @@ TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
     row.SiblingIndex = static_cast<int32_t>(index) + 1;
     row.SiblingCount = siblingCount;
     row.HasChildren = data.HasChildren != FALSE;
-    row.IsContext = data.IsContext != FALSE;
-    row.IsExpanded = EffectiveExpanded(row.NodeKey, row.HasChildren, row.IsContext);
+    row.IsFilterContext = data.IsFilterContext != FALSE;
+    row.IsExpanded = EffectiveExpanded(row.NodeKey, row.HasChildren, row.IsFilterContext);
     // A leaf needs no node object; one keyed by its item keeps it, so a Replace (a new item, so a new key) finds the row.
     if (row.HasChildren || IsItemKey(row.NodeKey))
     {
@@ -668,11 +656,11 @@ void TableViewRowFlattener::EmitNodeRows(
         int32_t Count{ 0 };
         winrt::hstring ParentKey;
         int32_t Depth{ 0 };
-        winrt::com_ptr<ICollectionViewNodeRows> Rows{ nullptr };
+        winrt::com_ptr<ICollectionViewNodeBatch> Rows{ nullptr };
         NodeRowBuffer Buffer{};
     };
 
-    auto const rowsOf = [this](NodeList const& nodes) -> winrt::com_ptr<ICollectionViewNodeRows>
+    auto const rowsOf = [this](NodeList const& nodes) -> winrt::com_ptr<ICollectionViewNodeBatch>
     {
         return m_hasNodeRows ? NodeRowsOf(nodes) : nullptr;
     };
@@ -885,7 +873,7 @@ bool TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& ite
 
 void TableViewRowFlattener::SubscribeToNode(NodeRow& row)
 {
-    // The framework view's rows follow HasChildren through their lists (ICollectionViewNodeRows).
+    // The framework view's rows follow HasChildren through their lists (ICollectionViewNodeBatch).
     if (row.NodeToken.value || !row.Node || m_hasNodeRows)
     {
         return;
@@ -1025,10 +1013,10 @@ void TableViewRowFlattener::OnNodeRowHasChildrenChanged(uint64_t cookie, uint32_
         list = m_nodeRows[parentRow].Children.get();
     }
 
-    CollectionViewNodeRow data{};
+    CollectionViewNodeInfo data{};
     auto const release = wil::scope_exit([&data]() noexcept { ReleaseRow(data); });
     auto const rows = NodeRowsOf(list);
-    winrt::check_hresult(rows ? rows->GetRows(index, 1, &data) : E_NOINTERFACE);
+    winrt::check_hresult(rows ? rows->GetNodeInfos(index, 1, &data) : E_NOINTERFACE);
     winrt::IInspectable item;
     winrt::copy_from_abi(item, data.Item);
 
@@ -1074,7 +1062,7 @@ void TableViewRowFlattener::ApplyHasChildren(int32_t row, bool hasChildren)
             auto& nodeRow = m_nodeRows[row];
             nodeRow.HasChildren = hasChildren;
             auto const key = nodeRow.NodeKey;
-            if (nodeRow.IsExpanded != EffectiveExpanded(key, nodeRow.HasChildren, nodeRow.IsContext))
+            if (nodeRow.IsExpanded != EffectiveExpanded(key, nodeRow.HasChildren, nodeRow.IsFilterContext))
             {
                 applied = TryApplyNodeExpansionSplice(key);
             }
@@ -1459,7 +1447,7 @@ bool TableViewRowFlattener::TryApplyNodeListChange(
         auto& parent = m_nodeRows[parentRow];
         parent.HasChildren = list.Size() > 0;
         auto const key = parent.NodeKey;
-        if (EffectiveExpanded(key, parent.HasChildren, parent.IsContext))
+        if (EffectiveExpanded(key, parent.HasChildren, parent.IsFilterContext))
         {
             return TryApplyNodeExpansionSplice(key);
         }
@@ -1655,7 +1643,7 @@ void TableViewRowFlattener::SetNodeExpanded(winrt::hstring const& nodeKey, bool 
     {
         RememberAddressKeyOwner(nodeKey, AddressKeyOwner(m_nodeRows[row]));
     }
-    if (isVisible && m_nodeRows[row].IsContext)
+    if (isVisible && m_nodeRows[row].IsFilterContext)
     {
         if (isExpanded)
         {
@@ -1706,7 +1694,7 @@ void TableViewRowFlattener::CollapseAllNodes()
     m_addressKeyOwners.clear();
     for (auto const& row : m_nodeRows)
     {
-        if (row.IsContext)
+        if (row.IsFilterContext)
         {
             m_filterOverlayCollapsed.insert(row.NodeKey);
             RememberAddressKeyOwner(row.NodeKey, AddressKeyOwner(row));
@@ -1932,7 +1920,7 @@ bool TableViewRowFlattener::TryApplyNodeExpansionSplice(winrt::hstring const& no
     }
 
     auto& node = m_nodeRows[row];
-    const bool isExpanded = EffectiveExpanded(nodeKey, node.HasChildren, node.IsContext);
+    const bool isExpanded = EffectiveExpanded(nodeKey, node.HasChildren, node.IsFilterContext);
     if (isExpanded == node.IsExpanded)
     {
         return true;

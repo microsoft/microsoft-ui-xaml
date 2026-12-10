@@ -235,7 +235,7 @@ public sealed partial class HierarchyPage : SamplePageBase
         {
             var node = hierarchy.NodeFromItem(selected);
             SelectedText.Text = string.Format(CultureInfo.CurrentCulture, "{0} (PID {1}, {2} child processes{3})",
-                selected.Name, selected.Pid, node?.Children.Count ?? 0, node?.IsContext == true ? ", context" : "");
+                selected.Name, selected.Pid, node?.Children.Count ?? 0, node?.IsFilterContext == true ? ", context" : "");
         }
         else
         {

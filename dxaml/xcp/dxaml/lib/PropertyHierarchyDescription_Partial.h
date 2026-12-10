@@ -8,7 +8,7 @@
 namespace DirectUI
 {
     // A tree by key and parent key. The view reads ItemKeyPath and ParentKeyPath once per recompute; a change to either
-    // rebuilds the views that use it.
+    // rebuilds the views that use it and raises PropertyChanged.
     PARTIAL_CLASS(PropertyHierarchyDescription)
     {
     protected:

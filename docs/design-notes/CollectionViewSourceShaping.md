@@ -166,9 +166,9 @@ interface ICollectionViewLiveShaping
 };
 
 // How a view builds a tree from a flat source. No public constructor and nothing to override, so other forms (key
-// selectors, a children path) can be added later.
+// selectors, a children path) can be added later. Raises PropertyChanged when it changes, as GroupDescription does.
 [contract(Microsoft.UI.Xaml.WinUIContract, 12)] [feature(Feature_ExperimentalApi)]
-unsealed runtimeclass HierarchyDescription : Microsoft.UI.Xaml.DependencyObject
+unsealed runtimeclass HierarchyDescription : Microsoft.UI.Xaml.DependencyObject, INotifyPropertyChanged
 {
 };
 
@@ -202,7 +202,7 @@ interface ICollectionViewNode
     Object Key { get; };                                   // the item's key; null for a duplicate
     ICollectionViewNode Parent { get; };                   // null for a root
     IObservableVector<Object> Children { get; };           // ICollectionViewNode, in sort order
-    Boolean IsContext { get; };                            // shown only because a descendant passes the filter
+    Boolean IsFilterContext { get; };                      // kept only because a descendant passes the filter
     Boolean HasChildren { get; };
 };
 ```
@@ -821,20 +821,22 @@ node is an `ICollectionViewNode` (see "API sketch"). WPF has no counterpart.
 | Rule | Behavior |
 |---|---|
 | Keys | Read once per item with the view's property path reader. Typed: `Int32` 5 ≠ `Int64` 5, strings ordinal, `Guid` by value, other objects by identity. A null or empty parent key, or one no item has, makes a root. |
-| Filter | A node is kept if it matches or a descendant matches; kept non-matching ancestors are `IsContext`. The key index covers the unfiltered source, so a filtered-out parent never orphans its children. |
+| Filter | A node is kept if it matches or a descendant matches; kept non-matching ancestors are `IsFilterContext`. The key index covers the unfiltered source, so a filtered-out parent never orphans its children. |
 | Sort | `SortDescriptions`/`CustomSort` order every sibling list, roots included; ties in source order. |
-| Grouping | Not with a hierarchy. The second rule is refused before it is added (`InvalidOperationException`): a `GroupDescription` is not added, a `HierarchyDescription` on a grouping `CollectionViewSource` is undone, and a view whose `CollectionViewSource` declares both is never created half-attached. `CanGroup` is false while a hierarchy is set; `CanBuildHierarchy` is false while grouping. |
+| Grouping | Not with a hierarchy. The second rule is refused before it is added (`InvalidOperationException`): a `GroupDescription` is not added, a `HierarchyDescription` on a grouping `CollectionViewSource` is undone, and a view whose `CollectionViewSource` declares both is never created half-attached. `CanGroup` is false while a hierarchy is set; `CanBuildHierarchy` is false while grouping. Each raises `PropertyChanged` when it changes; `CanBuildHierarchy` only once something has read it, so a view that only groups raises nothing new. |
 | Other views | A `CollectionViewSource` whose `View` does not answer `ICollectionViewHierarchy`, or whose `CanBuildHierarchy` is false, throws `InvalidOperationException` for a non-null `HierarchyDescription`, as for the other rules (see "Precedence" under "Behavior"). |
 | The view's list | Every kept node, depth first (pre-order), context nodes included; read-only. |
-| Source changes | Add, Remove and Replace update the tree in place: a node and its subtree move as one; a removed parent's children become roots and are adopted again when the key returns. A Replace with the same keys updates in place; a same-object Replace raises `ItemChanged` on the flat list (a refresh, as a flat view does). Changes are published per vector (node lists first, then the flat list; a node arrives with its subtree complete). One source change raises at most 64 rows of fine-grained flat-list changes; once its running total passes 64 the rest is one `Reset` (a consumer may see some inserts, then the `Reset`). A node whose parent changes (orphaned or adopted) raises `PropertyChanged("Parent")`. |
+| Source changes | Add, Remove and Replace update the tree in place: a node and its subtree move as one; a removed parent's children become roots and are adopted again when the key returns. A Replace with the same keys updates in place; a same-object Replace raises `ItemChanged` on the flat list (a refresh, as a flat view does). Changes are published per vector (node lists first, then the flat list; a node arrives with its subtree complete), so a node-list handler must not expect the view's own list to have changed yet. App code runs before anything is published, a `CustomSort` included (it is run on the new item's siblings first): a change it fails is not applied, and the recompute that follows keeps the previous output if it fails too. One source change raises at most 64 rows of fine-grained flat-list changes; once its running total passes 64 the rest is one `Reset` (a consumer may see some inserts, then the `Reset`). A node whose parent changes (orphaned or adopted) raises `PropertyChanged("Parent")`. |
 | Live shaping | A live sort moves the node (with its subtree) among its siblings; a live filter change brings context ancestors in or out. Key changes are seen on `Replace`/`Refresh()`, not live. |
 | Bad data | Never throws: a later duplicate key is a root that cannot be a parent, and its node's `Key` is null (only the owner reports the key, so a consumer that keys rows by `Key` never takes the duplicate for the owner); the member of a cycle that comes first in the source becomes a root. Logged once per recompute (binding debug output and a `CollectionViewHierarchyDataError` trace). A change that touches a duplicate owner or a cycle recomputes. |
-| Recompute | `Refresh()`, a rule or description change, or a source `Reset`: one `Reset` on the flat list and on `CollectionNodes`; node objects are new. The old nodes are inert: each is detached first (`HasChildren` false, `Parent` null, without `PropertyChanged`), then its `Children` list empties and raises a `Reset` (after the roots' `Reset`, so a consumer that rebuilt from the new roots has already let go of them). `CollectionNodes` is one object for the view's lifetime (null while flat), and `PropertyChanged("CollectionNodes")` precedes the `Reset` when the hierarchy is turned on or off. |
+| Recompute | `Refresh()`, a rule or description change, or a source `Reset`: one `Reset` on the flat list and on `CollectionNodes`; node objects are new. The old nodes are inert: each is detached first (`HasChildren` false, `Parent` null, without `PropertyChanged`), then its `Children` list empties and raises a `Reset` (after the roots' `Reset`, so a consumer that rebuilt from the new roots has already let go of them). `CollectionNodes` is one object for the view's lifetime (null while flat), and `PropertyChanged("CollectionNodes")` precedes the `Reset` when the hierarchy is turned on or off; turning it off, the view keeps its tree until the new output is computed (for grouping, until the groups are in place), so a recompute that fails keeps the tree, as it keeps any previous output. |
 
 The CVS sets its `HierarchyDescription` object itself on the view (not a copy), and a description can be shared, as a
 `GroupDescription` can: one instance on several `CollectionViewSource`s (in code or as a markup resource) builds each
 view's tree, and a key path change rebuilds every view that holds it, including a view its `CollectionViewSource` has
-replaced.
+replaced, then raises `PropertyChanged` (for an app's view). Every view is told even if one fails to rebuild; the first
+failure is returned after. As for `CustomSort`, the CVS reads the view's description only while it has one or gave the
+view one, and clearing its own clears the view's only if it came from the CVS.
 
 Engine: one native node per source item (`VectorCollectionView_Hierarchy.cpp`, `_HierarchyInternal.h`): key and
 parent-key maps, waiting orphans by parent key, sorted kept-children lists, kept-subtree counts for pre-order index
@@ -844,11 +846,12 @@ list while that is referenced). `HasChildren` (raising `PropertyChanged("HasChil
 whether to draw a chevron without making the `Children` list (a consumer of an app view's nodes that lack
 `INotifyPropertyChanged` watches `Children` instead); `Children.Size` and `IndexOf` read the store, and `NodeFromItem`
 uses an identity index built on its first call, so none of them makes other node objects. For framework controls, a node
-list also implements a private interface (`ICollectionViewNodeRows`, declared once in the private COM IDL
-`dxaml\xcp\dxaml\idl\com\microsoft.ui.xaml.collectionviewnoderows-private.idl`): it reads a range of the list's nodes as
-rows (item, the key as the framework formats it, `HasChildren`, `IsContext`) without making node objects, formats any
-key the same way (`FormatKey`, so a consumer has one key encoder per view), and reports a node's `HasChildren` change to
-the handlers of the list the node is in (see "Private node-rows ABI" under "Known risks").
+list also implements a private interface (`ICollectionViewNodeBatch`, declared once in the private COM IDL
+`dxaml\xcp\dxaml\idl\com\microsoft.ui.xaml.collectionviewnodebatch-private.idl`): it reads a range of the list's nodes
+(`CollectionViewNodeInfo`: `Item`, `Key`, `HasChildren`, `IsFilterContext`, as `ICollectionViewNode` reports them)
+without making node objects, and reports a node's `HasChildren` change by position to the handlers of the list the node
+is in (see "Private node-batch ABI" under "Known risks"). It knows no consumer: a control keys and lays out the nodes
+itself.
 
 Performance (fre, VM, 100k items as 10k roots × 9 children, `CollectionViewHierarchyBenchmarks`): building the view
 takes 889 ms. A WPR profile of that build puts the engine's own code at ~3% of samples; the per-item key reads (two
@@ -1027,9 +1030,9 @@ TableView: see its [dev spec](TabularControls/TableView-dev-spec.md#collectionvi
 
 ## Known risks
 
-- **Private node-rows ABI.** `ICollectionViewNodeRows` and `ICollectionViewNodeRowsHandler`
-  (`microsoft.ui.xaml.collectionviewnoderows-private.idl`) are for controls in this repository only and are not in the
-  SDK. Change the IIDs on any change to them or to `CollectionViewNodeRow`. A consumer must keep a path through the
+- **Private node-batch ABI.** `ICollectionViewNodeBatch` and `ICollectionViewNodeBatchHandler`
+  (`microsoft.ui.xaml.collectionviewnodebatch-private.idl`) are for controls in this repository only and are not in the
+  SDK. Change the IIDs on any change to them or to `CollectionViewNodeInfo`. A consumer must keep a path through the
   public `ICollectionViewNode` for a list that does not answer them (an app's view), so the interface can be withdrawn
   without breaking it (for TableView, see its [dev spec](TabularControls/TableView-dev-spec.md#tree-rows)).
 - **`HierarchyDescription` factory.** MIDL emits an empty composable factory (`IHierarchyDescriptionFactory`) for any
@@ -1172,8 +1175,9 @@ failure containment, in the named namespace `DirectUI::ShapingEngine`), `VectorC
 nodes), `PropertyGroupDescription_Partial.h` (group order), `HierarchyDescription_Partial.h` and
 `PropertyHierarchyDescription_Partial.h`, `CollectionViewLiveShapingProperties.h` (the `Live*Properties`
 collections), `CollectionViewManager.h/.cpp` (`GetViewRecord`), `CollectionViewRefreshDeferral.h`, the private
-`dxaml\xcp\dxaml\idl\com\microsoft.ui.xaml.collectionviewnoderows-private.idl` (see "Private node-rows ABI" under
-"Known risks"), and `wrtdxamlfoundation.vcxproj`.
+`dxaml\xcp\dxaml\idl\com\microsoft.ui.xaml.collectionviewnodebatch-private.idl` (see "Private node-batch ABI" under
+"Known risks"), `ShapingDescriptionOwners.h` (the views a shared description tells of its changes), and
+`wrtdxamlfoundation.vcxproj`.
 
 ## Test
 
