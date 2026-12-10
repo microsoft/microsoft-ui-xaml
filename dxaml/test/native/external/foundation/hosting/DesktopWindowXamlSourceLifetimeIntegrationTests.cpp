@@ -56,17 +56,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return ::DefWindowProcW(hwnd, msg, wParam, lParam);
         }
 
+        const wchar_t c_hostWindowClassName[] = L"DwxsLifetimeIntegrationTests_Host";
+
         HWND CreateHostWindow(DWORD exStyle, DWORD style, int x, int y, int width, int height)
         {
-            static const wchar_t* className = L"DwxsLifetimeIntegrationTests_Host";
             WNDCLASSEXW wc = {};
             wc.cbSize = sizeof(wc);
             wc.lpfnWndProc = DwxsLifetimeWndProc;
             wc.hInstance = ::GetModuleHandleW(nullptr);
-            wc.lpszClassName = className;
+            wc.lpszClassName = c_hostWindowClassName;
             ::RegisterClassExW(&wc); // Fails harmlessly with ERROR_CLASS_ALREADY_EXISTS on later calls.
-            return ::CreateWindowExW(exStyle, className, L"DwxsLifetimeIntegrationTests", style, x, y, width, height,
+            return ::CreateWindowExW(exStyle, c_hostWindowClassName, L"DwxsLifetimeIntegrationTests", style, x, y, width, height,
                 nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+        }
+
+        // The class's WndProc lives in this test DLL, so the class must not outlive the test that registered it.
+        void UnregisterHostWindowClassNoThrow()
+        {
+            if (!::UnregisterClassW(c_hostWindowClassName, ::GetModuleHandleW(nullptr)))
+            {
+                const DWORD error = ::GetLastError();
+                if (error != ERROR_CLASS_DOES_NOT_EXIST)
+                {
+                    LOG_OUTPUT(L"Cleanup: UnregisterClassW failed with %u.", error);
+                }
+            }
         }
 
         mu::WindowId WindowIdOf(HWND hwnd)
@@ -150,6 +164,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     bool DesktopWindowXamlSourceLifetimeIntegrationTests::TestCleanup()
     {
+        UnregisterHostWindowClassNoThrow();
         TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;

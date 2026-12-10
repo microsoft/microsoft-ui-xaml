@@ -203,7 +203,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         struct
         {
-            HRESULT contentOverWidth = E_FAIL;
+            HRESULT contentOverWidth = S_OK;
             double widthAfterContent = 0;
             bool tagKeptA = false;
             HRESULT contentClean = E_FAIL;
@@ -320,7 +320,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             r.marginAfter.Left, r.marginAfter.Top, r.marginAfter.Right, r.marginAfter.Bottom,
             r.controlOpacity, r.reparent, r.controlReparent);
 
-        VERIFY_IS_TRUE(FAILED(r.contentOverWidth));
+        // CErrorService::OriginateInvalidOperationError returns E_FAIL for every SwapChainBackgroundPanel rejection.
+        VERIFY_ARE_EQUAL(E_FAIL, r.contentOverWidth);
         VERIFY_IS_TRUE(std::isnan(r.widthAfterContent), L"Width was cleared.");
         VERIFY_IS_TRUE(r.tagKeptA, L"Only unsupported properties are cleared.");
 
@@ -329,16 +330,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"%s: set=0x%08x setBefore=%d content=0x%08x cleared=%d", b.name, b.set, b.setBefore, b.content, b.cleared);
             VERIFY_ARE_EQUAL(S_OK, b.set, b.name);
             VERIFY_IS_TRUE(b.setBefore, b.name);
-            VERIFY_IS_TRUE(FAILED(b.content), b.name);
+            VERIFY_ARE_EQUAL(E_FAIL, b.content, b.name);
             VERIFY_IS_TRUE(b.cleared, b.name);
         }
 
         VERIFY_ARE_EQUAL(S_OK, r.contentClean);
         VERIFY_ARE_EQUAL(S_OK, r.tag);
         VERIFY_IS_TRUE(r.tagKept);
-        VERIFY_IS_TRUE(FAILED(r.opacity));
+        VERIFY_ARE_EQUAL(E_FAIL, r.opacity);
         VERIFY_ARE_EQUAL(1.0, r.opacityAfter, L"Opacity was reset to its default.");
-        VERIFY_IS_TRUE(FAILED(r.margin));
+        VERIFY_ARE_EQUAL(E_FAIL, r.margin);
         VERIFY_ARE_EQUAL(0.0, r.marginAfter.Left);
         VERIFY_ARE_EQUAL(0.0, r.marginAfter.Top);
         VERIFY_ARE_EQUAL(0.0, r.marginAfter.Right);
@@ -352,7 +353,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(3.0, r.controlMarginAfter.Right);
         VERIFY_ARE_EQUAL(4.0, r.controlMarginAfter.Bottom);
 
-        VERIFY_IS_TRUE(FAILED(r.reparent));
+        VERIFY_ARE_EQUAL(E_FAIL, r.reparent);
         VERIFY_IS_TRUE(r.contentKeptB);
         VERIFY_ARE_EQUAL(S_OK, r.controlReparent);
     }

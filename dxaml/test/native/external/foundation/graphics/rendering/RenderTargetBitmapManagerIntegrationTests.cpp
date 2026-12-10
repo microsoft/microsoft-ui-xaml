@@ -392,6 +392,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     void RenderTargetBitmapManagerIntegrationTests::VerifyDeviceLostDropsBitmapContentAndRetriesPendingRender()
     {
+        // WindowHelper::SimulateDeviceLost is a no-op without MockDComp (as in CompositorTreeDeviceLostTests).
+        if (TestServices::Utilities->IsMockDCompDisabled)
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"MockDComp is disabled, so a device loss cannot be simulated.");
+            return;
+        }
+
         TestCleanupWrapper cleanup;
         PinWindowScale();
 

@@ -159,16 +159,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return ::DefWindowProcW(hwnd, msg, wParam, lParam);
         }
 
+        const wchar_t c_hostWindowClassName[] = L"XcpDispatcherIntegrationTests_Host";
+
         const wchar_t* EnsureWindowClass()
         {
-            static const wchar_t* className = L"XcpDispatcherIntegrationTests_Host";
             WNDCLASSEXW wc = {};
             wc.cbSize = sizeof(wc);
             wc.lpfnWndProc = DispatcherTestWndProc;
             wc.hInstance = ::GetModuleHandleW(nullptr);
-            wc.lpszClassName = className;
+            wc.lpszClassName = c_hostWindowClassName;
             ::RegisterClassExW(&wc); // Fails harmlessly with ERROR_CLASS_ALREADY_EXISTS on later calls.
-            return className;
+            return c_hostWindowClassName;
+        }
+
+        // The class's WndProc lives in this test DLL, so the class must not outlive the test that registered it.
+        void UnregisterWindowClassNoThrow()
+        {
+            if (!::UnregisterClassW(c_hostWindowClassName, ::GetModuleHandleW(nullptr)))
+            {
+                const DWORD error = ::GetLastError();
+                if (error != ERROR_CLASS_DOES_NOT_EXIST)
+                {
+                    LOG_OUTPUT(L"Cleanup: UnregisterClassW failed with %u.", error);
+                }
+            }
         }
 
         bool PumpUntil(const std::function<bool()>& condition, ULONGLONG timeoutMs)
@@ -279,6 +293,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     bool XcpDispatcherIntegrationTests::TestCleanup()
     {
+        UnregisterWindowClassNoThrow();
         TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;
@@ -289,6 +304,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         FeatureOverrides features;
         features.Set(Feature::EnableReentrancyChecks, true);
+
+        // Exact DIP sizes below: pin the scale (the per-test cleanup resets the override).
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
 
         auto log = std::make_shared<LayoutLog>();
         auto border = LoadTrackedBorder(137, 61, log);

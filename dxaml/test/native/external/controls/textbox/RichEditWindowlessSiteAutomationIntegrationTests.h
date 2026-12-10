@@ -14,6 +14,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_CLASS_PROPERTY(L"BinaryUnderTest", L"Microsoft.UI.Xaml.dll")
             TEST_CLASS_PROPERTY(L"RunAs", L"UAP")
             TEST_CLASS_PROPERTY(L"Classification", L"Integration")
+            TEST_CLASS_PROPERTY(L"IsolationLevel", L"Test") // In-proc UIA client on a per-method island; see TextBoxAutomationIntegrationTests (DCPP: crash in Microsoft.UI.Input.dll!UIAutomationIslandForwarder::EnsureAutomationHostProvider).
         END_TEST_CLASS()
 
         TEST_CLASS_SETUP(ClassSetup)

@@ -393,6 +393,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(maximized.visibility[3]);
 
         bool threwAfterClose = false;
+        HRESULT hrAfterClose = S_OK;
         RunOnUIThread([&]()
         {
             window->Close();
@@ -402,11 +403,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             catch (Platform::Exception^ ex)
             {
-                LOG_OUTPUT(L"CoreWindow after Close threw 0x%08x", ex->HResult);
+                hrAfterClose = ex->HResult;
                 threwAfterClose = true;
             }
         });
+        LOG_OUTPUT(L"CoreWindow after Close: threw=%d hr=0x%08x", threwAfterClose, hrAfterClose);
         VERIFY_IS_TRUE(threwAfterClose, L"Window.CoreWindow throws once the Window is closed.");
+        // DesktopWindowImpl::CheckIsWindowClosed originates E_INVALID_OPERATION.
+        VERIFY_ARE_EQUAL(HRESULT_FROM_WIN32(ERROR_INVALID_OPERATION), hrAfterClose);
     }
 
     void DesktopWindowImplCoverageIntegrationTests::VerifyMouseClickOnInactiveWindowRaisesPointerActivated()
