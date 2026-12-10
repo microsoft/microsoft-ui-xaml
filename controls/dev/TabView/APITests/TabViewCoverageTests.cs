@@ -1189,6 +1189,90 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUI(() => VerifyPathTranslation(path, 3, null, "whole offset 3 without a previous transform"));
         }
 
+        [TestMethod]
+        [TestProperty("Description", "With CanTearOutTabs a TabView registers its tab strip as a caption region of its app window, but not while the strip starts left of the window; turning CanTearOutTabs off removes the region again.")]
+        public void VerifyTearOutCaptionRegionNeedsTabStripInsideWindow()
+        {
+            TabView tabView = null;
+            Microsoft.UI.Input.InputNonClientPointerSource nonClientSource = null;
+            string[] regionsBefore = null;
+
+            RunOnUI(() =>
+            {
+                tabView = new TabView { Width = 400 };
+                tabView.TabItems.Add(new TabViewItem { Header = "Tab 0" });
+                tabView.TabItems.Add(new TabViewItem { Header = "Tab 1" });
+
+                // The tab strip starts far left of the window.
+                Canvas.SetLeft(tabView, -1000);
+                var canvas = new Canvas { Width = 600, Height = 300 };
+                canvas.Children.Add(tabView);
+                Content = canvas;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                RunOnUI(() =>
+                {
+                    var windowId = tabView.XamlRoot.ContentIslandEnvironment.AppWindowId;
+                    Verify.AreNotEqual(0UL, windowId.Value, "The test content is hosted in an app window.");
+                    nonClientSource = Microsoft.UI.Input.InputNonClientPointerSource.GetForWindowId(windowId);
+                    regionsBefore = GetCaptionRegions(nonClientSource);
+                    Log.Comment("Caption regions before: [" + string.Join(" ", regionsBefore) + "]");
+
+                    var listView = tabView.FindVisualChildByName("TabListView") as FrameworkElement;
+                    Verify.IsNotNull(listView, "TabListView template part");
+                    var stripX = listView.TransformToVisual(null).TransformPoint(new Point(0, 0)).X;
+                    Verify.IsLessThan(stripX, 0.0, "Precondition: the tab strip starts left of the window.");
+
+                    tabView.CanTearOutTabs = true;
+                    var regionsOutside = GetCaptionRegions(nonClientSource);
+                    Log.Comment("Caption regions with the strip outside the window: [" + string.Join(" ", regionsOutside) + "]");
+                    Verify.AreEqual(string.Join(" ", regionsBefore), string.Join(" ", regionsOutside),
+                        "A tab strip that starts left of the window is not registered as a caption region.");
+
+                    tabView.CanTearOutTabs = false;
+                    Canvas.SetLeft(tabView, 20);
+                    tabView.UpdateLayout();
+                    Verify.IsGreaterThanOrEqual(listView.TransformToVisual(null).TransformPoint(new Point(0, 0)).X, 0.0,
+                        "Precondition: the tab strip is now inside the window.");
+
+                    tabView.CanTearOutTabs = true;
+                    var regionsInside = GetCaptionRegions(nonClientSource);
+                    Log.Comment("Caption regions with the strip inside the window: [" + string.Join(" ", regionsInside) + "]");
+                    var added = regionsInside.Except(regionsBefore).ToArray();
+                    Verify.AreEqual(1, added.Length, "Turning CanTearOutTabs on with the strip inside the window adds one caption region.");
+                    Verify.AreEqual(regionsBefore.Length + 1, regionsInside.Length, "The other caption regions of the window are kept.");
+
+                    tabView.CanTearOutTabs = false;
+                    Verify.AreEqual(string.Join(" ", regionsBefore), string.Join(" ", GetCaptionRegions(nonClientSource)),
+                        "Turning CanTearOutTabs off removes the TabView's caption region again.");
+                });
+            }
+            finally
+            {
+                RunOnUI(() =>
+                {
+                    if (tabView != null)
+                    {
+                        tabView.CanTearOutTabs = false;
+                    }
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        private static string[] GetCaptionRegions(Microsoft.UI.Input.InputNonClientPointerSource source)
+        {
+            return source.GetRegionRects(Microsoft.UI.Input.NonClientRegionKind.Caption)
+                .Select(r => string.Format(global::System.Globalization.CultureInfo.InvariantCulture, "({0},{1},{2},{3})", r.X, r.Y, r.Width, r.Height))
+                .ToArray();
+        }
+
         private static void VerifyAreClose(double expected, double actual, double tolerance, string message)
         {
             Verify.IsLessThanOrEqual(Math.Abs(expected - actual), tolerance, $"{message}: expected {expected}, actual {actual}");

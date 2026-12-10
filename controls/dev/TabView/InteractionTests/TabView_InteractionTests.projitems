@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)TabViewKeyboardTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TabViewPointerTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TabViewTearOutTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TabViewTests.cs" />
   </ItemGroup>

@@ -1,0 +1,76 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.TabViewPointerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <Grid Margin="12" ColumnSpacing="24">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Spacing="8" Width="300">
+            <CheckBox x:Name="CancelDragCheckBox" AutomationProperties.Name="CancelDragCheckBox" Content="Cancel TabDragStarting" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Drag starting:" />
+                <TextBlock x:Name="DragStartingTextBlock" AutomationProperties.Name="DragStartingTextBlock" Text="none" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Drag completed:" />
+                <TextBlock x:Name="DragCompletedTextBlock" AutomationProperties.Name="DragCompletedTextBlock" Text="none" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Dropped outside:" />
+                <TextBlock x:Name="DroppedOutsideTextBlock" AutomationProperties.Name="DroppedOutsideTextBlock" Text="none" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Close requests:" />
+                <TextBlock x:Name="CloseRequestsTextBlock" AutomationProperties.Name="CloseRequestsTextBlock" Text="none" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Source tabs:" />
+                <TextBlock x:Name="SourceTabsTextBlock" AutomationProperties.Name="SourceTabsTextBlock" />
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Spacing="24">
+            <!-- Data-item tabs (TabItemsSource of strings) can be dragged out of this TabView. Reordering is off so that
+                 a drag inside the strip does not move tabs; AllowDropTabs is off so that the strip itself does not accept
+                 the drop. -->
+            <TabView x:Name="SourceTabs" AutomationProperties.Name="SourceTabs" Width="600" HorizontalAlignment="Left"
+                     TabWidthMode="Equal" CanDragTabs="True" CanReorderTabs="False" AllowDropTabs="False" IsAddTabButtonVisible="False"
+                     TabDragStarting="SourceTabs_TabDragStarting" TabDragCompleted="SourceTabs_TabDragCompleted"
+                     TabDroppedOutside="SourceTabs_TabDroppedOutside">
+                <TabView.TabItemTemplate>
+                    <DataTemplate>
+                        <TabViewItem Header="{Binding}" AutomationProperties.Name="{Binding}" IsClosable="False">
+                            <TextBlock Padding="12" Text="{Binding}" />
+                        </TabViewItem>
+                    </DataTemplate>
+                </TabView.TabItemTemplate>
+            </TabView>
+
+            <!-- Closable tabs. TabCloseRequested only records the request; the tabs are not removed. -->
+            <TabView x:Name="CloseTabs" AutomationProperties.Name="CloseTabs" Width="600" HorizontalAlignment="Left"
+                     TabWidthMode="Equal" CanDragTabs="False" CanReorderTabs="False" AllowDropTabs="False" IsAddTabButtonVisible="False"
+                     TabCloseRequested="CloseTabs_TabCloseRequested">
+                <TabViewItem x:Name="CloseTab0" AutomationProperties.Name="CloseTab0" Header="Close 0">
+                    <TextBlock Padding="12" Text="Close 0 content" />
+                </TabViewItem>
+                <TabViewItem x:Name="CloseTab1" AutomationProperties.Name="CloseTab1" Header="Close 1">
+                    <TextBlock Padding="12" Text="Close 1 content" />
+                </TabViewItem>
+            </TabView>
+
+            <!-- Nothing here accepts drops. -->
+            <Border x:Name="NoDropArea" AutomationProperties.Name="NoDropArea" Height="200" Width="600" HorizontalAlignment="Left"
+                    BorderThickness="1" BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}">
+                <TextBlock x:Name="NoDropAreaText" AutomationProperties.Name="NoDropAreaText" Text="No drop area"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+        </StackPanel>
+    </Grid>
+</local:TestPage>

@@ -25,6 +25,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     //   KeyTab0 (closable, focusable content), KeyTab1 (closable, focusable content), KeyTab2 (not closable,
     //   no focusable content), KeyTab3 (disabled), KeyTab4 (closable, can be collapsed), KeyTab5 (closable).
     // IterableTabs: TabItemsSource is an IEnumerable<object> only (IterTab0..IterTab3), no add-tab button.
+    // HeaderContentTabs: HeaderTab0's header contains a Button (HeaderButton) and a Hyperlink (HeaderLink); HeaderTab1.
     [TestClass]
     public class TabViewKeyboardTests
     {
@@ -344,6 +345,43 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Verify.AreEqual("0", FindElement.ByName<TextBlock>("KeyTabsSelectedIndexTextBlock").DocumentText,
                     "Keyboard navigation in IterableTabs should not change the selection of KeyTabs.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Left/Right on a Button or a Hyperlink inside a tab's header are not part of TabView's tab/close-button focus order: TabView leaves the key to the tab list, whose own arrow-key navigation moves focus to the next tab.")]
+        public void ArrowKeysOnElementsInsideTabHeaderAreLeftToTheTabList()
+        {
+            using (var setup = new TestSetupHelper("TabView Keyboard Tests"))
+            {
+                TabItem headerTab0 = FindTab("HeaderTab0");
+                TabItem headerTab1 = FindTab("HeaderTab1");
+                UIObject headerTab0Close = FindCloseButton(headerTab0);
+                UIObject headerButton = FindElement.ByName("HeaderButton");
+                Verify.IsNotNull(headerButton, "HeaderButton");
+
+                FocusAndVerify(headerButton);
+                PressKeyAndWait(Key.Right);
+                Log.Comment("Focus after Right on HeaderButton: " + UIObject.Focused.Name);
+                Verify.IsFalse(headerTab0Close.HasKeyboardFocus, "Right on a Button in the header should not move focus to HeaderTab0's close button.");
+                Verify.IsTrue(headerTab1.HasKeyboardFocus, "TabView leaves Right on a Button in the header unhandled, so the tab list moves focus to the next tab.");
+
+                Log.Comment("Tab from the header button to the Hyperlink in the same header (a focusable element that is not a Control).");
+                FocusAndVerify(headerButton);
+                PressKeyAndWait(Key.Tab);
+                Log.Comment("Focus after Tab on HeaderButton: " + UIObject.Focused.Name);
+                Verify.AreEqual("HeaderLink", UIObject.Focused.Name, "Tab should move focus from the header button to the header hyperlink.");
+
+                PressKeyAndWait(Key.Right);
+                Log.Comment("Focus after Right on HeaderLink: " + UIObject.Focused.Name);
+                Verify.IsFalse(headerTab0Close.HasKeyboardFocus, "Right on a Hyperlink in the header should not move focus to HeaderTab0's close button.");
+                Verify.IsTrue(headerTab1.HasKeyboardFocus, "TabView leaves Right on a Hyperlink in the header unhandled, so the tab list moves focus to the next tab.");
+
+                Log.Comment("For comparison, Right on HeaderTab0 itself follows TabView's focus order.");
+                FocusAndVerify(headerTab0);
+                PressKeyAndWait(Key.Right);
+                Verify.IsTrue(headerTab0Close.HasKeyboardFocus, "Right on HeaderTab0 moves focus to its close button.");
+                Verify.IsTrue(headerTab0.IsSelected, "HeaderTab0 stays selected.");
             }
         }
 

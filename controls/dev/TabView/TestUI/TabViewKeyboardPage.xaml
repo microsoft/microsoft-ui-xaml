@@ -77,6 +77,25 @@
                     </DataTemplate>
                 </TabView.TabItemTemplate>
             </TabView>
+
+            <!-- HeaderTab0's header holds its own focusable elements: a Button and a Hyperlink. -->
+            <TabView x:Name="HeaderContentTabs" AutomationProperties.Name="HeaderContentTabs" Width="900" HorizontalAlignment="Left"
+                     TabWidthMode="SizeToContent" CanReorderTabs="False" CanDragTabs="False" AllowDropTabs="False"
+                     IsAddTabButtonVisible="False">
+                <TabViewItem x:Name="HeaderTab0" AutomationProperties.Name="HeaderTab0">
+                    <TabViewItem.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Header tab 0" VerticalAlignment="Center" />
+                            <Button x:Name="HeaderButton" AutomationProperties.Name="HeaderButton" Content="Header button" Padding="4,0" />
+                            <TextBlock VerticalAlignment="Center"><Hyperlink x:Name="HeaderLink" AutomationProperties.Name="HeaderLink">Header link</Hyperlink></TextBlock>
+                        </StackPanel>
+                    </TabViewItem.Header>
+                    <TextBlock Padding="12" Text="Header tab 0 content" />
+                </TabViewItem>
+                <TabViewItem x:Name="HeaderTab1" AutomationProperties.Name="HeaderTab1" Header="Header tab 1">
+                    <TextBlock Padding="12" Text="Header tab 1 content" />
+                </TabViewItem>
+            </TabView>
         </StackPanel>
     </Grid>
 </local:TestPage>
