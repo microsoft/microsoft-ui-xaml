@@ -113,6 +113,9 @@ namespace RenderingBackend
 {
     // Retained-layer GPU bitmaps created (per-layer bitmaps and atlas pages); read and reset by the stats writer.
     uint64_t g_layerBitmapAllocs = 0;
+    // D2D calls issued inside the prepass layer batch (diagnostics): layers, SetTransform, redundant SetTransform,
+    // axis-aligned clips, PushLayer, SetDpi, SetTarget. Read and reset by the stats writer.
+    uint64_t g_batchCounts[7] = {};
 
     namespace
     {
@@ -698,6 +701,10 @@ namespace RenderingBackend
                     return;
                 }
                 m_context->PushAxisAlignedClip(ToD2D(clip), D2D1_ANTIALIAS_MODE_ALIASED);
+                if (InLayerBatch())
+                {
+                    ++g_batchCounts[3];
+                }
                 m_savedClipStates[m_depth] = m_clipState;
                 if (m_transform.m12 == 0 && m_transform.m21 == 0)
                 {
@@ -721,9 +728,20 @@ namespace RenderingBackend
                 {
                     return;
                 }
+                if (InLayerBatch())
+                {
+                    ++g_batchCounts[1];
+                    if (transform.m11 == m_transform.m11 && transform.m12 == m_transform.m12 && transform.m21 == m_transform.m21
+                        && transform.m22 == m_transform.m22 && transform.dx == m_transform.dx && transform.dy == m_transform.dy)
+                    {
+                        ++g_batchCounts[2];
+                    }
+                }
                 m_transform = transform;
                 m_context->SetTransform(ToD2D(transform));
             }
+
+            bool InLayerBatch() const noexcept { return m_inCachedLayer && m_layerBatchOpen; }
 
             void PushOpacityLayer(float opacity) noexcept override
             {
@@ -741,6 +759,10 @@ namespace RenderingBackend
                 const D2D1_LAYER_PARAMETERS1 parameters = D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr,
                     D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), clamped, nullptr, D2D1_LAYER_OPTIONS1_NONE);
                 m_context->PushLayer(&parameters, nullptr);
+                if (InLayerBatch())
+                {
+                    ++g_batchCounts[4];
+                }
                 m_savedClipStates[m_depth] = m_clipState;
                 ++m_clipState.layers;
                 m_stack[m_depth++] = StackEntry::Layer;
@@ -768,6 +790,10 @@ namespace RenderingBackend
                 const D2D1_LAYER_PARAMETERS1 parameters = D2D1::LayerParameters1(ToD2D(clip), mask,
                     D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), 1.0f, nullptr, D2D1_LAYER_OPTIONS1_NONE);
                 m_context->PushLayer(&parameters, nullptr);
+                if (InLayerBatch())
+                {
+                    ++g_batchCounts[4];
+                }
                 m_savedClipStates[m_depth] = m_clipState;
                 ++m_clipState.layers;
                 m_stack[m_depth++] = StackEntry::RoundedClip;
@@ -797,6 +823,10 @@ namespace RenderingBackend
                 const D2D1_LAYER_PARAMETERS1 parameters = D2D1::LayerParameters1(content, geometry.Get(),
                     D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), 1.0f, nullptr, D2D1_LAYER_OPTIONS1_NONE);
                 m_context->PushLayer(&parameters, nullptr);
+                if (InLayerBatch())
+                {
+                    ++g_batchCounts[4];
+                }
                 m_savedClipStates[m_depth] = m_clipState;
                 ++m_clipState.layers;
                 m_stack[m_depth++] = StackEntry::GeometryClip;
@@ -1128,15 +1158,23 @@ namespace RenderingBackend
                 }
                 if (saved.direct)
                 {
+                    ++g_batchCounts[0];
                     if (!m_layerBatchOpen || m_layerBatchPage != layer.page)
                     {
                         m_context->SetTarget(m_atlasPages[static_cast<size_t>(layer.page)].bitmap.Get());
+                        ++g_batchCounts[6];
                     }
-                    m_context->SetDpi(96.0f * rasterScale, 96.0f * rasterScale);
+                    if (!DiagNoLayerStateEnabled() || !m_layerBatchOpen || m_layerBatchDpi != rasterScale)
+                    {
+                        m_context->SetDpi(96.0f * rasterScale, 96.0f * rasterScale);
+                        m_layerBatchDpi = rasterScale;
+                        ++g_batchCounts[5];
+                    }
                     if (!m_layerBatchOpen)
                     {
                         m_context->BeginDraw();
                         m_layerBatchOpen = true;
+                        m_layerBatchFirstLayer = true;
                     }
                     m_layerBatchPage = layer.page;
                 }
@@ -1149,10 +1187,18 @@ namespace RenderingBackend
                         m_context->BeginDraw();
                     }
                 }
-                m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                // Diagnostics (batched direct layers only): NO_LAYER_STATE sets identity/AA/blend once per batch instead of
+                // per layer; NO_LAYER_CLIP skips the slot clear and the damage clip (output is wrong: stale slot pixels).
+                const bool skipState = saved.direct && DiagNoLayerStateEnabled() && !m_layerBatchFirstLayer && !LayerFillClearEnabled();
+                saved.noClip = saved.direct && DiagNoLayerClipEnabled();
+                m_layerBatchFirstLayer = false;
+                if (!skipState || !saved.noClip)
+                {
+                    m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                }
                 m_transform = {};
-                bool cleared = false;
-                if (atlasReady || layer.allocW > pixelWidth || layer.allocH > pixelHeight)
+                bool cleared = saved.noClip;
+                if (!saved.noClip && (atlasReady || layer.allocW > pixelWidth || layer.allocH > pixelHeight))
                 {
                     // The copied/sampled region includes a transparent right/bottom border column/row.
                     const D2D1_RECT_F slotRect = ToDips(PixelRect{ ox, oy, ox + pixelWidth + 1, oy + pixelHeight + 1 });
@@ -1173,10 +1219,16 @@ namespace RenderingBackend
                         m_context->PopAxisAlignedClip();
                     }
                 }
-                m_context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-                m_context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-                m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
-                m_context->PushAxisAlignedClip(ToDips(m_damageBounds), D2D1_ANTIALIAS_MODE_ALIASED);
+                if (!skipState)
+                {
+                    m_context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                    m_context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+                    m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
+                }
+                if (!saved.noClip)
+                {
+                    m_context->PushAxisAlignedClip(ToDips(m_damageBounds), D2D1_ANTIALIAS_MODE_ALIASED);
+                }
                 if (!cleared)
                 {
                     m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
@@ -1202,7 +1254,10 @@ namespace RenderingBackend
                     PopEntry(m_stack[m_depth - 1]);
                 }
                 m_overflowDepth = 0;
-                m_context->PopAxisAlignedClip();
+                if (!saved.noClip)
+                {
+                    m_context->PopAxisAlignedClip();
+                }
                 const HRESULT hr = (saved.shared || saved.direct) ? S_OK : m_context->EndDraw();
                 if (saved.direct)
                 {
@@ -1379,6 +1434,18 @@ namespace RenderingBackend
             static bool DiagSquareRectsEnabled() noexcept
             {
                 static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_SQUARE_RECTS", nullptr, 0) != 0;
+                return enabled;
+            }
+
+            static bool DiagNoLayerStateEnabled() noexcept
+            {
+                static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_NO_LAYER_STATE", nullptr, 0) != 0;
+                return enabled;
+            }
+
+            static bool DiagNoLayerClipEnabled() noexcept
+            {
+                static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_NO_LAYER_CLIP", nullptr, 0) != 0;
                 return enabled;
             }
 
@@ -4268,12 +4335,15 @@ namespace RenderingBackend
                 uint32_t depth = 0;
                 bool shared = false;
                 bool direct = false; // WINUI_IMMEDIATE_LAYER_PREPASS: rendered straight into the atlas slot
+                bool noClip = false; // WINUI_IMMEDIATE_DIAG_NO_LAYER_CLIP: no damage clip was pushed
                 ComPtr<ID2D1Image> target;
             };
             // WINUI_IMMEDIATE_LAYER_PREPASS batch: m_cacheContext stays in BeginDraw on an atlas page across layers.
             bool m_layerBatch = false;
             bool m_layerBatchOpen = false;
             int32_t m_layerBatchPage = -1;
+            float m_layerBatchDpi = 0; // WINUI_IMMEDIATE_DIAG_NO_LAYER_STATE: last DPI set in the open batch
+            bool m_layerBatchFirstLayer = false;
             std::vector<uint64_t> m_layerBatchKeys;
             uint32_t m_layerOriginX = 0, m_layerOriginY = 0;
             ComPtr<ID2D1DeviceContext> m_cacheContext;

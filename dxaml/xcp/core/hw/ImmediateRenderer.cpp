@@ -54,6 +54,7 @@ using Microsoft::WRL::ComPtr;
 namespace RenderingBackend
 {
     extern uint64_t g_layerBitmapAllocs; // D2DPainter.cpp
+    extern uint64_t g_batchCounts[7]; // D2DPainter.cpp
 }
 
 namespace
@@ -5159,7 +5160,12 @@ static void ReplayCommands(
                 }
                 const std::vector<RectF> none;
                 DrawTimer rebuildTimer(profile, g_drawPhase[2]);
-                ReplayCommands(painter, local, list, c_unbounded, true, none, false, elementsRendered);
+                // Diagnostics: rebuild layers without content (setup + clear only) to isolate per-layer overhead.
+                static const bool diagNoContent = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_NO_LAYER_CONTENT", nullptr, 0) != 0;
+                if (!diagNoContent)
+                {
+                    ReplayCommands(painter, local, list, c_unbounded, true, none, false, elementsRendered);
+                }
                 {
                     DrawTimer endTimer(profile, g_layerEndTicks);
                     painter.EndCachedLayer();
@@ -6299,6 +6305,12 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                     g_prepassRecordTicks * 1e6 / static_cast<double>(freq.QuadPart), g_prepassFlushTicks * 1e6 / static_cast<double>(freq.QuadPart));
                 g_prepassFrames = 0;
                 g_prepassRecordTicks = g_prepassFlushTicks = 0;
+                {
+                    uint64_t (&bc)[7] = RenderingBackend::g_batchCounts;
+                    fprintf(statsFile, " | batch-calls layers %llu xform %llu redundant %llu clip %llu pushlayer %llu dpi %llu target %llu",
+                        bc[0], bc[1], bc[2], bc[3], bc[4], bc[5], bc[6]);
+                    std::fill(std::begin(bc), std::end(bc), 0ull);
+                }
                 const uint64_t q0 = WalkPhaseTimer::Now();
                 for (int i = 0; i < 1000; ++i)
                 {
