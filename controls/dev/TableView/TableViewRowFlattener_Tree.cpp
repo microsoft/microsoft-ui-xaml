@@ -283,7 +283,7 @@ winrt::hstring TableViewRowFlattener::NodeKeyFor(ViewNode const& node, winrt::II
     {
         winrt::hstring text;
         winrt::IInspectable keyObject;
-        winrt::check_hresult(m_viewNodeRows->FormatKey(static_cast<::IInspectable*>(winrt::get_abi(key)), reinterpret_cast<HSTRING*>(winrt::put_abi(text)), reinterpret_cast<::IInspectable**>(winrt::put_abi(keyObject))));
+        winrt::check_hresult(m_viewNodeRows.get()->FormatKey(static_cast<::IInspectable*>(winrt::get_abi(key)), reinterpret_cast<HSTRING*>(winrt::put_abi(text)), reinterpret_cast<::IInspectable**>(winrt::put_abi(keyObject))));
         return ComposeNodeKey(text, keyObject, itemOf());
     }
     if (!key)
@@ -342,7 +342,7 @@ bool TableViewRowFlattener::AttachViewNodesNow()
     m_viewNodesChangedToken = {};
     m_viewItemsChangedToken = {};
     m_viewNodes.set(nodes);
-    m_viewNodeRows = NodeRowsOf(nodes);
+    m_viewNodeRows.set(NodeRowsOf(nodes));
     m_hasNodeRows = static_cast<bool>(m_viewNodeRows);
 
     if (nodes)
@@ -508,9 +508,9 @@ TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
     int32_t siblingIndex,
     int32_t siblingCount)
 {
-    NodeRow row;
-    row.Node = node;
-    row.Item = node.Item();
+    NodeRow row{ m_trackerOwner };
+    row.Node.set(node);
+    row.Item.set(node.Item());
     row.NodeKey = NodeKeyFor(node);
     row.NodeKeyHash = HashNodeKey(row.NodeKey);
     row.ParentKey = parentKey;
@@ -523,7 +523,7 @@ TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
     row.IsExpanded = EffectiveExpanded(row.NodeKey, row.HasChildren, row.IsContext);
     if (row.IsExpanded)
     {
-        row.Children = node.Children();
+        row.Children.set(node.Children());
     }
     return row;
 }
@@ -537,9 +537,9 @@ TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
     int32_t siblingCount)
 {
     auto const release = wil::scope_exit([&data]() noexcept { ReleaseRow(data); });
-    NodeRow row;
-    row.Item = winrt::IInspectable{ std::exchange(data.Item, nullptr), winrt::take_ownership_from_abi };
-    row.NodeKey = NodeKeyFor(data, row.Item);
+    NodeRow row{ m_trackerOwner };
+    row.Item.set(winrt::IInspectable{ std::exchange(data.Item, nullptr), winrt::take_ownership_from_abi });
+    row.NodeKey = NodeKeyFor(data, row.Item.get());
     row.NodeKeyHash = HashNodeKey(row.NodeKey);
     row.ParentKey = parentKey;
     row.Depth = depth;
@@ -551,11 +551,11 @@ TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
     // A leaf needs no node object; one keyed by its item keeps it, so a Replace (a new item, so a new key) finds the row.
     if (row.HasChildren || IsItemKey(row.NodeKey))
     {
-        row.Node = list.GetAt(index).as<ViewNode>();
+        row.Node.set(list.GetAt(index).as<ViewNode>());
     }
     if (row.IsExpanded)
     {
-        row.Children = row.Node.Children();
+        row.Children.set(row.Node.get().Children());
     }
     return row;
 }
@@ -598,7 +598,7 @@ void TableViewRowFlattener::EmitNodeRows(
         }
 
         const uint32_t index = frame.Next++;
-        NodeRow row;
+        NodeRow row{ m_trackerOwner };
         if (frame.Rows)
         {
             row = MakeNodeRow(frame.List, index, frame.Buffer.Take(frame.Rows.get(), index, frame.End), frame.ParentKey, frame.Depth, frame.Count);
@@ -614,9 +614,9 @@ void TableViewRowFlattener::EmitNodeRows(
         }
 
         const int32_t childDepth = frame.Depth + 1;
-        auto const children = row.IsExpanded ? row.Children : nullptr;
+        auto const children = row.IsExpanded ? row.Children.get() : nullptr;
         auto const key = row.NodeKey;
-        items.push_back(row.Item);
+        items.push_back(row.Item.get());
         rows.push_back(std::move(row));
         // May grow the stack: frame is not used after this.
         if (children)
@@ -714,12 +714,12 @@ void TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& ite
     {
         if (row.Node)
         {
-            kept.emplace(winrt::get_abi(row.Node), &row);
+            kept.emplace(winrt::get_abi(row.Node.get()), &row);
         }
     }
     for (auto& row : m_nodeRows)
     {
-        auto const found = row.Node ? kept.find(winrt::get_abi(row.Node)) : kept.end();
+        auto const found = row.Node ? kept.find(winrt::get_abi(row.Node.get())) : kept.end();
         if (found != kept.end())
         {
             auto& old = *found->second;
@@ -729,7 +729,7 @@ void TableViewRowFlattener::ApplyTreeRows(std::vector<winrt::IInspectable>&& ite
             {
                 row.NodeToken = std::exchange(old.NodeToken, {});
             }
-            if (winrt::get_abi(row.Children) == winrt::get_abi(old.Children))
+            if (winrt::get_abi(row.Children.get()) == winrt::get_abi(old.Children.get()))
             {
                 if (!row.ChildrenToken.value)
                 {
@@ -760,13 +760,13 @@ void TableViewRowFlattener::SubscribeToNode(NodeRow& row)
     {
         return;
     }
-    auto const notify = row.Node.try_as<winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged>();
+    auto const notify = row.Node.get().try_as<winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged>();
     if (!notify)
     {
         // An app's node that does not raise HasChildren: its Children list says when the chevron changes.
         if (!row.Children)
         {
-            row.Children = row.Node.Children();
+            row.Children.set(row.Node.get().Children());
         }
         SubscribeToChildren(row);
         return;
@@ -793,7 +793,7 @@ void TableViewRowFlattener::SubscribeToChildren(NodeRow& row)
     {
         return;
     }
-    if (!AddRowsHandler(row.Children, row.RowsToken))
+    if (!AddRowsHandler(row.Children.get(), row.RowsToken))
     {
         StopNodeRows();
     }
@@ -805,7 +805,7 @@ void TableViewRowFlattener::SubscribeToChildren(NodeRow& row)
     // The row is found by its list when the list changes, so a key the row takes later (a keyless node's new item) is
     // the one its child rows get.
     std::weak_ptr<TableViewRowFlattener> weakThis = weak_from_this();
-    row.ChildrenToken = row.Children.VectorChanged(
+    row.ChildrenToken = row.Children.get().VectorChanged(
         [weakThis](NodeList const& sender, winrt::Windows::Foundation::Collections::IVectorChangedEventArgs const& args)
         {
             winrt::IInspectable owner{ nullptr };
@@ -816,19 +816,21 @@ void TableViewRowFlattener::SubscribeToChildren(NodeRow& row)
         });
 }
 
+// safe_get: this also runs while the owner releases its tracker references (DetachTreeRows from the destructor).
 void TableViewRowFlattener::UnsubscribeFromChildren(NodeRow& row)
 {
-    RemoveRowsHandler(row.Children, row.RowsToken);
-    if (row.Children && row.ChildrenToken.value)
+    auto const children = row.Children.safe_get();
+    RemoveRowsHandler(children, row.RowsToken);
+    if (children && row.ChildrenToken.value)
     {
-        auto const children = row.Children;
         auto const token = std::exchange(row.ChildrenToken, {});
         ShapingHelpers::SafeRevokeWith([&] { children.VectorChanged(token); });
     }
+    row.ChildrenToken = {};
     if (row.Node && row.NodeToken.value)
     {
         auto const token = std::exchange(row.NodeToken, {});
-        if (auto const notify = row.Node.try_as<winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged>())
+        if (auto const notify = row.Node.safe_get().try_as<winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged>())
         {
             ShapingHelpers::SafeRevokeWith([&] { notify.PropertyChanged(token); });
         }
@@ -890,7 +892,7 @@ void TableViewRowFlattener::OnNodeRowHasChildrenChanged(uint64_t cookie, uint32_
             // Not a list a shown row expands: nothing shown changed.
             return;
         }
-        list = m_nodeRows[parentRow].Children;
+        list = m_nodeRows[parentRow].Children.get();
     }
 
     CollectionViewNodeRow data{};
@@ -925,7 +927,7 @@ void TableViewRowFlattener::OnNodeRowHasChildrenChanged(uint64_t cookie, uint32_
     auto& nodeRow = m_nodeRows[row];
     if (hasChildren && !nodeRow.Node)
     {
-        nodeRow.Node = list.GetAt(index).as<ViewNode>();
+        nodeRow.Node.set(list.GetAt(index).as<ViewNode>());
         InvalidateNodeKeyIndex();
     }
     ApplyHasChildren(row, hasChildren);
@@ -1006,11 +1008,11 @@ void TableViewRowFlattener::EnsureNodeKeyIndex() const
         m_indexByNodeKey.emplace(m_nodeRows[i].NodeKey, i);
         if (m_nodeRows[i].Node)
         {
-            m_indexByNode.emplace(winrt::get_abi(m_nodeRows[i].Node), i);
+            m_indexByNode.emplace(winrt::get_abi(m_nodeRows[i].Node.get()), i);
         }
         if (m_nodeRows[i].Children)
         {
-            m_indexByChildren.emplace(winrt::get_abi(m_nodeRows[i].Children), i);
+            m_indexByChildren.emplace(winrt::get_abi(m_nodeRows[i].Children.get()), i);
         }
     }
     m_indexByNodeKeyValid = true;
@@ -1038,7 +1040,7 @@ bool TableViewRowFlattener::TryGetIndexForChildren(void* listAbi, int32_t& index
     }
     if (!UseNodeKeyIndex())
     {
-        index = ScanRows([listAbi](NodeRow const& row) { return winrt::get_abi(row.Children) == listAbi; });
+        index = ScanRows([listAbi](NodeRow const& row) { return winrt::get_abi(row.Children.get()) == listAbi; });
         return index >= 0;
     }
     auto const found = m_indexByChildren.find(listAbi);
@@ -1061,7 +1063,7 @@ bool TableViewRowFlattener::TryGetIndexForNode(ViewNode const& node, int32_t& in
     if (!UseNodeKeyIndex())
     {
         // The first match, as the index keeps the first.
-        index = ScanRows([abi](NodeRow const& row) { return winrt::get_abi(row.Node) == abi; });
+        index = ScanRows([abi](NodeRow const& row) { return winrt::get_abi(row.Node.get()) == abi; });
         return index >= 0;
     }
     auto const found = m_indexByNode.find(abi);
@@ -1142,7 +1144,7 @@ void TableViewRowFlattener::RenumberSiblingRows(int32_t parentRow)
             // Its last child left: a leaf follows no Children list.
             parent.IsExpanded = false;
             UnsubscribeFromChildren(parent);
-            parent.Children = nullptr;
+            parent.Children.set(nullptr);
             InvalidateNodeKeyIndex();
             SubscribeToNode(parent);
         }
@@ -1203,7 +1205,7 @@ void TableViewRowFlattener::PublishTreeRows()
     items.reserve(m_nodeRows.size());
     for (auto const& row : m_nodeRows)
     {
-        items.push_back(row.Item);
+        items.push_back(row.Item.get());
     }
     m_treeRows.get().ReplaceAll(items);
 }
@@ -1408,7 +1410,7 @@ void TableViewRowFlattener::OnViewItemChanged(uint32_t index)
         if (node && (TryGetIndexForNode(node, row) || TryGetIndexForNodeKey(NodeKeyFor(node, item), row)))
         {
             auto& nodeRow = m_nodeRows[row];
-            nodeRow.Item = item;
+            nodeRow.Item.set(item);
             if (!node.Key())
             {
                 auto key = NodeKeyFor(node, item);
@@ -1586,17 +1588,17 @@ bool TableViewRowFlattener::TryCollapseAllInPlace()
             }
             if (row.IsExpanded)
             {
-                RemoveRowsHandler(row.Children, row.RowsToken);
+                auto const children = row.Children.get();
+                RemoveRowsHandler(children, row.RowsToken);
                 if (row.ChildrenToken.value)
                 {
-                    auto const children = row.Children;
                     auto const token = std::exchange(row.ChildrenToken, {});
                     ShapingHelpers::SafeRevokeWith([&] { children.VectorChanged(token); });
                 }
-                row.Children = nullptr;
+                row.Children.set(nullptr);
                 row.IsExpanded = false;
             }
-            items.push_back(row.Item);
+            items.push_back(row.Item.get());
             m_nodeRows.push_back(std::move(row));
             // An app's node without PropertyChanged follows its Children again; if the app fails that, a rebuild below.
             try
@@ -1637,7 +1639,7 @@ void TableViewRowFlattener::ExpandSubtree(winrt::hstring const& nodeKey)
         auto const done = wil::scope_exit([this, wasInFlight]() noexcept { m_treeRowsInFlight = wasInFlight; });
         std::vector<ViewNode> stack;
         // A row without a node object is a leaf of the framework view.
-        if (auto const& node = m_nodeRows[row].Node)
+        if (auto const node = m_nodeRows[row].Node.get())
         {
             stack.push_back(node);
         }
@@ -1769,10 +1771,10 @@ bool TableViewRowFlattener::TryApplyNodeExpansionSplice(winrt::hstring const& no
         // Followed only while expanded.
         if (!node.Children)
         {
-            node.Children = node.Node.Children();
+            node.Children.set(node.Node.get().Children());
         }
         SubscribeToChildren(node);
-        auto const children = node.Children;
+        auto const children = node.Children.get();
         const int32_t depth = node.Depth + 1;
         const uint32_t count = children.Size();
         std::vector<winrt::IInspectable> items;
@@ -1786,14 +1788,14 @@ bool TableViewRowFlattener::TryApplyNodeExpansionSplice(winrt::hstring const& no
     {
         RemoveTreeRows(row + 1, SubtreeEnd(row) - row - 1);
         auto& collapsed = m_nodeRows[row];
-        RemoveRowsHandler(collapsed.Children, collapsed.RowsToken);
+        auto const children = collapsed.Children.get();
+        RemoveRowsHandler(children, collapsed.RowsToken);
         if (collapsed.ChildrenToken.value)
         {
-            auto const children = collapsed.Children;
             auto const token = std::exchange(collapsed.ChildrenToken, {});
             ShapingHelpers::SafeRevokeWith([&] { children.VectorChanged(token); });
         }
-        collapsed.Children = nullptr;
+        collapsed.Children.set(nullptr);
         InvalidateNodeKeyIndex();
         SubscribeToNode(collapsed);
     }

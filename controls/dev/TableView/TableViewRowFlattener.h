@@ -111,9 +111,13 @@ public:
 
     winrt::ItemsSourceView TreeRows() const noexcept { return m_treeRowsView.get(); }
 
+    // Its item, node and Children list are tracker references (as StoredViewGroup's), owned by the flattener's owner: an
+    // item, node or list that refers back to the page holding the table must not keep it alive.
     struct NodeRow
     {
-        winrt::IInspectable Item{ nullptr };
+        explicit NodeRow(ITrackerHandleManager const* owner) : Item(owner), Node(owner), Children(owner) {}
+
+        tracker_ref<winrt::IInspectable> Item;
         winrt::hstring NodeKey;
         // Of NodeKey (HashNodeKey), so a scan for a key reads no other row's key.
         size_t NodeKeyHash{ 0 };
@@ -129,11 +133,11 @@ public:
         // Kept only because a descendant passes the view's filter.
         bool IsContext{ false };
         // Null for a framework view's row read in bulk (ICollectionViewNodeRows) unless it has or shows children or has no key.
-        winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode Node{ nullptr };
+        tracker_ref<winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode> Node;
         // The node's PropertyChanged (HasChildren), followed while the row exists.
         winrt::event_token NodeToken{};
         // The node's Children, read and followed only while the row is expanded.
-        winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable> Children{ nullptr };
+        tracker_ref<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>> Children;
         winrt::event_token ChildrenToken{};
         // The framework view's Children (ICollectionViewNodeRows): HasChildren of the child rows.
         EventRegistrationToken RowsToken{};
@@ -432,7 +436,7 @@ private:
     // their lists, so a leaf row holds no node object and follows nothing.
     bool m_hasNodeRows{ false };
     // CollectionNodes' ICollectionViewNodeRows, also the view's key encoder (FormatKey); null for an app's view.
-    winrt::com_ptr<ICollectionViewNodeRows> m_viewNodeRows{ nullptr };
+    tracker_com_ref<ICollectionViewNodeRows> m_viewNodeRows;
     winrt::com_ptr<ICollectionViewNodeRowsHandler> m_nodeRowsHandler{ nullptr };
     EventRegistrationToken m_viewNodeRowsToken{};
     tracker_ref<winrt::Microsoft::UI::Xaml::Data::ICollectionViewHierarchy> m_hierarchy;

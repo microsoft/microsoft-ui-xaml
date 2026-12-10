@@ -154,6 +154,7 @@ TableViewRowFlattener::TableViewRowFlattener(
     m_viewGroups(owner),
     m_groupRows(owner),
     m_groupRowsView(owner),
+    m_viewNodeRows(owner),
     m_hierarchy(owner),
     m_viewNodes(owner),
     m_treeRows(owner),
