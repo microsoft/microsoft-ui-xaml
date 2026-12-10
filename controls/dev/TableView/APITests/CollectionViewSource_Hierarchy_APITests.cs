@@ -437,6 +437,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a Refresh that the source's GetAt makes while the view reads an added item runs after the add: the item is in the view once, as on a flat view.")]
+        public void VerifyRefreshFromSourceGetAtDuringAdd()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var list = new AppObservableVector<object>();
+                foreach (var employee in MakeTree())
+                {
+                    list.Add(employee);
+                }
+                var view = MakeTreeSource(list).View;
+                var isArmed = false;
+                list.ItemRead = index =>
+                {
+                    if (isArmed && index == list.Count - 1)
+                    {
+                        isArmed = false;
+                        ((ICollectionViewShaping)view).Refresh();
+                    }
+                };
+                isArmed = true;
+                list.Add(new TreeEmployee { Id = 8, ManagerId = 2, Name = "Bo" });
+                Verify.IsFalse(isArmed, "The source's GetAt refreshed the view.");
+                Verify.AreEqual("Ada Ben Dan Bo Cy Eve Fay Gus", Flat(view), "Bo is in the view once.");
+                Verify.AreEqual("Ada(0) Ben(1) Dan(2) Bo(2) Cy(1) Eve(0) Fay(1) Gus(0)", Tree(view), "The tree.");
+            });
+        }
+
         #endregion
 
         #region Live shaping

@@ -3148,9 +3148,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             remove => m_vectorChanged -= value;
         }
 
+        // Runs before an item is read by index (app code in GetAt).
+        public Action<int> ItemRead { get; set; }
+
         public T this[int index]
         {
-            get => m_items[index];
+            get
+            {
+                ItemRead?.Invoke(index);
+                return m_items[index];
+            }
             set { m_items[index] = value; Raise(global::Windows.Foundation.Collections.CollectionChange.ItemChanged, index); }
         }
 

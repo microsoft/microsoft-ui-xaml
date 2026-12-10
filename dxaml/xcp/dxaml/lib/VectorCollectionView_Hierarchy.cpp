@@ -2617,11 +2617,12 @@ _Check_return_ HRESULT VectorCollectionView::ProcessHierarchyCollectionChanged(w
     NodeKey parentKey;
     SortKeys keys;
     bool isMatch = true;
-    IFC_RETURN(m_tpSourceList->GetAt(index, spItem.ReleaseAndGetAddressOf()));
     {
         BusyScope busy(m_shapeBusyDepth);
         hr = [&]() -> HRESULT
         {
+            // The source is app code too: a Refresh from its GetAt runs once this change is applied, not over it.
+            IFC_RETURN(m_tpSourceList->GetAt(index, spItem.ReleaseAndGetAddressOf()));
             ctl::ComPtr<xaml_data::ICollectionViewFilter> spFilter = m_tpFilter.Get();
             IFC_RETURN(EvaluateKey(spStore->keySelector, spItem.Get(), spKey.ReleaseAndGetAddressOf()));
             IFC_RETURN(MakeNodeKey(spKey.Get(), &key));
