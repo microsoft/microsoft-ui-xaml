@@ -309,16 +309,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         // Scenario: the mouse hovers CaptureItemContainer and holds its right button down (the container shows a pressed state;
-        //   the child only captures left presses). Without moving the mouse, the container is disabled through the UIA Toggle
-        //   pattern of the page's IsEnabled check box, the right button is released while it is disabled, and the container is
-        //   enabled again through the same check box.
-        // Expected: the disabled container shows UnselectedNormal; after re-enabling it shows no pressed state, because the
-        //   button it saw pressed was released (UnselectedNormal or UnselectedPointerOver are both accepted: the mouse is still
-        //   over it); moving the mouse over it shows UnselectedPointerOver (positive control).
+        //   the child only captures left presses). Without moving the mouse, the container is disabled and enabled again through
+        //   the UIA Toggle pattern of the page's IsEnabled check box while the button is STILL held, then the button is released.
+        //   Then the same press is repeated, but the button is released while the container is disabled.
+        // Expected: the disabled container shows UnselectedNormal; disabling cancels the press, so after re-enabling the container
+        //   shows no pressed state although the button is still down, and releasing that button does not press it either; after a
+        //   release while disabled the re-enabled container shows no pressed state. UnselectedNormal and UnselectedPointerOver are
+        //   both accepted after re-enabling (the mouse is still over the container); moving the mouse over it shows
+        //   UnselectedPointerOver (positive control).
         // A failure means: an ItemContainer disabled during a press stays stuck in its pressed state after it is re-enabled.
         [TestMethod]
-        [TestProperty("Description", "Verifies an ItemContainer disabled while a mouse button is held does not show a pressed state after it is re-enabled.")]
-        public void VerifyButtonReleasedWhileDisabledDoesNotLeavePressedState()
+        [TestProperty("Description", "Verifies disabling an ItemContainer during a mouse press cancels the press, so it is not pressed after it is re-enabled.")]
+        public void VerifyDisablingDuringPressCancelsPressedState()
         {
             using (var setup = new TestSetupHelper("ItemContainerCoverage Tests"))
             {
@@ -343,28 +345,44 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     Verify.AreEqual("UnselectedPressed", stateTextBlock.GetText(), "A right-button press presses the container.");
                     Verify.AreEqual("0", captureLostTextBlock.GetText(), "The child did not capture the pointer for a right press.");
 
-                    Log.Comment("Disabling the pressed container through the UIA Toggle pattern (the mouse does not move).");
+                    Log.Comment("Disabling and re-enabling the pressed container while the button is still held (the mouse does not move).");
                     enabledToggle.Toggle();
                     Wait.ForIdle();
                     Verify.AreEqual(ToggleState.Off, enabledToggle.ToggleState);
                     Verify.AreEqual("UnselectedNormal", stateTextBlock.GetText(), "The disabled container shows UnselectedNormal.");
-
-                    Log.Comment("Releasing the right mouse button while the container is disabled.");
-                    PointerInput.Release(PointerButtons.Secondary);
-                    isRightButtonDown = false;
-                    Wait.ForIdle();
-
-                    Log.Comment("Re-enabling the container through the UIA Toggle pattern.");
                     enabledToggle.Toggle();
                     Wait.ForIdle();
                     Verify.AreEqual(ToggleState.On, enabledToggle.ToggleState);
-                    string reEnabledState = stateTextBlock.GetText();
-                    Log.Comment("CombinedStates after re-enabling: " + reEnabledState);
-                    Verify.IsTrue(reEnabledState == "UnselectedNormal" || reEnabledState == "UnselectedPointerOver",
-                        "After re-enabling, the container whose button was released shows no pressed state, actual: " + reEnabledState);
+                    VerifyIsUnpressedState(stateTextBlock, "After re-enabling with the button still held, the canceled press is not shown");
+
+                    Log.Comment("Releasing the right mouse button over the re-enabled container.");
+                    PointerInput.Release(PointerButtons.Secondary);
+                    isRightButtonDown = false;
+                    Wait.ForIdle();
+                    VerifyIsUnpressedState(stateTextBlock, "Releasing the button of the canceled press does not press the container");
+
+                    Log.Comment("Holding the right mouse button down again.");
+                    InputHelper.MoveMouse(container, 5, 5);
+                    PointerInput.Press(PointerButtons.Secondary);
+                    isRightButtonDown = true;
+                    Wait.ForIdle();
+                    Verify.AreEqual("UnselectedPressed", stateTextBlock.GetText(), "A new right-button press presses the container again.");
+
+                    Log.Comment("Disabling the pressed container, releasing the button while it is disabled, then re-enabling it.");
+                    enabledToggle.Toggle();
+                    Wait.ForIdle();
+                    Verify.AreEqual(ToggleState.Off, enabledToggle.ToggleState);
+                    Verify.AreEqual("UnselectedNormal", stateTextBlock.GetText(), "The disabled container shows UnselectedNormal.");
+                    PointerInput.Release(PointerButtons.Secondary);
+                    isRightButtonDown = false;
+                    Wait.ForIdle();
+                    enabledToggle.Toggle();
+                    Wait.ForIdle();
+                    Verify.AreEqual(ToggleState.On, enabledToggle.ToggleState);
+                    VerifyIsUnpressedState(stateTextBlock, "After re-enabling, the container whose button was released while disabled is not pressed");
 
                     Log.Comment("Positive control: moving the mouse over the re-enabled container.");
-                    InputHelper.MoveMouse(container, 5, 5);
+                    InputHelper.MoveMouse(container, 10, 10);
                     Verify.AreEqual("UnselectedPointerOver", stateTextBlock.GetText(), "Hovering the re-enabled container shows UnselectedPointerOver.");
                 }
                 finally
@@ -383,7 +401,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 }
             }
         }
-
         // Scenario: OuterItemContainer contains InnerItemContainer. The mouse hovers the outer container only, then the inner
         //   one (which is also inside the outer one) with two moves, then leaves both.
         // Expected: hovering only the outer container shows UnselectedPointerOver on it and UnselectedNormal on the inner one;
@@ -429,6 +446,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("UnselectedNormal", outerState.GetText(), "The outer container loses its pointer-over state when the mouse leaves it.");
                 Log.Comment("Diagnostic: inner container state after the mouse left both containers = " + innerState.GetText());
             }
+        }
+
+        // The mouse may still be over the container, so both unpressed unselected states are accepted.
+        private static void VerifyIsUnpressedState(UIObject stateTextBlock, string message)
+        {
+            string state = stateTextBlock.GetText();
+            Log.Comment("CombinedStates: " + state);
+            Verify.IsTrue(state == "UnselectedNormal" || state == "UnselectedPointerOver", message + ", actual: " + state);
         }
     }
 }
