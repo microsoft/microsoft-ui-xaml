@@ -6767,6 +6767,64 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies the data-item peer of an unrealized expandable tree row offers ExpandCollapse, reports its state and expands and collapses the row without realizing it first.")]
+        public void VerifyUnrealizedTreeRowItemPeerExposesExpandCollapse()
+        {
+            TreeEmployee root = null;
+            var tableView = PlaceTreeTable(() =>
+            {
+                root = new TreeEmployee { Id = 1, Name = "Root" };
+                var items = new List<TreeEmployee> { root };
+                for (int i = 2; i <= 120; i++)
+                {
+                    items.Add(new TreeEmployee { Id = i, ManagerId = 1, Name = $"C{i:D3}" });
+                }
+                items.Add(new TreeEmployee { Id = 121, ManagerId = 120, Name = "Leaf" });
+                return items;
+            });
+
+            IExpandCollapseProvider provider = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Height = 200;
+                tableView.ExpandRow(root);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                const int target = 119;
+                Verify.AreEqual(120, GetProjectedCount(tableView), "Precondition: the root and its 119 children are projected.");
+                tableView.Select(target);
+                tableView.UpdateLayout();
+                Verify.IsNull(repeater.TryGetElement(target), "Precondition: the selected row must not be realized.");
+
+                var selected = RequireSelectionProvider(tableView).GetSelection();
+                var itemPeer = new ProviderPeerProbe().ToPeer(selected[0]);
+                provider = itemPeer.GetPattern(PatternInterface.ExpandCollapse) as IExpandCollapseProvider;
+                Verify.IsNotNull(provider, "An unrealized expandable tree row must offer ExpandCollapse, as its realized row does.");
+                Verify.AreEqual(ExpandCollapseState.Collapsed, provider.ExpandCollapseState, "The unrealized row reports its state from the row metadata.");
+                provider.Expand();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(121, GetProjectedCount(tableView), "Expand on the unrealized row's element shows its child.");
+                Verify.AreEqual(ExpandCollapseState.Expanded, provider.ExpandCollapseState, "The element reports the new state.");
+                provider.Collapse();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(120, GetProjectedCount(tableView), "Collapse on the element hides the child again.");
+                Verify.AreEqual(ExpandCollapseState.Collapsed, provider.ExpandCollapseState, "The element reports the collapsed state.");
+            });
+        }
+
         private TableView PlaceTreeTable(Func<object> makeSource)
         {
             TableView tableView = null;

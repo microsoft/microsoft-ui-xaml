@@ -41,6 +41,8 @@ public:
     static int32_t PositionInSetAt(winrt::TableView const& tableView, int32_t rowIndex);
     static int32_t SizeOfSetAt(winrt::TableView const& tableView, int32_t rowIndex);
     static int32_t LevelAt(winrt::TableView const& tableView, int32_t rowIndex);
+    // The row metadata of a tree row (IsExpandable, IsExpanded); false for any other row.
+    static bool TryGetTreeRowInfoAt(winrt::TableView const& tableView, int32_t rowIndex, TableViewRowInfo& info);
 
     // Expose direct cell wrappers only to avoid deep, costly UIA subtree walks.
     winrt::IVector<winrt::AutomationPeer> GetChildrenCore();

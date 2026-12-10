@@ -662,6 +662,9 @@ public:
     void SetGroupExpansion(winrt::UIElement const& container, bool expand);
     // Expands the row and all descendants (Multiply key). Same deferral as above.
     void ExpandRowSubtree(winrt::UIElement const& container);
+    // The ExpandCollapse pattern of a tree row's data-item element while the row is not realized: by the row's
+    // identity, resolved now. Same deferral as above.
+    void SetRowExpansionAtInternal(int32_t rowIndex, bool expand);
 
     // Tree keyboard navigation. Each moves row focus and returns whether it did.
     bool TryFocusParentRow(winrt::UIElement const& container);

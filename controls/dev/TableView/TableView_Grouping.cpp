@@ -316,6 +316,30 @@ bool TableView::TryFocusParentRow(winrt::UIElement const& container)
     return true;
 }
 
+void TableView::SetRowExpansionAtInternal(int32_t rowIndex, bool expand)
+{
+    if (!m_tableViewSourceRowMetadata || rowIndex < 0)
+    {
+        return;
+    }
+
+    winrt::hstring identity;
+    try
+    {
+        identity = m_tableViewSourceRowMetadata->GetIdentity(rowIndex);
+    }
+    catch (...)
+    {
+        return;
+    }
+
+    if (!identity.empty())
+    {
+        TableViewTelemetry::MarkUsed(m_telemetrySession, m_telemetrySession.generation, TableViewTelemetry::Feature::Hierarchy);
+    }
+    QueueGroupExpansionByIdentity(identity, expand, BulkExpansionAxis::Rows, false /* subtree */);
+}
+
 void TableView::RequestGroupExpansion(winrt::UIElement const& container, std::optional<bool> desired, bool subtree)
 {
     // Consume the gesture state first so a request that goes nowhere can't leak it to a later one.

@@ -973,6 +973,11 @@ bool TableViewRowAutomationPeer::IsTreeRowInfo(TableView* tableImpl, int32_t row
         info.SizeOfSet > 0;
 }
 
+bool TableViewRowAutomationPeer::TryGetTreeRowInfoAt(winrt::TableView const& tableView, int32_t rowIndex, TableViewRowInfo& info)
+{
+    return tableView && IsTreeRowInfo(winrt::get_self<TableView>(tableView), rowIndex, info);
+}
+
 // Position within the sibling set (not the flat axis), O(1) from the hierarchy descriptor.
 bool TableViewRowAutomationPeer::TryGetTreeSetAt(winrt::TableView const& tableView, int32_t rowIndex, int32_t& positionInSet, int32_t& sizeOfSet)
 {
