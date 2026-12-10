@@ -295,6 +295,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         scene->view->finalViewChangedEvent->Reset();
         TestServices::InputHelper->ScrollMouseWheel(scene->scrollViewer, -3);
         WaitForFinalView(scene);
+        WaitForStableVerticalOffset(scene);
 
         double wheelHorizontalOffset = 0;
         double wheelVerticalOffset = 0;
@@ -634,8 +635,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         const ULONGLONG wheelStart = ::GetTickCount64();
         TestServices::InputHelper->ScrollMouseWheel(scene->scrollViewer, -1);
         const ULONGLONG wheelInjectionTime = ::GetTickCount64() - wheelStart;
-        LOG_OUTPUT(L"Offset just before the wheel=%f (%f of the target); wheel injection took %llu ms",
-            offsetBeforeWheel, offsetBeforeWheel / target, wheelInjectionTime);
+        double offsetAfterInjection = 0;
+        RunOnUIThread([&]()
+        {
+            offsetAfterInjection = scene->scrollViewer->VerticalOffset;
+        });
+        LOG_OUTPUT(L"Offset just before the wheel=%f (%f of the target), just after the injection returned=%f; wheel injection took %llu ms",
+            offsetBeforeWheel, offsetBeforeWheel / target, offsetAfterInjection, wheelInjectionTime);
+
+        // Scenario premise, checked before any product assertion: the injection must take only a small share of the
+        // time the same animation needs to settle, otherwise the animation may have finished before the wheel arrived
+        // and the checks below would wrongly report the wheel as lost. The offset read after the injection is logged
+        // only: injection does not wait for the wheel to be handled, and a handled wheel legitimately jumps the view
+        // to the bring-into-view target, so it cannot be asserted to be short of the target.
+        VERIFY_IS_LESS_THAN(wheelInjectionTime * 4, referenceDuration,
+            L"Premise: the wheel was injected well within the bring-into-view animation (race with the animation lost if this fails)");
 
         // The animation was still in flight when the wheel was injected: it had covered less than the distance left
         // after one notch, and had not reported a final view yet.
