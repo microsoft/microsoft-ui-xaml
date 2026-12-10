@@ -1,0 +1,311 @@
+﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+using System;
+using Common;
+using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
+using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common;
+
+using WEX.TestExecution;
+using WEX.TestExecution.Markup;
+using WEX.Logging.Interop;
+
+using Microsoft.Windows.Apps.Test.Automation;
+using Microsoft.Windows.Apps.Test.Foundation;
+using Microsoft.Windows.Apps.Test.Foundation.Controls;
+using Microsoft.Windows.Apps.Test.Foundation.Patterns;
+using Microsoft.Windows.Apps.Test.Foundation.Waiters;
+
+namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
+{
+    // Interaction tests for ItemContainer behaviors that need a real UIA client or real mouse input, using the
+    // "ItemContainerCoverage" test page: SelectionItem automation events, pointer capture loss during a press and
+    // non-primary mouse buttons, and disabling a hovered container.
+    [TestClass]
+    public class ItemContainerCoverageInteractionTests
+    {
+        private static readonly TimeSpan s_eventTimeout = TimeSpan.FromSeconds(5);
+        private static readonly TimeSpan s_noEventTimeout = TimeSpan.FromSeconds(2);
+
+        [ClassInitialize]
+        [TestProperty("RunAs", "User")]
+        [TestProperty("Classification", "Integration")]
+        [TestProperty("Platform", "Any")]
+        [TestProperty("MUXControlsTestSuite", "SuiteB")]
+        public static void ClassInitialize(TestContext testContext)
+        {
+            TestEnvironment.Initialize(testContext);
+        }
+
+        [TestCleanup]
+        public void TestCleanup()
+        {
+            TestCleanupHelper.Cleanup();
+        }
+
+        // Scenario: a UIA client listens for SelectionItem events on an ItemContainer while selecting and deselecting it
+        //   through the SelectionItem pattern, first with the default (single) multi-select mode, then in Multiple mode.
+        // Expected: single mode: Select raises ElementSelected, deselecting raises no ElementRemovedFromSelection;
+        //   Multiple mode: AddToSelection raises ElementAddedToSelection and RemoveFromSelection raises
+        //   ElementRemovedFromSelection (this also serves as the positive control for the single-mode check).
+        // A failure means: screen readers are not told about ItemContainer selection changes, or get the wrong event kind.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ItemContainer raises SelectionItem automation events for UIA listeners when IsSelected changes.")]
+        public void VerifySelectionItemAutomationEventsRaisedForListeners()
+        {
+            using (var setup = new TestSetupHelper("ItemContainerCoverage Tests"))
+            {
+                UIObject container = FindElement.ById("EventsItemContainer");
+                Verify.IsNotNull(container, "EventsItemContainer was found.");
+                var selectionItem = new SelectionItemImplementation<UIObject>(container, UIObject.Factory);
+                Verify.IsTrue(selectionItem.IsAvailable, "The ItemContainer offers the SelectionItem pattern.");
+                Verify.IsFalse(selectionItem.IsSelected, "The ItemContainer starts unselected.");
+
+                using (var selectedWaiter = selectionItem.GetSelectedWaiter())
+                {
+                    selectionItem.Select();
+                    Verify.IsTrue(selectedWaiter.TryWait(s_eventTimeout), "Select raises SelectionItemPattern.ElementSelected in single mode.");
+                }
+                Wait.ForIdle();
+                Verify.IsTrue(selectionItem.IsSelected);
+
+                using (var removedWaiter = selectionItem.GetRemovedFromSelectionWaiter())
+                {
+                    selectionItem.RemoveFromSelection();
+                    Wait.ForIdle();
+                    Verify.IsFalse(removedWaiter.TryWait(s_noEventTimeout), "Deselecting in single mode raises no ElementRemovedFromSelection.");
+                }
+                Verify.IsFalse(selectionItem.IsSelected, "RemoveFromSelection deselects the ItemContainer.");
+
+#if MUX_PRERELEASE
+                Log.Comment("Switching the ItemContainer to MultiSelectMode=Multiple.");
+                var multipleModeCheckBox = new CheckBox(FindElement.ById("MultipleModeCheckBox"));
+                multipleModeCheckBox.Check();
+                Wait.ForIdle();
+                Verify.AreEqual(ToggleState.On, multipleModeCheckBox.ToggleState);
+
+                using (var addedWaiter = selectionItem.GetAddedToSelectionWaiter())
+                {
+                    selectionItem.AddToSelection();
+                    Verify.IsTrue(addedWaiter.TryWait(s_eventTimeout), "AddToSelection raises ElementAddedToSelection in Multiple mode.");
+                }
+                Wait.ForIdle();
+                Verify.IsTrue(selectionItem.IsSelected);
+
+                using (var removedWaiter = selectionItem.GetRemovedFromSelectionWaiter())
+                {
+                    selectionItem.RemoveFromSelection();
+                    Verify.IsTrue(removedWaiter.TryWait(s_eventTimeout), "RemoveFromSelection raises ElementRemovedFromSelection in Multiple mode.");
+                }
+                Wait.ForIdle();
+                Verify.IsFalse(selectionItem.IsSelected);
+
+                multipleModeCheckBox.Uncheck();
+                Wait.ForIdle();
+#endif
+            }
+        }
+
+        // Scenario: CaptureItemContainer's child captures the mouse on a left press. First a normal click (positive control),
+        //   then a press after which the child's capture is released (ReleaseCaptureButton invoked through UIA) while the
+        //   button is still down, then the release.
+        // Expected: the normal click shows UnselectedPressed and raises ItemInvoked for the press and the release, both with the
+        //   child as OriginalSource. When the capture is lost during the press the container leaves the pressed state at once,
+        //   and the later release raises no PointerReleased ItemInvoked; moving the mouse shows UnselectedPointerOver again.
+        // A failure means: an ItemContainer stays pressed or invokes a second time after another element took over the pointer.
+        [TestMethod]
+        [TestProperty("Description", "Verifies an ItemContainer cancels its press when a child loses pointer capture and does not invoke on the following release.")]
+        public void VerifyCaptureLossDuringPressSuppressesReleaseInvoke()
+        {
+            using (var setup = new TestSetupHelper("ItemContainerCoverage Tests"))
+            {
+                UIObject container = FindElement.ById("CaptureItemContainer");
+                Verify.IsNotNull(container, "CaptureItemContainer was found.");
+                UIObject stateTextBlock = FindElement.ById("CaptureContainerStateTextBlock");
+                UIObject captureLostTextBlock = FindElement.ById("CaptureLostCountTextBlock");
+                UIObject invokedLogTextBlock = FindElement.ById("ItemInvokedLogTextBlock");
+                var releaseCaptureButton = new Button(FindElement.ById("ReleaseCaptureButton"));
+
+                bool isLeftButtonDown = false;
+                try
+                {
+                    Log.Comment("Positive control: a normal click on the container.");
+                    InputHelper.MoveMouse(container, 0, 0);
+                    Verify.AreEqual("UnselectedPointerOver", stateTextBlock.GetText(), "Hovering the container shows UnselectedPointerOver.");
+
+                    InputHelper.LeftMouseButtonDown(container);
+                    isLeftButtonDown = true;
+                    Verify.AreEqual("UnselectedPressed", stateTextBlock.GetText(), "Pressing the container shows UnselectedPressed.");
+
+                    InputHelper.LeftMouseButtonUp(container);
+                    isLeftButtonDown = false;
+                    Verify.AreEqual("1", captureLostTextBlock.GetText(), "Releasing the button ends the child's capture.");
+#if MUX_PRERELEASE
+                    Verify.AreEqual("PointerPressed:CaptureBorder;PointerReleased:CaptureBorder;", invokedLogTextBlock.GetText(),
+                        "A normal click invokes on press and on release, with the pressed child as OriginalSource.");
+#endif
+
+                    Log.Comment("Pressing again, then releasing the child's capture while the button is still down.");
+                    InputHelper.MoveMouse(container, 0, 0);
+                    InputHelper.LeftMouseButtonDown(container);
+                    isLeftButtonDown = true;
+                    Verify.AreEqual("UnselectedPressed", stateTextBlock.GetText(), "The second press shows UnselectedPressed.");
+#if MUX_PRERELEASE
+                    Verify.AreEqual("PointerPressed:CaptureBorder;PointerReleased:CaptureBorder;PointerPressed:CaptureBorder;", invokedLogTextBlock.GetText(),
+                        "The second press invokes once.");
+#endif
+
+                    releaseCaptureButton.Invoke();
+                    Wait.ForIdle();
+                    Verify.AreEqual("2", captureLostTextBlock.GetText(), "The child lost its capture while the button is down.");
+                    Verify.AreEqual("UnselectedNormal", stateTextBlock.GetText(), "Losing the capture cancels the pressed state while the button is still down.");
+
+                    InputHelper.LeftMouseButtonUp(container);
+                    isLeftButtonDown = false;
+#if MUX_PRERELEASE
+                    Verify.AreEqual("PointerPressed:CaptureBorder;PointerReleased:CaptureBorder;PointerPressed:CaptureBorder;", invokedLogTextBlock.GetText(),
+                        "The release after the capture loss does not invoke.");
+#endif
+                    Verify.AreEqual("2", captureLostTextBlock.GetText(), "No capture existed any more at the release.");
+                    Verify.AreNotEqual("UnselectedPressed", stateTextBlock.GetText(), "The container is not left in the pressed state.");
+                    Log.Comment("Diagnostic: gesture/keyboard ItemInvoked triggers = " + FindElement.ById("OtherItemInvokedLogTextBlock").GetText());
+
+                    InputHelper.MoveMouse(container, 5, 5);
+                    Verify.AreEqual("UnselectedPointerOver", stateTextBlock.GetText(), "Moving the mouse over the container shows UnselectedPointerOver again.");
+                }
+                finally
+                {
+                    if (isLeftButtonDown)
+                    {
+                        PointerInput.Release(PointerButtons.Primary);
+                        Wait.ForIdle();
+                    }
+                }
+            }
+        }
+
+        // Scenario: the mouse hovers CaptureItemContainer and its middle button is pressed and released; then the left button
+        //   is pressed and released as a positive control.
+        // Expected: the middle button neither presses the container (it stays UnselectedPointerOver) nor raises ItemInvoked;
+        //   the left button shows UnselectedPressed and raises ItemInvoked on press. Gesture invokes (Tap) are logged separately by the page.
+        // A failure means: a middle click presses or invokes an ItemContainer.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a middle-button press neither presses nor invokes an ItemContainer.")]
+        public void VerifyMiddleButtonPressDoesNotPressOrInvoke()
+        {
+            using (var setup = new TestSetupHelper("ItemContainerCoverage Tests"))
+            {
+                UIObject container = FindElement.ById("CaptureItemContainer");
+                Verify.IsNotNull(container, "CaptureItemContainer was found.");
+                UIObject stateTextBlock = FindElement.ById("CaptureContainerStateTextBlock");
+                UIObject invokedLogTextBlock = FindElement.ById("ItemInvokedLogTextBlock");
+
+                bool isMiddleButtonDown = false;
+                bool isLeftButtonDown = false;
+                try
+                {
+                    InputHelper.MoveMouse(container, 0, 0);
+                    Verify.AreEqual("UnselectedPointerOver", stateTextBlock.GetText());
+                    string logBefore = invokedLogTextBlock.GetText();
+                    Verify.AreEqual(string.Empty, logBefore, "Nothing was invoked yet.");
+
+                    Log.Comment("Pressing the middle mouse button over the container.");
+                    PointerInput.Press(PointerButtons.Middle);
+                    isMiddleButtonDown = true;
+                    Wait.ForIdle();
+                    Verify.AreEqual("UnselectedPointerOver", stateTextBlock.GetText(), "A middle-button press does not press the container.");
+
+                    PointerInput.Release(PointerButtons.Middle);
+                    isMiddleButtonDown = false;
+                    Wait.ForIdle();
+                    Verify.AreEqual("UnselectedPointerOver", stateTextBlock.GetText(), "The container is still only pointed at.");
+                    Verify.AreEqual(string.Empty, invokedLogTextBlock.GetText(), "A middle click raises no PointerPressed/PointerReleased ItemInvoked.");
+
+                    Log.Comment("Positive control: the left button presses the container.");
+                    InputHelper.LeftMouseButtonDown(container);
+                    isLeftButtonDown = true;
+                    Verify.AreEqual("UnselectedPressed", stateTextBlock.GetText(), "A left-button press presses the container.");
+#if MUX_PRERELEASE
+                    Verify.AreEqual("PointerPressed:CaptureBorder;", invokedLogTextBlock.GetText(), "A left-button press raises ItemInvoked.");
+#endif
+                    InputHelper.LeftMouseButtonUp(container);
+                    isLeftButtonDown = false;
+                }
+                finally
+                {
+                    if (isMiddleButtonDown)
+                    {
+                        PointerInput.Release(PointerButtons.Middle);
+                        Wait.ForIdle();
+                    }
+
+                    if (isLeftButtonDown)
+                    {
+                        PointerInput.Release(PointerButtons.Primary);
+                        Wait.ForIdle();
+                    }
+                }
+            }
+        }
+
+        // Scenario: the mouse hovers CaptureItemContainer (UnselectedPointerOver); the container is disabled through the page's
+        //   IsEnabled check box using the UIA Toggle pattern (no mouse movement), the mouse then moves away from the container
+        //   while it is disabled, and the container is enabled again through the same check box.
+        // Expected: while disabled the container shows UnselectedNormal; after re-enabling with the mouse elsewhere it still
+        //   shows UnselectedNormal (disabling cleared its pointer-over state); hovering it again shows UnselectedPointerOver
+        //   (positive control). The number of PointerExited events the container received is logged as a diagnostic.
+        // A failure means: an ItemContainer that was hovered when it got disabled shows a stale pointer-over state after it is
+        //   re-enabled.
+        [TestMethod]
+        [TestProperty("Description", "Verifies disabling a hovered ItemContainer clears its pointer-over state so it is not stale after re-enabling.")]
+        public void VerifyDisablingWhileHoveredClearsPointerOverState()
+        {
+            using (var setup = new TestSetupHelper("ItemContainerCoverage Tests"))
+            {
+                UIObject container = FindElement.ById("CaptureItemContainer");
+                Verify.IsNotNull(container, "CaptureItemContainer was found.");
+                UIObject stateTextBlock = FindElement.ById("CaptureContainerStateTextBlock");
+                UIObject pointerExitedTextBlock = FindElement.ById("CaptureContainerPointerExitedCountTextBlock");
+                UIObject enabledCheckBox = FindElement.ById("CaptureContainerEnabledCheckBox");
+                var enabledToggle = new ToggleImplementation(enabledCheckBox);
+                Verify.AreEqual(ToggleState.On, enabledToggle.ToggleState, "CaptureItemContainer starts enabled.");
+
+                try
+                {
+                    InputHelper.MoveMouse(container, 0, 0);
+                    Verify.AreEqual("UnselectedPointerOver", stateTextBlock.GetText(), "Hovering the enabled container shows UnselectedPointerOver.");
+                    string pointerExitedBeforeDisable = pointerExitedTextBlock.GetText();
+
+                    Log.Comment("Disabling the hovered container through the UIA Toggle pattern of the IsEnabled check box.");
+                    enabledToggle.Toggle();
+                    Wait.ForIdle();
+                    Verify.AreEqual(ToggleState.Off, enabledToggle.ToggleState);
+                    Verify.AreEqual("UnselectedNormal", stateTextBlock.GetText(), "The disabled container shows UnselectedNormal.");
+
+                    Log.Comment("Moving the mouse away from the disabled container.");
+                    InputHelper.MoveMouse(enabledCheckBox, 0, 0);
+                    Log.Comment("Diagnostic: PointerExited count before disabling = " + pointerExitedBeforeDisable + ", after moving away while disabled = " + pointerExitedTextBlock.GetText());
+
+                    Log.Comment("Re-enabling the container through the UIA Toggle pattern.");
+                    enabledToggle.Toggle();
+                    Wait.ForIdle();
+                    Verify.AreEqual(ToggleState.On, enabledToggle.ToggleState);
+                    Verify.AreEqual("UnselectedNormal", stateTextBlock.GetText(),
+                        "After re-enabling with the mouse elsewhere, the container shows no stale pointer-over state.");
+
+                    Log.Comment("Positive control: hovering the re-enabled container.");
+                    InputHelper.MoveMouse(container, 0, 0);
+                    Verify.AreEqual("UnselectedPointerOver", stateTextBlock.GetText(), "Hovering the re-enabled container shows UnselectedPointerOver.");
+                }
+                finally
+                {
+                    if (enabledToggle.ToggleState != ToggleState.On)
+                    {
+                        enabledToggle.Toggle();
+                        Wait.ForIdle();
+                    }
+                }
+            }
+        }
+    }
+}
