@@ -113,7 +113,7 @@ TableViewRow
 - **Row virtualization.** Rows in the viewport plus one viewport of cache above and below (`VerticalCacheLength` 2.0) are realized. `StackLayout` handles variable row heights.
 - **Grouping** rebuilds the projection on each source change, O(N).
 - **Live shaping** is the view's; see "Performance" in the [CollectionViewSource shaping note](../CollectionViewSourceShaping.md#performance).
-- **Tree rows** (fre, VM, 100k items as 10k roots × 9 children): settled load 847 ms, one settled insert into the expanded tree 11 ms. Expanding a node with n children (100k / 500k items) takes 128 / 413 ms, its collapse 46 / 129 ms, and `ExpandAllRows` over n/10 roots 158 / 594 ms.
+- **Tree rows:** `CollectionViewPerfBenchmarks.BenchTree` and `BenchTreeCompare` (`Ignore=True`) time a tree load, expanding every row and a single insert; the view's own build cost is under "Hierarchy (experimental)" in the CVS note.
 - The functional spec targets at least 30 FPS scrolling at about 500 rows.
 
 # Debugging and telemetry considerations
@@ -248,6 +248,7 @@ TableView has no hierarchy of its own: it shows the tree of a view whose `Collec
 - **Bulk reads.** Over the framework view's lists, rows are read in bulk through the private `ICollectionViewNodeBatch` (`dxaml\xcp\dxaml\idl\com\microsoft.ui.xaml.collectionviewnodebatch-private.idl`), which gives each node's item and raw `Key`: a leaf row holds no node object and follows nothing, a row learns `HasChildren` from the list it is in, and TableView keys rows from the raw key with its one encoder for app and framework views alike.
 - **App views.** Over an app's view, a collapsed row follows its node's `HasChildren` (its `Children` when the node lacks `INotifyPropertyChanged`), and subscriptions are kept across rebuilds for rows whose node stays.
 - **Flat and grouped tables pay nothing for the tree.** They never restamp tree state (a `TableViewTestHooks` counter asserts it).
+- **Lifetime.** A tree row (`NodeRow`) holds its item, node and `Children` list through tracker references owned by the table, as do the flattener's hierarchy, roots list and node-batch interface, and a row's last stamped item (`TableViewRow`); so an item that refers back to the page holding the table does not keep it alive.
 - **Keyboard and UIA.** See [Keyboard navigation](#keyboard-navigation) and [Accessibility](#accessibility).
 
 ### CollectionViewSource views
