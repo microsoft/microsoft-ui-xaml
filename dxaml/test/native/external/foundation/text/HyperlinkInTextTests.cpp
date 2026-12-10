@@ -2244,6 +2244,229 @@ private:
     std::shared_ptr<Event> m_pointerEnteredEvent { std::make_shared<Event>() };
 };
 
+void HyperlinkInTextTests::ValidateTextBlockSelectionDuringHyperlinkUnderlineChanges()
+{
+    ValidateSelectionDuringHyperlinkUnderlineChanges(false);
+}
+
+void HyperlinkInTextTests::ValidateRichTextBlockSelectionDuringHyperlinkUnderlineChanges()
+{
+    ValidateSelectionDuringHyperlinkUnderlineChanges(true);
+}
+
+void HyperlinkInTextTests::ValidateSelectionDuringHyperlinkUnderlineChanges(bool useRichTextBlock)
+{
+    TestCleanupWrapper cleanup;
+    ResourceDictionary^ dictionary = nullptr;
+    auto resourcesCleanup = wil::scope_exit([&]
+    {
+        RunOnUIThread([&]()
+        {
+            if (dictionary != nullptr)
+            {
+                unsigned int index;
+                auto dictionaries = Application::Current->Resources->MergedDictionaries;
+                if (dictionaries->IndexOf(dictionary, &index))
+                {
+                    dictionaries->RemoveAt(index);
+                }
+            }
+            TestServices::Utilities->DeleteResourceDictionaryCaches();
+        });
+    });
+
+    TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+    TextBlock^ textBlock = nullptr;
+    RichTextBlock^ richTextBlock = nullptr;
+    FrameworkElement^ element = nullptr;
+    Hyperlink^ hyperlink = nullptr;
+    Run^ prefix = nullptr;
+    Run^ linkText = nullptr;
+    int selectionStart = 0;
+    int selectionEnd = 0;
+    int clickCount = 0;
+    wf::Point hyperlinkOffset;
+    wf::Point dragStartOffset;
+    wf::Point dragEndOffset;
+    auto clickRegistration = CreateSafeEventRegistration(Hyperlink, Click);
+
+    RunOnUIThread([&]()
+    {
+        TestServices::ThemingHelper->HighContrastTheme = HighContrastTheme::None;
+        dictionary = safe_cast<ResourceDictionary^>(XamlReader::Load(
+            LR"(<ResourceDictionary
+                    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                    <x:Boolean x:Key='HyperlinkUnderlineVisible'>False</x:Boolean>
+                </ResourceDictionary>)"));
+        Application::Current->Resources->MergedDictionaries->Append(dictionary);
+        TestServices::Utilities->DeleteResourceDictionaryCaches();
+
+        prefix = ref new Run();
+        prefix->Text = L"Before ";
+        linkText = ref new Run();
+        linkText->Text = L"link";
+        hyperlink = ref new Hyperlink();
+        hyperlink->Inlines->Append(linkText);
+        clickRegistration.Attach(hyperlink, [&]()
+        {
+            ++clickCount;
+        });
+
+        auto paragraph = ref new Paragraph();
+        auto inlines = paragraph->Inlines;
+        if (useRichTextBlock)
+        {
+            richTextBlock = ref new RichTextBlock();
+            richTextBlock->FontSize = 24;
+            richTextBlock->IsTextSelectionEnabled = true;
+            richTextBlock->Blocks->Append(paragraph);
+            element = richTextBlock;
+        }
+        else
+        {
+            textBlock = ref new TextBlock();
+            textBlock->FontSize = 24;
+            textBlock->IsTextSelectionEnabled = true;
+            inlines = textBlock->Inlines;
+            element = textBlock;
+        }
+        inlines->Append(prefix);
+        inlines->Append(hyperlink);
+        element->Width = 400;
+        element->Height = 80;
+        element->Margin = Thickness{20, 20, 20, 20};
+        element->HorizontalAlignment = HorizontalAlignment::Left;
+        element->VerticalAlignment = VerticalAlignment::Top;
+        TestServices::WindowHelper->WindowContent = element;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        auto start = prefix->ContentStart;
+        auto end = linkText->ContentEnd;
+        selectionStart = start->Offset;
+        selectionEnd = end->Offset;
+        if (textBlock)
+        {
+            textBlock->Select(start, end);
+        }
+        else
+        {
+            richTextBlock->Select(start, end);
+        }
+        auto bounds = linkText->ContentStart->GetCharacterRect(LogicalDirection::Forward);
+        VERIFY_IS_GREATER_THAN(bounds.Height, 0.0f);
+        const auto centerX = static_cast<float>(element->ActualWidth / 2);
+        const auto centerY = static_cast<float>(element->ActualHeight / 2);
+        hyperlinkOffset = wf::Point(bounds.X + 2 - centerX, bounds.Y + bounds.Height / 2 - centerY);
+        auto firstBounds = prefix->ContentStart->GetCharacterRect(LogicalDirection::Forward);
+        auto lastBounds = linkText->ContentEnd->GetCharacterRect(LogicalDirection::Backward);
+        dragStartOffset = wf::Point(firstBounds.X + 1 - centerX, firstBounds.Y + firstBounds.Height / 2 - centerY);
+        dragEndOffset = wf::Point(lastBounds.X - 1 - centerX, lastBounds.Y + lastBounds.Height / 2 - centerY);
+    });
+
+    auto verifySelection = [&]()
+    {
+        RunOnUIThread([&]()
+        {
+            Platform::String^ expectedText = L"Before link";
+            VERIFY_ARE_EQUAL(expectedText,
+                textBlock ? textBlock->SelectedText : richTextBlock->SelectedText);
+            VERIFY_ARE_EQUAL(selectionStart,
+                (textBlock ? textBlock->SelectionStart : richTextBlock->SelectionStart)->Offset);
+            VERIFY_ARE_EQUAL(selectionEnd,
+                (textBlock ? textBlock->SelectionEnd : richTextBlock->SelectionEnd)->Offset);
+        });
+    };
+    verifySelection();
+
+    TestServices::InputHelper->MoveMouse(element,
+        static_cast<int>(hyperlinkOffset.X), static_cast<int>(hyperlinkOffset.Y));
+    TestServices::WindowHelper->WaitForIdle();
+    RunOnUIThread([&]()
+    {
+        VERIFY_ARE_EQUAL(::Windows::UI::Text::TextDecorations::None, hyperlink->TextDecorations);
+    });
+    verifySelection();
+
+    TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+    TestServices::WindowHelper->WaitForIdle();
+    RunOnUIThread([&]()
+    {
+        VERIFY_ARE_EQUAL(::Windows::UI::Text::TextDecorations::Underline, hyperlink->TextDecorations);
+    });
+    verifySelection();
+
+    for (auto style : { UnderlineStyle::None, UnderlineStyle::Single })
+    {
+        RunOnUIThread([&]()
+        {
+            hyperlink->UnderlineStyle = style;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        verifySelection();
+    }
+
+    RunOnUIThread([&]()
+    {
+        auto start = prefix->ContentStart;
+        if (textBlock)
+        {
+            textBlock->Select(start, start);
+        }
+        else
+        {
+            richTextBlock->Select(start, start);
+        }
+    });
+    TestServices::InputHelper->MouseDrag(
+        element, static_cast<int>(dragStartOffset.X), static_cast<int>(dragStartOffset.Y),
+        element, static_cast<int>(dragEndOffset.X), static_cast<int>(dragEndOffset.Y), MouseButton::Left);
+    TestServices::WindowHelper->WaitForIdle();
+    verifySelection();
+    RunOnUIThread([&]()
+    {
+        VERIFY_ARE_EQUAL(0, clickCount);
+    });
+
+    auto verifySelectionCleared = [&]()
+    {
+        RunOnUIThread([&]()
+        {
+            auto selectedText = textBlock ? textBlock->SelectedText : richTextBlock->SelectedText;
+            VERIFY_IS_TRUE(selectedText == nullptr || selectedText->Length() == 0);
+            VERIFY_ARE_EQUAL(
+                (textBlock ? textBlock->SelectionStart : richTextBlock->SelectionStart)->Offset,
+                (textBlock ? textBlock->SelectionEnd : richTextBlock->SelectionEnd)->Offset);
+        });
+    };
+    RunOnUIThread([&]()
+    {
+        linkText->Text = L"changed";
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    verifySelectionCleared();
+
+    RunOnUIThread([&]()
+    {
+        if (textBlock)
+        {
+            textBlock->Select(prefix->ContentStart, linkText->ContentEnd);
+            textBlock->Inlines->RemoveAt(1);
+        }
+        else
+        {
+            richTextBlock->Select(prefix->ContentStart, linkText->ContentEnd);
+            safe_cast<Paragraph^>(richTextBlock->Blocks->GetAt(0))->Inlines->RemoveAt(1);
+        }
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    verifySelectionCleared();
+}
+
 void HyperlinkInTextTests::ValidateTapAndClick()
 {
     const auto& wh = TestServices::WindowHelper;
