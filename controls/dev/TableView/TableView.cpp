@@ -2397,19 +2397,19 @@ void TableView::UpdateRowHierarchyResetSubscription()
         view = repeater.ItemsSourceView();
     }
 
-    if (m_rowHierarchyResetRevoker && SameInspectableIdentity(view, m_rowHierarchyResetView))
+    if (m_rowHierarchyResetRevoker && SameInspectableIdentity(view, m_rowHierarchyResetView.get()))
     {
         return;
     }
 
     m_rowHierarchyResetRevoker = {};
-    m_rowHierarchyResetView = nullptr;
+    m_rowHierarchyResetView.set(nullptr);
 
     if (view)
     {
         m_rowHierarchyResetRevoker = view.CollectionChanged(
             winrt::auto_revoke, { get_weak(), &TableView::OnRowsSourceResetForHierarchy });
-        m_rowHierarchyResetView = view;
+        m_rowHierarchyResetView.set(view);
     }
 }
 

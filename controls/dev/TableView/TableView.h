@@ -1510,7 +1510,8 @@ private:
     // Only edge that restamps realized rows when hierarchy metadata changes without the row set
     // changing (e.g. a node losing its last child).
     winrt::ItemsSourceView::CollectionChanged_revoker m_rowHierarchyResetRevoker{};
-    winrt::ItemsSourceView m_rowHierarchyResetView{ nullptr };
+    // A tracker reference, as m_selectionResetDetectorView: the view reaches app items that can hold the page.
+    tracker_ref<winrt::ItemsSourceView> m_rowHierarchyResetView{ this };
     bool m_rowHierarchyRefreshQueued{ false };
 
     // --- Re-shape focus restore (dev-spec Keyboard, "Re-shape while focused"); see TableView_Keyboard.cpp ---
