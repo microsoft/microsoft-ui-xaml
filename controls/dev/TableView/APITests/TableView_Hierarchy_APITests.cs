@@ -2274,6 +2274,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies only the pointer that pressed a chevron ends its press: another pointer leaving or releasing over the chevron neither drops the press nor toggles the row.")]
+        public void VerifyChevronPressBelongsToItsPointer()
+        {
+            var tableView = Place(MakeTree());
+            RunOnUIThread.Execute(() =>
+            {
+                var ada = FindTreeRow(tableView, "Ada");
+                Verify.IsTrue(Microsoft.UI.Private.Controls.TableViewTestHooks.PressRowExpander(ada, 1), "Pointer 1 presses Ada's chevron.");
+                Microsoft.UI.Private.Controls.TableViewTestHooks.ExitRowExpander(ada, 2);
+                Verify.IsFalse(Microsoft.UI.Private.Controls.TableViewTestHooks.ReleaseRowExpander(ada, 2), "Pointer 2 did not press the chevron, so its release does not toggle.");
+                Verify.IsTrue(Microsoft.UI.Private.Controls.TableViewTestHooks.ReleaseRowExpander(ada, 1), "Pointer 1's press survived the other pointer, so its release toggles.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Ben2+ Cy2 Eve1+ Gus1", "the click expanded Ada once"));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies Left on a child selects its parent even when a focus handler inserts a row above it while focus moves.")]
         public void VerifyLeftToParentSelectsParentAfterFocusHandlerShiftsRows()
         {

@@ -77,11 +77,12 @@ public:
     void SetHierarchyStateInternal(bool isTreeRow, int32_t level, bool isExpandable, bool isExpanded);
     // The tree row's own keys (*), with the modifier state given; true when handled.
     bool TryHandleTreeRowKey(winrt::VirtualKey key, bool isControlDown, bool isShiftDown, bool isMenuDown);
-    // The chevron's press and release-inside (the pointer handlers, and TableViewTestHooks.ClickRowExpander); the
-    // release toggles the row only after a press on it. True when the press or release was the chevron's.
-    bool BeginExpanderGutterPress();
-    bool EndExpanderGutterPress();
-    void CancelExpanderGutterPress() { m_isGutterPressed = false; }
+    // The chevron's press and release-inside by one pointer (the pointer handlers, and TableViewTestHooks); the release
+    // toggles the row only after a press on it by the same pointer. True when the press or release was the chevron's.
+    bool BeginExpanderGutterPress(uint32_t pointerId);
+    bool EndExpanderGutterPress(uint32_t pointerId);
+    // The pointer left the chevron or lost capture: only the pointer that pressed it drops the press.
+    void CancelExpanderGutterPress(uint32_t pointerId) noexcept;
     // A row of a tree (hierarchical) source, at any Level.
     bool IsTreeRow() const noexcept { return m_isTreeRow; }
 
@@ -264,8 +265,9 @@ private:
     winrt::UIElement::PointerReleased_revoker m_gutterPointerReleasedRevoker{};
     winrt::UIElement::PointerExited_revoker m_gutterPointerExitedRevoker{};
     winrt::UIElement::PointerCaptureLost_revoker m_gutterPointerCaptureLostRevoker{};
-    // Chevron toggles on release-inside, like TableViewGroupHeader.
+    // Chevron toggles on release-inside, like TableViewGroupHeader, by the pointer that pressed it.
     bool m_isGutterPressed{ false };
+    uint32_t m_gutterPressPointerId{ 0 };
     // Lead cell's last arranged slot in the cells host (negative width: none yet / none visible).
     double m_leadCellLeft{ 0.0 };
     double m_leadCellWidth{ -1.0 };

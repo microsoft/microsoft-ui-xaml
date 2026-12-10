@@ -1711,7 +1711,7 @@ bool TableViewRow::TryHandleTreeRowKey(winrt::VirtualKey key, bool isControlDown
     return true;
 }
 
-bool TableViewRow::BeginExpanderGutterPress()
+bool TableViewRow::BeginExpanderGutterPress(uint32_t pointerId)
 {
     if (!IsExpandable())
     {
@@ -1719,14 +1719,20 @@ bool TableViewRow::BeginExpanderGutterPress()
         return false;
     }
     m_isGutterPressed = true;
+    m_gutterPressPointerId = pointerId;
     return true;
 }
 
-bool TableViewRow::EndExpanderGutterPress()
+bool TableViewRow::EndExpanderGutterPress(uint32_t pointerId)
 {
-    // Released over the gutter (no capture is taken), so a press that drags off never toggles.
-    const bool wasPressed = std::exchange(m_isGutterPressed, false);
-    if (!wasPressed || !IsExpandable())
+    // Released over the gutter (no capture is taken), so a press that drags off never toggles. Another pointer's release
+    // leaves the press to the pointer that made it.
+    if (!m_isGutterPressed || pointerId != m_gutterPressPointerId)
+    {
+        return false;
+    }
+    m_isGutterPressed = false;
+    if (!IsExpandable())
     {
         return false;
     }
@@ -1745,7 +1751,8 @@ void TableViewRow::OnExpanderGutterPointerPressed(
 {
     // Primary only (incl. touch/pen) so context-menu presses reach the row. Handled, so the press does not arm the row's
     // release-time selection latch.
-    if (IsExpandable() && args.GetCurrentPoint(*this).Properties().IsLeftButtonPressed() && BeginExpanderGutterPress())
+    if (IsExpandable() && args.GetCurrentPoint(*this).Properties().IsLeftButtonPressed() &&
+        BeginExpanderGutterPress(args.Pointer().PointerId()))
     {
         args.Handled(true);
     }
@@ -1755,7 +1762,7 @@ void TableViewRow::OnExpanderGutterPointerReleased(
     winrt::IInspectable const& /*sender*/,
     winrt::PointerRoutedEventArgs const& args)
 {
-    if (EndExpanderGutterPress())
+    if (EndExpanderGutterPress(args.Pointer().PointerId()))
     {
         args.Handled(true);
     }
@@ -1763,9 +1770,18 @@ void TableViewRow::OnExpanderGutterPointerReleased(
 
 void TableViewRow::OnExpanderGutterPointerCanceled(
     winrt::IInspectable const& /*sender*/,
-    winrt::PointerRoutedEventArgs const& /*args*/)
+    winrt::PointerRoutedEventArgs const& args)
 {
-    m_isGutterPressed = false;
+    CancelExpanderGutterPress(args.Pointer().PointerId());
+}
+
+void TableViewRow::CancelExpanderGutterPress(uint32_t pointerId) noexcept
+{
+    // Another contact, or the mouse, leaving the chevron must not drop an in-flight tap (as TableViewGroupHeader).
+    if (pointerId == m_gutterPressPointerId)
+    {
+        m_isGutterPressed = false;
+    }
 }
 
 void TableViewRow::OnCellsArrangedInternal(double leadLeft, double leadWidth, double height)

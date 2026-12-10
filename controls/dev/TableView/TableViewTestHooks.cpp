@@ -60,6 +60,12 @@ namespace
         auto const table = tableView.try_as<winrt::TableView>();
         return table ? winrt::get_self<TableView>(table) : nullptr;
     }
+
+    TableViewRow* TableViewRowFrom(winrt::IInspectable const& row)
+    {
+        auto const tableViewRow = row.try_as<winrt::TableViewRow>();
+        return tableViewRow ? winrt::get_self<TableViewRow>(tableViewRow) : nullptr;
+    }
 }
 
 bool TableViewTestHooks::BeginColumnReorderDrag(winrt::IInspectable const& tableView, winrt::IInspectable const& column)
@@ -207,15 +213,35 @@ bool TableViewTestHooks::ClickRowExpander(winrt::IInspectable const& row, bool r
     {
         return false;
     }
+    constexpr uint32_t pointerId = 1;
     auto const rowImpl = winrt::get_self<TableViewRow>(tableViewRow);
-    if (!rowImpl->BeginExpanderGutterPress())
+    if (!rowImpl->BeginExpanderGutterPress(pointerId))
     {
         return false;
     }
     if (!releaseInside)
     {
-        rowImpl->CancelExpanderGutterPress();
-        return rowImpl->EndExpanderGutterPress();
+        rowImpl->CancelExpanderGutterPress(pointerId);
     }
-    return rowImpl->EndExpanderGutterPress();
+    return rowImpl->EndExpanderGutterPress(pointerId);
+}
+
+bool TableViewTestHooks::PressRowExpander(winrt::IInspectable const& row, uint32_t pointerId)
+{
+    auto const rowImpl = TableViewRowFrom(row);
+    return rowImpl && rowImpl->BeginExpanderGutterPress(pointerId);
+}
+
+void TableViewTestHooks::ExitRowExpander(winrt::IInspectable const& row, uint32_t pointerId)
+{
+    if (auto const rowImpl = TableViewRowFrom(row))
+    {
+        rowImpl->CancelExpanderGutterPress(pointerId);
+    }
+}
+
+bool TableViewTestHooks::ReleaseRowExpander(winrt::IInspectable const& row, uint32_t pointerId)
+{
+    auto const rowImpl = TableViewRowFrom(row);
+    return rowImpl && rowImpl->EndExpanderGutterPress(pointerId);
 }

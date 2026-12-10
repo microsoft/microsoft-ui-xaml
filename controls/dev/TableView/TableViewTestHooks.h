@@ -33,6 +33,9 @@ public:
     static bool IsTreeRow(winrt::IInspectable const& row);
     static bool PressTreeRowKey(winrt::IInspectable const& row, winrt::Windows::System::VirtualKey key, winrt::Windows::System::VirtualKeyModifiers modifiers);
     static bool ClickRowExpander(winrt::IInspectable const& row, bool releaseInside);
+    static bool PressRowExpander(winrt::IInspectable const& row, uint32_t pointerId);
+    static void ExitRowExpander(winrt::IInspectable const& row, uint32_t pointerId);
+    static bool ReleaseRowExpander(winrt::IInspectable const& row, uint32_t pointerId);
     // Called by TableView each time it restamps its realized rows.
     static void NoteRowHierarchyRestamp();
 };

@@ -41,6 +41,11 @@ runtimeclass TableViewTestHooks
     // A primary press on the row's chevron, then its release over the chevron (releaseInside) or a cancel; true when the
     // release toggled the row.
     static Boolean ClickRowExpander(Object row, Boolean releaseInside);
+    // The chevron gesture of one pointer, step by step: a primary press (true when the chevron took it), the pointer
+    // leaving the chevron, and a release over it (true when the release toggled the row).
+    static Boolean PressRowExpander(Object row, UInt32 pointerId);
+    static void ExitRowExpander(Object row, UInt32 pointerId);
+    static Boolean ReleaseRowExpander(Object row, UInt32 pointerId);
 }
 
 }
