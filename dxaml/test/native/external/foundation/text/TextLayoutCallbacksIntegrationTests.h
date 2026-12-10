@@ -43,7 +43,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyDetectFromContentAlignsToDetectedReadingDirection)
-                TEST_METHOD_PROPERTY(L"Description", L"TextAlignment=DetectFromContent aligns a paragraph to the left edge when its detected reading direction is left-to-right and to the right edge when it is right-to-left, for both FlowDirection values.")
+                TEST_METHOD_PROPERTY(L"Description", L"With TextReadingOrder=UseFlowDirection, TextAlignment=DetectFromContent aligns a paragraph to the left edge when its content is left-to-right and to the right edge when it is right-to-left, for both FlowDirection values.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 

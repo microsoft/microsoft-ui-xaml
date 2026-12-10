@@ -109,8 +109,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             return static_cast<float>(glyph.metrics.rightSideBearing) * fontSize / glyph.designUnitsPerEm;
         }
 
-        // First and last pixel column (or row) of 'element' that contains ink (alpha above half), rendered with
-        // RenderTargetBitmap at scale 1; first > last when nothing is drawn. 'width' is the rendered extent along that axis.
+        // First and last pixel column of 'element' that contains ink (alpha above half), rendered with RenderTargetBitmap at
+        // scale 1; first > last when nothing is drawn.
         struct InkRange
         {
             int first;
@@ -118,13 +118,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             int width;
         };
 
-        enum class InkAxis
-        {
-            Columns,
-            Rows,
-        };
-
-        InkRange RenderedInk(xaml::UIElement^ element, InkAxis axis = InkAxis::Columns)
+        InkRange RenderedInkColumns(xaml::UIElement^ element)
         {
             struct State
             {
@@ -172,20 +166,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             auto bytes = ref new Platform::Array<unsigned char>(state->pixels->Length);
             ::Windows::Storage::Streams::DataReader::FromBuffer(state->pixels)->ReadBytes(bytes);
-            const bool rows = (axis == InkAxis::Rows);
-            const int extent = rows ? height : width;
-            const int crossExtent = rows ? width : height;
-            InkRange range{ extent, -1, extent };
-            for (int i = 0; i < extent; i++)
+            InkRange range{ width, -1, width };
+            for (int x = 0; x < width; x++)
             {
-                for (int j = 0; j < crossExtent; j++)
+                for (int y = 0; y < height; y++)
                 {
-                    const int x = rows ? j : i;
-                    const int y = rows ? i : j;
                     if (bytes[(y * width + x) * 4 + 3] > 128)
                     {
-                        range.first = (std::min)(range.first, i);
-                        range.last = (std::max)(range.last, i);
+                        range.first = (std::min)(range.first, x);
+                        range.last = (std::max)(range.last, x);
                         break;
                     }
                 }
@@ -330,7 +319,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             const float consolasAB = AdvanceTo(consolasPlain, 2);
             LOG_OUTPUT(L"Consolas 'a' %f, 'ab' %f, with ZWSP: %f %f %f", consolasA, consolasAB,
                 AdvanceTo(consolasWithZeroWidthSpace, 1), AdvanceTo(consolasWithZeroWidthSpace, 2), AdvanceTo(consolasWithZeroWidthSpace, 3));
-            VERIFY_IS_GREATER_THAN(consolasA, 1.0f);
+            const GlyphDesignMetrics consolasLetterA = ReadGlyphDesignMetrics(L"consola.ttf", L'a');
+            VerifyAreClose(static_cast<float>(consolasLetterA.metrics.advanceWidth) * 20.0f / consolasLetterA.designUnitsPerEm, consolasA,
+                L"Precondition: the text is laid out in the test Consolas font");
             VerifyAreClose(consolasA, AdvanceTo(consolasWithZeroWidthSpace, 2), L"Consolas: the zero width space adds no width");
             VerifyAreClose(consolasAB, AdvanceTo(consolasWithZeroWidthSpace, 3), L"Consolas: 'b' ends where it ends without the zero width space");
         });
@@ -458,8 +449,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         // Left-to-right text starts at the left edge and is cut at the right edge of the content area (x = 40); the
         // right-to-left element is mirrored, so its padding is on the left and its text is cut at x = 40 from the right.
-        const InkRange leftToRight = RenderedInk(clipLeftToRight);
-        const InkRange rightToLeft = RenderedInk(clipRightToLeft);
+        const InkRange leftToRight = RenderedInkColumns(clipLeftToRight);
+        const InkRange rightToLeft = RenderedInkColumns(clipRightToLeft);
         LOG_OUTPUT(L"Clipped ink columns: left-to-right %d..%d of %d, right-to-left %d..%d of %d",
             leftToRight.first, leftToRight.last, leftToRight.width, rightToLeft.first, rightToLeft.last, rightToLeft.width);
         VERIFY_ARE_EQUAL(80, leftToRight.width);
@@ -558,7 +549,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 auto block = CreateRichTextBlock(300, 20, L"Segoe UI");
                 block->FlowDirection = c.flow;
                 block->TextAlignment = alignment;
-                block->TextReadingOrder = xaml::TextReadingOrder::DetectFromContent;
+                // The paragraph direction comes from FlowDirection; only the alignment follows the content.
+                block->TextReadingOrder = xaml::TextReadingOrder::UseFlowDirection;
                 AppendParagraphWithRun(block, ref new Platform::String(c.text));
                 root->Children->Append(block);
                 return block;
@@ -576,9 +568,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             // References: the same paragraph aligned to each side (which alignment value is which visual side depends on
             // FlowDirection, so take the reference whose ink is on the side of the detected reading direction's start).
-            const InkRange detect = RenderedInk(c.detect);
-            const InkRange first = RenderedInk(c.left);
-            const InkRange second = RenderedInk(c.right);
+            const InkRange detect = RenderedInkColumns(c.detect);
+            const InkRange first = RenderedInkColumns(c.left);
+            const InkRange second = RenderedInkColumns(c.right);
             const InkRange& visualLeft = (first.first < second.first) ? first : second;
             const InkRange& visualRight = (first.first < second.first) ? second : first;
             LOG_OUTPUT(L"FlowDirection %d, %s text: DetectFromContent ink %d..%d, visual left %d..%d, visual right %d..%d",
@@ -799,7 +791,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         RunOnUIThread([&]()
         {
             LOG_OUTPUT(L"Overflow start at 30 px %d", overflow->ContentStart->Offset);
-            VERIFY_IS_LESS_THAN(overflow->ContentStart->Offset, breakAt60);
+            VERIFY_IS_GREATER_THAN(overflow->ContentStart->Offset, start, L"Part of the first word stays in the RichTextBlock");
+            VERIFY_IS_LESS_THAN(overflow->ContentStart->Offset, start + 5, L"Narrowing below the width of a word moves the break into the first word");
         });
     }
 
