@@ -665,6 +665,9 @@ public:
     // The ExpandCollapse pattern of a tree row's data-item element while the row is not realized: by the row's
     // identity, resolved now. Same deferral as above.
     void SetRowExpansionAtInternal(int32_t rowIndex, bool expand);
+    // WPF TreeView parity: before a collapse hides the selected or focused row, selection and focus move to the
+    // collapsing row (collapsingIdentity), or for a bulk collapse (empty identity) to the hidden row's root.
+    void MoveSelectionAndFocusOutOfCollapse(winrt::hstring const& collapsingIdentity);
 
     // Tree keyboard navigation. Each moves row focus and returns whether it did.
     bool TryFocusParentRow(winrt::UIElement const& container);
@@ -1508,6 +1511,10 @@ private:
     uint64_t m_pendingGroupFocusGeneration{ 0 };
     winrt::FocusState m_pendingGroupFocusState{ winrt::FocusState::Unfocused };
     bool m_pendingGroupFocusFromPointerGesture{ false };
+    // The data row whose focus a toggle captured, and whether the repeater cleared it since: a row that kept its
+    // container kept its focus, so focus that moved elsewhere meanwhile (the app's, or a UI Automation client's) stays.
+    winrt::weak_ref<winrt::UIElement> m_pendingRowFocusContainer{ nullptr };
+    bool m_pendingRowFocusContainerCleared{ false };
     winrt::event_token m_pendingGroupRowRefreshLayoutToken{};
     // Count changes refresh both empty state and the terminal row separator.
     winrt::ItemsSourceView::CollectionChanged_revoker m_itemsSourceCollectionChangedRevoker{};

@@ -3102,6 +3102,10 @@ void TableView::OnRowElementClearing(
         // Release app-supplied tooltip content and the stamped tree item rather than pinning them in the recycle pool.
         rowImpl->ReleaseCellToolTips();
         rowImpl->ReleaseHierarchyStamp();
+        if (auto const focusContainer = m_pendingRowFocusContainer.get(); focusContainer && IsSameObject(row, focusContainer))
+        {
+            m_pendingRowFocusContainerCleared = true;
+        }
         rowImpl->SetTerminalGridLineSuppression({}, false /* refresh */);
         if (auto terminalRow = m_terminalGridLineRow.get(); terminalRow && IsSameObject(row, terminalRow))
         {

@@ -340,6 +340,76 @@ void TableView::SetRowExpansionAtInternal(int32_t rowIndex, bool expand)
     QueueGroupExpansionByIdentity(identity, expand, BulkExpansionAxis::Rows, false /* subtree */);
 }
 
+void TableView::MoveSelectionAndFocusOutOfCollapse(winrt::hstring const& collapsingIdentity)
+{
+    auto const provider = m_tableViewSourceRowMetadata;
+    if (!provider || !provider->IsHierarchicalSource())
+    {
+        return;
+    }
+
+    // The row that stays shown for the row at index: the collapsing row when it is an ancestor, or for a bulk collapse
+    // the root; -1 when the collapse does not hide the row.
+    auto const shownAncestorOf = [&](int32_t index)
+    {
+        int32_t root = -1;
+        TableViewRowInfo info{};
+        for (int32_t current = index; current >= 0 && TryGetRowInfo(current, info) && info.Kind == TableViewRowKind::Data &&
+            !info.ParentIdentity.empty();)
+        {
+            int32_t parent = -1;
+            if (!provider->TryGetIndexForIdentity(info.ParentIdentity, parent) || parent >= current)
+            {
+                return -1;
+            }
+            if (!collapsingIdentity.empty() && info.ParentIdentity == collapsingIdentity)
+            {
+                return parent;
+            }
+            root = parent;
+            current = parent;
+        }
+        return collapsingIdentity.empty() ? root : -1;
+    };
+
+    try
+    {
+        // Selected first: selecting can move focus.
+        if (const int32_t selected = SelectedIndexInternal(); selected >= 0 && CanSelectRows())
+        {
+            if (const int32_t target = shownAncestorOf(selected); target >= 0)
+            {
+                ApplyExplicitSelection(target);
+            }
+        }
+
+        // Pointer focus is left to the repeater, as a row's focus restore is: focusing the row would show a keyboard cue.
+        auto const root = XamlRoot();
+        auto const focused = root ? winrt::FocusManager::GetFocusedElement(root).try_as<winrt::DependencyObject>() : nullptr;
+        auto const repeater = m_rowsRepeater.get();
+        for (winrt::DependencyObject node = focused; node && repeater; node = winrt::VisualTreeHelper::GetParent(node))
+        {
+            if (auto const row = node.try_as<winrt::TableViewRow>())
+            {
+                auto const control = focused.try_as<winrt::Control>();
+                const auto state = control ? control.FocusState() : winrt::FocusState::Unfocused;
+                if (state == winrt::FocusState::Keyboard || state == winrt::FocusState::Programmatic)
+                {
+                    if (const int32_t target = shownAncestorOf(repeater.GetElementIndex(row)); target >= 0)
+                    {
+                        FocusRow(target);
+                    }
+                }
+                break;
+            }
+        }
+    }
+    catch (...)
+    {
+        // Best effort: the collapse goes ahead, and a hidden selected row is then deselected.
+    }
+}
+
 void TableView::RequestGroupExpansion(winrt::UIElement const& container, std::optional<bool> desired, bool subtree)
 {
     // Consume the gesture state first so a request that goes nowhere can't leak it to a later one.
@@ -422,6 +492,8 @@ void TableView::CaptureContainerFocusForRestore(
     m_pendingGroupFocusIdentity.clear();
     m_pendingGroupFocusState = winrt::FocusState::Unfocused;
     m_pendingGroupFocusFromPointerGesture = false;
+    m_pendingRowFocusContainer = nullptr;
+    m_pendingRowFocusContainerCleared = false;
 
     if (identity.empty() || !container)
     {
@@ -472,6 +544,10 @@ void TableView::CaptureContainerFocusForRestore(
             m_pendingGroupFocusGeneration = m_rowMetadataGeneration;
             m_pendingGroupFocusState = state;
             m_pendingGroupFocusFromPointerGesture = gestureState == winrt::FocusState::Pointer;
+            if (!isHeader)
+            {
+                m_pendingRowFocusContainer = winrt::make_weak(container);
+            }
         }
     }
 }
@@ -678,6 +754,19 @@ void TableView::ApplyGroupExpansionByIdentity(
                     changingGroup.reset();
                 }
             }
+        }
+    }
+    if (targetResolves && axis == BulkExpansionAxis::Rows && !subtree)
+    {
+        int32_t rowIndex = -1;
+        TableViewRowInfo rowInfo{};
+        if (provider->TryGetIndexForIdentity(identity, rowIndex) && TryGetRowInfo(rowIndex, rowInfo) &&
+            rowInfo.IsExpanded && !desired.value_or(false))
+        {
+            MoveSelectionAndFocusOutOfCollapse(identity);
+            // Selection and focus handlers are app code.
+            provider = m_tableViewSourceRowMetadata;
+            targetResolves = provider && generation == m_rowMetadataGeneration;
         }
     }
     if (targetResolves)
@@ -1046,6 +1135,8 @@ void TableView::CancelContainerFocusRestore()
     m_pendingGroupFocusIdentity.clear();
     m_pendingGroupFocusState = winrt::FocusState::Unfocused;
     m_pendingGroupFocusFromPointerGesture = false;
+    m_pendingRowFocusContainer = nullptr;
+    m_pendingRowFocusContainerCleared = false;
 }
 
 // Returns false only when a non-final attempt found the group header not yet arranged.
@@ -1078,13 +1169,21 @@ bool TableView::FocusContainerByIdentity(
         return true;
     }
 
-    // Data row: a splice keeps focus in place; restore only if the Reset recycled the container.
+    // Data row: a splice keeps focus in place; restore only if the Reset recycled the container. A container that was
+    // not cleared kept its focus, so focus found elsewhere was moved there since (by the app or a UI Automation client)
+    // and stays.
     TableViewRowInfo info{};
     if (TryGetRowInfo(index, info) && info.Kind == TableViewRowKind::Data)
     {
+        const bool containerCleared = std::exchange(m_pendingRowFocusContainerCleared, false);
+        m_pendingRowFocusContainer = nullptr;
         if (auto const root = XamlRoot())
         {
             auto const focused = winrt::FocusManager::GetFocusedElement(root).try_as<winrt::DependencyObject>();
+            if (focused && !containerCleared)
+            {
+                return true;
+            }
             for (winrt::DependencyObject node = focused; node; node = winrt::VisualTreeHelper::GetParent(node))
             {
                 if (auto const row = node.try_as<winrt::TableViewRow>())
@@ -1259,6 +1358,15 @@ void TableView::ApplyBulkExpansion(bool expand, BulkExpansionAxis axis)
         return;
     }
     const uint64_t generation = m_rowMetadataGeneration;
+
+    if (axis == BulkExpansionAxis::Rows && !expand)
+    {
+        MoveSelectionAndFocusOutOfCollapse({});
+        if (generation != m_rowMetadataGeneration || !m_tableViewSourceRowMetadata)
+        {
+            return;
+        }
+    }
 
     // Both axes: row expansion under groups also recycles focused header containers.
     auto const focusedGroupIdentity = CaptureFocusedContainerForRestore();
@@ -1522,6 +1630,18 @@ void TableView::SetRowExpansionByItem(winrt::IInspectable const& item, bool expa
                         strongThis->SetRowExpansionByItem(item, expand, generation, bulkGeneration);
                     }
                 }))
+            {
+                return;
+            }
+        }
+    }
+
+    if (!expand)
+    {
+        if (auto const identity = flattener->TryGetIdentityForItem(item); !identity.empty())
+        {
+            MoveSelectionAndFocusOutOfCollapse(identity);
+            if (generation != m_rowMetadataGeneration || flattener != m_rowFlattener)
             {
                 return;
             }

@@ -761,8 +761,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         #region 3.6 Selection and focus across reshapes
 
         [TestMethod]
-        [TestProperty("Description", "Verifies collapsing the parent of the selected row clears selection, and re-expanding does not restore it.")]
-        public void VerifyCollapseDropsSelectionOfHiddenRow()
+        [TestProperty("Description", "Verifies collapsing an ancestor of the selected row selects the collapsed row instead, with one SelectionChanged (WPF TreeView parity), and re-expanding keeps it there.")]
+        public void VerifyCollapseMovesSelectionToCollapsedRow()
         {
             var tableView = Place(MakeTree());
 
@@ -787,8 +787,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Toggle(tableView, "Ada", false);
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual("null", SelectedName(tableView), "Collapsing Ada hides Dan and clears selection.");
-                Verify.AreEqual(2, changes, "One SelectionChanged for the clear.");
+                Verify.AreEqual("Ada", SelectedName(tableView), "Collapsing Ada hides Dan, so Ada is selected.");
+                Verify.AreEqual(2, changes, "One SelectionChanged, from Dan to Ada.");
                 tableView.ExpandAllRows();
             });
             SettleLayout(tableView);
@@ -797,7 +797,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual("null", SelectedName(tableView), "Re-expanding and reshaping must not restore the selection.");
+                Verify.AreEqual("Ada", SelectedName(tableView), "Re-expanding and reshaping keep the selection on Ada.");
                 Verify.AreEqual(2, changes, "No further SelectionChanged.");
             });
         }
@@ -2049,6 +2049,84 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(tableView);
 
             RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "the request was made for the replaced source"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies focus the app moves to another row right after ExpandRow on the focused row stays there: the restore after the expand does not pull it back, since the expanded row's container was never recycled.")]
+        public void VerifyExpandThenFocusElsewhereKeepsAppFocus()
+        {
+            var list = MakeTree();
+            var tableView = Place(list);
+            Toggle(tableView, "Ada", true);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(FindTreeRow(tableView, "Ben").Focus(FocusState.Programmatic), "Precondition: Ben takes focus.");
+                tableView.ExpandRow(Named(list, "Ben"));
+                // Before the layout that follows the expand.
+                Verify.IsTrue(FindTreeRow(tableView, "Cy").Focus(FocusState.Programmatic), "Precondition: Cy takes focus.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, AdaBenExpanded, "Ben expanded");
+                Verify.AreEqual("Cy", NameOf(FocusedTreeRowItem(tableView)), "The app's later focus move must win.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies collapsing an ancestor of the keyboard-focused row, through CollapseRow, UI Automation or CollapseAllRows, moves focus to the row that stays shown (WPF TreeView parity).")]
+        public void VerifyCollapseMovesFocusToCollapsedRow()
+        {
+            foreach (var how in new[] { "CollapseRow", "Automation", "CollapseAllRows" })
+            {
+                var list = MakeTree();
+                var tableView = Place(list);
+                RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+                SettleLayout(tableView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(FindTreeRow(tableView, "Dan").Focus(FocusState.Keyboard), $"{how}: precondition: Dan takes focus.");
+                    switch (how)
+                    {
+                        case "CollapseRow": tableView.CollapseRow(Named(list, "Ben")); break;
+                        case "Automation": ToggleTreeRow(tableView, "Ben", false); break;
+                        default: tableView.CollapseAllRows(); break;
+                    }
+                });
+                SettleLayout(tableView);
+
+                var expected = how == "CollapseAllRows" ? "Ada" : "Ben";
+                RunOnUIThread.Execute(() => Verify.AreEqual(expected, NameOf(FocusedTreeRowItem(tableView)), $"{how}: focus moves to the row that stays shown."));
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies CollapseAllRows with a selected grandchild selects its root, with one SelectionChanged.")]
+        public void VerifyCollapseAllMovesSelectionToRoot()
+        {
+            var list = MakeTree();
+            var tableView = Place(list);
+            RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+            SettleLayout(tableView);
+
+            var changes = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(tableView.IndexOf(Named(list, "Dan")));
+                tableView.SelectionChanged += (s, e) => changes++;
+                tableView.CollapseAllRows();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Ada", SelectedName(tableView), "Dan's root stays shown and is selected.");
+                Verify.AreEqual(1, changes, "One SelectionChanged.");
+                VerifyTree(tableView, Roots, "after CollapseAllRows");
+            });
         }
 
         #endregion
