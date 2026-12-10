@@ -876,11 +876,11 @@ NodeId HierarchyStore::KeptAt(NodeId owner, UINT index) const
     return (owner == c_noNode) ? roots[index] : nodes[owner].kept[index];
 }
 
-void HierarchyStore::ReferenceTrackerWalk(EReferenceTrackerWalkType walkType)
+void HierarchyStore::ReferenceTrackerWalk(EReferenceTrackerWalkType walkType, bool isSortWalked)
 {
     m_items.ReferenceTrackerWalk(walkType);
     m_keyObjects.ReferenceTrackerWalk(walkType);
-    if (sort)
+    if (sort && !isSortWalked)
     {
         sort->references.ReferenceTrackerWalk(walkType);
     }
@@ -2753,12 +2753,17 @@ void VectorCollectionView::WalkHierarchy(EReferenceTrackerWalkType walkType)
 {
     if (m_spHierarchy)
     {
-        m_spHierarchy->ReferenceTrackerWalk(walkType);
+        // The current tree sorts with the view's sort state, which the view walks itself.
+        m_spHierarchy->ReferenceTrackerWalk(walkType, m_spHierarchy->sort == m_spSortState);
     }
 }
 
 void VectorCollectionView::ReleaseHierarchy()
 {
+    if (!m_spHierarchy)
+    {
+        return;
+    }
     std::shared_ptr<HierarchyStore> spHierarchy;
     {
         AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());

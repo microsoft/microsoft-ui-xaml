@@ -279,7 +279,8 @@ namespace DirectUI::ShapingEngine
 
         ~HierarchyStore();
 
-        void ReferenceTrackerWalk(EReferenceTrackerWalkType walkType);
+        // isSortWalked: sort is walked by its other owner (the view, while this is its current tree).
+        void ReferenceTrackerWalk(EReferenceTrackerWalkType walkType, bool isSortWalked);
 
         _Check_return_ HRESULT GetItem(NodeId id, _Outptr_result_maybenull_ IInspectable** ppItem)
         {
