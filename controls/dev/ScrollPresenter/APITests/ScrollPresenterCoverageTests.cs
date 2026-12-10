@@ -608,7 +608,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Removes and restores the exclusive panning element of a scroll controller and verifies the interaction source, expression animations and sources hand-off.")]
+        [TestProperty("Description", "Removes and restores the exclusive horizontal panning element of a scroll controller, then removes the vertical one, and verifies the interaction sources, expression animations and sources hand-off.")]
         public void ExclusivePanningElementRemovedAndRestored()
         {
             using (ScrollPresenterTestHooksHelper scrollPresenterTestHooksHelper = new ScrollPresenterTestHooksHelper(
@@ -729,6 +729,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     VerifyView(scrollPresenter, 250.0, 0.0, 1.0f, "After restored horizontal request");
+                    scrollPresenterTestHooksHelper.ResetExpressionAnimationStatusChanges(scrollPresenter);
+
+                    Log.Comment("The vertical controller stops using its exclusive panning element.");
+                    verticalPanningInfo.PanningElementAncestor = null;
+                    try
+                    {
+                        verticalPanningInfo.RaiseChanged();
+                    }
+                    catch (Exception e)
+                    {
+                        restoreException = e;
+                    }
+                });
+
+                if (restoreException != null)
+                {
+                    FailAndThrow("Unexpected exception while the vertical controller drops its panning element: " + restoreException);
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyInteractionSourcesCount(scrollPresenterTestHooksHelper, scrollPresenter, 2, "The exclusive vertical source is removed.");
+                    Verify.IsNull(verticalPanningInfo.LatestSources, "The discarded vertical sources are withdrawn from the panning info.");
+                    Verify.IsNotNull(horizontalPanningInfo.LatestSources, "The horizontal controller keeps its sources.");
+
+                    if (AreDbgNotificationsRaised())
+                    {
+                        var statusChanges = scrollPresenterTestHooksHelper.GetExpressionAnimationStatusChanges(scrollPresenter);
+                        ScrollPresenterTestHooksHelper.LogExpressionAnimationStatusChanges(statusChanges);
+                        Verify.AreEqual(1, CountStatusChanges(statusChanges, false /*isStarted*/, c_offsetPropertyName), "Offset animation of the discarded vertical sources is stopped.");
+                        Verify.AreEqual(1, CountStatusChanges(statusChanges, false /*isStarted*/, c_maxOffsetPropertyName), "MaxOffset animation of the discarded vertical sources is stopped.");
+                    }
+
                     scrollPresenter.HorizontalScrollController = null;
                     scrollPresenter.VerticalScrollController = null;
                 });
@@ -1098,22 +1131,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Raises PanRequested from a scroll controller panning info with a pre-handled request and with an invalid (null) pointer point.")]
+        [TestProperty("Description", "Raises PanRequested from the vertical and horizontal scroll controller panning infos with a pre-handled request and with an invalid (null) pointer point.")]
         public void ScrollControllerPanRequestedHonorsHandledFlag()
         {
             ScrollPresenter scrollPresenter = null;
             Border panningElement = null;
+            Border horizontalPanningElement = null;
             StackPanel root = null;
             RecordingPanningInfo panningInfo = null;
             RecordingScrollController scrollController = null;
+            RecordingPanningInfo horizontalPanningInfo = null;
 
             RunOnUIThread.Execute(() =>
             {
                 scrollPresenter = CreateScrollPresenter(CreateRectangle(c_contentWidth, c_contentHeight));
                 panningElement = new Border() { Width = 20.0, Height = c_viewportHeight, Background = new SolidColorBrush(Microsoft.UI.Colors.Gray) };
+                horizontalPanningElement = new Border() { Width = c_viewportWidth, Height = 20.0, Background = new SolidColorBrush(Microsoft.UI.Colors.Gray) };
                 root = new StackPanel();
                 root.Children.Add(scrollPresenter);
                 root.Children.Add(panningElement);
+                root.Children.Add(horizontalPanningElement);
             });
 
             LoadAndWait(root, scrollPresenter);
@@ -1156,6 +1193,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsNotNull(invalidException, "Redirecting a manipulation for a null pointer point fails and the failure is reported to the raiser.");
                 Verify.IsFalse(invalidArgs.Handled, "A failed redirection does not mark the request handled.");
                 Verify.AreEqual(ScrollingInteractionState.Idle, scrollPresenter.State);
+
+                Log.Comment("An unhandled request from the horizontal scroll controller's panning info is redirected the same way.");
+                horizontalPanningInfo = new RecordingPanningInfo(horizontalPanningElement, Orientation.Horizontal);
+                scrollPresenter.HorizontalScrollController = new RecordingScrollController(horizontalPanningInfo);
+                Verify.IsTrue(horizontalPanningInfo.HasPanRequestedListener);
+                ScrollControllerPanRequestedEventArgs horizontalInvalidArgs = new ScrollControllerPanRequestedEventArgs(null);
+                Exception horizontalInvalidException = null;
+                try
+                {
+                    horizontalPanningInfo.RaisePanRequested(horizontalInvalidArgs);
+                }
+                catch (Exception e)
+                {
+                    horizontalInvalidException = e;
+                }
+                Log.Comment("Horizontal unhandled request with a null pointer point: exception={0}, Handled={1}", horizontalInvalidException == null ? "none" : horizontalInvalidException.GetType().Name + " 0x" + horizontalInvalidException.HResult.ToString("X8"), horizontalInvalidArgs.Handled);
+                Verify.IsNotNull(horizontalInvalidException, "The horizontal redirection failure is reported to the raiser.");
+                Verify.AreEqual(HResultOf(invalidException), HResultOf(horizontalInvalidException), "Both orientations report the same redirection failure.");
+                Verify.IsFalse(horizontalInvalidArgs.Handled, "A failed horizontal redirection does not mark the request handled.");
+                Verify.AreEqual(ScrollingInteractionState.Idle, scrollPresenter.State);
             });
 
             IdleSynchronizer.Wait();
@@ -1164,7 +1221,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 VerifyView(scrollPresenter, 0.0, 0.0, 1.0f, "View unchanged by pan requests");
                 scrollPresenter.VerticalScrollController = null;
+                scrollPresenter.HorizontalScrollController = null;
                 Verify.IsFalse(panningInfo.HasPanRequestedListener);
+                Verify.IsFalse(horizontalPanningInfo.HasPanRequestedListener);
             });
         }
 
@@ -1292,6 +1351,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.AreEqual(ScrollPresenterViewChangeResult.Completed, ScrollToAndWait(scrollPresenter, 300.0, 150.0));
 
             int contentLayoutOffsetXChangedCount = 0;
+            int contentLayoutOffsetYChangedCount = 0;
             TypedEventHandler<ScrollPresenter, object> contentLayoutOffsetXChangedHandler = (ScrollPresenter sender, object args) =>
             {
                 if (sender == scrollPresenter)
@@ -1299,14 +1359,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     contentLayoutOffsetXChangedCount++;
                 }
             };
+            TypedEventHandler<ScrollPresenter, object> contentLayoutOffsetYChangedHandler = (ScrollPresenter sender, object args) =>
+            {
+                if (sender == scrollPresenter)
+                {
+                    contentLayoutOffsetYChangedCount++;
+                }
+            };
 
             RunOnUIThread.Execute(() =>
             {
                 ScrollPresenterTestHooks.SetContentLayoutOffsetX(scrollPresenter, 12.0f);
+                ScrollPresenterTestHooks.SetContentLayoutOffsetY(scrollPresenter, 8.0f);
                 float contentLayoutOffsetX;
+                float contentLayoutOffsetY;
                 ScrollPresenterTestHooks.GetContentLayoutOffsetX(scrollPresenter, out contentLayoutOffsetX);
+                ScrollPresenterTestHooks.GetContentLayoutOffsetY(scrollPresenter, out contentLayoutOffsetY);
                 Verify.AreEqual(12.0f, contentLayoutOffsetX);
+                Verify.AreEqual(8.0f, contentLayoutOffsetY);
                 ScrollPresenterTestHooks.ContentLayoutOffsetXChanged += contentLayoutOffsetXChangedHandler;
+                ScrollPresenterTestHooks.ContentLayoutOffsetYChanged += contentLayoutOffsetYChangedHandler;
             });
 
             try
@@ -1323,18 +1395,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(0.0, scrollPresenter.ExtentWidth);
                     Verify.AreEqual(0.0, scrollPresenter.ScrollableWidth);
                     float contentLayoutOffsetX;
+                    float contentLayoutOffsetY;
                     ScrollPresenterTestHooks.GetContentLayoutOffsetX(scrollPresenter, out contentLayoutOffsetX);
-                    Verify.AreEqual(0.0f, contentLayoutOffsetX, "The content layout offset is reset with the content.");
+                    ScrollPresenterTestHooks.GetContentLayoutOffsetY(scrollPresenter, out contentLayoutOffsetY);
+                    Verify.AreEqual(0.0f, contentLayoutOffsetX, "The horizontal content layout offset is reset with the content.");
+                    Verify.AreEqual(0.0f, contentLayoutOffsetY, "The vertical content layout offset is reset with the content.");
                     if (AreDbgNotificationsRaised())
                     {
-                        Verify.AreEqual(1, contentLayoutOffsetXChangedCount, "One content layout offset change notification.");
+                        Verify.AreEqual(1, contentLayoutOffsetXChangedCount, "One horizontal content layout offset change notification.");
+                        Verify.AreEqual(1, contentLayoutOffsetYChangedCount, "One vertical content layout offset change notification.");
                     }
                     Verify.AreEqual(Vector2.Zero, ScrollPresenterTestHooks.GetMaxPosition(scrollPresenter));
                 });
             }
             finally
             {
-                RunOnUIThread.Execute(() => { ScrollPresenterTestHooks.ContentLayoutOffsetXChanged -= contentLayoutOffsetXChangedHandler; });
+                RunOnUIThread.Execute(() =>
+                {
+                    ScrollPresenterTestHooks.ContentLayoutOffsetXChanged -= contentLayoutOffsetXChangedHandler;
+                    ScrollPresenterTestHooks.ContentLayoutOffsetYChanged -= contentLayoutOffsetYChangedHandler;
+                });
             }
 
             Log.Comment("Velocity requests are rejected without content.");
@@ -1697,7 +1777,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Scrolls right-aligned and left-aligned content in a RightToLeft ScrollPresenter and verifies offsets clamp to the scrollable range at zoom factors 1 and 2.")]
+        [TestProperty("Description", "Scrolls right-aligned and left-aligned content in a RightToLeft ScrollPresenter and verifies offsets clamp to the scrollable range at zoom factors 1 and 2, and that content smaller than the viewport in one dimension only scrolls the other one.")]
         public void RightToLeftAlignedContentClampsOffsets()
         {
             ScrollPresenter scrollPresenter = null;
@@ -1737,6 +1817,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     VerifyView(scrollPresenter, c_contentWidth * 2.0 - c_viewportWidth, 0.0, 2.0f, horizontalAlignment + " clamped at the far edge when zoomed");
                 });
             }
+
+            // In RightToLeft, a request on content smaller than the viewport in one dimension only scrolls the other dimension:
+            // a narrow right-aligned content only scrolls vertically and a short bottom-aligned content only scrolls horizontally.
+            Verify.AreEqual(ScrollPresenterViewChangeResult.Completed, ZoomToAndWait(scrollPresenter, 1.0f, new Vector2(0.0f, 0.0f)));
+            RunOnUIThread.Execute(() =>
+            {
+                Log.Comment("RightToLeft with a narrow (200px) right-aligned content");
+                content.Width = 200.0;
+                content.Height = c_contentHeight;
+                content.HorizontalAlignment = HorizontalAlignment.Right;
+                content.VerticalAlignment = VerticalAlignment.Top;
+            });
+            IdleSynchronizer.Wait();
+
+            Verify.AreEqual(ScrollPresenterViewChangeResult.Completed, ScrollToAndWait(scrollPresenter, 100.0, 150.0));
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0.0, scrollPresenter.ScrollableWidth, "Narrow content is not horizontally scrollable.");
+                VerifyView(scrollPresenter, 0.0, 150.0, 1.0f, "Narrow right-aligned content only scrolls vertically");
+
+                Log.Comment("RightToLeft with a short (100px) bottom-aligned content");
+                content.Width = c_contentWidth;
+                content.Height = 100.0;
+                content.VerticalAlignment = VerticalAlignment.Bottom;
+            });
+            IdleSynchronizer.Wait();
+
+            Verify.AreEqual(ScrollPresenterViewChangeResult.Completed, ScrollToAndWait(scrollPresenter, 250.0, 50.0));
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0.0, scrollPresenter.ScrollableHeight, "Short content is not vertically scrollable.");
+                VerifyView(scrollPresenter, 250.0, 0.0, 1.0f, "Short bottom-aligned content only scrolls horizontally");
+            });
         }
 
         [TestMethod]
@@ -1761,6 +1874,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(100.0, ScrollSnapPointValueAt(consolidatedHorizontal, 0), "Consolidated snap points are sorted.");
                 Verify.AreEqual(300.0, ScrollSnapPointValueAt(consolidatedHorizontal, 1));
                 Verify.AreEqual(1, ScrollPresenterTestHooks.GetHorizontalSnapPointCombinationCount(scrollPresenter, horizontal300), "The duplicate is combined into the first 300 snap point.");
+
+                Log.Comment("A horizontal snap point smaller than both consolidated ones is inserted first.");
+                // Its lower bound (100) and the following snap point (300) both differ from it, so it is inserted, not combined.
+                ScrollSnapPoint horizontal50 = new ScrollSnapPoint(50.0, ScrollSnapPointsAlignment.Near);
+                scrollPresenter.HorizontalSnapPoints.Add(horizontal50);
+                consolidatedHorizontal = ScrollPresenterTestHooks.GetConsolidatedHorizontalScrollSnapPoints(scrollPresenter);
+                Verify.AreEqual(3, consolidatedHorizontal.Count, "The distinct 50 snap point is added.");
+                Verify.AreEqual(50.0, ScrollSnapPointValueAt(consolidatedHorizontal, 0), "The 50 snap point sorts first.");
+                Verify.AreEqual(100.0, ScrollSnapPointValueAt(consolidatedHorizontal, 1));
+                Verify.AreEqual(300.0, ScrollSnapPointValueAt(consolidatedHorizontal, 2));
+                Verify.AreEqual(0, ScrollPresenterTestHooks.GetHorizontalSnapPointCombinationCount(scrollPresenter, horizontal50), "The 50 snap point absorbed nothing.");
+                Verify.AreEqual(0, ScrollPresenterTestHooks.GetHorizontalSnapPointCombinationCount(scrollPresenter, horizontal100), "The 100 snap point absorbed nothing.");
 
                 Log.Comment("Zoom snap points with a duplicate value.");
                 scrollPresenter.ZoomSnapPoints.Add(new ZoomSnapPoint(2.0));
@@ -2439,7 +2564,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Brings the same element into view with an unhandled request (positive control: the ScrollPresenter scrolls), a request handled by the ScrollingBringingIntoView handler and a request whose target the handler collapses, verifying the abandoned requests do not scroll.")]
+        [TestProperty("Description", "Brings the same element into view with an unhandled request (positive control: the ScrollPresenter scrolls), a request handled by the ScrollingBringingIntoView handler and a request whose target the handler collapses,         verifying (after a later sentinel request completed) that the abandoned requests never start an offsets change.")]
         public void BringingIntoViewHandlerCanHandleRequest()
         {
             const int c_handleRequest = 0;
@@ -2550,6 +2675,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     IdleSynchronizer.Wait();
 
+                    int viewChangedCountBeforeSentinel = -1;
+                    RunOnUIThread.Execute(() => { viewChangedCountBeforeSentinel = viewChangedCount; });
+
+                    if (mode != c_letRequestThrough)
+                    {
+                        // Offsets changes are queued and processed on later rendering ticks, in request order, and a later
+                        // non-animated request completes the prior ones. Completing a sentinel request therefore guarantees that an
+                        // offsets change started by the abandoned request (if any) has completed and raised ScrollCompleted by now.
+                        Verify.AreEqual(ScrollPresenterViewChangeResult.Completed, ScrollToAndWait(scrollPresenter, 0.0, startOffset), "Sentinel ScrollTo completes.");
+                    }
+
                     RunOnUIThread.Execute(() =>
                     {
                         Verify.AreEqual(1, bringingIntoViewCount, "BringingIntoView raised once.");
@@ -2573,7 +2709,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             Verify.IsFalse(completed, "No offsets change was started for the abandoned request.");
                             if (mode == c_handleRequest)
                             {
-                                Verify.AreEqual(0, viewChangedCount, "The handled request does not change the view.");
+                                Verify.AreEqual(0, viewChangedCountBeforeSentinel, "The handled request does not change the view.");
                             }
                             VerifyView(scrollPresenter, 0.0, startOffset, 1.0f, "The ScrollPresenter did not scroll");
                         }
@@ -2905,7 +3041,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Measures a ScrollPresenter outside the visual tree and lays out one without layout rounding, verifying desired size and unrounded extent.")]
+        [TestProperty("Description", "Measures a ScrollPresenter outside the visual tree and lays out one without layout rounding, verifying desired size and unrounded extent, then turns layout rounding on between an explicit measure and arrange pass.")]
         public void MeasureWithoutXamlRootOrLayoutRounding()
         {
             RunOnUIThread.Execute(() =>
@@ -2949,6 +3085,280 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 VerifyAreClose(1000.3 - c_viewportWidth, scrollPresenter.HorizontalOffset, 0.01, "Clamped to the unrounded scrollable width");
                 VerifyAreClose(600.7 - c_viewportHeight, scrollPresenter.VerticalOffset, 0.01, "Clamped to the unrounded scrollable height");
             });
+
+            Log.Comment("Layout rounding is turned on between an explicit measure pass and the following arrange pass.");
+            Exception layoutException = null;
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    scrollPresenter.InvalidateMeasure();
+                    scrollPresenter.Measure(new Size(c_viewportWidth, c_viewportHeight));
+                    scrollPresenter.UseLayoutRounding = true;
+                    scrollPresenter.InvalidateArrange();
+                    scrollPresenter.Arrange(new Rect(0.0, 0.0, c_viewportWidth, c_viewportHeight));
+                }
+                catch (Exception e)
+                {
+                    layoutException = e;
+                }
+            });
+
+            IdleSynchronizer.Wait();
+
+            Verify.IsNull(layoutException, "Explicit measure and arrange passes do not throw: " + layoutException);
+            RunOnUIThread.Execute(() =>
+            {
+                Log.Comment("After the rounding switch: ExtentWidth={0}, ExtentHeight={1}, ViewportWidth={2}, ViewportHeight={3}",
+                    scrollPresenter.ExtentWidth, scrollPresenter.ExtentHeight, scrollPresenter.ViewportWidth, scrollPresenter.ViewportHeight);
+                Verify.IsTrue(scrollPresenter.UseLayoutRounding);
+                VerifyAreClose(c_viewportWidth, scrollPresenter.ViewportWidth, 0.001, "Viewport width after the rounding switch");
+                VerifyAreClose(c_viewportHeight, scrollPresenter.ViewportHeight, 0.001, "Viewport height after the rounding switch");
+                // The content keeps UseLayoutRounding=false; the extent follows its size (at most one pixel of rounding).
+                VerifyAreClose(1000.3, scrollPresenter.ExtentWidth, 1.0, "Extent width after the rounding switch");
+                VerifyAreClose(600.7, scrollPresenter.ExtentHeight, 1.0, "Extent height after the rounding switch");
+                VerifyAreClose(scrollPresenter.ExtentWidth - scrollPresenter.ViewportWidth, scrollPresenter.ScrollableWidth, 0.001, "Scrollable width is consistent with the new extent and viewport");
+                VerifyAreClose(scrollPresenter.ExtentHeight - scrollPresenter.ViewportHeight, scrollPresenter.ScrollableHeight, 0.001, "Scrollable height is consistent with the new extent and viewport");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Reads and replaces the ScrollPresenter Background, verifying the transparent default, the round trip through the property and BackgroundProperty, and that an empty ScrollPresenter is hit-testable with a (transparent or opaque) Background and not without one.")]
+        public void BackgroundBrushRoundTripsAndControlsHitTesting()
+        {
+            ScrollPresenter scrollPresenter = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                SolidColorBrush defaultBrush = new ScrollPresenter().Background as SolidColorBrush;
+                Verify.IsNotNull(defaultBrush, "The default Background is a SolidColorBrush.");
+                if (defaultBrush != null)
+                {
+                    Verify.AreEqual(Microsoft.UI.Colors.Transparent, defaultBrush.Color, "The default Background is transparent.");
+                }
+
+                scrollPresenter = new ScrollPresenter() { Width = c_viewportWidth, Height = c_viewportHeight };
+            });
+
+            LoadAndWait(scrollPresenter, scrollPresenter);
+
+            // Hit testing is only checked with explicitly set brushes: on the current product the constructor's default
+            // transparent brush does not make an empty ScrollPresenter hit-testable (reported separately), while an explicitly
+            // set transparent brush does.
+            RunOnUIThread.Execute(() =>
+            {
+                scrollPresenter.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(IsHitAtCenter(scrollPresenter), "An empty ScrollPresenter with a transparent Background is hit-testable.");
+
+                scrollPresenter.Background = new SolidColorBrush(Microsoft.UI.Colors.Red);
+                SolidColorBrush readBack = scrollPresenter.Background as SolidColorBrush;
+                Verify.IsNotNull(readBack, "The Background set from code is read back.");
+                if (readBack != null)
+                {
+                    Verify.AreEqual(Microsoft.UI.Colors.Red, readBack.Color);
+                }
+                Verify.IsTrue(object.ReferenceEquals(scrollPresenter.Background, scrollPresenter.GetValue(ScrollPresenter.BackgroundProperty)), "Background and BackgroundProperty hold the same brush.");
+
+                scrollPresenter.Background = null;
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(scrollPresenter.Background, "The Background is cleared.");
+                Verify.IsFalse(IsHitAtCenter(scrollPresenter), "An empty ScrollPresenter without a Background is not hit-testable.");
+
+                scrollPresenter.SetValue(ScrollPresenter.BackgroundProperty, new SolidColorBrush(Microsoft.UI.Colors.Green));
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                SolidColorBrush readBack = scrollPresenter.Background as SolidColorBrush;
+                Verify.IsNotNull(readBack, "A Background set through BackgroundProperty is returned by the Background property.");
+                if (readBack != null)
+                {
+                    Verify.AreEqual(Microsoft.UI.Colors.Green, readBack.Color);
+                }
+                Verify.IsTrue(IsHitAtCenter(scrollPresenter), "The ScrollPresenter is hit-testable again with a Background.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Starts an animated bring-into-view from the ZoomCompleted handler of non-animated zoom changes, while the restart of the content Translation/Scale animations is still pending, and verifies the element ends up in view at the new zoom factor.")]
+        public void AnimatedBringIntoViewStartedAsZoomCompletes()
+        {
+            ScrollPresenter scrollPresenter = null;
+            StackPanel stackPanel = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                stackPanel = new StackPanel();
+                for (int index = 0; index < 10; index++)
+                {
+                    stackPanel.Children.Add(new Border() { Width = 200.0, Height = 100.0, Background = new SolidColorBrush(Microsoft.UI.Colors.Gray) });
+                }
+                scrollPresenter = CreateScrollPresenter(stackPanel, 200.0, 200.0);
+            });
+
+            LoadAndWait(scrollPresenter, scrollPresenter);
+
+            // ZoomTo(2) around (0,0), then element 6 (top 600, height 100, zoomed 1200-1400) is brought into the 200px viewport: 1400 - 200 = 1200.
+            // ZoomTo(1) around (0,0) scales the vertical offset 1200 down to 600, then element 2 (200-300) is brought into view: 200.
+            var steps = new[]
+            {
+                new { ZoomFactor = 2.0f, TargetIndex = 6, ExpectedVerticalOffset = 1200.0 },
+                new { ZoomFactor = 1.0f, TargetIndex = 2, ExpectedVerticalOffset = 200.0 }
+            };
+
+            using (ViewChangeRecorder recorder = new ViewChangeRecorder(scrollPresenter))
+            {
+                foreach (var step in steps)
+                {
+                    int zoomId = -1;
+                    int bringIntoViewId = -1;
+                    Exception handlerException = null;
+
+                    TypedEventHandler<ScrollPresenter, ScrollingZoomCompletedEventArgs> zoomCompletedHandler = (ScrollPresenter sender, ScrollingZoomCompletedEventArgs args) =>
+                    {
+                        if (args.CorrelationId == zoomId && handlerException == null && bringIntoViewId == -1)
+                        {
+                            try
+                            {
+                                stackPanel.Children[step.TargetIndex].StartBringIntoView(new BringIntoViewOptions() { AnimationDesired = true });
+                            }
+                            catch (Exception e)
+                            {
+                                handlerException = e;
+                            }
+                        }
+                    };
+                    TypedEventHandler<ScrollPresenter, ScrollingBringingIntoViewEventArgs> bringingIntoViewHandler = (ScrollPresenter sender, ScrollingBringingIntoViewEventArgs args) =>
+                    {
+                        bringIntoViewId = args.CorrelationId;
+                    };
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Log.Comment("ZoomTo({0}) followed by an animated bring-into-view of element {1}", step.ZoomFactor, step.TargetIndex);
+                        scrollPresenter.ZoomCompleted += zoomCompletedHandler;
+                        scrollPresenter.BringingIntoView += bringingIntoViewHandler;
+                        zoomId = scrollPresenter.ZoomTo(step.ZoomFactor, new Vector2(0.0f, 0.0f), new ScrollingZoomOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+                    });
+
+                    try
+                    {
+                        recorder.WaitFor("ZoomTo then animated bring-into-view", () =>
+                        {
+                            if (handlerException != null)
+                            {
+                                FailAndThrow("StartBringIntoView threw from the ZoomCompleted handler: " + handlerException);
+                            }
+                            return new int[] { zoomId, bringIntoViewId };
+                        });
+                    }
+                    finally
+                    {
+                        RunOnUIThread.Execute(() =>
+                        {
+                            scrollPresenter.ZoomCompleted -= zoomCompletedHandler;
+                            scrollPresenter.BringingIntoView -= bringingIntoViewHandler;
+                        });
+                    }
+
+                    Verify.AreEqual(ScrollPresenterViewChangeResult.Completed, recorder[zoomId], "The zoom change completes.");
+                    Verify.AreEqual(ScrollPresenterViewChangeResult.Completed, recorder[bringIntoViewId], "The animated bring-into-view completes.");
+                    RunOnUIThread.Execute(() =>
+                    {
+                        VerifyView(scrollPresenter, 0.0, step.ExpectedVerticalOffset, step.ZoomFactor, "Element " + step.TargetIndex + " brought into view at zoom factor " + step.ZoomFactor);
+                        Verify.AreEqual(ScrollingInteractionState.Idle, scrollPresenter.State);
+                    });
+                }
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Queues a ScrollTo and a ZoomTo in one tick plus one ScrollTo per rendering tick while the zoom waits for the prior scroll, verifying every request completes and the last one defines the view.")]
+        public void ScrollRequestsQueuedWhileZoomWaitsForPriorScroll()
+        {
+            const int c_renderingRequests = 6;
+            ScrollPresenter scrollPresenter = CreateLoadedScrollPresenter();
+            List<int> scrollIds = new List<int>();
+            int zoomId = -1;
+            int renderingCount = 0;
+            Exception renderingException = null;
+
+            EventHandler<object> renderingHandler = (object sender, object args) =>
+            {
+                if (renderingCount < c_renderingRequests && renderingException == null)
+                {
+                    try
+                    {
+                        renderingCount++;
+                        int id = scrollPresenter.ScrollTo(100.0 + renderingCount * 10.0, 50.0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+                        lock (scrollIds)
+                        {
+                            scrollIds.Add(id);
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        renderingException = e;
+                    }
+                }
+            };
+
+            using (ViewChangeRecorder recorder = new ViewChangeRecorder(scrollPresenter))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    lock (scrollIds)
+                    {
+                        scrollIds.Add(scrollPresenter.ScrollTo(50.0, 50.0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore)));
+                    }
+                    // A zoom change waits for the completion of the prior non-animated offsets change.
+                    zoomId = scrollPresenter.ZoomTo(1.5f, new Vector2(0.0f, 0.0f), new ScrollingZoomOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+                    CompositionTarget.Rendering += renderingHandler;
+                });
+
+                try
+                {
+                    recorder.WaitFor("ScrollTo + ZoomTo, then one ScrollTo per rendering tick", () =>
+                    {
+                        if (renderingException != null)
+                        {
+                            FailAndThrow("ScrollTo threw from the Rendering handler: " + renderingException);
+                        }
+                        lock (scrollIds)
+                        {
+                            return renderingCount < c_renderingRequests ? new int[] { -1 } : scrollIds.Concat(new int[] { zoomId }).ToArray();
+                        }
+                    });
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => { CompositionTarget.Rendering -= renderingHandler; });
+                }
+
+                int[] ids;
+                lock (scrollIds)
+                {
+                    ids = scrollIds.ToArray();
+                }
+                Verify.AreEqual(c_renderingRequests + 1, ids.Length, "One initial and one ScrollTo per rendering tick.");
+                Verify.AreEqual(ids.Length, ids.Distinct().Count(), "Each request has its own correlation id.");
+                Verify.AreEqual(ScrollPresenterViewChangeResult.Completed, recorder[zoomId], "The zoom change completes.");
+                Verify.AreEqual(ScrollPresenterViewChangeResult.Completed, recorder[ids[ids.Length - 1]], "The last ScrollTo completes.");
+                RunOnUIThread.Execute(() => VerifyView(scrollPresenter, 100.0 + c_renderingRequests * 10.0, 50.0, 1.5f, "The last request defines the view"));
+            }
         }
 
         // MUXControlsTestApp sets Verify.DisableVerifyFailureExceptions, so Verify.Fail only logs. Wait helpers running on the
@@ -3051,6 +3461,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             ZoomSnapPoint snapPoint = snapPoints != null && index < snapPoints.Count ? snapPoints[index] as ZoomSnapPoint : null;
             return snapPoint == null ? double.NaN : snapPoint.Value;
+        }
+
+        private static bool IsHitAtCenter(FrameworkElement element)
+        {
+            UIElement hitTestRoot = element.XamlRoot.Content;
+            Point center = element.TransformToVisual(null).TransformPoint(new Point(element.ActualWidth / 2.0, element.ActualHeight / 2.0));
+            foreach (UIElement hit in VisualTreeHelper.FindElementsInHostCoordinates(center, hitTestRoot))
+            {
+                if (hit == element)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static void VerifyAreClose(double expected, double actual, double tolerance, string message)
