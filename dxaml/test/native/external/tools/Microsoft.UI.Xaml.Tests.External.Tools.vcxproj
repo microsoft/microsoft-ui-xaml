@@ -76,6 +76,7 @@
     <ClInclude Include="diag\AddRemoveDictionaryItems.h" />
     <ClInclude Include="diag\AnimatedValueTests.h" />
     <ClInclude Include="diag\CollectionTests.h" />
+    <ClInclude Include="diag\GraphicsResourceCountersIntegrationTests.h" />
     <ClInclude Include="diag\CompositionGraphicsDevice.h" />
     <ClInclude Include="diag\ElementStateChangedTests.h" />
     <ClInclude Include="diag\MemoryInfoTests.h" />
@@ -121,6 +122,7 @@
     <ClCompile Include="diag\ReplaceResourceTests.cpp" />
     <ClCompile Include="diag\AnimatedValueTests.cpp" />
     <ClCompile Include="diag\CollectionTests.cpp" />
+    <ClCompile Include="diag\GraphicsResourceCountersIntegrationTests.cpp" />
     <ClCompile Include="diag\MultipleWindowTests.cpp" />
     <ClCompile Include="diag\CompositionGraphicsDevice.cpp" />
     <ClCompile Include="diag\ResolveResourceTests.cpp" />
