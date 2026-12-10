@@ -98,6 +98,98 @@ namespace
         VERIFY_ARE_EQUAL(expectKeyUp, record.isKeyReleased);
         VERIFY_ARE_EQUAL(expectedSource, record.originalSource, L"The focused Button should be the OriginalSource.");
     }
+
+    struct RightTappedRecord
+    {
+        int count = 0;
+        IUnknown* originalSource = nullptr;
+        Microsoft::UI::Input::PointerDeviceType deviceType = Microsoft::UI::Input::PointerDeviceType::Touch;
+        ::Windows::Foundation::Point inSender{};
+        ::Windows::Foundation::Point inPanel{};
+        ::Windows::Foundation::Point inRoot{};
+    };
+
+    struct ContextMenuLog
+    {
+        RightTappedRecord target;
+        RightTappedRecord textBlock;
+        RightTappedRecord panel;
+        bool markTargetHandled = false;
+        int clickCount = 0;
+    };
+
+    void RecordRightTapped(RightTappedRecord& record, Platform::Object^ sender, Platform::WeakReference weakPanel, xaml_input::RightTappedRoutedEventArgs^ args)
+    {
+        ++record.count;
+        record.originalSource = IdentityOf(args->OriginalSource);
+        record.deviceType = args->PointerDeviceType;
+        if (auto senderElement = dynamic_cast<xaml::UIElement^>(sender))
+        {
+            record.inSender = args->GetPosition(senderElement);
+        }
+        if (auto panel = weakPanel.Resolve<xaml::UIElement>())
+        {
+            record.inPanel = args->GetPosition(panel);
+        }
+        record.inRoot = args->GetPosition(nullptr);
+    }
+
+    ::Windows::Foundation::Point Offset(::Windows::Foundation::Point point, float dx, float dy)
+    {
+        return ::Windows::Foundation::Point(point.X + dx, point.Y + dy);
+    }
+
+    void VerifyPointNear(::Windows::Foundation::Point expected, ::Windows::Foundation::Point actual, const wchar_t* what)
+    {
+        LOG_OUTPUT(L"%s: expected (%.2f, %.2f), actual (%.2f, %.2f)", what, expected.X, expected.Y, actual.X, actual.Y);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(expected.X - actual.X), 0.5f, what);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(expected.Y - actual.Y), 0.5f, what);
+    }
+
+    void VerifyRightTapped(
+        const RightTappedRecord& record,
+        int expectedCount,
+        IUnknown* expectedSource,
+        ::Windows::Foundation::Point expectedInSender,
+        ::Windows::Foundation::Point expectedInPanel,
+        ::Windows::Foundation::Point expectedInRoot)
+    {
+        VERIFY_ARE_EQUAL(expectedCount, record.count);
+        VERIFY_ARE_EQUAL(expectedSource, record.originalSource, L"The focused element (or the content root) should be the OriginalSource.");
+        VERIFY_ARE_EQUAL(Microsoft::UI::Input::PointerDeviceType::Mouse, record.deviceType, L"A context-menu RightTapped reports a mouse.");
+        VerifyPointNear(expectedInSender, record.inSender, L"Position relative to the handler's element");
+        VerifyPointNear(expectedInPanel, record.inPanel, L"Position relative to the panel");
+        VerifyPointNear(expectedInRoot, record.inRoot, L"Position relative to the root (null)");
+    }
+
+    // Injects WM_CONTEXTMENU as sent for the keyboard (lParam -1) and returns whether Xaml handled it. The message is
+    // handled when the raised RightTapped ends up handled; the content root's own RightTapped listener marks every
+    // unhandled mouse RightTapped handled, so the message is handled whether or not an app handler handles it.
+    bool InjectContextMenu(xaml::UIElement^ element)
+    {
+        bool hasHooks = false;
+        bool hasXamlRoot = false;
+        bool handled = false;
+        RunOnUIThread([&]()
+        {
+            auto hooks = HostingCoverageXamlTestHooks::GetForCurrentThread();
+            auto xamlRoot = GetAbiXamlRoot(element);
+            hasHooks = (hooks.Get() != nullptr);
+            hasXamlRoot = (xamlRoot.Get() != nullptr);
+            if (hasHooks && hasXamlRoot)
+            {
+                handled = InjectAndLog(hooks.Get(), xamlRoot.Get(), WM_CONTEXTMENU, 0, 0xFFFFFFFF, L"WM_CONTEXTMENU");
+            }
+        });
+        VERIFY_IS_TRUE(hasHooks, L"IXamlTestHooks should be available on the UI thread.");
+        VERIFY_IS_TRUE(hasXamlRoot, L"The element should have a XamlRoot.");
+        return handled;
+    }
+
+    ::Windows::Foundation::Point GetRootOrigin(xaml::UIElement^ element)
+    {
+        return element->TransformToVisual(nullptr)->TransformPoint(::Windows::Foundation::Point(0, 0));
+    }
 }
 
 bool JupiterControlInjectedMessageTests::ClassSetup()
@@ -327,6 +419,191 @@ void JupiterControlInjectedMessageTests::InjectedUpdateUIStateAndPaintMessagesAr
         VERIFY_ARE_EQUAL(160.0, *lastNewWidth);
         VERIFY_ARE_EQUAL(160.0, border->ActualWidth);
     });
+}
+
+void JupiterControlInjectedMessageTests::InjectedContextMenuRaisesRightTappedAtFocusedElement()
+{
+    TestCleanupWrapper cleanup;
+
+    // Non-square target at an asymmetric offset, so a swapped or untransformed center is detected.
+    const float buttonLeft = 32.0f;
+    const float buttonTop = 48.0f;
+    const float textBlockLeft = 32.0f;
+    const float textBlockTop = 120.0f;
+    const ::Windows::Foundation::Point buttonCenter(60.0f, 20.0f);
+
+    auto log = std::make_shared<ContextMenuLog>();
+    xaml_controls::Grid^ panel = nullptr;
+    xaml_controls::Button^ button = nullptr;
+    xaml_controls::TextBlock^ textBlock = nullptr;
+    xaml_docs::Hyperlink^ hyperlink = nullptr;
+    ::Windows::Foundation::Point panelOrigin{};
+    IUnknown* buttonIdentity = nullptr;
+    IUnknown* hyperlinkIdentity = nullptr;
+
+    auto buttonRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::Button, RightTapped);
+    auto textBlockRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::TextBlock, RightTapped);
+    auto panelRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, RightTapped);
+    auto clickRegistration = CreateSafeEventRegistration(xaml_controls::Button, Click);
+
+    RunOnUIThread([&]()
+    {
+        auto root = ref new xaml_controls::Grid();
+        panel = ref new xaml_controls::Grid();
+        panel->Margin = xaml::ThicknessHelper::FromLengths(24, 16, 0, 0);
+        panel->Width = 300;
+        panel->Height = 200;
+        panel->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        panel->VerticalAlignment = xaml::VerticalAlignment::Top;
+
+        button = ref new xaml_controls::Button();
+        button->Content = L"Context target";
+        button->Width = 120;
+        button->Height = 40;
+        button->Margin = xaml::ThicknessHelper::FromLengths(buttonLeft, buttonTop, 0, 0);
+        button->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        button->VerticalAlignment = xaml::VerticalAlignment::Top;
+
+        textBlock = ref new xaml_controls::TextBlock();
+        textBlock->Margin = xaml::ThicknessHelper::FromLengths(textBlockLeft, textBlockTop, 0, 0);
+        textBlock->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        textBlock->VerticalAlignment = xaml::VerticalAlignment::Top;
+        hyperlink = ref new xaml_docs::Hyperlink();
+        auto run = ref new xaml_docs::Run();
+        run->Text = L"Context link";
+        hyperlink->Inlines->Append(run);
+        textBlock->Inlines->Append(hyperlink);
+
+        panel->Children->Append(button);
+        panel->Children->Append(textBlock);
+        root->Children->Append(panel);
+        TestServices::WindowHelper->WindowContent = root;
+
+        Platform::WeakReference weakPanel(panel);
+        buttonRightTappedRegistration.Attach(button, ref new xaml_input::RightTappedEventHandler([log, weakPanel](Platform::Object^ sender, xaml_input::RightTappedRoutedEventArgs^ args)
+        {
+            RecordRightTapped(log->target, sender, weakPanel, args);
+            args->Handled = log->markTargetHandled;
+        }));
+        textBlockRightTappedRegistration.Attach(textBlock, ref new xaml_input::RightTappedEventHandler([log, weakPanel](Platform::Object^ sender, xaml_input::RightTappedRoutedEventArgs^ args)
+        {
+            RecordRightTapped(log->textBlock, sender, weakPanel, args);
+        }));
+        panelRightTappedRegistration.Attach(panel, ref new xaml_input::RightTappedEventHandler([log, weakPanel](Platform::Object^ sender, xaml_input::RightTappedRoutedEventArgs^ args)
+        {
+            RecordRightTapped(log->panel, sender, weakPanel, args);
+        }));
+        clickRegistration.Attach(button, [log]() { ++log->clickCount; });
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    FocusTestHelper::EnsureFocus(button, xaml::FocusState::Keyboard);
+    TestServices::WindowHelper->WaitForIdle();
+
+    double buttonWidth = 0.0;
+    double buttonHeight = 0.0;
+    IUnknown* focusedBeforeInjection = nullptr;
+    RunOnUIThread([&]()
+    {
+        buttonWidth = button->ActualWidth;
+        buttonHeight = button->ActualHeight;
+        buttonIdentity = IdentityOf(button);
+        hyperlinkIdentity = IdentityOf(hyperlink);
+        focusedBeforeInjection = IdentityOf(xaml_input::FocusManager::GetFocusedElement(button->XamlRoot));
+        panelOrigin = GetRootOrigin(panel);
+    });
+    LOG_OUTPUT(L"Panel origin in the root: (%.2f, %.2f)", panelOrigin.X, panelOrigin.Y);
+    VERIFY_ARE_EQUAL(120.0, buttonWidth);
+    VERIFY_ARE_EQUAL(40.0, buttonHeight);
+    VERIFY_ARE_EQUAL(buttonIdentity, focusedBeforeInjection);
+
+    const auto buttonCenterInPanel = Offset(buttonCenter, buttonLeft, buttonTop);
+    const auto buttonCenterInRoot = Offset(panelOrigin, buttonCenterInPanel.X, buttonCenterInPanel.Y);
+
+    LOG_OUTPUT(L"Not handled by the app: RightTapped is raised on the focused Button at its center and bubbles to the content root, which handles it.");
+    VERIFY_IS_TRUE(InjectContextMenu(button));
+    VerifyRightTapped(log->target, 1, buttonIdentity, buttonCenter, buttonCenterInPanel, buttonCenterInRoot);
+    VerifyRightTapped(log->panel, 1, buttonIdentity, buttonCenterInPanel, buttonCenterInPanel, buttonCenterInRoot);
+    VERIFY_ARE_EQUAL(0, log->textBlock.count);
+
+    LOG_OUTPUT(L"Handled by the app: the Button's handler handles RightTapped, so the message is handled and the panel is not reached.");
+    log->markTargetHandled = true;
+    VERIFY_IS_TRUE(InjectContextMenu(button));
+    VerifyRightTapped(log->target, 2, buttonIdentity, buttonCenter, buttonCenterInPanel, buttonCenterInRoot);
+    VERIFY_ARE_EQUAL(1, log->panel.count, L"A handled RightTapped should not reach the panel's handler.");
+    VERIFY_ARE_EQUAL(0, log->textBlock.count);
+
+    LOG_OUTPUT(L"Focused Hyperlink: it is the source, the point is the root origin, and the TextBlock receives the bubbling event.");
+    FocusTestHelper::EnsureFocus(hyperlink, xaml::FocusState::Keyboard);
+    TestServices::WindowHelper->WaitForIdle();
+
+    const ::Windows::Foundation::Point rootOrigin(0.0f, 0.0f);
+    const auto rootOriginInPanel = ::Windows::Foundation::Point(-panelOrigin.X, -panelOrigin.Y);
+    const auto rootOriginInTextBlock = Offset(rootOriginInPanel, -textBlockLeft, -textBlockTop);
+    VERIFY_IS_TRUE(InjectContextMenu(button));
+    VerifyRightTapped(log->textBlock, 1, hyperlinkIdentity, rootOriginInTextBlock, rootOriginInPanel, rootOrigin);
+    VerifyRightTapped(log->panel, 2, hyperlinkIdentity, rootOriginInPanel, rootOriginInPanel, rootOrigin);
+    VERIFY_ARE_EQUAL(2, log->target.count, L"The Button is not on the Hyperlink's route.");
+    VERIFY_ARE_EQUAL(0, log->clickCount, L"A context-menu RightTapped must not click the Button.");
+
+    IUnknown* focusedAfterInjection = nullptr;
+    RunOnUIThread([&]()
+    {
+        focusedAfterInjection = IdentityOf(xaml_input::FocusManager::GetFocusedElement(button->XamlRoot));
+    });
+    VERIFY_ARE_EQUAL(hyperlinkIdentity, focusedAfterInjection, L"Focus should stay on the Hyperlink.");
+}
+
+void JupiterControlInjectedMessageTests::InjectedContextMenuWithoutFocusTargetsPublicRoot()
+{
+    TestCleanupWrapper cleanup;
+
+    auto log = std::make_shared<ContextMenuLog>();
+    xaml_controls::Grid^ root = nullptr;
+    ::Windows::Foundation::Point rootOrigin{};
+    IUnknown* rootIdentity = nullptr;
+    bool hasFocusedElement = true;
+
+    auto rootRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, RightTapped);
+
+    RunOnUIThread([&]()
+    {
+        // Nothing in this content can take focus.
+        root = ref new xaml_controls::Grid();
+        root->Width = 300;
+        root->Height = 200;
+        root->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        root->VerticalAlignment = xaml::VerticalAlignment::Top;
+        auto textBlock = ref new xaml_controls::TextBlock();
+        textBlock->Text = L"Nothing focusable";
+        root->Children->Append(textBlock);
+        TestServices::WindowHelper->WindowContent = root;
+
+        Platform::WeakReference weakRoot(root);
+        rootRightTappedRegistration.Attach(root, ref new xaml_input::RightTappedEventHandler([log, weakRoot](Platform::Object^ sender, xaml_input::RightTappedRoutedEventArgs^ args)
+        {
+            RecordRightTapped(log->panel, sender, weakRoot, args);
+        }));
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    double rootWidth = 0.0;
+    double rootHeight = 0.0;
+    RunOnUIThread([&]()
+    {
+        hasFocusedElement = xaml_input::FocusManager::GetFocusedElement(root->XamlRoot) != nullptr;
+        rootOrigin = GetRootOrigin(root);
+        rootIdentity = IdentityOf(root);
+        rootWidth = root->ActualWidth;
+        rootHeight = root->ActualHeight;
+    });
+    VERIFY_IS_FALSE(hasFocusedElement, L"Nothing in this content can take focus.");
+    VERIFY_ARE_EQUAL(300.0, rootWidth);
+    VERIFY_ARE_EQUAL(200.0, rootHeight);
+
+    const ::Windows::Foundation::Point rootCenter(150.0f, 100.0f);
+    VERIFY_IS_TRUE(InjectContextMenu(root));
+    VerifyRightTapped(log->panel, 1, rootIdentity, rootCenter, rootCenter, Offset(rootOrigin, rootCenter.X, rootCenter.Y));
 }
 
 }

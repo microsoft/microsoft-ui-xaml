@@ -237,6 +237,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(RevealFocusTravelingSpotlight)
+                TEST_METHOD_PROPERTY(L"Description", L"Moving reveal focus down, up, right and left between 200x100 buttons animates the traveling spotlight from outside the new element (on the side focus came from) to its center, with a duration proportional to the distance traveled; the first focus has no traveling spotlight")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(RevealFocusTravelingThreshold)
+                TEST_METHOD_PROPERTY(L"Description", L"The traveling spotlight runs only when the new element is more than 70 DIPs long in the direction of travel (70 does not, 71 does, vertically and horizontally), and an exactly diagonal move travels vertically")
+            END_TEST_METHOD()
+
             struct NudgeInsideArgs
             {
                 ::Windows::UI::Color PrimaryColor = Microsoft::UI::Colors::Yellow;

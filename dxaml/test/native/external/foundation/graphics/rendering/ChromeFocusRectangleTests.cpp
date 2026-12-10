@@ -16,6 +16,9 @@
 #include <FocusTestHelper.h>
 #include <WUCRenderingScopeGuard.h>
 #include <RuntimeEnabledFeatureOverride.h>
+#include <HostingCoverageXamlTestHooks.h>
+#include <fstream>
+#include <sstream>
 
 using namespace ::Windows::UI;
 using namespace Microsoft::UI::Xaml;
@@ -106,6 +109,289 @@ public:
     bool m_mockDCompAttached;
     WUCRenderingScopeGuard m_guard;
 };
+
+namespace
+{
+    namespace XmlDom = ::Windows::Data::Xml::Dom;
+
+    struct RevealKeyFrame
+    {
+        double time = 0.0;
+        double x = 0.0;
+        double y = 0.0;
+        double z = 0.0;
+        double value = 0.0;
+    };
+
+    struct RevealKeyFrameAnimation
+    {
+        bool present = false;
+        double durationSeconds = 0.0;
+        std::vector<RevealKeyFrame> keyFrames;
+    };
+
+    struct RevealLightAnimations
+    {
+        RevealKeyFrameAnimation travelingOffset;
+        RevealKeyFrameAnimation defaultIntensity;
+    };
+
+    // Traveling spotlight of the newly focused element, in its local coordinates (RevealMotion).
+    struct ExpectedTravel
+    {
+        float startX;
+        float startY;
+        float endX;
+        float endY;
+        float spotlightSize;    // max(ActualWidth, ActualHeight): the Z of both key frames
+        float travelDistance;   // ActualHeight for vertical moves, ActualWidth for horizontal moves
+    };
+
+    // The mock DComp dump omits attributes whose value is 0.
+    double ReadNumberAttribute(XmlDom::XmlElement^ element, Platform::String^ name)
+    {
+        Platform::String^ text = element->GetAttribute(name);
+        if (text == nullptr || text->Length() == 0)
+        {
+            return 0.0;
+        }
+
+        std::wistringstream stream(text->Data());
+        stream.imbue(std::locale::classic());
+        double value = 0.0;
+        stream >> value;
+        VERIFY_IS_FALSE(stream.fail());
+        return value;
+    }
+
+    RevealKeyFrameAnimation ReadKeyFrameAnimation(XmlDom::IXmlNode^ light, Platform::String^ propertyName)
+    {
+        RevealKeyFrameAnimation animation;
+        XmlDom::IXmlNode^ animationNode = light->SelectSingleNode(propertyName + L"/KeyFrameAnimation");
+        if (animationNode != nullptr)
+        {
+            animation.present = true;
+            animation.durationSeconds = ReadNumberAttribute(safe_cast<XmlDom::XmlElement^>(animationNode), L"Duration");
+
+            XmlDom::XmlNodeList^ keyFrameNodes = animationNode->SelectNodes(L"KeyFrame");
+            for (unsigned int i = 0; i < keyFrameNodes->Length; ++i)
+            {
+                auto keyFrameElement = safe_cast<XmlDom::XmlElement^>(keyFrameNodes->Item(i));
+                RevealKeyFrame keyFrame;
+                keyFrame.time = ReadNumberAttribute(keyFrameElement, L"Time");
+                keyFrame.x = ReadNumberAttribute(keyFrameElement, L"X");
+                keyFrame.y = ReadNumberAttribute(keyFrameElement, L"Y");
+                keyFrame.z = ReadNumberAttribute(keyFrameElement, L"Z");
+                keyFrame.value = ReadNumberAttribute(keyFrameElement, L"Value");
+                animation.keyFrames.push_back(keyFrame);
+            }
+        }
+        return animation;
+    }
+
+    // Saves the mock DComp tree the way VerifyMockDCompOutput does (it lists every composition light with the animations
+    // started on it) and reads the Offset animation of the traveling spotlight (the only reveal light with a
+    // CoordinateSpace, RevealFocusSource::SetupSpotLight) and the Intensity animation of the default ambient light (the
+    // only other light animated once, the pulsing light repeats forever).
+    RevealLightAnimations ReadRevealLights(Platform::String^ step)
+    {
+        wchar_t tempFolder[MAX_PATH + 1] = {};
+        VERIFY_IS_GREATER_THAN(::GetTempPathW(ARRAYSIZE(tempFolder), tempFolder), 0ul);
+        const std::wstring pathAndTestName = std::wstring(tempFolder) + L"ChromeFocusRectangleTests_RevealTraveling";
+        const std::wstring extension = L".out.xml";
+        const std::wstring filePath = pathAndTestName + L"." + step->Data() + extension;
+
+        // Never read a dump left by an earlier step or run.
+        ::DeleteFileW(filePath.c_str());
+        auto deleteDump = wil::scope_exit([filePath]()
+        {
+            ::DeleteFileW(filePath.c_str());
+        });
+
+        HRESULT saveResult = E_UNEXPECTED;
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                auto hooks = HostingCoverageXamlTestHooks::GetForCurrentThread();
+                if (hooks == nullptr)
+                {
+                    saveResult = E_POINTER;
+                    return;
+                }
+
+                Microsoft::WRL::ComPtr<HostingCoverageXamlTestHooks::wfc::IVectorView<IInspectable*>> rootVisuals;
+                hooks->GetAllRootVisualsNoRef(rootVisuals.ReleaseAndGetAddressOf());
+
+                auto mockDevice = safe_cast<MockDComp::IMockDCompDevice2^>(TestServices::WindowHelper->MockDCompDevice);
+                MockDComp::FileNameInfo fileNameInfo;
+                fileNameInfo.pathAndTestName = ref new Platform::String(pathAndTestName.c_str());
+                fileNameInfo.variation = step;
+                fileNameInfo.extension = ref new Platform::String(extension.c_str());
+
+                ::Windows::Foundation::Collections::IIterable<unsigned int>^ surfaceIds = nullptr;
+                mockDevice->SaveToFile(
+                    reinterpret_cast<::Windows::Foundation::Collections::IVectorView<Platform::Object^>^>(static_cast<IInspectable*>(rootVisuals.Get())),
+                    fileNameInfo,
+                    MockDComp::AnimationComparison::NoComparison,
+                    MockDComp::SurfaceComparison::NoComparison,
+                    MockDComp::SaveToFileOptions::None,
+                    &surfaceIds);
+                saveResult = S_OK;
+            }
+            catch (Platform::Exception^ e)
+            {
+                saveResult = e->HResult;
+            }
+        });
+        VERIFY_SUCCEEDED(saveResult);
+
+        std::string utf8;
+        {
+            std::ifstream file(filePath, std::ios::binary);
+            VERIFY_IS_TRUE(file.good());
+            utf8.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+        }
+        VERIFY_IS_FALSE(utf8.empty());
+
+        const int length = ::MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
+        VERIFY_IS_GREATER_THAN(length, 0);
+        std::wstring xml(static_cast<size_t>(length), L'\0');
+        VERIFY_ARE_EQUAL(length, ::MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), &xml[0], length));
+
+        // LoadXml parses a UTF-16 string, so drop the UTF-8 encoding declaration.
+        if (xml.compare(0, 5, L"<?xml") == 0)
+        {
+            const size_t declarationEnd = xml.find(L"?>");
+            VERIFY_IS_TRUE(declarationEnd != std::wstring::npos);
+            xml.erase(0, declarationEnd + 2);
+        }
+
+        auto document = ref new XmlDom::XmlDocument();
+        document->LoadXml(ref new Platform::String(xml.c_str()));
+
+        XmlDom::XmlNodeList^ spotlights = document->SelectNodes(L"/Compositor/Light[@HasCoordinateSpace='True']");
+        VERIFY_ARE_EQUAL(1u, spotlights->Length);
+        XmlDom::IXmlNode^ spotlight = spotlights->Item(0);
+        LOG_OUTPUT(L"[%s] Traveling spotlight: %s", step->Data(), spotlight->GetXml()->Data());
+
+        XmlDom::XmlNodeList^ defaultLights = document->SelectNodes(
+            L"/Compositor/Light[@HasCoordinateSpace='False'][Intensity/KeyFrameAnimation[not(@IterationCount)]]");
+        VERIFY_ARE_EQUAL(1u, defaultLights->Length);
+        XmlDom::IXmlNode^ defaultLight = defaultLights->Item(0);
+        LOG_OUTPUT(L"[%s] Default ambient light: %s", step->Data(), defaultLight->GetXml()->Data());
+
+        RevealLightAnimations animations;
+        animations.travelingOffset = ReadKeyFrameAnimation(spotlight, L"Offset");
+        animations.defaultIntensity = ReadKeyFrameAnimation(defaultLight, L"Intensity");
+        return animations;
+    }
+
+    void VerifyClose(double expected, double actual, double tolerance, const wchar_t* what)
+    {
+        LOG_OUTPUT(L"%s: expected %f, actual %f", what, expected, actual);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(expected - actual), tolerance);
+    }
+
+    // RevealFocusAnimator::AnimateDefaultLight over AmbientLightDuration (1 s): a traveling move gets a short pulse
+    // DefaultLightIntensityMax 1 -> DefaultLightIntensity 0.5; otherwise DefaultLightIntensityMin 0.4 -> Max 1 (at 0.1) -> 0.5.
+    void VerifyDefaultLightIntensity(const RevealKeyFrameAnimation& intensity, bool traveling)
+    {
+        constexpr double tolerance = 0.001;
+        VERIFY_IS_TRUE(intensity.present);
+        VerifyClose(1.0, intensity.durationSeconds, tolerance, L"Default light duration");
+
+        const std::vector<std::pair<double, double>> expected = traveling
+            ? std::vector<std::pair<double, double>>{ { 0.0, 1.0 }, { 1.0, 0.5 } }
+            : std::vector<std::pair<double, double>>{ { 0.0, 0.4 }, { 0.1, 1.0 }, { 1.0, 0.5 } };
+        VERIFY_ARE_EQUAL(expected.size(), intensity.keyFrames.size());
+        for (size_t i = 0; i < expected.size(); ++i)
+        {
+            VerifyClose(expected[i].first, intensity.keyFrames[i].time, tolerance, L"Default light key frame time");
+            VerifyClose(expected[i].second, intensity.keyFrames[i].value, tolerance, L"Default light key frame value");
+        }
+    }
+
+    void VerifyNoTravelingSpotlight(Platform::String^ step)
+    {
+        const auto animations = ReadRevealLights(step);
+        VERIFY_IS_FALSE(animations.travelingOffset.present);
+        VerifyDefaultLightIntensity(animations.defaultIntensity, false);
+    }
+
+    void VerifyTravelingSpotlight(Platform::String^ step, const ExpectedTravel& expected)
+    {
+        // The dump rounds numbers to a few significant digits.
+        constexpr double positionTolerance = 0.05;
+        constexpr double timeTolerance = 0.001;
+
+        // RevealFocusDefaultValue: the spotlight crosses the travel distance at SpotLightSpeed = 700 DIPs per second.
+        // The InnerConeIntensity/OuterConeIntensity animations started with it are not listed by the mock DComp dump.
+        const double spotlightSeconds = expected.travelDistance / 700.0;
+        const auto animations = ReadRevealLights(step);
+
+        VERIFY_IS_TRUE(animations.travelingOffset.present);
+        VerifyClose(spotlightSeconds, animations.travelingOffset.durationSeconds, timeTolerance, L"Offset duration");
+        VERIFY_ARE_EQUAL(static_cast<size_t>(2), animations.travelingOffset.keyFrames.size());
+        const RevealKeyFrame& start = animations.travelingOffset.keyFrames[0];
+        const RevealKeyFrame& end = animations.travelingOffset.keyFrames[1];
+        VerifyClose(0.0, start.time, timeTolerance, L"Start time");
+        VerifyClose(expected.startX, start.x, positionTolerance, L"Start X");
+        VerifyClose(expected.startY, start.y, positionTolerance, L"Start Y");
+        VerifyClose(expected.spotlightSize, start.z, positionTolerance, L"Start Z");
+        VerifyClose(1.0, end.time, timeTolerance, L"End time");
+        VerifyClose(expected.endX, end.x, positionTolerance, L"End X");
+        VerifyClose(expected.endY, end.y, positionTolerance, L"End Y");
+        VerifyClose(expected.spotlightSize, end.z, positionTolerance, L"End Z");
+
+        VerifyDefaultLightIntensity(animations.defaultIntensity, true);
+    }
+
+    void FocusWithKeyboard(FrameworkElement^ root, Platform::String^ name)
+    {
+        bool found = false;
+        bool focused = false;
+        bool isKeyboardFocus = false;
+        RunOnUIThread([&]()
+        {
+            auto control = dynamic_cast<Control^>(root->FindName(name));
+            found = control != nullptr;
+            if (found)
+            {
+                focused = control->Focus(FocusState::Keyboard);
+                isKeyboardFocus = control->FocusState == FocusState::Keyboard;
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Focused %s", name->Data());
+        VERIFY_IS_TRUE(found);
+        VERIFY_IS_TRUE(focused);
+        VERIFY_IS_TRUE(isKeyboardFocus);
+    }
+
+    FrameworkElement^ LoadRevealTravelingScene(Platform::String^ xaml)
+    {
+        FrameworkElement^ root = nullptr;
+        HRESULT loadResult = E_UNEXPECTED;
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                root = safe_cast<FrameworkElement^>(XamlReader::Load(xaml));
+                TestServices::WindowHelper->WindowContent = root;
+                loadResult = S_OK;
+            }
+            catch (Platform::Exception^ e)
+            {
+                loadResult = e->HResult;
+            }
+        });
+        VERIFY_SUCCEEDED(loadResult);
+        TestServices::WindowHelper->WaitForIdle();
+        return root;
+    }
+}
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation {
     namespace Graphics {
@@ -1849,6 +2135,101 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             auto root = helper.LoadAndSetFocus(xaml, L"button");
             TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison, L"BorderlessRect");
+        }
+
+        void ChromeFocusRectangleTests::RevealFocusTravelingSpotlight()
+        {
+            TestCleanupWrapper cleanup;
+
+            // The traveling spotlight only runs with animations enabled (RevealFocusSource::IsTravelingFocusEnabled).
+            RuntimeEnabledFeatureOverride enableGlobalAnimations(
+                RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
+
+            FocusRectSetupHelper helper(DCompRendering::WUCCompleteSynchronousCompTree, FocusVisualKind::Reveal);
+
+            // 200x100 buttons: vertical moves travel the height (100), horizontal moves the width (200), and the spotlight
+            // size is max(200, 100) = 200. The spotlight always ends at the center (100, 50) of the new button.
+            auto root = LoadRevealTravelingScene(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' "
+                L"      Margin='40' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <Grid.RowDefinitions><RowDefinition Height='100'/><RowDefinition Height='100'/></Grid.RowDefinitions>"
+                L"  <Grid.ColumnDefinitions><ColumnDefinition Width='200'/><ColumnDefinition Width='200'/></Grid.ColumnDefinitions>"
+                L"  <Button x:Name='topLeft' Width='200' Height='100' Margin='0' Content='Top left'/>"
+                L"  <Button x:Name='topRight' Grid.Column='1' Width='200' Height='100' Margin='0' Content='Top right'/>"
+                L"  <Button x:Name='bottomLeft' Grid.Row='1' Width='200' Height='100' Margin='0' Content='Bottom left'/>"
+                L"</Grid>");
+
+            // Without a previously focused element the direction is None, which has no travel distance.
+            FocusWithKeyboard(root, L"topLeft");
+            VerifyNoTravelingSpotlight(L"Initial");
+
+            // The previous element is above: the spotlight travels down from 2 * 200 above the new element.
+            FocusWithKeyboard(root, L"bottomLeft");
+            VerifyTravelingSpotlight(L"Down", { 100, -400, 100, 50, 200, 100 });
+
+            // The previous element is below: the spotlight travels up from 2 * 200 below the new element's bottom edge (100).
+            FocusWithKeyboard(root, L"topLeft");
+            VerifyTravelingSpotlight(L"Up", { 100, 500, 100, 50, 200, 100 });
+
+            // The previous element is on the left: the spotlight travels right from 2 * 200 left of the new element.
+            FocusWithKeyboard(root, L"topRight");
+            VerifyTravelingSpotlight(L"Right", { -400, 50, 100, 50, 200, 200 });
+
+            // The previous element is on the right: the spotlight travels left from 2 * 200 right of the new element's right
+            // edge (200).
+            FocusWithKeyboard(root, L"topLeft");
+            VerifyTravelingSpotlight(L"Left", { 600, 50, 100, 50, 200, 200 });
+        }
+
+        void ChromeFocusRectangleTests::RevealFocusTravelingThreshold()
+        {
+            TestCleanupWrapper cleanup;
+
+            RuntimeEnabledFeatureOverride enableGlobalAnimations(
+                RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
+
+            FocusRectSetupHelper helper(DCompRendering::WUCCompleteSynchronousCompTree, FocusVisualKind::Reveal);
+
+            // The spotlight travels only when the new element is longer than SmallTravelingSpotLightThreshold (70) in the
+            // direction of travel. d2 is (100, 100) away from d1, so moves between them are exactly diagonal.
+            auto root = LoadRevealTravelingScene(
+                L"<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' "
+                L"        Margin='40' Width='560' Height='460' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <Button x:Name='height71' Canvas.Left='0' Canvas.Top='0' Width='160' Height='71' Margin='0'/>"
+                L"  <Button x:Name='height70' Canvas.Left='0' Canvas.Top='150' Width='160' Height='70' Margin='0'/>"
+                L"  <Button x:Name='width71' Canvas.Left='300' Canvas.Top='0' Width='71' Height='160' Margin='0'/>"
+                L"  <Button x:Name='width70' Canvas.Left='450' Canvas.Top='0' Width='70' Height='160' Margin='0'/>"
+                L"  <Button x:Name='d1' Canvas.Left='200' Canvas.Top='260' Width='100' Height='100' Margin='0'/>"
+                L"  <Button x:Name='d2' Canvas.Left='300' Canvas.Top='360' Width='150' Height='90' Margin='0'/>"
+                L"</Canvas>");
+
+            FocusWithKeyboard(root, L"height71");
+
+            LOG_OUTPUT(L"Down onto an element 70 high: too small to travel.");
+            FocusWithKeyboard(root, L"height70");
+            VerifyNoTravelingSpotlight(L"Down70");
+
+            LOG_OUTPUT(L"Up onto an element 71 high: travels up from 2 * 160 below its bottom edge (71).");
+            FocusWithKeyboard(root, L"height71");
+            VerifyTravelingSpotlight(L"Up71", { 80, 391, 80, 35.5f, 160, 71 });
+
+            LOG_OUTPUT(L"Right onto an element 71 wide: travels right from 2 * 160 on its left.");
+            FocusWithKeyboard(root, L"width71");
+            VerifyTravelingSpotlight(L"Right71", { -320, 80, 35.5f, 80, 160, 71 });
+
+            LOG_OUTPUT(L"Right onto an element 70 wide: too small to travel.");
+            FocusWithKeyboard(root, L"width70");
+            VerifyNoTravelingSpotlight(L"Right70");
+
+            FocusWithKeyboard(root, L"d1");
+
+            LOG_OUTPUT(L"Diagonally down-right onto the 150x90 d2: the vertical direction wins, so it travels down over its height.");
+            FocusWithKeyboard(root, L"d2");
+            VerifyTravelingSpotlight(L"DiagonalDown", { 75, -300, 75, 45, 150, 90 });
+
+            LOG_OUTPUT(L"Diagonally up-left onto the 100x100 d1: travels up from 2 * 100 below its bottom edge (100).");
+            FocusWithKeyboard(root, L"d1");
+            VerifyTravelingSpotlight(L"DiagonalUp", { 50, 300, 50, 50, 100, 100 });
         }
     }
 } } } } }

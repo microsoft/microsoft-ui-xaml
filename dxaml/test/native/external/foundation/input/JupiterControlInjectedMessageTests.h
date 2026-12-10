@@ -9,7 +9,7 @@ namespace Microsoft::UI::Xaml::Tests::Foundation::Input {
 
 //
 // Window messages that a desktop Xaml host delivers to Xaml's main control (key up, focus-cue state, paint, capture
-// change). Desktop input reaches Xaml through the content island, so these tests deliver the messages with the
+// change, context menu). Desktop input reaches Xaml through the content island, so these tests deliver the messages with the
 // IXamlTestHooks::InjectWindowMessage test hook, which also reports whether Xaml handled each message.
 //
 class JupiterControlInjectedMessageTests : public WEX::TestClass<JupiterControlInjectedMessageTests>
@@ -32,6 +32,14 @@ public:
 
     BEGIN_TEST_METHOD(InjectedUpdateUIStateAndPaintMessagesAreProcessed)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies that WM_UPDATEUISTATE updates the last input device only when the hide-focus flag is part of the change (clear means keyboard, set means none) and is reported unhandled, and that WM_PAINT is reported handled and leaves rendering and layout working.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(InjectedContextMenuRaisesRightTappedAtFocusedElement)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies that WM_CONTEXTMENU raises a mouse RightTapped on the focused element at its center that bubbles unless an app handler handles it, that the message is reported handled either way (the content root handles an unhandled mouse RightTapped), and that a focused Hyperlink, which is not a UIElement, is the source at the root origin.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(InjectedContextMenuWithoutFocusTargetsPublicRoot)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies that WM_CONTEXTMENU without a focused element raises a mouse RightTapped on the window content at its center and is reported handled.")
     END_TEST_METHOD()
 };
 

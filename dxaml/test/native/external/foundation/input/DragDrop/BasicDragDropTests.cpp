@@ -12,6 +12,9 @@
 #include <fileloader.h>
 #include <collection.h>
 #include <XamlLogging.h>
+#include <ControlHelper.h>
+#include <HostingCoverageTestHelpers.h>
+#include <wil/resource.h>
 
 using namespace ::Windows::Foundation;
 using namespace Microsoft::UI::Xaml;
@@ -4822,6 +4825,712 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     m_source->CanDrag = m_originalCanDrag;
                 });
 
+        }
+
+        namespace
+        {
+            // Public interface IDs of Microsoft.UI.Xaml.IDragUI and Microsoft.UI.Xaml.IDragUIOverride (Microsoft.UI.Xaml.winmd).
+            const IID IID_PublicIDragUI = { 0x35f170e0, 0x93bf, 0x58da, { 0x87, 0x7a, 0x8e, 0xc7, 0x7d, 0x8d, 0x9f, 0x00 } };
+            const IID IID_PublicIDragUIOverride = { 0x3260b18b, 0x70df, 0x5df2, { 0xb9, 0x8a, 0x56, 0xbe, 0xb0, 0x60, 0x1f, 0x79 } };
+
+            std::wstring ToWString(Platform::String^ value)
+            {
+                return (value == nullptr) ? std::wstring() : std::wstring(value->Data(), value->Length());
+            }
+
+            using ::Microsoft::UI::Xaml::Tests::Common::HostingCoverage::CallAndGetHResult;
+
+            template <typename TRegistration>
+            void DetachIfAttached(TRegistration& registration)
+            {
+                try
+                {
+                    if (registration.IsAttached())
+                    {
+                        registration.Detach();
+                    }
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Ignoring a failure to detach an event handler");
+                }
+            }
+
+            // Public IInspectable identity of a WinRT object: its runtime class name and whether GetIids lists an interface.
+            struct InspectableIdentity
+            {
+                HRESULT classNameHr = E_PENDING;
+                std::wstring className;
+                HRESULT iidsHr = E_PENDING;
+                bool listsIid = false;
+            };
+
+            InspectableIdentity ReadInspectableIdentity(Platform::Object^ object, REFIID iid)
+            {
+                InspectableIdentity identity;
+                auto inspectable = reinterpret_cast<::IInspectable*>(object);
+
+                HSTRING name = nullptr;
+                identity.classNameHr = inspectable->GetRuntimeClassName(&name);
+                if (SUCCEEDED(identity.classNameHr))
+                {
+                    identity.className = WindowsGetStringRawBuffer(name, nullptr);
+                    WindowsDeleteString(name);
+                }
+
+                ULONG count = 0;
+                IID* iids = nullptr;
+                identity.iidsHr = inspectable->GetIids(&count, &iids);
+                for (ULONG i = 0; SUCCEEDED(identity.iidsHr) && iids != nullptr && i < count; i++)
+                {
+                    identity.listsIid = identity.listsIid || InlineIsEqualGUID(iids[i], iid);
+                }
+                CoTaskMemFree(iids);
+                return identity;
+            }
+
+            // What a drop target Border and its drag source observe; written on the UI thread.
+            struct DropRecord
+            {
+                unsigned int dragEnterCount = 0;
+                unsigned int dropCount = 0;
+                unsigned int dropCompletedCount = 0;
+                DataPackageOperation dropResult = DataPackageOperation::None;
+                std::wstring droppedText;
+                HRESULT droppedTextHr = E_PENDING;
+                std::shared_ptr<Event> droppedTextEvent = std::make_shared<Event>();
+                std::shared_ptr<Event> dropCompletedEvent = std::make_shared<Event>();
+            };
+
+            // Reads the dropped text under a drop deferral and completes it on the UI thread.
+            void ReadDroppedText(DragEventArgs^ args, std::shared_ptr<DropRecord> record)
+            {
+                ::Microsoft::UI::Xaml::DragOperationDeferral^ deferral = nullptr;
+                try
+                {
+                    auto dispatcher = TestServices::WindowHelper->CurrentDispatcher;
+                    deferral = args->GetDeferral();
+                    concurrency::create_task(args->DataView->GetTextAsync()).then([record, deferral, dispatcher](concurrency::task<Platform::String^> textTask)
+                    {
+                        std::wstring text;
+                        HRESULT hr = S_OK;
+                        try
+                        {
+                            text = ToWString(textTask.get());
+                        }
+                        catch (Platform::Exception^ e)
+                        {
+                            hr = e->HResult;
+                        }
+
+                        bool enqueued = false;
+                        try
+                        {
+                            enqueued = dispatcher->TryEnqueue(ref new ::Microsoft::UI::Dispatching::DispatcherQueueHandler([record, deferral, text, hr]()
+                            {
+                                record->droppedText = text;
+                                record->droppedTextHr = hr;
+                                CallAndGetHResult([&]() { deferral->Complete(); });
+                                record->droppedTextEvent->Set();
+                            }));
+                        }
+                        catch (Platform::Exception^ e)
+                        {
+                            LOG_OUTPUT(L"Could not queue the drop completion: 0x%08x", e->HResult);
+                        }
+
+                        if (!enqueued)
+                        {
+                            record->droppedTextHr = E_ABORT;
+                            record->droppedTextEvent->Set();
+                        }
+                    });
+                }
+                catch (Platform::Exception^ e)
+                {
+                    record->droppedTextHr = e->HResult;
+                    if (deferral != nullptr)
+                    {
+                        CallAndGetHResult([&]() { deferral->Complete(); });
+                    }
+                    record->droppedTextEvent->Set();
+                }
+            }
+
+            // Accepts Copy drops on the target, reads the dropped text and records the source's DropCompleted.
+            struct DropRecorder
+            {
+                DropRecorder(UIElement^ source, UIElement^ target)
+                {
+                    auto record = Record;
+                    DragEnterRegistration.Attach(target, ref new DragEventHandler([record](Platform::Object^, DragEventArgs^ args)
+                    {
+                        record->dragEnterCount++;
+                        args->AcceptedOperation = DataPackageOperation::Copy;
+                    }));
+                    DragOverRegistration.Attach(target, ref new DragEventHandler([](Platform::Object^, DragEventArgs^ args)
+                    {
+                        args->AcceptedOperation = DataPackageOperation::Copy;
+                    }));
+                    DropRegistration.Attach(target, ref new DragEventHandler([record](Platform::Object^, DragEventArgs^ args)
+                    {
+                        record->dropCount++;
+                        args->AcceptedOperation = DataPackageOperation::Copy;
+                        ReadDroppedText(args, record);
+                    }));
+                    DropCompletedRegistration.Attach(source, ref new wf::TypedEventHandler<UIElement^, DropCompletedEventArgs^>([record](UIElement^, DropCompletedEventArgs^ args)
+                    {
+                        record->dropCompletedCount++;
+                        record->dropResult = args->DropResult;
+                        record->dropCompletedEvent->Set();
+                    }));
+                }
+
+                void Detach()
+                {
+                    DetachIfAttached(DragEnterRegistration);
+                    DetachIfAttached(DragOverRegistration);
+                    DetachIfAttached(DropRegistration);
+                    DetachIfAttached(DropCompletedRegistration);
+                }
+
+                std::shared_ptr<DropRecord> Record = std::make_shared<DropRecord>();
+                SafeEventRegistrationType(UIElement, DragEnter) DragEnterRegistration = CreateSafeEventRegistration(UIElement, DragEnter);
+                SafeEventRegistrationType(UIElement, DragOver) DragOverRegistration = CreateSafeEventRegistration(UIElement, DragOver);
+                SafeEventRegistrationType(UIElement, Drop) DropRegistration = CreateSafeEventRegistration(UIElement, Drop);
+                SafeEventRegistrationType(UIElement, DropCompleted) DropCompletedRegistration = CreateSafeEventRegistration(UIElement, DropCompleted);
+            };
+
+            // Waits for the drag in flight to complete, then checks the cumulative counts and that it dropped once more as a Copy carrying expectedText.
+            void VerifyCopyDrop(const std::shared_ptr<DropRecord>& record, unsigned int expectedEnters, unsigned int expectedDrops, const wchar_t* expectedText)
+            {
+                record->dropCompletedEvent->WaitForDefault();
+                record->droppedTextEvent->WaitForDefault();
+                RestoreForegroundWindowIfAvailable();
+                TestServices::WindowHelper->WaitForIdle();
+
+                DropRecord snapshot;
+                RunOnUIThread([&]()
+                {
+                    snapshot = *record;
+                    record->dropCompletedEvent->Reset();
+                    record->droppedTextEvent->Reset();
+                });
+
+                VERIFY_ARE_EQUAL(expectedEnters, snapshot.dragEnterCount);
+                VERIFY_ARE_EQUAL(expectedDrops, snapshot.dropCount);
+                VERIFY_ARE_EQUAL(expectedDrops, snapshot.dropCompletedCount);
+                VERIFY_ARE_EQUAL(DataPackageOperation::Copy, snapshot.dropResult);
+                VERIFY_ARE_EQUAL(S_OK, snapshot.droppedTextHr);
+                VERIFY_ARE_EQUAL(std::wstring(expectedText), snapshot.droppedText);
+            }
+        }
+
+        //------------------------------------------------------------------------
+        // DragUI anchor-point overloads, null-bitmap rejection, data package content and IInspectable identity.
+        //------------------------------------------------------------------------
+        void BasicDragDropTests::CanSetDragUIContentWithAnchorPoint()
+        {
+            TestCleanupWrapper cleanup([]() { BasicDragDropTests::DndTestCleanup(); });
+            EnsureDataExchangeHostStarted();
+
+            struct DragUIContentRecord
+            {
+                unsigned int dragStartingCount = 0;
+                InspectableIdentity dragUIIdentity;
+                HRESULT nullBitmapImageHr = E_PENDING;
+                HRESULT bitmapImageHr = E_PENDING;
+                HRESULT nullSoftwareBitmapHr = E_PENDING;
+                HRESULT softwareBitmapHr = E_PENDING;
+                HRESULT softwareBitmapBeforeDataPackageHr = E_PENDING;
+                HRESULT dataPackageHr = E_PENDING;
+            };
+            auto record = std::make_shared<DragUIContentRecord>();
+            static const wchar_t* const dragTexts[] = { L"DragUI bitmap image with anchor", L"DragUI software bitmap with anchor", L"DragUI data package content" };
+
+            auto softwareBitmap = ref new SoftwareBitmap(BitmapPixelFormat::Bgra8, 48, 32, BitmapAlphaMode::Premultiplied);
+            BitmapImage^ bitmapImage = nullptr;
+            DragDropTestScene scene;
+            RunOnUIThread([&]()
+            {
+                bitmapImage = ref new BitmapImage(ref new Uri(GetPackageFolder() + L"resources\\native\\external\\foundation\\input\\dragdrop\\pussinboots.jpg"));
+                scene.Rectangle->CanDrag = true;
+                scene.Border->AllowDrop = true;
+            });
+
+            DropRecorder recorder(scene.Rectangle, scene.Border);
+            auto dragStartingRegistration = CreateSafeEventRegistration(UIElement, DragStarting);
+            dragStartingRegistration.Attach(scene.Rectangle, ref new wf::TypedEventHandler<UIElement^, DragStartingEventArgs^>([record, bitmapImage, softwareBitmap](UIElement^, DragStartingEventArgs^ args)
+            {
+                const unsigned int drag = ++record->dragStartingCount;
+                args->Data->RequestedOperation = DataPackageOperation::Copy;
+                args->Data->SetText(ref new Platform::String(dragTexts[(drag - 1) % ARRAYSIZE(dragTexts)]));
+                auto dragUI = args->DragUI;
+                if (drag == 1)
+                {
+                    record->dragUIIdentity = ReadInspectableIdentity(dragUI, IID_PublicIDragUI);
+                    const Point anchor = { 12.0f, 30.0f };
+                    record->nullBitmapImageHr = CallAndGetHResult([&]() { dragUI->SetContentFromBitmapImage(nullptr, anchor); });
+                    record->bitmapImageHr = CallAndGetHResult([&]() { dragUI->SetContentFromBitmapImage(bitmapImage, anchor); });
+                }
+                else if (drag == 2)
+                {
+                    const Point anchor = { 7.0f, 19.0f };
+                    record->nullSoftwareBitmapHr = CallAndGetHResult([&]() { dragUI->SetContentFromSoftwareBitmap(nullptr, anchor); });
+                    record->softwareBitmapHr = CallAndGetHResult([&]() { dragUI->SetContentFromSoftwareBitmap(softwareBitmap, anchor); });
+                }
+                else
+                {
+                    const Point anchor = { 3.0f, 21.0f };
+                    record->softwareBitmapBeforeDataPackageHr = CallAndGetHResult([&]() { dragUI->SetContentFromSoftwareBitmap(softwareBitmap, anchor); });
+                    record->dataPackageHr = CallAndGetHResult([&]() { dragUI->SetContentFromDataPackage(); });
+                }
+            }));
+
+            DragUIContentRecord snapshot;
+            for (unsigned int drag = 1; drag <= ARRAYSIZE(dragTexts); drag++)
+            {
+                LOG_OUTPUT(L"Drag %u: %s", drag, dragTexts[drag - 1]);
+                TestServices::InputHelper->DragFromCenter(scene.Rectangle, 150 /*relX*/, 0 /*relY*/, DefaultSpeed /*velocityFactor*/);
+                VerifyCopyDrop(recorder.Record, drag, drag, dragTexts[drag - 1]);
+                RunOnUIThread([&]() { snapshot = *record; });
+                VERIFY_ARE_EQUAL(drag, snapshot.dragStartingCount);
+            }
+
+            VERIFY_ARE_EQUAL(S_OK, snapshot.dragUIIdentity.classNameHr);
+            VERIFY_ARE_EQUAL(std::wstring(L"Microsoft.UI.Xaml.DragUI"), snapshot.dragUIIdentity.className);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.dragUIIdentity.iidsHr);
+            VERIFY_IS_TRUE(snapshot.dragUIIdentity.listsIid, L"GetIids lists IDragUI");
+
+            VERIFY_ARE_EQUAL(E_INVALIDARG, snapshot.nullBitmapImageHr);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.bitmapImageHr);
+            VERIFY_ARE_EQUAL(E_INVALIDARG, snapshot.nullSoftwareBitmapHr);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.softwareBitmapHr);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.softwareBitmapBeforeDataPackageHr);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.dataPackageHr);
+        }
+
+        //------------------------------------------------------------------------
+        // DragUI.SetContentFromDataPackage is refused once a deferred drag operation has started.
+        //------------------------------------------------------------------------
+        void BasicDragDropTests::SetContentFromDataPackageFailsAfterDragStarted()
+        {
+            TestCleanupWrapper cleanup([]() { BasicDragDropTests::DndTestCleanup(); });
+            EnsureDataExchangeHostStarted();
+
+            struct DeferredDragUIRecord
+            {
+                unsigned int dragStartingCount = 0;
+                HRESULT dataPackageBeforeStartHr = E_PENDING;
+                bool enqueued = false;
+                HRESULT dataPackageAfterStartHr = E_PENDING;
+                HRESULT softwareBitmapAfterStartHr = E_PENDING;
+                HRESULT completeHr = E_PENDING;
+                std::shared_ptr<Event> deferredWorkDone = std::make_shared<Event>();
+            };
+            auto record = std::make_shared<DeferredDragUIRecord>();
+            static const wchar_t* const dragText = L"DragUI deferred content";
+
+            auto softwareBitmap = ref new SoftwareBitmap(BitmapPixelFormat::Bgra8, 36, 20, BitmapAlphaMode::Premultiplied);
+            DragDropTestScene scene;
+            RunOnUIThread([&]()
+            {
+                scene.Rectangle->CanDrag = true;
+                scene.Border->AllowDrop = true;
+            });
+
+            DropRecorder recorder(scene.Rectangle, scene.Border);
+            auto dragStartingRegistration = CreateSafeEventRegistration(UIElement, DragStarting);
+            dragStartingRegistration.Attach(scene.Rectangle, ref new wf::TypedEventHandler<UIElement^, DragStartingEventArgs^>([record, softwareBitmap](UIElement^, DragStartingEventArgs^ args)
+            {
+                record->dragStartingCount++;
+                args->Data->RequestedOperation = DataPackageOperation::Copy;
+                args->Data->SetText(ref new Platform::String(dragText));
+
+                auto dragUI = args->DragUI;
+                record->dataPackageBeforeStartHr = CallAndGetHResult([&]() { dragUI->SetContentFromDataPackage(); });
+
+                // The drag operation starts when this handler returns with the deferral pending.
+                auto deferral = args->GetDeferral();
+                record->enqueued = TestServices::WindowHelper->CurrentDispatcher->TryEnqueue(ref new ::Microsoft::UI::Dispatching::DispatcherQueueHandler([record, dragUI, deferral, softwareBitmap]()
+                {
+                    record->dataPackageAfterStartHr = CallAndGetHResult([&]() { dragUI->SetContentFromDataPackage(); });
+                    const Point anchor = { 5.0f, 9.0f };
+                    record->softwareBitmapAfterStartHr = CallAndGetHResult([&]() { dragUI->SetContentFromSoftwareBitmap(softwareBitmap, anchor); });
+                    record->completeHr = CallAndGetHResult([&]() { deferral->Complete(); });
+                    record->deferredWorkDone->Set();
+                }));
+                if (!record->enqueued)
+                {
+                    record->completeHr = CallAndGetHResult([&]() { deferral->Complete(); });
+                    record->deferredWorkDone->Set();
+                }
+            }));
+
+            TestServices::InputHelper->DragFromCenter(scene.Rectangle, 150 /*relX*/, 0 /*relY*/, DefaultSpeed /*velocityFactor*/);
+            record->deferredWorkDone->WaitForDefault();
+            VerifyCopyDrop(recorder.Record, 1u, 1u, dragText);
+
+            DeferredDragUIRecord snapshot;
+            RunOnUIThread([&]() { snapshot = *record; });
+            VERIFY_ARE_EQUAL(1u, snapshot.dragStartingCount);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.dataPackageBeforeStartHr);
+            VERIFY_IS_TRUE(snapshot.enqueued);
+            VERIFY_ARE_EQUAL(HRESULT_FROM_WIN32(ERROR_INVALID_OPERATION), snapshot.dataPackageAfterStartHr);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.softwareBitmapAfterStartHr);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.completeHr);
+        }
+
+        //------------------------------------------------------------------------
+        // DragEventArgs.Data and DragUIOverride over a target, then the DragUIOverride given when the drag leaves the island for a windowed popup.
+        //------------------------------------------------------------------------
+        void BasicDragDropTests::CanUseDragEventArgsDataAndDragUIOverrideApis()
+        {
+            TestCleanupWrapper cleanup([]() { BasicDragDropTests::DndTestCleanup(); });
+            EnsureDataExchangeHostStarted();
+
+            struct DragUIOverrideRecord
+            {
+                unsigned int borderDragEnterCount = 0;
+                unsigned int borderDragOverCount = 0;
+                unsigned int borderDragLeaveCount = 0;
+                unsigned int rootDragLeaveCount = 0;
+                InspectableIdentity overrideIdentity;
+                HRESULT nullSoftwareBitmapHr = E_PENDING;
+                HRESULT softwareBitmapHr = E_PENDING;
+                HRESULT weakReferenceHr = E_PENDING;
+                bool weakReferenceResolvesToOverride = false;
+                bool overrideIsStringable = true;
+                HRESULT captionAndClearHr = E_PENDING;
+                std::wstring captionBeforeClear;
+                std::wstring captionAfterClear;
+                HRESULT dataHr = E_PENDING;
+                bool dataReturnsSetPackage = false;
+                bool dataIsNullAfterReset = false;
+                HRESULT leaveCaptionHr = E_PENDING;
+                std::wstring leaveCaptionInitial = L"<not read>";
+                std::wstring leaveCaptionAfterSet;
+                HRESULT leaveSoftwareBitmapHr = E_PENDING;
+                std::shared_ptr<Event> dragOverChecked = std::make_shared<Event>();
+                std::shared_ptr<Event> rootLeft = std::make_shared<Event>();
+                std::shared_ptr<Event> reentered = std::make_shared<Event>();
+            };
+            auto record = std::make_shared<DragUIOverrideRecord>();
+            static const wchar_t* const dragText = L"DragUIOverride source text";
+
+            auto softwareBitmap = ref new SoftwareBitmap(BitmapPixelFormat::Bgra8, 40, 24, BitmapAlphaMode::Premultiplied);
+            DragDropTestScene scene;
+            DropRecorder recorder(scene.Rectangle, scene.Border);
+
+            auto dragStartingRegistration = CreateSafeEventRegistration(UIElement, DragStarting);
+            auto borderDragEnterRegistration = CreateSafeEventRegistration(UIElement, DragEnter);
+            auto borderDragOverRegistration = CreateSafeEventRegistration(UIElement, DragOver);
+            auto borderDragLeaveRegistration = CreateSafeEventRegistration(UIElement, DragLeave);
+            auto rootDragLeaveRegistration = CreateSafeEventRegistration(UIElement, DragLeave);
+
+            UIElement^ root = nullptr;
+            bool originalRootAllowDrop = false;
+            Primitives::Popup^ leavePopup = nullptr;
+            Controls::Border^ leaveTarget = nullptr;
+            bool popupInCanvas = false;
+            auto restoreState = wil::scope_exit([&]()
+            {
+                DetachIfAttached(rootDragLeaveRegistration);
+                DetachIfAttached(borderDragLeaveRegistration);
+                DetachIfAttached(borderDragOverRegistration);
+                DetachIfAttached(borderDragEnterRegistration);
+                DetachIfAttached(dragStartingRegistration);
+                recorder.Detach();
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        if (leavePopup != nullptr)
+                        {
+                            leavePopup->IsOpen = false;
+                            leavePopup = nullptr;
+                        }
+                        leaveTarget = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Ignoring a failure to close the windowed popup");
+                }
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        if (root != nullptr)
+                        {
+                            root->AllowDrop = originalRootAllowDrop;
+                            root = nullptr;
+                        }
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Ignoring a failure to restore AllowDrop on the root element");
+                }
+            });
+
+            RunOnUIThread([&]()
+            {
+                scene.Rectangle->CanDrag = true;
+                scene.Border->AllowDrop = true;
+
+                // The root stays entered while the drag is inside the island, so it only gets DragLeave when the drag leaves the island.
+                for (DependencyObject^ parent = VisualTreeHelper::GetParent(scene.Border); parent != nullptr; parent = VisualTreeHelper::GetParent(parent))
+                {
+                    if (auto element = dynamic_cast<UIElement^>(parent))
+                    {
+                        root = element;
+                    }
+                }
+                if (root != nullptr)
+                {
+                    originalRootAllowDrop = root->AllowDrop;
+                    root->AllowDrop = true;
+                }
+
+                // A windowed popup is a separate island inside the window, below the Border.
+                leaveTarget = ref new Controls::Border();
+                leaveTarget->Width = 160;
+                leaveTarget->Height = 80;
+                leaveTarget->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Green);
+                leavePopup = ref new Primitives::Popup();
+                leavePopup->ShouldConstrainToRootBounds = false;
+                leavePopup->Child = leaveTarget;
+                Canvas::SetLeft(leavePopup, 100.0);
+                Canvas::SetTop(leavePopup, 200.0);
+                if (auto canvas = dynamic_cast<Canvas^>(VisualTreeHelper::GetParent(scene.Border)))
+                {
+                    canvas->Children->Append(leavePopup);
+                    popupInCanvas = true;
+                }
+            });
+            VERIFY_IS_NOT_NULL(root);
+            VERIFY_IS_TRUE(popupInCanvas);
+            TestServices::WindowHelper->WaitForIdle();
+
+            bool popupOpen = false;
+            bool popupConstrained = true;
+            RunOnUIThread([&]()
+            {
+                leavePopup->IsOpen = true;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                popupOpen = leavePopup->IsOpen;
+                popupConstrained = leavePopup->IsConstrainedToRootBounds;
+            });
+            VERIFY_IS_TRUE(popupOpen);
+            VERIFY_IS_FALSE(popupConstrained, L"The popup is windowed, so it is its own island");
+
+            dragStartingRegistration.Attach(scene.Rectangle, ref new wf::TypedEventHandler<UIElement^, DragStartingEventArgs^>([](UIElement^, DragStartingEventArgs^ args)
+            {
+                args->Data->RequestedOperation = DataPackageOperation::Copy;
+                args->Data->SetText(ref new Platform::String(dragText));
+            }));
+
+            borderDragEnterRegistration.Attach(scene.Border, ref new DragEventHandler([record, softwareBitmap](Platform::Object^, DragEventArgs^ args)
+            {
+                if (++record->borderDragEnterCount > 1)
+                {
+                    record->reentered->Set();
+                    return;
+                }
+
+                auto dragUIOverride = args->DragUIOverride;
+                record->overrideIdentity = ReadInspectableIdentity(dragUIOverride, IID_PublicIDragUIOverride);
+                record->nullSoftwareBitmapHr = CallAndGetHResult([&]() { dragUIOverride->SetContentFromSoftwareBitmap(nullptr); });
+                record->softwareBitmapHr = CallAndGetHResult([&]() { dragUIOverride->SetContentFromSoftwareBitmap(softwareBitmap); });
+                record->weakReferenceHr = CallAndGetHResult([&]()
+                {
+                    Platform::WeakReference weakReference(dragUIOverride);
+                    record->weakReferenceResolvesToOverride = ControlHelper::AreSameObject(weakReference.Resolve<::Microsoft::UI::Xaml::DragUIOverride>(), dragUIOverride);
+                });
+                record->overrideIsStringable = (dynamic_cast<::Windows::Foundation::IStringable^>(static_cast<Platform::Object^>(dragUIOverride)) != nullptr);
+            }));
+
+            borderDragOverRegistration.Attach(scene.Border, ref new DragEventHandler([record](Platform::Object^, DragEventArgs^ args)
+            {
+                if (++record->borderDragOverCount > 1)
+                {
+                    return;
+                }
+
+                auto dragUIOverride = args->DragUIOverride;
+                record->captionAndClearHr = CallAndGetHResult([&]()
+                {
+                    dragUIOverride->Caption = L"Move here";
+                    record->captionBeforeClear = ToWString(dragUIOverride->Caption);
+                    dragUIOverride->Clear();
+                    record->captionAfterClear = ToWString(dragUIOverride->Caption);
+                });
+
+                auto replacement = ref new DataPackage();
+                replacement->SetText(L"DragEventArgs replacement data");
+                record->dataHr = CallAndGetHResult([&]()
+                {
+                    args->Data = replacement;
+                    record->dataReturnsSetPackage = ControlHelper::AreSameObject(replacement, args->Data);
+                    args->Data = nullptr;
+                    record->dataIsNullAfterReset = (args->Data == nullptr);
+                });
+                record->dragOverChecked->Set();
+            }));
+
+            borderDragLeaveRegistration.Attach(scene.Border, ref new DragEventHandler([record](Platform::Object^, DragEventArgs^)
+            {
+                record->borderDragLeaveCount++;
+            }));
+
+            rootDragLeaveRegistration.Attach(root, ref new DragEventHandler([record, softwareBitmap](Platform::Object^, DragEventArgs^ args)
+            {
+                if (++record->rootDragLeaveCount > 1)
+                {
+                    return;
+                }
+
+                auto dragUIOverride = args->DragUIOverride;
+                record->leaveCaptionHr = CallAndGetHResult([&]()
+                {
+                    record->leaveCaptionInitial = ToWString(dragUIOverride->Caption);
+                    dragUIOverride->Caption = L"Leaving the island";
+                    record->leaveCaptionAfterSet = ToWString(dragUIOverride->Caption);
+                });
+                record->leaveSoftwareBitmapHr = CallAndGetHResult([&]() { dragUIOverride->SetContentFromSoftwareBitmap(softwareBitmap); });
+                record->rootLeft->Set();
+            }));
+
+            const auto sourcePoint = GetCenterPoint(scene.Rectangle);
+            const auto targetPoint = GetCenterPoint(scene.Border);
+            const auto outsidePoint = GetCenterPoint(leaveTarget);
+
+            TestServices::InputHelper->MouseButtonDown(sourcePoint, MouseButton::Left);
+            bool buttonDown = true;
+            auto releaseButton = wil::scope_exit([&]()
+            {
+                if (buttonDown)
+                {
+                    try
+                    {
+                        TestServices::InputHelper->MouseButtonUp(targetPoint, MouseButton::Left);
+                    }
+                    catch (...)
+                    {
+                        LOG_OUTPUT(L"Ignoring a failure to release the mouse button");
+                    }
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Over the Border, onto the windowed popup (out of the main island), then back onto the Border where the button is released.
+            DragBetweenPoints(sourcePoint, targetPoint);
+            const bool draggedOver = record->dragOverChecked->WaitForNoThrow(record->dragOverChecked->Timeout);
+            bool leftIsland = false;
+            bool reentered = false;
+            if (draggedOver)
+            {
+                DragBetweenPoints(targetPoint, outsidePoint);
+                leftIsland = record->rootLeft->WaitForNoThrow(record->rootLeft->Timeout);
+            }
+            if (leftIsland)
+            {
+                DragBetweenPoints(outsidePoint, targetPoint);
+                reentered = record->reentered->WaitForNoThrow(record->reentered->Timeout);
+            }
+            TestServices::InputHelper->MouseButtonUp(targetPoint, MouseButton::Left);
+            buttonDown = false;
+
+            VERIFY_IS_TRUE(draggedOver, L"DragOver was raised on the Border");
+            VERIFY_IS_TRUE(leftIsland, L"DragLeave was raised on the root when the drag left the island");
+            VERIFY_IS_TRUE(reentered, L"DragEnter was raised again on the Border when the drag came back");
+            VerifyCopyDrop(recorder.Record, 2u, 1u, dragText);
+
+            DragUIOverrideRecord snapshot;
+            RunOnUIThread([&]() { snapshot = *record; });
+            VERIFY_ARE_EQUAL(2u, snapshot.borderDragEnterCount);
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(snapshot.borderDragOverCount, 1u);
+            VERIFY_ARE_EQUAL(1u, snapshot.borderDragLeaveCount);
+            VERIFY_ARE_EQUAL(1u, snapshot.rootDragLeaveCount);
+
+            // DragEnter: DragUIOverride backed by the core override.
+            VERIFY_ARE_EQUAL(S_OK, snapshot.overrideIdentity.classNameHr);
+            VERIFY_ARE_EQUAL(std::wstring(L"Microsoft.UI.Xaml.DragUIOverride"), snapshot.overrideIdentity.className);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.overrideIdentity.iidsHr);
+            VERIFY_IS_TRUE(snapshot.overrideIdentity.listsIid, L"GetIids lists IDragUIOverride");
+            VERIFY_ARE_EQUAL(E_INVALIDARG, snapshot.nullSoftwareBitmapHr);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.softwareBitmapHr);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.weakReferenceHr);
+            VERIFY_IS_TRUE(snapshot.weakReferenceResolvesToOverride);
+            VERIFY_IS_FALSE(snapshot.overrideIsStringable);
+
+            // First DragOver: Clear resets the caption set just before; Data returns what was set, including null.
+            VERIFY_ARE_EQUAL(S_OK, snapshot.captionAndClearHr);
+            VERIFY_ARE_EQUAL(std::wstring(L"Move here"), snapshot.captionBeforeClear);
+            VERIFY_ARE_EQUAL(std::wstring(), snapshot.captionAfterClear);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.dataHr);
+            VERIFY_IS_TRUE(snapshot.dataReturnsSetPackage);
+            VERIFY_IS_TRUE(snapshot.dataIsNullAfterReset);
+
+            // Root DragLeave when the drag left the main island: no core override backs it, so the caption is kept by the DragUIOverride itself and the content setter succeeds.
+            VERIFY_ARE_EQUAL(S_OK, snapshot.leaveCaptionHr);
+            VERIFY_ARE_EQUAL(std::wstring(), snapshot.leaveCaptionInitial);
+            VERIFY_ARE_EQUAL(std::wstring(L"Leaving the island"), snapshot.leaveCaptionAfterSet);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.leaveSoftwareBitmapHr);
+        }
+
+        //------------------------------------------------------------------------
+        // A DragStarting handler failing with RPC_E_DISCONNECTED is swallowed and removed.
+        //------------------------------------------------------------------------
+        void BasicDragDropTests::DisconnectedDragStartingHandlerIsRemoved()
+        {
+            TestCleanupWrapper cleanup([]() { BasicDragDropTests::DndTestCleanup(); });
+            EnsureDataExchangeHostStarted();
+
+            struct HandlerCounts
+            {
+                unsigned int disconnectedHandlerCount = 0;
+                unsigned int dataHandlerCount = 0;
+            };
+            auto counts = std::make_shared<HandlerCounts>();
+            static const wchar_t* const dragTexts[] = { L"Disconnected handler drag 1", L"Disconnected handler drag 2" };
+
+            DragDropTestScene scene;
+            RunOnUIThread([&]()
+            {
+                scene.Rectangle->CanDrag = true;
+                scene.Border->AllowDrop = true;
+            });
+
+            DropRecorder recorder(scene.Rectangle, scene.Border);
+            auto disconnectedRegistration = CreateSafeEventRegistration(UIElement, DragStarting);
+            auto dataRegistration = CreateSafeEventRegistration(UIElement, DragStarting);
+            disconnectedRegistration.Attach(scene.Rectangle, ref new wf::TypedEventHandler<UIElement^, DragStartingEventArgs^>([counts](UIElement^, DragStartingEventArgs^)
+            {
+                counts->disconnectedHandlerCount++;
+                throw ref new Platform::COMException(RPC_E_DISCONNECTED);
+            }));
+            dataRegistration.Attach(scene.Rectangle, ref new wf::TypedEventHandler<UIElement^, DragStartingEventArgs^>([counts](UIElement^, DragStartingEventArgs^ args)
+            {
+                const unsigned int drag = ++counts->dataHandlerCount;
+                args->Data->RequestedOperation = DataPackageOperation::Copy;
+                args->Data->SetText(ref new Platform::String(dragTexts[(drag - 1) % ARRAYSIZE(dragTexts)]));
+            }));
+
+            HandlerCounts snapshot;
+            for (unsigned int drag = 1; drag <= ARRAYSIZE(dragTexts); drag++)
+            {
+                LOG_OUTPUT(L"Drag %u", drag);
+                TestServices::InputHelper->DragFromCenter(scene.Rectangle, 150 /*relX*/, 0 /*relY*/, DefaultSpeed /*velocityFactor*/);
+                VerifyCopyDrop(recorder.Record, drag, drag, dragTexts[drag - 1]);
+                RunOnUIThread([&]() { snapshot = *counts; });
+                VERIFY_ARE_EQUAL(1u, snapshot.disconnectedHandlerCount, L"The disconnected handler only ran on the first drag");
+                VERIFY_ARE_EQUAL(drag, snapshot.dataHandlerCount);
+            }
         }
 
     } } }

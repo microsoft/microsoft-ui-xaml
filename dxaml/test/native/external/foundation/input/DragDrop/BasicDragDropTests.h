@@ -173,6 +173,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(CanSetDragUIContentWithAnchorPoint)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates DragUI.SetContentFromBitmapImage and SetContentFromSoftwareBitmap with an anchor point, their rejection of a null bitmap, SetContentFromDataPackage as final content and the DragUI runtime class name and interface list; every drag drops once as a Copy")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(SetContentFromDataPackageFailsAfterDragStarted)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates DragUI.SetContentFromDataPackage succeeds in DragStarting but fails with ERROR_INVALID_OPERATION once a deferred drag has started, while SetContentFromSoftwareBitmap still succeeds and the drag drops as a Copy")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CanUseDragEventArgsDataAndDragUIOverrideApis)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates DragEventArgs.Data round-trips, DragUIOverride.SetContentFromSoftwareBitmap, Clear, Caption, weak references and runtime class name while over a target, and the local Caption of the DragUIOverride given when the drag leaves the island for a windowed popup")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(DisconnectedDragStartingHandlerIsRemoved)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates a DragStarting handler failing with RPC_E_DISCONNECTED does not break the drag and is not invoked again, while the other handler keeps running")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
         private:
             static void DndTestCleanup();
             void PerformTouchListReordering(bool useLegacyPanel);
