@@ -25,6 +25,9 @@ public:
 
     // AutomationPeer::ListenerExists, or true while a test forces it.
     static bool AutomationListenerExists(winrt::AutomationEvents eventId);
+    static void SetHighContrastForced(bool isForced);
+    // True while a test forces High Contrast on TableView (TableView::IsHighContrast).
+    static bool IsHighContrastForced();
     // Called by the row peer for each property change it raises.
     static void NoteRowAutomationPropertyChanged(winrt::IInspectable const& row, wchar_t const* property);
 

@@ -2662,6 +2662,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies TableViewRowIndentSize and TableViewRowExpanderSize overridden only in the TableView's HighContrast theme dictionary apply under High Contrast, to the chevron and to the lead cell's reservation alike.")]
+        public void VerifyHighContrastOnlyIndentAndExpanderSizeOverridesApply()
+        {
+            TableView tableView = null;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    EnsureTabularControlsResources();
+                    Microsoft.UI.Private.Controls.TableViewTestHooks.SetHighContrastForced(true);
+                    tableView = CreateTreeTable(MakeTree(), IdPath, ManagerPath);
+                    tableView.Resources.ThemeDictionaries["HighContrast"] = new ResourceDictionary
+                    {
+                        ["TableViewRowIndentSize"] = 30.0,
+                        ["TableViewRowExpanderSize"] = 40.0,
+                    };
+                    LoadContent(tableView);
+                });
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+                SettleLayout(tableView);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var name in new[] { "Ada", "Ben" })
+                    {
+                        var row = FindTreeRow(tableView, name);
+                        var chevron = GetChevron(tableView, name);
+                        Verify.AreEqual(row.Level * 30.0, chevron.Margin.Left, $"{name}: the High Contrast indent applies.");
+                        Verify.AreEqual(40.0, chevron.ActualWidth, $"{name}: the High Contrast chevron width applies.");
+                        Verify.AreEqual(row.Level * 30.0 + 40.0, GetRowCell(row, 0).Padding.Left,
+                            $"{name}: the lead cell reserves the High Contrast indent and width.");
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Microsoft.UI.Private.Controls.TableViewTestHooks.SetHighContrastForced(false));
+            }
+        }
+
         // Adds a row keyed by a new object, under parentKey, with one child. Not inlined, so no local keeps the key alive.
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static ObjectKeyedRow AddObjectKeyedPair(ObservableCollection<ObjectKeyedRow> list, object parentKey, string name)

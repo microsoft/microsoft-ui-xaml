@@ -268,7 +268,8 @@
     </Style>
 
     <!-- Width of a tree row's chevron gutter, which the first column reserves. Read from the TableView's scope, as
-         TableViewRowIndentSize: override it in an app's resources or in one TableView's Resources. -->
+         TableViewRowIndentSize: override it in an app's resources or in one TableView's Resources (a HighContrast theme
+         dictionary there applies under High Contrast). -->
     <x:Double x:Key="TableViewRowExpanderSize">24</x:Double>
 
     <!-- Chevron glyph size on a tree row; scale it with TableViewRowExpanderSize. -->

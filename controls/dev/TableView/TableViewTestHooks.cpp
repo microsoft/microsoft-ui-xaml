@@ -17,6 +17,7 @@ namespace
     std::atomic<RowCellRebuiltEvent*> s_rowCellRebuilt{ nullptr };
     std::atomic<RowCellRebuiltEvent*> s_rowAutomationPropertyChanged{ nullptr };
     std::atomic<bool> s_isAutomationListenerForced{ false };
+    std::atomic<bool> s_isHighContrastForced{ false };
     std::atomic<uint32_t> s_rowHierarchyRestamps{ 0 };
 
     RowCellRebuiltEvent& EnsureEvent(std::atomic<RowCellRebuiltEvent*>& slot)
@@ -143,6 +144,16 @@ void TableViewTestHooks::RowAutomationPropertyChanged(winrt::event_token const& 
 bool TableViewTestHooks::AutomationListenerExists(winrt::AutomationEvents eventId)
 {
     return s_isAutomationListenerForced.load(std::memory_order_acquire) || winrt::AutomationPeer::ListenerExists(eventId);
+}
+
+void TableViewTestHooks::SetHighContrastForced(bool isForced)
+{
+    s_isHighContrastForced.store(isForced, std::memory_order_release);
+}
+
+bool TableViewTestHooks::IsHighContrastForced()
+{
+    return s_isHighContrastForced.load(std::memory_order_acquire);
 }
 
 void TableViewTestHooks::NoteRowAutomationPropertyChanged(winrt::IInspectable const& row, wchar_t const* property)

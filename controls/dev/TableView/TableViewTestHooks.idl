@@ -46,6 +46,10 @@ runtimeclass TableViewTestHooks
     static Boolean PressRowExpander(Object row, UInt32 pointerId);
     static void ExitRowExpander(Object row, UInt32 pointerId);
     static Boolean ReleaseRowExpander(Object row, UInt32 pointerId);
+
+    // While set, TableView behaves as under High Contrast (for resources, a TableView made afterwards: a TableView caches
+    // what it resolved until the system's High Contrast changes).
+    static void SetHighContrastForced(Boolean isForced);
 }
 
 }

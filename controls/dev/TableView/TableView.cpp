@@ -21,7 +21,7 @@
 #include "RuntimeProfiler.h"
 #include "TVDiag.h"
 #include "TabularControlsResources.h"
-
+#include "TableViewTestHooks.h"
 #include <string>
 #include <cmath>
 #include <limits>
@@ -2695,6 +2695,10 @@ static T GetDensityResource(
 
 bool TableView::IsHighContrast()
 {
+    if (TableViewTestHooks::IsHighContrastForced())
+    {
+        return true;
+    }
     // ActualTheme cannot report HC. Prefer the cached ThemeSettings value (kept fresh by Changed);
     // before Loaded (no WindowId yet) fall back to a one-shot AccessibilitySettings read.
     if (m_themeSettings)
@@ -2819,7 +2823,8 @@ double TableView::GetRowIndentSize()
     }
 
     double resolved = TableViewDetails::c_defaultRowIndentSize;
-    if (auto raw = LookupElementResource(*this, L"TableViewRowIndentSize"))
+    // HC as the template's ThemeResources resolve it, so an override in a HighContrast theme dictionary applies.
+    if (auto raw = LookupElementResource(*this, L"TableViewRowIndentSize", IsHighContrast()))
     {
         const double value = winrt::unbox_value_or<double>(raw, TableViewDetails::c_defaultRowIndentSize);
         // Negative or non-finite indent would pull content under the chevron; fall back.
@@ -2843,7 +2848,8 @@ double TableView::GetRowExpanderSize()
     }
 
     double resolved = TableViewDetails::c_defaultRowExpanderSize;
-    if (auto raw = LookupElementResource(*this, L"TableViewRowExpanderSize"))
+    // HC as for the indent (GetRowIndentSize): the gutter and the space the lead cell reserves both come from here.
+    if (auto raw = LookupElementResource(*this, L"TableViewRowExpanderSize", IsHighContrast()))
     {
         const double value = winrt::unbox_value_or<double>(raw, TableViewDetails::c_defaultRowExpanderSize);
         if (std::isfinite(value) && value >= 0.0)
