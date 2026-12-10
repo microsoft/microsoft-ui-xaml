@@ -2492,6 +2492,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies an item the app replaces (same key) from a node getter the rows' rebuild calls shows its new object, though the rebuild had already read the old one.")]
+        public void VerifyItemReplacedDuringRebuildShowsNewObject()
+        {
+            var tableView = PlacePlainView(out var view, out var a, out _);
+
+            RunOnUIThread.Execute(() =>
+            {
+                ((PlainNode)view.Roots[1]).OnNextChildrenRead = () => view.Replace(a, "Z");
+                tableView.ExpandAllRows();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Z1- A02- A003 B1", "A's row shows the object that replaced it"));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies TableViewRowIndentSize and TableViewRowExpanderSize overridden in the TableView's Resources set the chevron's indent and width and the lead cell's reservation alike, at every level.")]
         public void VerifyIndentAndExpanderSizeOverridesApplyToChevronAndLeadCell()
         {

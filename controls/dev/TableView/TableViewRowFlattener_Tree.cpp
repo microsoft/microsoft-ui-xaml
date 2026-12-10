@@ -1528,8 +1528,15 @@ void TableViewRowFlattener::OnViewItemsChanged(winrt::Windows::Foundation::Colle
 
 void TableViewRowFlattener::OnViewItemChanged(uint32_t index)
 {
-    if (!m_hierarchy || m_treeRowsInFlight)
+    if (!m_hierarchy)
     {
+        return;
+    }
+    if (m_treeRowsInFlight)
+    {
+        // App code run by a rebuild or splice (a node's getter, a revoke) replaced an item: the rows being made may hold
+        // the old one, and this is the only report of the new one, so the rows are rebuilt once the change ends.
+        m_treeRowsPending = true;
         return;
     }
 

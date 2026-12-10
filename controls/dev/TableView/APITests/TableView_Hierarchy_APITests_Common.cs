@@ -241,6 +241,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             _items.Remove((TreeEmployee)node.Item);
         }
 
+        // Replaces the node's item with a new one of the same key (Id) named name, as the framework view does: the node
+        // stays, and the flat list raises the change.
+        internal void Replace(PlainNode node, string name)
+        {
+            var old = (TreeEmployee)node.Item;
+            var item = new TreeEmployee { Id = old.Id, Name = name };
+            _nodes.Remove(old);
+            _nodes[item] = node;
+            node.Item = item;
+            _items[_items.IndexOf(old)] = item;
+        }
+
         public event global::Windows.Foundation.Collections.VectorChangedEventHandler<object> VectorChanged
         {
             add { _inner.VectorChanged += value; }
@@ -300,12 +312,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         internal PlainNodeList ChildList { get; } = new PlainNodeList();
 
-        public object Item { get; }
+        public object Item { get; internal set; }
         public object Key => ((TreeEmployee)Item).Id;
         public ICollectionViewNode Parent { get; }
 
         // Reads of Children that throw before the getter answers again.
         internal int ThrowOnChildrenReads;
+        // Run (once) by the next read of Children, as app code a node's getter calls.
+        internal Action OnNextChildrenRead;
 
         public global::Windows.Foundation.Collections.IObservableVector<object> Children
         {
@@ -316,6 +330,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     ThrowOnChildrenReads--;
                     throw new InvalidOperationException("Children is not available yet.");
                 }
+                var action = OnNextChildrenRead;
+                OnNextChildrenRead = null;
+                action?.Invoke();
                 return ChildList;
             }
         }
