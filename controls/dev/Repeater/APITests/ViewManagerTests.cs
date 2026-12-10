@@ -2245,21 +2245,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         }
 
         // Scenario: remove the focused item (a) when it is the last item and containers are Buttons, (b) when containers
-        //           are StackPanels whose Button has focus, (c) when a transition provider animates the removal.
+        //           are StackPanels whose Button has focus, (c) when a transition provider animates the removal of a
+        //           middle item and (d) of the last item.
         // Expected: focus stays on a Button of a remaining item inside the repeater, every realized container shows its
         //           item, and once focus leaves and the view scrolls away no container stays realized (no leaked pin).
-        //           Which remaining item ends up focused is not asserted (product concern PC-FOCUS-ON-REMOVE).
-        // A failure means: removing the focused item could leave focus on a recycled container or leak focus pins.
+        //           When the removal is animated, focus moves to the adjacent item: the next one, or the previous one
+        //           when the last item was removed. Which remaining item ends up focused after a non-animated removal is
+        //           not asserted (product concern PC-FOCUS-ON-REMOVE).
+        // A failure means: removing the focused item could leave focus on a recycled container, move it away from the
+        //                  removed item's neighbor, or leak focus pins.
         [TestMethod]
-        [TestProperty("Description", "Verifies removing the focused item keeps focus on a remaining item inside the repeater and leaks no focus pin, for the last item, non-Control containers and animated removals.")]
+        [TestProperty("Description", "Verifies removing the focused item keeps focus on a remaining item inside the repeater and leaks no focus pin, for the last item, non-Control containers and animated removals; animated removals focus the adjacent item.")]
         public void VerifyRemovingFocusedItemKeepsFocusInRepeaterWithoutLeakingPins()
         {
-            VerifyRemovingFocusedItem("Last Button item", "<Button Height='50' Content='{Binding}'/>", useTransitionProvider: false, removeLastItem: true);
-            VerifyRemovingFocusedItem("StackPanel container", "<StackPanel Height='50'><Button Content='{Binding}'/></StackPanel>", useTransitionProvider: false, removeLastItem: false);
-            VerifyRemovingFocusedItem("Animated removal", "<Button Height='50' Content='{Binding}'/>", useTransitionProvider: true, removeLastItem: false);
+            VerifyRemovingFocusedItem("Last Button item", "<Button Height='50' Content='{Binding}'/>", useTransitionProvider: false, removeLastItem: true, expectedFocusedItem: null);
+            VerifyRemovingFocusedItem("StackPanel container", "<StackPanel Height='50'><Button Content='{Binding}'/></StackPanel>", useTransitionProvider: false, removeLastItem: false, expectedFocusedItem: null);
+            VerifyRemovingFocusedItem("Animated removal", "<Button Height='50' Content='{Binding}'/>", useTransitionProvider: true, removeLastItem: false, expectedFocusedItem: "Item #3");
+            VerifyRemovingFocusedItem("Animated removal of the last item", "<Button Height='50' Content='{Binding}'/>", useTransitionProvider: true, removeLastItem: true, expectedFocusedItem: "Item #4");
         }
 
-        private void VerifyRemovingFocusedItem(string scenario, string itemContent, bool useTransitionProvider, bool removeLastItem)
+        // expectedFocusedItem: the item whose Button must have focus after the removal, or null when it is not asserted.
+        private void VerifyRemovingFocusedItem(string scenario, string itemContent, bool useTransitionProvider, bool removeLastItem, string expectedFocusedItem)
         {
             Log.Comment("Scenario: " + scenario);
             // Six 50px items fill the 300px viewport exactly, so every item is realized and nothing scrolls before the
@@ -2304,6 +2310,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.IsGreaterThanOrEqual(focusedIndex, 0, "The focused container represents a remaining item.");
                 Verify.AreEqual(data[focusedIndex], (string)focused.Content, "The focused container shows its item.");
                 Verify.AreNotEqual(removedItem, (string)focused.Content);
+                if (expectedFocusedItem != null)
+                {
+                    Verify.AreEqual(expectedFocusedItem, (string)focused.Content, "Focus moved to the removed item's neighbor.");
+                }
                 VerifyRealizedContainersShowTheirItems(repeater, data);
             });
 

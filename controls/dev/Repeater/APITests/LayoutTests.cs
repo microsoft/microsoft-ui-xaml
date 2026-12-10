@@ -2815,6 +2815,90 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: initialize a custom non-virtualizing layout with an app-defined VirtualizingLayoutContext (the layout
+        //           receives the context's non-virtualizing adapter), then drop the app context and let it be collected.
+        // Expected: the layout gets a NonVirtualizingLayoutContext adapter, not the app context; after the app context is
+        //           collected, reading LayoutState from the adapter kept by the layout returns null instead of failing.
+        //           LayoutState is not read or written while the app context lives: the adapter forwards to the context,
+        //           which ignores the app's LayoutStateCore override (product concern PC-CONTEXT-PROPERTY-OVERRIDES).
+        // A failure means: a non-virtualizing layout that outlives the virtualizing context it was initialized with could
+        //                  crash or read stale state.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the non-virtualizing adapter of an app-defined VirtualizingLayoutContext returns a null LayoutState once that context has been collected.")]
+        public void VerifyNonVirtualizingAdapterReportsNoStateAfterAppContextIsCollected()
+        {
+            AdapterCapturingNonVirtualizingLayout layout = null;
+            WeakReference appContextRef = null;
+            Exception initializeException = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                layout = new AdapterCapturingNonVirtualizingLayout();
+                try
+                {
+                    appContextRef = InitializeWithAppVirtualizingContext(layout);
+                }
+                catch (Exception e)
+                {
+                    initializeException = e;
+                }
+            });
+
+            Verify.IsNull(initializeException, "InitializeForContext with an app-defined VirtualizingLayoutContext succeeds: " + initializeException?.Message);
+            Verify.IsNotNull(layout.Context, "The layout received a non-virtualizing context.");
+
+            IdleSynchronizer.Wait();
+            for (int i = 0; i < 10 && appContextRef.IsAlive; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                IdleSynchronizer.Wait();
+            }
+
+            Verify.IsFalse(appContextRef.IsAlive, "The app-defined VirtualizingLayoutContext was collected.");
+
+            object stateAfterCollection = null;
+            Exception readException = null;
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    stateAfterCollection = layout.Context.LayoutState;
+                }
+                catch (Exception e)
+                {
+                    readException = e;
+                }
+            });
+
+            Verify.IsNull(readException, "Reading LayoutState from the adapter does not fail: " + readException?.Message);
+            Verify.IsNull(stateAfterCollection, "The adapter has no state without its virtualizing context.");
+        }
+
+        // Kept out of the caller so that no local keeps the app context alive.
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static WeakReference InitializeWithAppVirtualizingContext(AdapterCapturingNonVirtualizingLayout layout)
+        {
+            var appContext = new CustomVirtualizingLayoutContext(0);
+            layout.InitializeForContext(appContext);
+            Verify.IsFalse(ReferenceEquals(appContext, layout.Context), "The layout received an adapter, not the app context.");
+            return new WeakReference(appContext);
+        }
+
+        private partial class AdapterCapturingNonVirtualizingLayout : NonVirtualizingLayout
+        {
+            public NonVirtualizingLayoutContext Context { get; private set; }
+
+            protected override void InitializeForContextCore(NonVirtualizingLayoutContext context)
+            {
+                Context = context;
+            }
+
+            protected override void UninitializeForContextCore(NonVirtualizingLayoutContext context)
+            {
+            }
+        }
+
         // The item log index and layout anchor info hooks are only implemented in DBG builds.
         private static bool IsRepeaterDebugBuild()
         {
