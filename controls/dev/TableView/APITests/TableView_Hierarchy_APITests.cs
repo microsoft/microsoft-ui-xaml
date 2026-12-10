@@ -2129,6 +2129,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a Refresh that moves the selected row's key to another item keeps the selection on the selected object, not on the item that now has the key.")]
+        public void VerifyRefreshKeepsSelectedObjectWhenKeysSwap()
+        {
+            var list = new ObservableCollection<TreeEmployee>
+            {
+                new TreeEmployee { Id = 1, Name = "A" },
+                new TreeEmployee { Id = 2, Name = "B" },
+                new TreeEmployee { Id = 3, Name = "C" },
+            };
+            var tableView = Place(list);
+
+            RunOnUIThread.Execute(() => tableView.Select(tableView.IndexOf(list[0])));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("A", SelectedName(tableView), "Precondition: A is selected.");
+                list[0].Id = 6;
+                list[2].Id = 1;
+                ((ICollectionViewShaping)TreeSourceOf(tableView).View).Refresh();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => Verify.AreEqual("A", SelectedName(tableView), "A is still in the view, so it stays selected; C only took its old key."));
+        }
+
         #endregion
 
         // Collects until isReleased holds (bounded): a single GC pass can miss objects a pending finalizer or the

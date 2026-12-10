@@ -222,10 +222,10 @@ bool TableView::DrainPendingSelection()
         auto const pendingIdentity = m_pendingSelectedIdentity;
         ClearPendingSelection();
 
-        // Tree: re-anchor on node key first (app may have replaced the object); object identity is
-        // the fallback.
-        int32_t index = -1;
-        if (!pendingIdentity.empty() && m_tableViewSourceRowMetadata &&
+        // The selected object first: keys are re-read on a Refresh, so the key the row had may now name another item.
+        // A tree falls back to the node key, for an object the app replaced with one of the same key.
+        int32_t index = IndexOfItem(pendingItem);
+        if (index < 0 && !pendingIdentity.empty() && m_tableViewSourceRowMetadata &&
             m_tableViewSourceRowMetadata->IsHierarchicalSource())
         {
             int32_t candidate = -1;
@@ -237,7 +237,7 @@ bool TableView::DrainPendingSelection()
             }
         }
 
-        ApplySelection(index >= 0 ? index : IndexOfItem(pendingItem));
+        ApplySelection(index);
         return true;
     }
 
