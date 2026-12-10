@@ -206,17 +206,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 itemTemplate = (DataTemplate)XamlReader.Load(
                     "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' /></DataTemplate>");
                 tabView = new TabView { TabItemsSource = items, TabItemTemplate = itemTemplate, Width = 600, HorizontalAlignment = HorizontalAlignment.Left };
-                Content = tabView;
-                Content.UpdateLayout();
+
+                // Realize the tabs in this same UI callback so that a failure while creating or preparing the
+                // containers is reported here as an assertion instead of escaping from a later layout pass.
+                var realizationError = RealizeSynchronously(tabView);
+                listView = tabView.FindVisualChildByName("TabListView") as TabViewListView;
+                var containerTypes = DescribeContainers(listView, items.Count);
+                bool allTabViewItems = listView != null && Enumerable.Range(0, items.Count).All(i => listView.ContainerFromIndex(i) is TabViewItem);
+                if (realizationError != null || !allTabViewItems)
+                {
+                    // Take the broken tree out before failing so no later layout pass runs into it.
+                    Content = null;
+                }
+
+                Verify.IsNull(realizationError, "Realizing data-item tabs must not throw; containers must be TabViewItem. Error: " + realizationError);
+                Verify.IsNotNull(listView, "TabListView template part");
+                Verify.IsTrue(allTabViewItems, "Every data item container should be a TabViewItem. Containers: " + containerTypes);
             });
 
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {
-                listView = tabView.FindVisualChildByName("TabListView") as TabViewListView;
-                Verify.IsNotNull(listView, "TabListView template part");
-
                 for (int i = 0; i < items.Count; i++)
                 {
                     var container = listView.ContainerFromIndex(i) as TabViewItem;
@@ -230,13 +241,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(0, tabView.SelectedIndex, "The first data item is selected by default.");
                 Verify.AreEqual("Alpha", tabView.SelectedItem, "SelectedItem is the first data item.");
                 var tabContentPresenter = tabView.FindVisualChildByName("TabContentPresenter") as ContentPresenter;
+                Verify.IsNotNull(tabContentPresenter, "TabContentPresenter template part");
                 Verify.AreEqual("Alpha", tabContentPresenter.Content, "The selected data item is shown as tab content.");
                 Verify.AreSame(itemTemplate, tabContentPresenter.ContentTemplate, "The tab content uses TabItemTemplate.");
 
                 tabView.TabWidthMode = TabViewWidthMode.Compact;
                 VerifyStates(listView, "TabWidthModes", "StandardWidth", "Compact", "Compact");
 
-                ((TabViewItem)listView.ContainerFromIndex(2)).IsClosable = false;
+                var gammaContainer = listView.ContainerFromIndex(2) as TabViewItem;
+                Verify.IsNotNull(gammaContainer, "Container of the third data item");
+                gammaContainer.IsClosable = false;
 
                 tabView.CloseButtonOverlayMode = TabViewCloseButtonOverlayMode.OnPointerOver;
                 VerifyStates(listView, "CloseIconStates", "CloseButtonVisible", "CloseButtonCollapsed", "CloseButtonCollapsed");
@@ -260,17 +274,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 ownContainer = new TabViewItem { Header = "Own container" };
                 listView = new TabViewListView { ItemsSource = new List<object> { "One", ownContainer, "Three" } };
-                Content = listView;
-                Content.UpdateLayout();
+
+                // Realize the items in this same UI callback; see VerifyDataItemTabsUseTabViewItemContainers.
+                var realizationError = RealizeSynchronously(listView);
+                var containerTypes = DescribeContainers(listView, 3);
+                bool allTabViewItems = Enumerable.Range(0, 3).All(i => listView.ContainerFromIndex(i) is TabViewItem);
+                if (realizationError != null || !allTabViewItems)
+                {
+                    Content = null;
+                }
+
+                Verify.IsNull(realizationError, "Realizing TabViewListView items must not throw; containers must be TabViewItem. Error: " + realizationError);
+                Verify.IsTrue(allTabViewItems, "Every container should be a TabViewItem. Containers: " + containerTypes);
             });
 
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {
-                var first = listView.ContainerFromIndex(0);
-                Verify.IsTrue(first is TabViewItem, "The container for a string item should be a TabViewItem.");
-                Verify.AreEqual("One", ((TabViewItem)first).Content, "Container 0 content");
+                var first = listView.ContainerFromIndex(0) as TabViewItem;
+                Verify.IsNotNull(first, "The container for a string item should be a TabViewItem.");
+                Verify.AreEqual("One", first.Content, "Container 0 content");
 
                 Verify.AreSame(ownContainer, listView.ContainerFromIndex(1), "A TabViewItem item is its own container.");
 
@@ -1169,6 +1193,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 g => g.Name == stateNameInGroup || g.States.Any(s => s.Name == stateNameInGroup));
             Verify.IsNotNull(group, $"Visual state group containing '{stateNameInGroup}'");
             return group.CurrentState?.Name;
+        }
+
+        // Sets Content and runs layout synchronously; returns the exception thrown while realizing items, if any.
+        private Exception RealizeSynchronously(FrameworkElement element)
+        {
+            try
+            {
+                Content = element;
+                element.UpdateLayout();
+                return null;
+            }
+            catch (Exception e)
+            {
+                return e;
+            }
+        }
+
+        private static string DescribeContainers(ListViewBase listView, int count)
+        {
+            if (listView == null)
+            {
+                return "<no list view>";
+            }
+            return string.Join(", ", Enumerable.Range(0, count).Select(i => listView.ContainerFromIndex(i)?.GetType().Name ?? "<null>"));
         }
 
         private static void VerifyStates(TabViewListView listView, string groupName, params string[] expectedStates)
