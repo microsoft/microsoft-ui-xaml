@@ -68,6 +68,66 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_NULL(reference->GetParent());
     }
 
+    void PropertySystemUnitTests::SparseValueSnapshotSkipsPlainValuesAndKeepsReferencesAlive()
+    {
+        auto obj = make_xref<CDependencyObject>();
+        auto reference = make_xref<CDependencyObject>();
+
+        auto setSparseValue = [&](KnownPropertyIndex index, const CValue& value)
+        {
+            MockDependencyProperty dp(index);
+            dp.SetFlags(MetaDataPropertyInfoFlags::IsSparse);
+            VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&dp, value));
+        };
+
+        CValue value;
+        value.Set<valueThickness>(new XTHICKNESS{ 1, 2, 3, 4 });
+        setSparseValue(KnownPropertyIndex::Grid_Padding, value);
+        value.Set<valueCornerRadius>(new XCORNERRADIUS{ 5, 6, 7, 8 });
+        setSparseValue(KnownPropertyIndex::Grid_CornerRadius, value);
+        value.SetArray<valueFloatArray>(2, new float[2]{ 9, 10 });
+        setSparseValue(KnownPropertyIndex::Shape_StrokeDashArray, value);
+
+        DECLARE_CONST_STRING_IN_TEST_CODE(text, L"snapshot");
+        value.SetString(text);
+        setSparseValue(KnownPropertyIndex::AutomationProperties_Name, value);
+        value.WrapObjectNoRef(reference.get());
+        setSparseValue(KnownPropertyIndex::FrameworkElement_Tag, value);
+        value.Unset();
+
+        const auto refCount = reference->GetRefCount();
+        Jupiter::arena<CDependencyObject::DefaultSparseArenaSize> arena;
+        auto snapshot = obj->GetSparseValueEntries<true>(arena);
+        VERIFY_ARE_EQUAL(obj->GetValueTable()->size(), snapshot.size());
+        VERIFY_ARE_EQUAL(refCount + 1, reference->GetRefCount());
+
+        CDependencyObject* snapshotObject = nullptr;
+        for (const auto& entry : snapshot)
+        {
+            if (entry.first == KnownPropertyIndex::FrameworkElement_Tag)
+            {
+                snapshotObject = entry.second.value.AsObject();
+                VERIFY_ARE_EQUAL(reference.get(), snapshotObject);
+            }
+            else if (entry.first == KnownPropertyIndex::AutomationProperties_Name)
+            {
+                VERIFY_ARE_EQUAL(valueString, entry.second.value.GetType());
+                VERIFY_IS_TRUE(entry.second.value.AsString().Equals(text));
+            }
+            else
+            {
+                VERIFY_IS_TRUE(entry.second.value.IsUnset());
+                VERIFY_IS_FALSE(obj->GetValueTable()->find(entry.first)->second.value.IsUnset());
+            }
+        }
+
+        // A reentrant walk can remove the table's references while its snapshot is still in use.
+        obj->GetValueTable()->clear();
+        reference.reset();
+        VERIFY_IS_NOT_NULL(snapshotObject);
+        VERIFY_ARE_EQUAL(1u, snapshotObject->GetRefCount());
+    }
+
     void PropertySystemUnitTests::DependencyPropertyStoresWeakReferences()
     {
         VERIFY_IS_TRUE(CDependencyObject::IsDependencyPropertyBackReference(KnownPropertyIndex::Page_Frame));
