@@ -4,7 +4,9 @@
 using Common;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.UI;
 using Microsoft.UI.Xaml.Controls;
@@ -21,6 +23,11 @@ using WEX.TestExecution.Markup;
 using WEX.Logging.Interop;
 
 using Windows.Foundation;
+
+using AccessibilitySettings = global::Windows.UI.ViewManagement.AccessibilitySettings;
+using UISettings = global::Windows.UI.ViewManagement.UISettings;
+using UIElementType = global::Windows.UI.ViewManagement.UIElementType;
+using WinColor = global::Windows.UI.Color;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
@@ -1346,6 +1353,376 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(string.Empty, AutomationProperties.GetName(plainToggle), "The toolbar should not name an app toggle the app left unnamed.");
                 Verify.IsNull(ToolTipService.GetToolTip(plainToggle), "The toolbar should not give an app toggle without a tooltip an (empty) tooltip.");
             });
+        }
+
+        // The built-in toggle templates have no flyout direction states, but an app template can add the
+        // ButtonFlyoutDirectionStates group the tool buttons use. A toggle with such a template starts in BottomDirection
+        // when no toolbar has given it a placement yet, and inside a toolbar it follows ButtonFlyoutPlacement like the tool
+        // buttons: Top/Bottom/Auto map directly, and Left/Right are swapped in a right-to-left toolbar.
+        [TestMethod]
+        public void InkToolbarRetemplatedToggleButtonFollowsFlyoutDirection()
+        {
+            const string template =
+                "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' " +
+                "xmlns:controls='using:Microsoft.UI.Xaml.Controls' TargetType='controls:InkToolbarCustomToggleButton'>" +
+                "<Grid Width='40' Height='40'>" +
+                "<VisualStateManager.VisualStateGroups>" +
+                "<VisualStateGroup x:Name='FlowDirectionStates'><VisualState x:Name='LeftToRight' /><VisualState x:Name='RightToLeft' /></VisualStateGroup>" +
+                "<VisualStateGroup x:Name='ButtonFlyoutDirectionStates'>" +
+                "<VisualState x:Name='BottomDirection' /><VisualState x:Name='TopDirection' /><VisualState x:Name='LeftDirection' /><VisualState x:Name='RightDirection' />" +
+                "</VisualStateGroup>" +
+                "</VisualStateManager.VisualStateGroups>" +
+                "</Grid>" +
+                "</ControlTemplate>";
+
+            InkToolbarCustomToggleButton appToggle = null;
+            var toolbar = LoadToolbar(t =>
+            {
+                appToggle = new InkToolbarCustomToggleButton { Template = (ControlTemplate)XamlReader.Load(template) };
+                t.Children.Add(appToggle);
+            });
+            if (toolbar == null) { return; }
+
+            RunOnUIThread.Execute(() =>
+            {
+                // A toggle outside any toolbar has only its default placement.
+                var standalone = new InkToolbarCustomToggleButton { Template = (ControlTemplate)XamlReader.Load(template) };
+                var root = toolbar.Parent as Panel;
+                Verify.IsNotNull(root, "The toolbar should be hosted in a panel.");
+                if (root == null) { return; }
+                root.Children.Add(standalone);
+                root.UpdateLayout();
+                Verify.AreEqual("LeftToRight", GetCurrentState(standalone, "FlowDirectionStates"), "A standalone toggle should be in LeftToRight.");
+                Verify.AreEqual("BottomDirection", GetCurrentState(standalone, "ButtonFlyoutDirectionStates"),
+                    "A toggle that no toolbar has given a placement should be in BottomDirection.");
+                root.Children.Remove(standalone);
+
+                var shown = GetPanelChildren(toolbar);
+                Verify.IsTrue(shown.Contains(appToggle), "The retemplated toggle should be shown in the toolbar.");
+                Verify.AreEqual("BottomDirection", GetCurrentState(appToggle, "ButtonFlyoutDirectionStates"),
+                    "With the default Auto placement the toolbar toggle should be in BottomDirection.");
+
+                foreach (var (flowDirection, placement, expected) in new[]
+                {
+                    (FlowDirection.LeftToRight, InkToolbarButtonFlyoutPlacement.Top, "TopDirection"),
+                    (FlowDirection.LeftToRight, InkToolbarButtonFlyoutPlacement.Left, "LeftDirection"),
+                    (FlowDirection.LeftToRight, InkToolbarButtonFlyoutPlacement.Right, "RightDirection"),
+                    (FlowDirection.LeftToRight, InkToolbarButtonFlyoutPlacement.Bottom, "BottomDirection"),
+                    (FlowDirection.RightToLeft, InkToolbarButtonFlyoutPlacement.Left, "RightDirection"),
+                    (FlowDirection.RightToLeft, InkToolbarButtonFlyoutPlacement.Right, "LeftDirection"),
+                    (FlowDirection.RightToLeft, InkToolbarButtonFlyoutPlacement.Top, "TopDirection"),
+                    (FlowDirection.RightToLeft, InkToolbarButtonFlyoutPlacement.Auto, "BottomDirection"),
+                })
+                {
+                    if (toolbar.FlowDirection != flowDirection)
+                    {
+                        toolbar.FlowDirection = flowDirection;
+                        toolbar.UpdateLayout();
+                    }
+                    toolbar.ButtonFlyoutPlacement = placement;
+                    Verify.AreEqual(expected, GetCurrentState(appToggle, "ButtonFlyoutDirectionStates"),
+                        $"Placement {placement} in a {flowDirection} toolbar should put the toggle into {expected}.");
+                    Verify.AreEqual(flowDirection == FlowDirection.RightToLeft ? "RightToLeft" : "LeftToRight", GetCurrentState(appToggle, "FlowDirectionStates"),
+                        $"Placement {placement} in a {flowDirection} toolbar should keep the toggle's flow direction state.");
+                }
+            });
+        }
+
+        // A stencil button whose SelectedStencil is not a defined stencil kind cannot be turned on: turning the stencil on
+        // through the toolbar fails with E_INVALIDARG and shows no stencil. With a defined kind it works again.
+        [TestMethod]
+        public void InkToolbarStencilWithUndefinedSelectedStencilCannotBeTurnedOn()
+        {
+            InkCanvas canvas = null;
+            var toolbar = LoadToolbar(null, c => canvas = c);
+            if (toolbar == null) { return; }
+
+            InkToolbarStencilButton stencil = null;
+            InkPresenter presenter = null;
+            RunOnUIThread.Execute(() =>
+            {
+                stencil = toolbar.GetMenuButton(InkToolbarMenuKind.Stencil) as InkToolbarStencilButton;
+                presenter = canvas?.InkPresenter;
+                Verify.IsNotNull(stencil, "The default toolbar should have a stencil button.");
+                Verify.IsNotNull(presenter, "The target canvas should have an InkPresenter.");
+            });
+            if (stencil == null || presenter == null) { return; }
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsFalse(toolbar.IsStencilButtonChecked, "Precondition: the stencil should be off.");
+                    stencil.SelectedStencil = (InkToolbarStencilKind)42;
+                    int hr = CaptureHResult(() => toolbar.IsStencilButtonChecked = true);
+                    Log.Comment($"IsStencilButtonChecked = true with SelectedStencil 42: HRESULT 0x{hr:X8}, IsStencilButtonChecked={toolbar.IsStencilButtonChecked}, IsChecked={stencil.IsChecked}");
+                    Verify.AreEqual(E_INVALIDARG, hr, "Turning on a stencil whose SelectedStencil is undefined should fail with E_INVALIDARG.");
+                    Verify.IsNull(stencil.Ruler, "No ruler should be created for an undefined stencil kind.");
+                    Verify.IsNull(stencil.Protractor, "No protractor should be created for an undefined stencil kind.");
+                });
+                WaitForStencilVisibility(presenter, () => stencil.Ruler?.IsVisible, false, "No ruler should be shown for an undefined stencil kind.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    stencil.SelectedStencil = InkToolbarStencilKind.Ruler;
+                    toolbar.IsStencilButtonChecked = false;
+                    toolbar.IsStencilButtonChecked = true;
+                    Verify.IsNotNull(stencil.Ruler, "With a defined stencil kind, turning the stencil on should create the ruler.");
+                });
+                WaitForStencilVisibility(presenter, () => stencil.Ruler?.IsVisible, true, "With a defined stencil kind the ruler should be shown.");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    stencil.SelectedStencil = InkToolbarStencilKind.Ruler;
+                    toolbar.IsStencilButtonChecked = false;
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        // With Windows high contrast on, a pen dropdown filters the pen palette by the HighContrastAdjustment of the
+        // InkPresenter the toolbar targets: TargetInkPresenter wins over TargetInkCanvas, and a toolbar without any target
+        // uses UseSystemColorsWhenNecessary (keep colors with at least 7:1 contrast against the system background). The
+        // system text color is always offered. The OS setting is restored afterwards.
+        [TestMethod]
+        public void InkToolbarPenDropDownInHighContrastUsesTargetPresenterAdjustment()
+        {
+            bool initialHighContrast = new AccessibilitySettings().HighContrast;
+            Log.Comment($"OS high contrast before the test: {initialHighContrast}");
+            bool turnedOn = false;
+            try
+            {
+                if (!initialHighContrast)
+                {
+                    bool set = SystemHighContrast.TrySet(true, out int error);
+                    Verify.IsTrue(set, $"SystemParametersInfo(SPI_SETHIGHCONTRAST, on) should succeed (error {error}).");
+                    if (!set) { return; }
+                    turnedOn = true;
+                    bool on = SystemHighContrast.WaitForState(true, TimeSpan.FromSeconds(60));
+                    Verify.IsTrue(on, "AccessibilitySettings.HighContrast should report high contrast within 60 seconds.");
+                    if (!on) { return; }
+                }
+                IdleSynchronizer.Wait();
+
+                RunHighContrastPenDropDownChecks();
+            }
+            finally
+            {
+                if (turnedOn)
+                {
+                    bool reset = SystemHighContrast.TrySet(false, out int error);
+                    bool off = SystemHighContrast.WaitForState(false, TimeSpan.FromSeconds(60));
+                    Verify.IsTrue(reset && off, $"The OS high contrast setting should be restored to off (set={reset}, error {error}, off={off}).");
+                    IdleSynchronizer.Wait();
+                }
+                Log.Comment($"OS high contrast after the test: {new AccessibilitySettings().HighContrast} (initially {initialHighContrast}).");
+            }
+        }
+
+        private void RunHighContrastPenDropDownChecks()
+        {
+            // White and black can never both reach 7:1 against the same background, and neither can yellow and navy. Against
+            // the near-black or near-white background of a high-contrast theme, UseSystemColorsWhenNecessary therefore keeps
+            // two of them: a different set than UseOriginalColors (all four) or UseSystemColors (only the system text color).
+            // Colors are kept as ARGB values.
+            var originals = new uint[] { 0xFFFFFFFF, 0xFF000000, 0xFFFFFF00, 0xFF000080 };
+            InkCanvas canvas = null;
+            var toolbar = LoadToolbar(null, c => canvas = c);
+            if (toolbar == null) { return; }
+
+            InkPresenter otherPresenter = null;
+            InkToolbarPenButton pen = null;
+            Flyout flyout = null;
+            IExpandCollapseProvider dropDown = null;
+            RunOnUIThread.Execute(() =>
+            {
+                pen = toolbar.GetToolButton(InkToolbarTool.BallpointPen) as InkToolbarPenButton;
+                Verify.IsNotNull(pen, "The default toolbar should have a ballpoint pen.");
+                var root = canvas?.Parent as Panel;
+                Verify.IsNotNull(root, "The canvas should be hosted in a panel.");
+                if (pen == null || root == null) { return; }
+
+                var brushes = new List<Brush>();
+                foreach (var argb in originals)
+                {
+                    brushes.Add(new SolidColorBrush(FromArgb(argb)));
+                }
+                pen.Palette = brushes;
+                toolbar.ActiveTool = pen;
+                var otherCanvas = new InkCanvas { Width = 100, Height = 100 };
+                root.Children.Add(otherCanvas);
+                Content.UpdateLayout();
+                otherPresenter = otherCanvas.InkPresenter;
+                Verify.IsNotNull(otherPresenter, "The second canvas should have an InkPresenter.");
+                if (otherPresenter == null) { return; }
+                canvas.InkPresenter.HighContrastAdjustment = InkHighContrastAdjustment.UseOriginalColors;
+                otherPresenter.HighContrastAdjustment = InkHighContrastAdjustment.UseSystemColors;
+
+                flyout = FlyoutBase.GetAttachedFlyout(pen) as Flyout;
+                Verify.IsNotNull(flyout, "The ballpoint pen should have a dropdown flyout.");
+                dropDown = GetExpandCollapse(pen);
+            });
+            if (pen == null || otherPresenter == null || flyout == null || dropDown == null) { return; }
+
+            try
+            {
+                VerifyHighContrastPenPalette(flyout, dropDown, originals, InkHighContrastAdjustment.UseOriginalColors,
+                    "TargetInkCanvas with UseOriginalColors");
+
+                RunOnUIThread.Execute(() => toolbar.TargetInkPresenter = otherPresenter);
+                IdleSynchronizer.Wait();
+                VerifyHighContrastPenPalette(flyout, dropDown, originals, InkHighContrastAdjustment.UseSystemColors,
+                    "TargetInkPresenter with UseSystemColors over a TargetInkCanvas with UseOriginalColors");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    toolbar.TargetInkPresenter = null;
+                    toolbar.TargetInkCanvas = null;
+                });
+                IdleSynchronizer.Wait();
+                VerifyHighContrastPenPalette(flyout, dropDown, originals, InkHighContrastAdjustment.UseSystemColorsWhenNecessary,
+                    "No target");
+            }
+            finally
+            {
+                CloseIfOpen(flyout);
+                RunOnUIThread.Execute(() => Content = null);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        // Opens the pen dropdown, checks its colors against the high-contrast palette expected for the adjustment, and
+        // closes it again.
+        private static void VerifyHighContrastPenPalette(Flyout flyout, IExpandCollapseProvider dropDown, uint[] originals,
+            InkHighContrastAdjustment adjustment, string step)
+        {
+            RunAndWaitForFlyout(flyout, true, $"{step}: the pen dropdown", () => dropDown.Expand());
+            RunOnUIThread.Execute(() =>
+            {
+                var palette = FindNamed(flyout.Content, "PenColorPalette") as ItemsControl;
+                Verify.IsNotNull(palette, $"{step}: the pen dropdown should contain the color palette.");
+                if (palette == null) { return; }
+
+                var settings = new UISettings();
+                uint systemText = ToArgb(settings.UIElementColor(UIElementType.WindowText));
+                uint background = ToArgb(settings.UIElementColor(UIElementType.Background));
+                var expected = new List<uint>();
+                foreach (var argb in originals)
+                {
+                    if (adjustment == InkHighContrastAdjustment.UseOriginalColors ||
+                        (adjustment == InkHighContrastAdjustment.UseSystemColorsWhenNecessary && WcagContrastRatio(argb, background) >= 7.0))
+                    {
+                        expected.Add(argb);
+                    }
+                }
+                if (!expected.Contains(systemText))
+                {
+                    expected.Add(systemText);
+                }
+                var actual = new List<uint?>();
+                foreach (var item in palette.Items)
+                {
+                    actual.Add(item is SolidColorBrush brush ? ToArgb(brush.Color) : (uint?)null);
+                }
+                Log.Comment($"{step}: WindowText={systemText:X8}, Background={background:X8}, " +
+                    $"expected=[{string.Join(", ", expected.Select(v => v.ToString("X8")))}], " +
+                    $"actual=[{string.Join(", ", actual.Select(v => v.HasValue ? v.Value.ToString("X8") : "non-solid"))}]");
+
+                Verify.AreEqual(expected.Count, actual.Count, $"{step}: number of colors in the high-contrast palette.");
+                for (int i = 0; i < Math.Min(expected.Count, actual.Count); i++)
+                {
+                    Verify.AreEqual(expected[i], actual[i] ?? 0u, $"{step}: high-contrast palette color {i} (ARGB).");
+                }
+            });
+            RunAndWaitForFlyout(flyout, false, $"{step}: the pen dropdown", () => dropDown.Collapse());
+        }
+
+        private static uint ToArgb(WinColor c)
+        {
+            return ((uint)c.A << 24) | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B;
+        }
+
+        private static WinColor FromArgb(uint argb)
+        {
+            return ColorHelper.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
+        }
+
+        // WCAG 2.x contrast ratio of two ARGB colors.
+        private static double WcagContrastRatio(uint a, uint b)
+        {
+            double la = WcagLuminance(a);
+            double lb = WcagLuminance(b);
+            return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+        }
+
+        private static double WcagLuminance(uint argb)
+        {
+            Func<uint, double> channel = v =>
+            {
+                double s = (v & 0xFF) / 255.0;
+                return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * channel(argb >> 16) + 0.7152 * channel(argb >> 8) + 0.0722 * channel(argb);
+        }
+
+        // Turns Windows high contrast on or off for the interactive session. Call from the test thread.
+        private static class SystemHighContrast
+        {
+            private const uint SPI_GETHIGHCONTRAST = 0x0042;
+            private const uint SPI_SETHIGHCONTRAST = 0x0043;
+            private const uint SPIF_SENDCHANGE = 0x0002;
+            private const uint HCF_HIGHCONTRASTON = 0x0001;
+
+            [StructLayout(LayoutKind.Sequential)]
+            private sealed class HighContrastInfo
+            {
+                public uint Size;
+                public uint Flags;
+                public IntPtr DefaultScheme;
+            }
+
+            [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+            [return: MarshalAs(UnmanagedType.Bool)]
+            private static extern bool SystemParametersInfo(uint action, uint param, [In, Out] HighContrastInfo info, uint winIni);
+
+            public static bool TrySet(bool on, out int error)
+            {
+                var info = new HighContrastInfo { Size = (uint)Marshal.SizeOf<HighContrastInfo>() };
+                if (!SystemParametersInfo(SPI_GETHIGHCONTRAST, info.Size, info, 0))
+                {
+                    error = Marshal.GetLastWin32Error();
+                    return false;
+                }
+                var update = new HighContrastInfo
+                {
+                    Size = info.Size,
+                    Flags = on ? (info.Flags | HCF_HIGHCONTRASTON) : (info.Flags & ~HCF_HIGHCONTRASTON),
+                    DefaultScheme = IntPtr.Zero,
+                };
+                bool ok = SystemParametersInfo(SPI_SETHIGHCONTRAST, update.Size, update, SPIF_SENDCHANGE);
+                error = ok ? 0 : Marshal.GetLastWin32Error();
+                Log.Comment($"SPI_SETHIGHCONTRAST {(on ? "on" : "off")}: flags 0x{info.Flags:X} -> 0x{update.Flags:X}, result={ok}, error={error}");
+                return ok;
+            }
+
+            // Bounded wait for AccessibilitySettings.HighContrast to reach the expected state.
+            public static bool WaitForState(bool expected, TimeSpan timeout)
+            {
+                var settings = new AccessibilitySettings();
+                var stopwatch = Stopwatch.StartNew();
+                while (settings.HighContrast != expected)
+                {
+                    if (stopwatch.Elapsed >= timeout)
+                    {
+                        return false;
+                    }
+                    global::System.Threading.Tasks.Task.Delay(100).Wait();
+                }
+                Log.Comment($"High contrast reached {expected} after {stopwatch.ElapsedMilliseconds} ms.");
+                return true;
+            }
         }
 
         // A second stencil button in Children is a duplicate: it is not registered or shown, and toggling it does not turn

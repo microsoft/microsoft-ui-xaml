@@ -413,6 +413,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // A tool the app adds and activates in the same step, before any UI Automation client has looked at it, is still
+        // announced: it raises ElementSelected.
+        [TestMethod]
+        public void InkToolbarNewlyAddedToolChangeRaisesElementSelectedEvent()
+        {
+            using (var setup = new TestSetupHelper(NavigationPage))
+            {
+                var activeToolText = FindElement.ById("NavActiveToolText");
+                Verify.AreEqual("InkToolbarBallpointPenButton", activeToolText.GetText(), "The ballpoint pen should be the initial active tool.");
+                var addButton = FindElement.ById<Button>("AddAndActivateAppToolButton");
+
+                UIObject appWindow = TestEnvironment.Application.ApplicationFrameWindow ?? TestEnvironment.Application.CoreWindow;
+                Verify.IsNotNull(appWindow, "The test app window should be found.");
+                using (var waiter = new AutomationEventWaiter(SelectionItemPattern.ElementSelectedEvent, appWindow, Scope.Descendants, UICondition.CreateFromId("AddedAppTool")))
+                {
+                    addButton.InvokeAndWait();
+                    Verify.IsTrue(waiter.TryWait(EventTimeout), "Activating the newly added app tool should raise ElementSelected for it.");
+                }
+                Wait.ForIdle();
+                Verify.AreEqual("InkToolbarCustomToolButton", activeToolText.GetText(), "The added app tool should be the active tool.");
+                Verify.IsNotNull(FindElement.ById("AddedAppTool"), "The added app tool should be shown in the toolbar.");
+            }
+        }
+
         // ---- Helpers ----------------------------------------------------------------------------------------------
 
         private static void SetSwitch(string checkBoxId, bool on)

@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 
@@ -12,7 +13,8 @@ namespace MUXControlsTestApp
     // buttons of NavToolbar or let its disabled stencil button and app toggle keep accepting focus; NavKeyText and
     // SingleKeyText report the last key that reached NavToolbar or SingleButtonToolbar and whether a button handled it; the
     // stencil state texts report the stencil buttons' checked and three-state values and IsStencilButtonChecked;
-    // SingleStencilGlyphText reports the one-stencil button's extension glyph and how often it was shown.
+    // SingleStencilGlyphText reports the one-stencil button's extension glyph and how often it was shown;
+    // AddAndActivateAppToolButton adds an app tool to NavToolbar and activates it in one step.
     [TopLevelTestPage(Name = "InkToolbarKeyboardNavigation")]
     public sealed partial class InkToolbarKeyboardNavigationPage : TestPage
     {
@@ -53,6 +55,18 @@ namespace MUXControlsTestApp
                 UpdateStencilTexts();
                 UpdateSingleStencilGlyphText();
             };
+        }
+
+        // Adds an app tool button to NavToolbar, lays it out and makes it the active tool in the same step, before any UI
+        // Automation client has seen the new button.
+        private void OnAddAndActivateAppTool(object sender, RoutedEventArgs e)
+        {
+            var tool = new InkToolbarCustomToolButton { Content = "A" };
+            AutomationProperties.SetAutomationId(tool, "AddedAppTool");
+            AutomationProperties.SetName(tool, "Added app tool");
+            NavToolbar.Children.Add(tool);
+            NavToolbar.UpdateLayout();
+            NavToolbar.ActiveTool = tool;
         }
 
         private void OnSingleStencilProtractorChanged(object sender, RoutedEventArgs e)

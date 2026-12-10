@@ -47,6 +47,8 @@
         <StackPanel Orientation="Horizontal" Spacing="16">
             <TextBlock x:Name="NavActiveToolText" AutomationProperties.AutomationId="NavActiveToolText" Text="None" />
             <TextBlock x:Name="NavKeyText" AutomationProperties.AutomationId="NavKeyText" Text="0" />
+            <Button x:Name="AddAndActivateAppToolButton" AutomationProperties.AutomationId="AddAndActivateAppToolButton"
+                    Content="Add and activate app tool" Click="OnAddAndActivateAppTool" />
         </StackPanel>
         <Border BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}" BorderThickness="1" Height="80">
             <controls:InkCanvas x:Name="NavCanvas" AutomationProperties.Name="NavCanvas" />
