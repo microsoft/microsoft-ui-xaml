@@ -51,6 +51,11 @@
 using namespace RenderingBackend;
 using Microsoft::WRL::ComPtr;
 
+namespace RenderingBackend
+{
+    extern uint64_t g_layerBitmapAllocs; // D2DPainter.cpp
+}
+
 namespace
 {
     constexpr uint32_t c_maxDamageRects = 32;
@@ -182,6 +187,8 @@ namespace
     // ReplayCommands (ticks; glyphs inside rebuilds are also counted in 2): 0 top-level replay, 1 retained layers incl.
     // rebuilds, 2 rebuilds, 3 glyph runs, 4 geometry clip push/pop, 5 other draws, 6 sprite flush; 7 glyph run count.
     uint64_t g_drawPhase[8] = {};
+    // BeginCachedLayer ticks (layer storage allocation + target setup), outside the rebuild phase.
+    uint64_t g_layerBeginTicks = 0;
     struct WalkPhaseTimer
     {
         bool active = false;
@@ -5010,7 +5017,13 @@ static void ReplayCommands(
                     lc.transform = ImmediateIndependent::Multiply(lc.transform, toCache);
                     lc.pinned = false;
                 }
-                if (!ok || FAILED(painter.BeginCachedLayer(key, info->pixelWidth, info->pixelHeight, info->rasterScale)))
+                HRESULT beginHr = E_FAIL;
+                if (ok)
+                {
+                    DrawTimer beginTimer(profile, g_layerBeginTicks);
+                    beginHr = painter.BeginCachedLayer(key, info->pixelWidth, info->pixelHeight, info->rasterScale);
+                }
+                if (FAILED(beginHr))
                 {
                     break;
                 }
@@ -6096,6 +6109,10 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                 }
                 fprintf(statsFile, " %llu", g_drawPhase[7]);
                 std::fill(std::begin(g_drawPhase), std::end(g_drawPhase), 0ull);
+                fprintf(statsFile, " | layer-begin us %.0f allocs %llu", g_layerBeginTicks * 1e6 / static_cast<double>(freq.QuadPart),
+                    RenderingBackend::g_layerBitmapAllocs);
+                g_layerBeginTicks = 0;
+                RenderingBackend::g_layerBitmapAllocs = 0;
                 const uint64_t q0 = WalkPhaseTimer::Now();
                 for (int i = 0; i < 1000; ++i)
                 {

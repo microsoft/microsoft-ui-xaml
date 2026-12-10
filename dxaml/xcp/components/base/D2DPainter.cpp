@@ -111,6 +111,9 @@
 //     grayscale.
 namespace RenderingBackend
 {
+    // Retained-layer GPU bitmaps created (per-layer bitmaps and atlas pages); read and reset by the stats writer.
+    uint64_t g_layerBitmapAllocs = 0;
+
     namespace
     {
         using Microsoft::WRL::ComPtr;
@@ -1022,22 +1025,38 @@ namespace RenderingBackend
                     layer.height = pixelHeight;
                     layer.scale = rasterScale;
                 }
-                if (!atlasReady && (!layer.bitmap || layer.width != pixelWidth || layer.height != pixelHeight || layer.scale != rasterScale))
+                // WINUI_IMMEDIATE_LAYER_SLACK=1: allocate layer bitmaps rounded up (content + 1 px transparent border) and
+                // keep them while the content fits without wasting more than 4x the area, so content whose size changes
+                // (e.g. text edits) reuses its texture instead of creating a new one per rebuild.
+                const bool slack = LayerSlackEnabled();
+                const bool reuse = slack
+                    ? (layer.bitmap && layer.scale == rasterScale && layer.allocW >= pixelWidth + 1 && layer.allocH >= pixelHeight + 1
+                          && layer.allocW * layer.allocH <= 4 * RoundSlot(pixelWidth + 1) * RoundSlot(pixelHeight + 1))
+                    : (layer.bitmap && layer.width == pixelWidth && layer.height == pixelHeight && layer.scale == rasterScale);
+                if (!atlasReady && !reuse)
                 {
                     ReleaseLayerStorage(layer);
+                    const uint32_t allocW = slack ? RoundSlot(pixelWidth + 1) : pixelWidth;
+                    const uint32_t allocH = slack ? RoundSlot(pixelHeight + 1) : pixelHeight;
                     const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET,
                         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.0f * rasterScale, 96.0f * rasterScale);
-                    hr = m_cacheContext->CreateBitmap(D2D1::SizeU(pixelWidth, pixelHeight), nullptr, 0, &properties, &layer.bitmap);
+                    hr = m_cacheContext->CreateBitmap(D2D1::SizeU(allocW, allocH), nullptr, 0, &properties, &layer.bitmap);
                     if (FAILED(hr))
                     {
                         m_cachedLayers.erase(key);
                         return hr;
                     }
+                    layer.allocW = allocW;
+                    layer.allocH = allocH;
+                    layer.scale = rasterScale;
+                    m_cachedLayerBytes += static_cast<uint64_t>(allocW) * allocH * 4;
+                    ++m_churnCreated;
+                    ++g_layerBitmapAllocs;
+                }
+                if (!atlasReady)
+                {
                     layer.width = pixelWidth;
                     layer.height = pixelHeight;
-                    layer.scale = rasterScale;
-                    m_cachedLayerBytes += static_cast<uint64_t>(pixelWidth) * pixelHeight * 4;
-                    ++m_churnCreated;
                 }
 
                 CachedLayerSaved& saved = m_cachedSaved;
@@ -1096,9 +1115,9 @@ namespace RenderingBackend
                 }
                 m_context->SetTransform(D2D1::Matrix3x2F::Identity());
                 m_transform = {};
-                if (atlasReady)
+                if (atlasReady || layer.allocW > pixelWidth || layer.allocH > pixelHeight)
                 {
-                    // The copied region includes a transparent right/bottom border column/row.
+                    // The copied/sampled region includes a transparent right/bottom border column/row.
                     m_context->PushAxisAlignedClip(ToDips(PixelRect{ 0, 0, pixelWidth + 1, pixelHeight + 1 }), D2D1_ANTIALIAS_MODE_ALIASED);
                     m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
                     m_context->PopAxisAlignedClip();
@@ -1258,12 +1277,29 @@ namespace RenderingBackend
                     m_context->DrawBitmap(m_atlasPages[static_cast<size_t>(found->second.page)].bitmap.Get(), &expanded, clampedOpacity,
                         mode, &source, nullptr);
                 }
+                else if (found->second.allocW > found->second.width || found->second.allocH > found->second.height)
+                {
+                    const D2D1_RECT_F source = SlackSource(found->second);
+                    m_context->DrawBitmap(found->second.bitmap.Get(), &rect, clampedOpacity, mode, &source, nullptr);
+                }
                 else
                 {
                     m_context->DrawBitmap(found->second.bitmap.Get(), &rect, clampedOpacity, mode, nullptr, nullptr);
                 }
                 CountPrimitive(destination);
                 return true;
+            }
+
+            // Content rect of a slack-allocated layer bitmap, in the bitmap's DIPs (its DPI is 96 * scale).
+            static D2D1_RECT_F SlackSource(const CachedLayer& layer) noexcept
+            {
+                return D2D1::RectF(0, 0, layer.width / layer.scale, layer.height / layer.scale);
+            }
+
+            static bool LayerSlackEnabled() noexcept
+            {
+                static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_LAYER_SLACK", nullptr, 0) != 0;
+                return enabled;
             }
 
             static bool SharedLayerContextEnabled() noexcept
@@ -1357,6 +1393,7 @@ namespace RenderingBackend
                         }
                         page.cursorX = page.cursorY = page.rowHeight = page.live = 0;
                         m_cachedLayerBytes += static_cast<uint64_t>(AtlasPageSize) * AtlasPageSize * 4;
+                        ++g_layerBitmapAllocs;
                     }
                     AtlasPage& page = m_atlasPages[i];
                     if (page.cursorX + slotW > AtlasPageSize)
@@ -1381,8 +1418,9 @@ namespace RenderingBackend
             {
                 if (layer.bitmap)
                 {
-                    m_cachedLayerBytes -= static_cast<uint64_t>(layer.width) * layer.height * 4;
+                    m_cachedLayerBytes -= static_cast<uint64_t>(layer.allocW) * layer.allocH * 4;
                     layer.bitmap.Reset();
+                    layer.allocW = layer.allocH = 0;
                     ++m_churnDestroyed;
                 }
                 if (layer.page >= 0)
@@ -1518,7 +1556,10 @@ namespace RenderingBackend
                     {
                         flushRun();
                         m_context->SetTransform(ToD2D(sprite.transform));
-                        m_context->DrawBitmap(layer.bitmap.Get(), &rect, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR, nullptr, nullptr);
+                        const bool slackLayer = layer.allocW > layer.width || layer.allocH > layer.height;
+                        const D2D1_RECT_F slackSource = SlackSource(layer);
+                        m_context->DrawBitmap(layer.bitmap.Get(), &rect, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR,
+                            slackLayer ? &slackSource : nullptr, nullptr);
                         CountPrimitive(sprite.destination);
                         continue;
                     }
@@ -4041,6 +4082,8 @@ namespace RenderingBackend
             {
                 ComPtr<ID2D1Bitmap1> bitmap;
                 uint32_t width = 0, height = 0;
+                // Allocated bitmap size (>= content size under WINUI_IMMEDIATE_LAYER_SLACK).
+                uint32_t allocW = 0, allocH = 0;
                 float scale = 0;
                 // Atlas slot (page >= 0): content at (x + 1, y + 1), surrounded by a transparent 1 px border.
                 int32_t page = -1;
