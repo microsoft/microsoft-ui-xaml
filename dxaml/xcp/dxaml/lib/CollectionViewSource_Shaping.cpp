@@ -932,6 +932,7 @@ _Check_return_ HRESULT CollectionViewSource::ApplyPropertiesToView(_In_ xaml_dat
     SetPtrValue(m_tpShapingView, pView);
     m_shapingTargetKind = kind;
     m_tpForwardedCustomSort.Clear();
+    m_tpForwardedHierarchy.Clear();
     m_forwardedCulture.Release();
     m_isRefreshPending = false;
 
@@ -982,6 +983,7 @@ _Check_return_ HRESULT CollectionViewSource::DetachShapingView()
     m_tpShapingView.Clear();
     m_shapingTargetKind = ShapingTargetKind::None;
     m_tpForwardedCustomSort.Clear();
+    m_tpForwardedHierarchy.Clear();
     m_forwardedCulture.Release();
     m_isCopyPending = false;
 
@@ -1357,25 +1359,30 @@ _Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICo
         m_isFilterStale = false;
 
         // Hierarchy, as set here. A view cannot group and build a hierarchy at the same time, so one that goes is
-        // cleared before the groups are copied and one that comes is set after them.
+        // cleared before the groups are copied and one that comes is set after them. As for CustomSort, the view's own
+        // is read only while this has one or gave it one, and clearing it here clears the view's only if it came from
+        // here: a view that never got one from here is not asked (app code) on every rule copy.
         ctl::ComPtr<xaml_data::IHierarchyDescription> spHierarchy;
         ctl::ComPtr<xaml_data::ICollectionViewHierarchy> spViewHierarchy;
         bool isSameHierarchy = true;
         if (VectorCollectionView::IsHierarchyEnabled())
         {
             IFC_RETURN(get_HierarchyDescription(spHierarchy.ReleaseAndGetAddressOf()));
+            ctl::ComPtr<xaml_data::IHierarchyDescription> spForwarded = m_tpForwardedHierarchy.Get();
             spViewHierarchy = ctl::query_interface_cast<xaml_data::ICollectionViewHierarchy>(pView);
-            if (spViewHierarchy)
+            if (spViewHierarchy && (spHierarchy || spForwarded))
             {
                 ctl::ComPtr<xaml_data::IHierarchyDescription> spViewDescription;
+                bool isViewOurs = false;
                 IFC_RETURN(spViewHierarchy->get_HierarchyDescription(spViewDescription.ReleaseAndGetAddressOf()));
-                IFC_RETURN(IsSameObject(spViewDescription.Get(), spHierarchy.Get(), &isSameHierarchy));
+                IFC_RETURN(IsSameObject(spViewDescription.Get(), spHierarchy ? spHierarchy.Get() : spForwarded.Get(), &isViewOurs));
                 if (isReplaced())
                 {
                     return S_OK;
                 }
+                isSameHierarchy = spHierarchy ? isViewOurs : !isViewOurs;
             }
-            else if (spHierarchy)
+            else if (!spViewHierarchy && spHierarchy)
             {
                 static constexpr WCHAR c_message[] = L"The CollectionViewSource's View cannot build a hierarchy (it does not implement ICollectionViewHierarchy), so its HierarchyDescription must be null.";
                 IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_message) - 1, c_message));
@@ -1466,6 +1473,10 @@ _Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICo
             {
                 return S_OK;
             }
+        }
+        if (spViewHierarchy)
+        {
+            SetPtrValue(m_tpForwardedHierarchy, spHierarchy.Get());
         }
 
         // Live shaping. Under the deferral, the recompute at its close covers the live catch-up as well.

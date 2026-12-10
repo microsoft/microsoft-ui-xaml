@@ -244,6 +244,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a CollectionViewSource without a HierarchyDescription does not read an app view's HierarchyDescription when it copies its other rules: a view whose getter throws still gets a sort.")]
+        public void VerifyRuleCopySkipsUnusedViewHierarchy()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var view = new UnreadableHierarchyAppView(new object[] { "bb", "a", "ccc" });
+                var cvs = new CollectionViewSource { Source = new AppShapingViewFactory(view) };
+                Verify.AreEqual("no exception", ThrownTypeName(() => cvs.SortDescriptions.Add(new SortDescription("Length", CollectionViewSortDirection.Descending))), "The sort is copied.");
+                Verify.AreEqual(1, view.SortDescriptions.Count, "The view has the sort.");
+                Verify.AreEqual(0, view.HierarchyReads, "Its HierarchyDescription was never read.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies DeferRefresh recomputes the tree once, when the deferral closes, and a key path change on the description in use rebuilds.")]
         public void VerifyDeferRefreshAndDescriptionChange()
         {
@@ -1159,5 +1173,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Log.Comment($"BENCH|View.Hierarchy.Load|{n}|{samples[1]:F3}");
             }
         }
+    }
+
+    // An app's shaping view that also answers ICollectionViewHierarchy, whose HierarchyDescription getter throws; it
+    // counts the reads.
+    internal sealed partial class UnreadableHierarchyAppView : AppShapingView, ICollectionViewHierarchy
+    {
+        public UnreadableHierarchyAppView(IEnumerable<object> items)
+            : base(items)
+        {
+        }
+
+        public int HierarchyReads { get; private set; }
+
+        public HierarchyDescription HierarchyDescription
+        {
+            get
+            {
+                HierarchyReads++;
+                throw new InvalidOperationException("HierarchyDescription is not readable.");
+            }
+            set { }
+        }
+
+        public bool CanBuildHierarchy => true;
+        public IObservableVector<object> CollectionNodes => null;
+        public ICollectionViewNode NodeFromItem(object item) => null;
     }
 }

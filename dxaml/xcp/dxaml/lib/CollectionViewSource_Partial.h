@@ -129,6 +129,8 @@ namespace DirectUI
         TrackerPtr<xaml_data::ICollectionViewComparer> m_tpCustomSort;
         // So clearing CustomSort here clears only the one this copied into View.
         TrackerPtr<xaml_data::ICollectionViewComparer> m_tpForwardedCustomSort;
+        // The HierarchyDescription last written into the view from here.
+        TrackerPtr<xaml_data::IHierarchyDescription> m_tpForwardedHierarchy;
         // So an empty Culture is copied only into a view that still has the one from here.
         wrl_wrappers::HString m_forwardedCulture;
         bool m_isApplyingCustomSort = false;
