@@ -183,7 +183,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 KeyboardHelper.PressKey(Key.Right);
                 Verify.IsTrue(WaitForText(texts.Focus, "Swatch:" + WhiteSwatchId), "Right should move focus to the next swatch (white).");
                 Verify.AreEqual("Opened", texts.FlyoutState.DocumentText, "An arrow key should keep the flyout open.");
-                Log.Comment("Selected colour index after Right: " + texts.BrushIndex.DocumentText);
+                Verify.IsTrue(WaitForText(texts.BrushIndex, "1"), "Right in the palette should select the white swatch for the pen.");
 
                 KeyboardHelper.PressKey(Key.Enter);
                 Verify.IsTrue(WaitForText(texts.FlyoutState, "Closed"), "Enter in the palette should close the flyout.");
@@ -192,7 +192,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 {
                     return;
                 }
-                Verify.IsTrue(WaitForPrefix(texts.Focus, "Swatch:"), "Reopening the flyout should focus the selected swatch.");
+                Verify.IsTrue(WaitForText(texts.Focus, "Swatch:" + WhiteSwatchId), "Reopening the flyout should focus the selected (white) swatch.");
                 KeyboardHelper.PressKey(Key.Tab);
                 Verify.IsTrue(WaitForText(texts.Focus, "Slider"), "Tab should move focus to the size slider again.");
                 KeyboardHelper.PressKey(Key.Enter);
@@ -299,20 +299,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 }
             }
             Log.Comment("Expected '" + expected + "' but found '" + textBlock.DocumentText + "'.");
-            return false;
-        }
-
-        private static bool WaitForPrefix(TextBlock textBlock, string prefix)
-        {
-            for (int attempt = 0; attempt < 10; attempt++)
-            {
-                Wait.ForIdle();
-                if (textBlock.DocumentText.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-            Log.Comment("Expected text starting with '" + prefix + "' but found '" + textBlock.DocumentText + "'.");
             return false;
         }
 
