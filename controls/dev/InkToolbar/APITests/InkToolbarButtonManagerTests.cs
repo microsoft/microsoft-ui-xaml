@@ -5,6 +5,7 @@ using Common;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -826,6 +827,61 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 RunOnUIThread.Execute(() => toolbar.ActiveToolChanged -= activeToolChangedHandler);
             }
+        }
+
+        // An app may keep a ruler button it supplied after its InkToolbar is gone. When the toolbar is released the
+        // ruler must be left as an ordinary toggle button: clicking it still checks and unchecks it and no longer
+        // reaches the released toolbar.
+        [TestMethod]
+        public void InkToolbarAppRulerButtonOutlivingItsToolbarStillToggles()
+        {
+            InkToolbarRulerButton ruler = null;
+            WeakReference toolbarReference = CreateToolbarWithAppRuler(r => ruler = r);
+            Verify.IsNotNull(ruler, "The app ruler should have been created.");
+            if (ruler == null) { return; } // Verify logged the failure.
+
+            RunOnUIThread.Execute(() => Content = null);
+            IdleSynchronizer.Wait();
+            for (int attempt = 0; attempt < 5 && toolbarReference.IsAlive; attempt++)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                });
+                IdleSynchronizer.Wait();
+            }
+            Log.Comment($"InkToolbar wrapper collected before the ruler is clicked: {!toolbarReference.IsAlive}.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                var rulerToggle = FrameworkElementAutomationPeer.CreatePeerForElement(ruler)?.GetPattern(PatternInterface.Toggle) as IToggleProvider;
+                Verify.IsNotNull(rulerToggle, "The ruler should expose IToggleProvider.");
+                if (rulerToggle == null) { return; } // Verify logged the failure.
+                rulerToggle.Toggle();
+                Verify.AreEqual(true, ruler.IsChecked, "Clicking the ruler after its toolbar was released should check it.");
+                rulerToggle.Toggle();
+                Verify.AreEqual(false, ruler.IsChecked, "Clicking the ruler again should uncheck it.");
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => Verify.AreEqual(false, ruler.IsChecked, "The ruler should stay unchecked once pending work ran."));
+        }
+
+        // Kept out of line so that no local of the calling test keeps the toolbar alive.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private WeakReference CreateToolbarWithAppRuler(Action<InkToolbarRulerButton> receiveRuler)
+        {
+            InkToolbarRulerButton ruler = null;
+            var toolbar = CreateLoadedToolbar(t =>
+            {
+                ruler = new InkToolbarRulerButton();
+                t.Children.Add(ruler);
+            });
+            RunOnUIThread.Execute(() =>
+                Verify.AreSame(ruler, toolbar.GetToggleButton(InkToolbarToggle.Ruler), "The app ruler should be registered."));
+            receiveRuler(ruler);
+            return new WeakReference(toolbar);
         }
 
         // An app may replace or remove the stencil button's dropdown (FlyoutBase.SetAttachedFlyout). Without a
