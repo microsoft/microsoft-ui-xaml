@@ -24,7 +24,7 @@ namespace UnitTests
             _testHelper = new TestHelper();
         }
 
-        private string GenerateBindings(string xaml, CodeGenLanguage language)
+        private string GenerateBindings(string xaml, CodeGenLanguage language, bool isStringNullable = true)
         {
             string page = String.Format(
                 @"<Page x:Class='LibManagedDll.BindPathParserClass'
@@ -34,7 +34,7 @@ namespace UnitTests
                 xaml);
 
             var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "FunctionBindingCodegen");
-            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll);
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll, isStringNullable);
             List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(
                 context, new List<string> { page }, schema, language);
 
@@ -310,7 +310,8 @@ namespace UnitTests
         private void AssertDeferredValueTracking(
             CodeGenLanguage language, string declaration, string guard, string park, string snapshot)
         {
-            string code = GenerateBindings(DeferredElement, language);
+            // Same string nullability as the product (Language.IsStringNullable): only C++/WinRT strings are not nullable.
+            string code = GenerateBindings(DeferredElement, language, isStringNullable: language != CodeGenLanguage.CppWinRT);
 
             AssertGenerated(code, declaration);
             AssertGenerated(code, guard);
@@ -360,7 +361,7 @@ namespace UnitTests
             AssertDeferredValueTracking(CodeGenLanguage.CppWinRT,
                 @"bool obj(\d+)TextDeferredValueIsSet \{ false \};",
                 @"if \(obj(\d+) && obj\1TextDeferredValueIsSet\)\s*\{\s*" +
-                @"Set_\w+_TextBlock_Text\(obj\1, obj\1TextDeferredValue, std::nullopt\);",
+                @"Set_\w+_TextBlock_Text\(obj\1, obj\1TextDeferredValue\);",
                 @"else\s*\{\s*obj(\d+)TextDeferredValue = obj;\s*obj\1TextDeferredValueIsSet = true;\s*\}",
                 @"obj(\d+)TextDeferredValue = obj\1\.Text\(\);\s*obj\1TextDeferredValueIsSet = true;");
         }
