@@ -37,6 +37,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     {
         private static readonly TimeSpan EventTimeout = TimeSpan.FromSeconds(5);
 
+        // Runs a step on the UI thread. An exception thrown by the step (for example after a failed null check)
+        // is reported as a test failure on the test thread instead of escaping on the UI thread and taking down
+        // the test host.
+        private static void RunOnUI(Action action)
+        {
+            Exception error = null;
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception e)
+                {
+                    error = e;
+                }
+            });
+            if (error != null)
+            {
+                Verify.Fail("Unexpected exception on the UI thread: " + error);
+            }
+        }
+
         [TestMethod]
         [TestProperty("Description", "TabViewItemAutomationPeer reports the TabViewItem class name, the TabItem control type, and falls back to the header text for its name.")]
         public void VerifyTabViewItemAutomationPeerNameAndClassName()
@@ -45,7 +68,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TabViewItem namedTab = null;
             TabViewItem headerlessTab = null;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 // Not in the tree and without a template, so the base peer has no name of its own and the
                 // TabViewItem peer has to fall back to the header.
@@ -63,7 +86,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 var documentsPeer = FrameworkElementAutomationPeer.CreatePeerForElement(documentsTab);
                 Verify.IsTrue(documentsPeer is TabViewItemAutomationPeer, "A TabViewItem should create a TabViewItemAutomationPeer.");
@@ -97,7 +120,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TabViewItem tab2 = null;
             TabViewItem standaloneTab = null;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 emptyTabView = new TabView();
                 tabView = new TabView();
@@ -119,9 +142,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 var emptySelection = GetPattern<ISelectionProvider>(emptyTabView, PatternInterface.Selection);
+                if (emptySelection == null)
+                {
+                    return;
+                }
                 IRawElementProviderSimple[] emptySelectionProviders = null;
                 Exception getSelectionError = null;
                 try
@@ -140,10 +167,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(emptySelection.IsSelectionRequired, "TabView requires a selection.");
 
                 var selection = GetPattern<ISelectionProvider>(tabView, PatternInterface.Selection);
-                Verify.AreEqual(1, selection.GetSelection().Length, "One tab is selected.");
+                if (selection == null)
+                {
+                    return;
+                }
+                var initialSelection = selection.GetSelection();
+                Verify.AreEqual(1, initialSelection?.Length ?? 0, "One tab is selected.");
                 Verify.AreEqual(0, tabView.SelectedIndex, "The first tab is selected by default.");
 
                 var tab1Item = GetPattern<ISelectionItemProvider>(tab1, PatternInterface.SelectionItem);
+                if (tab1Item == null)
+                {
+                    return;
+                }
                 Verify.IsFalse(tab1Item.IsSelected, "Tab 1 starts unselected.");
                 Verify.IsNotNull(tab1Item.SelectionContainer, "A tab in a TabView has a selection container.");
 
@@ -158,12 +194,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.AreEqual(1, tabView.SelectedIndex, "TabView.SelectedIndex follows the peer selection.");
                 Verify.AreSame(tab1, tabView.SelectedItem, "TabView.SelectedItem follows the peer selection.");
 
                 var tab2Item = GetPattern<ISelectionItemProvider>(tab2, PatternInterface.SelectionItem);
+                if (tab2Item == null)
+                {
+                    return;
+                }
                 tab2Item.AddToSelection();
                 Verify.IsTrue(tab2.IsSelected, "AddToSelection() selects Tab 2.");
                 Verify.IsFalse(tab1.IsSelected, "AddToSelection() replaces the single selection.");
@@ -173,6 +213,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(tab2Item.IsSelected, "The provider still reports Tab 2 as selected.");
 
                 var standaloneItem = GetPattern<ISelectionItemProvider>(standaloneTab, PatternInterface.SelectionItem);
+                if (standaloneItem == null)
+                {
+                    return;
+                }
                 Verify.IsNull(standaloneItem.SelectionContainer, "A TabViewItem outside a TabView has no selection container.");
                 Verify.IsFalse(standaloneItem.IsSelected, "The standalone tab starts unselected.");
                 standaloneItem.Select();
@@ -181,12 +225,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.AreEqual(2, tabView.SelectedIndex, "SelectedIndex after AddToSelection/RemoveFromSelection");
-                var finalSelection = GetPattern<ISelectionProvider>(tabView, PatternInterface.Selection).GetSelection();
+                var finalSelection = GetPattern<ISelectionProvider>(tabView, PatternInterface.Selection)?.GetSelection();
                 Verify.IsNotNull(finalSelection, "GetSelection returns the selected tab provider.");
-                Verify.AreEqual(1, finalSelection.Length, "Still exactly one selected tab provider.");
+                Verify.AreEqual(1, finalSelection?.Length ?? 0, "Still exactly one selected tab provider.");
+                if (finalSelection == null || finalSelection.Length != 1)
+                {
+                    return;
+                }
                 var selectedPeer = new ProviderPeerProbe().ToPeer(finalSelection[0]);
                 Verify.AreSame(FrameworkElementAutomationPeer.CreatePeerForElement(tab2), selectedPeer, "The selected tab provider belongs to Tab 2.");
             });
@@ -200,8 +248,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TabViewListView listView = null;
             DataTemplate itemTemplate = null;
             var items = new ObservableCollection<object> { "Alpha", "Beta", "Gamma" };
+            bool realized = false;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 itemTemplate = (DataTemplate)XamlReader.Load(
                     "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' /></DataTemplate>");
@@ -213,10 +262,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 listView = tabView.FindVisualChildByName("TabListView") as TabViewListView;
                 var containerTypes = DescribeContainers(listView, items.Count);
                 bool allTabViewItems = listView != null && Enumerable.Range(0, items.Count).All(i => listView.ContainerFromIndex(i) is TabViewItem);
-                if (realizationError != null || !allTabViewItems)
+                realized = realizationError == null && allTabViewItems;
+                if (!realized)
                 {
-                    // Take the broken tree out before failing so no later layout pass runs into it.
-                    Content = null;
+                    // Take the broken tree out before failing so no later layout pass or cleanup runs into it.
+                    var teardownError = RemoveContentSynchronously();
+                    Verify.IsNull(teardownError, "Removing the data-item tabs after the failure: " + teardownError);
                 }
 
                 Verify.IsNull(realizationError, "Realizing data-item tabs must not throw; containers must be TabViewItem. Error: " + realizationError);
@@ -224,14 +275,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(allTabViewItems, "Every data item container should be a TabViewItem. Containers: " + containerTypes);
             });
 
+            if (!realized)
+            {
+                return;
+            }
+
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 for (int i = 0; i < items.Count; i++)
                 {
                     var container = listView.ContainerFromIndex(i) as TabViewItem;
                     Verify.IsNotNull(container, $"The container for data item {i} should be a TabViewItem.");
+                    if (container == null)
+                    {
+                        return;
+                    }
                     Verify.AreEqual(items[i], container.Content, $"Container {i} content");
                     Verify.AreSame(itemTemplate, container.ContentTemplate, $"Container {i} uses TabItemTemplate");
                     Verify.AreEqual(items[i], listView.ItemFromContainer(container), $"ItemFromContainer {i}");
@@ -242,6 +302,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("Alpha", tabView.SelectedItem, "SelectedItem is the first data item.");
                 var tabContentPresenter = tabView.FindVisualChildByName("TabContentPresenter") as ContentPresenter;
                 Verify.IsNotNull(tabContentPresenter, "TabContentPresenter template part");
+                if (tabContentPresenter == null)
+                {
+                    return;
+                }
                 Verify.AreEqual("Alpha", tabContentPresenter.Content, "The selected data item is shown as tab content.");
                 Verify.AreSame(itemTemplate, tabContentPresenter.ContentTemplate, "The tab content uses TabItemTemplate.");
 
@@ -250,6 +314,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 var gammaContainer = listView.ContainerFromIndex(2) as TabViewItem;
                 Verify.IsNotNull(gammaContainer, "Container of the third data item");
+                if (gammaContainer == null)
+                {
+                    return;
+                }
                 gammaContainer.IsClosable = false;
 
                 tabView.CloseButtonOverlayMode = TabViewCloseButtonOverlayMode.OnPointerOver;
@@ -269,8 +337,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             TabViewListView listView = null;
             TabViewItem ownContainer = null;
+            bool realized = false;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 ownContainer = new TabViewItem { Header = "Own container" };
                 listView = new TabViewListView { ItemsSource = new List<object> { "One", ownContainer, "Three" } };
@@ -279,27 +348,42 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var realizationError = RealizeSynchronously(listView);
                 var containerTypes = DescribeContainers(listView, 3);
                 bool allTabViewItems = Enumerable.Range(0, 3).All(i => listView.ContainerFromIndex(i) is TabViewItem);
-                if (realizationError != null || !allTabViewItems)
+                realized = realizationError == null && allTabViewItems;
+                if (!realized)
                 {
-                    Content = null;
+                    var teardownError = RemoveContentSynchronously();
+                    Verify.IsNull(teardownError, "Removing the list view after the failure: " + teardownError);
                 }
 
                 Verify.IsNull(realizationError, "Realizing TabViewListView items must not throw; containers must be TabViewItem. Error: " + realizationError);
                 Verify.IsTrue(allTabViewItems, "Every container should be a TabViewItem. Containers: " + containerTypes);
             });
 
+            if (!realized)
+            {
+                return;
+            }
+
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 var first = listView.ContainerFromIndex(0) as TabViewItem;
                 Verify.IsNotNull(first, "The container for a string item should be a TabViewItem.");
+                if (first == null)
+                {
+                    return;
+                }
                 Verify.AreEqual("One", first.Content, "Container 0 content");
 
                 Verify.AreSame(ownContainer, listView.ContainerFromIndex(1), "A TabViewItem item is its own container.");
 
                 var third = listView.ContainerFromIndex(2) as TabViewItem;
                 Verify.IsNotNull(third, "The container for the third item should be a TabViewItem.");
+                if (third == null)
+                {
+                    return;
+                }
                 Verify.AreNotSame(first, third, "Each data item gets its own container.");
                 Verify.AreEqual("Three", third.Content, "Container 2 content");
                 Verify.AreEqual(2, listView.IndexFromContainer(third), "IndexFromContainer of the third container");
@@ -315,7 +399,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TabViewItem tab0 = null;
             TabViewItem tab1 = null;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 tabView = new TabView { Width = 600, HorizontalAlignment = HorizontalAlignment.Left };
                 tab0 = new TabViewItem { Header = "Tab 0", IconSource = new SymbolIconSource { Symbol = Symbol.Home } };
@@ -334,7 +418,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 listView = tabView.FindVisualChildByName("TabListView") as TabViewListView;
                 VerifyStates(listView, "TabWidthModes", "StandardWidth", "Compact", "Compact");
@@ -346,7 +430,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 VerifyStates(listView, "TabWidthModes", "Compact", "StandardWidth", "Compact");
                 Verify.AreEqual(Visibility.Collapsed, GetHeaderPresenter(tab0).Visibility, "Tab 0 is compact after losing the selection.");
@@ -376,7 +460,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SolidColorBrush tab1Brush = null;
             string tab0StateBefore = null;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 tabView = new TabView();
                 tab0 = new TabViewItem { Header = "Tab 0", IconSource = new SymbolIconSource { Symbol = Symbol.Home } };
@@ -389,7 +473,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.IsTrue(tab0.IsSelected, "Tab 0 is selected.");
                 Verify.AreEqual("ForegroundNotSet", GetCurrentStateName(tab1, "ForegroundSet"), "Unselected tab without Foreground");
@@ -406,7 +490,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.AreSame(tab1Brush, GetIconControl(tab1).Foreground, "The icon uses the tab Foreground.");
                 Verify.AreSame(tab1Brush, GetHeaderPresenter(tab1).Foreground, "The header uses the tab Foreground.");
@@ -417,7 +501,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.AreSame(Application.Current.Resources["TabViewItemIconForeground"], GetIconControl(tab1).Foreground,
                     "After clearing Foreground the icon uses the theme brush again.");
@@ -429,7 +513,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.IsFalse(tab0.IsSelected, "Tab 0 is no longer selected.");
                 Verify.AreEqual("ForegroundSet", GetCurrentStateName(tab0, "ForegroundSet"), "Deselected tab with a local Foreground");
@@ -447,7 +531,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TabViewItem numberTab = null;
             TabViewItem appToolTipTab = null;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 var tabView = new TabView();
                 textTab = new TabViewItem { Header = "Docs" };
@@ -466,7 +550,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 VerifyToolTip(textTab, true, "Docs", "string header");
                 VerifyToolTip(emptyTab, false, null, "empty string header");
@@ -497,7 +581,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TabViewItem tab2 = null;
             TextBlock tab2Content = null;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 itemsTabView = new TabView();
                 tab0 = new TabViewItem { Header = "Tab 0", Content = new TextBlock { Text = "First content" } };
@@ -520,7 +604,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.AreEqual(2, itemsTabView.SelectedIndex, "SelectedIndex matches the SelectedItem set before load.");
                 Verify.AreSame(tab2, itemsTabView.SelectedItem, "SelectedItem is kept.");
@@ -550,7 +634,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TabViewItem last1 = null;
             TabViewItem last2 = null;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 tabView = new TabView();
                 tab0 = new TabViewItem { Header = "Tab 0" };
@@ -581,7 +665,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.AreSame(tab1, tabView.SelectedItem, "Tab 1 is selected before removal.");
                 tabView.TabItems.Remove(tab1);
@@ -592,7 +676,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.AreEqual(2, lastTabView.TabItems.Count, "Two tabs are left after removing the last tab.");
                 Verify.AreSame(last1, lastTabView.SelectedItem, "Removing the selected last tab selects the tab before it, the new last tab.");
@@ -608,7 +692,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.AreEqual(2, tabView.TabItems.Count, "Two tabs are left.");
                 Verify.AreSame(tab0, tabView.SelectedItem, "Disabled Tab 3 is now at the removed position, so selection wraps to Tab 0.");
@@ -628,7 +712,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Button content1Button = null;
             TabViewItem tab2 = null;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 tabView = new TabView { IsAddTabButtonVisible = false };
                 content0Button = new Button { Content = "Content 0" };
@@ -648,7 +732,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.IsTrue(content0Button.Focus(FocusState.Keyboard), "The button in Tab 0's content takes focus.");
                 tabView.SelectedIndex = 2;
@@ -656,7 +740,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.AreSame(tab2, GetFocusedElement(), "Focus was in Tab 0's content and Tab 2's content has nothing focusable, so focus moves to Tab 2.");
                 Verify.IsTrue(outsideButton.Focus(FocusState.Keyboard), "The outside button takes focus.");
@@ -665,7 +749,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.AreSame(outsideButton, GetFocusedElement(), "Focus outside the TabView is not moved by a selection change.");
                 Verify.AreEqual(1, tabView.SelectedIndex, "Tab 1 is selected.");
@@ -704,7 +788,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TypedEventHandler<TabViewItem, TabViewTabCloseRequestedEventArgs> recordTabArgs = (sender, args) => tabArgs = args;
             TypedEventHandler<TabView, TabViewTabCloseRequestedEventArgs> recordDataArgs = (sender, args) => dataArgs = args;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 outsideButton = new Button { Content = "Outside" };
 
@@ -750,27 +834,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             try
             {
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
                     Verify.IsTrue(tab1.Focus(FocusState.Keyboard), "Tab 1 takes focus.");
                     InvokeCloseButton(tab1);
                     Verify.AreEqual(1, closeRequestCount, "One TabCloseRequested for Tab 1.");
-                    Verify.AreSame(tab1, tabViewArgs.Tab, "TabCloseRequested.Tab is the closed tab.");
-                    Verify.AreSame(tab1, tabViewArgs.Item, "For TabItems the closed item is the TabViewItem itself.");
+                    Verify.AreSame(tab1, tabViewArgs?.Tab, "TabCloseRequested.Tab is the closed tab.");
+                    Verify.AreSame(tab1, tabViewArgs?.Item, "For TabItems the closed item is the TabViewItem itself.");
                     Verify.IsNotNull(tabArgs, "TabViewItem.CloseRequested is raised for Tab 1.");
-                    Verify.AreSame(tab1, tabArgs.Tab, "TabViewItem.CloseRequested.Tab is Tab 1.");
-                    Verify.AreSame(tab1, tabArgs.Item, "TabViewItem.CloseRequested.Item is Tab 1.");
+                    if (tabArgs != null)
+                    {
+                        Verify.AreSame(tab1, tabArgs.Tab, "TabViewItem.CloseRequested.Tab is Tab 1.");
+                        Verify.AreSame(tab1, tabArgs.Item, "TabViewItem.CloseRequested.Item is Tab 1.");
+                    }
                     Verify.AreSame(tab3, GetFocusedElement(), "Focus skips disabled Tab 2 and moves to Tab 3.");
                     Verify.AreEqual(4, tabView.TabItems.Count, "The handler did not remove the tab.");
 
                     Verify.IsTrue(tab3.Focus(FocusState.Keyboard), "Tab 3 takes focus.");
                     InvokeCloseButton(tab3);
-                    Verify.AreSame(tab3, tabViewArgs.Tab, "TabCloseRequested.Tab is Tab 3.");
+                    Verify.AreSame(tab3, tabViewArgs?.Tab, "TabCloseRequested.Tab is Tab 3.");
                     Verify.AreSame(tab1, GetFocusedElement(), "Tab 3 is last and Tab 2 is disabled, so focus moves back to Tab 1.");
 
                     Verify.IsTrue(onlyTab.Focus(FocusState.Keyboard), "The only enabled tab takes focus.");
                     InvokeCloseButton(onlyTab);
-                    Verify.AreSame(onlyTab, tabViewArgs.Tab, "TabCloseRequested.Tab is the only enabled tab.");
+                    Verify.AreSame(onlyTab, tabViewArgs?.Tab, "TabCloseRequested.Tab is the only enabled tab.");
                     var addButton = lastTabView.FindVisualChildByName("AddButton");
                     Verify.IsNotNull(addButton, "AddButton template part");
                     Verify.AreSame(addButton, GetFocusedElement(), "Without another focusable tab, focus moves to the add-tab button.");
@@ -778,7 +865,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     Verify.IsTrue(pairTabB.Focus(FocusState.Keyboard), "Tab B takes focus.");
                     InvokeCloseButton(pairTabB);
-                    Verify.AreSame(pairTabB, tabViewArgs.Tab, "TabCloseRequested.Tab is Tab B.");
+                    Verify.AreSame(pairTabB, tabViewArgs?.Tab, "TabCloseRequested.Tab is Tab B.");
                     Verify.AreSame(pairTabA, GetFocusedElement(), "Tab B is last, so focus moves back to Tab A at index 0, not to the add-tab button.");
                     Verify.AreEqual(4, closeRequestCount, "Four close requests were raised.");
                     Verify.AreEqual(2, pairTabView.TabItems.Count, "The handler did not remove Tab B.");
@@ -786,25 +873,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 IdleSynchronizer.Wait();
 
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
                     var dataListView = dataTabView.FindVisualChildByName("TabListView") as TabViewListView;
-                    var yContainer = dataListView.ContainerFromIndex(1) as TabViewItem;
+                    Verify.IsNotNull(dataListView, "TabListView template part of the data TabView");
+                    var yContainer = dataListView?.ContainerFromIndex(1) as TabViewItem;
+                    Verify.IsNotNull(yContainer, "Container of data item Y");
+                    if (yContainer == null)
+                    {
+                        return;
+                    }
                     InvokeCloseButton(yContainer);
                     Verify.IsNotNull(dataArgs, "TabCloseRequested for the data item tab");
+                    if (dataArgs == null)
+                    {
+                        return;
+                    }
                     Verify.AreEqual("Y", dataArgs.Item, "For TabItemsSource the closed item is the data item.");
                     Verify.AreSame(yContainer, dataArgs.Tab, "TabCloseRequested.Tab is the container of the data item.");
                 });
             }
             finally
             {
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
-                    tabView.TabCloseRequested -= moveFocusOutside;
-                    tab1.CloseRequested -= recordTabArgs;
-                    lastTabView.TabCloseRequested -= moveFocusOutside;
-                    pairTabView.TabCloseRequested -= moveFocusOutside;
-                    dataTabView.TabCloseRequested -= recordDataArgs;
+                    if (tabView != null) { tabView.TabCloseRequested -= moveFocusOutside; }
+                    if (tab1 != null) { tab1.CloseRequested -= recordTabArgs; }
+                    if (lastTabView != null) { lastTabView.TabCloseRequested -= moveFocusOutside; }
+                    if (pairTabView != null) { pairTabView.TabCloseRequested -= moveFocusOutside; }
+                    if (dataTabView != null) { dataTabView.TabCloseRequested -= recordDataArgs; }
                     Content = null;
                 });
                 IdleSynchronizer.Wait();
@@ -828,7 +925,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
             };
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 tabView = new TabView { Width = 400, HorizontalAlignment = HorizontalAlignment.Left };
                 for (int i = 0; i < 20; i++)
@@ -843,7 +940,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             try
             {
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
                     scrollViewer = tabView.FindVisualChildByName("ScrollViewer") as ScrollViewer;
                     decreaseButton = tabView.FindVisualChildByName("ScrollDecreaseButton") as RepeatButton;
@@ -851,27 +948,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsNotNull(scrollViewer, "ScrollViewer of the tab strip");
                     Verify.IsNotNull(decreaseButton, "ScrollDecreaseButton");
                     Verify.IsNotNull(increaseButton, "ScrollIncreaseButton");
+                    if (scrollViewer == null)
+                    {
+                        return;
+                    }
                     Verify.IsGreaterThan(scrollViewer.ScrollableWidth, 200.0, "20 tabs in 400 pixels need horizontal scrolling.");
                     scrollViewer.ViewChanged += viewChangedHandler;
                 });
 
+                if (scrollViewer == null || decreaseButton == null || increaseButton == null)
+                {
+                    return;
+                }
+
                 ScrollTo(scrollViewer, 120, viewChanged);
                 InvokeAndWaitForView(decreaseButton, viewChanged, "decrease from 120");
-                RunOnUIThread.Execute(() => VerifyAreClose(70.0, scrollViewer.HorizontalOffset, 0.5, "Decrease scrolls back by 50 pixels."));
+                RunOnUI(() => VerifyAreClose(70.0, scrollViewer.HorizontalOffset, 0.5, "Decrease scrolls back by 50 pixels."));
 
                 ScrollTo(scrollViewer, 30, viewChanged);
                 InvokeAndWaitForView(decreaseButton, viewChanged, "decrease from 30");
-                RunOnUIThread.Execute(() => VerifyAreClose(0.0, scrollViewer.HorizontalOffset, 0.5, "Decrease stops at the start of the tab strip."));
+                RunOnUI(() => VerifyAreClose(0.0, scrollViewer.HorizontalOffset, 0.5, "Decrease stops at the start of the tab strip."));
 
                 double scrollableWidth = 0;
-                RunOnUIThread.Execute(() => scrollableWidth = scrollViewer.ScrollableWidth);
+                RunOnUI(() => scrollableWidth = scrollViewer.ScrollableWidth);
                 ScrollTo(scrollViewer, scrollableWidth - 10, viewChanged);
                 InvokeAndWaitForView(increaseButton, viewChanged, "increase near the end");
-                RunOnUIThread.Execute(() => VerifyAreClose(scrollableWidth, scrollViewer.HorizontalOffset, 0.5, "Increase stops at the end of the tab strip."));
+                RunOnUI(() => VerifyAreClose(scrollableWidth, scrollViewer.HorizontalOffset, 0.5, "Increase stops at the end of the tab strip."));
             }
             finally
             {
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
                     if (scrollViewer != null)
                     {
@@ -896,7 +1002,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TabViewListView itemsList = null;
             TransitionCollection original = null;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 sourceTabView = new TabView { TabItemsSource = new ObservableCollection<object> { "A", "B" }, CanReorderTabs = false };
                 otherSourceTabView = new TabView { TabItemsSource = new ObservableCollection<object> { "C", "D" }, CanReorderTabs = false };
@@ -913,14 +1019,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 sourceList = sourceTabView.FindVisualChildByName("TabListView") as TabViewListView;
                 otherSourceList = otherSourceTabView.FindVisualChildByName("TabListView") as TabViewListView;
                 itemsList = itemsTabView.FindVisualChildByName("TabListView") as TabViewListView;
 
+                Verify.IsNotNull(sourceList, "TabListView of the first TabView");
+                Verify.IsNotNull(otherSourceList, "TabListView of the second TabView");
+                Verify.IsNotNull(itemsList, "TabListView of the third TabView");
+                if (sourceList == null || otherSourceList == null || itemsList == null)
+                {
+                    return;
+                }
+
                 original = sourceList.ItemContainerTransitions;
                 Verify.IsNotNull(original, "Default ItemContainerTransitions");
+                if (original == null)
+                {
+                    return;
+                }
                 Verify.IsTrue(original.Any(t => t is AddDeleteThemeTransition), "The default transitions contain AddDeleteThemeTransition.");
                 Verify.IsTrue(original.Any(t => t is ContentThemeTransition), "The default transitions contain ContentThemeTransition.");
                 Verify.AreSame(original, otherSourceList.ItemContainerTransitions, "TabViews share the default transitions from the style.");
@@ -967,7 +1085,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TabViewItem bottomTab0 = null;
             bool moved = true;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 topTabView = new TabView { IsAddTabButtonVisible = false, Width = 500, HorizontalAlignment = HorizontalAlignment.Left };
                 topTab1 = new TabViewItem { Header = "Top 1", IsClosable = false, Content = new TextBlock { Text = "No focusable content" } };
@@ -990,7 +1108,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 var options = new FindNextElementOptions { SearchRoot = root };
 
@@ -1004,7 +1122,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(moved, "Down from the top TabView moves focus to the TabView below.");
                 var focused = GetFocusedElement() as TabViewItem;
                 Verify.IsNotNull(focused, "Focus is on a TabViewItem.");
-                Verify.AreSame(bottomTabView, focused.FindVisualParentByType<TabView>(), "The focused tab belongs to the bottom TabView.");
+                Verify.AreSame(bottomTabView, focused?.FindVisualParentByType<TabView>(), "The focused tab belongs to the bottom TabView.");
 
                 Verify.IsTrue(bottomTab0.Focus(FocusState.Keyboard), "Bottom 0 takes focus.");
                 FocusManager.TryMoveFocus(FocusNavigationDirection.Down, options);
@@ -1020,7 +1138,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TabViewItem tab = null;
             Path path = null;
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 // A template whose SelectedBackgroundPath is not deferred and not layout-rounded, so its offset can be fractional.
                 var template = (ControlTemplate)XamlReader.Load(
@@ -1037,29 +1155,38 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 path = tab.FindVisualChildByName("SelectedBackgroundPath") as Path;
                 Verify.IsNotNull(path, "SelectedBackgroundPath template part");
+                if (path == null)
+                {
+                    return;
+                }
                 VerifyPathTranslation(path, 5.6, 0.4, "offset 5.6 rounds up");
 
                 SetPathOffset(path, 5.4, 12);
             });
 
-            IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() => VerifyPathTranslation(path, 5.4, null, "offset 5.4 rounds down: the transform is removed"));
+            if (path == null)
+            {
+                return;
+            }
 
-            RunOnUIThread.Execute(() => SetPathOffset(path, 7.5, 14));
             IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() => VerifyPathTranslation(path, 7.5, 0.5, "offset 7.5 rounds up"));
+            RunOnUI(() => VerifyPathTranslation(path, 5.4, null, "offset 5.4 rounds down: the transform is removed"));
 
-            RunOnUIThread.Execute(() => SetPathOffset(path, 7, 16));
+            RunOnUI(() => SetPathOffset(path, 7.5, 14));
             IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() => VerifyPathTranslation(path, 7, null, "whole offset 7: the transform is removed"));
+            RunOnUI(() => VerifyPathTranslation(path, 7.5, 0.5, "offset 7.5 rounds up"));
 
-            RunOnUIThread.Execute(() => SetPathOffset(path, 3, 18));
+            RunOnUI(() => SetPathOffset(path, 7, 16));
             IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() => VerifyPathTranslation(path, 3, null, "whole offset 3 without a previous transform"));
+            RunOnUI(() => VerifyPathTranslation(path, 7, null, "whole offset 7: the transform is removed"));
+
+            RunOnUI(() => SetPathOffset(path, 3, 18));
+            IdleSynchronizer.Wait();
+            RunOnUI(() => VerifyPathTranslation(path, 3, null, "whole offset 3 without a previous transform"));
         }
 
         private static void VerifyAreClose(double expected, double actual, double tolerance, string message)
@@ -1082,6 +1209,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var translate = path.RenderTransform as TranslateTransform;
                 Verify.IsNotNull(translate, $"The path has a TranslateTransform ({scenario}).");
+                if (translate == null)
+                {
+                    return;
+                }
                 VerifyAreClose(expectedTranslation.Value, translate.Y, 0.001, $"TranslateTransform.Y ({scenario})");
                 Verify.AreEqual(0.0, translate.X, $"TranslateTransform.X ({scenario})");
                 VerifyAreClose(Math.Round(expectedOffset, MidpointRounding.AwayFromZero), path.ActualOffset.Y + translate.Y, 0.001,
@@ -1105,7 +1236,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             viewChanged.Reset();
             bool changing = false;
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 changing = Math.Abs(scrollViewer.HorizontalOffset - offset) > 0.5;
                 scrollViewer.ChangeView(offset, null, null, true);
@@ -1115,18 +1246,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(viewChanged.WaitOne(EventTimeout), $"ScrollViewer should reach offset {offset}.");
             }
             IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() => VerifyAreClose(offset, scrollViewer.HorizontalOffset, 0.5, "Starting offset"));
+            RunOnUI(() => VerifyAreClose(offset, scrollViewer.HorizontalOffset, 0.5, "Starting offset"));
         }
 
         private static void InvokeAndWaitForView(RepeatButton button, AutoResetEvent viewChanged, string scenario)
         {
             viewChanged.Reset();
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 Verify.IsTrue(button.IsEnabled, $"The scroll button is enabled ({scenario}).");
-                var invoker = FrameworkElementAutomationPeer.CreatePeerForElement(button).GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                var invoker = FrameworkElementAutomationPeer.CreatePeerForElement(button)?.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
                 Verify.IsNotNull(invoker, "Scroll button invoke pattern");
-                invoker.Invoke();
+                invoker?.Invoke();
             });
             Verify.IsTrue(viewChanged.WaitOne(EventTimeout), $"The tab strip should scroll ({scenario}).");
             IdleSynchronizer.Wait();
@@ -1134,17 +1265,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private static void InvokeCloseButton(TabViewItem tab)
         {
-            var closeButton = tab.FindVisualChildByName("CloseButton") as Button;
+            var closeButton = tab?.FindVisualChildByName("CloseButton") as Button;
             Verify.IsNotNull(closeButton, "CloseButton template part");
-            var invoker = FrameworkElementAutomationPeer.CreatePeerForElement(closeButton).GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+            if (closeButton == null)
+            {
+                return;
+            }
+            var invoker = FrameworkElementAutomationPeer.CreatePeerForElement(closeButton)?.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
             Verify.IsNotNull(invoker, "Close button invoke pattern");
-            invoker.Invoke();
+            invoker?.Invoke();
         }
 
         private static void VerifyToolTip(TabViewItem tab, bool expectedEnabled, object expectedContent, string scenario)
         {
             var toolTip = ToolTipService.GetToolTip(tab) as ToolTip;
             Verify.IsNotNull(toolTip, $"The tab has an automatic ToolTip ({scenario}).");
+            if (toolTip == null)
+            {
+                return;
+            }
             Verify.AreEqual(expectedEnabled, toolTip.IsEnabled, $"ToolTip.IsEnabled ({scenario})");
             Verify.AreEqual(expectedContent, toolTip.Content, $"ToolTip.Content ({scenario})");
         }
@@ -1153,7 +1292,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             var peer = FrameworkElementAutomationPeer.CreatePeerForElement(element);
             Verify.IsNotNull(peer, "Automation peer");
-            var provider = peer.GetPattern(pattern) as T;
+            var provider = peer?.GetPattern(pattern) as T;
             Verify.IsNotNull(provider, $"{pattern} pattern provider");
             return provider;
         }
@@ -1187,12 +1326,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Returns the current state of the visual state group that contains a state named stateNameInGroup.
         private static string GetCurrentStateName(Control control, string stateNameInGroup)
         {
-            var root = VisualTreeHelper.GetChild(control, 0) as FrameworkElement;
+            var root = (control != null && VisualTreeHelper.GetChildrenCount(control) > 0) ? VisualTreeHelper.GetChild(control, 0) as FrameworkElement : null;
             Verify.IsNotNull(root, "Template root");
+            if (root == null)
+            {
+                return null;
+            }
             var group = VisualStateManager.GetVisualStateGroups(root).FirstOrDefault(
                 g => g.Name == stateNameInGroup || g.States.Any(s => s.Name == stateNameInGroup));
             Verify.IsNotNull(group, $"Visual state group containing '{stateNameInGroup}'");
-            return group.CurrentState?.Name;
+            return group?.CurrentState?.Name;
         }
 
         // Sets Content and runs layout synchronously; returns the exception thrown while realizing items, if any.
@@ -1202,6 +1345,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Content = element;
                 element.UpdateLayout();
+                return null;
+            }
+            catch (Exception e)
+            {
+                return e;
+            }
+        }
+
+        // Removes Content and runs layout synchronously; returns the exception thrown while tearing down, if any.
+        private Exception RemoveContentSynchronously()
+        {
+            try
+            {
+                Content = null;
+                MUXControlsTestApp.App.TestContentRoot?.UpdateLayout();
                 return null;
             }
             catch (Exception e)
@@ -1223,8 +1381,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             for (int i = 0; i < expectedStates.Length; i++)
             {
-                var container = listView.ContainerFromIndex(i) as TabViewItem;
+                var container = listView?.ContainerFromIndex(i) as TabViewItem;
                 Verify.IsNotNull(container, $"Container {i}");
+                if (container == null)
+                {
+                    continue;
+                }
                 Verify.AreEqual(expectedStates[i], GetCurrentStateName(container, groupName), $"{groupName} state of tab {i}");
             }
         }

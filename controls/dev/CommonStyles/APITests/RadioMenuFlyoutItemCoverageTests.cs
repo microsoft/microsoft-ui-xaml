@@ -22,6 +22,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     {
         private static readonly TimeSpan FlyoutTimeout = TimeSpan.FromSeconds(10);
 
+        // Runs a step on the UI thread. An exception thrown by the step (for example after a failed null check)
+        // is reported as a test failure on the test thread instead of escaping on the UI thread and taking down
+        // the test host.
+        private static void RunOnUI(Action action)
+        {
+            Exception error = null;
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception e)
+                {
+                    error = e;
+                }
+            });
+            if (error != null)
+            {
+                Verify.Fail("Unexpected exception on the UI thread: " + error);
+            }
+        }
+
         [TestMethod]
         [TestProperty("Description", "SetAreCheckStatesEnabled(true) makes a sub item show Checked/Unchecked depending on its RadioMenuFlyoutItems only, and the state is re-evaluated each time the menu opens.")]
         public void VerifyAreCheckStatesEnabledTracksCheckedRadioItems()
@@ -42,7 +65,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             EventHandler<object> openedHandler = (s, e) => opened.Set();
             EventHandler<object> closedHandler = (s, e) => closed.Set();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 var radioSubItemTemplate = GetRadioSubItemTemplate();
 
@@ -91,7 +114,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 OpenFlyout(flyout, host, opened);
 
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
                     VerifySubItemCheckState(withCheckedItem, "Checked", 1.0, "only the last radio item is checked");
                     VerifySubItemCheckState(withoutCheckedItem, "Unchecked", 0.0, "a checked ToggleMenuFlyoutItem does not count");
@@ -109,7 +132,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(closed.WaitOne(FlyoutTimeout), "The MenuFlyout should close.");
                 IdleSynchronizer.Wait();
 
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
                     lastRadio.IsChecked = false;
                     otherRadio.IsChecked = true;
@@ -117,7 +140,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 OpenFlyout(flyout, host, opened);
 
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
                     VerifySubItemCheckState(withCheckedItem, "Unchecked", 0.0, "after unchecking its last radio item and reopening");
                     VerifySubItemCheckState(withoutCheckedItem, "Checked", 1.0, "after checking its radio item and reopening");
@@ -129,11 +152,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
             finally
             {
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
-                    flyout.Opened -= openedHandler;
-                    flyout.Closed -= closedHandler;
-                    flyout.Hide();
+                    if (flyout != null)
+                    {
+                        flyout.Opened -= openedHandler;
+                        flyout.Closed -= closedHandler;
+                        flyout.Hide();
+                    }
                     Content = null;
                 });
                 IdleSynchronizer.Wait();
@@ -154,7 +180,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var opened = new AutoResetEvent(false);
             EventHandler<object> openedHandler = (s, e) => opened.Set();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUI(() =>
             {
                 var radioSubItemStyle = (Style)Application.Current.Resources["RadioMenuFlyoutSubItemStyle"];
                 Verify.IsNotNull(radioSubItemStyle, "RadioMenuFlyoutSubItemStyle resource");
@@ -191,7 +217,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             try
             {
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
                     Verify.IsTrue(otherTarget.IsLoaded, "The element with the attached value loads normally.");
                     Verify.IsTrue((bool)otherTarget.GetValue(RadioMenuFlyoutItem.AreCheckStatesEnabledProperty), "The attached value is kept after load.");
@@ -199,25 +225,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 OpenFlyout(flyout, host, opened);
 
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
                     VerifySubItemCheckState(styledSubItem, "Checked", 1.0, "RadioMenuFlyoutSubItemStyle with a checked radio item");
 
                     var checkedStates = GetCheckedStatesGroup(disabledSubItem);
-                    Verify.AreNotEqual("Checked", checkedStates.CurrentState?.Name, "With AreCheckStatesEnabled false the sub item is not put in the Checked state.");
+                    if (checkedStates != null)
+                    {
+                        Verify.AreNotEqual("Checked", checkedStates.CurrentState?.Name, "With AreCheckStatesEnabled false the sub item is not put in the Checked state.");
+                    }
                     var checkGlyph = disabledSubItem.FindVisualChildByName("CheckGlyph");
                     Verify.IsNotNull(checkGlyph, "CheckGlyph template part");
-                    Verify.AreEqual(0.0, checkGlyph.Opacity, "With AreCheckStatesEnabled false the check glyph stays hidden.");
+                    if (checkGlyph != null)
+                    {
+                        Verify.AreEqual(0.0, checkGlyph.Opacity, "With AreCheckStatesEnabled false the check glyph stays hidden.");
+                    }
 
                     flyout.Hide();
                 });
             }
             finally
             {
-                RunOnUIThread.Execute(() =>
+                RunOnUI(() =>
                 {
-                    flyout.Opened -= openedHandler;
-                    flyout.Hide();
+                    if (flyout != null)
+                    {
+                        flyout.Opened -= openedHandler;
+                        flyout.Hide();
+                    }
                     Content = null;
                 });
                 IdleSynchronizer.Wait();
@@ -229,9 +264,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             var style = (Style)Application.Current.Resources["RadioMenuFlyoutSubItemStyle"];
             Verify.IsNotNull(style, "RadioMenuFlyoutSubItemStyle resource");
-            var templateSetter = style.Setters.OfType<Setter>().FirstOrDefault(s => s.Property == Control.TemplateProperty);
+            var templateSetter = style?.Setters.OfType<Setter>().FirstOrDefault(s => s.Property == Control.TemplateProperty);
             Verify.IsNotNull(templateSetter, "RadioMenuFlyoutSubItemStyle sets a Template");
-            var template = templateSetter.Value as ControlTemplate;
+            var template = templateSetter?.Value as ControlTemplate;
             Verify.IsNotNull(template, "RadioMenuFlyoutSubItemStyle template");
             return template;
         }
@@ -239,7 +274,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static void OpenFlyout(MenuFlyout flyout, FrameworkElement host, AutoResetEvent opened)
         {
             opened.Reset();
-            RunOnUIThread.Execute(() => flyout.ShowAt(host));
+            RunOnUI(() => flyout.ShowAt(host));
             Verify.IsTrue(opened.WaitOne(FlyoutTimeout), "The MenuFlyout should open.");
             IdleSynchronizer.Wait();
         }
@@ -248,6 +283,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             var layoutRoot = subItem.FindVisualChildByName("LayoutRoot");
             Verify.IsNotNull(layoutRoot, "LayoutRoot of the sub item template");
+            if (layoutRoot == null)
+            {
+                return null;
+            }
             var group = VisualStateManager.GetVisualStateGroups(layoutRoot).FirstOrDefault(g => g.Name == "CheckedStates");
             Verify.IsNotNull(group, "CheckedStates visual state group");
             return group;
@@ -255,9 +294,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private static void VerifySubItemCheckState(MenuFlyoutSubItem subItem, string expectedState, double expectedGlyphOpacity, string scenario)
         {
-            Verify.AreEqual(expectedState, GetCheckedStatesGroup(subItem).CurrentState?.Name, $"CheckedStates of '{subItem.Text}' ({scenario})");
+            Verify.AreEqual(expectedState, GetCheckedStatesGroup(subItem)?.CurrentState?.Name, $"CheckedStates of '{subItem.Text}' ({scenario})");
             var checkGlyph = subItem.FindVisualChildByName("CheckGlyph");
             Verify.IsNotNull(checkGlyph, "CheckGlyph template part");
+            if (checkGlyph == null)
+            {
+                return;
+            }
             Verify.AreEqual(expectedGlyphOpacity, checkGlyph.Opacity, $"CheckGlyph.Opacity of '{subItem.Text}' ({scenario})");
         }
     }
