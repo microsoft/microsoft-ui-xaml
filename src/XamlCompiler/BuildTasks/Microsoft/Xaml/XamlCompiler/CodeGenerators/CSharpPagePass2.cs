@@ -1698,7 +1698,11 @@ this.Write(" != null)\r\n                        {\r\n");
 
                          foreach (BindAssignment bindAssignment in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy))
                          {
-this.Write("                            this.");
+this.Write("                            if (this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
+
+this.Write(")\r\n                            {\r\n                                this.");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
 
@@ -1706,11 +1710,7 @@ this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(element.GetMemberGetExpression(bindAssignment)));
 
-this.Write(";\r\n                            this.");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
-
-this.Write(" = true;\r\n");
+this.Write(";\r\n                            }\r\n");
 
                          }
 this.Write("                            this.");
@@ -3310,17 +3310,16 @@ this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(value));
 
-this.Write(";\r\n");
+this.Write(";\r\n                }\r\n");
 
-                 if (bindAssignment.HasDeferredValueProxy) { 
-this.Write("                    this.");
+             }
+             // Track that the bindings assigned a value, so that unloading only snapshots values that were assigned (and not inherited or default ones) 
+             if (includeDeferredSet && element.CanBeInstantiatedLater && bindAssignment.HasDeferredValueProxy) { 
+this.Write("                this.");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentIsSetCodeName));
 
 this.Write(" = true;\r\n");
-
-                 }
-this.Write("                }\r\n");
 
              }
          }

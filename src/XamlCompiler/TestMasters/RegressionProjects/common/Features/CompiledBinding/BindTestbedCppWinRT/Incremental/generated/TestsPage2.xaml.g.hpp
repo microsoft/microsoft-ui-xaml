@@ -611,8 +611,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj35)
                         {
-                            obj35TextDeferredValue = obj35.Text();
-                            obj35TextDeferredValueIsSet = true;
+                            if (obj35TextDeferredValueIsSet)
+                            {
+                                obj35TextDeferredValue = obj35.Text();
+                            }
                             obj35 = nullptr;
                         }
                 }
@@ -1254,8 +1256,8 @@ namespace winrt::BindTestbed::implementation
                 else
                 {
                     obj35TextDeferredValue = obj;
-                    obj35TextDeferredValueIsSet = true;
                 }
+                obj35TextDeferredValueIsSet = true;
             }
         }
 
@@ -1439,8 +1441,8 @@ namespace winrt::BindTestbed::implementation
                 else
                 {
                     obj35TextDeferredValue = L"Bobby";
-                    obj35TextDeferredValueIsSet = true;
                 }
+                obj35TextDeferredValueIsSet = true;
             }
         }
 

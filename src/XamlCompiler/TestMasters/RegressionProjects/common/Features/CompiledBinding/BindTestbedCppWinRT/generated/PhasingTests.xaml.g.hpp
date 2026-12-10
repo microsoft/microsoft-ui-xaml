@@ -337,8 +337,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj17)
                         {
-                            obj17TextDeferredValue = obj17.Text();
-                            obj17TextDeferredValueIsSet = true;
+                            if (obj17TextDeferredValueIsSet)
+                            {
+                                obj17TextDeferredValue = obj17.Text();
+                            }
                             obj17 = nullptr;
                         }
                 }
@@ -347,8 +349,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj18)
                         {
-                            obj18TextDeferredValue = obj18.Text();
-                            obj18TextDeferredValueIsSet = true;
+                            if (obj18TextDeferredValueIsSet)
+                            {
+                                obj18TextDeferredValue = obj18.Text();
+                            }
                             obj18 = nullptr;
                         }
                 }
@@ -584,8 +588,8 @@ namespace winrt::BindTestbed::implementation
                 else
                 {
                     obj17TextDeferredValue = obj;
-                    obj17TextDeferredValueIsSet = true;
                 }
+                obj17TextDeferredValueIsSet = true;
             }
             if((phase & ((1 << 2) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
@@ -702,8 +706,8 @@ namespace winrt::BindTestbed::implementation
                 else
                 {
                     obj18TextDeferredValue = obj;
-                    obj18TextDeferredValueIsSet = true;
                 }
+                obj18TextDeferredValueIsSet = true;
             }
         }
 
@@ -948,8 +952,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj34)
                         {
-                            obj34TextDeferredValue = obj34.Text();
-                            obj34TextDeferredValueIsSet = true;
+                            if (obj34TextDeferredValueIsSet)
+                            {
+                                obj34TextDeferredValue = obj34.Text();
+                            }
                             obj34 = nullptr;
                         }
                 }
@@ -958,8 +964,10 @@ namespace winrt::BindTestbed::implementation
                     {
                         if (obj35)
                         {
-                            obj35TextDeferredValue = obj35.Text();
-                            obj35TextDeferredValueIsSet = true;
+                            if (obj35TextDeferredValueIsSet)
+                            {
+                                obj35TextDeferredValue = obj35.Text();
+                            }
                             obj35 = nullptr;
                         }
                 }
@@ -1119,8 +1127,8 @@ namespace winrt::BindTestbed::implementation
                 else
                 {
                     obj34TextDeferredValue = obj;
-                    obj34TextDeferredValueIsSet = true;
                 }
+                obj34TextDeferredValueIsSet = true;
             }
         }
 
@@ -1217,8 +1225,8 @@ namespace winrt::BindTestbed::implementation
                 else
                 {
                     obj35TextDeferredValue = obj;
-                    obj35TextDeferredValueIsSet = true;
                 }
+                obj35TextDeferredValueIsSet = true;
             }
         }
 

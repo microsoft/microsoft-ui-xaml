@@ -63,8 +63,10 @@
                         if (<#=element.ObjectCodeName#>)
                         {
 <#              foreach (var ba in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy)) { #>
-                            <#=ba.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(ba)#>;
-                            <#=ba.ObjectDeferredAssignmentIsSetCodeName#> = true;
+                            if (<#=ba.ObjectDeferredAssignmentIsSetCodeName#>)
+                            {
+                                <#=ba.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(ba)#>;
+                            }
 <#              }#>
                             <#=element.ObjectCodeName#> = nullptr;
                         }
@@ -812,11 +814,12 @@
             else
             {
                 <#=ba.ObjectDeferredAssignmentCodeName#> = <#=potentiallyBoxedValue#>;
-<#+                 if (ba.HasDeferredValueProxy) { #>
-                <#=ba.ObjectDeferredAssignmentIsSetCodeName#> = true;
-<#+                 }#>
             }
 <#+             }#>
+<#+         }#>
+<#+         // Track that the bindings assigned a value, so that unloading only snapshots values that were assigned (and not inherited or default ones) #>
+<#+         if (includeDeferredSet && element.CanBeInstantiatedLater && ba.HasDeferredValueProxy) { #>
+            <#=ba.ObjectDeferredAssignmentIsSetCodeName#> = true;
 <#+         }#>
 <#+     }#>
 <#+     Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.OneTab); #>

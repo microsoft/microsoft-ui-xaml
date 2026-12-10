@@ -210,8 +210,10 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     {
                         if (obj14)
                         {
-                            obj14TextDeferredValue = obj14.Text();
-                            obj14TextDeferredValueIsSet = true;
+                            if (obj14TextDeferredValueIsSet)
+                            {
+                                obj14TextDeferredValue = obj14.Text();
+                            }
                             obj14 = nullptr;
                         }
                 }
@@ -220,8 +222,10 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     {
                         if (obj15)
                         {
-                            obj15TextDeferredValue = obj15.Text();
-                            obj15TextDeferredValueIsSet = true;
+                            if (obj15TextDeferredValueIsSet)
+                            {
+                                obj15TextDeferredValue = obj15.Text();
+                            }
                             obj15 = nullptr;
                         }
                 }
@@ -413,8 +417,8 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                 else
                 {
                     obj14TextDeferredValue = obj;
-                    obj14TextDeferredValueIsSet = true;
                 }
+                obj14TextDeferredValueIsSet = true;
             }
             if((phase & ((1 << 1) | NOT_PHASED )) != 0)
             {
@@ -431,8 +435,8 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                 else
                 {
                     obj15TextDeferredValue = obj;
-                    obj15TextDeferredValueIsSet = true;
                 }
+                obj15TextDeferredValueIsSet = true;
             }
         }
 

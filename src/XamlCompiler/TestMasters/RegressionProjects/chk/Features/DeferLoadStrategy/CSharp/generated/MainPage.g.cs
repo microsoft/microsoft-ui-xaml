@@ -195,8 +195,10 @@ namespace CSharp
                     {
                         if (this.obj8 != null)
                         {
-                            this.obj8TextDeferredValue = this.obj8.Text;
-                            this.obj8TextDeferredValueIsSet = true;
+                            if (this.obj8TextDeferredValueIsSet)
+                            {
+                                this.obj8TextDeferredValue = this.obj8.Text;
+                            }
                             this.obj8 = null;
                         }
                         break;
@@ -243,8 +245,8 @@ namespace CSharp
                         else
                         {
                             this.obj8TextDeferredValue = obj.ToString();
-                            this.obj8TextDeferredValueIsSet = true;
                         }
+                        this.obj8TextDeferredValueIsSet = true;
                     }
                 }
             }
@@ -370,8 +372,10 @@ namespace CSharp
                     {
                         if (this.obj2 != null)
                         {
-                            this.obj2TagDeferredValue = this.obj2.Tag;
-                            this.obj2TagDeferredValueIsSet = true;
+                            if (this.obj2TagDeferredValueIsSet)
+                            {
+                                this.obj2TagDeferredValue = this.obj2.Tag;
+                            }
                             this.obj2 = null;
                         }
                         this.DisconnectUnloadedObject(9);
@@ -381,8 +385,10 @@ namespace CSharp
                     {
                         if (this.obj9 != null)
                         {
-                            this.obj9ContentDeferredValue = this.obj9.Content;
-                            this.obj9ContentDeferredValueIsSet = true;
+                            if (this.obj9ContentDeferredValueIsSet)
+                            {
+                                this.obj9ContentDeferredValue = this.obj9.Content;
+                            }
                             this.obj9 = null;
                         }
                         break;
@@ -439,8 +445,8 @@ namespace CSharp
                         else
                         {
                             this.obj2TagDeferredValue = obj;
-                            this.obj2TagDeferredValueIsSet = true;
                         }
+                        this.obj2TagDeferredValueIsSet = true;
                     }
                     // MainPage.xaml line 16
                     if (!isobj9ContentDisabled)
@@ -452,8 +458,8 @@ namespace CSharp
                         else
                         {
                             this.obj9ContentDeferredValue = obj;
-                            this.obj9ContentDeferredValueIsSet = true;
                         }
+                        this.obj9ContentDeferredValueIsSet = true;
                     }
                 }
             }

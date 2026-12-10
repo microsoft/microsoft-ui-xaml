@@ -587,8 +587,10 @@ public:
                 {
 <#+                 foreach (BindAssignment bindAssignment in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy))#>
 <#+                 {#>
-                    this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>;
-                    this-><#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = true;
+                    if (this-><#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#>)
+                    {
+                        this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>;
+                    }
 <#+                 }#>
                     this-><#=element.ObjectCodeName#> = nullptr;
                 }
@@ -1573,11 +1575,12 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
         else
         {
             this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
-<#+                 if (bindAssignment.HasDeferredValueProxy) { #>
-            this-><#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = true;
-<#+                 }#>
         }
 <#+             }#>
+<#+         }#>
+<#+         // Track that the bindings assigned a value, so that unloading only snapshots values that were assigned (and not inherited or default ones) #>
+<#+         if (includeDeferredSet && element.CanBeInstantiatedLater && bindAssignment.HasDeferredValueProxy) { #>
+        this-><#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = true;
 <#+         }#>
 <#+     }#>
 <#+     Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); #>

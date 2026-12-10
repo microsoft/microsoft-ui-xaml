@@ -99,13 +99,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(this.ToStringHelper.ToStringWithCulture(element.ObjectCodeName));
             this.Write(")\r\n                        {\r\n");
               foreach (var ba in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy)) { 
-            this.Write("                            ");
+            this.Write("                            if (");
+            this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentIsSetCodeName));
+            this.Write(")\r\n                            {\r\n                                ");
             this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
             this.Write(" = ");
             this.Write(this.ToStringHelper.ToStringWithCulture(element.GetMemberGetExpression(ba)));
-            this.Write(";\r\n                            ");
-            this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentIsSetCodeName));
-            this.Write(" = true;\r\n");
+            this.Write(";\r\n                            }\r\n");
               }
             this.Write("                            ");
             this.Write(this.ToStringHelper.ToStringWithCulture(element.ObjectCodeName));
@@ -1248,19 +1248,18 @@ this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
 
-this.Write(";\r\n");
+this.Write(";\r\n            }\r\n");
 
-                 if (ba.HasDeferredValueProxy) { 
-this.Write("                ");
+             }
+         }
+         // Track that the bindings assigned a value, so that unloading only snapshots values that were assigned (and not inherited or default ones) 
+         if (includeDeferredSet && element.CanBeInstantiatedLater && ba.HasDeferredValueProxy) { 
+this.Write("            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentIsSetCodeName));
 
 this.Write(" = true;\r\n");
 
-                 }
-this.Write("            }\r\n");
-
-             }
          }
      }
      Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.OneTab); 

@@ -303,8 +303,10 @@ namespace BindTestbed
                     {
                         if (this.obj17 != null)
                         {
-                            this.obj17TextDeferredValue = this.obj17.Text;
-                            this.obj17TextDeferredValueIsSet = true;
+                            if (this.obj17TextDeferredValueIsSet)
+                            {
+                                this.obj17TextDeferredValue = this.obj17.Text;
+                            }
                             this.obj17 = null;
                         }
                         break;
@@ -313,8 +315,10 @@ namespace BindTestbed
                     {
                         if (this.obj18 != null)
                         {
-                            this.obj18TextDeferredValue = this.obj18.Text;
-                            this.obj18TextDeferredValueIsSet = true;
+                            if (this.obj18TextDeferredValueIsSet)
+                            {
+                                this.obj18TextDeferredValue = this.obj18.Text;
+                            }
                             this.obj18 = null;
                         }
                         break;
@@ -426,8 +430,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj17TextDeferredValue = obj;
-                        this.obj17TextDeferredValueIsSet = true;
                     }
+                    this.obj17TextDeferredValueIsSet = true;
                 }
                 if ((phase & ((1 << 2) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
@@ -536,8 +540,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj18TextDeferredValue = obj;
-                        this.obj18TextDeferredValueIsSet = true;
                     }
+                    this.obj18TextDeferredValueIsSet = true;
                 }
             }
 
@@ -925,8 +929,10 @@ namespace BindTestbed
                     {
                         if (this.obj34 != null)
                         {
-                            this.obj34TextDeferredValue = this.obj34.Text;
-                            this.obj34TextDeferredValueIsSet = true;
+                            if (this.obj34TextDeferredValueIsSet)
+                            {
+                                this.obj34TextDeferredValue = this.obj34.Text;
+                            }
                             this.obj34 = null;
                         }
                         break;
@@ -935,8 +941,10 @@ namespace BindTestbed
                     {
                         if (this.obj35 != null)
                         {
-                            this.obj35TextDeferredValue = this.obj35.Text;
-                            this.obj35TextDeferredValueIsSet = true;
+                            if (this.obj35TextDeferredValueIsSet)
+                            {
+                                this.obj35TextDeferredValue = this.obj35.Text;
+                            }
                             this.obj35 = null;
                         }
                         break;
@@ -1044,8 +1052,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj34TextDeferredValue = obj;
-                        this.obj34TextDeferredValueIsSet = true;
                     }
+                    this.obj34TextDeferredValueIsSet = true;
                 }
             }
             private void Update_OtherInfo(global::BindTestbed.ExtraInfo obj, int phase)
@@ -1135,8 +1143,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj35TextDeferredValue = obj;
-                        this.obj35TextDeferredValueIsSet = true;
                     }
+                    this.obj35TextDeferredValueIsSet = true;
                 }
             }
 

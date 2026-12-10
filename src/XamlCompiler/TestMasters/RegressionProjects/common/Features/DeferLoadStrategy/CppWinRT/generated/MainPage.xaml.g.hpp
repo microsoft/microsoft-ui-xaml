@@ -217,8 +217,10 @@ namespace winrt::CppWinRT::implementation
                     {
                         if (obj8)
                         {
-                            obj8TextDeferredValue = obj8.Text();
-                            obj8TextDeferredValueIsSet = true;
+                            if (obj8TextDeferredValueIsSet)
+                            {
+                                obj8TextDeferredValue = obj8.Text();
+                            }
                             obj8 = nullptr;
                         }
                 }
@@ -290,8 +292,8 @@ namespace winrt::CppWinRT::implementation
                 else
                 {
                     obj8TextDeferredValue = ::winrt::to_hstring(obj);
-                    obj8TextDeferredValueIsSet = true;
                 }
+                obj8TextDeferredValueIsSet = true;
             }
         }
 
@@ -347,8 +349,10 @@ namespace winrt::CppWinRT::implementation
                     {
                         if (obj2)
                         {
-                            obj2TagDeferredValue = obj2.Tag();
-                            obj2TagDeferredValueIsSet = true;
+                            if (obj2TagDeferredValueIsSet)
+                            {
+                                obj2TagDeferredValue = obj2.Tag();
+                            }
                             obj2 = nullptr;
                         }
                         DisconnectUnloadedObject(9);
@@ -358,8 +362,10 @@ namespace winrt::CppWinRT::implementation
                     {
                         if (obj9)
                         {
-                            obj9ContentDeferredValue = obj9.Content();
-                            obj9ContentDeferredValueIsSet = true;
+                            if (obj9ContentDeferredValueIsSet)
+                            {
+                                obj9ContentDeferredValue = obj9.Content();
+                            }
                             obj9 = nullptr;
                         }
                 }
@@ -404,8 +410,8 @@ namespace winrt::CppWinRT::implementation
                 else
                 {
                     obj2TagDeferredValue = obj;
-                    obj2TagDeferredValueIsSet = true;
                 }
+                obj2TagDeferredValueIsSet = true;
                 // MainPage.xaml line 16
                 if (obj9)
                 {
@@ -414,8 +420,8 @@ namespace winrt::CppWinRT::implementation
                 else
                 {
                     obj9ContentDeferredValue = obj;
-                    obj9ContentDeferredValueIsSet = true;
                 }
+                obj9ContentDeferredValueIsSet = true;
             }
         }
 

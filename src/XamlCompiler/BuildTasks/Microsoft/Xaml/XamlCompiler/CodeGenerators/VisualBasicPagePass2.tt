@@ -831,8 +831,9 @@ End Namespace
                         If (Me.<#=element.ObjectCodeName#> IsNot Nothing) Then
 <#+                         foreach (BindAssignment bindAssignment in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy))#>
 <#+                         {#>
-                            Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>
-                            Me.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = True
+                            If (Me.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#>) Then
+                                Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>
+                            End If
 <#+                         }#>
                             Me.<#=element.ObjectCodeName#> = Nothing
                         End If
@@ -1532,11 +1533,12 @@ End Namespace
 <#+                 if (element.NeedsNullCheckBeforeSetValue && includeDeferredSet && element.CanBeInstantiatedLater) { #>
                 Else
                     Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>
-<#+                     if (bindAssignment.HasDeferredValueProxy) { #>
-                    Me.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = True
-<#+                     }#>
 <#+                 }#>
                 End If
+<#+             }#>
+<#+             // Track that the bindings assigned a value, so that unloading only snapshots values that were assigned (and not inherited or default ones) #>
+<#+             if (includeDeferredSet && element.CanBeInstantiatedLater && bindAssignment.HasDeferredValueProxy) { #>
+                Me.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = True
 <#+             }#>
 <#+         }#>
 <#+         Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); #>

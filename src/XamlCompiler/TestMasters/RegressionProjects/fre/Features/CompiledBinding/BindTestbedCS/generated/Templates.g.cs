@@ -164,8 +164,10 @@ namespace BindTestbed
                     {
                         if (this.obj6 != null)
                         {
-                            this.obj6TextDeferredValue = this.obj6.Text;
-                            this.obj6TextDeferredValueIsSet = true;
+                            if (this.obj6TextDeferredValueIsSet)
+                            {
+                                this.obj6TextDeferredValue = this.obj6.Text;
+                            }
                             this.obj6 = null;
                         }
                         break;
@@ -250,8 +252,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj6TextDeferredValue = (global::System.String)obj;
-                        this.obj6TextDeferredValueIsSet = true;
                     }
+                    this.obj6TextDeferredValueIsSet = true;
                 }
             }
             private void Update_IsEnabled(global::System.Boolean obj, int phase)
@@ -472,8 +474,10 @@ namespace BindTestbed
                     {
                         if (this.obj11 != null)
                         {
-                            this.obj11TextDeferredValue = this.obj11.Text;
-                            this.obj11TextDeferredValueIsSet = true;
+                            if (this.obj11TextDeferredValueIsSet)
+                            {
+                                this.obj11TextDeferredValue = this.obj11.Text;
+                            }
                             this.obj11 = null;
                         }
                         break;
@@ -581,8 +585,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj11TextDeferredValue = (global::System.String)obj;
-                        this.obj11TextDeferredValueIsSet = true;
                     }
+                    this.obj11TextDeferredValueIsSet = true;
                 }
             }
             private void Update_Foreground(global::Microsoft.UI.Xaml.Media.Brush obj, int phase)

@@ -230,12 +230,18 @@ namespace BindTestbed
                     {
                         if (this.obj25 != null)
                         {
-                            this.obj25TextDeferredValue = this.obj25.Text;
-                            this.obj25TextDeferredValueIsSet = true;
-                            this.obj25FontFamilyDeferredValue = this.obj25.FontFamily;
-                            this.obj25FontFamilyDeferredValueIsSet = true;
-                            this.obj25FontSizeDeferredValue = this.obj25.FontSize;
-                            this.obj25FontSizeDeferredValueIsSet = true;
+                            if (this.obj25TextDeferredValueIsSet)
+                            {
+                                this.obj25TextDeferredValue = this.obj25.Text;
+                            }
+                            if (this.obj25FontFamilyDeferredValueIsSet)
+                            {
+                                this.obj25FontFamilyDeferredValue = this.obj25.FontFamily;
+                            }
+                            if (this.obj25FontSizeDeferredValueIsSet)
+                            {
+                                this.obj25FontSizeDeferredValue = this.obj25.FontSize;
+                            }
                             this.obj25 = null;
                         }
                         break;
@@ -350,8 +356,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj25FontFamilyDeferredValue = result;
-                        this.obj25FontFamilyDeferredValueIsSet = true;
                     }
+                    this.obj25FontFamilyDeferredValueIsSet = true;
                 }
             }
 
@@ -370,8 +376,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj25FontSizeDeferredValue = result;
-                        this.obj25FontSizeDeferredValueIsSet = true;
                     }
+                    this.obj25FontSizeDeferredValueIsSet = true;
                 }
             }
 
@@ -420,8 +426,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj25TextDeferredValue = obj;
-                        this.obj25TextDeferredValueIsSet = true;
                     }
+                    this.obj25TextDeferredValueIsSet = true;
                 }
             }
             private void Update_BindTestbed_LoadAndCreateFromStringTests_M_ShouldLoad_2328219947(int phase)
@@ -1266,8 +1272,10 @@ namespace BindTestbed
                     {
                         if (this.obj9 != null)
                         {
-                            this.obj9BorderBrushDeferredValue = this.obj9.BorderBrush;
-                            this.obj9BorderBrushDeferredValueIsSet = true;
+                            if (this.obj9BorderBrushDeferredValueIsSet)
+                            {
+                                this.obj9BorderBrushDeferredValue = this.obj9.BorderBrush;
+                            }
                             this.obj9 = null;
                         }
                         this.DisconnectUnloadedObject(30);
@@ -1287,8 +1295,10 @@ namespace BindTestbed
                     {
                         if (this.obj30 != null)
                         {
-                            this.obj30BorderBrushDeferredValue = this.obj30.BorderBrush;
-                            this.obj30BorderBrushDeferredValueIsSet = true;
+                            if (this.obj30BorderBrushDeferredValueIsSet)
+                            {
+                                this.obj30BorderBrushDeferredValue = this.obj30.BorderBrush;
+                            }
                             this.obj30 = null;
                         }
                         this.DisconnectUnloadedObject(33);
@@ -1299,8 +1309,10 @@ namespace BindTestbed
                     {
                         if (this.obj31 != null)
                         {
-                            this.obj31TextDeferredValue = this.obj31.Text;
-                            this.obj31TextDeferredValueIsSet = true;
+                            if (this.obj31TextDeferredValueIsSet)
+                            {
+                                this.obj31TextDeferredValue = this.obj31.Text;
+                            }
                             this.obj31 = null;
                         }
                         break;
@@ -1309,8 +1321,10 @@ namespace BindTestbed
                     {
                         if (this.obj32 != null)
                         {
-                            this.obj32TextDeferredValue = this.obj32.Text;
-                            this.obj32TextDeferredValueIsSet = true;
+                            if (this.obj32TextDeferredValueIsSet)
+                            {
+                                this.obj32TextDeferredValue = this.obj32.Text;
+                            }
                             this.obj32 = null;
                         }
                         break;
@@ -1319,8 +1333,10 @@ namespace BindTestbed
                     {
                         if (this.obj33 != null)
                         {
-                            this.obj33TextDeferredValue = this.obj33.Text;
-                            this.obj33TextDeferredValueIsSet = true;
+                            if (this.obj33TextDeferredValueIsSet)
+                            {
+                                this.obj33TextDeferredValue = this.obj33.Text;
+                            }
                             this.obj33 = null;
                         }
                         break;
@@ -1333,8 +1349,10 @@ namespace BindTestbed
                     {
                         if (this.obj35 != null)
                         {
-                            this.obj35BorderBrushDeferredValue = this.obj35.BorderBrush;
-                            this.obj35BorderBrushDeferredValueIsSet = true;
+                            if (this.obj35BorderBrushDeferredValueIsSet)
+                            {
+                                this.obj35BorderBrushDeferredValue = this.obj35.BorderBrush;
+                            }
                             this.obj35 = null;
                         }
                         this.DisconnectUnloadedObject(36);
@@ -1354,8 +1372,10 @@ namespace BindTestbed
                     {
                         if (this.obj37 != null)
                         {
-                            this.obj37TextDeferredValue = this.obj37.Text;
-                            this.obj37TextDeferredValueIsSet = true;
+                            if (this.obj37TextDeferredValueIsSet)
+                            {
+                                this.obj37TextDeferredValue = this.obj37.Text;
+                            }
                             this.obj37 = null;
                         }
                         break;
@@ -1376,8 +1396,10 @@ namespace BindTestbed
                     {
                         if (this.obj47 != null)
                         {
-                            this.obj47TextDeferredValue = this.obj47.Text;
-                            this.obj47TextDeferredValueIsSet = true;
+                            if (this.obj47TextDeferredValueIsSet)
+                            {
+                                this.obj47TextDeferredValue = this.obj47.Text;
+                            }
                             this.obj47 = null;
                         }
                         break;
@@ -1386,8 +1408,10 @@ namespace BindTestbed
                     {
                         if (this.obj48 != null)
                         {
-                            this.obj48TextDeferredValue = this.obj48.Text;
-                            this.obj48TextDeferredValueIsSet = true;
+                            if (this.obj48TextDeferredValueIsSet)
+                            {
+                                this.obj48TextDeferredValue = this.obj48.Text;
+                            }
                             this.obj48 = null;
                         }
                         break;
@@ -1396,8 +1420,10 @@ namespace BindTestbed
                     {
                         if (this.obj49 != null)
                         {
-                            this.obj49TextDeferredValue = this.obj49.Text;
-                            this.obj49TextDeferredValueIsSet = true;
+                            if (this.obj49TextDeferredValueIsSet)
+                            {
+                                this.obj49TextDeferredValue = this.obj49.Text;
+                            }
                             this.obj49 = null;
                         }
                         break;
@@ -1406,8 +1432,10 @@ namespace BindTestbed
                     {
                         if (this.obj50 != null)
                         {
-                            this.obj50TextDeferredValue = this.obj50.Text;
-                            this.obj50TextDeferredValueIsSet = true;
+                            if (this.obj50TextDeferredValueIsSet)
+                            {
+                                this.obj50TextDeferredValue = this.obj50.Text;
+                            }
                             this.obj50 = null;
                         }
                         break;
@@ -1654,8 +1682,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj9BorderBrushDeferredValue = result;
-                        this.obj9BorderBrushDeferredValueIsSet = true;
                     }
+                    this.obj9BorderBrushDeferredValueIsSet = true;
                     // LoadAndCreateFromStringTests.xaml line 94
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Control_Background(this.obj41, result, null);
                 }
@@ -1697,8 +1725,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj30BorderBrushDeferredValue = result;
-                        this.obj30BorderBrushDeferredValueIsSet = true;
                     }
+                    this.obj30BorderBrushDeferredValueIsSet = true;
                     // LoadAndCreateFromStringTests.xaml line 106
                     if (this.obj35 != null)
                     {
@@ -1707,8 +1735,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj35BorderBrushDeferredValue = result;
-                        this.obj35BorderBrushDeferredValueIsSet = true;
                     }
+                    this.obj35BorderBrushDeferredValueIsSet = true;
                     // LoadAndCreateFromStringTests.xaml line 95
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Control_Background(this.obj42, result, null);
                 }
@@ -2067,8 +2095,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj33TextDeferredValue = obj;
-                        this.obj33TextDeferredValueIsSet = true;
                     }
+                    this.obj33TextDeferredValueIsSet = true;
                     // LoadAndCreateFromStringTests.xaml line 109
                     if (this.obj37 != null)
                     {
@@ -2077,8 +2105,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj37TextDeferredValue = obj;
-                        this.obj37TextDeferredValueIsSet = true;
                     }
+                    this.obj37TextDeferredValueIsSet = true;
                     // LoadAndCreateFromStringTests.xaml line 73
                     if (this.obj47 != null)
                     {
@@ -2087,8 +2115,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj47TextDeferredValue = obj;
-                        this.obj47TextDeferredValueIsSet = true;
                     }
+                    this.obj47TextDeferredValueIsSet = true;
                     // LoadAndCreateFromStringTests.xaml line 69
                     if (this.obj48 != null)
                     {
@@ -2097,8 +2125,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj48TextDeferredValue = obj;
-                        this.obj48TextDeferredValueIsSet = true;
                     }
+                    this.obj48TextDeferredValueIsSet = true;
                     // LoadAndCreateFromStringTests.xaml line 64
                     if (this.obj49 != null)
                     {
@@ -2107,8 +2135,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj49TextDeferredValue = obj;
-                        this.obj49TextDeferredValueIsSet = true;
                     }
+                    this.obj49TextDeferredValueIsSet = true;
                     // LoadAndCreateFromStringTests.xaml line 60
                     if (this.obj50 != null)
                     {
@@ -2117,8 +2145,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj50TextDeferredValue = obj;
-                        this.obj50TextDeferredValueIsSet = true;
                     }
+                    this.obj50TextDeferredValueIsSet = true;
                     // LoadAndCreateFromStringTests.xaml line 53
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj51, obj, null);
                 }
@@ -2250,8 +2278,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj32TextDeferredValue = obj;
-                        this.obj32TextDeferredValueIsSet = true;
                     }
+                    this.obj32TextDeferredValueIsSet = true;
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
@@ -2263,8 +2291,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj31TextDeferredValue = obj;
-                        this.obj31TextDeferredValueIsSet = true;
                     }
+                    this.obj31TextDeferredValueIsSet = true;
                 }
             }
             private void Update_BindTestbedModel_NestedLoadModel_M_IsGreen_868331994(int phase)
@@ -2341,8 +2369,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj32TextDeferredValue = "Unloaded OneWay";
-                        this.obj32TextDeferredValueIsSet = true;
                     }
+                    this.obj32TextDeferredValueIsSet = true;
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
@@ -2354,8 +2382,8 @@ namespace BindTestbed
                     else
                     {
                         this.obj31TextDeferredValue = "Unloaded OneTime";
-                        this.obj31TextDeferredValueIsSet = true;
                     }
+                    this.obj31TextDeferredValueIsSet = true;
                 }
             }
 
