@@ -110,7 +110,9 @@ namespace ComboBoxCoverageIntegrationTestTypes {
         int wheelCount = 0;
         int appliedCount = 0;
         InputOverrideMode lastApplied = InputOverrideMode::None;
-        std::shared_ptr<Event> wheelEvent = std::make_shared<Event>();
+        // Injected input is processed asynchronously, so WaitForIdle alone can return before it arrives.
+        Event wheelEvent;
+        Event appliedEvent;
     };
 
     ref class CbCovInputOverrideComboBox sealed : public xaml_controls::ComboBox
@@ -143,7 +145,7 @@ namespace ComboBoxCoverageIntegrationTestTypes {
             ++m_log->wheelCount;
             DisableIf(InputOverrideMode::WheelDisables);
             xaml_controls::ComboBox::OnPointerWheelChanged(e);
-            m_log->wheelEvent->Set();
+            m_log->wheelEvent.Set();
         }
 
         virtual void OnPointerPressed(xaml_input::PointerRoutedEventArgs^ e) override
@@ -177,6 +179,7 @@ namespace ComboBoxCoverageIntegrationTestTypes {
             m_log->mode = InputOverrideMode::None;
             m_log->lastApplied = mode;
             ++m_log->appliedCount;
+            m_log->appliedEvent.Set();
             return true;
         }
 
@@ -1046,6 +1049,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         auto setMode = [comboBox, inputLog](InputOverrideMode mode)
         {
+            inputLog->appliedEvent.Reset();
+            inputLog->wheelEvent.Reset();
             RunOnUIThread([comboBox, inputLog, mode]()
             {
                 comboBox->IsEnabled = true;
@@ -1053,6 +1058,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
             WaitForIdle();
             FocusAndWait(comboBox);
+        };
+        auto waitForApplied = [inputLog]()
+        {
+            inputLog->appliedEvent.WaitForDefault();
+            WaitForIdle();
         };
         auto verifyApplied = [&](int count, InputOverrideMode mode)
         {
@@ -1073,6 +1083,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"A KeyDown already marked handled by the override does not move the selection.");
         setMode(InputOverrideMode::KeyDownHandled);
         Down();
+        waitForApplied();
         RunOnUIThread([&]()
         {
             verifyApplied(1, InputOverrideMode::KeyDownHandled);
@@ -1084,6 +1095,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"F4 does not open a ComboBox that was disabled before the base KeyDown runs.");
         setMode(InputOverrideMode::KeyDownDisables);
         PressKeys(L"$d$_f4#$u$_f4");
+        waitForApplied();
         RunOnUIThread([&]()
         {
             verifyApplied(2, InputOverrideMode::KeyDownDisables);
@@ -1097,6 +1109,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Not discriminating for the !isEnabled guard in ComboBox::OnKeyUpPrivate: only gamepad KeyUp handling follows it.
         setMode(InputOverrideMode::KeyUpDisables);
         Down();
+        waitForApplied();
         RunOnUIThread([&]()
         {
             verifyApplied(3, InputOverrideMode::KeyUpDisables);
@@ -1108,9 +1121,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"The mouse wheel over the focused ComboBox moves the selection (control case).");
         setMode(InputOverrideMode::None);
         int selectedAfterWheel = -1;
-        inputLog->wheelEvent->Reset();
         TestServices::InputHelper->ScrollMouseWheel(comboBox, -1);
-        inputLog->wheelEvent->WaitForDefault();
+        inputLog->wheelEvent.WaitForDefault();
         WaitForIdle();
         RunOnUIThread([&]()
         {
@@ -1123,10 +1135,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"The mouse wheel does nothing once the override disabled the ComboBox.");
         setMode(InputOverrideMode::WheelDisables);
-        inputLog->wheelEvent->Reset();
         TestServices::InputHelper->ScrollMouseWheel(comboBox, -1);
-        inputLog->wheelEvent->WaitForDefault();
-        WaitForIdle();
+        inputLog->wheelEvent.WaitForDefault();
+        waitForApplied();
         RunOnUIThread([&]()
         {
             verifyApplied(4, InputOverrideMode::WheelDisables);
@@ -1142,7 +1153,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             pointerReleased->Reset();
             TestServices::InputHelper->LeftMouseClick(comboBox);
             pointerReleased->WaitForDefault();
-            WaitForIdle();
+            waitForApplied();
             RunOnUIThread([&]()
             {
                 verifyApplied(++expectedApplied, mode);
@@ -1162,7 +1173,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             pointerReleased->Reset();
             TestServices::InputHelper->LeftMouseClick(comboBox);
             pointerReleased->WaitForDefault();
-            WaitForIdle();
+            waitForApplied();
             RunOnUIThread([&]()
             {
                 verifyApplied(++expectedApplied, mode);

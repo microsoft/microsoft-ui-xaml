@@ -147,6 +147,25 @@ void TableView::TrackColumnsFromVector(winrt::IObservableVector<winrt::TableView
         auto col = columns.GetAt(i);
         const bool ownsColumn = TrySetColumnOwnerForTracking(*this, col);
         m_trackedColumns.push_back(tracker_ref<winrt::TableViewColumn>{ this, ownsColumn ? col : nullptr });
+        if (ownsColumn)
+        {
+            AdoptColumnSortDirection(col);
+        }
+    }
+}
+
+// A column that arrives already showing a direction is lit as if the app had just set it; the
+// last one to arrive wins, as with consecutive writes. A column already lit is one the table put
+// back after a move (RestoreSortOfMovedColumn), with its own or the app's sort as before.
+void TableView::AdoptColumnSortDirection(winrt::TableViewColumn const& column)
+{
+    if (std::any_of(m_sortedColumns.begin(), m_sortedColumns.end(), [&column](auto const& sorted) { return sorted.get() == column; }))
+    {
+        return;
+    }
+    if (auto const direction = column.SortDirection(); direction != winrt::SortDirection::None)
+    {
+        OnColumnSortDirectionSetByApp(column, direction);
     }
 }
 
@@ -178,7 +197,7 @@ void TableView::OnColumnsPropertyChanged(const winrt::DependencyPropertyChangedE
         m_columnsVectorChangedToken = newColumns.VectorChanged(
             [weakThis](winrt::IObservableVector<winrt::TableViewColumn> const& sender, winrt::IVectorChangedEventArgs const& args)
             {
-                if (auto strongThis = weakThis.get())
+                if (auto strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
                 {
                     strongThis->OnColumnsVectorChanged(sender, args);
                 }
@@ -268,6 +287,10 @@ void TableView::OnColumnsVectorChanged(
             m_trackedColumns.insert(
                 m_trackedColumns.begin() + std::min<size_t>(index, m_trackedColumns.size()),
                 tracker_ref<winrt::TableViewColumn>{ this, ownsColumn ? col : nullptr });
+            if (ownsColumn)
+            {
+                AdoptColumnSortDirection(col);
+            }
         }
         break;
     }
@@ -323,6 +346,10 @@ void TableView::OnColumnsVectorChanged(
                     }
                 }
                 m_trackedColumns[index] = tracker_ref<winrt::TableViewColumn>{ this, ownsColumn ? newCol : nullptr };
+                if (ownsColumn)
+                {
+                    AdoptColumnSortDirection(newCol);
+                }
             }
         }
         break;
@@ -537,14 +564,15 @@ void TableView::ScheduleColumnCellRegeneration(const winrt::TableViewColumn& col
                     return;
                 }
                 // The column may have moved to another table meanwhile; its current owner regenerates.
-                if (auto const owner = liveColumnImpl->GetOwningTableView())
+                auto const owner = liveColumnImpl->GetOwningTableView();
+                if (owner && !winrt::get_self<TableView>(owner)->IsReleased())
                 {
                     winrt::get_self<TableView>(owner)->RegenerateColumnCellsFromPost(liveColumn);
                 }
                 else
                 {
-                    // The owner went away without releasing the column; keep the change pending for
-                    // the next owner, which can post again.
+                    // The owner went away (or is being released) without releasing the column; keep the change
+                    // pending for the next owner, which can post again.
                     liveColumnImpl->InvalidateCellContentChangePostInternal();
                 }
             });

@@ -141,6 +141,16 @@ namespace MUXControlsTestApp
             }
         }
 
+        // Reports the focused TreeViewItem and its FocusState, e.g. "Root.0:Keyboard" (or the type of any other focused
+        // element). Clicking this button through UIA Invoke doesn't move focus, so this reads what had focus before.
+        private void GetFocusedItemState_Click(object sender, RoutedEventArgs e)
+        {
+            var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot);
+            var node = focused is TreeViewItem item ? TestTreeView.NodeFromContainer(item) : null;
+            var name = node != null ? node.Content.ToString() : (focused != null ? focused.GetType().Name : "null");
+            Results.Text = name + ":" + ((focused as UIElement)?.FocusState.ToString() ?? "none");
+        }
+
         private void TestTreeView_ItemInvoked(TreeView sender, TreeViewItemInvokedEventArgs args)
         {
             var data = ((TreeViewNode)args.InvokedItem).Content.ToString();

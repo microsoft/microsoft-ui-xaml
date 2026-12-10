@@ -60,7 +60,10 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="activation\abi_tests\ActivationABITests.h" />
+    <ClInclude Include="activation\abi_tests\ApplicationCoverageABITests.h" />
     <ClInclude Include="settings\XamlOptionalChangesTests.h" />
+    <ClInclude Include="settings\DebugSettingsDiagnosticLevelsIntegrationTests.h" />
+    <ClInclude Include="errorReporting\ErrorServiceFallbackIntegrationTests.h" />
     <ClInclude Include="activation\tests\ActivationIntegrationTests.h" />
     <ClInclude Include="collections\CollectionViewCoverageIntegrationTests.h" />
     <ClInclude Include="collections\ValueCollectionsCoverageIntegrationTests.h" />
@@ -158,6 +161,7 @@
     <ClInclude Include="customTypes\XDeferCustomPageResourcesDT.xaml.h">
       <DependentUpon>customTypes\XDeferCustomPageResourcesDT.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="dataBinding\tests\BindingPathStepCoverageIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\BindingIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\PropertyPathAccessIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\DefaultValueConverterIntegrationTests.h" />
@@ -204,6 +208,7 @@
     <ClInclude Include="resourceDictionary\ResourceDictionaryVectorInterfaceTests.h" />
     <ClInclude Include="resourceLoading\tests\CustomResourceLoader.h" />
     <ClInclude Include="resourceLoading\tests\ResourceLoadingIntegrationTests.h" />
+    <ClInclude Include="resourceLoading\tests\AppDataUriCoverageTests.h" />
     <ClInclude Include="simple\SimplePropertiesTests.h" />
     <ClInclude Include="styles\tests\StyleIntegrationTests.h" />
     <ClInclude Include="styles\tests\StyleWithXBindTests.h" />
@@ -217,7 +222,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="activation\abi_tests\ActivationABITests.cpp" />
+    <ClCompile Include="activation\abi_tests\ApplicationCoverageABITests.cpp" />
     <ClCompile Include="settings\XamlOptionalChangesTests.cpp" />
+    <ClCompile Include="settings\DebugSettingsDiagnosticLevelsIntegrationTests.cpp" />
+    <ClCompile Include="errorReporting\ErrorServiceFallbackIntegrationTests.cpp" />
     <ClCompile Include="activation\tests\ActivationIntegrationTests.cpp" />
     <ClCompile Include="collections\CollectionViewCoverageIntegrationTests.cpp" />
     <ClCompile Include="collections\ValueCollectionsCoverageIntegrationTests.cpp" />
@@ -254,6 +262,7 @@
     <ClCompile Include="customTypes\XDeferCustomPageEvents.xaml.cpp" />
     <ClCompile Include="customTypes\XDeferCustomPageNested.xaml.cpp" />
     <ClCompile Include="customTypes\XDeferCustomPageResourcesDT.xaml.cpp" />
+    <ClCompile Include="dataBinding\tests\BindingPathStepCoverageIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\BindingIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\PropertyPathAccessIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\DefaultValueConverterIntegrationTests.cpp" />
@@ -296,6 +305,7 @@
     <ClCompile Include="resourceDictionary\ResourceDictionaryVectorInterfaceTests.cpp" />
     <ClCompile Include="resourceLoading\tests\ResourceLoadingIntegrationTests.cpp" />
     <ClCompile Include="resourceLoading\tests\CustomResourceLoader.cpp" />
+    <ClCompile Include="resourceLoading\tests\AppDataUriCoverageTests.cpp" />
     <ClCompile Include="simple\SimplePropertiesTests.cpp" />
     <ClCompile Include="styles\tests\StyleIntegrationTests.cpp" />
     <ClCompile Include="styles\tests\StyleWithXBindTests.cpp" />
