@@ -197,6 +197,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a view that leaves its tree announces PropertyChanged(CollectionNodes) with its new output computed: when it starts grouping, CollectionGroups already has the groups; and a recompute that fails while leaving keeps the tree, as a failed recompute keeps any previous output.")]
+        public void VerifyLeavingHierarchyAnnouncesComputedOutput()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var view = MakeTreeSource(MakeTree()).View;
+                var hierarchy = (ICollectionViewHierarchy)view;
+                var shaping = (ICollectionViewShaping)view;
+                var groupsSeen = new List<string>();
+                ((INotifyPropertyChanged)view).PropertyChanged += (s, e) =>
+                {
+                    if (e.PropertyName == "CollectionNodes")
+                    {
+                        groupsSeen.Add($"nodes={(hierarchy.CollectionNodes == null ? "null" : "set")},groups={view.CollectionGroups?.Count ?? -1}");
+                    }
+                };
+                using (shaping.DeferRefresh())
+                {
+                    hierarchy.HierarchyDescription = null;
+                    shaping.GroupDescriptions.Add(new PropertyGroupDescription("Dept"));
+                }
+                Verify.AreEqual("nodes=null,groups=2", string.Join(";", groupsSeen), "The groups are in place when CollectionNodes turns null.");
+
+                var tree = MakeTreeSource(MakeTree()).View;
+                var treeHierarchy = (ICollectionViewHierarchy)tree;
+                var isThrowing = false;
+                ((ICollectionViewShaping)tree).CustomSort = (x, y) =>
+                {
+                    if (isThrowing)
+                    {
+                        throw new InvalidOperationException("Refused.");
+                    }
+                    return string.CompareOrdinal(NameOf(x), NameOf(y));
+                };
+                Verify.AreEqual("Ada(0) Ben(1) Dan(2) Cy(1) Eve(0) Fay(1) Gus(0)", Tree(tree), "Precondition.");
+                isThrowing = true;
+                Log.Comment("Leave: " + ThrownTypeName(() => treeHierarchy.HierarchyDescription = null));
+                Verify.IsNotNull(treeHierarchy.CollectionNodes, "The failed recompute kept the tree.");
+                Verify.AreEqual("Ada(0) Ben(1) Dan(2) Cy(1) Eve(0) Fay(1) Gus(0)", Tree(tree), "The tree as it was.");
+                isThrowing = false;
+                ((ICollectionViewShaping)tree).Refresh();
+                Verify.IsNull(treeHierarchy.CollectionNodes, "The next recompute leaves the tree.");
+                Verify.AreEqual("Ada Ben Cy Dan Eve Fay Gus", Flat(tree), "Flat, sorted.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies DeferRefresh recomputes the tree once, when the deferral closes, and a key path change on the description in use rebuilds.")]
         public void VerifyDeferRefreshAndDescriptionChange()
         {
