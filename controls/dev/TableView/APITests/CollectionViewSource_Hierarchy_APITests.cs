@@ -507,6 +507,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies that with live filtering but not live sorting, a hidden node whose sort value changed is placed by its current value when the filter admits it, and so is a hidden ancestor it brings in as context, as the flat engine reads an admitted item's keys.")]
+        public void VerifyLiveFilterAdmitsNodeByCurrentSortValue()
+        {
+            ObservableCollection<LiveRow> list = null;
+            CollectionViewSource cvs = null;
+            RunOnUIThread.Execute(() =>
+            {
+                list = MakeLiveTree();
+                cvs = MakeTreeSource(list, IdPath, ParentIdPath);
+                cvs.IsLiveFilteringRequested = true;
+                cvs.LiveFilteringProperties.Add("Team");
+                cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
+                cvs.Filter += (s, e) => e.Accepted = ((LiveRow)e.Item).Team != "Z";
+                Verify.AreEqual("Dee(0) Eli(1) Ann(0) Cat(1) Bob(1)", Tree(cvs.View), "Precondition.");
+                Named(list, "Eli").Team = "Z";
+                Named(list, "Dee").Team = "Z";
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Ann(0) Cat(1) Bob(1)", Tree(cvs.View), "Dee and Eli filtered out.");
+                Named(list, "Dee").Score = 99; // not live sorted: nothing moves
+                Named(list, "Eli").Team = "Y";
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Ann(0) Cat(1) Bob(1) Dee(0)* Eli(1)", Tree(cvs.View), "Dee comes back as context after Ann, by her score now.");
+                Named(list, "Eli").Team = "Z";
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Ann(0) Cat(1) Bob(1)", Tree(cvs.View), "Dee and Eli filtered out again.");
+                Named(list, "Dee").Score = 1;
+                Named(list, "Dee").Team = "Y";
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => Verify.AreEqual("Dee(0) Ann(0) Cat(1) Bob(1)", Tree(cvs.View), "Dee is admitted before Ann, by her score now."));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a live sort key that the Filter changes during a Refresh of a tree, after the Refresh read it, is restored: the node moves to its place at the next live restore, as on a flat view.")]
         public void VerifyLiveKeyChangedByFilterDuringTreeRefreshIsRestored()
         {

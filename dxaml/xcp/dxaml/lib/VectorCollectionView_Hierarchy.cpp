@@ -2713,7 +2713,10 @@ _Check_return_ HRESULT VectorCollectionView::RestoreHierarchyItem(UINT sourceInd
 
     const NodeId id = spStore->bySource[sourceIndex];
     bool isMatch = spStore->nodes[id].isMatch;
+    bool hasKeys = isResorting;
     SortKeys keys;
+    // The hidden ancestors the item brings into the view as context, with their sort keys read now.
+    std::vector<std::pair<NodeId, SortKeys>> ancestorKeys;
     HRESULT hr = S_OK;
     {
         BusyScope busy(m_shapeBusyDepth);
@@ -2727,6 +2730,25 @@ _Check_return_ HRESULT VectorCollectionView::RestoreHierarchyItem(UINT sourceInd
             if (isResorting)
             {
                 IFC_RETURN(spStore->sort->comparer.EvaluateKeys(pItem, &keys));
+            }
+
+            // Nodes that enter the view are placed by their current sort keys, even without live sorting, as the flat
+            // engine reads an item's keys when the filter admits it: the item, and the ancestors it brings in as context.
+            if (isMatch && !spStore->nodes[id].isKept && spStore->sort->keys.FieldCount() > 0)
+            {
+                if (!hasKeys)
+                {
+                    IFC_RETURN(spStore->sort->comparer.EvaluateKeys(pItem, &keys));
+                    hasKeys = true;
+                }
+                for (NodeId ancestor = spStore->nodes[id].parent; ancestor != c_noNode && !spStore->nodes[ancestor].isKept; ancestor = spStore->nodes[ancestor].parent)
+                {
+                    ctl::ComPtr<IInspectable> spAncestor;
+                    SortKeys ancestorKey;
+                    IFC_RETURN(spStore->GetItem(ancestor, spAncestor.ReleaseAndGetAddressOf()));
+                    IFC_RETURN(spStore->sort->comparer.EvaluateKeys(spAncestor.Get(), &ancestorKey));
+                    ancestorKeys.emplace_back(ancestor, std::move(ancestorKey));
+                }
             }
             return S_OK;
         }();
@@ -2748,9 +2770,16 @@ _Check_return_ HRESULT VectorCollectionView::RestoreHierarchyItem(UINT sourceInd
             m_areSourceIndicesValid = false;
         }
     });
+    for (const auto& entry : ancestorKeys)
+    {
+        if (spStore->nodes[entry.first].slot != SortKeyStore::c_noSlot)
+        {
+            spStore->sort->keys.Set(spStore->nodes[entry.first].slot, entry.second);
+        }
+    }
     const HierarchyOutput output = GetHierarchyOutput();
     spStore->BeginFlatBatch();
-    hr = spStore->UpdateNode(id, pItem, isMatch, isResorting ? &keys : nullptr, output);
+    hr = spStore->UpdateNode(id, pItem, isMatch, hasKeys ? &keys : nullptr, output);
     const HRESULT hrEnd = spStore->EndFlatBatch(output, SUCCEEDED(hr));
     IFC_RETURN(hr);
     IFC_RETURN(hrEnd);
