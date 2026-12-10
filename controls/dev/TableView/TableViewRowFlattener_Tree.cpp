@@ -1527,7 +1527,7 @@ bool TableViewRowFlattener::TryApplyNodeListChange(
         // The shown subtree: its rows leave with it.
         for (int32_t removed = row; removed < end; ++removed)
         {
-            m_removedNodeKeys.push_back(m_nodeRows[removed].NodeKey);
+            m_removedNodeKeys.push_back({ m_nodeRows[removed].NodeKey, m_nodeRows[removed].Node.get() });
         }
         RemoveTreeRows(row, end - row);
         QueueForgetRemovedKeys();
@@ -1632,15 +1632,15 @@ void TableViewRowFlattener::QueueForgetRemovedKeys()
         if (auto const strongThis = weakThis.lock(); strongThis && (owner = strongThis->m_pinOwner()))
         {
             strongThis->m_forgetQueued = false;
-            auto const keys = std::exchange(strongThis->m_removedNodeKeys, {});
-            for (auto const& key : keys)
+            auto const removedRows = std::exchange(strongThis->m_removedNodeKeys, {});
+            for (auto const& removed : removedRows)
             {
                 int32_t row = -1;
-                if (!strongThis->TryGetIndexForNodeKey(key, row))
+                if (!strongThis->TryGetIndexForNodeKey(removed.Key, row) && !strongThis->IsNodeInView(removed.Node, removed.Key))
                 {
-                    strongThis->m_nodeExpansion.Forget(key);
-                    strongThis->m_filterOverlayCollapsed.erase(key);
-                    strongThis->m_addressKeyOwners.erase(key);
+                    strongThis->m_nodeExpansion.Forget(removed.Key);
+                    strongThis->m_filterOverlayCollapsed.erase(removed.Key);
+                    strongThis->m_addressKeyOwners.erase(removed.Key);
                 }
             }
             strongThis->PruneStaleAddressKeys();
@@ -1649,6 +1649,26 @@ void TableViewRowFlattener::QueueForgetRemovedKeys()
     if (!m_forgetQueued)
     {
         m_removedNodeKeys.clear();
+    }
+}
+
+// A removed row's node that the view still has, under the same key, is hidden (it moved under a collapsed row), not
+// deleted. A node the view let go of no longer maps its item to itself.
+bool TableViewRowFlattener::IsNodeInView(ViewNode const& node, winrt::hstring const& nodeKey) const
+{
+    if (!node || !m_hierarchy)
+    {
+        return false;
+    }
+    try
+    {
+        auto const item = node.Item();
+        auto const current = m_hierarchy.get().NodeFromItem(item);
+        return current && winrt::get_abi(current) == winrt::get_abi(node) && NodeKeyFor(current, item) == nodeKey;
+    }
+    catch (...)
+    {
+        return false;
     }
 }
 

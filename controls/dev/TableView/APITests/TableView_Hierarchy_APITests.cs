@@ -712,6 +712,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies an expanded row replaced by an item of the same key under a collapsed parent keeps its expansion: the row is hidden, not deleted, so its intent is not forgotten.")]
+        public void VerifySameKeyReparentUnderCollapsedParentKeepsExpansion()
+        {
+            ObservableCollection<TreeEmployee> list = null;
+            RunOnUIThread.Execute(() => list = MakeTree());
+            var tableView = Place(list);
+            Toggle(tableView, "Ada", true);
+            Toggle(tableView, "Ben", true);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, AdaBenExpanded, "precondition");
+                var ben = Named(list, "Ben");
+                list[list.IndexOf(ben)] = new TreeEmployee { Id = ben.Id, ManagerId = 5, Name = "Ben", Dept = ben.Dept };
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Cy2 Eve1+ Gus1", "Ben moved under Eve, which is collapsed"));
+
+            Toggle(tableView, "Eve", true);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Cy2 Eve1- Ben2- Dan3 Fay2 Gus1", "Ben is still expanded"));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a Replace with the same object (a refresh) updates its row in place, for a leaf and for an expanded parent, without rebuilding the tree.")]
         public void VerifySameObjectReplaceRefreshesRowInPlace()
         {

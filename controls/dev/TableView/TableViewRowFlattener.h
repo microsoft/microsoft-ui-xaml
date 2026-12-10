@@ -362,6 +362,7 @@ private:
     void EnsureNodeKeyIndex() const;
     void RaiseRowMetadataChanged() const;
     void QueueForgetRemovedKeys();
+    bool IsNodeInView(winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode const& node, winrt::hstring const& nodeKey) const;
 
     // Tracker references, so the GC sees the edges into the view, its groups, their keys and the rows: a view whose
     // Filter captures the page that holds the table, or a group whose key is that page, must not keep them alive. Their
@@ -478,9 +479,15 @@ private:
     std::unordered_set<winrt::hstring> m_filterOverlayCollapsed;
     // The objects the intent and overlay entries of address keys (IsAddressKey) were recorded for.
     std::unordered_map<winrt::hstring, winrt::weak_ref<winrt::IInspectable>> m_addressKeyOwners;
-    // Keys of rows removed this turn: their intent is dropped at the turn's end unless they returned (a live move is a
-    // remove and an insert).
-    std::vector<winrt::hstring> m_removedNodeKeys;
+    // Rows removed this turn, with the node each held: their intent is dropped at the turn's end unless they returned (a
+    // live move is a remove and an insert) or the view still has their node under a collapsed row (a same-key reparent).
+    // The node is held only until then.
+    struct RemovedNodeKey
+    {
+        winrt::hstring Key;
+        winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode Node{ nullptr };
+    };
+    std::vector<RemovedNodeKey> m_removedNodeKeys;
     bool m_forgetQueued{ false };
     // A change raised while the tree rows are being changed is remembered and applied as one rebuild after.
     bool m_treeRowsInFlight{ false };
