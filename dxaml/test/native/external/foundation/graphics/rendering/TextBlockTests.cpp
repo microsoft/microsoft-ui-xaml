@@ -652,6 +652,28 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 LOG_OUTPUT(L"Empty stacked: Text h %f; Run h %f", emptyStackedTextRect.Height, emptyStackedRunRect.Height);
                 VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(emptyStackedRunRect.Height - emptyStackedTextRect.Height), tolerance, L"Empty stacked Text and empty stacked Run give the same height");
             });
+
+            // Text set since the last measure has no layout yet. Until the next layout pass, the rect is empty, not
+            // the empty line's.
+            RunOnUIThread([&]()
+            {
+                auto textBlock = safe_cast<TextBlock^>(rootPanel->FindName(L"emptyText"));
+                textBlock->Text = L"Ag";
+                const wf::Rect unmeasuredRect = textBlock->ContentStart->GetCharacterRect(LogicalDirection::Forward);
+                LOG_OUTPUT(L"Text set, not measured yet: %f,%f h %f", unmeasuredRect.X, unmeasuredRect.Y, unmeasuredRect.Height);
+                VERIFY_ARE_EQUAL(0.0f, unmeasuredRect.X, L"Text not measured yet: x is 0");
+                VERIFY_ARE_EQUAL(0.0f, unmeasuredRect.Y, L"Text not measured yet: y is 0");
+                VERIFY_ARE_EQUAL(0.0f, unmeasuredRect.Height, L"Text not measured yet: no height");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto textBlock = safe_cast<TextBlock^>(rootPanel->FindName(L"emptyText"));
+                const wf::Rect measuredRect = textBlock->ContentStart->GetCharacterRect(LogicalDirection::Forward);
+                LOG_OUTPUT(L"Text set and measured: %f,%f h %f", measuredRect.X, measuredRect.Y, measuredRect.Height);
+                VERIFY_IS_GREATER_THAN(measuredRect.Height, 0.0f, L"Text measured: the rect has the line height");
+            });
         }
 
         void TextBlockTests::HitTestEmptyTextBlock()
