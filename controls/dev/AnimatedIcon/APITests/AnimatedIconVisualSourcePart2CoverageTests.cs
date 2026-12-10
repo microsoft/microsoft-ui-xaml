@@ -162,6 +162,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var recreated = CreateVisual(context + " [recreated]", host, live, source);
                 var observed = ObserveColors(context, "recreation after offstage write", recreated, independent);
                 Verify.AreEqual(s_independent, observed[1], "Recreation must not change the independent source.");
+                OnUI(() => source.SetColorProperty(Foreground, s_live), context + ": live write after recreation");
+                AssertColors(context, "live write after recreation", new[] { s_live, s_independent }, recreated, independent);
                 return observed[0];
             }
             catch (Exception e)
@@ -454,12 +456,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
             else if (shape is CompositionSpriteShape sprite)
             {
-                foreach (var brush in new[] { sprite.FillBrush, sprite.StrokeBrush })
+                var fill = sprite.FillBrush as CompositionColorBrush;
+                var stroke = sprite.StrokeBrush as CompositionColorBrush;
+                if (fill == null && stroke == null)
                 {
-                    if (brush is CompositionColorBrush colorBrush && !brushes.Contains(colorBrush))
-                    {
-                        brushes.Add(colorBrush);
-                    }
+                    throw new InvalidOperationException("An animated icon sprite shape has no foreground color brush.");
+                }
+                if (fill != null && !brushes.Contains(fill))
+                {
+                    brushes.Add(fill);
+                }
+                if (stroke != null && !brushes.Contains(stroke))
+                {
+                    brushes.Add(stroke);
                 }
             }
         }
