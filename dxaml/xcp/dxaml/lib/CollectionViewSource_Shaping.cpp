@@ -763,7 +763,7 @@ _Check_return_ HRESULT GroupDescription::OnGroupNamesChanged()
     return S_OK;
 }
 
-_Check_return_ HRESULT GroupDescription::AddOwner(_In_ VectorCollectionView* pView)
+_Check_return_ HRESULT ShapingDescriptionOwners::Add(_In_ VectorCollectionView* pView)
 {
     bool isOwner = false;
 
@@ -788,6 +788,48 @@ _Check_return_ HRESULT GroupDescription::AddOwner(_In_ VectorCollectionView* pVi
     return S_OK;
 }
 
+// Also drops the owners that are gone.
+void ShapingDescriptionOwners::Remove(_In_ VectorCollectionView* pView)
+{
+    m_owners.erase(std::remove_if(m_owners.begin(), m_owners.end(), [pView](ctl::WeakRefPtr& ownerRef)
+    {
+        ctl::ComPtr<xaml_data::ICollectionView> spOwner;
+        return FAILED(ownerRef.As(&spOwner)) || !spOwner ||
+            static_cast<CollectionView*>(spOwner.Get()) == static_cast<CollectionView*>(pView);
+    }), m_owners.end());
+}
+
+_Check_return_ HRESULT ShapingDescriptionOwners::NotifyAll(const std::function<HRESULT(VectorCollectionView*)>& notify)
+{
+    std::vector<ctl::ComPtr<xaml_data::ICollectionView>> owners;
+    for (auto& ownerRef : m_owners)
+    {
+        ctl::ComPtr<xaml_data::ICollectionView> spOwner;
+        IFC_RETURN(ownerRef.As(&spOwner));
+        if (spOwner)
+        {
+            owners.push_back(std::move(spOwner));
+        }
+    }
+
+    HRESULT hrFirst = S_OK;
+    for (const auto& spOwner : owners)
+    {
+        const HRESULT hr = notify(static_cast<VectorCollectionView*>(static_cast<CollectionView*>(spOwner.Get())));
+        if (SUCCEEDED(hrFirst))
+        {
+            hrFirst = hr;
+        }
+    }
+    return hrFirst;
+}
+
+_Check_return_ HRESULT GroupDescription::AddOwner(_In_ VectorCollectionView* pView)
+{
+    IFC_RETURN(m_owners.Add(pView));
+    return S_OK;
+}
+
 // WPF: GroupDescription.OnPropertyChanged, which a derived class calls when its grouping changes. The views that group
 // by this regroup, then PropertyChanged is raised, which an app's own view can follow.
 _Check_return_ HRESULT GroupDescription::OnPropertyChangedImpl(_In_opt_ xaml_data::IPropertyChangedEventArgs* pArgs)
@@ -797,10 +839,11 @@ _Check_return_ HRESULT GroupDescription::OnPropertyChangedImpl(_In_opt_ xaml_dat
     return S_OK;
 }
 
-// The views are told once for the change, however many properties it changed.
+// The views are told once for the change, however many properties it changed; PropertyChanged is raised even when a
+// view failed to regroup, and that failure is returned after it.
 _Check_return_ HRESULT GroupDescription::OnPropertiesChanged(std::initializer_list<const WCHAR*> names)
 {
-    IFC_RETURN(NotifyOwners());
+    const HRESULT hrOwners = NotifyOwners();
     for (const WCHAR* pName : names)
     {
         ctl::ComPtr<PropertyChangedEventArgs> spArgs;
@@ -810,6 +853,7 @@ _Check_return_ HRESULT GroupDescription::OnPropertiesChanged(std::initializer_li
         IFC_RETURN(spArgs->put_PropertyName(propertyName.Get()));
         IFC_RETURN(RaisePropertyChangedEvent(spArgs.Get()));
     }
+    IFC_RETURN(hrOwners);
     return S_OK;
 }
 
@@ -823,23 +867,7 @@ _Check_return_ HRESULT GroupDescription::RaisePropertyChangedEvent(_In_opt_ xaml
 
 _Check_return_ HRESULT GroupDescription::NotifyOwners()
 {
-    std::vector<ctl::ComPtr<xaml_data::ICollectionView>> owners;
-
-    for (auto& ownerRef : m_owners)
-    {
-        ctl::ComPtr<xaml_data::ICollectionView> spOwner;
-        IFC_RETURN(ownerRef.As(&spOwner));
-        if (spOwner)
-        {
-            owners.push_back(std::move(spOwner));
-        }
-    }
-
-    for (const auto& spOwner : owners)
-    {
-        IFC_RETURN(static_cast<VectorCollectionView*>(static_cast<CollectionView*>(spOwner.Get()))->OnGroupDescriptionChanged(this));
-    }
-
+    IFC_RETURN(m_owners.NotifyAll([this](VectorCollectionView* pView) { return pView->OnGroupDescriptionChanged(this); }));
     return S_OK;
 }
 

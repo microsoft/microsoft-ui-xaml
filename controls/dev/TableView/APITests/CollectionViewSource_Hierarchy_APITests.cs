@@ -786,6 +786,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a key path change on a shared PropertyHierarchyDescription rebuilds every view that uses it even when one view's rebuild fails (a CurrentChanging handler that throws): the failure reaches the setter, and the other view still follows the change.")]
+        public void VerifySharedDescriptionChangeReachesEveryView()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var shared = new PropertyHierarchyDescription(IdPath, ManagerPath);
+                var firstList = MakeTree();
+                var first = new CollectionViewSource { Source = firstList, HierarchyDescription = shared };
+                var second = new CollectionViewSource { Source = MakeTree(), HierarchyDescription = shared };
+                Verify.IsTrue(first.View.MoveCurrentTo(Named(firstList, "Ada")), "Ada is current, so a rebuild raises CurrentChanging.");
+                first.View.CurrentChanging += (s, e) => throw new InvalidOperationException("CurrentChanging refused.");
+
+                using (var unhandled = new UnhandledErrors())
+                {
+                    Log.Comment("Change: " + ThrownTypeName(() => shared.ParentKeyPath = "MentorId"));
+                    Log.Comment("Reported: " + string.Join(" | ", unhandled.Messages));
+                }
+                Verify.AreEqual("Ada(0) Fay(1) Cy(0) Dan(0) Eve(0) Ben(1) Gus(0)", Tree(second.View), "The second view follows the change.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies only the item that owns a key reports it as its node's Key; a later duplicate's node has none.")]
         public void VerifyDuplicateNodeHasNoKey()
         {

@@ -2285,6 +2285,8 @@ _Check_return_ HRESULT VectorCollectionView::RaiseCapabilityChanges()
 
 _Check_return_ HRESULT VectorCollectionView::SetHierarchyDescription(_In_opt_ xaml_data::IHierarchyDescription* pValue)
 {
+    auto spPrevious = ctl::query_interface_cast<HierarchyDescription>(m_tpHierarchyDescription.Get());
+    auto spDescription = ctl::query_interface_cast<HierarchyDescription>(pValue);
     if (pValue && IsHierarchyEnabled())
     {
         UINT groupCount = 0;
@@ -2293,13 +2295,18 @@ _Check_return_ HRESULT VectorCollectionView::SetHierarchyDescription(_In_opt_ xa
             IFC_RETURN(m_tpGroupDescriptions->get_Size(&groupCount));
         }
         IFC_RETURN(CheckHierarchyWithoutGrouping(groupCount));
-        auto spDescription = ctl::query_interface_cast<HierarchyDescription>(pValue);
         if (spDescription)
         {
             IFC_RETURN(spDescription->AddOwner(this));
         }
     }
     SetPtrValue(m_tpHierarchyDescription, pValue);
+
+    // The description this view left stops telling it of its changes.
+    if (spPrevious && spPrevious.Get() != spDescription.Get())
+    {
+        spPrevious->RemoveOwner(this);
+    }
     return S_OK;
 }
 
@@ -2775,46 +2782,20 @@ void VectorCollectionView::ReleaseHierarchy()
 
 _Check_return_ HRESULT HierarchyDescription::AddOwner(_In_ VectorCollectionView* pView)
 {
-    bool isOwner = false;
-
-    m_owners.erase(std::remove_if(m_owners.begin(), m_owners.end(), [pView, &isOwner](ctl::WeakRefPtr& ownerRef)
-    {
-        ctl::ComPtr<xaml_data::ICollectionView> spOwner;
-        if (FAILED(ownerRef.As(&spOwner)) || !spOwner)
-        {
-            return true;
-        }
-        isOwner = isOwner || (static_cast<CollectionView*>(spOwner.Get()) == static_cast<CollectionView*>(pView));
-        return false;
-    }), m_owners.end());
-
-    if (!isOwner)
-    {
-        ctl::WeakRefPtr ownerRef;
-        IFC_RETURN(ctl::AsWeak(static_cast<CollectionView*>(pView), &ownerRef));
-        m_owners.push_back(std::move(ownerRef));
-    }
+    IFC_RETURN(m_owners.Add(pView));
     return S_OK;
 }
 
-// As GroupDescription.NotifyOwners: every view that builds its tree with this description rebuilds it.
+void HierarchyDescription::RemoveOwner(_In_ VectorCollectionView* pView)
+{
+    m_owners.Remove(pView);
+}
+
+// As GroupDescription.NotifyOwners: every view that builds its tree with this description rebuilds it, even when one
+// fails; the first failure is returned.
 _Check_return_ HRESULT HierarchyDescription::NotifyOwners()
 {
-    std::vector<ctl::ComPtr<xaml_data::ICollectionView>> owners;
-    for (auto& ownerRef : m_owners)
-    {
-        ctl::ComPtr<xaml_data::ICollectionView> spOwner;
-        IFC_RETURN(ownerRef.As(&spOwner));
-        if (spOwner)
-        {
-            owners.push_back(std::move(spOwner));
-        }
-    }
-
-    for (const auto& spOwner : owners)
-    {
-        IFC_RETURN(static_cast<VectorCollectionView*>(static_cast<CollectionView*>(spOwner.Get()))->OnHierarchyDescriptionChanged(this));
-    }
+    IFC_RETURN(m_owners.NotifyAll([this](VectorCollectionView* pView) { return pView->OnHierarchyDescriptionChanged(this); }));
     return S_OK;
 }
 

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "HierarchyDescription.g.h"
+#include "ShapingDescriptionOwners.h"
 
 namespace DirectUI
 {
@@ -15,9 +16,10 @@ namespace DirectUI
     {
     public:
         _Check_return_ HRESULT AddOwner(_In_ VectorCollectionView* pView);
+        void RemoveOwner(_In_ VectorCollectionView* pView);
         _Check_return_ HRESULT NotifyOwners();
 
     private:
-        std::vector<ctl::WeakRefPtr> m_owners;
+        ShapingDescriptionOwners m_owners;
     };
 }
