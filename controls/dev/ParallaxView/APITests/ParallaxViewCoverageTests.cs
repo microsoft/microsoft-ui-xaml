@@ -921,6 +921,196 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        [Description("Moves a horizontally parallaxing ParallaxView within the content of its ScrollViewer source and calls RefreshAutomaticHorizontalOffsets: the Relative source range follows the new ParallaxView position.")]
+        public void VerifyRefreshAutomaticHorizontalOffsetsAfterParallaxViewMovesInsideScrollViewer()
+        {
+            const double horizontalShift = 100;
+            const double parallaxViewWidth = 200;
+
+            ParallaxView parallaxView = null;
+            ScrollViewer scrollViewer = null;
+            StackPanel scrollContent = null;
+            Rectangle leadingSpacer = null;
+            Rectangle child = null;
+
+            try
+            {
+                StackPanel root = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    leadingSpacer = new Rectangle { Width = 150, Height = 100 };
+                    child = new Rectangle();
+                    parallaxView = new ParallaxView { Width = parallaxViewWidth, Height = 100, Child = child, HorizontalShift = horizontalShift };
+                    scrollContent = new StackPanel { Orientation = Orientation.Horizontal };
+                    scrollContent.Children.Add(leadingSpacer);
+                    scrollContent.Children.Add(parallaxView);
+                    scrollContent.Children.Add(new Rectangle { Width = 400, Height = 100 });
+                    scrollViewer = CreateScrollViewer(scrollContent);
+                    root = CreateRoot(scrollViewer);
+                });
+                if (!SetContentAndWaitForLoaded(root)) return;
+
+                RunOnUIThread.Execute(() => parallaxView.Source = scrollViewer);
+                if (!ScrollViewerChangeView(scrollViewer, 100, null, null)) return;
+
+                ReadHorizontalPlacement(scrollViewer, scrollContent, parallaxView, out double horizontalOffset, out double parallaxViewOffset, out double viewport);
+                VerifyClose(150, parallaxViewOffset, c_layoutTolerance, "Initial ParallaxView offset within the ScrollViewer content");
+                // Inside the source: [150 - 200 - 20, 150 + 200 + 20] = [-70, 370]; X = 100.
+                VerifyTranslation(child, ExpectedRelativeInside(horizontalOffset, parallaxViewOffset, parallaxViewWidth, viewport, 0.1, horizontalShift), 0, "ParallaxView at content offset 150, ScrollViewer at 100");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    leadingSpacer.Width = 250;
+                    scrollViewer.UpdateLayout();
+                    parallaxView.RefreshAutomaticHorizontalOffsets();
+                });
+                IdleSynchronizer.Wait();
+
+                ReadHorizontalPlacement(scrollViewer, scrollContent, parallaxView, out horizontalOffset, out parallaxViewOffset, out viewport);
+                VerifyClose(250, parallaxViewOffset, c_layoutTolerance, "ParallaxView offset within the ScrollViewer content after the move");
+                double expectedAfterMove = ExpectedRelativeInside(horizontalOffset, parallaxViewOffset, parallaxViewWidth, viewport, 0.1, horizontalShift);
+                double expectedForPreviousPosition = ExpectedRelativeInside(horizontalOffset, 150, parallaxViewWidth, viewport, 0.1, horizontalShift);
+                Verify.IsTrue(
+                    Math.Abs(expectedAfterMove - expectedForPreviousPosition) > 10 * c_translationTolerance,
+                    "The parallax for the new position differs from the one for the previous position at ScrollViewer offset " + Format(horizontalOffset));
+                VerifyTranslation(child, expectedAfterMove, 0, "ParallaxView moved to content offset 250 and RefreshAutomaticHorizontalOffsets called");
+
+                if (!ScrollViewerChangeView(scrollViewer, 300, null, null)) return;
+                ReadHorizontalPlacement(scrollViewer, scrollContent, parallaxView, out horizontalOffset, out parallaxViewOffset, out viewport);
+                VerifyClose(300, horizontalOffset, 0.5, "ScrollViewer horizontal offset");
+                // [250 - 220, 250 + 220] = [30, 470]; X = 300.
+                VerifyTranslation(child, ExpectedRelativeInside(horizontalOffset, parallaxViewOffset, parallaxViewWidth, viewport, 0.1, horizontalShift), 0, "Moved ParallaxView with the ScrollViewer scrolled to 300");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        [TestMethod]
+        [Description("Changes the child's HorizontalAlignment/VerticalAlignment in the same tick as the ParallaxView size: the child is arranged with its new alignments inside the new size.")]
+        public void VerifyChildAlignmentChangesAppliedWithParallaxViewResize()
+        {
+            ParallaxView parallaxView = null;
+            Border child = null;
+
+            try
+            {
+                Rect slot = Rect.Empty;
+                RunOnUIThread.Execute(() =>
+                {
+                    child = new Border
+                    {
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        Child = new Rectangle { Width = 150, Height = 60 },
+                    };
+                    parallaxView = new ParallaxView
+                    {
+                        Width = 200,
+                        Height = 100,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        Child = child,
+                    };
+                    Content = parallaxView;
+                    parallaxView.UpdateLayout();
+                    slot = LayoutInformation.GetLayoutSlot(child);
+                });
+                VerifyRect(new Rect(0, 0, 150, 60), slot, "Left/Top child in a 200x100 ParallaxView");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    child.HorizontalAlignment = HorizontalAlignment.Right;
+                    child.VerticalAlignment = VerticalAlignment.Bottom;
+                    parallaxView.Width = 300;
+                    parallaxView.Height = 120;
+                    parallaxView.UpdateLayout();
+                    slot = LayoutInformation.GetLayoutSlot(child);
+                });
+                VerifyRect(new Rect(150, 60, 150, 60), slot, "Right/Bottom child in a 300x120 ParallaxView");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    child.HorizontalAlignment = HorizontalAlignment.Center;
+                    child.VerticalAlignment = VerticalAlignment.Center;
+                    parallaxView.Width = 200;
+                    parallaxView.Height = 100;
+                    parallaxView.UpdateLayout();
+                    slot = LayoutInformation.GetLayoutSlot(child);
+                });
+                VerifyRect(new Rect(25, 20, 150, 60), slot, "Center/Center child in a 200x100 ParallaxView");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        [TestMethod]
+        [Description("Uses a ScrollViewer whose Content is a string presented by a ContentTemplate as Source of a ParallaxView generated at the origin of that template: at rest, before and after a VerticalShift change, the ParallaxView parallaxes as a ParallaxView at content offset 0.")]
+        public void VerifyParallaxViewInScrollViewerContentTemplateAtContentOrigin()
+        {
+            const double verticalShift = 50;
+            const double parallaxViewHeight = 100;
+
+            ScrollViewer scrollViewer = null;
+
+            try
+            {
+                StackPanel root = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    scrollViewer = CreateScrollViewer(null);
+                    scrollViewer.ContentTemplate = (DataTemplate)XamlReader.Load(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:controls='using:Microsoft.UI.Xaml.Controls'>" +
+                        "<StackPanel Width='200'>" +
+                        "<controls:ParallaxView Width='200' Height='{0}' VerticalShift='{1}'><controls:ParallaxView.Child><Rectangle/></controls:ParallaxView.Child></controls:ParallaxView>" +
+                        "<Rectangle Width='200' Height='500'/>" +
+                        "</StackPanel>" +
+                        "</DataTemplate>",
+                        parallaxViewHeight,
+                        verticalShift));
+                    scrollViewer.Content = "Templated data content";
+                    root = CreateRoot(scrollViewer);
+                });
+                if (!SetContentAndWaitForLoaded(root)) return;
+
+                ParallaxView parallaxView = null;
+                UIElement child = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(scrollViewer.Content is string, "ScrollViewer.Content is not a UIElement");
+                    parallaxView = FindDescendant<ParallaxView>(scrollViewer);
+                    if (parallaxView != null)
+                    {
+                        child = parallaxView.Child;
+                        parallaxView.Source = scrollViewer;
+                    }
+                });
+                Verify.IsNotNull(parallaxView, "The ContentTemplate generated a ParallaxView");
+                Verify.IsNotNull(child, "The generated ParallaxView has a child");
+                if (parallaxView == null || child == null) return;
+                IdleSynchronizer.Wait();
+
+                double extent = ReadVerticalExtent(scrollViewer, out double viewport, out double overpanRatio);
+                VerifyClose(600, extent, c_layoutTolerance, "Templated content extent");
+
+                // Inside the source at content offset 0: [0 - 100 - 10, 0 + 100 + 10] = [-110, 110].
+                VerifyTranslation(child, 0, ExpectedRelativeInside(0, 0, parallaxViewHeight, viewport, overpanRatio, verticalShift), "ScrollViewer at rest");
+
+                RunOnUIThread.Execute(() => parallaxView.VerticalShift = 80);
+                IdleSynchronizer.Wait();
+                VerifyTranslation(child, 0, ExpectedRelativeInside(0, 0, parallaxViewHeight, viewport, overpanRatio, 80), "ScrollViewer at rest after VerticalShift=80");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
         private sealed class ArrangeCase
         {
             public ArrangeCase(string name, double horizontalShift, double verticalShift, HorizontalAlignment horizontalAlignment, VerticalAlignment verticalAlignment, double innerWidth, Rect expectedSlot, Size expectedActualSize)
@@ -1119,6 +1309,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             double overpan = overpanRatio * viewport;
             return ExpectedParallax(sourceOffset, -overpan, Math.Max(0, content - viewport) + overpan, shift, 1.0, true);
+        }
+
+        // Expected parallax amount for Relative source offsets (SourceStartOffset = SourceEndOffset = 0) with the
+        // ParallaxView inside the content of a source that is not zoomed:
+        // start = parallaxViewOffset - viewport - U, end = parallaxViewOffset + parallaxViewSize + U.
+        private static double ExpectedRelativeInside(double sourceOffset, double parallaxViewOffset, double parallaxViewSize, double viewport, double overpanRatio, double shift)
+        {
+            double overpan = overpanRatio * viewport;
+            return ExpectedParallax(sourceOffset, parallaxViewOffset - viewport - overpan, parallaxViewOffset + parallaxViewSize + overpan, shift, 1.0, true);
+        }
+
+        private static void ReadHorizontalPlacement(ScrollViewer scrollViewer, UIElement scrollContent, ParallaxView parallaxView, out double horizontalOffset, out double parallaxViewOffset, out double viewport)
+        {
+            double offset = 0;
+            double position = 0;
+            double viewportWidth = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                offset = scrollViewer.HorizontalOffset;
+                viewportWidth = scrollViewer.ViewportWidth;
+                position = parallaxView.TransformToVisual(scrollContent).TransformPoint(new Point(0, 0)).X;
+            });
+            Log.Comment("ScrollViewer HorizontalOffset=" + Format(offset) + ", ViewportWidth=" + Format(viewportWidth) + ", ParallaxView content offset=" + Format(position));
+            Verify.IsTrue(viewportWidth > 0, "ScrollViewer has a non-empty viewport");
+            horizontalOffset = offset;
+            parallaxViewOffset = position;
+            viewport = viewportWidth;
         }
 
         // Documented ParallaxView piecewise parallax amount (see the class comment).
