@@ -1974,6 +1974,85 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        #region 3.20 Deferred requests, focus and selection
+
+        // A tree table with a second column whose cells run LayoutActionColumn.OnNextMeasure from inside their measure.
+        private TableView PlaceWithLayoutAction(ObservableCollection<TreeEmployee> list, out LayoutActionColumn column)
+        {
+            var tableView = Place(list);
+            LayoutActionColumn added = null;
+            RunOnUIThread.Execute(() =>
+            {
+                added = new LayoutActionColumn { Header = "L", Width = new GridLength(40) };
+                tableView.Columns.Add(added);
+            });
+            SettleLayout(tableView);
+            column = added;
+            return tableView;
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a CollapseRow posted from inside layout is dropped when ExpandAllRows is requested after it, so the later bulk intent wins.")]
+        public void VerifyPostedCollapseRowLosesToLaterExpandAll()
+        {
+            var list = MakeTree();
+            var tableView = PlaceWithLayoutAction(list, out var column);
+            RunOnUIThread.Execute(() => tableView.ExpandRow(Named(list, "Ada")));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var requested = false;
+                column.OnNextMeasure = () =>
+                {
+                    requested = true;
+                    tableView.CollapseRow(Named(list, "Ada"));
+                };
+
+                // Fay's row is realized and measured by this layout pass, where CollapseRow is posted, not applied.
+                tableView.ExpandRow(Named(list, "Eve"));
+                tableView.UpdateLayout();
+                Verify.IsTrue(requested, "Precondition: CollapseRow was requested from inside a cell's measure.");
+                VerifyTree(tableView, "Ada1- Ben2+ Cy2 Eve1- Fay2 Gus1", "the CollapseRow made inside layout is still posted");
+
+                tableView.ExpandAllRows();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => VerifyTree(tableView, FullTree, "ExpandAllRows was requested after the posted CollapseRow"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an ExpandRow posted from inside layout is dropped when ItemsSource is replaced before it runs, even by a source over the same items.")]
+        public void VerifyPostedExpandRowIsDroppedAfterSourceSwap()
+        {
+            var list = MakeTree();
+            var tableView = PlaceWithLayoutAction(list, out var column);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var requested = false;
+                column.OnNextMeasure = () =>
+                {
+                    requested = true;
+                    tableView.ExpandRow(Named(list, "Eve"));
+                };
+
+                tableView.ExpandRow(Named(list, "Ada"));
+                tableView.UpdateLayout();
+                Verify.IsTrue(requested, "Precondition: ExpandRow was requested from inside a cell's measure.");
+
+                var other = MakeTreeSource(list);
+                tableView.Tag = other;
+                tableView.ItemsSource = other.View;
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "the request was made for the replaced source"));
+        }
+
+        #endregion
+
         // Collects until isReleased holds (bounded): a single GC pass can miss objects a pending finalizer or the
         // dispatcher still holds.
         private static void WaitForRelease(Func<bool> isReleased)

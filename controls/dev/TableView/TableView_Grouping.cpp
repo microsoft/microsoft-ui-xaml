@@ -1492,6 +1492,18 @@ void TableView::CollapseRow(winrt::IInspectable const& item)
 // the row is shown. A no-op for an item the view does not show or a view that is not a tree.
 void TableView::SetRowExpansionByItem(winrt::IInspectable const& item, bool expand)
 {
+    // Stamped at the request, as QueueGroupExpansionByIdentity does: a posted request is dropped once the source changed
+    // or a bulk request on rows was made after it.
+    SetRowExpansionByItem(item, expand, m_rowMetadataGeneration, BulkExpansionGeneration(BulkExpansionAxis::Rows));
+}
+
+void TableView::SetRowExpansionByItem(winrt::IInspectable const& item, bool expand, uint64_t generation, uint64_t bulkGeneration)
+{
+    if (generation != m_rowMetadataGeneration || bulkGeneration != BulkExpansionGeneration(BulkExpansionAxis::Rows))
+    {
+        return;
+    }
+
     auto const flattener = m_rowFlattener;
     if (!flattener || !flattener->HasHierarchy())
     {
@@ -1503,11 +1515,11 @@ void TableView::SetRowExpansionByItem(winrt::IInspectable const& item, bool expa
     {
         if (auto const queue = DispatcherQueue())
         {
-            if (queue.TryEnqueue([weakThis = get_weak(), item, expand]()
+            if (queue.TryEnqueue([weakThis = get_weak(), item, expand, generation, bulkGeneration]()
                 {
-                    if (auto const strongThis = weakThis.get())
+                    if (auto const strongThis = weakThis.get(); strongThis && !strongThis->IsReleased())
                     {
-                        strongThis->SetRowExpansionByItem(item, expand);
+                        strongThis->SetRowExpansionByItem(item, expand, generation, bulkGeneration);
                     }
                 }))
             {
@@ -1517,7 +1529,6 @@ void TableView::SetRowExpansionByItem(winrt::IInspectable const& item, bool expa
     }
 
     auto const focusedIdentity = CaptureFocusedContainerForRestore();
-    auto const generation = m_rowMetadataGeneration;
     RowExpansionStates statesBefore;
     if (TableViewTestHooks::AutomationListenerExists(winrt::AutomationEvents::PropertyChanged))
     {

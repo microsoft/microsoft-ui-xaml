@@ -1244,6 +1244,7 @@ private:
     void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand, uint64_t bulkGeneration);
     static std::optional<winrt::hstring> ResolveGroupArgument(TableViewRowFlattener const& flattener, winrt::IInspectable const& argument);
     void SetRowExpansionByItem(winrt::IInspectable const& item, bool expand);
+    void SetRowExpansionByItem(winrt::IInspectable const& item, bool expand, uint64_t generation, uint64_t bulkGeneration);
     // Never raised inside measure or arrange: every caller runs on a later turn or is posted out of layout.
     void RaiseGroupExpanding(winrt::IInspectable const& groupKey, winrt::IInspectable const& group);
     void RaiseGroupExpandingFor(winrt::hstring const& identity, winrt::IInspectable const& groupKey, winrt::IInspectable const& group);

@@ -369,6 +369,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
     // Use ResettableCollection<T> from TableView_Selection_APITests.cs for a single-Reset replace.
 
+    // A column whose cells run OnNextMeasure (once) from inside their measure, so a test can call the table from layout.
+    internal sealed partial class LayoutActionColumn : TableViewColumn
+    {
+        internal Action OnNextMeasure;
+
+        protected override FrameworkElement GenerateElementCore(object dataItem)
+        {
+            return new LayoutActionGrid(this) { Children = { new TextBlock { Text = "L" } } };
+        }
+
+        internal void RunOnMeasure()
+        {
+            var action = OnNextMeasure;
+            OnNextMeasure = null;
+            action?.Invoke();
+        }
+    }
+
+    internal sealed partial class LayoutActionGrid : Grid
+    {
+        private readonly LayoutActionColumn _column;
+
+        public LayoutActionGrid(LayoutActionColumn column) { _column = column; }
+
+        protected override global::Windows.Foundation.Size MeasureOverride(global::Windows.Foundation.Size availableSize)
+        {
+            _column.RunOnMeasure();
+            return base.MeasureOverride(availableSize);
+        }
+    }
+
     internal static class TableViewTreeTestHelpers
     {
         // The default relation: PropertyHierarchyDescription("Id", "ManagerId").
