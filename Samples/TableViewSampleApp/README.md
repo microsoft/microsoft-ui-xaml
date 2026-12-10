@@ -1,14 +1,10 @@
 # TableView sample
 
-A small WinUI 3 desktop app that exercises the live public API of the
-`Microsoft.UI.Xaml.Controls.Tabular.TableView` control. The navigation pane groups focused pages for
-quick-start usage, full-app scenarios, basics, columns, rows and cells, and power-user behavior.
-
-`TableView` ships in `Microsoft.UI.Xaml.Controls.Tabular.dll`, separate from the main framework DLL,
-but its API is published through the WindowsAppSDK NuGet package: type information reaches the
-public winmd, activation registrations are emitted, and the control's theme resources ship and
-resolve. So this sample is an **ordinary consumer** — it references the package and does nothing
-special, exactly like the [ChartApp](../ChartApp) samples.
+A WinUI 3 desktop app with one page per `Microsoft.UI.Xaml.Controls.Tabular.TableView` feature. It
+is an ordinary package consumer, like the [ChartApp](../ChartApp) samples: it references
+`Microsoft.WindowsAppSDK.WinUI` and nothing else. The control's API and behaviour are documented in
+the [TableView API spec](../../docs/api-specs/TableView/TableView-spec.md); this file covers building
+and running the sample.
 
 ## Prerequisites
 
@@ -39,9 +35,11 @@ To iterate on just this app, pack once and point the build at that version:
 .\initrun.ps1 msb /q /restore Samples\TableViewSampleApp\TableViewSampleApp.csproj /p:Platform=x64 /p:WinUIVersion=3.0.0-mylocal
 ```
 
-Re-run `pack.component.cmd` after every control change — NuGet caches by version, so reuse the
-version only if you also clear `packages\microsoft.windowsappsdk.winui\`, and prefer a fresh version
-string when in doubt.
+Re-run `pack.component.cmd` after every control change. NuGet caches by version, so use a fresh
+version string, or delete `packages\microsoft.windowsappsdk.winui\` first.
+
+`TableView` is `[MUX_PREVIEW]`: C# usage raises `CS8305` (suppressed through `NoWarn` in the project
+file) and XAML usage raises `WMC1501` (left visible on purpose).
 
 ## Run
 
@@ -49,116 +47,78 @@ string when in doubt.
 BuildOutput\obj\amd64chk\Samples\TableViewSampleApp\TableViewSampleApp.exe
 ```
 
-Supported launch arguments:
+Launch arguments:
 
-- `--page=<tag>` opens a navigation page directly. Tags are the values in
-  `MainWindow.xaml` / `MainWindow.xaml.cs`, for example `Showcase`, `Selection`,
-  `GridLinesVisibility`, `Settings`, or `About`.
-- `--show-dev-info` shows the developer status bar with the loaded Tabular controls assembly path,
-  size, and timestamp. This is intended for local/UIA verification, not end-user docs.
-
-The app also contains an opt-in UIA verification log harness for local automation. It is compiled
-only when `TableViewSampleEnableVerificationLogs=true` is passed to MSBuild, and then activated with
-`--verify-groups` or `--verify-selection`. Normal public sample builds do not write log files next
-to the executable.
+- `--page=<tag>` opens a page directly; the tags are listed under [Pages](#pages).
+- `--show-dev-info` shows a developer status bar with the loaded Tabular controls assembly path,
+  size and timestamp.
+- `--verify-groups` / `--verify-selection` run a local UIA verification log harness. They do nothing
+  unless the app was built with `/p:TableViewSampleEnableVerificationLogs=true`; a normal build
+  writes no log files.
 
 ## Using TableView in your own app
 
-Reference `Microsoft.WindowsAppSDK.WinUI` and use the control. In `App.xaml`, merge
-`XamlControlsResources` and `TabularControlsResources` — the latter is Tabular's own theme-resource
-dictionary, the exact analogue of `XamlControlsResources` for MUXC. Everything else the control
-needs (its default style, theme XBFs and `.pri`) resolves from the package, so there is no URI to
-configure and nothing to compile out of the control source tree.
+Reference `Microsoft.WindowsAppSDK.WinUI` and, in `App.xaml`, merge `TabularControlsResources` after
+`XamlControlsResources`; without it the column-header style fails to resolve on the first layout
+pass. See the API spec's
+[Setting up TabularControlsResources](../../docs/api-specs/TableView/TableView-spec.md#setting-up-tabularcontrolsresources)
+and [basic usage](../../docs/api-specs/TableView/TableView-spec.md#basic-usage-text-cells-with-displaymemberbinding).
 
-`TabularControlsResources` is required, not optional: `TableView`'s column-header style resolves
-`SortIndicatorForeground`, which is defined in Tabular's theme resources because `SortIndicator`
-ships in the Tabular DLL rather than in MUXC. Without the merge the app throws
-`XamlParseException 0x802B000A` during its first layout pass, which surfaces as a `0xC000027B`
-stowed exception a few seconds after launch.
+## Pages
 
-Declare columns, or the table renders rows with no header row and no cells. A plain text column
-sets `DisplayMemberBinding`; the binding's path is also its sort key:
+The navigation pane groups the pages as below. Every page except Home, Settings and About shows its
+source (XAML and C#) in a **Source code** expander. The pages are code-behind on purpose (no view
+models): each one demonstrates TableView API calls, not app architecture.
 
-```xml
-<tabular:TableView x:Name="Table">
-  <tabular:TableViewColumn Header="Name" DisplayMemberBinding="{Binding Name}" />
-</tabular:TableView>
-```
+| Group | Page (`--page=` tag) | Shows |
+|---|---|---|
+| Top | Home (`Home`) | Overview |
+| Quick start | Showcase (`Showcase`) | A people directory combining the features in one table |
+| Scenarios | Task Manager (`TaskManager`) | A process list built from template cells |
+| | File Explorer (`FileExplorer`) | A folder listing read on a background thread |
+| | File properties (`FileProperties`) | A Properties dialog for the sample's own binaries |
+| Basics | Selection (`Selection`) | `SelectionMode`, index-based selection from code |
+| | Sorting (`Sort`) | Header-click sort and the sort methods |
+| | Filtering (`Filter`) | `CollectionViewSource.Filter` |
+| | CollectionViewSource shaping (`CollectionViewShaping`) | Grouping, filtering and sorting through one `CollectionViewSource` |
+| | Keyboard navigation + accessibility (`KeyboardNav`) | Keyboard model and UI Automation |
+| Columns | Column layout &amp; sizing (`ColumnLayout`) | Pixel, Auto and Star widths, Min/Max clamps, drag-to-resize |
+| | Column lifecycle (`ColumnLifecycle`) | Adding, removing, moving and hiding columns at run time |
+| | Column reordering (`ColumnReorder`) | `CanUserReorderColumns`: drag or Ctrl+Shift+Left/Right on a header |
+| | Headers visibility (`HeadersVisibility`) | `HeadersVisibility` |
+| Rows &amp; cells | Tooltips (`ToolTips`) | `HeaderToolTip` and `CellToolTipBinding` |
+| | Context menus (`ContextMenus`) | Cell, row, header and group-header menus (see below) |
+| | Grouped rows (`Groups`) | Grouping through `PropertyGroupDescription` |
+| | Hierarchy (`Hierarchy`) | A process tree (see below) |
+| | Grid lines visibility (`GridLinesVisibility`) | `GridLinesVisibility`, including the header lines |
+| | Text wrap + row height (`TextWrap`) | Wrapping template cells; each row sizes to its tallest cell |
+| | Cell templating (`CellTemplating`) | `TableViewTemplateColumn` cells |
+| | Empty state (`EmptyState`) | `EmptyTemplate` |
+| | Density (`Density`) | Compact, Standard and Comfortable |
+| Power user | Right-to-left layout (`RightToLeft`) | `FlowDirection="RightToLeft"` |
+| | Virtualization (`Virtualization`) | Row virtualization with 50,000 rows |
+| | Performance (`Performance`) | Timed bind, sort, filter and group workloads |
+| Footer | Theme &amp; settings (`Settings`) | App theme |
+| | About (`About`) | Build details |
 
-The generated cell is a read-only `TextBlock` that is centred, trimmed with an ellipsis and padded
-for the table's `Density`. Use a `TableViewTemplateColumn` with a `CellTemplate` for anything else;
-`CellTextStyle` (in `App.xaml`) styles a `TextBlock` inside such a template.
+**Context menus.** The page demonstrates per-column cell and header flyouts and row fallback with
+the shared people data: a **Name** cell menu whose items bind to the row item, a shared row menu
+(**Copy row**, **Move to next department**, **Remove from list**) set through an implicit
+`TableViewRow` style, per-column header menus that hide columns, a group header menu set through an
+implicit `TableViewGroupHeader` style, and the table's own `ContextFlyout` as the final fallback. The
+rail switches the cell, row and header menus off. The row menu varies per row kind: its `Opening`
+handler reads `MenuFlyout.Target` (the row, also for a cell request) and keeps the items tagged for
+that kind, so managers (people with reports) also get **Email team**; **Deactivate** /
+**Reactivate** bind `Visibility` to the person's `IsActive`. For resolution order, targeting and
+focus, see the API spec's [Context menus](../../docs/api-specs/TableView/TableView-spec.md#context-menus).
 
-`TableView` is `[MUX_PREVIEW]`, so C# usage raises `CS8305` and XAML usage raises `WMC1501`
-("for evaluation purposes only"). This sample suppresses `CS8305`; the XAML warnings are left
-visible on purpose.
+**Hierarchy.** A Task Manager style process tree that the `CollectionViewSource` builds from one flat
+process list (`PropertyHierarchyDescription` with `ItemKeyPath="Pid"` and `ParentKeyPath="ParentPid"`),
+with filtering, per-sibling sorting and live sorting. `TableView` only presents the tree
+(`ExpandRow`, `ExpandAllRows`), and a `ListView` in the rail shows the same view depth first. See
+the API spec's [Hierarchical rows](../../docs/api-specs/TableView/TableView-spec.md#hierarchical-rows).
 
-## What it demonstrates
+## Maintaining the sample
 
-- A basic showcase table plus Task Manager, File Explorer, and File properties scenarios
-- Selection, sorting, filtering, keyboard navigation, and accessibility behavior
-- Column layout &amp; sizing (Pixel / Star widths, Min/Max clamps, drag-to-resize) and column
-  lifecycle (add, remove, reorder at runtime), plus header visibility
-- Tooltips, context menus, grid lines (including hiding the header lines), cell templating,
-  text wrapping, row height, empty state, density, and grouped rows
-- Hierarchical rows (Hierarchy page): a Task Manager style process tree that the CollectionViewSource
-  builds from one flat process list (`HierarchyDescription` = `PropertyHierarchyDescription` with
-  `ItemKeyPath` Pid and `ParentKeyPath` ParentPid), with filter, per-sibling sort and live sorting;
-  TableView only presents it (`ExpandRow`, `ExpandAllRows`), and a ListView shows the same view depth first
-- Right-to-left layout, virtualization, performance notes, theme settings, and About/build details
-- `TableViewTemplateColumn` usage (text and richer cells) with source snippets embedded in the
-  sample assembly. The snippets are generated from `// <snippet>` regions in the pages: after editing
-  a region, run `powershell -File tools\Update-Snippets.ps1` and include the result. The build checks
-  that every snippet is current and that every `Snippet` / `SourceSnippet` / `AdditionalSnippet` a
-  page names exists: a warning locally, an error in CI.
-
-The pages are code-behind on purpose (no view models): each one demonstrates TableView API calls,
-not app architecture.
-
-## Context menus
-
-The **Context menus** page (`ContextMenus`) demonstrates per-column cell/header
-flyouts and row fallback with the shared people data: a **Name** cell menu whose
-items bind to the row item, a shared row menu (**Copy row**, **Move to next
-department**, **Remove from list**) set through an implicit `TableViewRow` style,
-per-column header menus that hide columns, a group header menu set through an
-implicit `TableViewGroupHeader` style, and the table's own `ContextFlyout` as the
-final fallback. The rail switches the cell, row and header menus off.
-
-The row menu varies per row kind: its `Opening` handler reads `MenuFlyout.Target`
-(the row, also for a cell request) and keeps the items tagged for that kind, so
-managers (people with reports) also get **Email team**.
-**Deactivate** / **Reactivate** bind `Visibility` to the person's `IsActive`.
-
-There is no row menu property: rows get their menu from their own `ContextFlyout`,
-set through an implicit `TableViewRow` style or a row template; a menu's `Opening`
-handler can vary its items per row through `MenuFlyout.Target`. Column cell menus
-take precedence over it; the native `TableView.ContextFlyout` is the final
-fallback. A column header uses its
-`HeaderContextFlyout`, otherwise native fallback. Group headers use their own
-`ContextFlyout` (its items see the `TableViewGroupInfo`), otherwise native fallback. Setting a menu property to null (or removing the row style) removes that
-candidate.
-
-Keyboard requests (Shift+F10, Menu key) follow the focus level: with focus on a
-cell, that cell's menu opens; with focus on the row itself (press Left from the
-first cell), the row menu opens even if the remembered current column has a cell
-menu. UI Automation `ShowContextMenu` on a row peer likewise opens the row menu.
-
-A `ContextFlyout` you set inside a cell or header (`CellTemplate`,
-`HeaderTemplate`, or an implicit style) wins over the column properties, for
-mouse, keyboard (Shift+F10, Menu key) and UI Automation alike. It covers the
-whole cell or header, padding included.
-
-On text controls only a `ContextFlyout` set on the element itself counts: their
-built-in copy/select flyouts and flyouts set through a style are skipped.
-
-Context requests move body focus without changing selection. Headers do not move
-body focus.
-Menus are not stamped on realized cells; each menu inherits the requested row's
-item as its `DataContext` while open. A target invalidated while focus moves is
-not retargeted: custom display is suppressed. A body request with no applicable
-custom candidate still permits native fallback if focus invalidates its target.
-
-## More detail
-
-See [AGENTS.md](AGENTS.md).
+See [AGENTS.md](AGENTS.md) for the sample's conventions: page structure, source snippets
+(`tools\Update-Snippets.ps1`), and accessibility rules.
