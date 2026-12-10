@@ -2676,7 +2676,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     IdleSynchronizer.Wait();
 
                     int viewChangedCountBeforeSentinel = -1;
-                    RunOnUIThread.Execute(() => { viewChangedCountBeforeSentinel = viewChangedCount; });
+                    RunOnUIThread.Execute(() =>
+                    {
+                        viewChangedCountBeforeSentinel = viewChangedCount;
+                        if (mode != c_letRequestThrough)
+                        {
+                            VerifyView(scrollPresenter, 0.0, startOffset, 1.0f, "The ScrollPresenter did not scroll before the sentinel request");
+                        }
+                    });
 
                     if (mode != c_letRequestThrough)
                     {
@@ -2711,7 +2718,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             {
                                 Verify.AreEqual(0, viewChangedCountBeforeSentinel, "The handled request does not change the view.");
                             }
-                            VerifyView(scrollPresenter, 0.0, startOffset, 1.0f, "The ScrollPresenter did not scroll");
                         }
                     });
                 }
@@ -3302,11 +3308,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     try
                     {
-                        renderingCount++;
-                        int id = scrollPresenter.ScrollTo(100.0 + renderingCount * 10.0, 50.0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+                        int id = scrollPresenter.ScrollTo(100.0 + (renderingCount + 1) * 10.0, 50.0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
                         lock (scrollIds)
                         {
+                            // The count is published with the id, so the test thread never sees the full count without the last id.
                             scrollIds.Add(id);
+                            renderingCount++;
                         }
                     }
                     catch (Exception e)
