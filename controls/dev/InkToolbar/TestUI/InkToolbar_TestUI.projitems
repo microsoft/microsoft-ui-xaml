@@ -14,10 +14,17 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="$(MSBuildThisFileDirectory)InkToolbarKeyboardNavigationPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)InkToolbarPage.xaml.cs">
       <DependentUpon>InkToolbarPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)InkToolbarKeyboardNavigationPage.xaml.cs">
+      <DependentUpon>InkToolbarKeyboardNavigationPage.xaml</DependentUpon>
     </Compile>
   </ItemGroup>
 </Project>
