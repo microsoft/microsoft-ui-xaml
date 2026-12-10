@@ -142,6 +142,17 @@ void NavigationViewItem::OnApplyTemplate()
 
     UpdateItemIndentation();
     UpdateVisualStateNoTransition();
+
+    // Selection can apply the presenter's template before it has a visual parent. Retry chevron
+    // initialization after the item's visual state has set the pane-specific presenter style.
+    if (HasPotentialChildren())
+    {
+        if (auto presenter = GetPresenter())
+        {
+            presenter->LoadChevron();
+        }
+    }
+
     ReparentRepeater();
     // We dont want to update the repeater visibilty during OnApplyTemplate if NavigationView is in a mode when items are shown in a flyout
     if (!ShouldRepeaterShowInFlyout())
