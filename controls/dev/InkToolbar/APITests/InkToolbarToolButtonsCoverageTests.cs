@@ -473,6 +473,88 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // An eraser mode item must be an InkToolbarFlyoutItem. If the app gives a plain Button a mode
+        // item's name, opening the eraser flyout fails at the caller and the flyout stays closed. Once the
+        // app restores valid content, the flyout opens and wires up the real mode items again.
+        [TestMethod]
+        public void VerifyEraserFlyoutRejectsModeNameOnPlainButton()
+        {
+            const int E_UNEXPECTED = unchecked((int)0x8000FFFF);
+
+            var scenario = CreateActiveEraserScenario();
+            if (scenario == null)
+            {
+                return;
+            }
+
+            object builtInContent = null;
+            StackPanel appContent = null;
+            Button appButton = null;
+            Exception expandError = null;
+            int openedCount = 0;
+            EventHandler<object> openedHandler = (s, e) => Interlocked.Increment(ref openedCount);
+            RunOnUIThread.Execute(() =>
+            {
+                builtInContent = scenario.Flyout.Content;
+                appButton = new Button { Name = "StrokeEraser", Content = "App button" };
+                appContent = new StackPanel();
+                appContent.Children.Add(appButton);
+                scenario.Flyout.Content = appContent;
+                scenario.Flyout.Opened += openedHandler;
+                expandError = CaptureException(() => scenario.ExpandCollapse.Expand());
+            });
+
+            try
+            {
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNotNull(builtInContent, "The templated eraser should have built its flyout content.");
+                    Verify.IsNotNull(expandError, "Opening the eraser flyout with a plain Button as a mode item should fail.");
+                    if (expandError != null)
+                    {
+                        Verify.IsFalse(expandError is NullReferenceException, "The failure should not be an accidental NullReferenceException.");
+                        Verify.AreEqual(E_UNEXPECTED, expandError.HResult, "The eraser should reject the mode item with E_UNEXPECTED.");
+                    }
+                    Verify.IsFalse(scenario.Flyout.IsOpen, "The eraser flyout should stay closed after the failure.");
+                    Verify.AreEqual(0, Volatile.Read(ref openedCount), "The eraser flyout should not raise Opened after the failure.");
+                    Verify.AreEqual(ExpandCollapseState.Collapsed, scenario.ExpandCollapse.ExpandCollapseState, "The eraser should not report an open flyout.");
+                    Verify.AreEqual(appContent, scenario.Flyout.Content, "The eraser should keep the app's flyout content.");
+                    Verify.AreEqual(appButton, appContent.Children.Count > 0 ? appContent.Children[0] : null, "The app's button should be left in place.");
+                    Verify.AreEqual(scenario.Eraser, scenario.Toolbar.ActiveTool, "The eraser should stay the active tool.");
+
+                    scenario.Flyout.Content = builtInContent as UIElement;
+                });
+                if (builtInContent == null)
+                {
+                    return;
+                }
+
+                if (!ShowFlyoutThroughAutomation(scenario.ExpandCollapse, scenario.Flyout, "The eraser flyout with its built-in content restored"))
+                {
+                    return;
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(ExpandCollapseState.Expanded, scenario.ExpandCollapse.ExpandCollapseState, "The eraser should report its open flyout.");
+                    var items = GetEraserItems(scenario.Flyout);
+                    if (items == null)
+                    {
+                        return;
+                    }
+                    // The built-in items are created visible; the eraser hides the modes when it configures them.
+                    VerifyEraserModesHidden(items, "After the built-in content is restored");
+                    Verify.AreEqual(Visibility.Visible, items.ClearAll.Visibility, "Clear all should be shown in the restored flyout.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => scenario.Flyout.Opened -= openedHandler);
+                HideFlyoutThroughAutomation(scenario.ExpandCollapse, scenario.Flyout, "The eraser flyout with its built-in content restored (cleanup)");
+            }
+        }
+
         // ------------------------------------------------------------------------------------------
         // Stencil (measuring tools) button
         // ------------------------------------------------------------------------------------------
@@ -1271,6 +1353,93 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             finally
             {
                 HideFlyoutThroughAutomation(expandCollapse, flyout, "The stencil dropdown with app content (cleanup)");
+                RunOnUIThread.Execute(() =>
+                {
+                    toolbar.IsStencilButtonChecked = false;
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        // An app's dropdown may give a plain Button the ruler item's name. The stencil dropdown must still
+        // open and close cleanly around it, keep the app's content and button, and keep working afterwards.
+        [TestMethod]
+        public void VerifyStencilDropDownToleratesPlainButtonNamedLikeRulerItem()
+        {
+            InkToolbar toolbar = CreateLoadedToolbar(withCanvas: true);
+            if (toolbar == null)
+            {
+                return;
+            }
+
+            InkToolbarStencilButton stencil = null;
+            Flyout flyout = null;
+            IExpandCollapseProvider expandCollapse = null;
+            StackPanel appContent = null;
+            Button appButton = null;
+            RunOnUIThread.Execute(() =>
+            {
+                stencil = toolbar.GetMenuButton(InkToolbarMenuKind.Stencil) as InkToolbarStencilButton;
+                flyout = stencil == null ? null : FlyoutBase.GetAttachedFlyout(stencil) as Flyout;
+                expandCollapse = stencil == null ? null :
+                    FrameworkElementAutomationPeer.CreatePeerForElement(stencil)?.GetPattern(PatternInterface.ExpandCollapse) as IExpandCollapseProvider;
+                Verify.IsNotNull(stencil, "The default toolbar should have a stencil button.");
+                Verify.IsNotNull(flyout, "The stencil button should have a dropdown.");
+                Verify.IsNotNull(expandCollapse, "The stencil button should expose ExpandCollapse.");
+                if (flyout == null)
+                {
+                    return;
+                }
+
+                appButton = new Button { Name = "StencilRuler", Content = "Straightedge" };
+                appContent = new StackPanel();
+                appContent.Children.Add(appButton);
+                appContent.Children.Add(new Border { Child = new InkToolbarFlyoutItem { Name = "StencilProtractor", Kind = InkToolbarFlyoutItemKind.RadioCheck, Content = "Angle" } });
+                flyout.Content = appContent;
+            });
+            if (stencil == null || flyout == null || expandCollapse == null)
+            {
+                return;
+            }
+
+            try
+            {
+                for (int round = 1; round <= 2; round++)
+                {
+                    string description = Inv("The stencil dropdown with an app button named like the ruler item (open {0})", round);
+                    if (!ShowFlyoutThroughAutomation(expandCollapse, flyout, description))
+                    {
+                        return;
+                    }
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(flyout.IsOpen, description + " should be open.");
+                        Verify.AreEqual(ExpandCollapseState.Expanded, expandCollapse.ExpandCollapseState, description + ": the stencil should report its open dropdown.");
+                        Verify.AreEqual(appContent, flyout.Content, description + ": the stencil should keep the app's dropdown content.");
+                    });
+
+                    if (!HideFlyoutThroughAutomation(expandCollapse, flyout, description))
+                    {
+                        return;
+                    }
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsFalse(flyout.IsOpen, description + " should close.");
+                        Verify.AreEqual(ExpandCollapseState.Collapsed, expandCollapse.ExpandCollapseState, description + ": the stencil should report a closed dropdown.");
+                        Verify.AreEqual(appContent, flyout.Content, description + ": the app's dropdown content should stay in place after closing.");
+                        Verify.AreEqual(appButton, appContent.Children.Count > 0 ? appContent.Children[0] : null, description + ": the app's button should stay in place.");
+                        Verify.AreEqual("Straightedge", appButton.Content as string, description + ": the app's button content should be left alone.");
+                        Log.Comment(Inv("{0}: stencil IsChecked={1}, IsExtensionGlyphShown={2}, IsStencilButtonChecked={3}",
+                            description, stencil.IsChecked, stencil.IsExtensionGlyphShown, toolbar.IsStencilButtonChecked));
+                    });
+                }
+            }
+            finally
+            {
+                HideFlyoutThroughAutomation(expandCollapse, flyout, "The stencil dropdown with an app button named like the ruler item (cleanup)");
                 RunOnUIThread.Execute(() =>
                 {
                     toolbar.IsStencilButtonChecked = false;
