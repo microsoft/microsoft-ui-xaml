@@ -1707,6 +1707,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             int indexDuringReset = int.MinValue;
             UIElement realizedDuringReset = null;
             var cleared = new List<UIElement>();
+            Exception handlerException = null;
             RoutedEventHandler onAnchorLostFocus = (sender, args) =>
             {
                 if (resetDone)
@@ -1715,17 +1716,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 }
 
                 resetDone = true;
-                if (removeFocusedKey)
+                try
                 {
-                    var remaining = data.Where(item => (string)item != "Item #2").ToList();
-                    data.ResetWith(remaining);
+                    if (removeFocusedKey)
+                    {
+                        var remaining = data.Where(item => (string)item != "Item #2").ToList();
+                        data.ResetWith(remaining);
+                    }
+                    else
+                    {
+                        data.Reset();
+                    }
+                    indexDuringReset = repeater.GetElementIndex(anchor);
+                    realizedDuringReset = repeater.TryGetElement(2);
                 }
-                else
+                catch (Exception e)
                 {
-                    data.Reset();
+                    // Asserted on the test thread; an exception escaping a queued focus event would end the test host.
+                    handlerException = e;
                 }
-                indexDuringReset = repeater.GetElementIndex(anchor);
-                realizedDuringReset = repeater.TryGetElement(2);
             };
             TypedEventHandler<ItemsRepeater, ItemsRepeaterElementClearingEventArgs> onClearing = (sender, args) => cleared.Add(args.Element);
 
@@ -1746,6 +1755,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             RunOnUIThread.Execute(() =>
             {
                 anchor.LostFocus -= onAnchorLostFocus;
+                Verify.IsNull(handlerException, "The reset in the LostFocus handler did not throw: " + handlerException?.Message);
                 Verify.IsTrue(resetDone, "The reset ran while the element was losing focus.");
                 Verify.AreEqual(2, indexDuringReset, "During the reset the element was in the unique id reset pool with its index.");
                 Verify.IsNull(realizedDuringReset, "During the reset the element was not realized.");
@@ -1812,12 +1822,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             int indexAtRefocus = int.MinValue;
             UIElement realizedAtRefocus = null;
             var anchorGotFocus = new ManualResetEvent(false);
+            Exception handlerException = null;
             RoutedEventHandler onAnchorLostFocus = (sender, args) =>
             {
                 if (!resetDone)
                 {
                     resetDone = true;
-                    data.Reset();
+                    try
+                    {
+                        data.Reset();
+                    }
+                    catch (Exception e)
+                    {
+                        // Asserted on the test thread; an exception escaping a queued focus event would end the test host.
+                        handlerException = e;
+                    }
                 }
             };
             RoutedEventHandler onRepeaterLostFocus = (sender, args) =>
@@ -1825,9 +1844,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 if (resetDone && !refocused)
                 {
                     refocused = true;
-                    indexAtRefocus = repeater.GetElementIndex(anchor);
-                    realizedAtRefocus = repeater.TryGetElement(2);
-                    refocusResult = anchor.Focus(FocusState.Programmatic);
+                    try
+                    {
+                        indexAtRefocus = repeater.GetElementIndex(anchor);
+                        realizedAtRefocus = repeater.TryGetElement(2);
+                        refocusResult = anchor.Focus(FocusState.Programmatic);
+                    }
+                    catch (Exception e)
+                    {
+                        handlerException = handlerException ?? e;
+                    }
                 }
             };
             RoutedEventHandler onAnchorGotFocus = (sender, args) => anchorGotFocus.Set();
@@ -1856,6 +1882,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 RunOnUIThread.Execute(() =>
                 {
+                    Verify.IsNull(handlerException, "The focus event handlers did not throw: " + handlerException?.Message);
                     Verify.IsTrue(resetDone);
                     Verify.IsTrue(refocused);
                     Verify.IsTrue(refocusResult, "The element in the reset pool can take focus.");
@@ -2100,6 +2127,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             int item2IndexAtItem3GotFocus = int.MinValue;
             UIElement realized2AtItem3GotFocus = null;
             var item3GotFocus = new ManualResetEvent(false);
+            Exception handlerException = null;
             RoutedEventHandler onItem2LostFocus = (sender, args) =>
             {
                 if (layoutSwitched)
@@ -2108,10 +2136,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 }
 
                 layoutSwitched = true;
-                focusedDuringSwitch = FocusManager.GetFocusedElement(repeater.XamlRoot);
-                repeater.Layout = new StackLayout();
-                item2IndexAfterSwitch = repeater.GetElementIndex(item2);
-                realized2AfterSwitch = repeater.TryGetElement(2);
+                try
+                {
+                    focusedDuringSwitch = FocusManager.GetFocusedElement(repeater.XamlRoot);
+                    repeater.Layout = new StackLayout();
+                    item2IndexAfterSwitch = repeater.GetElementIndex(item2);
+                    realized2AfterSwitch = repeater.TryGetElement(2);
+                }
+                catch (Exception e)
+                {
+                    // Asserted on the test thread; an exception escaping a queued focus event would end the test host.
+                    handlerException = e;
+                }
             };
             RoutedEventHandler onItem3GotFocus = (sender, args) =>
             {
@@ -2148,6 +2184,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 RunOnUIThread.Execute(() =>
                 {
+                    Verify.IsNull(handlerException, "Switching the Layout in the LostFocus handler did not throw: " + handlerException?.Message);
                     Verify.IsTrue(layoutSwitched, "The Layout was switched while item 2 was losing focus.");
                     Verify.AreSame(item3, focusedDuringSwitch, "Focus was already on item 3 when the Layout was switched.");
                     Verify.AreEqual(2, item2IndexAfterSwitch, "After the switch item 2's element keeps its index in the reset pool.");
