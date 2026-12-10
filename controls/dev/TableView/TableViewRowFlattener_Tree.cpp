@@ -515,11 +515,81 @@ bool TableViewRowFlattener::EffectiveExpanded(winrt::hstring const& nodeKey, boo
     {
         return false;
     }
+    const bool isStale = IsStaleAddressKey(nodeKey);
     if (isContext)
     {
-        return !m_filterOverlayCollapsed.contains(nodeKey);
+        return isStale || !m_filterOverlayCollapsed.contains(nodeKey);
     }
-    return m_nodeExpansion.IsExpanded(nodeKey);
+    return isStale ? m_nodeExpansion.IsExpandedByDefault() : m_nodeExpansion.IsExpanded(nodeKey);
+}
+
+bool TableViewRowFlattener::IsAddressKey(winrt::hstring const& nodeKey)
+{
+    const std::wstring_view view{ nodeKey.c_str(), nodeKey.size() };
+    return view.size() > c_nodeKeyPrefix.size() && view.starts_with(c_nodeKeyPrefix) &&
+        (view[c_nodeKeyPrefix.size()] == L'o' || view[c_nodeKeyPrefix.size()] == L'i');
+}
+
+// The object an address key names: the node's Key when it has one, else its item (ComposeNodeKey).
+winrt::IInspectable TableViewRowFlattener::AddressKeyOwner(ViewNode const& node)
+{
+    auto key = node.Key();
+    return key ? key : node.Item();
+}
+
+winrt::IInspectable TableViewRowFlattener::AddressKeyOwner(NodeRow const& row) const
+{
+    if (!IsAddressKey(row.NodeKey))
+    {
+        return nullptr;
+    }
+    if (row.NodeKey.c_str()[c_nodeKeyPrefix.size()] == L'i')
+    {
+        return row.Item.get();
+    }
+    return row.Node ? row.Node.get().Key() : nullptr;
+}
+
+void TableViewRowFlattener::RememberAddressKeyOwner(winrt::hstring const& nodeKey, winrt::IInspectable const& owner)
+{
+    if (!owner || !IsAddressKey(nodeKey))
+    {
+        return;
+    }
+    try
+    {
+        m_addressKeyOwners[nodeKey] = winrt::make_weak(owner);
+    }
+    catch (...)
+    {
+        // An object without weak references cannot be checked: its intent is kept, as for a value key.
+        m_addressKeyOwners.erase(nodeKey);
+    }
+}
+
+bool TableViewRowFlattener::IsStaleAddressKey(winrt::hstring const& nodeKey) const
+{
+    if (m_addressKeyOwners.empty())
+    {
+        return false;
+    }
+    auto const found = m_addressKeyOwners.find(nodeKey);
+    return found != m_addressKeyOwners.end() && !found->second.get();
+}
+
+void TableViewRowFlattener::PruneStaleAddressKeys()
+{
+    for (auto entry = m_addressKeyOwners.begin(); entry != m_addressKeyOwners.end();)
+    {
+        if (entry->second.get())
+        {
+            ++entry;
+            continue;
+        }
+        m_nodeExpansion.Forget(entry->first);
+        m_filterOverlayCollapsed.erase(entry->first);
+        entry = m_addressKeyOwners.erase(entry);
+    }
 }
 
 TableViewRowFlattener::NodeRow TableViewRowFlattener::MakeNodeRow(
@@ -660,6 +730,7 @@ void TableViewRowFlattener::RebuildTreeRows()
 
     auto const keepAlive = shared_from_this();
     m_treeRowsStale = false;
+    PruneStaleAddressKeys();
     int passes = 0;
     do
     {
@@ -1419,7 +1490,11 @@ bool TableViewRowFlattener::TryApplyNodeListChange(
         {
             return false;
         }
-        m_removedNodeKeys.push_back(m_nodeRows[row].NodeKey);
+        // The shown subtree: its rows leave with it.
+        for (int32_t removed = row; removed < end; ++removed)
+        {
+            m_removedNodeKeys.push_back(m_nodeRows[removed].NodeKey);
+        }
         RemoveTreeRows(row, end - row);
         QueueForgetRemovedKeys();
     }
@@ -1524,8 +1599,10 @@ void TableViewRowFlattener::QueueForgetRemovedKeys()
                 {
                     strongThis->m_nodeExpansion.Forget(key);
                     strongThis->m_filterOverlayCollapsed.erase(key);
+                    strongThis->m_addressKeyOwners.erase(key);
                 }
             }
+            strongThis->PruneStaleAddressKeys();
         }
     });
     if (!m_forgetQueued)
@@ -1541,7 +1618,7 @@ bool TableViewRowFlattener::IsNodeExpanded(winrt::hstring const& nodeKey) const
     {
         return m_nodeRows[row].IsExpanded;
     }
-    return m_nodeExpansion.IsExpanded(nodeKey);
+    return IsStaleAddressKey(nodeKey) ? m_nodeExpansion.IsExpandedByDefault() : m_nodeExpansion.IsExpanded(nodeKey);
 }
 
 void TableViewRowFlattener::SetNodeExpanded(winrt::hstring const& nodeKey, bool isExpanded)
@@ -1553,6 +1630,16 @@ void TableViewRowFlattener::SetNodeExpanded(winrt::hstring const& nodeKey, bool 
 
     int32_t row = -1;
     const bool isVisible = TryGetIndexForNodeKey(nodeKey, row);
+    if (IsStaleAddressKey(nodeKey))
+    {
+        m_nodeExpansion.Forget(nodeKey);
+        m_filterOverlayCollapsed.erase(nodeKey);
+        m_addressKeyOwners.erase(nodeKey);
+    }
+    if (isVisible)
+    {
+        RememberAddressKeyOwner(nodeKey, AddressKeyOwner(m_nodeRows[row]));
+    }
     if (isVisible && m_nodeRows[row].IsContext)
     {
         if (isExpanded)
@@ -1581,6 +1668,7 @@ void TableViewRowFlattener::SetNodeExpanded(winrt::hstring const& nodeKey, bool 
 void TableViewRowFlattener::ExpandAllNodes()
 {
     m_filterOverlayCollapsed.clear();
+    m_addressKeyOwners.clear();
     {
         // The model reports the change at once; one rebuild below instead of one there and one here.
         auto const wasInFlight = std::exchange(m_treeRowsInFlight, true);
@@ -1600,11 +1688,13 @@ void TableViewRowFlattener::CollapseAllNodes()
         m_nodeExpansion.SetAllExpanded(false);
     }
     // Context rows collapse too; the overlay records the visible ones.
+    m_addressKeyOwners.clear();
     for (auto const& row : m_nodeRows)
     {
         if (row.IsContext)
         {
             m_filterOverlayCollapsed.insert(row.NodeKey);
+            RememberAddressKeyOwner(row.NodeKey, AddressKeyOwner(row));
         }
     }
     m_treeRowsPending = wasPending;
@@ -1693,7 +1783,7 @@ void TableViewRowFlattener::ExpandSubtree(winrt::hstring const& nodeKey)
         // keys are collected first and recorded only once all were read: a throw records none.
         auto const wasInFlight = std::exchange(m_treeRowsInFlight, true);
         auto const done = wil::scope_exit([this, wasInFlight]() noexcept { m_treeRowsInFlight = wasInFlight; });
-        std::vector<winrt::hstring> keys;
+        std::vector<std::pair<winrt::hstring, winrt::IInspectable>> keys;
         std::vector<ViewNode> stack;
         // A row without a node object is a leaf of the framework view.
         if (auto const node = m_nodeRows[row].Node.get())
@@ -1709,7 +1799,9 @@ void TableViewRowFlattener::ExpandSubtree(winrt::hstring const& nodeKey)
                 continue;
             }
             auto const children = node.Children();
-            keys.push_back(NodeKeyFor(node));
+            auto key = NodeKeyFor(node);
+            auto owner = IsAddressKey(key) ? AddressKeyOwner(node) : nullptr;
+            keys.emplace_back(std::move(key), std::move(owner));
             for (auto const& child : children)
             {
                 if (auto const childNode = child.try_as<ViewNode>())
@@ -1718,9 +1810,10 @@ void TableViewRowFlattener::ExpandSubtree(winrt::hstring const& nodeKey)
                 }
             }
         }
-        for (auto const& key : keys)
+        for (auto const& [key, owner] : keys)
         {
             m_filterOverlayCollapsed.erase(key);
+            RememberAddressKeyOwner(key, owner);
             m_nodeExpansion.SetExpanded(key, true);
         }
     }
@@ -1750,10 +1843,20 @@ bool TableViewRowFlattener::SetItemExpanded(winrt::IInspectable const& item, boo
         }
         for (auto ancestor = ancestors.rbegin(); ancestor != ancestors.rend(); ++ancestor)
         {
-            SetNodeExpanded(NodeKeyFor(*ancestor), true);
+            auto const key = NodeKeyFor(*ancestor);
+            if (IsAddressKey(key))
+            {
+                RememberAddressKeyOwner(key, AddressKeyOwner(*ancestor));
+            }
+            SetNodeExpanded(key, true);
         }
     }
-    SetNodeExpanded(NodeKeyFor(node), isExpanded);
+    auto const key = NodeKeyFor(node);
+    if (IsAddressKey(key))
+    {
+        RememberAddressKeyOwner(key, AddressKeyOwner(node));
+    }
+    SetNodeExpanded(key, isExpanded);
     return true;
 }
 

@@ -303,6 +303,15 @@ private:
     // The key of a row read in bulk (item: its item).
     static winrt::hstring NodeKeyFor(CollectionViewNodeRow const& data, winrt::IInspectable const& item);
     bool EffectiveExpanded(winrt::hstring const& nodeKey, bool hasChildren, bool isContext) const;
+    // An object key or a key-less node's item is keyed by its address, which a new object can reuse once it is freed. The
+    // intent for such a key is kept with a weak reference to the object it was recorded for, and ignored (then dropped)
+    // once that object is gone.
+    static bool IsAddressKey(winrt::hstring const& nodeKey);
+    static winrt::IInspectable AddressKeyOwner(winrt::Microsoft::UI::Xaml::Data::ICollectionViewNode const& node);
+    winrt::IInspectable AddressKeyOwner(NodeRow const& row) const;
+    void RememberAddressKeyOwner(winrt::hstring const& nodeKey, winrt::IInspectable const& owner);
+    bool IsStaleAddressKey(winrt::hstring const& nodeKey) const;
+    void PruneStaleAddressKeys();
     void SubscribeToNode(NodeRow& row);
     void SubscribeToChildren(NodeRow& row);
     // Both of a row's subscriptions.
@@ -465,6 +474,8 @@ private:
     // Context rows (shown for a filter match below them) start expanded; collapsing one is recorded here, not as
     // intent.
     std::unordered_set<winrt::hstring> m_filterOverlayCollapsed;
+    // The objects the intent and overlay entries of address keys (IsAddressKey) were recorded for.
+    std::unordered_map<winrt::hstring, winrt::weak_ref<winrt::IInspectable>> m_addressKeyOwners;
     // Keys of rows removed this turn: their intent is dropped at the turn's end unless they returned (a live move is a
     // remove and an insert).
     std::vector<winrt::hstring> m_removedNodeKeys;

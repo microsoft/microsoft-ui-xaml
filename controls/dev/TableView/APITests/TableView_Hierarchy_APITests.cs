@@ -2439,6 +2439,71 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Adds a row keyed by a new object, under parentKey, with one child. Not inlined, so no local keeps the key alive.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static ObjectKeyedRow AddObjectKeyedPair(ObservableCollection<ObjectKeyedRow> list, object parentKey, string name)
+        {
+            var key = new object();
+            var row = new ObjectKeyedRow { Key = key, ParentKey = parentKey, Name = name };
+            list.Add(row);
+            list.Add(new ObjectKeyedRow { Key = new object(), ParentKey = key, Name = name + "c" });
+            return row;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RemoveObjectKeyedPair(ObservableCollection<ObjectKeyedRow> list)
+        {
+            list.RemoveAt(list.Count - 1);
+            list.RemoveAt(list.Count - 1);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies expansion recorded for a row keyed by an object, removed while hidden under a collapsed row, is not inherited by a new key object once the old one is gone, even one at the same address.")]
+        public void VerifyObjectKeyIntentIsNotInheritedAfterTheKeyIsFreed()
+        {
+            var rootKey = new object();
+            var root = new ObjectKeyedRow { Key = rootKey, Name = "A" };
+            var list = new ObservableCollection<ObjectKeyedRow> { root };
+            var tableView = Place(list, "Key", "ParentKey");
+
+            for (var attempt = 0; attempt < 20; attempt++)
+            {
+                RunOnUIThread.Execute(() => tableView.ExpandRow(AddObjectKeyedPair(list, rootKey, "P")));
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyTree(tableView, "A1- P2- Pc3", $"attempt {attempt}: P is expanded");
+                    tableView.CollapseRow(root);
+                });
+                SettleLayout(tableView);
+
+                // P leaves while hidden, so no row of it is removed.
+                RunOnUIThread.Execute(() => RemoveObjectKeyedPair(list));
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() =>
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    AddObjectKeyedPair(list, rootKey, "Q");
+                    tableView.ExpandRow(root);
+                });
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyTree(tableView, "A1- Q2+", $"attempt {attempt}: a new key object starts collapsed");
+                    tableView.CollapseRow(root);
+                    RemoveObjectKeyedPair(list);
+                });
+                SettleLayout(tableView);
+            }
+        }
+
         #endregion
 
         // Collects until isReleased holds (bounded): a single GC pass can miss objects a pending finalizer or the

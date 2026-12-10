@@ -55,6 +55,8 @@ namespace ShapingHelpers
         void SetChangedHandler(ChangedHandler handler) { m_changed = std::move(handler); }
 
         bool IsExpanded(winrt::hstring const& key) const;
+        // What a key with no intent resolves to.
+        bool IsExpandedByDefault() const noexcept { return m_defaultExpanded; }
         void SetExpanded(winrt::hstring const& key, bool isExpanded);
         // Sets the intent without raising Changed, for a caller that builds its structure from the intent next.
         void SetExpandedSilently(winrt::hstring const& key, bool isExpanded);

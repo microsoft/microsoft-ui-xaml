@@ -96,6 +96,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
+    // Keyed by an object (reference identity), so its node key is the key object's address.
+    internal sealed class ObjectKeyedRow
+    {
+        public object Key { get; set; }
+        public object ParentKey { get; set; }
+        public string Name { get; set; } = "";
+    }
+
     internal sealed class PlainRow
     {
         public string Name { get; set; } = "";
@@ -511,6 +519,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 case TreeEmployee e: return e.Name;
                 case LiveRow l: return l.Name;
                 case PlainRow p: return p.Name;
+                case ObjectKeyedRow o: return o.Name;
                 case FloatKeyRow f: return f.Name;
                 case KeyedRow k: return k.Name;
                 case ShapedPerson s: return s.Name;
