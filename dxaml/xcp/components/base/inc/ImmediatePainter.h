@@ -396,6 +396,13 @@ namespace RenderingBackend
             return false;
         }
         virtual void ReleaseCachedLayer(uint64_t key) noexcept { (void)key; }
+        // WINUI_IMMEDIATE_LAYER_PREPASS: between BeginCachedLayerBatch and EndCachedLayerBatch, cached layers that fit
+        // the atlas render directly into their atlas slot under one open draw (no scratch copy or per-layer EndDraw).
+        // The slot's pixel origin is reported by CachedLayerOrigin after BeginCachedLayer; content must be offset by it.
+        // Cached layers must not be drawn until EndCachedLayerBatch.
+        virtual void BeginCachedLayerBatch() noexcept {}
+        virtual void EndCachedLayerBatch() noexcept {}
+        virtual void CachedLayerOrigin(_Out_ uint32_t* x, _Out_ uint32_t* y) const noexcept { *x = 0; *y = 0; }
 
         // WINUI_IMMEDIATE_LAYER_SPRITEBATCH: cached layers packed into shared atlas pages so a run of consecutive
         // opacity-1, unclipped cached-layer draws is one GPU draw. Each sprite carries its own transform (the current

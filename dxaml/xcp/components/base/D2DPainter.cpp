@@ -989,8 +989,21 @@ namespace RenderingBackend
                         return hr;
                     }
                 }
-                CachedLayer& layer = m_cachedLayers[key];
                 const bool useAtlas = AtlasEnabled() && pixelWidth <= AtlasMaxLayer && pixelHeight <= AtlasMaxLayer;
+                if (m_layerBatchOpen)
+                {
+                    // Slot allocation (new pages are cleared on m_cacheContext) and non-atlas layers need the batch closed.
+                    const uint32_t needW = RoundSlot(pixelWidth + 2), needH = RoundSlot(pixelHeight + 2);
+                    const auto existing = m_cachedLayers.find(key);
+                    const bool keepsSlot = useAtlas && existing != m_cachedLayers.end() && existing->second.page >= 0
+                        && existing->second.slotW >= needW && existing->second.slotH >= needH
+                        && existing->second.slotW * existing->second.slotH <= 4 * needW * needH;
+                    if (!keepsSlot)
+                    {
+                        CloseLayerBatch();
+                    }
+                }
+                CachedLayer& layer = m_cachedLayers[key];
                 bool atlasReady = false;
                 if (useAtlas)
                 {
@@ -1094,10 +1107,16 @@ namespace RenderingBackend
                     PopDamageClip();
                 }
 
-                m_width = pixelWidth;
-                m_height = pixelHeight;
+                // Direct (prepass batch): draw into the atlas page at the slot origin; the caller offsets its content.
+                saved.direct = m_layerBatch && atlasReady;
+                const uint32_t ox = saved.direct ? layer.x + 1 : 0;
+                const uint32_t oy = saved.direct ? layer.y + 1 : 0;
+                m_layerOriginX = ox;
+                m_layerOriginY = oy;
+                m_width = ox + pixelWidth;
+                m_height = oy + pixelHeight;
                 m_dpiScale = rasterScale;
-                m_damage[0] = PixelRect{ 0, 0, pixelWidth, pixelHeight };
+                m_damage[0] = PixelRect{ ox, oy, ox + pixelWidth, oy + pixelHeight };
                 m_damageCount = 1;
                 m_damageBounds = m_damage[0];
                 m_damageUsesLayer = false;
@@ -1107,18 +1126,35 @@ namespace RenderingBackend
                     m_cacheContext.As(&m_context4);
                     m_context = m_cacheContext;
                 }
-                m_context->SetTarget(atlasReady ? m_atlasScratch.Get() : layer.bitmap.Get());
-                m_context->SetDpi(96.0f * rasterScale, 96.0f * rasterScale);
-                if (!saved.shared)
+                if (saved.direct)
                 {
-                    m_context->BeginDraw();
+                    if (!m_layerBatchOpen || m_layerBatchPage != layer.page)
+                    {
+                        m_context->SetTarget(m_atlasPages[static_cast<size_t>(layer.page)].bitmap.Get());
+                    }
+                    m_context->SetDpi(96.0f * rasterScale, 96.0f * rasterScale);
+                    if (!m_layerBatchOpen)
+                    {
+                        m_context->BeginDraw();
+                        m_layerBatchOpen = true;
+                    }
+                    m_layerBatchPage = layer.page;
+                }
+                else
+                {
+                    m_context->SetTarget(atlasReady ? m_atlasScratch.Get() : layer.bitmap.Get());
+                    m_context->SetDpi(96.0f * rasterScale, 96.0f * rasterScale);
+                    if (!saved.shared)
+                    {
+                        m_context->BeginDraw();
+                    }
                 }
                 m_context->SetTransform(D2D1::Matrix3x2F::Identity());
                 m_transform = {};
                 if (atlasReady || layer.allocW > pixelWidth || layer.allocH > pixelHeight)
                 {
                     // The copied/sampled region includes a transparent right/bottom border column/row.
-                    m_context->PushAxisAlignedClip(ToDips(PixelRect{ 0, 0, pixelWidth + 1, pixelHeight + 1 }), D2D1_ANTIALIAS_MODE_ALIASED);
+                    m_context->PushAxisAlignedClip(ToDips(PixelRect{ ox, oy, ox + pixelWidth + 1, oy + pixelHeight + 1 }), D2D1_ANTIALIAS_MODE_ALIASED);
                     m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
                     m_context->PopAxisAlignedClip();
                 }
@@ -1127,7 +1163,8 @@ namespace RenderingBackend
                 m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
                 m_context->PushAxisAlignedClip(ToDips(m_damageBounds), D2D1_ANTIALIAS_MODE_ALIASED);
                 m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
-                m_clipState = ClipState{ DeviceRect{ 0, 0, static_cast<float>(pixelWidth), static_cast<float>(pixelHeight) }, true, 0 };
+                m_clipState = ClipState{ DeviceRect{ static_cast<float>(ox), static_cast<float>(oy), static_cast<float>(ox + pixelWidth),
+                    static_cast<float>(oy + pixelHeight) }, true, 0 };
                 m_clipState.layers = 1;
                 m_inCachedLayer = true;
                 return S_OK;
@@ -1148,13 +1185,18 @@ namespace RenderingBackend
                 }
                 m_overflowDepth = 0;
                 m_context->PopAxisAlignedClip();
-                const HRESULT hr = saved.shared ? S_OK : m_context->EndDraw();
-                if (!saved.shared)
+                const HRESULT hr = (saved.shared || saved.direct) ? S_OK : m_context->EndDraw();
+                if (saved.direct)
+                {
+                    m_layerBatchKeys.push_back(saved.key);
+                }
+                else if (!saved.shared)
                 {
                     m_context->SetTarget(nullptr);
                 }
+                m_layerOriginX = m_layerOriginY = 0;
                 HRESULT copyHr = S_OK;
-                if (SUCCEEDED(hr) && saved.atlas)
+                if (SUCCEEDED(hr) && saved.atlas && !saved.direct)
                 {
                     const auto found = m_cachedLayers.find(saved.key);
                     if (found != m_cachedLayers.end() && found->second.page >= 0)
@@ -1209,6 +1251,7 @@ namespace RenderingBackend
                 {
                     return false;
                 }
+                CloseLayerBatch();
                 const auto found = m_cachedLayers.find(key);
                 if (found == m_cachedLayers.end() || (!found->second.bitmap && found->second.page < 0))
                 {
@@ -1429,6 +1472,10 @@ namespace RenderingBackend
                     layer.page = -1;
                     ++m_churnDestroyed;
                     AtlasPage& page = m_atlasPages[index];
+                    if (page.live == 1 && m_layerBatchOpen && m_layerBatchPage == static_cast<int32_t>(index))
+                    {
+                        CloseLayerBatch();
+                    }
                     if (--page.live == 0)
                     {
                         // Empty page: drop it and every free slot on it.
@@ -1450,6 +1497,51 @@ namespace RenderingBackend
 
             bool SupportsCachedLayerBatch() const noexcept override { return AtlasEnabled(); }
 
+            void BeginCachedLayerBatch() noexcept override
+            {
+                m_layerBatch = m_frameActive && !m_inCachedLayer && AtlasEnabled();
+            }
+
+            void EndCachedLayerBatch() noexcept override
+            {
+                CloseLayerBatch();
+                m_layerBatch = false;
+            }
+
+            void CachedLayerOrigin(_Out_ uint32_t* x, _Out_ uint32_t* y) const noexcept override
+            {
+                *x = m_layerOriginX;
+                *y = m_layerOriginY;
+            }
+
+            // Ends the open batch draw on m_cacheContext; on failure every layer drawn in it is dropped.
+            void CloseLayerBatch() noexcept
+            {
+                if (!m_layerBatchOpen)
+                {
+                    return;
+                }
+                m_layerBatchOpen = false;
+                m_layerBatchPage = -1;
+                const HRESULT hr = m_cacheContext->EndDraw();
+                m_cacheContext->SetTarget(nullptr);
+                std::vector<uint64_t> keys;
+                keys.swap(m_layerBatchKeys);
+                if (FAILED(hr))
+                {
+                    for (const uint64_t key : keys)
+                    {
+                        ReleaseCachedLayer(key);
+                    }
+                    if (IsDeviceLoss(hr) && SUCCEEDED(m_perspectiveHr))
+                    {
+                        m_perspectiveHr = hr;
+                    }
+                }
+                keys.clear();
+                keys.swap(m_layerBatchKeys);
+            }
+
             bool HasCachedLayer(uint64_t key) const noexcept override
             {
                 if (!m_frameActive || m_inCachedLayer)
@@ -1466,6 +1558,7 @@ namespace RenderingBackend
                 {
                     return;
                 }
+                CloseLayerBatch();
                 static const bool skipDraw = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_SKIP_CACHED_DRAW", nullptr, 0) != 0;
                 static const bool cullOpt = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_CACHED_CULL", nullptr, 0) != 0;
                 if (skipDraw)
@@ -2066,6 +2159,7 @@ namespace RenderingBackend
                 }
 
                 EndCachedLayer();
+                EndCachedLayerBatch();
                 UnwindStack();
                 PopDamageClip();
                 m_frameActive = false;
@@ -4133,8 +4227,15 @@ namespace RenderingBackend
                 float dpiScale = 1;
                 uint32_t depth = 0;
                 bool shared = false;
+                bool direct = false; // WINUI_IMMEDIATE_LAYER_PREPASS: rendered straight into the atlas slot
                 ComPtr<ID2D1Image> target;
             };
+            // WINUI_IMMEDIATE_LAYER_PREPASS batch: m_cacheContext stays in BeginDraw on an atlas page across layers.
+            bool m_layerBatch = false;
+            bool m_layerBatchOpen = false;
+            int32_t m_layerBatchPage = -1;
+            std::vector<uint64_t> m_layerBatchKeys;
+            uint32_t m_layerOriginX = 0, m_layerOriginY = 0;
             ComPtr<ID2D1DeviceContext> m_cacheContext;
             std::unordered_map<uint64_t, CachedLayer> m_cachedLayers;
             uint64_t m_cachedLayerBytes = 0;

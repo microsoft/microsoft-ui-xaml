@@ -746,10 +746,21 @@ namespace ImmediateRenderingDetail
             std::vector<uint64_t> fieldHashes;
             RectF bounds;
             std::vector<float> xforms;
+            // WINUI_IMMEDIATE_LAYER_DEMOTE: consecutive stale frames; a demoted layer draws inline until its signature
+            // holds for two frames.
+            uint32_t streak = 0;
+            bool demoted = false;
+            uint64_t demotedSig = 0;
+            uint32_t stable = 0;
+            // WINUI_IMMEDIATE_LAYER_PREPASS: frame the prepass rebuilt / demoted this layer, so the main pass neither
+            // re-runs demotion bookkeeping nor counts the rebuild as a hit.
+            uint64_t rebuiltFrame = ~0ull;
+            uint64_t demotedFrame = ~0ull;
         };
         std::unordered_map<const CUIElement*, Entry> entries;
         uint64_t frame = 0;
         uint32_t hits = 0, rebuilds = 0, bails = 0, fallbacks = 0; // since the last stats line
+        uint32_t demotedDraws = 0, demotions = 0, promotions = 0;
         uint32_t bailReasons[10] = {};
         uint32_t staleReasons[9] = {};
         std::wstring sample;
@@ -4887,6 +4898,8 @@ static void ReplayCommands(
     };
     // ---- retained layers ---- Draws a pinned layer's subtree from its cached bitmap (rebuilt from the original commands
     // in element space when its content changed). True when the group was handled (drawn or entirely outside the damage).
+    // prepareOnly (layer prepass): rebuild stale layers into the batched atlas without drawing them.
+    bool prepareOnly = false;
     auto drawRetained = [&](size_t pushIndex, const Command& push) -> bool
     {
         const RetainedLayerInfo* info = nullptr;
@@ -4923,6 +4936,10 @@ static void ReplayCommands(
         const uint64_t key = reinterpret_cast<uint64_t>(push.owner);
         RetainedLayerCache::Entry& entry = cache.entries[push.owner];
         entry.lastUsed = cache.frame;
+        if (entry.demotedFrame == cache.frame)
+        {
+            return false; // demoted by the prepass this frame: draw inline
+        }
         auto withinTol = [](float a, float b, float tol) { return std::fabs(a - b) <= tol; };
         size_t badXform = SIZE_MAX;
         bool geometrySame = entry.xforms.size() == info->xforms.size()
@@ -4985,6 +5002,62 @@ static void ReplayCommands(
                 cache.sample += msg;
             }
         }
+        // WINUI_IMMEDIATE_LAYER_DEMOTE[=N]: a layer stale N frames in a row (default 3) draws inline (returning false
+        // replays the group in place) until its content signature holds for two frames, then it is rebuilt.
+        static const uint32_t demoteAfter = []
+        {
+            wchar_t buffer[16];
+            const DWORD n = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_LAYER_DEMOTE", buffer, ARRAYSIZE(buffer));
+            if (n == 0 || n >= ARRAYSIZE(buffer))
+            {
+                return 0u;
+            }
+            const uint32_t v = static_cast<uint32_t>(wcstoul(buffer, nullptr, 10));
+            return v <= 1 ? 3u : v;
+        }();
+        if (demoteAfter != 0 && entry.rebuiltFrame != cache.frame)
+        {
+            if (entry.demoted)
+            {
+                if (info->signature == entry.demotedSig)
+                {
+                    ++entry.stable;
+                }
+                else
+                {
+                    entry.stable = 0;
+                    entry.demotedSig = info->signature;
+                }
+                if (entry.stable < 2)
+                {
+                    ++cache.demotedDraws;
+                    entry.demotedFrame = cache.frame;
+                    return false;
+                }
+                entry.demoted = false;
+                entry.streak = 0;
+                ++cache.promotions;
+            }
+            else if (fresh)
+            {
+                entry.streak = 0;
+            }
+            else if (entry.signature != 0 && ++entry.streak >= demoteAfter)
+            {
+                entry.demoted = true;
+                entry.demotedSig = info->signature;
+                entry.stable = 0;
+                ++cache.demotions;
+                ++cache.demotedDraws;
+                entry.demotedFrame = cache.frame;
+                return false;
+            }
+        }
+        if (prepareOnly && fresh)
+        {
+            return true;
+        }
+        const bool rebuiltInPrepass = entry.rebuiltFrame == cache.frame;
         popClip();
         for (int attempt = 0; attempt < 2; ++attempt)
         {
@@ -5029,6 +5102,22 @@ static void ReplayCommands(
                 {
                     break;
                 }
+                uint32_t originX = 0, originY = 0;
+                painter.CachedLayerOrigin(&originX, &originY);
+                if (originX != 0 || originY != 0)
+                {
+                    // Batched prepass: the layer renders straight into its atlas slot at this pixel origin.
+                    const float dx = originX / info->rasterScale, dy = originY / info->rasterScale;
+                    const Matrix3x2F toSlot{ 1, 0, 0, 1, dx, dy };
+                    for (Command& lc : local)
+                    {
+                        lc.transform = ImmediateIndependent::Multiply(lc.transform, toSlot);
+                        if (!RectsEqual(lc.clip, c_unbounded))
+                        {
+                            lc.clip = OffsetRect(lc.clip, dx, dy);
+                        }
+                    }
+                }
                 const std::vector<RectF> none;
                 DrawTimer rebuildTimer(profile, g_drawPhase[2]);
                 ReplayCommands(painter, local, list, c_unbounded, true, none, false, elementsRendered);
@@ -5045,14 +5134,20 @@ static void ReplayCommands(
                 entry.xforms = info->xforms;
                 entry.fieldHashes = info->fieldHashes;
                 ++cache.rebuilds;
+                if (prepareOnly)
+                {
+                    entry.rebuiltFrame = cache.frame;
+                    return true;
+                }
             }
             const RectF cachedDest{ entry.bounds.left, entry.bounds.top, entry.bounds.left + info->pixelWidth / info->rasterScale,
                 entry.bounds.top + info->pixelHeight / info->rasterScale };
             const bool clipped = !Contains(anchor.clip, islandClip);
+            const uint32_t hit = (fresh && !rebuiltInPrepass) ? 1 : 0;
             if (batchLayers && !clipped && push.opacity >= 1.0f && painter.HasCachedLayer(key))
             {
                 pendingSprites.push_back({ key, cachedDest, world });
-                cache.hits += fresh ? 1 : 0;
+                cache.hits += hit;
                 ++elementsRendered;
                 return true;
             }
@@ -5070,7 +5165,7 @@ static void ReplayCommands(
             }
             if (drawn)
             {
-                cache.hits += fresh ? 1 : 0;
+                cache.hits += hit;
                 ++elementsRendered;
                 return true;
             }
@@ -5080,11 +5175,43 @@ static void ReplayCommands(
             }
             fresh = false; // stale (device lost): rebuild once
         }
+        if (prepareOnly)
+        {
+            return false; // the main pass retries without batching
+        }
         entry = RetainedLayerCache::Entry{};
         entry.lastUsed = cache.frame;
         ++cache.fallbacks;
         return false;
     };
+    // WINUI_IMMEDIATE_LAYER_PREPASS=1 (with the sprite-batch atlas): rebuild every stale layer up front in one batched
+    // draw directly into the atlas pages, instead of one cache-context BeginDraw/EndDraw (flush) per layer.
+    static const bool layerPrepass = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_LAYER_PREPASS", nullptr, 0) != 0;
+    if (layerPrepass && batchLayers)
+    {
+        DrawTimer prepassTimer(profile, g_drawPhase[1]);
+        painter.BeginCachedLayerBatch();
+        prepareOnly = true;
+        for (size_t i = 0; i < commands.size(); ++i)
+        {
+            const Command& c = commands[i];
+            if (!IsPush(c.type))
+            {
+                continue;
+            }
+            if (skipGroups && !intersects(c.deviceBounds))
+            {
+                i = c.index;
+                continue;
+            }
+            if (c.type == CommandType::PushLayer && c.pinned && drawRetained(i, c))
+            {
+                i = c.index;
+            }
+        }
+        prepareOnly = false;
+        painter.EndCachedLayerBatch();
+    }
     for (size_t i = 0; i < commands.size(); ++i)
     {
         const Command& c = commands[i];
@@ -6119,6 +6246,9 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                 g_layerBeginTicks = 0;
                 g_layerEndTicks = 0;
                 RenderingBackend::g_layerBitmapAllocs = 0;
+                fprintf(statsFile, " | demoted draws %u in %u out %u", state.retained.demotedDraws, state.retained.demotions,
+                    state.retained.promotions);
+                state.retained.demotedDraws = state.retained.demotions = state.retained.promotions = 0;
                 const uint64_t q0 = WalkPhaseTimer::Now();
                 for (int i = 0; i < 1000; ++i)
                 {
