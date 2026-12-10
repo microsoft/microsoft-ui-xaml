@@ -2508,6 +2508,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a node's HasChildren getter that removes another row while the table reads it (after PropertyChanged(HasChildren)) leaves the rows in step with the tree: the node's row gets its chevron and the removed row goes.")]
+        public void VerifyHasChildrenGetterThatChangesTheTreeKeepsRowsInStep()
+        {
+            PlainHierarchyView view = null;
+            PlainNode a = null;
+            NotifyingPlainNode b = null;
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                EnsureTabularControlsResources();
+                view = new PlainHierarchyView(notifyingNodes: true);
+                a = view.Add(null, "A");
+                view.Add(a, "A0");
+                b = (NotifyingPlainNode)view.Add(null, "B");
+                tableView = CreateTreeTable(view);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "A1+ B1", "precondition");
+                view.Add(b, "B0");
+                // The row above B leaves while the table reads B's HasChildren.
+                b.OnNextHasChildrenRead = () => view.RemoveRoot(a);
+                b.RaiseHasChildrenChanged();
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "B1+", "B has its chevron, and A's row is gone"));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies TableViewRowIndentSize and TableViewRowExpanderSize overridden in the TableView's Resources set the chevron's indent and width and the lead cell's reservation alike, at every level.")]
         public void VerifyIndentAndExpanderSizeOverridesApplyToChevronAndLeadCell()
         {

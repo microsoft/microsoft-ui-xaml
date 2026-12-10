@@ -971,12 +971,24 @@ void TableViewRowFlattener::OnNodeHasChildrenChanged(ViewNode const& node)
         return;
     }
 
+    auto const keepAlive = shared_from_this();
     bool hasChildren = false;
-    try
     {
-        hasChildren = node.HasChildren();
+        // App code: a getter that changes the tree (clears the roots) waits for the rebuild below, so the rows do not move
+        // under the index found above.
+        m_treeRowsInFlight = true;
+        m_treeRowsPending = false;
+        auto const done = wil::scope_exit([this]() noexcept { m_treeRowsInFlight = false; });
+        try
+        {
+            hasChildren = node.HasChildren();
+        }
+        catch (...)
+        {
+            m_treeRowsPending = true;
+        }
     }
-    catch (...)
+    if (m_treeRowsPending)
     {
         RebuildTreeRows();
         return;

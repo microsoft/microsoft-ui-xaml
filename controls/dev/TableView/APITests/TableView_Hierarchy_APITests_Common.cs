@@ -202,28 +202,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     }
 
     // An app's hierarchical view whose nodes implement ICollectionViewNode only (no INotifyPropertyChanged): HasChildren
-    // changes are seen only through Children. The flat list is a plain view over every item, appended after the node
-    // lists change, as the framework view orders them.
+    // changes are seen only through Children. With notifyingNodes, its nodes raise PropertyChanged(HasChildren) instead
+    // (NotifyingPlainNode). The flat list is a plain view over every item, appended after the node lists change, as the
+    // framework view orders them.
     internal sealed partial class PlainHierarchyView : ICollectionView, ICollectionViewHierarchy, INotifyPropertyChanged
     {
         private readonly ObservableCollection<TreeEmployee> _items = new ObservableCollection<TreeEmployee>();
         private readonly ICollectionView _inner;
         private readonly Dictionary<object, PlainNode> _nodes = new Dictionary<object, PlainNode>();
         private readonly PlainNodeList _roots = new PlainNodeList();
+        private readonly bool _notifyingNodes;
 
-        public PlainHierarchyView()
+        public PlainHierarchyView(bool notifyingNodes = false)
         {
             _inner = new CollectionViewSource { Source = _items }.View;
+            _notifyingNodes = notifyingNodes;
         }
 
         public PlainNode Add(PlainNode parent, string name)
         {
             var item = new TreeEmployee { Id = _items.Count + 1, Name = name };
-            var node = new PlainNode(item, parent);
+            var node = _notifyingNodes ? new NotifyingPlainNode(item, parent) : new PlainNode(item, parent);
             _nodes[item] = node;
             (parent?.ChildList ?? _roots).Add(node);
             _items.Add(item);
             return node;
+        }
+
+        // Removes a root node (its subtree leaves the tree with it) and then its item, as the framework view orders them.
+        internal void RemoveRoot(PlainNode node)
+        {
+            _roots.Remove(node);
+            _nodes.Remove(node.Item);
+            _items.Remove((TreeEmployee)node.Item);
         }
 
         internal PlainNodeList Roots => _roots;
@@ -302,7 +313,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public bool Remove(object item) => throw new NotSupportedException();
     }
 
-    internal sealed partial class PlainNode : ICollectionViewNode
+    internal partial class PlainNode : ICollectionViewNode
     {
         public PlainNode(object item, PlainNode parent)
         {
@@ -337,7 +348,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
         public bool IsFilterContext => false;
-        public bool HasChildren => ChildList.Count > 0;
+
+        // Run (once) by the next read of HasChildren.
+        internal Action OnNextHasChildrenRead;
+
+        public bool HasChildren
+        {
+            get
+            {
+                var action = OnNextHasChildrenRead;
+                OnNextHasChildrenRead = null;
+                action?.Invoke();
+                return ChildList.Count > 0;
+            }
+        }
+    }
+
+    // A PlainNode that raises PropertyChanged(HasChildren) when the test says so, so a TableView follows the node rather
+    // than its Children list.
+    internal sealed partial class NotifyingPlainNode : PlainNode, INotifyPropertyChanged
+    {
+        public NotifyingPlainNode(object item, PlainNode parent) : base(item, parent)
+        {
+        }
+
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        internal void RaiseHasChildrenChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasChildren)));
     }
 
     internal sealed partial class PlainNodeList : global::Windows.Foundation.Collections.IObservableVector<object>
