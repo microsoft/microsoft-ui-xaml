@@ -13,6 +13,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)ScrollControllerTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterAnchoringTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterBringIntoViewTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterCoverageTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterLayoutTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterSnapPointTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterViewChangeTests.cs" />

@@ -13,5 +13,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterTestsBase.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterTestsWithAutomationPeer.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterTestsWithInputHelper.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterCoverageInteractionTests.cs" />
   </ItemGroup>
 </Project>
