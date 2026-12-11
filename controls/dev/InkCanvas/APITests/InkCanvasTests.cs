@@ -420,5 +420,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
             IdleSynchronizer.Wait();
         }
+
+        // UWP: right-drag (pen barrel button, right mouse button) input is inked by default, so
+        // InkInputProcessingConfiguration.RightDragAction starts as AllowProcessing. The WinUI mirror caches the
+        // value, and the cached default must match the OS default that is actually in effect.
+        [TestMethod]
+        public void InkInputProcessingConfigurationRightDragActionDefaultTest()
+        {
+            InkCanvas inkCanvas = null;
+            RunOnUIThread.Execute(() =>
+            {
+                inkCanvas = new InkCanvas { Width = 400, Height = 300 };
+                Content = inkCanvas;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var config = inkCanvas.InkPresenter.InputProcessingConfiguration;
+                Verify.AreEqual(InkInputRightDragAction.AllowProcessing, config.RightDragAction, "RightDragAction should default to AllowProcessing, like UWP.");
+
+                config.RightDragAction = InkInputRightDragAction.LeaveUnprocessed;
+                Verify.AreEqual(InkInputRightDragAction.LeaveUnprocessed, config.RightDragAction, "RightDragAction should round-trip LeaveUnprocessed.");
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
     }
 }

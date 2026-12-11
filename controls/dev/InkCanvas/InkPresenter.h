@@ -129,7 +129,8 @@ public:
 private:
     winrt::weak_ref<muxc::InkPresenter> m_owner{ nullptr };
     muxc::InkInputProcessingMode m_mode{ muxc::InkInputProcessingMode::Inking };
-    muxc::InkInputRightDragAction m_rightDragAction{ muxc::InkInputRightDragAction::LeaveUnprocessed };
+    // Matches the OS InkInputProcessingConfiguration default, so the getter reports the state actually in effect.
+    muxc::InkInputRightDragAction m_rightDragAction{ muxc::InkInputRightDragAction::AllowProcessing };
 };
 
 // Manipulable subset of Windows.UI.Input.Inking.InkInputConfiguration. The flags are cached
