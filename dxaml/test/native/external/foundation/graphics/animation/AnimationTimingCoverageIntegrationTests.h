@@ -28,6 +28,7 @@ public:
 
     BEGIN_TEST_METHOD(VerifyStoryboardGetCurrentTime)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies Storyboard.GetCurrentTime before Begin, after paused SeekAlignedToLastTick and Seek, after SkipToFill, and for a zero-duration storyboard.")
+        TEST_METHOD_PROPERTY(L"BVT", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(VerifyColorKeyFrameSplineAndEasingInterpolation)

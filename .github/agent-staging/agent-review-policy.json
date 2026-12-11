@@ -3,9 +3,36 @@
   "stagingBranch": "staging/agentic_signoff",
   "review": {
     "workflow": "gim-home/winui-cortex/harness/orchestrator/workflows/pr-review",
-    "runs": ["primary", "verifier"],
+    "runs": [
+      "primary",
+      "verifier"
+    ],
     "consensus": "both-approve",
-    "blockingSeverities": ["critical", "high"]
+    "blockingSeverities": [
+      "critical",
+      "high"
+    ],
+    "cortex": {
+      "roles": [
+        "cortex-winui_architect",
+        "winui-cortex-reviewer",
+        "cortex-winui_regression_reviewer"
+      ],
+      "models": {
+        "primary": [
+          "gpt-6.1-sol",
+          "claude-opus-5.5"
+        ],
+        "verifier": [
+          "claude-opus-5.5",
+          "gpt-6.1-sol"
+        ]
+      },
+      "activeSeconds": 5400,
+      "discussionRounds": 3,
+      "turnSeconds": 900,
+      "verifierTimeoutMinutes": 90
+    }
   },
   "sizeLimits": {
     "maxChangedLines": 1500,
@@ -49,6 +76,11 @@
       "dxaml/xcp/components/parser/**",
       "dxaml/xcp/components/xbf/**"
     ],
-    "textPatterns": ["CVE-\\d{4}-\\d+", "MSRC", "\\bsecurity\\b", "vulnerab"]
+    "textPatterns": [
+      "CVE-\\d{4}-\\d+",
+      "MSRC",
+      "\\bsecurity\\b",
+      "vulnerab"
+    ]
   }
 }

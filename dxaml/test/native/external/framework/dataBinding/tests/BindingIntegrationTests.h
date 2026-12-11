@@ -250,6 +250,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CanCreateTwoWayBindingToTextBlocks)
+                TEST_METHOD_PROPERTY(L"BVT", L"True")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(TestBindingUpdatesOnDO)
@@ -263,6 +264,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description",
                 L"Core properties sent async change notifications in Blue, unless they"
                 L"were set from the framework side. This was breaking TwoWay bindings in some apps")
+                TEST_METHOD_PROPERTY(L"BVT", L"True")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(BindingWithMatchingSubstringPropertyName)

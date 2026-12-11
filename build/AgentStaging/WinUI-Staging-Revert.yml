@@ -1,0 +1,47 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# WinUI-Staging-Revert (WI-47): reverts the culprit and dependent PRs of an incident on staging/agentic_signoff
+# (`agentstaging revert-execute`). Pushes as the Gatekeeper App: the token is put in the origin URL inside the step,
+# never echoed, and removed again afterwards. Queued by agentstaging (approve-revert, or automatically from Phase 3).
+
+trigger: none
+pr: none
+
+name: WinUI-Staging-Revert_$(Date:yyyyMMdd)$(Rev:.r)
+
+parameters:
+- name: incidentId
+  displayName: 'Incident id'
+  type: string
+
+variables:
+- group: AgentStaging-Secrets
+
+jobs:
+- job: Run
+  displayName: agentstaging revert-execute
+  timeoutInMinutes: 60
+  pool:
+    vmImage: 'windows-2022'
+  steps:
+  - checkout: self
+    fetchDepth: 0
+    fetchTags: true
+    persistCredentials: false
+
+  - template: Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+    parameters:
+      scripts:
+      - displayName: 'agentstaging revert-execute'
+        script: |
+          $publicUrl = 'https://github.com/microsoft/microsoft-ui-xaml.git'
+          git remote set-url origin "https://x-access-token:$($env:GATEKEEPER_TOKEN)@github.com/microsoft/microsoft-ui-xaml.git"
+          try {
+            python -m agentstaging --store "$(AgentStagingStore)" revert-execute --incident "${{ parameters.incidentId }}"
+            $code = $LASTEXITCODE
+          }
+          finally {
+            git remote set-url origin $publicUrl
+          }
+          exit $code

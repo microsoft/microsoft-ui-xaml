@@ -1,0 +1,175 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# WinUI-Staging-ShadowBvt (WI-39): Phase-0 shadow run of the BVT on x64fre and arm64fre (Win11-25H2), 3 times a day,
+# scheduled on staging/agentic_signoff (identical to main until agent PRs land; ADO reads schedules from the scheduled branch), to build per-architecture history. No state writes: validation-finish runs with --dry-run.
+# The leg.json results are published as artifact shadow-results for measurement.
+
+trigger: none
+pr: none
+
+schedules:
+- cron: '0 2,10,18 * * *'
+  displayName: Shadow BVT (3x/day)
+  branches:
+    include:
+    - staging/agentic_signoff
+  always: true
+
+name: WinUI-Staging-ShadowBvt_$(Date:yyyyMMdd)$(Rev:.r)
+
+parameters:
+- name: arm64TestsEnabled
+  displayName: 'Run arm64 tests (false until the Win11-25H2 arm64 image exists, WI-36)'
+  type: boolean
+  default: true
+- name: arm64Win11_25H2Image
+  displayName: 'WinDevPool-Arm64 ImageOverride for Win11-25H2'
+  type: string
+  default: 'Win11-25H2-pro-arm64'
+- name: taefQuery
+  displayName: 'TAEF query for the shadow BVT'
+  type: string
+  default: "@BVT='True'"
+
+variables:
+- template: AzurePipelinesTemplates\WindowsAppSDK-Versions.yml@WindowsAppSDKVersionConfig
+- template: /build/AzurePipelinesTemplates/WinUI-BuildVariables.yml
+- group: WinUI-Variable-Library
+- name: WindowsContainerImage
+  value: 'onebranch.azurecr.io/windows/ltsc2022/vse2022:latest'
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: OneBranch.Pipelines/GovernedTemplates
+      ref: refs/heads/main
+    - repository: WindowsAppSDKConfig
+      type: git
+      name: ProjectReunion/WindowsAppSDKConfig
+      ref: refs/heads/main
+    - repository: WindowsAppSDKVersionConfig
+      type: git
+      name: ProjectReunion/WindowsAppSDKConfig
+      ref: refs/heads/main
+
+extends:
+  template: v2/Microsoft.NonOfficial.yml@templates
+  parameters:
+    featureFlags:
+      EnableCDPxPAT: false
+      WindowsHostVersion:
+        Version: 2022
+        Network: KS3
+    platform:
+      name: 'windows_undocked'
+    git:
+      submodules: recursive
+    globalsdl:
+      tsa:
+        enabled: false
+      enableXFGCheck: false
+      codeql:
+        tsandjs:
+          enabled: false
+        python:
+          enabled: false
+        psscriptanalyzer:
+          enable: true
+      prefast:
+        enabled: false
+        break: true
+      apiscan:
+        enabled: false
+        break: false
+      binskim:
+        enabled: true
+        analyzeTargetGlob: $(BinskimExclusion)
+        break: true
+
+    stages:
+    - template: /build/AgentStaging/Templates/WinUI-Staging-BuildWinUI-Stage.yml
+      parameters:
+        stageName: Build
+        pipelineKind: Staging
+        stagingArchs: [x64fre, arm64fre]
+        buildScenarioApps: true
+        MUXFinalRelease: false
+        runStaticAnalysis: false
+        pgoBuildModeMSBuildArg: '/p:PGOBuildMode=Off'
+        buildProductOnly: false
+
+    - template: /build/AgentStaging/Templates/WinUI-Staging-RunTests-Stage.yml
+      parameters:
+        stageName: Bvt
+        displayName: Shadow BVT
+        dependsOn: [Build]
+        condition: succeeded()
+        legKind: bvt
+        stagingArchs: [x64fre, arm64fre]
+        arm64TestsEnabled: ${{ parameters.arm64TestsEnabled }}
+        arm64Win11_25H2Image: ${{ parameters.arm64Win11_25H2Image }}
+        taefQuery: ${{ parameters.taefQuery }}
+        includeScenarioTests: true
+        scenarioBvtManifest: 'test\bvt\bvt-manifest.json'
+        timeoutInMinutes: 60
+
+    - stage: Finish
+      displayName: Publish shadow results
+      dependsOn: [Build, Bvt]
+      condition: always()
+      jobs:
+      - job: FinishJob
+        displayName: Publish leg results (dry run)
+        pool:
+          type: windows
+        variables:
+        - name: ob_outputDirectory
+          value: '$(Build.SourcesDirectory)\out'
+        - name: stagingArtifactsDir
+          value: '$(Pipeline.Workspace)\staging'
+        - name: stagingResultsDir
+          value: '$(Build.ArtifactStagingDirectory)\results'
+        - ${{ if eq(parameters.arm64TestsEnabled, true) }}:
+          - name: stagingTestArchs
+            value: 'x64fre,arm64fre'
+        - ${{ else }}:
+          - name: stagingTestArchs
+            value: 'x64fre'
+        steps:
+        - checkout: self
+          fetchDepth: 1
+          submodules: false
+
+        - task: DownloadBuildArtifacts@1
+          displayName: Download leg results
+          inputs:
+            buildType: current
+            downloadType: specific
+            itemPattern: 'leg_*/**'
+            downloadPath: $(stagingArtifactsDir)
+
+        - task: PowerShell@2
+          displayName: Merge leg results
+          inputs:
+            targetType: inline
+            pwsh: false
+            script: |
+              & build\AgentStaging\scripts\Write-LegResult.ps1 -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs 'x64fre,arm64fre' -TestArchs '$(stagingTestArchs)'
+              $plan = [ordered]@{ run = $true; shadow = $true; reason = 'shadow BVT on main'; head = '$(Build.SourceVersion)'; lkgSha = ''; selectors = @(); window = @() }
+              ConvertTo-Json $plan | Set-Content -Path "$(stagingResultsDir)\plan.json" -Encoding UTF8
+              Write-Host "##vso[artifact.upload containerfolder=shadow-results;artifactname=shadow-results]$(stagingResultsDir)"
+
+        - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+          parameters:
+            condition: always()
+            needsGatekeeper: false
+            needsStore: false
+            needsTeams: false
+            scripts:
+            - displayName: 'agentstaging validation-finish (dry run)'
+              script: |
+                $url = "$(System.CollectionUri)$(System.TeamProject)/_build/results?buildId=$(Build.BuildId)"
+                python -m agentstaging --dry-run validation-finish --plan "$(stagingResultsDir)\plan.json" --results "$(stagingResultsDir)" --run-id $(Build.BuildId) --url $url
+                exit $LASTEXITCODE
