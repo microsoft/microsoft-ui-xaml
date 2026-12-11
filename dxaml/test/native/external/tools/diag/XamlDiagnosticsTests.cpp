@@ -18,6 +18,7 @@
 #include "PopupPage.xaml.h"
 #include "RuleTesterHelper.h"
 #include <ThemeHelper.h>
+#include <WindowAutoCloser.h>
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Media;
@@ -35,6 +36,84 @@ namespace shared_types = ::Tests::Tools::Shared;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Tools {
     namespace XamlDiagnostics {
+
+        // Minimal callback that supports IVisualTreeServiceCallback3, so XamlDiagnostics sends it XamlRoot notifications.
+        class XamlRootTrackingCallback : public Microsoft::WRL::RuntimeClass<
+            Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+            IVisualTreeServiceCallback2,
+            IVisualTreeServiceCallback3,
+            Microsoft::WRL::FtmBase>
+        {
+        public:
+            IFACEMETHODIMP OnVisualTreeChange(
+                _In_ ParentChildRelation relation,
+                _In_ VisualElement element,
+                _In_ VisualMutationType mutationType) override
+            {
+                wil::unique_visualelement owned;
+                owned.reset(element);
+                if (relation.Parent == 0)
+                {
+                    LOG_OUTPUT(L"Root %s: 0x%I64X %s", mutationType == VisualMutationType::Add ? L"Add" : L"Remove", element.Handle, element.Type ? element.Type : L"");
+                }
+                return S_OK;
+            }
+
+            IFACEMETHODIMP OnElementStateChanged(
+                InstanceHandle /*element*/,
+                VisualElementState /*elementState*/,
+                _In_z_ LPCWSTR /*context*/) override
+            {
+                return S_OK;
+            }
+
+            IFACEMETHODIMP OnXamlRootChange(
+                InstanceHandle root,
+                VisualMutationType mutationType) override
+            {
+                auto lock = m_lock.lock_exclusive();
+                LOG_OUTPUT(L"XamlRoot %s: 0x%I64X", mutationType == VisualMutationType::Add ? L"Add" : L"Remove", root);
+                if (mutationType == VisualMutationType::Add)
+                {
+                    m_liveXamlRoots.insert(root);
+                    ++m_xamlRootAddCount;
+                }
+                else if (m_liveXamlRoots.erase(root) == 0)
+                {
+                    ++m_unmatchedXamlRootRemoveCount;
+                }
+                else
+                {
+                    ++m_matchedXamlRootRemoveCount;
+                }
+                return S_OK;
+            }
+
+            size_t GetMatchedXamlRootRemoveCount()
+            {
+                auto lock = m_lock.lock_shared();
+                return m_matchedXamlRootRemoveCount;
+            }
+
+            size_t GetXamlRootAddCount()
+            {
+                auto lock = m_lock.lock_shared();
+                return m_xamlRootAddCount;
+            }
+
+            size_t GetUnmatchedXamlRootRemoveCount()
+            {
+                auto lock = m_lock.lock_shared();
+                return m_unmatchedXamlRootRemoveCount;
+            }
+
+        private:
+            wil::srwlock m_lock;
+            std::unordered_set<InstanceHandle> m_liveXamlRoots;
+            size_t m_xamlRootAddCount = 0;
+            size_t m_unmatchedXamlRootRemoveCount = 0;
+            size_t m_matchedXamlRootRemoveCount = 0;
+        };
 
         #pragma region Test Methods
 
@@ -2224,6 +2303,100 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_GREATER_THAN(callback->GetCacheSize(), 0u); // make sure we got callbacks
 
             CreateTemporaryInstance(L"Windows.Foundation.Numerics.Vector3", L"1,4,7");
+        }
+
+        void XamlDiagnosticsTests::CloseWindowCreatedBeforeXamlRootCallbackAdvised()
+        {
+            // The window's inner XamlIsland is reported to XamlDiagnostics when it is created, before any callback is
+            // advised. AdviseVisualTreeChange then enumerates the DesktopWindowXamlSource that owns the island, so the
+            // island's cached element never gets a XamlRoot. Closing the window used to fail-fast in
+            // RuntimeObject::GetXamlRoot when the island root was removed.
+            WindowAutoCloser window;
+            std::atomic<bool> closed = false;
+            RunOnUIThread([&]()
+            {
+                window.Attach(ref new xaml::Window());
+                auto grid = ref new xaml_controls::Grid();
+                grid->Children->Append(ref new xaml_controls::Button());
+                window->Content = grid;
+                window->Closed += ref new ::Windows::Foundation::TypedEventHandler<Platform::Object^, xaml::WindowEventArgs^>([&](Platform::Object^, xaml::WindowEventArgs^)
+                {
+                    closed = true;
+                });
+                window->Activate();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            wrl::ComPtr<XamlRootTrackingCallback> callback;
+            VERIFY_SUCCEEDED(wrl::MakeAndInitialize<XamlRootTrackingCallback>(&callback));
+            VERIFY_SUCCEEDED(m_tap->AdviseVisualTreeChange(callback.Get()));
+            auto unadvise = wil::scope_exit([&]()
+            {
+                VERIFY_SUCCEEDED(m_tap->UnadviseVisualTreeChange(callback.Get()));
+            });
+
+            LOG_OUTPUT(L"XamlRoot Add count after advise: %Iu", callback->GetXamlRootAddCount());
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(callback->GetXamlRootAddCount(), 1u);
+            const size_t matchedRemoveCountBefore = callback->GetMatchedXamlRootRemoveCount();
+
+            window.Close();
+            TestServices::WindowHelper->WaitForIdle();
+
+            VERIFY_IS_TRUE(closed);
+            VERIFY_ARE_EQUAL(0u, callback->GetUnmatchedXamlRootRemoveCount());
+            // The window's DesktopWindowXamlSource got the XamlRoot Add, so the tool should get exactly one matching Remove.
+            VERIFY_ARE_EQUAL(matchedRemoveCountBefore + 1, callback->GetMatchedXamlRootRemoveCount());
+
+            // Make sure XAML still works after the close.
+            RunOnUIThread([&]()
+            {
+                auto grid = ref new xaml_controls::Grid();
+                grid->Children->Append(ref new xaml_controls::Button());
+                VERIFY_ARE_EQUAL(1u, grid->Children->Size);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        void XamlDiagnosticsTests::CloseWindowCreatedAfterXamlRootCallbackAdvised()
+        {
+            // When the callback is advised before the window is created, both the window's XamlIsland and its
+            // DesktopWindowXamlSource are given to the callback with the same XamlRoot. Closing the window should
+            // send exactly one Remove for that XamlRoot.
+            wrl::ComPtr<XamlRootTrackingCallback> callback;
+            VERIFY_SUCCEEDED(wrl::MakeAndInitialize<XamlRootTrackingCallback>(&callback));
+            VERIFY_SUCCEEDED(m_tap->AdviseVisualTreeChange(callback.Get()));
+            auto unadvise = wil::scope_exit([&]()
+            {
+                VERIFY_SUCCEEDED(m_tap->UnadviseVisualTreeChange(callback.Get()));
+            });
+            const size_t addCountBefore = callback->GetXamlRootAddCount();
+            const size_t matchedRemoveCountBefore = callback->GetMatchedXamlRootRemoveCount();
+
+            WindowAutoCloser window;
+            std::atomic<bool> closed = false;
+            RunOnUIThread([&]()
+            {
+                window.Attach(ref new xaml::Window());
+                auto grid = ref new xaml_controls::Grid();
+                grid->Children->Append(ref new xaml_controls::Button());
+                window->Content = grid;
+                window->Closed += ref new ::Windows::Foundation::TypedEventHandler<Platform::Object^, xaml::WindowEventArgs^>([&](Platform::Object^, xaml::WindowEventArgs^)
+                {
+                    closed = true;
+                });
+                window->Activate();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"XamlRoot Add count after window creation: %Iu (was %Iu)", callback->GetXamlRootAddCount(), addCountBefore);
+            VERIFY_IS_GREATER_THAN(callback->GetXamlRootAddCount(), addCountBefore);
+
+            window.Close();
+            TestServices::WindowHelper->WaitForIdle();
+
+            VERIFY_IS_TRUE(closed);
+            VERIFY_ARE_EQUAL(0u, callback->GetUnmatchedXamlRootRemoveCount());
+            VERIFY_ARE_EQUAL(matchedRemoveCountBefore + 1, callback->GetMatchedXamlRootRemoveCount());
         }
 
         void XamlDiagnosticsTests::ModifyMediaPlayerElementSource()
