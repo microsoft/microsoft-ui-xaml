@@ -606,19 +606,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_GREATER_THAN_OR_EQUAL(availableRight, static_cast<double>(c_windowWidth));
 
                 const wf::Point nearRightEdge(static_cast<float>(std::floor(availableRight - width / 4)), center.Y);
-                // The product evaluates the flipped side with the monitor rect of the right-shifted corner (point + width): it is the same area.
-                const wf::Rect shiftedAvailable = queryAvailable(wf::Point(static_cast<float>(nearRightEdge.X + width), center.Y));
-                VERIFY_ARE_EQUAL(available.X, shiftedAvailable.X);
-                VERIFY_ARE_EQUAL(available.Width, shiftedAvailable.Width);
                 // No room for the presenter to the right of the point, room to the left of it.
                 VERIFY_IS_GREATER_THAN(nearRightEdge.X + width, availableRight);
                 VERIFY_IS_GREATER_THAN_OR_EQUAL(nearRightEdge.X - width, static_cast<double>(available.X));
-                // FlyoutBase::UpdateTargetPosition decides the RTL flip-back by comparing the right-shifted corner against the monitor
-                // WIDTH in window coordinates, without adding the monitor rect's X (the LTR branch does use availableRect.X); this looks
-                // like a product defect. The flip-back is therefore only observable when that corner also exceeds the width, which
-                // depends on where the test window sits on the monitor: skip the case otherwise instead of failing on the environment.
-                // Once the comparison uses availableRect.X + availableRect.Width, this case applies at any window position.
-                if (nearRightEdge.X + 2 * width < static_cast<double>(available.Width))
+                // The product evaluates the flipped side with the monitor rect of the right-shifted corner (point + width). That corner
+                // lies beyond availableRight, so on a multi-monitor setup with a neighbor to the right it selects that neighbor's area.
+                const wf::Rect shiftedAvailable = queryAvailable(wf::Point(static_cast<float>(nearRightEdge.X + width), center.Y));
+                const bool sameMonitorArea = (available.X == shiftedAvailable.X) && (available.Y == shiftedAvailable.Y) &&
+                    (available.Width == shiftedAvailable.Width) && (available.Height == shiftedAvailable.Height);
+                // Two environment skips follow. (1) Multi-monitor: the expectations below assume the product uses the same monitor area.
+                // (2) Window position: FlyoutBase::UpdateTargetPosition decides the RTL flip-back by comparing the right-shifted corner
+                // against the monitor WIDTH in window coordinates, without adding the monitor rect's X (the LTR branch does use
+                // availableRect.X); this looks like a product defect. The flip-back is therefore only observable when that corner also
+                // exceeds the width, which depends on where the test window sits on the monitor. Once the comparison uses
+                // availableRect.X + availableRect.Width, skip (2) is no longer needed; skip (1) stays.
+                if (!sameMonitorArea)
+                {
+                    LOG_OUTPUT(L"  Skipping the near-right-edge case: the right-shifted corner selects a different monitor area (multi-monitor setup).");
+                }
+                else if (nearRightEdge.X + 2 * width < static_cast<double>(available.Width))
                 {
                     LOG_OUTPUT(L"  Skipping the near-right-edge case: the window is more than 1.75 presenter widths right of the monitor's left edge.");
                 }
