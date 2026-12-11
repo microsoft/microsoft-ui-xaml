@@ -31,7 +31,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(PrimaryContentSwappedAndMovedToAnotherScrollViewerDuringAnimatedChangeView)
-                TEST_METHOD_PROPERTY(L"Description", L"Validates that replacing the content during an animated ChangeView clamps the view to the new extent, and that moving the content to a second ScrollViewer during an animated ChangeView leaves the first one empty at offset 0 and the second one scrollable over that content.")
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that replacing the content during an animated ChangeView clamps the view to the new extent, and that moving the content to a second ScrollViewer during an animated ChangeView leaves the first one empty at offset 0, the second one scrollable over that content and a third, unrelated ScrollViewer at its own offsets with no view change.")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 

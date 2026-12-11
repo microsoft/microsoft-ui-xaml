@@ -56,6 +56,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             wf::Point topLeft{};
         };
 
+        // An offset-only ChangeView issued during an edge auto-scroll and how fast the view reached its target.
+        struct ChangeViewStep
+        {
+            double threshold = 0.0;
+            double delta = 0.0;
+            bool disableAnimation = true;
+            bool isIssued = false;
+            double origin = -1.0;
+            double target = -1.0;
+            bool isAccepted = false;
+            bool threw = false;
+            int viewChangesSinceIssued = 0;
+            int viewChangesToReachTarget = -1;
+        };
+
         // View changes observed during an edge auto-scroll, shared with the ViewChanged handler by value.
         // Only accessed on the UI thread.
         struct AutoScrollObservation
@@ -94,15 +109,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             // of the content, or, when lowThreshold is used, back at the start of the content.
             std::shared_ptr<Event> settledEvent = std::make_shared<Event>();
 
-            // When changeViewDelta > 0: a ChangeView without animation to the current offset plus changeViewDelta is
-            // issued from the handler once highThreshold is reached.
-            double changeViewDelta = 0.0;
-            double changeViewOrigin = -1.0;
-            double changeViewTarget = -1.0;
-            bool changeViewAccepted = false;
-            bool changeViewThrew = false;
-            int viewChangesSinceChangeView = 0;
-            int viewChangesToReachTarget = -1;
+            // Offset-only ChangeView calls issued from the handler during the auto-scroll: each one targets the current
+            // offset plus its delta, once the offset reaches its threshold.
+            std::vector<ChangeViewStep> changeViewSteps;
         };
 
         struct Scene
@@ -301,13 +310,38 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                             observation->lastOffset = offset;
                             observation->maxOffset = (std::max)(observation->maxOffset, offset);
 
-                            if (observation->changeViewTarget >= 0.0 && observation->viewChangesToReachTarget < 0)
+                            for (auto& step : observation->changeViewSteps)
                             {
-                                ++observation->viewChangesSinceChangeView;
-                                if (offset >= observation->changeViewTarget - c_tolerance)
+                                if (step.isIssued && step.viewChangesToReachTarget < 0)
                                 {
-                                    observation->viewChangesToReachTarget = observation->viewChangesSinceChangeView;
-                                    LOG_OUTPUT(L"ChangeView target reached after %d view change(s).", observation->viewChangesToReachTarget);
+                                    ++step.viewChangesSinceIssued;
+                                    if (offset >= step.target - c_tolerance)
+                                    {
+                                        step.viewChangesToReachTarget = step.viewChangesSinceIssued;
+                                        LOG_OUTPUT(L"ChangeView target %f reached after %d view change(s).", step.target, step.viewChangesToReachTarget);
+                                    }
+                                }
+                            }
+
+                            for (auto& step : observation->changeViewSteps)
+                            {
+                                if (!step.isIssued && isIntermediate && offset >= step.threshold)
+                                {
+                                    step.isIssued = true;
+                                    step.origin = offset;
+                                    step.target = offset + step.delta;
+                                    LOG_OUTPUT(L"ChangeView %s from %f to %f during the auto-scroll.",
+                                        step.disableAnimation ? L"without animation" : L"with animation", offset, step.target);
+                                    try
+                                    {
+                                        step.isAccepted = scrollViewer->ChangeView(nullptr, ref new Platform::Box<double>(step.target), nullptr, step.disableAnimation);
+                                    }
+                                    catch (...)
+                                    {
+                                        step.threw = true;
+                                    }
+                                    LOG_OUTPUT(L"ChangeView returned %d, VerticalOffset now %f.", step.isAccepted, scrollViewer->VerticalOffset);
+                                    break;
                                 }
                             }
 
@@ -315,23 +349,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                             {
                                 observation->highThresholdReached = true;
                                 LOG_OUTPUT(L"VerticalOffset reached %f.", observation->highThreshold);
-
-                                if (observation->changeViewDelta > 0.0)
-                                {
-                                    observation->changeViewOrigin = offset;
-                                    observation->changeViewTarget = offset + observation->changeViewDelta;
-                                    LOG_OUTPUT(L"ChangeView without animation from %f to %f during the auto-scroll.", offset, observation->changeViewTarget);
-                                    try
-                                    {
-                                        observation->changeViewAccepted = scrollViewer->ChangeView(nullptr, ref new Platform::Box<double>(observation->changeViewTarget), nullptr, true /*disableAnimation*/);
-                                    }
-                                    catch (...)
-                                    {
-                                        observation->changeViewThrew = true;
-                                    }
-                                    LOG_OUTPUT(L"ChangeView returned %d, VerticalOffset now %f.", observation->changeViewAccepted, scrollViewer->VerticalOffset);
-                                }
-
                                 observation->highThresholdEvent->Set();
                             }
 
@@ -742,12 +759,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         RunOnUIThread([&]()
         {
             scene->observation->highThreshold = 300.0;
-            scene->observation->changeViewDelta = 400.0;
+
+            // Without animation at 300, then with animation at 1000, each 400 px ahead of the current offset.
+            ChangeViewStep withoutAnimation;
+            withoutAnimation.threshold = 300.0;
+            withoutAnimation.delta = 400.0;
+            withoutAnimation.disableAnimation = true;
+            ChangeViewStep withAnimation;
+            withAnimation.threshold = 1000.0;
+            withAnimation.delta = 400.0;
+            withAnimation.disableAnimation = false;
+            scene->observation->changeViewSteps = { withoutAnimation, withAnimation };
         });
 
         DragFirstItemToBottomEdge(scene, mouse);
 
-        LOG_OUTPUT(L"Waiting for the auto-scroll to pass VerticalOffset 300, where ChangeView is called.");
+        LOG_OUTPUT(L"Waiting for the auto-scroll to pass VerticalOffset 300, where the first ChangeView is called.");
         VERIFY_IS_TRUE(scene->observation->highThresholdEvent->WaitForNoThrow(c_autoScrollTimeout));
         LOG_OUTPUT(L"Waiting for the auto-scroll to stop at the end of the content.");
         VERIFY_IS_TRUE(scene->observation->settledEvent->WaitForNoThrow(c_settleTimeout));
@@ -759,8 +786,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         const auto observation = ReadObservation(scene);
         VERIFY_IS_FALSE(observation.handlerFailed);
-        LOG_OUTPUT(L"ChangeView from %f to %f: accepted=%d threw=%d, target reached after %d view change(s).",
-            observation.changeViewOrigin, observation.changeViewTarget, observation.changeViewAccepted, observation.changeViewThrew, observation.viewChangesToReachTarget);
+        VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(observation.changeViewSteps.size()));
+        for (const auto& step : observation.changeViewSteps)
+        {
+            LOG_OUTPUT(L"ChangeView %s from %f to %f: issued=%d accepted=%d threw=%d, target reached after %d view change(s).",
+                step.disableAnimation ? L"without animation" : L"with animation",
+                step.origin, step.target, step.isIssued, step.isAccepted, step.threw, step.viewChangesToReachTarget);
+        }
 
         double horizontalOffset = -1.0;
         double verticalOffset = -1.0;
@@ -768,13 +800,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         float zoomFactor = 0.0f;
         GetView(scene, horizontalOffset, verticalOffset, scrollableHeight, zoomFactor);
 
-        VERIFY_IS_FALSE(observation.changeViewThrew);
-        VERIFY_IS_TRUE(observation.changeViewAccepted);
-        // At the auto-scroll speed, covering the 400 px requested by ChangeView takes well over ten view changes;
-        // the jump makes one of the very next view changes reach it.
-        VERIFY_IS_GREATER_THAN(observation.viewChangesToReachTarget, 0);
-        VERIFY_IS_LESS_THAN_OR_EQUAL(observation.viewChangesToReachTarget, 3);
-        // The auto-scroll then continues down to the end of the content.
+        for (const auto& step : observation.changeViewSteps)
+        {
+            VERIFY_IS_TRUE(step.isIssued);
+            VERIFY_IS_FALSE(step.threw);
+            VERIFY_IS_TRUE(step.isAccepted);
+            // At the auto-scroll speed, covering the 400 px requested by ChangeView takes well over ten view changes;
+            // the view jumps instead, so one of the very next view changes reaches the target.
+            VERIFY_IS_GREATER_THAN(step.viewChangesToReachTarget, 0);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(step.viewChangesToReachTarget, 3);
+        }
+        // Neither request stopped the auto-scroll: it continued, only downward, to the end of the content.
+        VERIFY_ARE_EQUAL(0, observation.decreaseCount);
+        VERIFY_ARE_EQUAL(1, observation.finalCount);
         VERIFY_IS_LESS_THAN(std::abs(verticalOffset - scrollableHeight), c_tolerance);
         VERIFY_ARE_EQUAL(0.0, horizontalOffset);
         VERIFY_ARE_EQUAL(1.0f, zoomFactor);

@@ -590,10 +590,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_IS_LESS_THAN(std::abs(current.topLeft.Y - initial.topLeft.Y), c_offsetTolerance);
         }
 
-        void SetUpWindow()
+        void SetUpWindow(float width = 800.0f)
         {
             // Exact DIP positions are asserted.
-            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(800, 600), 1.0f);
+            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(width, 600), 1.0f);
         }
 
         bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
@@ -797,20 +797,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     {
         TestCleanupWrapper cleanup;
         RuntimeEnabledFeatureOverride enableAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
-        SetUpWindow();
+        // Room for three 300 wide ScrollViewers side by side.
+        SetUpWindow(1000.0f);
 
         xaml_controls::StackPanel^ root = nullptr;
         xaml_shapes::Rectangle^ tallContent = nullptr;
         xaml_shapes::Rectangle^ shortContent = nullptr;
+        xaml_shapes::Rectangle^ unrelatedContent = nullptr;
         RunOnUIThread([&]()
         {
             root = ref new xaml_controls::StackPanel();
             root->Orientation = xaml_controls::Orientation::Horizontal;
             tallContent = CreateRectangle(c_contentWidth, c_tallContentHeight, Microsoft::UI::Colors::Red);
             shortContent = CreateRectangle(c_contentWidth, 500.0, Microsoft::UI::Colors::Blue);
+            unrelatedContent = CreateRectangle(c_contentWidth, c_tallContentHeight, Microsoft::UI::Colors::Green);
         });
+        // Loaded in this order, the first and the unrelated ScrollViewers register their viewports first; the second
+        // one starts empty and only gets a viewport when the content is moved into it, after both of them.
         auto first = LoadInWindow(root, [&]() { return CreateObservedScrollViewer(tallContent); });
         auto detachFirst = wil::scope_exit([first]() { DetachViewChanged(first); });
+        auto unrelated = LoadInWindow(root, [&]() { return CreateObservedScrollViewer(unrelatedContent); });
+        auto detachUnrelated = wil::scope_exit([unrelated]() { DetachViewChanged(unrelated); });
         auto second = LoadInWindow(root, [&]() { return CreateObservedScrollViewer(nullptr); });
         auto detachSecond = wil::scope_exit([second]() { DetachViewChanged(second); });
 
@@ -850,6 +857,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             first->scrollViewer->Content = tallContent;
         });
         TestServices::WindowHelper->WaitForIdle();
+
+        const double unrelatedHorizontalOffset = 50.0;
+        const double unrelatedVerticalOffset = 400.0;
+        VERIFY_IS_TRUE(ChangeView(unrelated, ref new Platform::Box<double>(unrelatedHorizontalOffset), ref new Platform::Box<double>(unrelatedVerticalOffset), true /*disableAnimation*/));
+        VERIFY_IS_LESS_THAN(std::abs(WaitForVerticalOffset(unrelated, unrelatedVerticalOffset) - unrelatedVerticalOffset), c_offsetTolerance);
+        int unrelatedViewChangesBeforeMove = -1;
+        RunOnUIThread([&]()
+        {
+            unrelatedViewChangesBeforeMove = unrelated->view->viewChangedCount;
+        });
+
         RunStepsDuringAnimatedChangeView(first, 2500.0,
         {
             AnimationStep{ L"Move the content", 1, [](double offset) { return offset > 1.0; }, [first, second, tallContent]()
@@ -903,6 +921,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         LOG_OUTPUT(L"Moved content top in the second ScrollViewer: %f; first VerticalOffset=%f", contentPosition.Y, firstVerticalOffset);
         VERIFY_IS_LESS_THAN(std::abs(contentPosition.Y + 300.0), c_offsetTolerance);
         VERIFY_ARE_EQUAL(0.0, firstVerticalOffset);
+
+        // The unrelated ScrollViewer, whose viewport sits between the two others, kept its view and content through
+        // the move and raised no view change.
+        double unrelatedHorizontal = -1;
+        double unrelatedVertical = -1;
+        int unrelatedViewChangesAfterMove = -1;
+        wf::Point unrelatedContentPosition{};
+        RunOnUIThread([&]()
+        {
+            unrelatedHorizontal = unrelated->scrollViewer->HorizontalOffset;
+            unrelatedVertical = unrelated->scrollViewer->VerticalOffset;
+            unrelatedViewChangesAfterMove = unrelated->view->viewChangedCount;
+            unrelatedContentPosition = GetPositionIn(unrelatedContent, unrelated->scrollViewer);
+        });
+        LOG_OUTPUT(L"Unrelated: offsets (%f, %f), content at (%f, %f), view changes %d (before the move %d)",
+            unrelatedHorizontal, unrelatedVertical, unrelatedContentPosition.X, unrelatedContentPosition.Y, unrelatedViewChangesAfterMove, unrelatedViewChangesBeforeMove);
+        VERIFY_IS_LESS_THAN(std::abs(unrelatedHorizontal - unrelatedHorizontalOffset), c_offsetTolerance);
+        VERIFY_IS_LESS_THAN(std::abs(unrelatedVertical - unrelatedVerticalOffset), c_offsetTolerance);
+        VERIFY_IS_LESS_THAN(std::abs(unrelatedContentPosition.X + unrelatedHorizontalOffset), c_offsetTolerance);
+        VERIFY_IS_LESS_THAN(std::abs(unrelatedContentPosition.Y + unrelatedVerticalOffset), c_offsetTolerance);
+        VERIFY_ARE_EQUAL(unrelatedViewChangesBeforeMove, unrelatedViewChangesAfterMove);
     }
 
     void ScrollViewerViewportLifecycleInputCoverageIntegrationTests::HeadersAndRelationshipsAddedAndRemovedDuringAnimatedChangeView()

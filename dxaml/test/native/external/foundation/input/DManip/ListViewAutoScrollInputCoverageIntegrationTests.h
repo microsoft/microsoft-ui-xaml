@@ -36,7 +36,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(ChangeViewDuringEdgeAutoScrollJumpsAndAutoScrollContinues)
-                TEST_METHOD_PROPERTY(L"Description", L"Validates that a ChangeView without animation, issued while a ListView auto-scrolls because a dragged item is held over its bottom edge, is accepted and moves the view to the requested offset at once, after which the auto-scroll continues to the end of the content.")
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that offset-only ChangeView calls, one without and one with animation, issued while a ListView auto-scrolls because a dragged item is held over its bottom edge, are accepted and move the view to the requested offset within a few view changes, after which the auto-scroll continues, only downward, to the end of the content.")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
         };
