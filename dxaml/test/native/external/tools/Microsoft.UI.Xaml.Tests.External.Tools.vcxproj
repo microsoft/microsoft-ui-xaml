@@ -91,6 +91,7 @@
     <ClInclude Include="diag\XamlDiagnosticsTestBase.h" />
     <ClInclude Include="diag\XamlDiagnosticsTestHelpers.h" />
     <ClInclude Include="diag\XamlDiagnosticsTests.h" />
+    <ClInclude Include="diag\XamlPredicateWrapperDiagnosticsIntegrationTests.h" />
     <ClInclude Include="ETW\InputEvents\AppBarTests.h" />
     <ClInclude Include="ETW\InputEvents\DragInputTests.h" />
     <ClInclude Include="ETW\InputEvents\KeyboardInputTests.h" />
@@ -133,6 +134,7 @@
     <ClCompile Include="diag\Win32InteropTests.cpp" />
     <ClCompile Include="diag\StyleTests.cpp" />
     <ClCompile Include="diag\TrackerCollectionDiagnosticsIntegrationTests.cpp" />
+    <ClCompile Include="diag\XamlPredicateWrapperDiagnosticsIntegrationTests.cpp" />
     <ClCompile Include="ETW\InputEvents\PointerInputTests.cpp" />
     <ClCompile Include="ETW\InputEvents\TouchInputTests.cpp" />
     <ClCompile Include="ETW\InputEvents\DragInputTests.cpp" />

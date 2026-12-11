@@ -91,6 +91,7 @@
     <ClInclude Include="graphics\image\BitmapSourceTests.h" />
     <ClInclude Include="graphics\image\CulledFromRenderWalk.h" />
     <ClInclude Include="graphics\image\CustomWicBitmap.h" />
+    <ClInclude Include="graphics\image\ImageCastingConnectionIntegrationTests.h" />
     <ClInclude Include="graphics\image\HdrOutputOverrideHelper.h" />
     <ClInclude Include="graphics\image\ImageDecodeCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\image\ImageEventWaitingContext.h" />
@@ -125,14 +126,17 @@
     <ClInclude Include="graphics\rendering\CompositionTargetTests.h" />
     <ClInclude Include="graphics\rendering\DebugCounterTests.h" />
     <ClInclude Include="graphics\rendering\DownloadableTextTests.h" />
+    <ClInclude Include="graphics\rendering\EllipseCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\ImageDownloadSchemeIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\FontFamilyModelTests.h" />
     <ClInclude Include="graphics\rendering\GeometryCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\GradientBrushCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\HighContrastAdjustmentTests.h" />
+    <ClInclude Include="graphics\rendering\HighContrastColorTracingIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\LTETests.h" />
     <ClInclude Include="graphics\rendering\Matrix3DProjectionTests.h" />
     <ClInclude Include="graphics\rendering\PlaneProjectionTests.h" />
+    <ClInclude Include="graphics\rendering\PlatformServicesCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\FontFamilyModelTests.h" />
     <ClInclude Include="graphics\rendering\PopupTests.h" />
     <ClInclude Include="graphics\rendering\PrimitiveTests.h" />
@@ -195,6 +199,7 @@
     <ClInclude Include="input\Focus\XYFocusTests.h" />
     <ClInclude Include="input\Gestures\BasicGestureTests.h" />
     <ClInclude Include="input\Gestures\BasicGestureManipulationTests.h" />
+    <ClInclude Include="input\Gestures\GestureEventArgsPositionIntegrationTests.h" />
     <ClInclude Include="input\Gestures\GestureTests.h" />
     <ClInclude Include="input\HitTest\GlobalBoundsTests.h" />
     <ClInclude Include="input\HitTest\HitTestBasic.h" />
@@ -215,6 +220,7 @@
     <ClInclude Include="shell\LockScreenTests.h" />
     <ClInclude Include="shell\StartMenuTests.h" />
     <ClInclude Include="stowed\StowedExceptionTests.h" />
+    <ClInclude Include="stowed\ErrorHelperCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\XamlRenderingBackgroundTaskCoverageIntegrationTests.h" />
     <ClInclude Include="stowed\ErrorContextCoverageIntegrationTests.h" />
     <ClInclude Include="text\ContextMenuTests.h" />
@@ -280,6 +286,7 @@
     <ClCompile Include="graphics\image\CustomWicBitmap.cpp" />
     <ClCompile Include="graphics\image\SVGImageSourceTests.cpp" />
     <ClCompile Include="graphics\image\LoadedImageSurfaceTests.cpp" />
+    <ClCompile Include="graphics\image\ImageCastingConnectionIntegrationTests.cpp" />
     <ClCompile Include="graphics\MediaPlayerElement\MediaHelperMPE.cpp" />
     <ClCompile Include="graphics\MediaPlayerElement\ClosedCaptionTestsMPE.cpp" />
     <ClCompile Include="graphics\MediaPlayerElement\MediaPlayerElementMTCCustomizationTests.cpp" />
@@ -298,6 +305,7 @@
     <ClCompile Include="graphics\rendering\ColorStringTests.cpp" />
     <ClCompile Include="graphics\rendering\ColorTextTests.cpp" />
     <ClCompile Include="graphics\rendering\DownloadableTextTests.cpp" />
+    <ClCompile Include="graphics\rendering\EllipseCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\ImageDownloadSchemeIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\RenderPropertyTests.cpp" />
     <ClCompile Include="graphics\rendering\RenderSurfaceCoverageIntegrationTests.cpp" />
@@ -325,12 +333,14 @@
     <ClCompile Include="graphics\rendering\LTETests.cpp" />
     <ClCompile Include="graphics\rendering\TransformToVisualTests.cpp" />
     <ClCompile Include="graphics\rendering\HighContrastAdjustmentTests.cpp" />
+    <ClCompile Include="graphics\rendering\HighContrastColorTracingIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\TextHighlighterTests.cpp" />
     <ClCompile Include="graphics\rendering\UIElementWeakCollectionTests.cpp" />
     <ClCompile Include="graphics\rendering\ThemeShadowTests.cpp" />
     <ClCompile Include="graphics\rendering\CaretBrowsingTests.cpp" />
     <ClCompile Include="graphics\rendering\CaretBrowsingAutomationIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\PlaneProjectionTests.cpp" />
+    <ClCompile Include="graphics\rendering\PlatformServicesCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\FontFamilyModelTests.cpp" />
     <ClCompile Include="graphics\SwapChain\SwapChainPanelTests.cpp" />
     <ClCompile Include="graphics\SwapChain\SCPTestHelper.cpp" />
@@ -374,6 +384,7 @@
     <ClCompile Include="input\Focus\XYFocusTests.cpp" />
     <ClCompile Include="input\Gestures\BasicGestureTests.cpp" />
     <ClCompile Include="input\Gestures\BasicGestureManipulationTests.cpp" />
+    <ClCompile Include="input\Gestures\GestureEventArgsPositionIntegrationTests.cpp" />
     <ClCompile Include="input\Gestures\GestureTests.cpp" />
     <ClCompile Include="input\HitTest\HitTestBasic.cpp" />
     <ClCompile Include="input\HitTest\HitTestTransform3D.cpp" />
@@ -394,6 +405,7 @@
     <ClCompile Include="shell\StartMenuTests.cpp" />
     <ClCompile Include="shell\ThemingTests.cpp" />
     <ClCompile Include="stowed\StowedExceptionTests.cpp" />
+    <ClCompile Include="stowed\ErrorHelperCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\XamlRenderingBackgroundTaskCoverageIntegrationTests.cpp" />
     <ClCompile Include="stowed\ErrorContextCoverageIntegrationTests.cpp" />
     <ClCompile Include="text\ContextMenuTests.cpp" />

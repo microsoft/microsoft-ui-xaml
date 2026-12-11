@@ -2,9 +2,17 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
+#include <MUX-ETWEvents.h>
 #include "XamlOptionalChangesTests.h"
 #include <XamlTailored.h>
+#include <TestCleanupWrapper.h>
+#include <PublicApiCallStartStopObserver.h>
+#include "TraceConsumerSession.h"
 #include <wrl/wrappers/corewrappers.h>
+#include <functional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #undef GetCurrentTime
 
@@ -13,6 +21,8 @@
 using namespace WEX::Logging;
 using namespace WEX::Common;
 using namespace Microsoft::WRL;
+using namespace Microsoft::UI::Xaml::Tests::Common;
+using namespace Microsoft::UI::Xaml::Tests::Common::HostingCoverage;
 
 namespace xaml_settings_abi = ABI::Microsoft::UI::Xaml::Settings;
 
@@ -207,6 +217,128 @@ void XamlOptionalChangesTests::UnrecognizedValueContract()
     enabled = TRUE;
     VERIFY_SUCCEEDED(statics->IsChangeEnabled(sentinel, &enabled));
     VERIFY_IS_FALSE(!!enabled);
+}
+
+void XamlOptionalChangesTests::StaticsWritePublicApiCallEvents()
+{
+    TestCleanupWrapper cleanup;
+
+    auto statics = GetStatics();
+
+    // Each generated static writes a PublicApiCall start event (HR 0) when it is entered and a stop event with its
+    // HRESULT when it returns, while the Xaml provider is enabled. The observer waits for both events of each call (matched by
+    // their IsStart field), so the start event and the stop event are each pinned to this method and HRESULT. The
+    // observer runs each call twice, once per event, so a call whose second run would change the checked result passes a
+    // separate repeat action.
+    TraceConsumerSession traceSession(WINDOWS_UI_XAML_ETW_PROVIDER);
+    TraceConsumer::EnableTracingByEventId(ApiFunctionCallStart_value);
+
+    std::vector<std::pair<std::wstring, PublicApiCallObservation>> observations;
+    const auto expectApiCallEvent = [&](const wchar_t* label, const wchar_t* methodName, HRESULT hr, const std::function<void()>& action, const std::function<void()>& repeatAction = nullptr)
+    {
+        observations.emplace_back(label, ObservePublicApiCallStartAndStop(label, methodName, hr, action, repeatAction));
+    };
+
+    BOOLEAN enabled = TRUE;
+    BOOLEAN mutated = FALSE;
+    BOOLEAN locked = TRUE;
+    HRESULT enableResult = E_PENDING;
+    HRESULT disableResult = E_PENDING;
+    HRESULT queryResult = E_PENDING;
+    HRESULT lockResult = E_PENDING;
+    HRESULT isLockedResult = E_PENDING;
+
+    // Unlocked: Enable, Query and Disable succeed.
+    expectApiCallEvent(L"EnableChange (unlocked)", L"XamlOptionalChanges_EnableChange", S_OK, [&]()
+    {
+        enableResult = statics->EnableChange(c_iconNoGrid, &mutated);
+    });
+    VERIFY_ARE_EQUAL(S_OK, enableResult);
+    VERIFY_IS_TRUE(!!mutated);
+
+    expectApiCallEvent(L"IsChangeEnabled (enabled)", L"XamlOptionalChanges_IsChangeEnabled", S_OK, [&]()
+    {
+        queryResult = statics->IsChangeEnabled(c_iconNoGrid, &enabled);
+    });
+    VERIFY_ARE_EQUAL(S_OK, queryResult);
+    VERIFY_IS_TRUE(!!enabled);
+
+    mutated = FALSE;
+    expectApiCallEvent(L"DisableChange (unlocked)", L"XamlOptionalChanges_DisableChange", S_OK, [&]()
+    {
+        disableResult = statics->DisableChange(c_iconNoGrid, &mutated);
+    });
+    VERIFY_ARE_EQUAL(S_OK, disableResult);
+    VERIFY_IS_TRUE(!!mutated);
+
+    enabled = TRUE;
+    VERIFY_SUCCEEDED(statics->IsChangeEnabled(c_iconNoGrid, &enabled));
+    VERIFY_IS_FALSE(!!enabled, L"DisableChange should clear the change again.");
+
+    // IsLocked reports the unlocked state, Lock performs the lock, and IsLocked then reports it.
+    expectApiCallEvent(L"IsLocked (unlocked)", L"XamlOptionalChanges_IsLocked", S_OK, [&]()
+    {
+        isLockedResult = statics->IsLocked(&locked);
+    });
+    VERIFY_ARE_EQUAL(S_OK, isLockedResult);
+    VERIFY_IS_FALSE(!!locked);
+
+    BOOLEAN lockPerformed = FALSE;
+    expectApiCallEvent(L"Lock", L"XamlOptionalChanges_Lock", S_OK, [&]()
+    {
+        lockResult = statics->Lock(&lockPerformed);
+    }, [&]()
+    {
+        // The second run finds the changes locked already; it only has to write the stop event.
+        BOOLEAN ignored = TRUE;
+        statics->Lock(&ignored);
+    });
+    VERIFY_ARE_EQUAL(S_OK, lockResult);
+    VERIFY_IS_TRUE(!!lockPerformed);
+
+    locked = FALSE;
+    VERIFY_SUCCEEDED(statics->IsLocked(&locked));
+    VERIFY_IS_TRUE(!!locked, L"Lock should leave the optional changes locked.");
+
+    // Locked: Enable and Disable fail, and the stop event carries that failure. Only the stop event has this HR.
+    mutated = TRUE;
+    expectApiCallEvent(L"EnableChange (locked)", L"XamlOptionalChanges_EnableChange", E_ILLEGAL_STATE_CHANGE, [&]()
+    {
+        enableResult = statics->EnableChange(c_iconNoGrid, &mutated);
+    });
+    VERIFY_ARE_EQUAL(E_ILLEGAL_STATE_CHANGE, enableResult);
+    VERIFY_IS_FALSE(!!mutated);
+
+    mutated = TRUE;
+    expectApiCallEvent(L"DisableChange (locked)", L"XamlOptionalChanges_DisableChange", E_ILLEGAL_STATE_CHANGE, [&]()
+    {
+        disableResult = statics->DisableChange(c_iconNoGrid, &mutated);
+    });
+    VERIFY_ARE_EQUAL(E_ILLEGAL_STATE_CHANGE, disableResult);
+    VERIFY_IS_FALSE(!!mutated);
+
+    // IsChangeEnabled still works when locked, and a second Lock reports that nothing was locked.
+    enabled = TRUE;
+    expectApiCallEvent(L"IsChangeEnabled (locked)", L"XamlOptionalChanges_IsChangeEnabled", S_OK, [&]()
+    {
+        queryResult = statics->IsChangeEnabled(c_iconNoGrid, &enabled);
+    });
+    VERIFY_ARE_EQUAL(S_OK, queryResult);
+    VERIFY_IS_FALSE(!!enabled);
+
+    lockPerformed = TRUE;
+    VERIFY_SUCCEEDED(statics->Lock(&lockPerformed));
+    VERIFY_IS_FALSE(!!lockPerformed, L"A second Lock should not perform a lock.");
+
+    traceSession.Stop();
+
+    for (const auto& observation : observations)
+    {
+        const std::wstring startMessage = observation.first + L": start event with HR 0";
+        const std::wstring stopMessage = observation.first + L": stop event with the call's HRESULT";
+        VERIFY_IS_TRUE(observation.second.startObserved, startMessage.c_str());
+        VERIFY_IS_TRUE(observation.second.stopObserved, stopMessage.c_str());
+    }
 }
 
 } } } } } }
