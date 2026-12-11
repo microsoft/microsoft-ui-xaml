@@ -4500,41 +4500,54 @@ void XamlIslandTests::RestartWithNewApplicationRefreshesMetadataProvider()
         L"<local:ProbeType2 xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:local='using:RestartMetadataProbe' />");
 }
 
-void XamlIslandTests::CoreShutdownClosesReplacementWindowCreatedInClosedHandler()
+void XamlIslandTests::CoreShutdownRejectsReplacementWindowCreatedInClosedHandler()
 {
     auto uiThread = RunOnNewThread([]()
     {
         ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
 
-        Window^ survivingReplacement1;
-        Window^ survivingReplacement2;
-        bool originalClosed = false;
-        bool replacement1Closed = false;
-        bool replacement2Closed = false;
+        Window^ survivingWindow1;
+        Window^ survivingWindow2;
+        int closedCount = 0;
+        int replacementAttemptCount = 0;
+        int replacementRejectedCount = 0;
         {
             auto dqc = DispatcherQueueController::CreateOnCurrentThread();
             auto wxm = WindowsXamlManager::InitializeForCurrentThread();
 
-            auto originalWindow = ref new Window();
-            originalWindow->Closed += ref new ::Windows::Foundation::TypedEventHandler<Platform::Object^, WindowEventArgs^>(
-                [&](Platform::Object^, WindowEventArgs^)
-                {
-                    originalClosed = true;
-                    survivingReplacement1 = ref new Window();
-                    survivingReplacement1->Closed += ref new ::Windows::Foundation::TypedEventHandler<Platform::Object^, WindowEventArgs^>(
-                        [&](Platform::Object^, WindowEventArgs^)
+            // Self-reattaching Closed handler that attempts to spawn a replacement Window on every close.
+            // Without rejecting Window activation during terminal shutdown, this would either escape
+            // single-pass teardown or keep a drain loop running indefinitely.
+            std::function<void(Window^)> attachSelfReplacingClosedHandler;
+            attachSelfReplacingClosedHandler = [&](Window^ target)
+            {
+                target->Closed += ref new ::Windows::Foundation::TypedEventHandler<Platform::Object^, WindowEventArgs^>(
+                    [&](Platform::Object^, WindowEventArgs^)
+                    {
+                        ++closedCount;
+                        ++replacementAttemptCount;
+                        try
                         {
-                            replacement1Closed = true;
-                            survivingReplacement2 = ref new Window();
-                            survivingReplacement2->Closed += ref new ::Windows::Foundation::TypedEventHandler<Platform::Object^, WindowEventArgs^>(
-                                [&](Platform::Object^, WindowEventArgs^)
-                                {
-                                    replacement2Closed = true;
-                                });
-                        });
-                });
+                            auto replacement = ref new Window();
+                            attachSelfReplacingClosedHandler(replacement);
+                        }
+                        catch (Platform::Exception^ ex)
+                        {
+                            if (ex->HResult == RO_E_CLOSED)
+                            {
+                                ++replacementRejectedCount;
+                            }
+                        }
+                    });
+            };
 
-            originalWindow->Activate();
+            survivingWindow1 = ref new Window();
+            survivingWindow2 = ref new Window();
+            attachSelfReplacingClosedHandler(survivingWindow1);
+            attachSelfReplacingClosedHandler(survivingWindow2);
+
+            survivingWindow1->Activate();
+            survivingWindow2->Activate();
             DrainMessageQueue();
 
             wxm = nullptr;
@@ -4543,16 +4556,14 @@ void XamlIslandTests::CoreShutdownClosesReplacementWindowCreatedInClosedHandler(
             VERIFY_IS_NULL(WindowsXamlManager::GetForCurrentThread());
         }
 
-        VERIFY_IS_TRUE(originalClosed);
-        VERIFY_IS_TRUE(replacement1Closed);
-        VERIFY_IS_TRUE(replacement2Closed);
-        VERIFY_IS_NOT_NULL(survivingReplacement1);
-        VERIFY_IS_NOT_NULL(survivingReplacement2);
+        VERIFY_ARE_EQUAL(2, closedCount);
+        VERIFY_ARE_EQUAL(2, replacementAttemptCount);
+        VERIFY_ARE_EQUAL(2, replacementRejectedCount);
 
-        // Release both replacement windows only after DXamlCore has been deleted;
-        // if either escaped core shutdown, ~DesktopWindowImpl would touch the deleted core.
-        survivingReplacement1 = nullptr;
-        survivingReplacement2 = nullptr;
+        // Release both pre-existing windows only after DXamlCore has been deleted;
+        // both must already be closed so ~DesktopWindowImpl does not touch the deleted core.
+        survivingWindow1 = nullptr;
+        survivingWindow2 = nullptr;
     });
 
     WaitForSingleObjectWithTimeout(uiThread);

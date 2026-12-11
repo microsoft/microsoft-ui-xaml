@@ -232,9 +232,9 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validate DynamicMetadataStorage releases a shut-down Application metadata provider and binds to a new Application after restart.")
     END_TEST_METHOD()
 
-    BEGIN_TEST_METHOD(CoreShutdownClosesReplacementWindowCreatedInClosedHandler)
+    BEGIN_TEST_METHOD(CoreShutdownRejectsReplacementWindowCreatedInClosedHandler)
         TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
-        TEST_METHOD_PROPERTY(L"Description", L"Validate XamlCore::Close closes a replacement Window created from a Window::Closed handler so it cannot outlive and dereference a deleted DXamlCore.")
+        TEST_METHOD_PROPERTY(L"Description", L"Validate XamlCore::Close closes already-registered Windows and rejects new Window activations (including repeated replacement attempts in Window::Closed) with RO_E_CLOSED so replacements cannot escape cleanup or hang shutdown.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(FocusVisualKindUpdatesEachUIThreadCore)

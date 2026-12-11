@@ -228,6 +228,11 @@ _Check_return_ HRESULT WindowsXamlManagerFactory::GetForCurrentThreadImpl(_Outpt
     return S_OK;
 }
 
+namespace
+{
+    thread_local bool s_isClosingCoreForCurrentThread = false;
+}
+
 /*static*/ ctl::ComPtr<WindowsXamlManager> WindowsXamlManager::GetForCurrentThread()
 {
     if (tls_xamlCore)
@@ -235,6 +240,11 @@ _Check_return_ HRESULT WindowsXamlManagerFactory::GetForCurrentThreadImpl(_Outpt
         return tls_xamlCore->GetForCurrentThread();    
     }
     return nullptr;
+}
+
+/*static*/ bool WindowsXamlManager::IsClosingCoreForCurrentThread()
+{
+    return s_isClosingCoreForCurrentThread;
 }
 
 _Check_return_ HRESULT WindowsXamlManager::XamlCore::Initialize(msy::IDispatcherQueue* dq)
@@ -452,6 +462,15 @@ _Check_return_ HRESULT WindowsXamlManager::XamlCore::Close()
     {
         CCoreServices* pCoreHandle = pCore->GetHandle();
         ASSERT(pCoreHandle); // Unexpected that we'd not have a valid CCoreServices at this point.
+
+        // Reject new Window activations once terminal core shutdown begins so Window::Closed or
+        // Unloaded handlers cannot create replacement Windows that either escape cleanup or keep
+        // this shutdown pass running indefinitely.
+        s_isClosingCoreForCurrentThread = true;
+        auto resetClosingGuard = wil::scope_exit([]()
+        {
+            s_isClosingCoreForCurrentThread = false;
+        });
 
         // Close all outstanding desktop Window instances before closing XamlIslandRootCollection
         // and deleting DXamlCore. Closing a Window's private DesktopWindowXamlSource alone leaves

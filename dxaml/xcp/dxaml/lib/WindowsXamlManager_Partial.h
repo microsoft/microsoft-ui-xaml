@@ -40,6 +40,9 @@ namespace DirectUI
         // (always returns null in legacy shutdown mode)
         static ctl::ComPtr<WindowsXamlManager> GetForCurrentThread();
 
+        // True while WindowsXamlManager::XamlCore::Close() is actively tearing down the current thread's core.
+        static bool IsClosingCoreForCurrentThread();
+
     private:
 
         void RaiseXamlShutdownCompletedOnThreadEvent(
