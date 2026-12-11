@@ -1470,8 +1470,9 @@ namespace DirectUI
                 _Out_opt_ BOOLEAN* pFound,
                 _In_opt_ const wf::Rect* pWindowLimit = nullptr);
 
-        // The part of the visible window that the scrollers above our ScrollViewer leave on screen, along the
-        // virtualization direction. isClipped is false (and pageWindow the visible window) when they show all of it.
+        // When our ScrollViewer has nothing to scroll, the part of the visible window that the scrollers above it leave
+        // on screen, along the virtualization direction. isClipped is false (and pageWindow the visible window) when our
+        // ScrollViewer scrolls or the scrollers above it show all of the window.
         _Check_return_ HRESULT GetPageWindowClippedByOuterScrollers(
                 _Out_ wf::Rect* pageWindow,
                 _Out_ bool* isClipped);

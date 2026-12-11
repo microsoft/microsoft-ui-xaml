@@ -89,8 +89,9 @@ Cleanup:
 
 // Our visible window comes from the viewport of our own ScrollViewer. When that ScrollViewer is inside other
 // scrollers and is laid out larger than they show (for example, a ListView given unlimited height inside another
-// ScrollViewer: its viewport then covers every item), only part of the window is on screen. This clips the visible
-// window, along the virtualization direction, to the viewports of the scrollers above our ScrollViewer.
+// ScrollViewer: its viewport then covers every item and it has nothing to scroll), only part of the window is on
+// screen. This clips the visible window, along the virtualization direction, to the viewports of the scrollers above
+// our ScrollViewer. Used for page navigation only.
 _Check_return_ HRESULT ModernCollectionBasePanel::GetPageWindowClippedByOuterScrollers(
     _Out_ wf::Rect* pageWindow,
     _Out_ bool* isClipped)
@@ -108,6 +109,24 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GetPageWindowClippedByOuterScr
     xaml_controls::Orientation orientation;
     IFC_RETURN(m_spLayoutStrategy->GetVirtualizationDirection(&orientation));
     const bool isHorizontal = orientation == xaml_controls::Orientation_Horizontal;
+
+    // Only a ScrollViewer that has nothing to scroll (for example, it was given unlimited size and lays the panel
+    // out at its full extent) makes its viewport a useless page. A ScrollViewer that scrolls keeps paging by its
+    // viewport, even when outer scrollers hide part of it.
+    DOUBLE scrollableSize = 0.0;
+    if (isHorizontal)
+    {
+        IFC_RETURN(scrollViewer->get_ScrollableWidth(&scrollableSize));
+    }
+    else
+    {
+        IFC_RETURN(scrollViewer->get_ScrollableHeight(&scrollableSize));
+    }
+    if (scrollableSize > 0.5)
+    {
+        return S_OK;
+    }
+
     const FLOAT windowStart = isHorizontal ? visibleWindow.X : visibleWindow.Y;
     const FLOAT windowEnd = windowStart + (isHorizontal ? visibleWindow.Width : visibleWindow.Height);
     FLOAT start = windowStart;
