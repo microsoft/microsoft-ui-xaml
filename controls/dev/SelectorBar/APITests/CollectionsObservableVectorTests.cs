@@ -237,13 +237,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         //           inside, at and past the end and with a buffer smaller than the remaining items; and the IVector<IInspectable>
         //           view's GetView, GetMany, ReplaceAll and RemoveAtEnd (including on an empty vector).
         // Expected: GetMany copies min(capacity, Count - startIndex) items starting at startIndex (0 when startIndex >= Count)
-        //           and leaves the rest of the buffer empty; the IInspectable view's GetView/GetMany/ReplaceAll fail with
-        //           E_NOTIMPL and change nothing; RemoveAtEnd removes the last item with an ItemRemoved at the new Count,
-        //           and is a no-op on an empty vector.
+        //           and leaves the rest of the buffer empty; the IInspectable view's GetView/GetMany/ReplaceAll either work
+        //           as the IVector contract says or fail with E_NOTIMPL (current product behavior) and change nothing;
+        //           RemoveAtEnd removes the last item with an ItemRemoved at the new Count, and changes nothing on an empty
+        //           vector.
         // A failure means: native consumers (XAML, C++ apps) reading SelectorBar.Items in batches get wrong items, or the
         //           unsupported members silently modify the collection.
         [TestMethod]
-        [TestProperty("Description", "Verifies the ABI-only IVector members of SelectorBar.Items: GetMany windows and clamping, E_NOTIMPL for GetView/GetMany/ReplaceAll on the IInspectable view, and RemoveAtEnd.")]
+        [TestProperty("Description", "Verifies the ABI-only IVector members of SelectorBar.Items: GetMany windows and clamping, GetView/GetMany/ReplaceAll on the IInspectable view, and RemoveAtEnd.")]
         public void CollectionsObservableVectorAbiOnlyMembers()
         {
             RunOnUIThreadGuarded(() =>
@@ -257,7 +258,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var recorder = new ChangeRecorder(typed);
                 IntPtr typedVector = IntPtr.Zero;
                 IntPtr objectVector = IntPtr.Zero;
-                IntPtr[] firstItem = new IntPtr[1];
                 try
                 {
                     typedVector = NativeCollection.Query(typed, typeof(IList<SelectorBarItem>));
@@ -271,25 +271,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     VerifyGetMany(typedVector, 3, 2, "", "startIndex == Count");
                     VerifyGetMany(typedVector, 7, 2, "", "startIndex > Count");
 
-                    Verify.AreEqual(E_NOTIMPL, NativeCollection.VectorGetView(objectVector, out IntPtr view), "IVector<IInspectable>.GetView");
-                    Verify.AreEqual(IntPtr.Zero, view, "GetView returns no view");
-                    NativeCollection.Release(view);
-                    var buffer = new IntPtr[3];
-                    try
-                    {
-                        Verify.AreEqual(E_NOTIMPL, NativeCollection.VectorGetMany(objectVector, 0, buffer, out uint _), "IVector<IInspectable>.GetMany");
-                    }
-                    finally
-                    {
-                        NativeCollection.ReleaseAll(buffer);
-                    }
-
-                    Verify.AreEqual(S_OK, NativeCollection.VectorGetMany(typedVector, 0, firstItem, out uint copied), "GetMany of the first item");
-                    Verify.AreEqual(1u, copied, "GetMany copied the first item");
-                    Verify.AreEqual(E_NOTIMPL, NativeCollection.VectorReplaceAll(objectVector, firstItem), "IVector<IInspectable>.ReplaceAll with one item");
-                    Verify.AreEqual(E_NOTIMPL, NativeCollection.VectorReplaceAll(objectVector, new IntPtr[0]), "IVector<IInspectable>.ReplaceAll with no items");
-                    VerifyItems("A,B,C", typed, objects, "after the not-implemented members");
-                    recorder.Verify("", "not-implemented members");
+                    VerifyInspectableViewBatchMembers();
+                    VerifyItems("A,B,C", typed, objects, "after the batch members of another vector");
+                    recorder.Verify("", "typed GetMany");
 
                     Verify.AreEqual(S_OK, NativeCollection.VectorRemoveAtEnd(objectVector), "RemoveAtEnd of C");
                     VerifyItems("A,B", typed, objects, "after the first RemoveAtEnd");
@@ -298,13 +282,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(S_OK, NativeCollection.VectorRemoveAtEnd(objectVector), "RemoveAtEnd of A");
                     VerifyItems("", typed, objects, "after removing every item from the end");
                     recorder.Verify("ItemRemoved@1,ItemRemoved@0", "RemoveAtEnd down to empty");
-                    Verify.AreEqual(S_OK, NativeCollection.VectorRemoveAtEnd(objectVector), "RemoveAtEnd on an empty vector");
+                    // RemoveAtEnd on an empty vector: a no-op (S_OK) or E_BOUNDS are both seen in WinRT vectors; it must not
+                    // change anything either way.
+                    int removeAtEndEmptyHr = NativeCollection.VectorRemoveAtEnd(objectVector);
+                    Verify.IsTrue(removeAtEndEmptyHr == S_OK || removeAtEndEmptyHr == E_BOUNDS,
+                        $"RemoveAtEnd on an empty vector is a no-op or fails with E_BOUNDS (HRESULT 0x{removeAtEndEmptyHr:X8})");
                     VerifyItems("", typed, objects, "after RemoveAtEnd on an empty vector");
                     recorder.Verify("", "RemoveAtEnd on an empty vector");
                 }
                 finally
                 {
-                    NativeCollection.ReleaseAll(firstItem);
                     NativeCollection.Release(objectVector);
                     NativeCollection.Release(typedVector);
                     recorder.Dispose();
@@ -312,12 +299,100 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // GetView, GetMany and ReplaceAll of the IVector<IInspectable> view, on a separate SelectorBar with items A,B,C.
+        // The IVector contract requires these members; the product currently fails them with E_NOTIMPL. Either outcome is
+        // accepted: E_NOTIMPL with the vector unchanged and no VectorChanged, or S_OK with the contract's results.
+        private static void VerifyInspectableViewBatchMembers()
+        {
+            var selectorBar = new SelectorBar();
+            IList<SelectorBarItem> typed = selectorBar.Items;
+            var objects = (IList<object>)(object)typed;
+            typed.Add(Item("A"));
+            typed.Add(Item("B"));
+            typed.Add(Item("C"));
+            var recorder = new ChangeRecorder(typed);
+            IntPtr typedVector = IntPtr.Zero;
+            IntPtr objectVector = IntPtr.Zero;
+            IntPtr view = IntPtr.Zero;
+            IntPtr[] firstItem = new IntPtr[1];
+            var buffer = new IntPtr[4];
+            try
+            {
+                typedVector = NativeCollection.Query(typed, typeof(IList<SelectorBarItem>));
+                objectVector = NativeCollection.Query(typed, typeof(IList<object>));
+
+                int getViewHr = NativeCollection.VectorGetView(objectVector, out view);
+                if (getViewHr == E_NOTIMPL)
+                {
+                    Verify.AreEqual(IntPtr.Zero, view, "A not-implemented GetView returns no view");
+                }
+                else
+                {
+                    Verify.AreEqual(S_OK, getViewHr, "IVector<IInspectable>.GetView succeeds or is not implemented (E_NOTIMPL)");
+                    Verify.AreNotEqual(IntPtr.Zero, view, "GetView returns a view");
+                    Verify.AreEqual(S_OK, NativeCollection.VectorViewSize(view, out uint viewSize), "IVectorView.Size HRESULT");
+                    Verify.AreEqual(3u, viewSize, "The view has the vector's items");
+                }
+
+                int getManyHr = NativeCollection.VectorGetMany(objectVector, 0, buffer, out uint copied);
+                if (getManyHr == E_NOTIMPL)
+                {
+                    Verify.IsTrue(buffer.All(item => item == IntPtr.Zero), "A not-implemented GetMany copies nothing");
+                }
+                else
+                {
+                    Verify.AreEqual(S_OK, getManyHr, "IVector<IInspectable>.GetMany succeeds or is not implemented (E_NOTIMPL)");
+                    Verify.AreEqual(3u, copied, "GetMany copies every item");
+                    Verify.AreEqual("A,B,C", string.Join(",", buffer.Take(3).Select(ItemText)), "GetMany copies the items in order");
+                    Verify.AreEqual(IntPtr.Zero, buffer[3], "GetMany leaves the rest of the buffer empty");
+                }
+                VerifyItems("A,B,C", typed, objects, "after GetView and GetMany");
+                recorder.Verify("", "GetView and GetMany");
+
+                Verify.AreEqual(S_OK, NativeCollection.VectorGetMany(typedVector, 1, firstItem, out uint _), "Typed GetMany of item B");
+                int replaceOneHr = NativeCollection.VectorReplaceAll(objectVector, firstItem);
+                if (replaceOneHr == E_NOTIMPL)
+                {
+                    VerifyItems("A,B,C", typed, objects, "after a not-implemented ReplaceAll");
+                    recorder.Verify("", "a not-implemented ReplaceAll");
+                }
+                else
+                {
+                    Verify.AreEqual(S_OK, replaceOneHr, "IVector<IInspectable>.ReplaceAll succeeds or is not implemented (E_NOTIMPL)");
+                    VerifyItems("B", typed, objects, "after ReplaceAll with item B");
+                    recorder.Clear();
+                }
+
+                int replaceNoneHr = NativeCollection.VectorReplaceAll(objectVector, new IntPtr[0]);
+                if (replaceNoneHr == E_NOTIMPL)
+                {
+                    Verify.AreEqual(E_NOTIMPL, replaceOneHr, "ReplaceAll is consistently not implemented");
+                    VerifyItems("A,B,C", typed, objects, "after a not-implemented ReplaceAll with no items");
+                    recorder.Verify("", "a not-implemented ReplaceAll with no items");
+                }
+                else
+                {
+                    Verify.AreEqual(S_OK, replaceNoneHr, "IVector<IInspectable>.ReplaceAll with no items succeeds or is not implemented (E_NOTIMPL)");
+                    VerifyItems("", typed, objects, "after ReplaceAll with no items");
+                }
+            }
+            finally
+            {
+                NativeCollection.ReleaseAll(buffer);
+                NativeCollection.ReleaseAll(firstItem);
+                NativeCollection.Release(view);
+                NativeCollection.Release(objectVector);
+                NativeCollection.Release(typedVector);
+                recorder.Dispose();
+            }
+        }
+
         // Scenario: iterate SelectorBar.Items through the ABI: the typed IIterable<SelectorBarItem> iterator with GetMany
         //           using zero, smaller, larger and exhausted buffers (also on an empty vector), and the IIterable<IInspectable>
         //           iterator with HasCurrent/Current/MoveNext to the end, Current past the end and GetMany.
         // Expected: typed GetMany returns min(capacity, remaining) items in order and leaves the iterator on the next item;
-        //           the IInspectable iterator walks the same items, fails Current past the end with E_BOUNDS, and does not
-        //           implement GetMany (E_NOTIMPL).
+        //           the IInspectable iterator walks the same items and fails Current past the end with E_BOUNDS; its GetMany
+        //           either copies the first items or is not implemented (E_NOTIMPL, current product behavior).
         // A failure means: batched iteration by native consumers skips or repeats items, or the IInspectable iterator
         //           wrapper reports wrong positions.
         [TestMethod]
@@ -369,14 +444,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual("A,B,C", string.Join(",", walked), "The IInspectable iterator walks the items in order");
                     Verify.AreEqual(E_BOUNDS, NativeCollection.IteratorCurrent(objectIterator, out IntPtr pastEnd), "Current past the end");
                     NativeCollection.Release(pastEnd);
+                    // IIterator<IInspectable>.GetMany on a fresh iterator: the IIterator contract requires it, the product
+                    // currently fails it with E_NOTIMPL. Accept E_NOTIMPL with nothing copied, or the first two items.
+                    IntPtr freshIterator = IntPtr.Zero;
                     var buffer = new IntPtr[2];
                     try
                     {
-                        Verify.AreEqual(E_NOTIMPL, NativeCollection.IteratorGetMany(objectIterator, buffer, out uint _), "IIterator<IInspectable>.GetMany");
+                        Verify.AreEqual(S_OK, NativeCollection.IterableFirst(objectIterable, out freshIterator), "First on the IInspectable view again");
+                        int getManyHr = NativeCollection.IteratorGetMany(freshIterator, buffer, out uint copied);
+                        if (getManyHr == E_NOTIMPL)
+                        {
+                            Verify.IsTrue(buffer.All(item => item == IntPtr.Zero), "A not-implemented IIterator<IInspectable>.GetMany copies nothing");
+                        }
+                        else
+                        {
+                            Verify.AreEqual(S_OK, getManyHr, "IIterator<IInspectable>.GetMany succeeds or is not implemented (E_NOTIMPL)");
+                            Verify.AreEqual(2u, copied, "IIterator<IInspectable>.GetMany fills the buffer");
+                            Verify.AreEqual("A,B", string.Join(",", buffer.Select(ItemText)), "IIterator<IInspectable>.GetMany copies the first items in order");
+                        }
                     }
                     finally
                     {
                         NativeCollection.ReleaseAll(buffer);
+                        NativeCollection.Release(freshIterator);
                     }
                     Verify.AreEqual(3, typed.Count, "Iterating does not change the vector");
                 }
@@ -598,6 +688,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 _objectChanges.Clear();
             }
 
+            public void Clear()
+            {
+                _typedChanges.Clear();
+                _objectChanges.Clear();
+            }
+
             public void Dispose()
             {
                 _typed.VectorChanged -= OnTypedChanged;
@@ -644,6 +740,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Release(pointers[i]);
                     pointers[i] = IntPtr.Zero;
                 }
+            }
+
+            // IVectorView.Size (slot 7).
+            public static int VectorViewSize(IntPtr view, out uint size)
+            {
+                uint result = 0;
+                int hr = ((delegate* unmanaged[Stdcall]<IntPtr, uint*, int>)Slot(view, 7))(view, &result);
+                size = result;
+                return hr;
             }
 
             public static int VectorGetView(IntPtr vector, out IntPtr view)

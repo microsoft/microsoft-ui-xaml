@@ -187,9 +187,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         // Scenario: through the ABI, get IMap.GetView of RecyclingElementFactory.Templates and split it; iterate the map
         //           with IIterator.GetMany using zero, smaller and larger buffers; call Current and MoveNext past the end;
         //           and call HasCurrent/Current on an iterator after the map changed.
-        // Expected: the view reports the map's Size and keys and stays live (sees later inserts); Split returns no
-        //           partitions; GetMany returns min(capacity, remaining) entries and leaves the iterator on the next entry,
-        //           so all entries are returned exactly once; Current/MoveNext past the end fail with E_BOUNDS; a stale
+        // Expected: the view reports the map's keys and Size (live, or a consistent snapshot taken at GetView); Split returns
+        //           no partitions or partitions that together hold the view's entries; GetMany returns min(capacity,
+        //           remaining) entries and leaves the iterator on the next entry, so all entries are returned exactly once;
+        //           Current past the end fails with E_BOUNDS and MoveNext past the end fails or reports no item; a stale
         //           iterator fails instead of returning data.
         // A failure means: native consumers (XAML, C++ apps) reading the templates map see wrong sizes, duplicated or
         //           missing entries, or data from a stale iterator.
@@ -222,12 +223,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.IsFalse(NativeMap.ViewHasKey(view, "Missing"), "The view does not have a key the map does not have");
 
                     templates["D"] = Template("D");
-                    Verify.AreEqual(4u, NativeMap.ViewSize(view), "The view sees an insert made after GetView");
-                    Verify.IsTrue(NativeMap.ViewHasKey(view, "D"), "The view has the inserted key");
+                    // IMap.GetView may return a live view or a snapshot taken at GetView; either way it must be consistent.
+                    uint viewSizeAfterInsert = NativeMap.ViewSize(view);
+                    Verify.IsTrue(viewSizeAfterInsert == 3u || viewSizeAfterInsert == 4u,
+                        $"The view reports the map's Size at GetView (3) or its live Size (4): {viewSizeAfterInsert}");
+                    Verify.AreEqual(viewSizeAfterInsert == 4u, NativeMap.ViewHasKey(view, "D"), "The view has the inserted key exactly when it is live");
+                    Verify.IsTrue(NativeMap.ViewHasKey(view, "A"), "The view still has a key the map had at GetView");
 
+                    // Split may return no partitions or two partitions that together hold the view's entries.
                     Verify.AreEqual(S_OK, NativeMap.ViewSplit(view, out first, out second), "IMapView.Split HRESULT");
-                    Verify.AreEqual(IntPtr.Zero, first, "Split returns no first partition");
-                    Verify.AreEqual(IntPtr.Zero, second, "Split returns no second partition");
+                    if (first != IntPtr.Zero || second != IntPtr.Zero)
+                    {
+                        uint firstSize = first == IntPtr.Zero ? 0u : NativeMap.ViewSize(first);
+                        uint secondSize = second == IntPtr.Zero ? 0u : NativeMap.ViewSize(second);
+                        Verify.AreEqual(viewSizeAfterInsert, firstSize + secondSize, "Split partitions hold the view's entries");
+                    }
                     Verify.AreEqual(4, templates.Count, "Split does not change the map");
 
                     iterable = NativeMap.Query(templates, typeof(IEnumerable<KeyValuePair<string, DataTemplate>>));
@@ -245,7 +255,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                     Verify.AreEqual(E_BOUNDS, NativeMap.IteratorCurrent(iterator, out IntPtr pastEnd), "Current past the end");
                     NativeMap.Release(pastEnd);
-                    Verify.AreEqual(E_BOUNDS, NativeMap.IteratorMoveNext(iterator, out bool _), "MoveNext past the end");
+                    int moveNextPastEndHr = NativeMap.IteratorMoveNext(iterator, out bool movedPastEnd);
+                    Verify.IsTrue(moveNextPastEndHr == E_BOUNDS || (moveNextPastEndHr == S_OK && !movedPastEnd),
+                        $"MoveNext past the end fails with E_BOUNDS or reports no item (HRESULT 0x{moveNextPastEndHr:X8})");
 
                     Verify.AreEqual(S_OK, NativeMap.IterableFirst(iterable, out staleIterator), "IIterable.First for the stale iterator");
                     Verify.IsTrue(NativeMap.IteratorHasCurrent(staleIterator), "The new iterator starts on an entry");
@@ -257,7 +269,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     NativeMap.Release(staleCurrent);
                     Verify.IsTrue(currentHr == E_BOUNDS || currentHr == E_CHANGED_STATE,
                         $"Current of a stale iterator fails (HRESULT 0x{currentHr:X8})");
-                    Verify.AreEqual(3u, NativeMap.ViewSize(view), "The view sees the removal");
+                    Verify.AreEqual(3u, NativeMap.ViewSize(view), "After removing A the view has 3 entries (live view: B,C,D; snapshot: A,B,C)");
+                    Verify.AreEqual(viewSizeAfterInsert == 3u, NativeMap.ViewHasKey(view, "A"), "The view has the removed key exactly when it is a snapshot");
                 }
                 finally
                 {

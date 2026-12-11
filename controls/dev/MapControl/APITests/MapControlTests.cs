@@ -24,8 +24,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         //           again, letting the UI thread go idle after each edit.
         // Expected: every edit succeeds and the layer's MapElements hold exactly the expected icons (same objects), in
         //           order, with their locations; the map keeps the layer.
-        // A failure means: the layer's change handling (which keeps a parallel list of element ids for the web map) gets
-        //           out of sync with MapElements, so editing a layer before the map loads fails or loses icons.
+        // A failure means: editing a layer's MapElements before the map loads fails or leaves the wrong icons; an
+        //           out-of-range access in the layer's element-id bookkeeping (a fire_and_forget handler) surfaces as a
+        //           crash of the test.
         [TestMethod]
         [TestProperty("Description", "Verifies inserting, replacing, removing and clearing MapIcons of a MapElementsLayer whose MapControl has not loaded its web view.")]
         public void MapControlLayerElementEditsBeforeTheMapLoads()
