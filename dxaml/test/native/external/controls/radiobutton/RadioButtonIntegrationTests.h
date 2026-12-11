@@ -122,6 +122,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that checked RadioButtons of the default group in parsed nested panels that have no framework peer yet keep exactly one checked button per parent panel after entering the live tree.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifySelectionItemEventsFollowIsChecked)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that, with UIA selection-item listeners, checking a RadioButton raises ElementSelected on it and ElementRemovedFromSelection on the button of its group that the check unchecks, and nothing else.")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // Uses the in-proc UIA client.
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(RadioButtonInCycleTabFocusDoesNotCauseInfiniteLoop)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing the up or down arrow with focus on a radio button when there is no other radio button to give focus to does not cause an infinite loop with TabFocusNavigation='Cycle'.")
         END_TEST_METHOD()

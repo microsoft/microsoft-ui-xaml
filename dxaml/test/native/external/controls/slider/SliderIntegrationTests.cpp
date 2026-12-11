@@ -1274,6 +1274,134 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
+    void SliderIntegrationTests::VerifyThumbDragSnapsToTicksOfSlider()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml::FrameworkElement^ track = nullptr;
+        xaml_primitives::Thumb^ thumb = nullptr;
+        double trackWidth = 0;
+        double thumbWidth = 0;
+        auto dragDeltaCount = std::make_shared<int>(0);
+        auto dragCompletedEvent = std::make_shared<Event>();
+        auto dragDeltaRegistration = CreateSafeEventRegistration(xaml_primitives::Thumb, DragDelta);
+        auto dragCompletedRegistration = CreateSafeEventRegistration(xaml_primitives::Thumb, DragCompleted);
+
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Slider x:Name="slider" Width="300" Maximum="100" Value="0" SnapsTo="Ticks" TickFrequency="25" StepFrequency="1" />
+                    </StackPanel>)"));
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            track = TreeHelper::GetVisualChildByName(slider, L"HorizontalTemplate");
+            thumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb"));
+            trackWidth = track->ActualWidth;
+            thumbWidth = thumb->ActualWidth;
+            dragDeltaRegistration.Attach(thumb, ref new xaml_primitives::DragDeltaEventHandler(
+                [dragDeltaCount](Platform::Object^, xaml_primitives::DragDeltaEventArgs^) { ++*dragDeltaCount; }));
+            dragCompletedRegistration.Attach(thumb, ref new xaml_primitives::DragCompletedEventHandler(
+                [dragCompletedEvent](Platform::Object^, xaml_primitives::DragCompletedEventArgs^) { dragCompletedEvent->Set(); }));
+        });
+        LOG_OUTPUT(L"Track width %f, thumb width %f", trackWidth, thumbWidth);
+        VERIFY_IS_GREATER_THAN(trackWidth, thumbWidth);
+
+        // Dragging the thumb itself by 40% of the clickable length moves the value to about 40, which snaps to the 50 tick
+        // (a half-tick snap would give 37.5).
+        const int dragDistance = static_cast<int>(std::lround(0.4 * (trackWidth - thumbWidth)));
+        TestServices::InputHelper->DragFromCenter(thumb, dragDistance, 0, 0.5 /* velocityFactor */);
+        VERIFY_IS_TRUE(dragCompletedEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
+        TestServices::WindowHelper->WaitForIdle();
+
+        double value = -1;
+        double intermediateValue = -1;
+        int dragDeltas = 0;
+        RunOnUIThread([&]()
+        {
+            value = slider->Value;
+            intermediateValue = slider->IntermediateValue;
+            dragDeltas = *dragDeltaCount;
+            dragDeltaRegistration.Detach();
+            dragCompletedRegistration.Detach();
+        });
+        LOG_OUTPUT(L"Thumb DragDelta raised %d times; Value %f, IntermediateValue %f", dragDeltas, value, intermediateValue);
+        VERIFY_IS_GREATER_THAN(dragDeltas, 0);
+        VERIFY_ARE_EQUAL(50.0, value);
+        VERIFY_ARE_EQUAL(50.0, intermediateValue);
+    }
+
+    void SliderIntegrationTests::VerifyHeldHeaderScrollViewerTakesFocusFromSlider()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::ScrollViewer^ header = nullptr;
+        auto rightTappedEvent = std::make_shared<Event>();
+        auto rightTappedRegistration = CreateSafeEventRegistration(xaml_controls::Slider, RightTapped);
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Slider x:Name="slider" Width="300" Maximum="100" Value="30">
+                            <Slider.Header>
+                                <ScrollViewer x:Name="header" IsTabStop="True" Width="200" Height="40">
+                                    <TextBlock Text="Header" />
+                                </ScrollViewer>
+                            </Slider.Header>
+                        </Slider>
+                    </StackPanel>)"));
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            header = safe_cast<xaml_controls::ScrollViewer^>(rootPanel->FindName(L"header"));
+            rightTappedRegistration.Attach(slider, ref new xaml_input::RightTappedEventHandler([rightTappedEvent](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^)
+            {
+                rightTappedEvent->Set();
+            }));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The focusable ScrollViewer in the header takes focus on the right tap and handles it, so the Slider leaves the
+        // right tap alone: its value doesn't change and it doesn't take focus.
+        TestServices::InputHelper->Hold(header);
+        VERIFY_IS_TRUE(rightTappedEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
+        bool headerFocused = false;
+        for (int i = 0; i < 50 && !headerFocused; ++i)
+        {
+            RunOnUIThread([&]() { headerFocused = header->FocusState != xaml::FocusState::Unfocused; });
+            if (!headerFocused)
+            {
+                ::Sleep(100);
+            }
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        double value = -1;
+        double intermediateValue = -1;
+        xaml::FocusState sliderFocus = xaml::FocusState::Keyboard;
+        RunOnUIThread([&]()
+        {
+            value = slider->Value;
+            intermediateValue = slider->IntermediateValue;
+            sliderFocus = slider->FocusState;
+            rightTappedRegistration.Detach();
+        });
+        LOG_OUTPUT(L"Header focused %d; Value %f, IntermediateValue %f, Slider FocusState %d", headerFocused, value, intermediateValue, static_cast<int>(sliderFocus));
+        VERIFY_IS_TRUE(headerFocused);
+        VERIFY_ARE_EQUAL(30.0, value);
+        VERIFY_ARE_EQUAL(30.0, intermediateValue);
+        VERIFY_ARE_EQUAL(xaml::FocusState::Unfocused, sliderFocus);
+    }
+
     void SliderIntegrationTests::VerifyThumbToolTipConverterAndFormattingOfSlider()
     {
         TestCleanupWrapper cleanup;

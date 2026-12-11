@@ -118,6 +118,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyThumbDragSnapsToTicksOfSlider)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that dragging the thumb of a Slider with SnapsTo=Ticks raises the thumb's DragDelta and snaps Value and IntermediateValue to the closest tick.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyHeldHeaderScrollViewerTakesFocusFromSlider)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a press-and-hold (right tap) on a focusable ScrollViewer in a Slider's header is taken by that ScrollViewer (it takes focus) and leaves the Slider's value, intermediate value and focus unchanged.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyThumbToolTipConverterAndFormattingOfSlider)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that setting ThumbToolTipValueConverter after the template is applied replaces the default ToolTips of both thumbs and that the keyboard thumb ToolTip then shows the converter output, and that the default formatting shows as many decimals as StepFrequency (at most 4).")
         END_TEST_METHOD()

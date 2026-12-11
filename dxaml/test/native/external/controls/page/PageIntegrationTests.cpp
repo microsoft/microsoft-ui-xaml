@@ -448,6 +448,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         const Layout visibleBounds = readLayout(L"Visible bounds again");
         VERIFY_ARE_EQUAL(visibleBounds.topHeight, visibleBounds.childY);
         VERIFY_ARE_EQUAL(visibleBounds.pageHeight - visibleBounds.topHeight - visibleBounds.bottomHeight, visibleBounds.childHeight);
+
+        // Switch to the window bounds again, this time without invalidating the page: nothing re-lays it out by itself.
+        layoutToWindowBounds.Initialize(RuntimeFeatureBehavior::RuntimeEnabledFeature::ShrinkApplicationViewVisibleBounds, true);
+        TestServices::WindowHelper->WaitForIdle();
+        const Layout notInvalidated = readLayout(L"Window bounds again, page not invalidated");
+        VERIFY_ARE_EQUAL(visibleBounds.topHeight, notInvalidated.childY);
+        VERIFY_ARE_EQUAL(visibleBounds.childHeight, notInvalidated.childHeight);
+
+        // Hiding and showing the window changes the XamlRoot (IsHostVisible) but not its size. A full-window page lays itself
+        // out again on every XamlRoot change, so it now picks up the window bounds and the content fills the page.
+        HRESULT hideResult = E_FAIL;
+        RunOnUIThread([&]() { hideResult = CallAndGetHResult([&]() { window->AppWindow->Hide(); }); });
+        VERIFY_SUCCEEDED(hideResult);
+        VERIFY_IS_TRUE(WaitForUICondition([&]() { return !xamlRoot->IsHostVisible; }, L"the XamlRoot to report the hidden host"));
+        HRESULT showResult = E_FAIL;
+        RunOnUIThread([&]() { showResult = CallAndGetHResult([&]() { window->AppWindow->Show(); }); });
+        VERIFY_SUCCEEDED(showResult);
+        VERIFY_IS_TRUE(WaitForUICondition([&]() { return xamlRoot->IsHostVisible; }, L"the XamlRoot to report the visible host"));
+        VERIFY_IS_TRUE(WaitForUICondition([&]() { return child->ActualHeight == page->ActualHeight; }, L"the content to fill the page after the XamlRoot changed"));
+        TestServices::WindowHelper->WaitForIdle();
+        const Layout afterRootChange = readLayout(L"After hiding and showing the window");
+        VERIFY_IS_GREATER_THAN(afterRootChange.changedCount, notInvalidated.changedCount);
+        VERIFY_ARE_EQUAL(notInvalidated.rootWidth, afterRootChange.rootWidth);
+        VERIFY_ARE_EQUAL(notInvalidated.rootHeight, afterRootChange.rootHeight);
+        VERIFY_ARE_EQUAL(0, afterRootChange.childY);
+        VERIFY_ARE_EQUAL(afterRootChange.pageWidth, afterRootChange.childWidth);
+        VERIFY_ARE_EQUAL(afterRootChange.pageHeight, afterRootChange.childHeight);
 #endif
     }
 

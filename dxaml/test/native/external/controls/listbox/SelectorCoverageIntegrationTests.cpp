@@ -2348,4 +2348,115 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_FALSE(isOpen);
     }
 
+    void SelectorCoverageIntegrationTests::VerifyPressAndHoldOnItemSelectsInComboBox()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureForegroundWindow();
+
+        auto root = Load(L"<ComboBox x:Name='combo' Width='200' SelectedIndex='0'>"
+            L"<ComboBoxItem Content='a'/><ComboBoxItem x:Name='held' Content='b'/><ComboBoxItem x:Name='handledHeld' Content='c'/>"
+            L"<ComboBoxItem><ScrollViewer x:Name='nested' IsTabStop='True' Width='150' Height='30'><TextBlock Text='d'/></ScrollViewer></ComboBoxItem></ComboBox>");
+        if (!root)
+        {
+            return;
+        }
+        xaml_controls::ComboBox^ combo = nullptr;
+        xaml_controls::ComboBoxItem^ held = nullptr;
+        xaml_controls::ComboBoxItem^ handledHeld = nullptr;
+        xaml_controls::ScrollViewer^ nested = nullptr;
+        RunOnUIThread([&]()
+        {
+            combo = dynamic_cast<xaml_controls::ComboBox^>(root->FindName(L"combo"));
+            nested = dynamic_cast<xaml_controls::ScrollViewer^>(root->FindName(L"nested"));
+            held = dynamic_cast<xaml_controls::ComboBoxItem^>(root->FindName(L"held"));
+            handledHeld = dynamic_cast<xaml_controls::ComboBoxItem^>(root->FindName(L"handledHeld"));
+        });
+        VERIFY_IS_NOT_NULL(combo);
+        VERIFY_IS_NOT_NULL(held);
+        VERIFY_IS_NOT_NULL(handledHeld);
+        VERIFY_IS_NOT_NULL(nested);
+        auto opened = std::make_shared<Event>();
+        auto closed = std::make_shared<Event>();
+        auto rightTapped = std::make_shared<Event>();
+        auto handledRightTapped = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownOpened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
+        auto rightTappedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBoxItem, RightTapped);
+        auto handledRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBoxItem, RightTapped);
+        openedRegistration.Attach(combo, [opened]() { opened->Set(); });
+        closedRegistration.Attach(combo, [closed]() { closed->Set(); });
+        rightTappedRegistration.Attach(held, ref new xaml_input::RightTappedEventHandler([rightTapped](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^)
+        {
+            rightTapped->Set();
+        }));
+        handledRightTappedRegistration.Attach(handledHeld, ref new xaml_input::RightTappedEventHandler([handledRightTapped](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^ args)
+        {
+            args->Handled = true;
+            handledRightTapped->Set();
+        }));
+        auto closeOnExit = wil::scope_exit([combo]()
+        {
+            try
+            {
+                RunOnUIThread([combo]() { try { combo->IsDropDownOpen = false; } catch (...) {} });
+                Idle();
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]() { combo->IsDropDownOpen = true; });
+        VERIFY_IS_TRUE(opened->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        Idle();
+
+        int selectedIndex = -2;
+        bool isOpen = false;
+        auto read = [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                selectedIndex = combo->SelectedIndex;
+                isOpen = combo->IsDropDownOpen;
+            });
+            LOG_OUTPUT(L"SelectedIndex=%d IsDropDownOpen=%d", selectedIndex, isOpen);
+        };
+
+        LOG_OUTPUT(L"A press-and-hold whose RightTapped an app handler marks handled neither selects the item nor closes the drop-down.");
+        TestServices::InputHelper->Hold(handledHeld);
+        VERIFY_IS_TRUE(handledRightTapped->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        Idle();
+        read();
+        VERIFY_ARE_EQUAL(0, selectedIndex);
+        VERIFY_IS_TRUE(isOpen);
+        VERIFY_IS_FALSE(closed->HasFired());
+
+        LOG_OUTPUT(L"A press-and-hold on a focusable ScrollViewer inside an item is taken by the ScrollViewer (it takes focus): the item is not selected and the drop-down stays open.");
+        TestServices::InputHelper->Hold(nested);
+        bool nestedFocused = false;
+        for (int i = 0; i < 50 && !nestedFocused; ++i)
+        {
+            RunOnUIThread([&]() { nestedFocused = nested->FocusState != xaml::FocusState::Unfocused; });
+            if (!nestedFocused)
+            {
+                ::Sleep(100);
+            }
+        }
+        VERIFY_IS_TRUE(nestedFocused);
+        Idle();
+        read();
+        VERIFY_ARE_EQUAL(0, selectedIndex);
+        VERIFY_IS_TRUE(isOpen);
+        VERIFY_IS_FALSE(closed->HasFired());
+
+        LOG_OUTPUT(L"A press-and-hold (right tap) on an item selects it and closes the drop-down, like a tap.");
+        TestServices::InputHelper->Hold(held);
+        VERIFY_IS_TRUE(rightTapped->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        VERIFY_IS_TRUE(closed->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        Idle();
+        read();
+        VERIFY_ARE_EQUAL(1, selectedIndex);
+        VERIFY_IS_FALSE(isOpen);
+    }
+
 } } } } } }

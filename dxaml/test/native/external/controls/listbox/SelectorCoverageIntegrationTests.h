@@ -119,6 +119,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyPointerHandledByItemContentIsIgnoredByComboBox)
             TEST_METHOD_PROPERTY(L"Description", L"A click on a Button inside an open ComboBox's item raises Click once without selecting the item or closing the drop-down, a click on an item whose own PointerReleased handling marks the release handled does not select it or close the drop-down either, and a click on a plain item selects it and closes the drop-down.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPressAndHoldOnItemSelectsInComboBox)
+            TEST_METHOD_PROPERTY(L"Description", L"In an open ComboBox, a press-and-hold (right tap) on an item selects it and closes the drop-down, while a press-and-hold whose RightTapped an app handler marks handled, or that a focusable ScrollViewer inside the item takes (by taking focus), neither selects the item nor closes the drop-down.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

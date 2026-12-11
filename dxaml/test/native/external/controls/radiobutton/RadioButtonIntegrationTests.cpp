@@ -18,11 +18,52 @@
 #include <FocusTestHelper.h>
 #include <DisableErrorReportingScopeGuard.h>
 #include <functional>
+#include <AutomationClient\AutomationClientManager.h>
+#include <UIAutomationHelper.h>
+#include <mutex>
+#include <set>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace RadioButton {
+
+    namespace
+    {
+        // Records "<event>:<cached sender name>" for the UIA events it receives (on UIA worker threads).
+        struct UiaEventLog
+        {
+            std::mutex lock;
+            std::vector<std::wstring> entries;
+        };
+
+        class UiaEventRecorder : public wrl::RuntimeClass<wrl::RuntimeClassFlags<wrl::ClassicCom>, IUIAutomationEventHandler>
+        {
+        public:
+            UiaEventRecorder(std::shared_ptr<UiaEventLog> log) : m_log(std::move(log)) {}
+
+            IFACEMETHODIMP HandleAutomationEvent(__RPC__in_opt IUIAutomationElement* sender, EVENTID eventId) override
+            {
+                const wchar_t* label =
+                    eventId == UIA_SelectionItem_ElementSelectedEventId ? L"Selected" :
+                    eventId == UIA_SelectionItem_ElementRemovedFromSelectionEventId ? L"Removed" :
+                    eventId == UIA_AsyncContentLoadedEventId ? L"End" : L"Other";
+                BSTR name = nullptr;
+                if (sender)
+                {
+                    sender->get_CachedName(&name);
+                }
+                std::wstring entry = std::wstring(label) + L":" + (name ? name : L"?");
+                ::SysFreeString(name);
+                std::lock_guard<std::mutex> guard(m_log->lock);
+                m_log->entries.push_back(std::move(entry));
+                return S_OK;
+            }
+
+        private:
+            std::shared_ptr<UiaEventLog> m_log;
+        };
+    }
 
     bool RadioButtonIntegrationTests::ClassSetup()
     {
@@ -1455,6 +1496,141 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(checkedAfterEnter[2]);
         VERIFY_IS_FALSE(checkedAfterEnter[3]);
         VERIFY_IS_FALSE(checkedAfterEnter[4]);
+    }
+
+    void RadioButtonIntegrationTests::VerifySelectionItemEventsFollowIsChecked()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::RadioButton^ first = nullptr;
+        xaml_controls::RadioButton^ second = nullptr;
+        xaml_controls::TextBlock^ marker = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]() { first = nullptr; second = nullptr; marker = nullptr; });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: releasing the elements on the UI thread failed.");
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                        <RadioButton x:Name="first" Content="First" GroupName="Events" AutomationProperties.Name="rbFirst" />
+                        <RadioButton x:Name="second" Content="Second" GroupName="Events" AutomationProperties.Name="rbSecond" IsChecked="True" />
+                        <TextBlock x:Name="marker" Text="m" AutomationProperties.Name="rbEnd" />
+                    </StackPanel>)"));
+            first = safe_cast<xaml_controls::RadioButton^>(rootPanel->FindName(L"first"));
+            second = safe_cast<xaml_controls::RadioButton^>(rootPanel->FindName(L"second"));
+            marker = safe_cast<xaml_controls::TextBlock^>(rootPanel->FindName(L"marker"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto log = std::make_shared<UiaEventLog>();
+        bool listening = false;
+        bool markerArrived = false;
+        std::set<std::wstring> received;
+        bool firstChecked = false;
+        bool secondChecked = true;
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            auto manager = Microsoft::UI::Xaml::Tests::Automation::AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromWindow();
+            wrl::ComPtr<IUIAutomation> automation;
+            wrl::ComPtr<IUIAutomationElement> windowElement;
+            wrl::ComPtr<IUIAutomationCacheRequest> cacheRequest;
+            manager->GetAutomation(&automation);
+            manager->GetCurrentUIAutomationElement(&windowElement);
+            if (!automation || !windowElement || FAILED(automation->CreateCacheRequest(&cacheRequest)) || FAILED(cacheRequest->AddProperty(UIA_NamePropertyId)))
+            {
+                return;
+            }
+
+            auto recorder = wrl::Make<UiaEventRecorder>(log);
+            std::vector<EVENTID> registered;
+            auto unregister = wil::scope_exit([&]()
+            {
+                for (auto id : registered)
+                {
+                    automation->RemoveAutomationEventHandler(id, windowElement.Get(), recorder.Get());
+                }
+            });
+            for (auto id : { UIA_SelectionItem_ElementSelectedEventId, UIA_SelectionItem_ElementRemovedFromSelectionEventId, UIA_AsyncContentLoadedEventId })
+            {
+                if (FAILED(automation->AddAutomationEventHandler(id, windowElement.Get(), TreeScope_Subtree, cacheRequest.Get(), recorder.Get())))
+                {
+                    return;
+                }
+                registered.push_back(id);
+            }
+
+            for (int i = 0; i < 50 && !listening; ++i)
+            {
+                RunOnUIThread([&]()
+                {
+                    using xaml_automation_peers::AutomationEvents;
+                    listening = xaml_automation_peers::AutomationPeer::ListenerExists(AutomationEvents::SelectionItemPatternOnElementSelected)
+                        && xaml_automation_peers::AutomationPeer::ListenerExists(AutomationEvents::SelectionItemPatternOnElementRemovedFromSelection)
+                        && xaml_automation_peers::AutomationPeer::ListenerExists(AutomationEvents::AsyncContentLoaded);
+                });
+                if (!listening)
+                {
+                    ::Sleep(100);
+                }
+            }
+            if (!listening)
+            {
+                return;
+            }
+
+            // Checking the first button raises ElementSelected on it and, through the group update that unchecks the second
+            // one, ElementRemovedFromSelection on the second. The marker's event ends the step: UIA delivers each listener's
+            // events in order, so everything raised before it has arrived once the marker has.
+            RunOnUIThread([&]()
+            {
+                first->IsChecked = true;
+                firstChecked = first->IsChecked->Value;
+                secondChecked = second->IsChecked->Value;
+                auto markerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(marker);
+                if (markerPeer)
+                {
+                    markerPeer->RaiseAutomationEvent(xaml_automation_peers::AutomationEvents::AsyncContentLoaded);
+                }
+            });
+
+            const std::wstring end = L"End:rbEnd";
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(10000);
+            while (std::chrono::steady_clock::now() < deadline)
+            {
+                {
+                    std::lock_guard<std::mutex> guard(log->lock);
+                    auto found = std::find(log->entries.begin(), log->entries.end(), end);
+                    if (found != log->entries.end())
+                    {
+                        received.insert(log->entries.begin(), found);
+                        markerArrived = true;
+                        break;
+                    }
+                }
+                ::Sleep(20);
+            }
+        });
+
+        VERIFY_IS_TRUE(listening);
+        VERIFY_IS_TRUE(markerArrived);
+        VERIFY_IS_TRUE(firstChecked);
+        VERIFY_IS_FALSE(secondChecked);
+        for (const auto& entry : received)
+        {
+            LOG_OUTPUT(L"Received %s", entry.c_str());
+        }
+        const std::set<std::wstring> expected = { L"Selected:rbFirst", L"Removed:rbSecond" };
+        VERIFY_IS_TRUE(received == expected);
     }
 
     void RadioButtonIntegrationTests::RadioButtonInCycleTabFocusDoesNotCauseInfiniteLoop()
