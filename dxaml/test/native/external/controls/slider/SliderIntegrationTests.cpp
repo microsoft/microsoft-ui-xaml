@@ -1622,6 +1622,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(57.0, state.decreaseLength);
         verifyToolTipDockedToThumb(state, true);
 
+        LOG_OUTPUT(L"Right-to-left vertical: the Left key is mirrored too and increases the value.");
+        state = pressAndRead([]() { TestServices::KeyboardHelper->Left(); }, true);
+        VERIFY_ARE_EQUAL(4.0, state.value);
+        VERIFY_ARE_EQUAL(76.0, state.decreaseLength);
+        verifyToolTipDockedToThumb(state, true);
+
         // Move focus away so that the thumb ToolTip does not stay open.
         ControlHelper::EnsureFocused(button);
     }

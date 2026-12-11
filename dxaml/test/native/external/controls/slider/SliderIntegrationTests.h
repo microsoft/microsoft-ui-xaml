@@ -128,7 +128,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyRetemplatedRightToLeftSlider)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that re-templating a Slider uses the new template parts, rounds the stroke thickness of its FocusVisual{White,Black}{Horizontal,Vertical} rectangles, and that a right-to-left Slider in both orientations steps in the mirrored direction, sizes its decrease rectangle from the value and docks the keyboard thumb ToolTip next to the moved thumb.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that re-templating a Slider uses the new template parts, rounds the stroke thickness of its FocusVisual{White,Black}{Horizontal,Vertical} rectangles, and that a right-to-left Slider in both orientations steps in the mirrored direction for the Left/Right keys (Up still increases a vertical one), sizes its decrease rectangle from the value and docks the keyboard thumb ToolTip next to the moved thumb.")
         END_TEST_METHOD()
 
         TEST_METHOD(MinMaxValueSetThroughMarkupWork)

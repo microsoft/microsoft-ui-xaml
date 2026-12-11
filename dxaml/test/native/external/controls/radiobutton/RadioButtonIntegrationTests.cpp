@@ -1535,7 +1535,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto log = std::make_shared<UiaEventLog>();
         bool listening = false;
         bool markerArrived = false;
-        std::set<std::wstring> received;
+        std::multiset<std::wstring> received;
         bool firstChecked = false;
         bool secondChecked = true;
         UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
@@ -1633,7 +1633,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             LOG_OUTPUT(L"Received %s", entry.c_str());
         }
-        const std::set<std::wstring> expected = { L"Selected:rbFirst", L"Removed:rbSecond" };
+        const std::multiset<std::wstring> expected = { L"Selected:rbFirst", L"Removed:rbSecond" };
         VERIFY_IS_TRUE(received == expected);
     }
 

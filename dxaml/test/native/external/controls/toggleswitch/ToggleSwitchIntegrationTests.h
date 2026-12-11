@@ -74,14 +74,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifyCustomTemplateWithCurtainParts)
             TEST_METHOD_PROPERTY(L"Description", L"Validates re-templating to a template with curtain parts and a knob with negative margins: the old thumb no longer drives the switch, the curtain clip and TemplateSettings offsets follow the template geometry for Off and On switches, a click on the new thumb toggles once and clears the transform overrides, HeaderTemplate controls the header presenter visibility, and while a thumb is dragged the curtain and knob transforms move by the TemplateSettings current-to-off offsets.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyCanceledDragOrHandledTapDoesNotToggle)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a tap already handled inside the thumb and a thumb drag past the midpoint that is canceled with Thumb.CancelDrag do not toggle the ToggleSwitch, and that after an IsEnabled off/on cycle (which clears the drag state a canceled drag leaves behind) a click toggles it.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifySpaceIsIgnoredWhileThumbIsPressed)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that Space toggles the ToggleSwitch and handles its KeyDown, but while the thumb is pressed Space neither toggles it nor handles KeyDown, and releasing the thumb toggles it once.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
         END_TEST_METHOD()
     };
 
