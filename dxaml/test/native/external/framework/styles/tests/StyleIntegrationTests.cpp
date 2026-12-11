@@ -3311,14 +3311,29 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         RunOnUIThread([&]()
         {
+            // An Object-typed attached property with a change callback compares the old and new values.
+            static auto s_changeCount = std::make_shared<int>(0);
+            static DependencyProperty^ s_objectProperty = DependencyProperty::RegisterAttached(
+                L"Unit36aObjectValue", Platform::Object::typeid, CustomControl::typeid,
+                ref new PropertyMetadata(nullptr, ref new PropertyChangedCallback(
+                    [](DependencyObject^, DependencyPropertyChangedEventArgs^) { ++(*s_changeCount); })));
+
             auto first = ref new OtherTypePropertyValue();
             auto second = ref new OtherTypePropertyValue();
             auto border = ref new Border();
+            *s_changeCount = 0;
 
-            border->Tag = first;
-            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->Tag, first));
-            border->Tag = second;
-            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->Tag, second));
+            border->SetValue(s_objectProperty, first);
+            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->GetValue(s_objectProperty), first));
+            VERIFY_ARE_EQUAL(1, *s_changeCount);
+
+            // A different OtherType value object is a change; the same object again is not.
+            border->SetValue(s_objectProperty, second);
+            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->GetValue(s_objectProperty), second));
+            VERIFY_ARE_EQUAL(2, *s_changeCount);
+
+            border->SetValue(s_objectProperty, second);
+            VERIFY_ARE_EQUAL(2, *s_changeCount);
         });
     }
 

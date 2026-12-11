@@ -324,7 +324,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         BEGIN_TEST_METHOD(CustomPropertyValueOfOtherTypeKeepsIdentityInObjectProperty)
             TEST_METHOD_PROPERTY(L"Description",
-                L"Verifies an app-implemented IPropertyValue of PropertyType OtherType stored in an Object-typed property reads back as the same object.")
+                L"Verifies app-implemented IPropertyValue objects of PropertyType OtherType stored in an Object-typed attached property read back as the same object, and that a different object is a change while the same object is not.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DefaultStyleResourceUriWithEmptyDefaultStyleKey)
