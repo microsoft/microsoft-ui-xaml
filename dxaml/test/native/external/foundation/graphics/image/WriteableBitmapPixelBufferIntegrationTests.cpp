@@ -182,6 +182,7 @@ void WriteableBitmapPixelBufferIntegrationTests::WriteableBitmapAndPixelBufferEx
         int castBackHeight = 0;
         std::wstring itemStatus;
         std::wstring localItemStatus;
+        std::wstring helpText;
     } o;
 
     const HRESULT bufferProbe = RunOnUIThreadAndGetHResult([&]()
@@ -253,12 +254,17 @@ void WriteableBitmapPixelBufferIntegrationTests::WriteableBitmapAndPixelBufferEx
         o.itemStatus = (status != nullptr) ? status->Data() : L"";
         auto local = dynamic_cast<Platform::String^>(bitmap->ReadLocalValue(xaml_automation::AutomationProperties::ItemStatusProperty));
         o.localItemStatus = (local != nullptr) ? local->Data() : L"";
+        // The same through the generic DependencyObject API, which checks the property's target type against the bitmap's type.
+        bitmap->SetValue(xaml_automation::AutomationProperties::HelpTextProperty, ref new Platform::String(L"bitmap help"));
+        auto helpText = dynamic_cast<Platform::String^>(bitmap->GetValue(xaml_automation::AutomationProperties::HelpTextProperty));
+        o.helpText = (helpText != nullptr) ? helpText->Data() : L"";
     });
-    LOG_OUTPUT(L"An attached property that targets DependencyObject keeps its value on the bitmap: probe 0x%08x, '%s', local '%s'",
-        attachedProbe, o.itemStatus.c_str(), o.localItemStatus.c_str());
+    LOG_OUTPUT(L"An attached property that targets DependencyObject keeps its value on the bitmap: probe 0x%08x, '%s', local '%s', help text '%s'",
+        attachedProbe, o.itemStatus.c_str(), o.localItemStatus.c_str(), o.helpText.c_str());
     VERIFY_ARE_EQUAL(S_OK, attachedProbe);
     VERIFY_ARE_EQUAL(std::wstring(L"bitmap status"), o.itemStatus);
     VERIFY_ARE_EQUAL(std::wstring(L"bitmap status"), o.localItemStatus);
+    VERIFY_ARE_EQUAL(std::wstring(L"bitmap help"), o.helpText);
 }
 void WriteableBitmapPixelBufferIntegrationTests::EstimatedImageSizeIncludesWriteableBitmapPixels()
 {

@@ -27,7 +27,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(WriteableBitmapAndPixelBufferExposeTheirInterfaces)
-        TEST_METHOD_PROPERTY(L"Description", L"The PixelBuffer answers QueryInterface for IBuffer with the same object and E_NOINTERFACE for an unrelated interface, and lists IBuffer and IBufferByteAccess; the WriteableBitmap reports its runtime class and interface, can be cast back from Image.Source and keeps an attached property value.")
+        TEST_METHOD_PROPERTY(L"Description", L"The PixelBuffer answers QueryInterface for IBuffer with the same object and E_NOINTERFACE for an unrelated interface, and lists IBuffer and IBufferByteAccess; the WriteableBitmap reports its runtime class and interface, can be cast back from Image.Source and keeps attached property values set through AutomationProperties and through DependencyObject.SetValue.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(EstimatedImageSizeIncludesWriteableBitmapPixels)

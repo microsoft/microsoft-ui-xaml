@@ -8,6 +8,10 @@
 #include <XamlTailored.h>
 #include <TestEvent.h>
 #include <RenderingProbeTestHelpers.h>
+#include "FileLoader.h"
+#include <d3d11.h>
+#include <dxgi1_2.h>
+#include <Microsoft.UI.Xaml.media.dxinterop.h>
 #include <atomic>
 #include <vector>
 
@@ -34,6 +38,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 ColorBrush = 5,
                 SurfaceBrush = 6,
                 DCompSurfaceWrapper = 17,
+                D2DSolidColorBrushWrapper = 18,
+                D2DBitmapBrushWrapper = 19,
+                D2DLinearGradientBrushWrapper = 20,
                 SlotCount = 25,
             };
 
@@ -133,6 +140,89 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 std::shared_ptr<Event> done = std::make_shared<Event>();
                 std::atomic<HRESULT> hr{ E_PENDING };
             };
+
+            // Captures element with a RenderTargetBitmap and returns the BGRA pixel at its center (0 if the capture failed).
+            // The capture state is shared by value with the completion handlers, so the bitmap stays alive until both
+            // operations completed; it is released on the UI thread.
+            uint32_t CaptureCenterPixel(UIElement^ element)
+            {
+                struct Capture
+                {
+                    Media::Imaging::RenderTargetBitmap^ bitmap = nullptr;
+                    std::shared_ptr<Event> done = std::make_shared<Event>();
+                    std::atomic<HRESULT> hr{ E_PENDING };
+                    std::atomic<uint32_t> pixel{ 0 };
+                };
+                auto capture = std::make_shared<Capture>();
+                RunOnUIThread([capture, element]()
+                {
+                    try
+                    {
+                        capture->bitmap = ref new Media::Imaging::RenderTargetBitmap();
+                        capture->bitmap->RenderAsync(element)->Completed = ref new wf::AsyncActionCompletedHandler([capture](wf::IAsyncAction^ action, wf::AsyncStatus status)
+                        {
+                            if (status != wf::AsyncStatus::Completed)
+                            {
+                                capture->hr = (status == wf::AsyncStatus::Error) ? action->ErrorCode.Value : E_ABORT;
+                                capture->done->Set();
+                                return;
+                            }
+                            try
+                            {
+                                const int width = capture->bitmap->PixelWidth;
+                                const int height = capture->bitmap->PixelHeight;
+                                capture->bitmap->GetPixelsAsync()->Completed = ref new wf::AsyncOperationCompletedHandler<::Windows::Storage::Streams::IBuffer^>(
+                                    [capture, width, height](wf::IAsyncOperation<::Windows::Storage::Streams::IBuffer^>^ operation, wf::AsyncStatus pixelsStatus)
+                                {
+                                    HRESULT hr = (pixelsStatus == wf::AsyncStatus::Error) ? operation->ErrorCode.Value : E_ABORT;
+                                    if (pixelsStatus == wf::AsyncStatus::Completed)
+                                    {
+                                        try
+                                        {
+                                            auto buffer = operation->GetResults();
+                                            BYTE* bytes = GetBufferBytes(buffer);
+                                            const size_t offset = (static_cast<size_t>(height / 2) * width + width / 2) * 4;
+                                            hr = E_BOUNDS;
+                                            if (bytes != nullptr && width > 0 && height > 0 && offset + 4 <= buffer->Length)
+                                            {
+                                                uint32_t value = 0;
+                                                memcpy(&value, bytes + offset, sizeof(value));
+                                                capture->pixel = value;
+                                                hr = S_OK;
+                                            }
+                                        }
+                                        catch (Platform::Exception^ e)
+                                        {
+                                            hr = e->HResult;
+                                        }
+                                    }
+                                    capture->hr = hr;
+                                    capture->done->Set();
+                                });
+                            }
+                            catch (Platform::Exception^ e)
+                            {
+                                capture->hr = e->HResult;
+                                capture->done->Set();
+                            }
+                        });
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        capture->hr = e->HResult;
+                        capture->done->Set();
+                    }
+                });
+                const bool completed = capture->done->WaitForNoThrow(std::chrono::milliseconds(15000));
+                if (completed)
+                {
+                    ReleaseOnUIThreadNoThrow([capture]() { capture->bitmap = nullptr; });
+                }
+                LOG_OUTPUT(L"Capture %s: 0x%08x, center pixel %08x", completed ? L"completed" : L"timed out", static_cast<HRESULT>(capture->hr), capture->pixel.load());
+                VERIFY_IS_TRUE(completed);
+                VERIFY_ARE_EQUAL(S_OK, static_cast<HRESULT>(capture->hr));
+                return capture->pixel;
+            }
         }
 
         bool GraphicsResourceCountersIntegrationTests::ClassSetup()
@@ -356,6 +446,369 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             const size_t destroyedEvents = CountEvents(events, L"GraphicsResourceDestroyed");
             LOG_OUTPUT(L"GraphicsResourceDestroyed events: %Iu", destroyedEvents);
             VERIFY_IS_GREATER_THAN_OR_EQUAL(s0.TotalDestroyed + destroyedEvents, s2.TotalDestroyed);
+        }
+
+        void GraphicsResourceCountersIntegrationTests::SnapshotCountsSwapChainPanelSurfaceBrushWhileProfilerEnabled()
+        {
+            TestCleanupWrapper cleanup;
+
+            // A composition swap chain on a hardware device, or on WARP where there is no hardware device.
+            Microsoft::WRL::ComPtr<ID3D11Device> device;
+            HRESULT deviceHr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr);
+            if (FAILED(deviceHr))
+            {
+                LOG_OUTPUT(L"No hardware D3D11 device (0x%08x); using WARP.", deviceHr);
+                VERIFY_SUCCEEDED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                    nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr));
+            }
+            Microsoft::WRL::ComPtr<IDXGIDevice> dxgiDevice;
+            VERIFY_SUCCEEDED(device.As(&dxgiDevice));
+            Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
+            VERIFY_SUCCEEDED(dxgiDevice->GetAdapter(&adapter));
+            Microsoft::WRL::ComPtr<IDXGIFactory2> factory;
+            VERIFY_SUCCEEDED(adapter->GetParent(IID_PPV_ARGS(&factory)));
+            DXGI_SWAP_CHAIN_DESC1 desc{};
+            desc.Width = 64;
+            desc.Height = 48;
+            desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            desc.SampleDesc.Count = 1;
+            desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+            desc.BufferCount = 2;
+            desc.Scaling = DXGI_SCALING_STRETCH;
+            desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+            desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+            Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain;
+            VERIFY_SUCCEEDED(factory->CreateSwapChainForComposition(device.Get(), &desc, nullptr, &swapChain));
+
+            Grid^ root = nullptr;
+            SwapChainPanel^ panel = nullptr;
+            auto releasePanel = wil::scope_exit([&]()
+            {
+                ReleaseOnUIThreadNoThrow([&]()
+                {
+                    if (panel != nullptr)
+                    {
+                        Microsoft::WRL::ComPtr<ISwapChainPanelNative> native;
+                        if (SUCCEEDED(reinterpret_cast<IUnknown*>(panel)->QueryInterface(IID_PPV_ARGS(&native))))
+                        {
+                            native->SetSwapChain(nullptr);
+                        }
+                    }
+                    panel = nullptr;
+                    root = nullptr;
+                });
+            });
+            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+            {
+                root = ref new Grid();
+                panel = ref new SwapChainPanel();
+                panel->Width = 64;
+                panel->Height = 48;
+                root->Children->Append(panel);
+                TestServices::WindowHelper->WindowContent = root;
+            }));
+            TestServices::WindowHelper->WaitForIdle();
+
+            XamlResourceSnapshot before{};
+            XamlResourceSnapshot after{};
+            HRESULT setHr = E_PENDING;
+            {
+                XamlProfilerTraceSession session(L"GraphicsResource");
+                session.Start();
+                TestServices::WindowHelper->WaitForIdle();
+                before = TakeSnapshot(m_tap.Get(), L"panel without a swap chain");
+
+                RunOnUIThread([&]()
+                {
+                    Microsoft::WRL::ComPtr<ISwapChainPanelNative> native;
+                    setHr = reinterpret_cast<IUnknown*>(panel)->QueryInterface(IID_PPV_ARGS(&native));
+                    if (SUCCEEDED(setHr))
+                    {
+                        setHr = native->SetSwapChain(swapChain.Get());
+                    }
+                });
+                VERIFY_ARE_EQUAL(S_OK, setHr);
+                TestServices::WindowHelper->WaitForIdle();
+                after = TakeSnapshot(m_tap.Get(), L"panel with a swap chain");
+                session.StopAndCollect();
+            }
+
+            VerifyConsistent(before, after);
+            LOG_OUTPUT(L"Setting the swap chain created %I64u surface brush(es) and %I64u color brush(es)",
+                Delta(before, after, SurfaceBrush), Delta(before, after, ColorBrush));
+            // The swap chain is shown through a surface brush on the panel's swap chain visual; nothing in the frame needs a
+            // color brush (a transparent color brush is only used for a panel without a swap chain or surface).
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(Delta(before, after, SurfaceBrush), 1ULL);
+            VERIFY_ARE_EQUAL(0ULL, Delta(before, after, ColorBrush));
+        }
+
+        void GraphicsResourceCountersIntegrationTests::SnapshotTracksD2DBrushWrappersOfAlphaMasks()
+        {
+            TestCleanupWrapper cleanup;
+
+            Canvas^ root = nullptr;
+            std::vector<Microsoft::UI::Composition::CompositionBrush^> masks;
+            auto releaseScene = wil::scope_exit([&]() { ReleaseOnUIThreadNoThrow([&]() { masks.clear(); root = nullptr; }); });
+            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+            {
+                root = ref new Canvas();
+                root->Width = 300;
+                root->Height = 100;
+                TestServices::WindowHelper->WindowContent = root;
+            }));
+            TestServices::WindowHelper->WaitForIdle();
+
+            const UINT32 wrapperSlots[] = { D2DSolidColorBrushWrapper, D2DLinearGradientBrushWrapper, D2DBitmapBrushWrapper };
+            XamlResourceSnapshot start{};
+            XamlResourceSnapshot masked{};
+            XamlResourceSnapshot released{};
+            {
+                XamlProfilerTraceSession session(L"GraphicsResource");
+                session.Start();
+                start = TakeSnapshot(m_tap.Get(), L"start");
+
+                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+                {
+                    auto pixels = ref new Media::Imaging::WriteableBitmap(8, 8);
+                    auto imageBrush = ref new Media::ImageBrush();
+                    imageBrush->ImageSource = pixels;
+
+                    auto gradient = ref new Media::LinearGradientBrush();
+                    auto first = ref new Media::GradientStop();
+                    first->Color = ::Windows::UI::Color{ 255, 255, 0, 0 };
+                    first->Offset = 0;
+                    auto last = ref new Media::GradientStop();
+                    last->Color = ::Windows::UI::Color{ 255, 0, 0, 255 };
+                    last->Offset = 1;
+                    gradient->GradientStops->Append(first);
+                    gradient->GradientStops->Append(last);
+
+                    Media::Brush^ fills[] = { ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 0, 128, 0 }), gradient, imageBrush };
+                    double left = 10;
+                    for (auto fill : fills)
+                    {
+                        auto shape = ref new Shapes::Rectangle();
+                        shape->Width = 40;
+                        shape->Height = 30;
+                        shape->Fill = fill;
+                        Canvas::SetLeft(shape, left);
+                        Canvas::SetTop(shape, 10);
+                        left += 60;
+                        root->Children->Append(shape);
+                        masks.push_back(shape->GetAlphaMask());
+                    }
+                }));
+                // The masks are rasterized when the shapes render.
+                TestServices::WindowHelper->WaitForIdle();
+                masked = TakeSnapshot(m_tap.Get(), L"masked");
+
+                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+                {
+                    masks.clear();
+                    root->Children->Clear();
+                }));
+                // Wait (bounded) until every wrapper created for the masks is counted as destroyed.
+                auto allDestroyed = [&]()
+                {
+                    for (UINT32 slot : wrapperSlots)
+                    {
+                        if (released.Resources[slot].TotalDestroyed < start.Resources[slot].TotalDestroyed + Delta(start, masked, slot))
+                        {
+                            return false;
+                        }
+                    }
+                    return true;
+                };
+                const ULONGLONG begin = GetTickCount64();
+                do
+                {
+                    TestServices::WindowHelper->WaitForIdle();
+                    released = TakeSnapshot(m_tap.Get(), L"released");
+                } while (!allDestroyed() && GetTickCount64() - begin < 10000);
+                session.StopAndCollect();
+            }
+
+            VerifyConsistent(start, masked);
+            VerifyConsistent(masked, released);
+            for (UINT32 slot : wrapperSlots)
+            {
+                const auto& s0 = start.Resources[slot];
+                const auto& s1 = masked.Resources[slot];
+                const auto& s2 = released.Resources[slot];
+                LOG_OUTPUT(L"Slot %u: created %I64u -> %I64u -> %I64u, destroyed %I64u -> %I64u -> %I64u, live %I64u -> %I64u -> %I64u",
+                    slot, s0.TotalCreated, s1.TotalCreated, s2.TotalCreated, s0.TotalDestroyed, s1.TotalDestroyed, s2.TotalDestroyed, s0.LiveCount, s1.LiveCount, s2.LiveCount);
+                // Rasterizing the shape whose fill is of this kind created at least one wrapper of the kind ...
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(s1.TotalCreated, s0.TotalCreated + 1);
+                // ... and every wrapper created while the masks were made is destroyed once the scene is released.
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(s2.TotalDestroyed, s0.TotalDestroyed + (s1.TotalCreated - s0.TotalCreated));
+                VERIFY_IS_LESS_THAN_OR_EQUAL(s2.LiveCount, s0.LiveCount);
+            }
+        }
+
+        void GraphicsResourceCountersIntegrationTests::SnapshotCountsD2DDeviceBrushRecreatedAfterDeviceLost()
+        {
+            TestCleanupWrapper cleanup;
+
+            const UINT32 d2dSolidColorBrush = 13;
+            Canvas^ root = nullptr;
+            Shapes::Rectangle^ shape = nullptr;
+            auto releaseScene = wil::scope_exit([&]() { ReleaseOnUIThreadNoThrow([&]() { shape = nullptr; root = nullptr; }); });
+            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+            {
+                root = ref new Canvas();
+                shape = ref new Shapes::Rectangle();
+                shape->Width = 40;
+                shape->Height = 30;
+                shape->Fill = ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 0, 0, 255 });
+                root->Children->Append(shape);
+                TestServices::WindowHelper->WindowContent = root;
+            }));
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_ARE_EQUAL(0xFF0000FFu, CaptureCenterPixel(shape));
+
+            XamlResourceSnapshot before{};
+            XamlResourceSnapshot after{};
+            {
+                XamlProfilerTraceSession session(L"GraphicsResource");
+                session.Start();
+                before = TakeSnapshot(m_tap.Get(), L"before the device lost");
+                TestServices::WindowHelper->SimulateDeviceLost();
+                TestServices::WindowHelper->WaitForIdle();
+                after = TakeSnapshot(m_tap.Get(), L"after the recovery");
+                session.StopAndCollect();
+            }
+
+            VerifyConsistent(before, after);
+            LOG_OUTPUT(L"D2D solid color brushes created during the recovery: %I64u", Delta(before, after, d2dSolidColorBrush));
+            // The recreated device gets a new Direct2D device context with its default solid color brush.
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(Delta(before, after, d2dSolidColorBrush), 1ULL);
+            // The scene renders on the new device.
+            VERIFY_ARE_EQUAL(0xFF0000FFu, CaptureCenterPixel(shape));
+        }
+
+        void GraphicsResourceCountersIntegrationTests::AlphaMaskRasterizesAfterSuspendReleasedD2DResources()
+        {
+            TestCleanupWrapper cleanup;
+
+            Canvas^ root = nullptr;
+            Shapes::Rectangle^ shape = nullptr;
+            Microsoft::UI::Composition::CompositionBrush^ mask = nullptr;
+            bool resumed = true;
+            auto resume = wil::scope_exit([&]()
+            {
+                if (!resumed)
+                {
+                    TestServices::WindowHelper->TriggerResume();
+                }
+            });
+            auto releaseScene = wil::scope_exit([&]() { ReleaseOnUIThreadNoThrow([&]() { mask = nullptr; shape = nullptr; root = nullptr; }); });
+            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+            {
+                root = ref new Canvas();
+                shape = ref new Shapes::Rectangle();
+                shape->Width = 40;
+                shape->Height = 30;
+                shape->Fill = ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 0, 128, 0 });
+                root->Children->Append(shape);
+                TestServices::WindowHelper->WindowContent = root;
+            }));
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Suspending trims the Direct2D scratch resources on a background thread about a second later; stay suspended
+            // long enough for that to happen.
+            resumed = false;
+            TestServices::WindowHelper->TriggerSuspend(true /* isTriggeredByResourceTimer */, true /* allowOfferResources */);
+            Sleep(2000);
+            TestServices::WindowHelper->TriggerResume();
+            resumed = true;
+            TestServices::WindowHelper->WaitForIdle();
+
+            XamlResourceSnapshot before{};
+            XamlResourceSnapshot after{};
+            {
+                XamlProfilerTraceSession session(L"GraphicsResource");
+                session.Start();
+                before = TakeSnapshot(m_tap.Get(), L"resumed");
+                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { mask = shape->GetAlphaMask(); }));
+                TestServices::WindowHelper->WaitForIdle();
+                after = TakeSnapshot(m_tap.Get(), L"masked");
+                session.StopAndCollect();
+            }
+
+            VerifyConsistent(before, after);
+            VERIFY_IS_NOT_NULL(mask);
+            LOG_OUTPUT(L"D2D solid color brush wrappers created for the mask: %I64u", Delta(before, after, D2DSolidColorBrushWrapper));
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(Delta(before, after, D2DSolidColorBrushWrapper), 1ULL);
+            VERIFY_ARE_EQUAL(0xFF008000u, CaptureCenterPixel(shape));
+        }
+
+        void GraphicsResourceCountersIntegrationTests::SnapshotCountsMediaPlayerElementVideoVisual()
+        {
+            TestCleanupWrapper cleanup;
+
+            Grid^ root = nullptr;
+            MediaPlayerElement^ player = nullptr;
+            auto releaseScene = wil::scope_exit([&]()
+            {
+                ReleaseOnUIThreadNoThrow([&]()
+                {
+                    if (player != nullptr)
+                    {
+                        player->Source = nullptr;
+                    }
+                    player = nullptr;
+                    root = nullptr;
+                });
+            });
+            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+            {
+                root = ref new Grid();
+                TestServices::WindowHelper->WindowContent = root;
+            }));
+            TestServices::WindowHelper->WaitForIdle();
+
+            XamlResourceSnapshot before{};
+            XamlResourceSnapshot playing{};
+            bool isPlaying = false;
+            {
+                XamlProfilerTraceSession session(L"GraphicsResource");
+                session.Start();
+                before = TakeSnapshot(m_tap.Get(), L"before the video");
+
+                auto uri = ref new wf::Uri(GetPackageFolder() + L"resources\\native\\external\\foundation\\graphics\\media\\blueframe_video.mp4");
+                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+                {
+                    player = ref new MediaPlayerElement();
+                    player->Width = 160;
+                    player->Height = 90;
+                    player->AutoPlay = true;
+                    player->Source = ::Windows::Media::Core::MediaSource::CreateFromUri(uri);
+                    root->Children->Append(player);
+                }));
+                // Wait (bounded) until the video plays with its natural size known, then for the frame to be presented.
+                const ULONGLONG begin = GetTickCount64();
+                do
+                {
+                    Sleep(100);
+                    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+                    {
+                        auto playbackSession = player->MediaPlayer != nullptr ? player->MediaPlayer->PlaybackSession : nullptr;
+                        isPlaying = playbackSession != nullptr &&
+                            playbackSession->PlaybackState == ::Windows::Media::Playback::MediaPlaybackState::Playing &&
+                            playbackSession->NaturalVideoWidth > 0;
+                    }));
+                } while (!isPlaying && GetTickCount64() - begin < 15000);
+                TestServices::WindowHelper->WaitForIdle();
+                playing = TakeSnapshot(m_tap.Get(), L"playing");
+                session.StopAndCollect();
+            }
+
+            VERIFY_IS_TRUE(isPlaying, L"Precondition: the video plays");
+            VerifyConsistent(before, playing);
+            LOG_OUTPUT(L"Showing the video created %I64u sprite visual(s) and %I64u surface brush(es)", Delta(before, playing, SpriteVisual), Delta(before, playing, SurfaceBrush));
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(Delta(before, playing, SpriteVisual), 1ULL);
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(Delta(before, playing, SurfaceBrush), 1ULL);
         }
     }
 } } } } }

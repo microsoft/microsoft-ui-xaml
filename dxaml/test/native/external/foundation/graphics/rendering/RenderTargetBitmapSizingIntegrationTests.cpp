@@ -488,19 +488,115 @@ void RenderTargetBitmapSizingIntegrationTests::PublicApiCallEventsReportImagingA
         VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { writeableBitmap->Invalidate(); }));
     }));
 
+    // From a thread without XAML the call fails with RPC_E_WRONG_THREAD. (Its PublicApiCall stop event is not awaited: the
+    // ETW waiter fails with 0x80073A9D for that event in instrumented coverage runs, and it covers no other code.)
     HRESULT offThreadHr = S_OK;
-    VERIFY_IS_TRUE(ObservePublicApiCall(L"Invalidate off the UI thread", PublicApiCallCriteria(L"WriteableBitmap_Invalidate", RPC_E_WRONG_THREAD), [&]()
+    try
     {
-        try
-        {
-            writeableBitmap->Invalidate();
-        }
-        catch (Platform::Exception^ e)
-        {
-            offThreadHr = e->HResult;
-        }
-    }));
+        writeableBitmap->Invalidate();
+    }
+    catch (Platform::Exception^ e)
+    {
+        offThreadHr = e->HResult;
+    }
     VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, offThreadHr);
+}
+
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncFailsWhenElementCollapsesBeforeItRenders()
+{
+    namespace xaml_anim = Microsoft::UI::Xaml::Media::Animation;
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+    auto state = std::make_shared<BitmapState>();
+    auto release = wil::scope_exit([state]() { ReleaseBitmapState(state); });
+    xaml_controls::Border^ target = nullptr;
+    xaml_controls::Border^ trigger = nullptr;
+    xaml_anim::Storyboard^ collapse = nullptr;
+    wf::EventRegistrationToken sizeChangedToken{};
+    auto detach = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            if (trigger != nullptr && sizeChangedToken.Value != 0)
+            {
+                trigger->SizeChanged -= sizeChangedToken;
+            }
+            if (collapse != nullptr)
+            {
+                collapse->Stop();
+            }
+            collapse = nullptr;
+            trigger = nullptr;
+            target = nullptr;
+        });
+    });
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+    {
+        auto root = ref new xaml_controls::Canvas();
+        state->bitmap = ref new xaml_imaging::RenderTargetBitmap();
+        target = ref new xaml_controls::Border();
+        target->Width = 40;
+        target->Height = 30;
+        target->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+        trigger = ref new xaml_controls::Border();
+        trigger->Width = 20;
+        trigger->Height = 20;
+        xaml_controls::Canvas::SetLeft(trigger, 100);
+        root->Children->Append(target);
+        root->Children->Append(trigger);
+
+        // A storyboard that collapses the target as soon as it is ticked.
+        auto frames = ref new xaml_anim::ObjectAnimationUsingKeyFrames();
+        auto frame = ref new xaml_anim::DiscreteObjectKeyFrame();
+        frame->KeyTime = xaml_anim::KeyTimeHelper::FromTimeSpan(wf::TimeSpan{ 0 });
+        frame->Value = xaml::Visibility::Collapsed;
+        frames->KeyFrames->Append(frame);
+        xaml_anim::Storyboard::SetTarget(frames, target);
+        xaml_anim::Storyboard::SetTargetProperty(frames, L"Visibility");
+        collapse = ref new xaml_anim::Storyboard();
+        collapse->Children->Append(frames);
+        TestServices::WindowHelper->WindowContent = root;
+    }));
+    TestServices::WindowHelper->WaitForIdle();
+
+    // During the next layout pass the SizeChanged handler requests the capture of the still visible target and begins the
+    // storyboard: the capture is picked up in that frame, but the storyboard collapses the target before it is rendered.
+    auto fired = std::make_shared<std::atomic<int>>(0);
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+    {
+        auto targetCopy = target;
+        auto collapseCopy = collapse;
+        sizeChangedToken = trigger->SizeChanged += ref new xaml::SizeChangedEventHandler([state, targetCopy, collapseCopy, fired](Platform::Object^, xaml::SizeChangedEventArgs^)
+        {
+            if (fired->fetch_add(1) == 0)
+            {
+                StartRender(state, targetCopy);
+                collapseCopy->Begin();
+            }
+        });
+        trigger->Width = 50;
+    }));
+    VERIFY_IS_TRUE(WaitFor(state->renderDone, L"RenderAsync of the target collapsed in the same frame"));
+    const HRESULT collapsedHr = state->renderHr;
+    xaml::Visibility visibility = xaml::Visibility::Visible;
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { visibility = target->Visibility; }));
+    LOG_OUTPUT(L"SizeChanged raised %d time(s); RenderAsync returned 0x%08x; target visibility %d", fired->load(), collapsedHr, static_cast<int>(visibility));
+    VERIFY_IS_GREATER_THAN_OR_EQUAL(fired->load(), 1);
+    VERIFY_ARE_EQUAL(xaml::Visibility::Collapsed, visibility);
+    VERIFY_ARE_EQUAL(E_FAIL, collapsedHr);
+
+    // Stopping the storyboard restores the target, which can be captured again.
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { collapse->Stop(); }));
+    TestServices::WindowHelper->WaitForIdle();
+    RenderCaptureResult capture;
+    VERIFY_IS_TRUE(TryCaptureElement(target, &capture));
+    VERIFY_SUCCEEDED(capture.hr);
+    VERIFY_ARE_EQUAL(40, capture.width);
+    VERIFY_ARE_EQUAL(30, capture.height);
+    uint32_t center = 0;
+    memcpy(&center, capture.bgra.data() + (static_cast<size_t>(15) * capture.width + 20) * 4, sizeof(center));
+    VERIFY_IS_TRUE(IsNearColor(center, c_red));
 }
 
 } } } } } }

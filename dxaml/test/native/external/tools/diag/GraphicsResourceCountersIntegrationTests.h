@@ -48,6 +48,39 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     L"created and live, and releasing them counts them as destroyed and no longer live, with at least as many "
                     L"GraphicsResourceDestroyed events.")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(SnapshotCountsSwapChainPanelSurfaceBrushWhileProfilerEnabled)
+                TEST_METHOD_PROPERTY(L"Description",
+                    L"While the XAML profiler provider is enabled, giving a SwapChainPanel a composition swap chain shows it through a "
+                    L"new surface brush: GetResourceSnapShot counts at least one more surface brush and no additional color brush.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(SnapshotTracksD2DBrushWrappersOfAlphaMasks)
+                TEST_METHOD_PROPERTY(L"Description",
+                    L"While the XAML profiler provider is enabled, Shape.GetAlphaMask rasterizes each shape's fill through Direct2D: "
+                    L"GetResourceSnapShot counts a created D2D solid color, linear gradient and bitmap brush wrapper for shapes filled with "
+                    L"a SolidColorBrush, a LinearGradientBrush and an ImageBrush, and counts them as destroyed (not live) once the "
+                    L"shapes, brushes and masks are released.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(SnapshotCountsD2DDeviceBrushRecreatedAfterDeviceLost)
+                TEST_METHOD_PROPERTY(L"Description",
+                    L"While the XAML profiler provider is enabled, recovering from a device lost recreates the Direct2D device resources "
+                    L"(GetResourceSnapShot counts at least one more D2D solid color brush) and the scene renders its colors again.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(AlphaMaskRasterizesAfterSuspendReleasedD2DResources)
+                TEST_METHOD_PROPERTY(L"Description",
+                    L"After the app was suspended long enough for XAML to release the Direct2D scratch resources and was resumed, "
+                    L"Shape.GetAlphaMask still rasterizes the shape's fill through a new D2D solid color brush wrapper (counted by "
+                    L"GetResourceSnapShot while the profiler provider is enabled) and the shape renders its fill.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(SnapshotCountsMediaPlayerElementVideoVisual)
+                TEST_METHOD_PROPERTY(L"Description",
+                    L"While the XAML profiler provider is enabled, a MediaPlayerElement that plays a local video shows it through a "
+                    L"sprite visual with a surface brush: GetResourceSnapShot counts at least one more of each.")
+            END_TEST_METHOD()
         };
     }
 } } } } }

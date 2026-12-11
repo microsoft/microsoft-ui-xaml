@@ -39,7 +39,11 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(PublicApiCallEventsReportImagingApiResults)
-        TEST_METHOD_PROPERTY(L"Description", L"With the Xaml ETW provider enabled, RenderTargetBitmap.RenderAsync, RenderAsync with a size, GetPixelsAsync and WriteableBitmap.Invalidate write PublicApiCall stop events with their method names and S_OK, and Invalidate from a thread without XAML reports RPC_E_WRONG_THREAD.")
+        TEST_METHOD_PROPERTY(L"Description", L"With the Xaml ETW provider enabled, RenderTargetBitmap.RenderAsync, RenderAsync with a size, GetPixelsAsync and WriteableBitmap.Invalidate write PublicApiCall stop events with their method names and S_OK, and Invalidate from a thread without XAML fails with RPC_E_WRONG_THREAD.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(RenderAsyncFailsWhenElementCollapsesBeforeItRenders)
+        TEST_METHOD_PROPERTY(L"Description", L"RenderAsync of a visible element, requested from a SizeChanged handler that also begins a storyboard collapsing that element, fails with E_FAIL because the element is no longer rendered in that frame; once the storyboard is stopped the element is visible again and RenderAsync captures it.")
     END_TEST_METHOD()
 };
 

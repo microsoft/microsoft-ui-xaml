@@ -25,6 +25,14 @@ public:
     BEGIN_TEST_METHOD(FlowDirectionChangeOnTranslatedRoundedGridKeepsCornerClip)
         TEST_METHOD_PROPERTY(L"Description", L"A strict-mode Grid (CenterPoint facade) with rounded corners and a Translation, whose child is aligned to the start, is mirrored while its FlowDirection is RightToLeft; switching it to LeftToRight moves the child back to the left while the rounded corners still clip the child.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ThemeAnimationOfStrictElementRendersLikeUnanimatedTwin)
+        TEST_METHOD_PROPERTY(L"Description", L"A PopInThemeAnimation targeting a strict-mode Rectangle (CenterPoint and Rotation facades) completes, and afterwards the animated Rectangle renders exactly like an identical Rectangle that was never animated (same fill, same rotated footprint, no leftover offset).")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ScrollViewerScrollsStrictContentAfterItsViewportCollapsedAndReturned)
+        TEST_METHOD_PROPERTY(L"Description", L"A ScrollViewer scrolls its strict-mode content (Rotation facade) with ChangeView; after its viewport is collapsed to a height of 0 (the content stops being manipulatable but keeps rendering outside the bounds) and the content's fill changes, restoring the viewport makes the content scrollable again and ChangeView reaches the new offset.")
+    END_TEST_METHOD()
 };
 
 } } } } } }
