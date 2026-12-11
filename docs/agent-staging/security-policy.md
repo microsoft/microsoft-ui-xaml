@@ -1,7 +1,16 @@
 # Security fixes in the agentic staging branch
 
-Security fixes, including MSRC cases and CVE fixes, are allowed in `staging/agentic_signoff`. They need an
-extra sign-off.
+`staging/agentic_signoff` is a branch of a public repository, so anything merged there is publicly visible before
+it ships.
+
+## What goes where
+
+| Change | Route |
+| --- | --- |
+| Fix for an undisclosed or embargoed vulnerability (open MSRC case, CVE not yet published) | Internal servicing branches, using the existing process. **Not** staging. |
+| Security hardening and defense-in-depth with no known exploitable issue | Staging, with `security-signoff` |
+| Dependency or CVE bump after the advisory is public | Staging, with `security-signoff` |
+| Follow-up to a security fix that has already been released | Staging, with `security-signoff` |
 
 ## Detection
 
@@ -16,10 +25,11 @@ Intake then applies the `security-sensitive` label.
 ## Gate
 
 A PR labeled `security-sensitive` cannot merge to staging until a member of `@microsoft/tm-winui` acting as
-security champion adds the `security-signoff` label. Agent approvals alone are not enough.
+security champion adds the `security-signoff` label. Agent approvals alone are not enough. The security champion
+also confirms that the change is not an undisclosed vulnerability fix; if it is, the PR is closed and the fix moves
+to internal servicing.
 
 ## Disclosure
 
 Do not put exploit details in PR titles, descriptions, commit messages or ADO tasks created by the staging
-automation. Link to the MSRC case instead. Embargoed fixes should not go through staging; use the existing
-servicing process.
+automation.
