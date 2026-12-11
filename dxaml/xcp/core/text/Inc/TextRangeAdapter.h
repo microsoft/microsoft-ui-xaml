@@ -147,7 +147,7 @@ public:
     static _Check_return_ CParagraph* GetParagraphFromTextElement(_In_ CTextElement* pElement);
 
     static _Check_return_ HRESULT MoveByCharacter(_In_ int count, _Out_ uint32_t* movedCount, _Inout_ CPlainTextPosition* plainTextPosition);
-    static _Check_return_ HRESULT MoveByWord(_In_ int count, _Out_ uint32_t* movedCount, _Inout_ CPlainTextPosition* plainTextPosition);
+    static _Check_return_ HRESULT MoveByWord(_In_ int count, _Out_ uint32_t* movedCount, _Inout_ CPlainTextPosition* plainTextPosition, _In_ bool countOnlyStepsOverText);
     static _Check_return_ HRESULT MoveToLine(_In_ bool isMovingToEnd, _In_ CTextRangeAdapter* pTextRangeAdapter, _Inout_ CPlainTextPosition* textPosition);
 
 
