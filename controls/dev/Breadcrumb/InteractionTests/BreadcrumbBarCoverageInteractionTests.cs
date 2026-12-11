@@ -386,8 +386,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "A hovered drop-down item of the ellipsis flyout that loses its pointer capture (the page captures the pointer on press, releasing the button ends the capture) returns from PointerOver to Normal without raising ItemClicked.")]
-        public void DropDownItemReturnsToNormalWhenPointerCaptureIsLost()
+        [TestProperty("Description", "A hovered drop-down item of the ellipsis flyout that loses its pointer capture (the page captures the pointer on a right button press, releasing the button ends the capture) does not show Pressed, does not raise ItemClicked, keeps the flyout open and shows PointerOver again when the mouse moves within it.")]
+        public void DropDownItemPointerCaptureLossDoesNotClick()
         {
             using (var setup = new TestSetupHelper(PageName))
             {
@@ -435,11 +435,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.IsTrue(pointerLog.Contains(ThirdAncestor + ":CaptureLost;"), "Precondition: releasing the button should end the capture. Log: " + pointerLog);
 
                 string afterRelease = GetText("DropDownStatesTextBlock");
-                Verify.IsTrue(afterRelease.IndexOf(ThirdAncestor + ":Normal;", pointerOver, StringComparison.Ordinal) > pointerOver,
-                    "Losing the pointer capture should return the hovered item to Normal. Log: " + afterRelease);
                 Verify.IsFalse(afterRelease.Contains(ThirdAncestor + ":Pressed;"), "A right button press should not show Pressed. Log: " + afterRelease);
                 Verify.AreEqual("0", GetText("ClickCountTextBlock"), "Losing the capture should not raise ItemClicked.");
                 VerifyElement.Found("EllipsisFlyout", FindBy.Name);
+
+                // Whether the item leaves PointerOver on a mouse capture loss is not asserted (the mouse is still over it);
+                // the item must not be stuck: moving the mouse within it shows PointerOver.
+                InputHelper.MoveMouse(third, 10, 0);
+                string afterMove = GetText("DropDownStatesTextBlock");
+                Verify.IsTrue(afterMove.EndsWith(ThirdAncestor + ":PointerOver;", StringComparison.Ordinal) || afterMove == afterRelease && afterRelease.EndsWith(ThirdAncestor + ":PointerOver;", StringComparison.Ordinal),
+                    "After the capture loss, hovering the item should show PointerOver. Log: " + afterMove);
+                Verify.AreEqual("0", GetText("ClickCountTextBlock"), "Moving the mouse should not raise ItemClicked.");
 
                 PressKeyAndWait(Key.Escape);
                 VerifyElement.NotFound("EllipsisFlyout", FindBy.Name);

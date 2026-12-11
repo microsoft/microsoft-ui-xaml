@@ -705,7 +705,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "The items source that BreadcrumbBar gives its ItemsRepeater follows the WinRT IIterator contract: the ellipsis slot (null) and then the items, GetMany fills at most the buffer and advances, and reading or moving past the end fails with E_BOUNDS.")]
+        [TestProperty("Description", "The items source that BreadcrumbBar gives its ItemsRepeater follows the WinRT IIterator contract: the ellipsis slot (null) and then the items, GetMany fills at most the buffer and advances, and reading Current past the end fails with E_BOUNDS, and MoveNext past the end does not report a current element.")]
         public void VerifyRepeaterItemsSourceIteratorContract()
         {
             var items = new List<string> { "Root", "Folder", "Current" };
@@ -767,7 +767,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     Verify.AreEqual(0u, iterator.GetMany(10, out _), "GetMany past the end should return 0 items.");
                     Verify.AreEqual(NativeIterator.E_BOUNDS, iterator.TryGetCurrent(out _), "Current past the end should fail with E_BOUNDS.");
-                    Verify.AreEqual(NativeIterator.E_BOUNDS, iterator.TryMoveNext(out _), "MoveNext past the end should fail with E_BOUNDS.");
+                    // Implementations either fail with E_BOUNDS (this one) or succeed and report false (C++/WinRT's own
+                    // collections); both tell the caller that there is no current element.
+                    int moveNextPastEnd = iterator.TryMoveNext(out bool hasCurrentPastEnd);
+                    Verify.IsTrue(moveNextPastEnd == NativeIterator.E_BOUNDS || (moveNextPastEnd == 0 && !hasCurrentPastEnd),
+                        "MoveNext past the end should fail with E_BOUNDS or report no current element (hr 0x" + moveNextPastEnd.ToString("X8", CultureInfo.InvariantCulture) + ").");
                 }
 
                 // MoveNext walks the same sequence one element at a time and reports the end.
@@ -886,9 +890,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     hr = ((delegate* unmanaged<IntPtr, uint, IntPtr*, uint*, int>)(*(IntPtr**)_iterator)[GetManySlot])(_iterator, capacity, itemsPointer, &actual);
                 }
-                Verify.AreEqual(0, hr, "IIterator.GetMany HRESULT");
-                Verify.IsTrue(actual <= capacity, "GetMany must not report more items than the buffer holds.");
-                Verify.AreEqual(IntPtr.Zero, items[capacity], "GetMany must not write past the buffer.");
+                // Release the returned references before verifying, so a failed check does not leak them.
+                bool wroteSpareSlot = items[capacity] != IntPtr.Zero;
                 values = new List<object>();
                 for (int i = 0; i < items.Length; ++i)
                 {
@@ -898,6 +901,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         values.Add(value);
                     }
                 }
+                Verify.AreEqual(0, hr, "IIterator.GetMany HRESULT");
+                Verify.IsTrue(actual <= capacity, "GetMany must not report more items than the buffer holds.");
+                Verify.IsFalse(wroteSpareSlot, "GetMany must not write past the buffer.");
                 return actual;
             }
 
