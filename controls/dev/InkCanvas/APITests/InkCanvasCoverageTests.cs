@@ -519,9 +519,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Exception moveError = null;
             var events = new List<string>();
             var canvasLoaded = new AutoResetEvent(false);
+            var canvasUnloaded = new ManualResetEvent(false);
             var triggerLoaded = new ManualResetEvent(false);
             RoutedEventHandler onCanvasLoaded = (s, e) => { events.Add("Loaded"); canvasLoaded.Set(); };
-            RoutedEventHandler onCanvasUnloaded = (s, e) => events.Add("Unloaded");
+            RoutedEventHandler onCanvasUnloaded = (s, e) => { events.Add("Unloaded"); canvasUnloaded.Set(); };
             RoutedEventHandler onTriggerLoaded = (s, e) =>
             {
                 try
@@ -570,6 +571,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     scale = firstBounds.Width / 200.0;
                     inkCanvas.InkPresenter.StrokeContainer.AddStroke(CreateStroke(10, 10, 150, 10));
                     events.Clear();
+                    canvasUnloaded.Reset();
 
                     // The trigger's Loaded handler moves the canvas while XAML raises Loaded events.
                     trigger = new Border { Width = 10, Height = 10 };
@@ -578,12 +580,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
                 Verify.IsTrue(triggerLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the trigger element to load.");
                 Verify.IsTrue(canvasLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the moved canvas to load in its second parent.");
+                Verify.IsTrue(canvasUnloaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the late Unloaded from the canvas's first parent.");
                 IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
                 {
                     Log.Comment("Events after the move: " + string.Join(",", events));
                     Verify.IsNull(moveError, "Moving the canvas from a Loaded handler should not throw: " + moveError);
+                    Verify.IsTrue(events.Contains("Unloaded"), "The late Unloaded from the first parent should have been delivered before the attachment is checked.");
                     Verify.IsTrue(inkCanvas.IsLoaded, "The moved canvas should be loaded.");
                     Verify.AreSame(second, VisualTreeHelper.GetParent(inkCanvas), "The canvas should be a child of the second parent.");
                     VerifyHasChildVisual(inkCanvas, "The moved canvas should still host its ink visual after every Unloaded/Loaded of the move was delivered.");
@@ -617,6 +621,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 // The handlers that signal the events are unsubscribed and the UI thread is idle.
                 canvasLoaded.Dispose();
+                canvasUnloaded.Dispose();
                 triggerLoaded.Dispose();
             }
         }
@@ -634,9 +639,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Exception moveError = null;
             var windowLoaded = new ManualResetEvent(false);
             var canvasLoaded = new AutoResetEvent(false);
+            var canvasUnloaded = new ManualResetEvent(false);
             var triggerLoaded = new ManualResetEvent(false);
             RoutedEventHandler onWindowRootLoaded = (s, e) => windowLoaded.Set();
             RoutedEventHandler onCanvasLoaded = (s, e) => canvasLoaded.Set();
+            RoutedEventHandler onCanvasUnloaded = (s, e) => canvasUnloaded.Set();
             RoutedEventHandler onTriggerLoaded = (s, e) =>
             {
                 try
@@ -661,6 +668,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     inkCanvas = new InkCanvas { Width = 200, Height = 100 };
                     inkCanvas.Loaded += onCanvasLoaded;
+                    inkCanvas.Unloaded += onCanvasUnloaded;
                     mainRoot = new StackPanel();
                     mainRoot.Children.Add(inkCanvas);
                     Content = mainRoot;
@@ -686,18 +694,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     Verify.AreNotSame(mainXamlRoot, windowRoot.XamlRoot, "The second window has its own XamlRoot.");
+                    canvasUnloaded.Reset();
                     trigger = new Border { Width = 10, Height = 10 };
                     trigger.Loaded += onTriggerLoaded;
                     mainRoot.Children.Add(trigger);
                 });
                 Verify.IsTrue(triggerLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the trigger element to load.");
                 Verify.IsTrue(canvasLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the canvas to load in the second window.");
+                Verify.IsTrue(canvasUnloaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the late Unloaded from the main window.");
                 IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
                 {
                     Verify.IsNull(moveError, "Moving the canvas from a Loaded handler should not throw: " + moveError);
-                    Verify.IsTrue(inkCanvas.IsLoaded, "The canvas should be loaded in the second window.");
+                    Verify.IsTrue(inkCanvas.IsLoaded, "The canvas should be loaded in the second window after the late Unloaded.");
                     Verify.AreSame(windowRoot.XamlRoot, inkCanvas.XamlRoot, "The canvas should belong to the second window's XamlRoot.");
                     VerifyHasChildVisual(inkCanvas, "The canvas should host its ink visual in the second window.");
                     Verify.IsGreaterThan(FrameworkElementAutomationPeer.CreatePeerForElement(inkCanvas).GetBoundingRectangle().Width, 0.0, "The canvas should report bounds in the second window.");
@@ -714,6 +724,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     if (inkCanvas != null)
                     {
                         inkCanvas.Loaded -= onCanvasLoaded;
+                        inkCanvas.Unloaded -= onCanvasUnloaded;
                     }
                     if (trigger != null)
                     {
@@ -733,6 +744,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // The handlers that signal the events are unsubscribed and the UI thread is idle.
                 windowLoaded.Dispose();
                 canvasLoaded.Dispose();
+                canvasUnloaded.Dispose();
                 triggerLoaded.Dispose();
             }
         }
