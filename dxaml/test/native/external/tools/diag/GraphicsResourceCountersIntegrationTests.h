@@ -99,11 +99,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             BEGIN_TEST_METHOD(ProfilerTracesCompNodesOfPopupOpenedUnderTransparentAncestor)
                 TEST_METHOD_PROPERTY(L"Description",
-                    L"While the XAML profiler provider is enabled, opening a Popup whose parent needs its own comp node (non-zero "
-                    L"CenterPoint) but is not rendered (Opacity 0) inserts more comp nodes (CompNodeChildInserted) than opening an "
-                    L"identical Popup under the same parent with Opacity 1, because the popup is positioned through a temporary comp "
-                    L"node of the parent that is removed again at the end of the frame; both popups are listed among the open popups "
-                    L"of their XamlRoot.")
+                    L"While the XAML profiler provider is enabled, opening a Popup inside two nested Grids that each need their own comp "
+                    L"node (non-zero CenterPoint) but are not rendered because the outer Grid has Opacity 0 inserts more comp nodes "
+                    L"(CompNodeChildInserted) than opening an identical Popup in an identical scene whose outer Grid has Opacity 1, "
+                    L"because the popup is positioned through temporary comp nodes of the Grids that are removed again when the next "
+                    L"frame renders; both popups are listed among the open popups of their XamlRoot.")
             END_TEST_METHOD()
         };
     }
