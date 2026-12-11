@@ -1172,7 +1172,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 RunOnUIThread.Execute(() =>
                 {
                     var first = (Border)items[0];
-                    Verify.IsLessThanOrEqual(first.DesiredSize.Width, 401.0, "Oversized item is constrained to viewport width before detach.");
+                    Verify.IsLessThanOrEqual((double)first.DesiredSize.Width, 401.0, "Oversized item is constrained to viewport width before detach.");
 
                     repeater.Layout = null;
                     Content.UpdateLayout();
@@ -1186,7 +1186,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 {
                     var first = (Border)items[0];
                     Verify.AreSame(repeater, Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(first), "Item 0 is realized after reattach.");
-                    Verify.IsLessThanOrEqual(first.DesiredSize.Width, 401.0, "Oversized item remains constrained to viewport width after detach and reattach.");
+                    Verify.IsLessThanOrEqual((double)first.DesiredSize.Width, 401.0, "Oversized item remains constrained to viewport width after detach and reattach.");
 
                     // Also verify a true non-virtualizing host (LayoutPanel -> LayoutContextAdapter with infinite RealizationRect).
                     var nonVirtLayout = KeepAlive(new LinedFlowLayout() { ItemsStretch = LinedFlowLayoutItemsStretch.Fill, LineHeight = c_lineHeight, MinItemSpacing = 5.0 });
@@ -1208,14 +1208,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     for (int i = 0; i < nonVirtItems.Count; i++)
                     {
                         var offset = GetOffset(nonVirtItems[i], nonVirtPanel);
-                        Verify.IsGreaterThanOrEqual(offset.X, 0.0, $"Non-virtualizing item {i} arranged.");
+                        Verify.IsGreaterThanOrEqual((double)offset.X, 0.0, $"Non-virtualizing item {i} arranged.");
                     }
 
                     // Re-measure on the non-virtualizing host after mutating an item's width.
                     ((Border)nonVirtItems[0]).Width = 200.0;
                     nonVirtPanel.InvalidateMeasure();
                     Content.UpdateLayout();
-                    Verify.IsGreaterThan(LayoutInformation.GetLayoutSlot((FrameworkElement)nonVirtItems[0]).Width, 150.0, "Non-virtualizing item width change triggers relayout.");
+                    Verify.IsGreaterThan((double)LayoutInformation.GetLayoutSlot((FrameworkElement)nonVirtItems[0]).Width, 150.0, "Non-virtualizing item width change triggers relayout.");
                 });
             }
             finally
