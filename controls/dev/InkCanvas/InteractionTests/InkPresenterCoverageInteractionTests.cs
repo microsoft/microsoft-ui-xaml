@@ -21,10 +21,10 @@ using Point = System.Drawing.Point;
 namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 {
     // Drives the InkPresenter of a real InkCanvas with injected mouse input on the "InkPresenter Coverage"
-    // test page: erasing (StrokesErased), unprocessed input (hover, input processing mode None and right-button
-    // drags), IsInputEnabled (including a stroke canceled and an unprocessed pointer lost by disabling input during a
-    // drag), the SimpleSinglePointer predefined configuration, the default (pen-only) input device types, custom
-    // drying with real strokes and presenter queries from a wet-stroke handler.
+    // test page: erasing (StrokesErased), unprocessed input (pen hover, mouse hover on 19H1+, input processing mode
+    // None and right-button drags), IsInputEnabled (including a stroke canceled and an unprocessed pointer lost by
+    // disabling input during a drag), the SimpleSinglePointer predefined configuration, the default (pen-only) input
+    // device types, custom drying with real strokes and presenter queries from a wet-stroke handler.
     [TestClass]
     public class InkPresenterCoverageInteractionTests
     {
@@ -88,7 +88,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
-        public void ModeNoneAndRightDragRouteMouseInputToUnprocessedInput()
+        // On Windows 10 1809 (RS5) the OS ink presenter raises no UnprocessedInput events for mouse movement without a
+        // button pressed (CI: PointerEntered never arrived on RS5 but did on Windows 11), so this runs from 19H1 on.
+        // PenHoverRaisesUnprocessedPointerEnteredHoveredAndExited covers the same routing with pen hover on RS5.
+        [TestProperty("TestPass:MinOSVer", WindowsOSVersion._19H1)]
+        public void MouseHoverRaisesUnprocessedPointerEnteredHoveredAndExited()
         {
             using (var setup = new TestSetupHelper(PageName))
             {
@@ -111,14 +115,94 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual(0L, afterExit["collected"], "Moving the mouse without a button should not ink.");
                 Verify.AreEqual(0L, afterExit["pressed"], "Moving the mouse without a button should not raise UnprocessedInput.PointerPressed.");
 
+                // After the page removes its UnprocessedInput handlers, hovering over the canvas reaches no removed handler.
+                // A left (inked) drag afterwards is the barrier: the presenter's events reach the UI thread in order, so once
+                // its StrokesCollected has arrived, anything raised for the earlier hover has arrived too.
+                Invoke("UnsubscribeUnprocessedInputButton");
+                MoveMouse(canvas, 0, outsideY);
+                MoveMouse(canvas, 0, 0);
+                MoveMouse(canvas, 30, 10);
+                MoveMouse(canvas, 60, 20);
+                MoveMouse(canvas, 0, outsideY);
+                MouseDrag(canvas, -100, 40, 100, 40, PointerButtons.Primary);
+                var afterRemoved = WaitForCounters(c => c["collected"] == 1, "StrokesCollected for the left drag after removing the UnprocessedInput handlers");
+                foreach (var name in new[] { "entered", "hovered", "exited" })
+                {
+                    Verify.AreEqual(afterExit[name], afterRemoved[name], "A removed UnprocessedInput handler (" + name + ") should not be called.");
+                }
+                Verify.AreEqual(1, ReadStrokeCount(), "Only the barrier stroke should be in the container.");
+            }
+        }
+
+        [TestMethod]
+        // Pen hover reaches the presenter as pointer input on every supported OS version (including RS5, where mouse
+        // hover does not), so this covers the UnprocessedInput PointerEntered/PointerHovered/PointerExited routing there.
+        public void PenHoverRaisesUnprocessedPointerEnteredHoveredAndExited()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                var canvas = FindElement.ByName("CoverageInkCanvas");
+                Verify.IsNotNull(canvas, "The coverage InkCanvas should be on the page.");
+                var center = canvas.GetClickablePoint();
+                var outside = new Point(center.X, center.Y - (canvas.BoundingRectangle.Height / 2 + 40));
+
+                // In Mode None the presenter processes no input, so all pen hover is unprocessed input.
+                Invoke("ModeNoneButton");
+                var start = ReadCounters();
+                Dictionary<string, long> afterExit;
+                using (var pen = new SyntheticPen())
+                {
+                    pen.Hover(outside);
+                    pen.Hover(center);
+                    var afterEnter = WaitForCounters(c => c["entered"] > start["entered"], "UnprocessedInput.PointerEntered when the pen hovers onto the canvas");
+                    pen.Hover(new Point(center.X + 30, center.Y + 10));
+                    pen.Hover(new Point(center.X + 60, center.Y + 20));
+                    var afterHover = WaitForCounters(c => c["hovered"] > afterEnter["hovered"], "UnprocessedInput.PointerHovered when the pen hovers over the canvas");
+                    pen.Hover(outside);
+                    pen.LeaveRange();
+                    afterExit = WaitForCounters(c => c["exited"] > afterHover["exited"], "UnprocessedInput.PointerExited when the pen hovers off the canvas");
+                    Verify.AreEqual(0L, afterExit["collected"], "Pen hover should not ink.");
+                    Verify.AreEqual(0L, afterExit["pressed"], "Pen hover should not raise UnprocessedInput.PointerPressed.");
+
+                    // After the page removes its UnprocessedInput handlers, the same hover reaches no removed handler.
+                    Invoke("UnsubscribeUnprocessedInputButton");
+                    pen.Hover(outside);
+                    pen.Hover(center);
+                    pen.Hover(new Point(center.X + 30, center.Y + 10));
+                    pen.Hover(outside);
+                    pen.LeaveRange();
+                }
+
+                // An inked mouse stroke is the barrier: the presenter's events reach the UI thread in order, so once its
+                // StrokesCollected has arrived, anything raised for the earlier hover has arrived too.
+                Invoke("ModeInkingButton");
+                MouseDrag(canvas, -100, 40, 100, 40, PointerButtons.Primary);
+                var afterRemoved = WaitForCounters(c => c["collected"] == 1, "StrokesCollected for the barrier stroke after removing the UnprocessedInput handlers");
+                foreach (var name in new[] { "entered", "hovered", "exited" })
+                {
+                    Verify.AreEqual(afterExit[name], afterRemoved[name], "A removed UnprocessedInput handler (" + name + ") should not be called.");
+                }
+                Verify.AreEqual(1, ReadStrokeCount(), "Only the barrier stroke should be in the container.");
+            }
+        }
+
+        [TestMethod]
+        public void ModeNoneAndRightDragRouteMouseInputToUnprocessedInput()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                var canvas = FindElement.ByName("CoverageInkCanvas");
+                Verify.IsNotNull(canvas, "The coverage InkCanvas should be on the page.");
+                var start = ReadCounters();
+
                 // Inking mode with RightDragAction = LeaveUnprocessed: a right-button drag is not inked and reaches
                 // UnprocessedInput instead. The value is set explicitly: until it is set, the OS presenter inks right
                 // drags although the getter reports LeaveUnprocessed, and this test does not pin that default behavior.
                 Invoke("LeaveRightDragButton");
                 MouseDrag(canvas, -100, -40, 100, -40, PointerButtons.Secondary);
-                var afterRightDrag = WaitForCounters(c => c["released"] > afterExit["released"], "UnprocessedInput.PointerReleased for the right drag");
-                Verify.IsGreaterThan(afterRightDrag["pressed"], afterExit["pressed"], "A right drag should raise UnprocessedInput.PointerPressed.");
-                Verify.IsGreaterThan(afterRightDrag["moved"], afterExit["moved"], "A right drag should raise UnprocessedInput.PointerMoved.");
+                var afterRightDrag = WaitForCounters(c => c["released"] > start["released"], "UnprocessedInput.PointerReleased for the right drag");
+                Verify.IsGreaterThan(afterRightDrag["pressed"], start["pressed"], "A right drag should raise UnprocessedInput.PointerPressed.");
+                Verify.IsGreaterThan(afterRightDrag["moved"], start["moved"], "A right drag should raise UnprocessedInput.PointerMoved.");
                 Verify.AreEqual(0L, afterRightDrag["collected"], "A right drag with LeaveUnprocessed should not ink.");
                 Verify.AreEqual(0, ReadStrokeCount(), "A right drag with LeaveUnprocessed should not add a stroke.");
 
@@ -141,21 +225,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual(afterNone["released"], afterAllowed["released"], "A processed right drag should not raise UnprocessedInput.PointerReleased.");
                 Verify.AreEqual(1, ReadStrokeCount(), "The processed right drag should add a stroke.");
 
-                // Back to LeaveUnprocessed, and the page removes its UnprocessedInput handlers: hovering over the canvas
-                // and a right drag reach no removed handler, and the right drag adds no stroke. A left (inked) drag
-                // afterwards is the barrier: the presenter's events reach the UI thread in order, so once its
-                // StrokesCollected has arrived, anything raised for the earlier input has arrived too.
+                // Back to LeaveUnprocessed, and the page removes its UnprocessedInput handlers: a right drag reaches no
+                // removed handler and adds no stroke. A left (inked) drag afterwards is the barrier: the presenter's events
+                // reach the UI thread in order, so once its StrokesCollected has arrived, anything raised for the earlier
+                // input has arrived too.
                 Invoke("LeaveRightDragButton");
                 Invoke("UnsubscribeUnprocessedInputButton");
-                MoveMouse(canvas, 0, outsideY);
-                MoveMouse(canvas, 0, 0);
-                MoveMouse(canvas, 30, 10);
-                MoveMouse(canvas, 60, 20);
-                MoveMouse(canvas, 0, outsideY);
                 MouseDrag(canvas, -100, -40, 100, -40, PointerButtons.Secondary);
                 MouseDrag(canvas, -100, 40, 100, 40, PointerButtons.Primary);
                 var afterRemoved = WaitForCounters(c => c["collected"] == 2, "StrokesCollected for the left drag after removing the UnprocessedInput handlers");
-                foreach (var name in new[] { "entered", "hovered", "exited", "pressed", "moved", "released" })
+                foreach (var name in new[] { "pressed", "moved", "released" })
                 {
                     Verify.AreEqual(afterAllowed[name], afterRemoved[name], "A removed UnprocessedInput handler (" + name + ") should not be called.");
                 }
