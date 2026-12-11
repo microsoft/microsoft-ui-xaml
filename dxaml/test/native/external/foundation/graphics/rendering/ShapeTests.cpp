@@ -11,6 +11,7 @@
 #include <SafeEventRegistration.h>
 #include <RuntimeEnabledFeatureOverride.h>
 #include <XamlFileTestEngine.h>
+#include "../GraphicsCoverageTestHelpers.h"
 
 using namespace ::Windows::UI;
 using namespace Microsoft::UI::Composition;
@@ -1895,6 +1896,51 @@ void ShapeTests::PathMarkupCommandAfterCloseUsesFigureStart()
         VERIFY_ARE_EQUAL(5.0f, line->Point.X);
         VERIFY_ARE_EQUAL(0.0f, line->Point.Y);
     });
+}
+
+
+void ShapeTests::FilledRectanglesRenderWithCompositionShapes()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+    // Rendering reads the feature once per tree host, when the first shape renders; TestSetup created a new one.
+    RuntimeEnabledFeatureOverride wucShapes(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableWUCShapes, true);
+
+    Canvas^ root = nullptr;
+    auto release = wil::scope_exit([&]() { ReleaseOnUIThread([&]() { root = nullptr; }); });
+    RunOnUIThread([&]()
+    {
+        root = ref new Canvas();
+        root->Width = 200;
+        root->Height = 100;
+        root->Background = ref new SolidColorBrush(Microsoft::UI::Colors::White);
+        auto addRectangle = [&](double left, double top, double width, double height, ::Windows::UI::Color color)
+        {
+            auto rectangle = ref new xaml_shapes::Rectangle();
+            rectangle->Width = width;
+            rectangle->Height = height;
+            rectangle->Fill = ref new SolidColorBrush(color);
+            Canvas::SetLeft(rectangle, left);
+            Canvas::SetTop(rectangle, top);
+            root->Children->Append(rectangle);
+        };
+        addRectangle(20, 20, 60, 40, Microsoft::UI::Colors::Lime);
+        addRectangle(110, 30, 50, 50, Microsoft::UI::Colors::Blue);
+        TestServices::WindowHelper->WindowContent = root;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    auto captured = CaptureElementWhen(root, 200, 50, 40, [](uint32_t pixel) { return IsNearColor(pixel, 0xFF00FF00); });
+    captured->VerifyColor(22, 22, 0xFF00FF00);
+    captured->VerifyColor(50, 40, 0xFF00FF00);
+    captured->VerifyColor(78, 58, 0xFF00FF00);
+    captured->VerifyColor(135, 55, 0xFF0000FF);
+    captured->VerifyColor(112, 78, 0xFF0000FF);
+    captured->VerifyColor(18, 40, 0xFFFFFFFF);
+    captured->VerifyColor(50, 62, 0xFFFFFFFF);
+    captured->VerifyColor(135, 28, 0xFFFFFFFF);
+    captured->VerifyColor(162, 55, 0xFFFFFFFF);
 }
 
 } } } } } }
