@@ -17,6 +17,7 @@ stages:
       pipelineKind: ${{ parameters.pipelineKind }}
       testSuite: 'ScenarioTestSuite'
       testPayloadArtifactName: 'ScenarioTestPayload'
+      runArm64Tests: ${{ parameters.runArm64Tests }}
       # Include WinUIGallery on GitHub PR validation.
       ${{ if eq(parameters.pipelineKind, 'GitHubPR') }}:
         includeWinUIGallery: true
