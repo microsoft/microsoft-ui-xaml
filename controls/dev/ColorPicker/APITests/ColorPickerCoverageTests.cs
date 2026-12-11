@@ -84,10 +84,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 if (gradient != null)
                 {
                     Verify.AreEqual(2, gradient.GradientStops.Count);
-                    Verify.AreEqual(0.0, gradient.GradientStops[0].Offset);
-                    Verify.AreEqual(1.0, gradient.GradientStops[1].Offset);
-                    Verify.AreEqual(Color.FromArgb(0, 255, 0, 0), gradient.GradientStops[0].Color, "The gradient starts transparent.");
-                    Verify.AreEqual(Color.FromArgb(255, 255, 0, 0), gradient.GradientStops[1].Color, "The gradient ends opaque.");
+                    if (gradient.GradientStops.Count == 2)
+                    {
+                        Verify.AreEqual(0.0, gradient.GradientStops[0].Offset);
+                        Verify.AreEqual(1.0, gradient.GradientStops[1].Offset);
+                        Verify.AreEqual(Color.FromArgb(0, 255, 0, 0), gradient.GradientStops[0].Color, "The gradient starts transparent.");
+                        Verify.AreEqual(Color.FromArgb(255, 255, 0, 0), gradient.GradientStops[1].Color, "The gradient ends opaque.");
+                    }
                 }
 
                 pickerWithoutGradient.Color = Microsoft.UI.Colors.Blue;
@@ -530,7 +533,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     if (brush != null)
                     {
                         Verify.IsNotNull(brush.MinSurface);
-                        Verify.IsTrue(brush.MinSurface.Equals(brush.MaxSurface), "(Hue, Saturation) uses one surface for both ends.");
+                        Verify.IsTrue(brush.MinSurface != null && brush.MinSurface.Equals(brush.MaxSurface), "(Hue, Saturation) uses one surface for both ends.");
                         Verify.AreEqual(1.0, brush.MaxSurfaceOpacity);
                     }
 

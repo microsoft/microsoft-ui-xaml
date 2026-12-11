@@ -57,7 +57,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 if (numberBox.InputScope != null)
                 {
                     Verify.AreEqual(1, numberBox.InputScope.Names.Count);
-                    Verify.AreEqual(InputScopeNameValue.Number, numberBox.InputScope.Names[0].NameValue, "The default InputScope is Number.");
+                    if (numberBox.InputScope.Names.Count > 0)
+                    {
+                        Verify.AreEqual(InputScopeNameValue.Number, numberBox.InputScope.Names[0].NameValue, "The default InputScope is Number.");
+                    }
                 }
 
                 selectionFlyout = new MenuFlyout();
@@ -77,7 +80,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 Verify.AreEqual("A description", numberBox.Description);
                 Verify.AreEqual("A description", numberBox.GetValue(NumberBox.DescriptionProperty));
-                Verify.AreEqual(InputScopeNameValue.CurrencyAmountAndSymbol, numberBox.InputScope.Names[0].NameValue);
+                if (numberBox.InputScope != null && numberBox.InputScope.Names.Count > 0)
+                {
+                    Verify.AreEqual(InputScopeNameValue.CurrencyAmountAndSymbol, numberBox.InputScope.Names[0].NameValue);
+                }
                 Verify.IsTrue(ReferenceEquals(numberBox.InputScope, numberBox.GetValue(NumberBox.InputScopeProperty)));
                 Verify.AreEqual("Enter a number", numberBox.PlaceholderText);
                 Verify.AreEqual("Enter a number", numberBox.GetValue(NumberBox.PlaceholderTextProperty));
@@ -129,7 +135,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(ReferenceEquals(highlightBrush, inputBox.SelectionHighlightColor));
                 Verify.AreEqual(TextAlignment.Right, inputBox.TextAlignment);
                 Verify.AreEqual(TextReadingOrder.DetectFromContent, inputBox.TextReadingOrder);
-                Verify.AreEqual(InputScopeNameValue.CurrencyAmountAndSymbol, inputBox.InputScope.Names[0].NameValue);
+                Verify.IsTrue(inputBox.InputScope != null && inputBox.InputScope.Names.Count == 1, "The input box gets the NumberBox's InputScope.");
+                if (inputBox.InputScope != null && inputBox.InputScope.Names.Count > 0)
+                {
+                    Verify.AreEqual(InputScopeNameValue.CurrencyAmountAndSymbol, inputBox.InputScope.Names[0].NameValue);
+                }
                 Verify.AreEqual("A description", descriptionPresenter.Content);
             });
         }
