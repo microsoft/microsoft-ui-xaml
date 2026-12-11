@@ -63,3 +63,16 @@ PR) and staging automation. Only the accountable owner can turn it off with `/st
 Rulesets are applied only by a tm-winui JIT admin. To bypass in an emergency, temporarily add a bypass actor
 to the staging ruleset, perform the action, remove the bypass, and record it with an audit comment
 (`/staging freeze` with the reason) so it appears in the audit log. Never change the `main` rulesets for staging.
+
+## Flaky BVT test
+
+Flaky tests are removed from the BVT, never fixed or skipped in test code as part of staging work.
+
+1. The weekly admission job (`python -m agentstaging bvt-admission`) lists tests to demote, or a pipeline owner
+   identifies one from a staging failure classified as flaky.
+2. Quarantine it in the manifest only:
+   `python -m agentstaging bvt-quarantine --test <full test name> --reason "<evidence>"`
+   (or `--from-admission <admission.json>` for the weekly list), and open a PR with the manifest change.
+3. The validation plan turns the quarantine into the BVT query (`(@BVT='True') AND NOT (@Name=...)`), so the test
+   stops running in the BVT from the next run. Its `BVT=True` property stays in the source.
+4. To bring a test back, `bvt-quarantine --release --test <name>` once it is stable again (admission rules).

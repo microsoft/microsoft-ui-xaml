@@ -48,5 +48,36 @@ class BvtAdmissionTests(unittest.TestCase):
         self.assertEqual(names(evaluate(stats, set(), NOW), "demote"), [("P", "x64fre")])
 
 
+class QuarantineTests(unittest.TestCase):
+    MANIFEST = {"tests": [{"name": "Microsoft.UI.Xaml.Tests.FooTests.Launch"},
+                          {"name": "WPF.Microsoft::UI::Xaml::Tests::BarTests::Render"}]}
+
+    def test_no_quarantine_keeps_plain_bvt_query(self):
+        from agentstaging import bvt_admission
+
+        self.assertEqual(bvt_admission.bvt_query({"tests": []}), "@BVT='True'")
+
+    def test_quarantined_tests_are_excluded_by_name(self):
+        import copy
+        from agentstaging import bvt_admission
+
+        manifest, added = bvt_admission.quarantine(copy.deepcopy(self.MANIFEST),
+                                                   ["WPF.Microsoft::UI::Xaml::Tests::BarTests::Render",
+                                                    "Microsoft.UI.Xaml.Tests.FooTests.Launch"], "flaky", "2026-12-11")
+        self.assertEqual(len(added), 2)
+        self.assertEqual(bvt_admission.bvt_query(manifest),
+                         "(@BVT='True') AND NOT (@Name='*FooTests.Launch' OR @Name='*BarTests::Render')")
+        manifest, released = bvt_admission.release(manifest, ["Microsoft.UI.Xaml.Tests.FooTests.Launch"])
+        self.assertEqual(released, ["Microsoft.UI.Xaml.Tests.FooTests.Launch"])
+        self.assertEqual(bvt_admission.bvt_query(manifest), "(@BVT='True') AND NOT (@Name='*BarTests::Render')")
+
+    def test_unknown_test_cannot_be_quarantined(self):
+        import copy
+        from agentstaging import bvt_admission
+
+        with self.assertRaises(ValueError):
+            bvt_admission.quarantine(copy.deepcopy(self.MANIFEST), ["Not.In.Manifest"], "flaky", "2026-12-11")
+
+
 if __name__ == "__main__":
     unittest.main()
