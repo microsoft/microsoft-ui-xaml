@@ -114,16 +114,18 @@ void TreeViewItemAutomationPeer::SetFocusCore()
     ShowKeyboardFocusAfterAutomation(Owner());
 }
 
-// UIA Invoke focuses the item with FocusState::Pointer, and UIA SetFocus uses FocusState::Programmatic, which becomes
-// Pointer unless the last real input was a keyboard. A Pointer-focused item draws no focus rectangle, so a speech or
-// switch user who moves focus with UIA can't see which item a following Space or arrow key will act on.
-// Re-focus with Keyboard if the item still has focus (the app may have moved focus during ItemInvoked).
+// The ListView item invoke (ListViewBase::AutomationItemClick) focuses the item with FocusState::Pointer, and UIA SetFocus
+// uses FocusState::Programmatic, which XAML coerces to Pointer unless the last real input was a keyboard. A Pointer-focused
+// item draws no focus rectangle, so a speech or switch user who moves focus with UIA can't see which item a following
+// Space or arrow key will act on. Re-focus with Keyboard if the item still has focus (the app may have moved focus during
+// ItemInvoked). FocusNoActivate only updates the focus state: if the handler moved focus outside the XAML island, the
+// island keeps XAML focus on the item, and Focus() would take Win32 focus back.
 void TreeViewItemAutomationPeer::ShowKeyboardFocusAfterAutomation(winrt::UIElement const& item)
 {
     const auto focusState = item.FocusState();
     if (focusState == winrt::FocusState::Pointer || focusState == winrt::FocusState::Programmatic)
     {
-        item.Focus(winrt::FocusState::Keyboard);
+        item.as<winrt::IUIElementPrivate>().FocusNoActivate(winrt::FocusState::Keyboard);
     }
 }
 

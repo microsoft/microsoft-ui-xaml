@@ -743,4 +743,100 @@ void TransformToVisualTests::DegenerateProjectionAndTransformCases()
     VERIFY_IS_TRUE(invertedAfterScale);
 }
 
+void TransformToVisualTests::SingularMatrix3DProjectionTransform()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    Canvas^ root = nullptr;
+    Border^ projected = nullptr;
+    RunOnUIThread([&]()
+    {
+        root = ref new Canvas();
+        projected = ref new Border();
+        projected->Width = 200;
+        projected->Height = 100;
+        projected->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+        Canvas::SetLeft(projected, 50);
+        Canvas::SetTop(projected, 30);
+        root->Children->Append(projected);
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    const wf::Point localPoints[] = { wf::Point(40, 20), wf::Point(160, 70) };
+    const wf::Point rootPoints[] = { wf::Point(130, 85), wf::Point(230, 45) };
+
+    struct MappedPoints
+    {
+        HRESULT result = E_UNEXPECTED;
+        wf::Point toRoot[2];
+        wf::Point fromRoot[2];
+    };
+
+    // The Matrix3DProjection maps element points (x, y, 0, 1) to (x * M11 + y * M21, x * M12 + y * M22, ...) with every
+    // other element of the identity, i.e. (M11 * x, y), before the Canvas offset (50, 30) is applied.
+    auto mapWithM11 = [&](double m11)
+    {
+        auto mapped = std::make_shared<MappedPoints>();
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                auto matrix = Media3D::Matrix3DHelper::Identity;
+                matrix.M11 = m11;
+                auto projection = ref new Matrix3DProjection();
+                projection->ProjectionMatrix = matrix;
+                projected->Projection = projection;
+                mapped->result = S_OK;
+            }
+            catch (Platform::Exception^ e)
+            {
+                mapped->result = e->HResult;
+            }
+        });
+        wh->WaitForIdle();
+        VERIFY_SUCCEEDED(mapped->result);
+
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                GeneralTransform^ toRoot = projected->TransformToVisual(root);
+                GeneralTransform^ fromRoot = root->TransformToVisual(projected);
+                for (int i = 0; i < 2; ++i)
+                {
+                    mapped->toRoot[i] = toRoot->TransformPoint(localPoints[i]);
+                    mapped->fromRoot[i] = fromRoot->TransformPoint(rootPoints[i]);
+                }
+            }
+            catch (Platform::Exception^ e)
+            {
+                mapped->result = e->HResult;
+            }
+        });
+        VERIFY_SUCCEEDED(mapped->result);
+        return mapped;
+    };
+
+    LOG_OUTPUT(L"M11 = 0: the projected quad is a vertical line, so its texture axes can't be inverted.");
+    auto singular = mapWithM11(0.0);
+
+    // Every element point lands on x = 50, keeping its own y.
+    VERIFY_IS_TRUE(AreClose(wf::Point(50, 50), singular->toRoot[0]));
+    VERIFY_IS_TRUE(AreClose(wf::Point(50, 100), singular->toRoot[1]));
+
+    // A singular projection has no reverse mapping (CPerspectiveTransformer skips it), so root points only lose the
+    // Canvas offset: distinct root points stay distinct and finite.
+    VERIFY_IS_TRUE(AreClose(wf::Point(80, 55), singular->fromRoot[0]));
+    VERIFY_IS_TRUE(AreClose(wf::Point(180, 15), singular->fromRoot[1]));
+
+    LOG_OUTPUT(L"M11 = 0.5: invertible, both directions go through the projection.");
+    auto halfWidth = mapWithM11(0.5);
+    VERIFY_IS_TRUE(AreClose(wf::Point(70, 50), halfWidth->toRoot[0]));
+    VERIFY_IS_TRUE(AreClose(wf::Point(130, 100), halfWidth->toRoot[1]));
+    VERIFY_IS_TRUE(AreClose(wf::Point(160, 55), halfWidth->fromRoot[0]));
+    VERIFY_IS_TRUE(AreClose(wf::Point(360, 15), halfWidth->fromRoot[1]));
+}
+
 } } } } } }

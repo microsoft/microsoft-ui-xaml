@@ -186,6 +186,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"A scrollable rounded Border without a Background (its stroke is drawn after its child) is hit by a point on its stroke and, as an ancestor, by a point on its child, but not by a point in its empty interior.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(HitTestPathCurveSegments)
+        TEST_METHOD_PROPERTY(L"Description", L"Filled Paths whose PathGeometry has cubic, quadratic and poly-quadratic Bezier segments are hit inside their curves and missed between the curves and their control points; a hollow (IsFilled=False) figure is not hit while the filled figures around it are")
+    END_TEST_METHOD()
+
     inline Platform::String^ GetResourcesPath() const;
     static bool VerifyPointContainsElementWithVisualTreeHelper(UIElement^ source, UIElement^ target, wf::Point point);
     static void VerifyTappedPoints(UIElement^ root, UIElement^ tappedElement, std::vector<wf::Point> points, int missedOffsetX, int missedOffsetY, bool verifyUsingTaps, bool doWindowSetup);

@@ -10,6 +10,7 @@
     <Import_RootNamespace>TreeView_APITests</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)TreeViewCoverageTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TreeViewTests.cs" />
   </ItemGroup>
 </Project>

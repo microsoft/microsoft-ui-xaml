@@ -1,16 +1,25 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
 
-<Project DefaultTargets="BuildIfChanged" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
     <PropertyGroup Label="Globals">
-        <ConfigurationType>CompileOnly</ConfigurationType>
+        <ConfigurationType>StaticLibrary</ConfigurationType>
         <ProjectGuid>{a814c8d3-cf4d-4e7f-a1f6-ba6d2b2e328c}</ProjectGuid>
     </PropertyGroup>
 
     <Import Project="$([MSBuild]::GetPathOfFileAbove(Xaml.Cpp.props))"/>
     <Import Project="$(XamlSourcePath)\test\common.props"/>
     <Import Project="$(NativeExternalTestPath)\base.props"/>
+
+    <PropertyGroup>
+        <!-- LNK4264 warns unconditionally whenever lib.exe archives /ZW object files into a static library,
+            advising consumers to link with /WHOLEARCHIVE to retain all metadata and object files.
+            $(NativeExternalTestPath)\common.props specifies /WHOLEARCHIVE:Private.Native.External.Infrastructure.lib
+            (which also retains unreferenced TAEF module hooks and static initializers in ModuleCleanup.obj),
+            so downgrade LNK4264 to a message. -->
+        <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);LNK4264</MSBuildWarningsAsMessages>
+    </PropertyGroup>
 
     <ItemDefinitionGroup>
         <ClCompile>
@@ -40,10 +49,4 @@
     </ItemGroup>
     
     <Import Project="$([MSBuild]::GetPathOfFileAbove(Microsoft.UI.Xaml.Build.targets))" />
-    
-    <!-- Since we aren't building any .lib files, MSBuild doesn't have its usual way to determine whether it needs to build anything.
-        We'll help it out to avoid needing to rebuild this project every time we build a project that references it. -->
-    <Target Name="BuildIfChanged" Inputs="@(ClCompile)" Outputs="@(ClCompile->'$(IntDir)%(Filename).obj')">
-        <CallTarget Targets="Build" />
-    </Target>
 </Project>

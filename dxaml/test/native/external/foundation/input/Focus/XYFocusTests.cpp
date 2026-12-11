@@ -12,6 +12,8 @@
 #include <RuntimeEnabledFeaturesEnum.h>
 #include <CommonInputHelper.h>
 #include <FocusTestHelper.h>
+#include <WindowAutoCloser.h>
+#include <map>
 
 using namespace ::Windows::Foundation;
 using namespace ::Windows::UI;
@@ -28,6 +30,136 @@ using namespace ::Windows::Storage::Streams;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Focus { namespace XYFocus {
+
+        namespace
+        {
+            std::wstring NameOf(Platform::Object^ element)
+            {
+                if (element == nullptr)
+                {
+                    return L"<null>";
+                }
+
+                Platform::String^ name = nullptr;
+                if (auto frameworkElement = dynamic_cast<xaml::FrameworkElement^>(element))
+                {
+                    name = frameworkElement->Name;
+                }
+                else if (auto textElement = dynamic_cast<xaml_docs::TextElement^>(element))
+                {
+                    name = textElement->Name;
+                }
+
+                return name != nullptr ? std::wstring(name->Data()) : std::wstring(L"<unnamed>");
+            }
+
+            struct NoCandidateRecord
+            {
+                int count = 0;
+                std::wstring originalSource;
+                xaml_input::FocusNavigationDirection direction = xaml_input::FocusNavigationDirection::None;
+                xaml_input::FocusInputDeviceKind inputDevice = xaml_input::FocusInputDeviceKind::None;
+            };
+
+            // Keyed by the name of the element the handler is attached to.
+            typedef std::map<std::wstring, NoCandidateRecord> NoCandidateRecords;
+
+            void VerifyNoCandidateRecord(
+                const NoCandidateRecords& records,
+                const wchar_t* handlerElement,
+                int expectedCount,
+                const wchar_t* expectedSource,
+                xaml_input::FocusNavigationDirection expectedDirection)
+            {
+                const auto it = records.find(handlerElement);
+                const int count = (it == records.end()) ? 0 : it->second.count;
+                VERIFY_ARE_EQUAL(expectedCount, count, handlerElement);
+                if (expectedCount > 0)
+                {
+                    VERIFY_ARE_EQUAL(std::wstring(expectedSource), it->second.originalSource, handlerElement);
+                    VERIFY_ARE_EQUAL(static_cast<int>(expectedDirection), static_cast<int>(it->second.direction), handlerElement);
+                    VERIFY_ARE_EQUAL(static_cast<int>(xaml_input::FocusInputDeviceKind::Keyboard), static_cast<int>(it->second.inputDevice), handlerElement);
+                }
+            }
+
+            // With EnableAutoFocusOverride on, each enabled AutoFocus_* weight is read from these HKLM values
+            // (Software\Microsoft\WinUI\XAML) and is 0 when the value is absent.
+            bool AreAutoFocusRegistryValuesAbsent()
+            {
+                const wchar_t* const names[] = {
+                    L"EnableAutoFocusOverride", L"AutoFocus_Distance", L"AutoFocus_SecondaryDistance", L"AutoFocus_ManifoldShadow", L"AutoFocus_Shadow" };
+                for (const wchar_t* name : names)
+                {
+                    DWORD value = 0;
+                    DWORD size = sizeof(value);
+                    if (::RegGetValueW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\WinUI\\XAML", name, RRF_RT_ANY, nullptr, &value, &size) != ERROR_FILE_NOT_FOUND)
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            // Shows the scene in a new Window (a new content root, so a new focus manager) and returns the name of
+            // FindNextElement(Down) from the keyboard-focused "origin":
+            //   origin        (0,0)    100x40
+            //   inShadowBelow (0,100)  100x40  directly below origin, in its shadow
+            //   offAxisBelow  (200,60) 100x40  nearer below, outside origin's shadow
+            std::wstring FindDownCandidateInNewWindow()
+            {
+                WindowAutoCloser window;
+                xaml_controls::Canvas^ root = nullptr;
+                auto loadedEvent = std::make_shared<Event>();
+                auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::Canvas, Loaded);
+
+                RunOnUIThread([&]()
+                {
+                    root = safe_cast<xaml_controls::Canvas^>(xaml_markup::XamlReader::Load(
+                        LR"(<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                                <Button x:Name='origin' Width='100' Height='40' Content='origin'/>
+                                <Button x:Name='inShadowBelow' Canvas.Top='100' Width='100' Height='40' Content='in shadow'/>
+                                <Button x:Name='offAxisBelow' Canvas.Left='200' Canvas.Top='60' Width='100' Height='40' Content='off axis'/>
+                            </Canvas>)"));
+                    loadedRegistration.Attach(root, [loadedEvent]() { loadedEvent->Set(); });
+
+                    window.Attach(ref new xaml::Window());
+                    window->Content = root;
+                    ::Windows::Graphics::SizeInt32 size;
+                    size.Width = 800;
+                    size.Height = 600;
+                    window->AppWindow->Resize(size);
+                    window->Activate();
+                });
+                loadedEvent->WaitForDefault();
+                TestServices::WindowHelper->WaitForIdle();
+
+                bool focused = false;
+                std::wstring candidate;
+                HRESULT hr = S_OK;
+                RunOnUIThread([&]()
+                {
+                    try
+                    {
+                        focused = safe_cast<xaml_controls::Button^>(root->FindName(L"origin"))->Focus(xaml::FocusState::Keyboard);
+                        auto options = ref new xaml_input::FindNextElementOptions();
+                        options->SearchRoot = root;
+                        candidate = NameOf(xaml_input::FocusManager::FindNextElement(xaml_input::FocusNavigationDirection::Down, options));
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        hr = e->HResult;
+                    }
+                    root = nullptr;
+                });
+                window.Close();
+                TestServices::WindowHelper->WaitForIdle();
+
+                VERIFY_SUCCEEDED(hr);
+                VERIFY_IS_TRUE(focused);
+                LOG_OUTPUT(L"FindNextElement(Down) in the new window -> %s", candidate.c_str());
+                return candidate;
+            }
+        }
 
         Platform::String^ XYFocusTests::GetResourcesPath() const
         {
@@ -2375,6 +2507,260 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 Button^ element = safe_cast<Button^>(xaml_input::FocusManager::FindNextElement(xaml_input::FocusNavigationDirection::Right, options));
                 VERIFY_ARE_EQUAL(element, btn2);
             });
+        }
+
+        void XYFocusTests::FindNextFocusWithClipHonorsIgnoreClipping()
+        {
+            TestCleanupWrapper cleanup;
+            TestServices::WindowHelper->SetWindowSizeOverride(::Windows::Foundation::Size(1000, 800));
+
+            // Clipping scope "sv" (searched Down from "origin"): the 200px viewport hides "clippedBelow" (in origin's
+            // shadow) and shows "visibleBelowRight" (outside it). Unclipped, the in-shadow candidate outranks the visible
+            // one; clipped, its bounds are empty and it is not ranked.
+            // Cone scope "coneScope" (searched Right from "coneOrigin"): the nearer "outsideCone" lies outside the 45
+            // degree vision cone, the farther "insideCone" inside it.
+            xaml_controls::Canvas^ root = nullptr;
+            xaml_controls::Button^ origin = nullptr;
+            xaml_controls::Button^ coneOrigin = nullptr;
+            RunOnUIThread([&]()
+            {
+                root = safe_cast<xaml_controls::Canvas^>(xaml_markup::XamlReader::Load(
+                    LR"(<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                            <ScrollViewer x:Name='sv' Width='400' Height='200'>
+                                <Canvas Width='400' Height='400'>
+                                    <Button x:Name='origin' Width='100' Height='40' Content='origin'/>
+                                    <Button x:Name='visibleBelowRight' Canvas.Left='200' Canvas.Top='150' Width='100' Height='40' Content='visible'/>
+                                    <Button x:Name='clippedBelow' Canvas.Top='210' Width='100' Height='40' Content='clipped'/>
+                                </Canvas>
+                            </ScrollViewer>
+                            <Button x:Name='coneOrigin' Canvas.Left='450' Width='100' Height='40' Content='cone origin'/>
+                            <Canvas x:Name='coneScope' Canvas.Left='600' Width='380' Height='460'>
+                                <Button x:Name='outsideCone' Canvas.Top='400' Width='100' Height='40' Content='outside cone'/>
+                                <Button x:Name='insideCone' Canvas.Left='280' Canvas.Top='60' Width='100' Height='40' Content='inside cone'/>
+                            </Canvas>
+                        </Canvas>)"));
+                origin = safe_cast<xaml_controls::Button^>(root->FindName(L"origin"));
+                coneOrigin = safe_cast<xaml_controls::Button^>(root->FindName(L"coneOrigin"));
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            Platform::Object^ focusManager = nullptr;
+            VERIFY_SUCCEEDED(wf::GetActivationFactory(wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Input.FocusManager").Get(),
+                reinterpret_cast<IInspectable**>(&focusManager)));
+            auto focusManagerPrivate = safe_cast<xaml_input::IFocusManagerStaticsPrivate^>(focusManager);
+
+            struct ClipQuery
+            {
+                bool fromConeOrigin;
+                const wchar_t* scope;
+                xaml_input::FocusNavigationDirection direction;
+                bool ignoreClipping;
+                bool ignoreCone;
+                const wchar_t* expected;
+            };
+            const ClipQuery queries[] =
+            {
+                // The cone does not apply to vertical navigation: only ignoreClipping changes the Down result.
+                { false, L"sv", xaml_input::FocusNavigationDirection::Down, false, false, L"visibleBelowRight" },
+                { false, L"sv", xaml_input::FocusNavigationDirection::Down, false, true,  L"visibleBelowRight" },
+                { false, L"sv", xaml_input::FocusNavigationDirection::Down, true,  false, L"clippedBelow" },
+                { false, L"sv", xaml_input::FocusNavigationDirection::Down, true,  true,  L"clippedBelow" },
+                // Nothing is clipped in coneScope: only ignoreCone changes the Right result.
+                { true, L"coneScope", xaml_input::FocusNavigationDirection::Right, false, false, L"insideCone" },
+                { true, L"coneScope", xaml_input::FocusNavigationDirection::Right, true,  false, L"insideCone" },
+                { true, L"coneScope", xaml_input::FocusNavigationDirection::Right, false, true,  L"outsideCone" },
+                { true, L"coneScope", xaml_input::FocusNavigationDirection::Right, true,  true,  L"outsideCone" },
+            };
+
+            for (const auto& query : queries)
+            {
+                FocusTestHelper::EnsureFocus(query.fromConeOrigin ? coneOrigin : origin, xaml::FocusState::Keyboard);
+
+                std::wstring candidate;
+                HRESULT hr = S_OK;
+                RunOnUIThread([&]()
+                {
+                    try
+                    {
+                        candidate = NameOf(focusManagerPrivate->FindNextFocusWithSearchRootIgnoreEngagementWithClip(
+                            query.direction, root->FindName(ref new Platform::String(query.scope)), query.ignoreClipping, query.ignoreCone));
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        hr = e->HResult;
+                    }
+                });
+                LOG_OUTPUT(L"scope=%s ignoreClipping=%d ignoreCone=%d -> %s", query.scope, query.ignoreClipping, query.ignoreCone, candidate.c_str());
+                VERIFY_SUCCEEDED(hr);
+                VERIFY_ARE_EQUAL(std::wstring(query.expected), candidate);
+            }
+
+            HRESULT nullScopeHr = S_OK;
+            HRESULT nonDependencyObjectScopeHr = S_OK;
+            HRESULT noneDirectionHr = S_OK;
+            RunOnUIThread([&]()
+            {
+                auto query = [&](xaml_input::FocusNavigationDirection direction, Platform::Object^ scope) -> HRESULT
+                {
+                    try
+                    {
+                        focusManagerPrivate->FindNextFocusWithSearchRootIgnoreEngagementWithClip(direction, scope, true, true);
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        return e->HResult;
+                    }
+                    return S_OK;
+                };
+                Platform::Object^ boxedInteger = 42;
+                nullScopeHr = query(xaml_input::FocusNavigationDirection::Down, nullptr);
+                nonDependencyObjectScopeHr = query(xaml_input::FocusNavigationDirection::Down, boxedInteger);
+                noneDirectionHr = query(xaml_input::FocusNavigationDirection::None, root->FindName(L"sv"));
+            });
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(E_INVALIDARG), nullScopeHr);
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(E_NOINTERFACE), nonDependencyObjectScopeHr);
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(E_INVALIDARG), noneDirectionHr);
+        }
+
+        void XYFocusTests::NoFocusCandidateFoundFromHyperlinkRaisedOnTextBlock()
+        {
+            TestCleanupWrapper cleanup;
+
+            auto records = std::make_shared<NoCandidateRecords>();
+            auto raisedEvent = std::make_shared<Event>();
+            auto topButtonGotFocusEvent = std::make_shared<Event>();
+            auto topButtonGotFocusRegistration = CreateSafeEventRegistration(xaml_controls::Button, GotFocus);
+            xaml_controls::StackPanel^ scope = nullptr;
+            xaml_controls::Button^ topButton = nullptr;
+            xaml_controls::TextBlock^ linkHost = nullptr;
+            xaml_docs::Hyperlink^ link = nullptr;
+            ::Windows::Foundation::EventRegistrationToken scopeToken{};
+            ::Windows::Foundation::EventRegistrationToken topButtonToken{};
+            ::Windows::Foundation::EventRegistrationToken linkHostToken{};
+
+            auto detachHandlers = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        try { if (scopeToken.Value != 0) { scope->NoFocusCandidateFound -= scopeToken; } } catch (...) {}
+                        try { if (topButtonToken.Value != 0) { topButton->NoFocusCandidateFound -= topButtonToken; } } catch (...) {}
+                        try { if (linkHostToken.Value != 0) { linkHost->NoFocusCandidateFound -= linkHostToken; } } catch (...) {}
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to detach the NoFocusCandidateFound handlers.");
+                }
+            });
+
+            RunOnUIThread([&]()
+            {
+                scope = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                    LR"(<StackPanel x:Name='scope' XYFocusKeyboardNavigation='Enabled' Width='300' HorizontalAlignment='Left' VerticalAlignment='Top'
+                                    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                            <Button x:Name='topButton' Width='120' Height='40' Content='Top'/>
+                            <TextBlock x:Name='linkHost' Margin='0,20,0,0'><Hyperlink x:Name='link'>Link</Hyperlink></TextBlock>
+                        </StackPanel>)"));
+                topButton = safe_cast<xaml_controls::Button^>(scope->FindName(L"topButton"));
+                linkHost = safe_cast<xaml_controls::TextBlock^>(scope->FindName(L"linkHost"));
+                link = safe_cast<xaml_docs::Hyperlink^>(scope->FindName(L"link"));
+
+                auto makeHandler = [records, raisedEvent](const wchar_t* handlerElement)
+                {
+                    const std::wstring key(handlerElement);
+                    return ref new ::Windows::Foundation::TypedEventHandler<xaml::UIElement^, xaml_input::NoFocusCandidateFoundEventArgs^>(
+                        [records, raisedEvent, key](xaml::UIElement^, xaml_input::NoFocusCandidateFoundEventArgs^ args)
+                        {
+                            auto& record = (*records)[key];
+                            record.count++;
+                            record.originalSource = NameOf(args->OriginalSource);
+                            record.direction = args->Direction;
+                            record.inputDevice = args->InputDevice;
+                            raisedEvent->Set();
+                        });
+                };
+                scopeToken = scope->NoFocusCandidateFound += makeHandler(L"scope");
+                topButtonToken = topButton->NoFocusCandidateFound += makeHandler(L"topButton");
+                linkHostToken = linkHost->NoFocusCandidateFound += makeHandler(L"linkHost");
+                topButtonGotFocusRegistration.Attach(topButton, [topButtonGotFocusEvent]() { topButtonGotFocusEvent->Set(); });
+
+                TestServices::WindowHelper->WindowContent = scope;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            FocusTestHelper::EnsureFocus(link, xaml::FocusState::Keyboard);
+
+            auto snapshot = [&](NoCandidateRecords* recordsCopy, std::wstring* focusedName)
+            {
+                RunOnUIThread([&]()
+                {
+                    *recordsCopy = *records;
+                    *focusedName = NameOf(xaml_input::FocusManager::GetFocusedElement(scope->XamlRoot));
+                });
+            };
+            NoCandidateRecords state;
+            std::wstring focused;
+
+            // Down from the Hyperlink: the Enabled scope has no candidate below it.
+            raisedEvent->Reset();
+            TestServices::KeyboardHelper->Down();
+            raisedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            snapshot(&state, &focused);
+            VerifyNoCandidateRecord(state, L"linkHost", 1, L"link", xaml_input::FocusNavigationDirection::Down);
+            VerifyNoCandidateRecord(state, L"scope", 1, L"link", xaml_input::FocusNavigationDirection::Down);
+            VerifyNoCandidateRecord(state, L"topButton", 0, nullptr, xaml_input::FocusNavigationDirection::Down);
+            VERIFY_ARE_EQUAL(std::wstring(L"link"), focused);
+
+            // Up from the Hyperlink finds topButton: focus moves and nothing new is raised.
+            TestServices::KeyboardHelper->Up();
+            topButtonGotFocusEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            snapshot(&state, &focused);
+            VERIFY_ARE_EQUAL(std::wstring(L"topButton"), focused);
+            VerifyNoCandidateRecord(state, L"linkHost", 1, L"link", xaml_input::FocusNavigationDirection::Down);
+            VerifyNoCandidateRecord(state, L"scope", 1, L"link", xaml_input::FocusNavigationDirection::Down);
+            VerifyNoCandidateRecord(state, L"topButton", 0, nullptr, xaml_input::FocusNavigationDirection::Up);
+
+            // Positive control: Up from topButton (a UIElement) is raised on the Button itself, not on the TextBlock.
+            raisedEvent->Reset();
+            TestServices::KeyboardHelper->Up();
+            raisedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            snapshot(&state, &focused);
+            VerifyNoCandidateRecord(state, L"topButton", 1, L"topButton", xaml_input::FocusNavigationDirection::Up);
+            VerifyNoCandidateRecord(state, L"scope", 2, L"topButton", xaml_input::FocusNavigationDirection::Up);
+            VerifyNoCandidateRecord(state, L"linkHost", 1, L"link", xaml_input::FocusNavigationDirection::Down);
+            VERIFY_ARE_EQUAL(std::wstring(L"topButton"), focused);
+        }
+
+        void XYFocusTests::AutoFocusRuntimeOverridesApplied()
+        {
+            TestCleanupWrapper cleanup;
+
+            if (!AreAutoFocusRegistryValuesAbsent())
+            {
+                WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped,
+                    L"HKLM\\Software\\Microsoft\\WinUI\\XAML sets AutoFocus values; the weights this test derives assume they are absent.");
+                return;
+            }
+
+            // Default weights: the in-shadow candidate wins on doubled primary distance plus the shadow bonus.
+            VERIFY_ARE_EQUAL(std::wstring(L"inShadowBelow"), FindDownCandidateInNewWindow());
+
+            // Primary-distance, shadow and manifold-shadow weights become 0 and the secondary weight stays 1: only the
+            // candidate outside origin's shadow keeps a positive (secondary distance) score.
+            RuntimeEnabledFeatureOverride enableOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableAutoFocusOverride, true);
+            RuntimeEnabledFeatureOverride distance(RuntimeFeatureBehavior::RuntimeEnabledFeature::AutoFocus_Distance, true);
+            RuntimeEnabledFeatureOverride shadow(RuntimeFeatureBehavior::RuntimeEnabledFeature::AutoFocus_Shadow, true);
+            RuntimeEnabledFeatureOverride manifoldShadow(RuntimeFeatureBehavior::RuntimeEnabledFeature::AutoFocus_ManifoldShadow, true);
+            VERIFY_ARE_EQUAL(std::wstring(L"offAxisBelow"), FindDownCandidateInNewWindow());
+
+            // The secondary weight becomes 0 too: no candidate scores above 0.
+            RuntimeEnabledFeatureOverride secondaryDistance(RuntimeFeatureBehavior::RuntimeEnabledFeature::AutoFocus_SecondaryDistance, true);
+            VERIFY_ARE_EQUAL(std::wstring(L"<null>"), FindDownCandidateInNewWindow());
         }
 
         xaml_primitives::Popup^ XYFocusTests::GetContainingPopup(FrameworkElement^ element)

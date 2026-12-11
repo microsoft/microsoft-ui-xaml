@@ -957,8 +957,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Reading SelectedItem through ICustomPropertyProvider works (the invalid cast to ICustomProperty tracked by
+        // TODO 33512004 no longer occurs).
         [TestMethod]
-        [TestProperty("Ignore", "True")] // TODO 33512004: SelectionModel - GetCustomProperty("SelectedItem") throws invalid cast to ICustomProperty
         public void CanReadSelectedItemViaICustomPropertyProvider()
         {
             RunOnUIThread.Execute(() =>
@@ -1526,6 +1527,120 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.AreEqual(typeof(SelectionModel).FullName, provider.Type.FullName);
                 Verify.IsNull(provider.GetCustomProperty("NotAProperty"));
                 Verify.IsNull(provider.GetIndexedProperty("SelectedItem", typeof(int)));
+            });
+        }
+
+        // Scenario: get SelectionModel's "SelectedItem" custom property (what {Binding SelectedItem} uses) and read it
+        //           while the selection changes, on this model and on another model.
+        // Expected: the property is named SelectedItem, typed Object, readable and not writable; GetValue returns the
+        //           selected item of the target passed to it (null without selection) and fails for a target that is not
+        //           a SelectionModel; the provider does not match other spellings of the name.
+        // A failure means: XAML bindings to SelectionModel.SelectedItem would show stale or wrong items.
+        // CanReadSelectedItemViaICustomPropertyProvider covers the basic read after one selection; this test covers the
+        // property's metadata, how the value follows selection changes, reads against another target and exact name
+        // matching.
+        [TestMethod]
+        [TestProperty("Description", "Verifies SelectionModel's SelectedItem ICustomProperty: Name, Type, CanRead/CanWrite and GetValue reading the target's current selection.")]
+        public void VerifySelectedItemCustomPropertyReadsTargetSelection()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var selectionModel = new SelectionModel() {
+                    SingleSelect = true,
+                    Source = Enumerable.Range(0, 10).Select(i => "Item #" + i).ToList()
+                };
+                var provider = (ICustomPropertyProvider)selectionModel;
+
+                var property = provider.GetCustomProperty("SelectedItem");
+                Verify.IsNotNull(property, "SelectionModel exposes SelectedItem as a custom property.");
+                Log.Comment($"Name={property.Name}, Type={property.Type?.FullName}, CanRead={property.CanRead}, CanWrite={property.CanWrite}");
+                Verify.AreEqual("SelectedItem", property.Name);
+                Verify.AreEqual(typeof(object), property.Type);
+                Verify.IsTrue(property.CanRead);
+                Verify.IsFalse(property.CanWrite);
+
+                Verify.IsNull(property.GetValue(selectionModel), "Nothing is selected yet.");
+
+                selectionModel.Select(3);
+                Verify.AreEqual("Item #3", property.GetValue(selectionModel));
+                Verify.AreEqual(selectionModel.SelectedItem, property.GetValue(selectionModel));
+
+                selectionModel.Select(7);
+                Verify.AreEqual("Item #7", property.GetValue(selectionModel), "Single selection replaces the selected item.");
+
+                selectionModel.Deselect(7);
+                Verify.IsNull(property.GetValue(selectionModel), "Deselecting the only selected item clears SelectedItem.");
+
+                // The getter reads the target it is given, not the model that created the property.
+                var otherModel = new SelectionModel() { Source = new List<string>() { "A", "B", "C" } };
+                otherModel.Select(1);
+                selectionModel.Select(2);
+                Verify.AreEqual("B", property.GetValue(otherModel));
+                Verify.AreEqual("Item #2", property.GetValue(selectionModel));
+
+                // A second lookup describes the same property.
+                var secondProperty = provider.GetCustomProperty("SelectedItem");
+                Verify.IsNotNull(secondProperty);
+                Verify.AreEqual(property.Name, secondProperty.Name);
+                Verify.AreEqual(property.Type, secondProperty.Type);
+                Verify.AreEqual(property.CanRead, secondProperty.CanRead);
+                Verify.AreEqual(property.CanWrite, secondProperty.CanWrite);
+                Verify.AreEqual("Item #2", secondProperty.GetValue(selectionModel));
+
+                // The property name is matched exactly.
+                Verify.IsNull(provider.GetCustomProperty("selectedItem"));
+                Verify.IsNull(provider.GetCustomProperty("SelectedItems"));
+
+                int hresult = CaptureHResult(() => property.GetValue(new List<string>() { "Not a SelectionModel" }));
+                Verify.AreEqual(E_NOINTERFACE, hresult, "GetValue on a target that is not a SelectionModel fails.");
+
+                selectionModel.ClearSelection();
+                Verify.IsNull(property.GetValue(selectionModel), "ClearSelection clears SelectedItem.");
+                Verify.AreEqual("B", property.GetValue(otherModel), "The other model's selection is unaffected.");
+            });
+        }
+
+        // Scenario: write the read-only SelectedItem custom property and use its indexed accessors.
+        // Expected: SetValue fails because the property has no setter, GetIndexedValue/SetIndexedValue fail with
+        //           E_NOTIMPL, and none of these calls changes the selection.
+        // A failure means: a binding writing back to SelectedItem could silently change or corrupt the selection.
+        [TestMethod]
+        [TestProperty("Description", "Verifies SelectionModel's SelectedItem ICustomProperty rejects SetValue and the indexed accessors without changing the selection.")]
+        public void VerifySelectedItemCustomPropertyRejectsWritesAndIndexedAccess()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var selectionModel = new SelectionModel() {
+                    SingleSelect = true,
+                    Source = Enumerable.Range(0, 10).Select(i => "Item #" + i).ToList()
+                };
+                selectionModel.Select(4);
+                var property = ((ICustomPropertyProvider)selectionModel).GetCustomProperty("SelectedItem");
+                Verify.IsNotNull(property);
+
+                Action verifySelectionUnchanged = () =>
+                {
+                    Verify.AreEqual("Item #4", selectionModel.SelectedItem);
+                    Verify.AreEqual(1, selectionModel.SelectedIndex.GetSize());
+                    Verify.AreEqual(4, selectionModel.SelectedIndex.GetAt(0));
+                    Verify.IsFalse(selectionModel.IsSelected(5).Value);
+                    Verify.AreEqual("Item #4", property.GetValue(selectionModel));
+                };
+
+                int hresult = CaptureHResult(() => property.SetValue(selectionModel, "Item #5"));
+                Log.Comment($"SetValue: HResult=0x{hresult:X8}");
+                Verify.AreNotEqual(0, hresult, "SetValue on a property without a setter fails.");
+                verifySelectionUnchanged();
+
+                hresult = CaptureHResult(() => property.SetValue(selectionModel, null));
+                Verify.AreNotEqual(0, hresult, "SetValue(null) on a property without a setter fails.");
+                verifySelectionUnchanged();
+
+                Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => property.GetIndexedValue(selectionModel, 0)), "GetIndexedValue(0)");
+                Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => property.GetIndexedValue(selectionModel, null)), "GetIndexedValue(null)");
+                Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => property.SetIndexedValue(selectionModel, "Item #5", 0)), "SetIndexedValue(0)");
+                Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => property.SetIndexedValue(selectionModel, null, null)), "SetIndexedValue(null)");
+                verifySelectionUnchanged();
             });
         }
 

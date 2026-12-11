@@ -55,6 +55,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"TransformToVisual of an element with a PlaneProjection but no width skips the projection (a MatrixTransform of its offset, which becomes a 3D transform once it has a width); the transform into an element scaled to zero width can't be inverted and is the identity.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(SingularMatrix3DProjectionTransform)
+        TEST_METHOD_PROPERTY(L"Description", L"A Matrix3DProjection with M11 = 0 collapses the element onto one vertical line when transforming to the parent, and, being non-invertible, leaves root points unprojected when transforming back; M11 = 0.5 maps both ways.")
+    END_TEST_METHOD()
+
 private:
     inline Platform::String^ GetResourcesPath() const;
 };

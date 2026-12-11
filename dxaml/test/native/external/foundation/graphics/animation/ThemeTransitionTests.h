@@ -141,6 +141,10 @@ public:
     BEGIN_TEST_METHOD(TemplatelessContentControlUnregistersOldContentNameAfterUnloadTransition)
         TEST_METHOD_PROPERTY(L"Description", L"A templateless ContentControl loaded from markup keeps its replaced, named UIElement content resolvable by FindName in the markup namescope while the content plays its unload transition and not after the transition removed it; once the control is removed from the tree its new content can't be added to another panel while the control is referenced, and can be once the control is released.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateInputPaneThemeTransitionPropertyAccess)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that an InputPaneThemeTransition created from markup returns the default and then the set value of an attached property that targets DependencyObject, and that reading a FrameworkElement property from it fails with E_UNEXPECTED.")
+    END_TEST_METHOD()
 private:
     void TestThemeTransitionXaml(Platform::String^ path);
 

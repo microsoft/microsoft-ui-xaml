@@ -3040,6 +3040,140 @@ void XamlIslandTests::EnsureDwxsEventOrderDuringTabTraversal()
     VERIFY_IS_TRUE(areEventLogsSame);
 }
 
+namespace
+{
+    std::wstring FocusedElementName(::Microsoft::UI::Xaml::XamlRoot^ xamlRoot)
+    {
+        auto focused = dynamic_cast<::Microsoft::UI::Xaml::FrameworkElement^>(FocusManager::GetFocusedElement(xamlRoot));
+        if (focused == nullptr)
+        {
+            return L"<none>";
+        }
+        return focused->Name != nullptr ? std::wstring(focused->Name->Data()) : std::wstring(L"<unnamed>");
+    }
+
+    HRESULT GetSiteBridgeHwnd(DesktopWindowXamlSource^ dwxs, HWND* hwnd)
+    {
+        return ABI::Microsoft::UI::GetWindowFromWindowId(ABI::Microsoft::UI::WindowId{ dwxs->SiteBridge->WindowId.Value }, hwnd);
+    }
+}
+
+void XamlIslandTests::NavigateFocusDirectionalUsesHintRect()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.StartAppOnCurrentThread();
+
+    auto ih = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    // Island scene in DIPs; both hint rects lie above the island (Down requests) and are as wide as the buttons:
+    //   hint 1 x 130..190: alignedRight (130,140) is fully under it, nearPartlyRight (172,10) 30% under it.
+    //   hint 2 x 10..70:   alignedLeft  (10,140)  is fully under it, nearPartlyLeft  (52,10)  30% under it.
+    // The near and the aligned candidate are both in the hint's shadow, so on distance alone the near one wins. The
+    // manifold seeded from the hint rect adds its overlap (1.0 vs 0.3) times the manifold weight: the aligned one wins.
+    DesktopWindowXamlSource^ dwxs;
+    Canvas^ root;
+    HRESULT setupHr = S_OK;
+    auto loadedEvent = std::make_shared<Event>();
+    wf::EventRegistrationToken loadedToken{};
+
+    auto detachLoaded = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnIslandUIThread(ih, [&]()
+            {
+                if (loadedToken.Value != 0)
+                {
+                    root->Loaded -= loadedToken;
+                }
+                root = nullptr;
+                dwxs = nullptr;
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to detach the Loaded handler.");
+        }
+    });
+
+    RunOnIslandUIThread(ih, [&]()
+    {
+        try
+        {
+            dwxs = safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource);
+            HWND bridgeHwnd = nullptr;
+            setupHr = GetSiteBridgeHwnd(dwxs, &bridgeHwnd);
+            if (SUCCEEDED(setupHr))
+            {
+                const HWND hostHwnd = ::GetAncestor(bridgeHwnd, GA_ROOT);
+                ::SetWindowPos(hostHwnd, nullptr, 0, 0, 640, 520, SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
+                dwxs->SiteBridge->MoveAndResize({ 0, 0, 600, 460 });
+
+                root = safe_cast<Canvas^>(XamlReader::Load(
+                    L"<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <Button x:Name='nearPartlyLeft' Canvas.Left='52' Canvas.Top='10' Width='60' Height='30'/>"
+                    L"  <Button x:Name='nearPartlyRight' Canvas.Left='172' Canvas.Top='10' Width='60' Height='30'/>"
+                    L"  <Button x:Name='alignedLeft' Canvas.Left='10' Canvas.Top='140' Width='60' Height='30'/>"
+                    L"  <Button x:Name='alignedRight' Canvas.Left='130' Canvas.Top='140' Width='60' Height='30'/>"
+                    L"</Canvas>"));
+                loadedToken = root->Loaded += ref new RoutedEventHandler([loadedEvent](Platform::Object^, RoutedEventArgs^)
+                {
+                    loadedEvent->Set();
+                });
+                dwxs->Content = root;
+
+                // Keyboard focus starts on the host, outside the island.
+                ::SetFocus(hostHwnd);
+            }
+        }
+        catch (Platform::Exception^ e)
+        {
+            setupHr = e->HResult;
+        }
+    });
+    VERIFY_SUCCEEDED(setupHr);
+    loadedEvent->WaitForDefault();
+    LowBudgetWaitForIdle(ih);
+
+    struct NavigateResult
+    {
+        HRESULT hr = S_OK;
+        bool moved = false;
+        std::wstring focused;
+    };
+    auto navigateDown = [&](::Windows::Foundation::Rect hintRect)
+    {
+        NavigateResult result;
+        RunOnIslandUIThread(ih, [&]()
+        {
+            try
+            {
+                auto navigation = dwxs->NavigateFocus(ref new XamlSourceFocusNavigationRequest(XamlSourceFocusNavigationReason::Down, hintRect));
+                result.moved = navigation->WasFocusMoved;
+                result.focused = FocusedElementName(root->XamlRoot);
+            }
+            catch (Platform::Exception^ e)
+            {
+                result.hr = e->HResult;
+            }
+        });
+        LowBudgetWaitForIdle(ih);
+        LOG_OUTPUT(L"NavigateFocus(Down, x=%d) -> moved=%d focused=%s", static_cast<int>(hintRect.X), result.moved, result.focused.c_str());
+        return result;
+    };
+
+    const NavigateResult intoRightColumn = navigateDown(::Windows::Foundation::Rect(130, -40, 60, 30));
+    VERIFY_SUCCEEDED(intoRightColumn.hr);
+    VERIFY_IS_TRUE(intoRightColumn.moved);
+    VERIFY_ARE_EQUAL(std::wstring(L"alignedRight"), intoRightColumn.focused);
+
+    // Each request reseeds the manifold from its own hint rect, replacing the one left by the previous move.
+    const NavigateResult intoLeftColumn = navigateDown(::Windows::Foundation::Rect(10, -40, 60, 30));
+    VERIFY_SUCCEEDED(intoLeftColumn.hr);
+    VERIFY_IS_TRUE(intoLeftColumn.moved);
+    VERIFY_ARE_EQUAL(std::wstring(L"alignedLeft"), intoLeftColumn.focused);
+}
+
 void XamlIslandTests::CommandBarFlyoutTest_VerifyCBFOverflowPopup(ContentIsland^ secondaryItemsContentIsland)
 {
     VisualTreeVerifier^ verifier = VisualTreeVerifier::CreateFromVisual(secondaryItemsContentIsland->Root);
