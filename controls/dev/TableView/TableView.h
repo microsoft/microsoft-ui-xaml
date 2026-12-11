@@ -644,6 +644,10 @@ public:
     void CollapseAllGroups();
     void ExpandGroup(winrt::IInspectable const& groupKey);
     void CollapseGroup(winrt::IInspectable const& groupKey);
+    // Experimental, startup-only: the expansion a group takes when it first appears in the rows of an ItemsSource.
+    // Kept until ClearInitialGroupExpansion; synchronous, silent, never posted.
+    void SetInitialGroupExpansionByKey(winrt::IInspectable const& groupKey, bool isExpanded);
+    void ClearInitialGroupExpansion();
 
     // Displayed-row index space, the one Select/SelectedIndex use: group headers take slots.
     int32_t IndexOf(winrt::IInspectable const& item);
@@ -1112,6 +1116,27 @@ private:
     // Presents the view's items as rows (flat or grouped). Never sorts, filters or groups.
     // Reassigned only by AdoptItemsSource.
     std::shared_ptr<TableViewRowFlattener> m_rowFlattener{};
+    // The flattener AdoptItemsSource is starting (not published yet) while its Start runs app code, so a bulk request
+    // made then reaches it. Restored when that Start returns, so a nested adoption does not keep it.
+    std::shared_ptr<TableViewRowFlattener> m_adoptingRowFlattener{};
+
+    // SetInitialGroupExpansionByKey's keys, one per key identity. Key is the object the identity's address is taken
+    // from (the key, or the value of its Key property; null for a scalar key), kept through a tracker reference so the
+    // identity stays valid.
+    struct InitialGroupExpansionKey
+    {
+        InitialGroupExpansionKey(ITrackerHandleManager const* owner, winrt::hstring const& keyIdentity, winrt::IInspectable const& key) :
+            KeyIdentity(keyIdentity), Key(owner, key)
+        {
+        }
+
+        winrt::hstring KeyIdentity;
+        tracker_ref<winrt::IInspectable> Key;
+    };
+    std::vector<InitialGroupExpansionKey> m_initialGroupExpansionKeys;
+    // The entries by key identity. Shared with every flattener and edited in place, so a build in progress (while app
+    // code runs during an ItemsSource adoption) reads the current entries.
+    std::shared_ptr<std::unordered_map<winrt::hstring, bool>> m_initialGroupExpansion{ std::make_shared<std::unordered_map<winrt::hstring, bool>>() };
 
     // The view's shaping, when it has any; a header sort writes to it (SortDescriptions, or CustomSort for a
     // CustomSortComparer column). Null for a view that cannot be sorted this way (an app's own ICollectionView,

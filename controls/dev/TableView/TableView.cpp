@@ -2172,7 +2172,15 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
                 return strongThis && !strongThis->IsReleased() ? static_cast<winrt::TableView>(*strongThis) : nullptr;
             },
             view);
-        flattener->Start();
+        // Before the first rows are built, so the first projection honors them. Shared, not copied: entries changed by
+        // app code during Start reach this build.
+        flattener->SetInitialGroupExpansion(m_initialGroupExpansion);
+        {
+            // A bulk request made by app code while Start runs (after this flattener was created) reaches it too.
+            auto const previousAdopting = std::exchange(m_adoptingRowFlattener, flattener);
+            auto const restoreAdopting = wil::scope_exit([this, &previousAdopting]() noexcept { m_adoptingRowFlattener = previousAdopting; });
+            flattener->Start();
+        }
     }
 
     // App code above (the collection, the view's getters) set ItemsSource again: that adoption is complete and current.

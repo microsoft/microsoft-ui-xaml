@@ -83,6 +83,23 @@ public:
 
     // A row's identity: the item's COM identity, unique among live objects.
     static winrt::hstring ObjectIdentity(winrt::IInspectable const& item);
+    // A group key's value identity, as ExpandGroup matches keys: a scalar by type and value, null, an IGrouping-style
+    // Key property's value, else the object's identity.
+    static winrt::hstring IdentityForKey(winrt::IInspectable const& key);
+    // As above; identityObject receives the object whose address the identity is taken from (the key, or the value of
+    // its Key property), or null for a scalar or null key. It must stay alive while the identity is kept.
+    static winrt::hstring IdentityForKey(winrt::IInspectable const& key, winrt::IInspectable& identityObject);
+
+    // Startup-only initial expansion, keyed by IdentityForKey. Shared with the owner, which edits it in place, so every
+    // build reads the current entries (also a build in progress while app code runs). Applied silently (no Changed, no
+    // extra Reset) while the grouped rows are built, to a group the first time its header is shown in this flattener's
+    // rows, unless a bulk expansion was requested. Headers already shown are not changed. Triggers no rebuild.
+    void SetInitialGroupExpansion(std::shared_ptr<std::unordered_map<winrt::hstring, bool> const> entries) { m_initialGroupExpansion = std::move(entries); }
+    // A bulk expansion was accepted for these rows (even one still deferred): initial expansion no longer applies.
+    void SuppressInitialGroupExpansion() { m_bulkExpansionRequested = true; }
+    // An explicit request named this live group (even one that changes nothing, e.g. for a subgroup hidden under a
+    // collapsed group): initial expansion never applies to it afterwards.
+    void RecordExplicitGroupRequest(winrt::hstring const& groupIdentity) { m_seenGroupIdentities.insert(groupIdentity); }
 
     // --- Group headers (grouped rows) ---
 
@@ -161,7 +178,6 @@ private:
     // Updates the live groups and header rows of the top-level groups at these indexes of m_groups, whose group objects
     // were replaced over the same identity and items.
     void RefreshGroupObjects(std::vector<size_t> const& indexes);
-    static winrt::hstring IdentityForKey(winrt::IInspectable const& key);
 
     // --- Grouped rows ---
 
@@ -197,6 +213,9 @@ private:
     std::vector<GroupSlice> ReadGroupSlices(ObserveGroupVector const& observe = {}) const;
     std::vector<winrt::IInspectable> ReadGroupItems(winrt::hstring const& groupIdentity) const;
     void RebuildGroupRows();
+    // The initial expansion of each slice whose header was never shown, matching keys over all the slices as
+    // TryResolveGroupForKey does; empty when none applies.
+    std::vector<std::optional<bool>> InitialGroupExpansionFor(std::vector<GroupSlice> const& slices);
     void OnGroupExpansionChanged(ShapingHelpers::RowExpansionModel::Change const& change);
     // Splices one group's rows in or out; false when the rows are not shaped as expected (Rebuild then).
     bool TryApplyGroupExpansionSplice(winrt::hstring const& intentKey, bool expand);
@@ -277,5 +296,15 @@ private:
     bool m_groupRowsInFlight{ false };
     bool m_groupRowsPending{ false };
     bool m_groupRowsProfiled{ false };
+
+    // Initial expansion by key identity (strings only: the owner keeps the keys), shared with the owner.
+    std::shared_ptr<std::unordered_map<winrt::hstring, bool> const> m_initialGroupExpansion;
+    // Every group identity whose header this flattener has shown, or that was requested explicitly or carried its state
+    // from another identity. A group that left and comes back is not appearing for the first time, except in a
+    // duplicate-key slot ("#n"): that history belongs to the group that left the slot, so it is dropped then. A
+    // subgroup hidden under a collapsed group is not in it until its header is shown.
+    std::unordered_set<winrt::hstring> m_seenGroupIdentities;
+    // ExpandAllGroups/CollapseAllGroups was requested: initial expansion no longer applies.
+    bool m_bulkExpansionRequested{ false };
 
 };

@@ -871,6 +871,19 @@ void TableView::CollapseAllGroups()
 // Bulk counterpart of ApplyGroupExpansionByIdentity. Runs inline (no UIA callout).
 void TableView::SetBulkExpansion(bool expand)
 {
+    // Requested for the current rows: from now on, a group that appears takes the default (or a bulk request's) state,
+    // not an initial expansion entry - also when the rows are not grouped yet and become grouped later, and while a
+    // request is deferred. Changes no row and raises nothing.
+    if (auto const flattener = m_rowFlattener)
+    {
+        flattener->SuppressInitialGroupExpansion();
+    }
+    // Also the rows of an ItemsSource being adopted (app code run while its first rows are built).
+    if (auto const adopting = m_adoptingRowFlattener)
+    {
+        adopting->SuppressInitialGroupExpansion();
+    }
+
     // A documented no-op when the rows are not grouped.
     if (!m_tableViewSourceRowMetadata || !IsGroupedRowSource())
     {
@@ -1054,6 +1067,13 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
     // Also posted behind a deferred bulk request made before it, so the two apply in the order they were made.
     if (IsInLayoutCallback() || m_deferredBulkExpansions > 0)
     {
+        // An explicit request for the live group it names now: initial expansion no longer applies to it, also when
+        // its header is first shown before the posted request runs. Changes no row and raises nothing.
+        if (auto const requested = ResolveGroupArgument(*flattener, groupKey))
+        {
+            flattener->RecordExplicitGroupRequest(*requested);
+        }
+
         if (auto const queue = DispatcherQueue())
         {
             if (queue.TryEnqueue([weakThis = get_weak(), groupKey, expand, bulkGeneration]()
@@ -1074,6 +1094,9 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
     {
         return;
     }
+    // An explicit request for this group, even when it changes nothing (a hidden subgroup already in that state):
+    // initial expansion no longer applies to it. Raises nothing and rebuilds nothing.
+    flattener->RecordExplicitGroupRequest(*groupIdentity);
 
     auto const expansionIdentity = provider->GetGroupExpansionIdentity(*groupIdentity);
     if (m_bulkExpansionRaisingExpanding > 0 && !expansionIdentity.empty() && !IsRaisingGroupExpanding(expansionIdentity))
@@ -1124,6 +1147,34 @@ void TableView::ExpandGroup(winrt::IInspectable const& groupKey)
 void TableView::CollapseGroup(winrt::IInspectable const& groupKey)
 {
     SetGroupExpansionByKey(groupKey, false);
+}
+
+// Startup-only: stored in the entries the flattener shares, which it applies to a group the first time it shows its
+// header while it builds rows. Posts nothing, raises nothing and changes no header already shown, so it is safe from
+// layout callbacks, group event handlers and app code run while an ItemsSource is adopted.
+void TableView::SetInitialGroupExpansionByKey(winrt::IInspectable const& groupKey, bool isExpanded)
+{
+    // Keeps the object the identity's address is taken from (a Key property's value, not only the key), so another
+    // object allocated at that address later cannot match the entry.
+    winrt::IInspectable identityObject{ nullptr };
+    auto const keyIdentity = TableViewRowFlattener::IdentityForKey(groupKey, identityObject);
+    auto const existing = std::find_if(m_initialGroupExpansionKeys.begin(), m_initialGroupExpansionKeys.end(),
+        [&keyIdentity](auto const& entry) { return entry.KeyIdentity == keyIdentity; });
+    if (existing != m_initialGroupExpansionKeys.end())
+    {
+        existing->Key.set(identityObject);
+    }
+    else
+    {
+        m_initialGroupExpansionKeys.emplace_back(this, keyIdentity, identityObject);
+    }
+    m_initialGroupExpansion->insert_or_assign(keyIdentity, isExpanded);
+}
+
+void TableView::ClearInitialGroupExpansion()
+{
+    m_initialGroupExpansion->clear();
+    m_initialGroupExpansionKeys.clear();
 }
 
 // Keyed with the metadata generation: the same identity in a source swapped in by the handler is
