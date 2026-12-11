@@ -284,6 +284,57 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void ContentOnlyTemplateStillClosesAndReopensTheLogicalPane()
+        {
+            Exception failure = null;
+            (bool InitialOpen, bool MinimalOpen, bool RestoredOpen, bool ContentStaysLoaded) state = default;
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    try
+                    {
+                        var nav = CreateLeftNavigation();
+                        nav.Template = (ControlTemplate)XamlReader.Load(@"
+                            <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='NavigationView'>
+                                <ContentPresenter Content='{TemplateBinding Content}'/>
+                            </ControlTemplate>");
+                        var article = new TextBlock { Text = "Current article" };
+                        nav.Content = article;
+                        nav.IsPaneOpen = true;
+                        Content = nav;
+                        nav.UpdateLayout();
+                        bool initiallyLoaded = article.IsLoaded && article.ActualWidth > 0;
+                        bool initialOpen = nav.IsPaneOpen;
+                        nav.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
+                        nav.UpdateLayout();
+                        bool minimalOpen = nav.IsPaneOpen;
+                        bool stillLoaded = article.IsLoaded && article.ActualWidth > 0;
+                        nav.PaneDisplayMode = NavigationViewPaneDisplayMode.Left;
+                        nav.UpdateLayout();
+                        state = (initialOpen, minimalOpen, nav.IsPaneOpen,
+                            initiallyLoaded && stillLoaded && (nav.Content as TextBlock) == article &&
+                            article.IsLoaded && article.ActualWidth > 0);
+                    }
+                    finally
+                    {
+                        Content = null;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
+            });
+
+            Verify.IsNull(failure, "A content-only template must support pane mode changes without a SplitView.");
+            Verify.IsTrue(state.InitialOpen, "The fixture must start with the logical pane open.");
+            Verify.IsFalse(state.MinimalOpen, "Switching to LeftMinimal must close the logical pane.");
+            Verify.IsTrue(state.RestoredOpen, "Switching back to Left must reopen the logical pane.");
+            Verify.IsTrue(state.ContentStaysLoaded, "Pane mode changes must leave the same article visible and arranged.");
+        }
+
+        [TestMethod]
         public void LegacyOverlayPaneTitleLeavesRoomForVisibleBackButton()
         {
             var observed = new List<(Visibility BackVisibility, double BackRight, double TitleLeft, double TitleWidth, string Title)>();
@@ -550,6 +601,95 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private static bool ScrollFooterToEnd(ScrollViewer footer) =>
             footer.ChangeView(null, footer.ScrollableHeight, null, disableAnimation: true);
+
+        [TestMethod]
+        public void CustomPaneWithoutFooterBorderKeepsBothMenusVisible()
+        {
+            Exception failure = null;
+            NavigationView nav = null;
+            NavigationViewItem main = null;
+            NavigationViewItem profile = null;
+            (bool FooterFits, bool FooterMatches, bool MenuStartsVisible, double MenuRange) state = default;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    try
+                    {
+                        nav = CreateLeftNavigation();
+                        nav.Height = 300;
+                        nav.Template = (ControlTemplate)XamlReader.Load(@"
+                            <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                             xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                             xmlns:controls='using:Microsoft.UI.Xaml.Controls' TargetType='NavigationView'>
+                                <Grid x:Name='RootGrid'>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition x:Name='ItemsContainerRow' Height='*'/>
+                                    </Grid.RowDefinitions>
+                                    <StackPanel x:Name='ItemsContainerGrid'>
+                                        <ScrollViewer x:Name='MenuItemsScrollViewer' VerticalScrollBarVisibility='Auto'>
+                                            <controls:ItemsRepeater x:Name='MenuItemsHost'/>
+                                        </ScrollViewer>
+                                        <ScrollViewer x:Name='FooterItemsScrollViewer' VerticalScrollBarVisibility='Auto'>
+                                            <controls:ItemsRepeater x:Name='FooterMenuItemsHost'/>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                </Grid>
+                            </ControlTemplate>");
+                        main = new NavigationViewItem { Content = "First destination", Height = 64 };
+                        nav.MenuItems.Add(main);
+                        for (int i = 0; i < 5; i++)
+                        {
+                            nav.MenuItems.Add(new NavigationViewItem { Content = "Destination " + i.ToString(CultureInfo.InvariantCulture), Height = 64 });
+                        }
+                        profile = new NavigationViewItem { Content = "Profile", Height = 48 };
+                        nav.FooterMenuItems.Add(profile);
+                        Content = nav;
+                        nav.UpdateLayout();
+                    }
+                    catch (Exception ex)
+                    {
+                        failure = ex;
+                    }
+                });
+                if (failure == null)
+                {
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        try
+                        {
+                            var pane = VisualTreeUtils.FindVisualChildByName(nav, "RootGrid") as Grid;
+                            var menu = VisualTreeUtils.FindVisualChildByName(nav, "MenuItemsScrollViewer") as ScrollViewer;
+                            var footer = VisualTreeUtils.FindVisualChildByName(nav, "FooterItemsScrollViewer") as ScrollViewer;
+                            if (pane != null && menu != null && footer != null &&
+                                (nav.ContainerFromMenuItem(main) as NavigationViewItem) == main)
+                            {
+                                var footerVisibility = CaptureFooterPresentation(profile, footer, pane, pane.ActualHeight);
+                                var menuVisibility = CaptureFooterPresentation(main, menu, pane, pane.ActualHeight);
+                                state = (footerVisibility.FitsInPane && footerVisibility.FitsInViewport,
+                                    (nav.ContainerFromMenuItem(profile) as NavigationViewItem) == profile,
+                                    menuVisibility.FitsInViewport, menu.ScrollableHeight);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            failure = ex;
+                        }
+                    });
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+
+            Verify.IsNull(failure, "A finite pane with no optional footer border must still arrange both menus.");
+            Verify.IsTrue(state.FooterMatches, "The displayed profile must be the footer menu item.");
+            Verify.IsTrue(state.FooterFits, "The entire short footer item must be visible within the pane.");
+            Verify.IsTrue(state.MenuStartsVisible, "The first menu item must be visible above the footer.");
+            Verify.IsGreaterThan(state.MenuRange, 0.0, "The remaining long menu must be scrollable instead of clipping the footer.");
+        }
 
         private sealed class FooterPresentation
         {
