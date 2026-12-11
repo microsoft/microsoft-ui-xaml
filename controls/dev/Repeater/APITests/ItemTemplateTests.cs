@@ -158,6 +158,116 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         }
 
         [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DeferContextFlyoutInit:false}")]
+        public void ValidateKeyedStaticResourceMenuFlyoutPeerLifetime()
+        {
+            MUXControlsTestApp.Samples.ContextFlyoutTestPage page = null;
+            RunOnUIThread.Execute(() =>
+            {
+                page = new MUXControlsTestApp.Samples.ContextFlyoutTestPage();
+                Content = page;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            Log.Comment("ContextFlyout page is loaded and idle.");
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            IdleSynchronizer.Wait();
+            Log.Comment("Initial peer release work has drained.");
+
+            for (int index = 0; index < 2; index++)
+            {
+                Log.Comment($"Opening context menu for item {index}.");
+                RunOnUIThread.Execute(() => page.OpenContextFlyout(index));
+                Log.Comment($"Context-menu request for item {index} completed.");
+                WaitForContextMenu(page, isOpen: true);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var popups = VisualTreeHelper.GetOpenPopupsForXamlRoot(page.XamlRoot);
+                    var presenter = popups
+                        .Select(popup => popup.Child)
+                        .OfType<MenuFlyoutPresenter>()
+                        .Single();
+                    var items = GetVisualDescendants(presenter)
+                        .OfType<MenuFlyoutItem>()
+                        .ToArray();
+
+                    try
+                    {
+                        Verify.AreEqual(3, items.Length);
+                        Verify.AreEqual("Menu 1", items[0].Text);
+                        Verify.AreEqual("Menu 2", items[1].Text);
+                        Verify.AreEqual("Menu 3", items[2].Text);
+
+                        foreach (var item in items)
+                        {
+                            Verify.IsTrue(item.IsLoaded);
+                            Verify.AreEqual(Visibility.Visible, item.Visibility);
+                            Verify.IsGreaterThan(item.ActualWidth, 0.0);
+                            Verify.IsGreaterThan(item.ActualHeight, 0.0);
+                            Verify.IsGreaterThan(item.Opacity, 0.0);
+                        }
+                    }
+                    finally
+                    {
+                        foreach (var popup in popups)
+                        {
+                            popup.IsOpen = false;
+                        }
+                    }
+                });
+                WaitForContextMenu(page, isOpen: false);
+            }
+        }
+
+        private static IEnumerable<DependencyObject> GetVisualDescendants(DependencyObject root)
+        {
+            for (int index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+            {
+                var child = VisualTreeHelper.GetChild(root, index);
+                yield return child;
+
+                foreach (var descendant in GetVisualDescendants(child))
+                {
+                    yield return descendant;
+                }
+            }
+        }
+
+        private static void WaitForContextMenu(MUXControlsTestApp.Samples.ContextFlyoutTestPage page, bool isOpen)
+        {
+            for (int attempt = 0; attempt < 100; attempt++)
+            {
+                bool ready = false;
+                RunOnUIThread.Execute(() =>
+                {
+                    var presenters = VisualTreeHelper.GetOpenPopupsForXamlRoot(page.XamlRoot)
+                        .Select(popup => popup.Child)
+                        .OfType<MenuFlyoutPresenter>()
+                        .ToArray();
+
+                    ready = isOpen
+                        ? presenters.Any(presenter => GetVisualDescendants(presenter)
+                            .OfType<MenuFlyoutItem>()
+                            .Count(item => item.IsLoaded && item.ActualWidth > 0 && item.ActualHeight > 0) == 3)
+                        : presenters.Length == 0;
+                });
+
+                if (ready)
+                {
+                    return;
+                }
+
+                global::System.Threading.Thread.Sleep(50);
+            }
+
+            Verify.Fail($"Context menu did not become {(isOpen ? "open" : "closed")}.");
+        }
+
+        [TestMethod]
         public void ValidateCustomRecyclingElementFactory()
         {
             RunOnUIThread.Execute(() =>
