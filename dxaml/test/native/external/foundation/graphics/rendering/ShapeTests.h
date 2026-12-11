@@ -203,7 +203,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(FilledRectanglesRenderWithCompositionShapes)
-        TEST_METHOD_PROPERTY(L"Description", L"With the EnableWUCShapes runtime feature on, fill-only Rectangles (rendered through composition shapes rather than mask surfaces) show their fills at their layout positions and nothing outside them.")
+        TEST_METHOD_PROPERTY(L"Description", L"With the EnableWUCShapes runtime feature on, fill-only Rectangles show their fills at their layout positions and nothing outside them.")
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD()
 

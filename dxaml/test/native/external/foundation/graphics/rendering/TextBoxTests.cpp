@@ -214,16 +214,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 const int middle = top + band * bandHeight + bandHeight / 2;
                 const uint32_t background = captured->pixels[static_cast<size_t>(middle) * captured->width + captured->width - 12];
+                // Text covers many columns; the caret (at the end of the last line) covers one or two.
                 int textPixels = 0;
-                for (int y = top + band * bandHeight; y < top + (band + 1) * bandHeight; ++y)
+                int textColumns = 0;
+                for (int x = 0; x < captured->width / 2; ++x)
                 {
-                    for (int x = 0; x < captured->width / 2; ++x)
+                    int columnPixels = 0;
+                    for (int y = top + band * bandHeight; y < top + (band + 1) * bandHeight; ++y)
                     {
-                        textPixels += (channelDifference(captured->pixels[static_cast<size_t>(y) * captured->width + x], background) > 96) ? 1 : 0;
+                        columnPixels += (channelDifference(captured->pixels[static_cast<size_t>(y) * captured->width + x], background) > 96) ? 1 : 0;
                     }
+                    textPixels += columnPixels;
+                    textColumns += (columnPixels > 0) ? 1 : 0;
                 }
-                LOG_OUTPUT(L"Line %d (rows %d..%d of %d): background %08x, %d text pixels", band, top + band * bandHeight, top + (band + 1) * bandHeight, captured->height, background, textPixels);
+                LOG_OUTPUT(L"Line %d (rows %d..%d of %d): background %08x, %d text pixels in %d columns", band, top + band * bandHeight, top + (band + 1) * bandHeight, captured->height, background, textPixels, textColumns);
                 VERIFY_IS_GREATER_THAN(textPixels, 20);
+                VERIFY_IS_GREATER_THAN(textColumns, 8);
             }
         }
     } }
