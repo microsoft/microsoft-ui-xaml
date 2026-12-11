@@ -317,6 +317,7 @@ namespace DirectUI
             ctl::WeakRefPtr m_weakActivationWindow;
             ctl::WeakRefPtr m_weakActivationXamlRoot;
             EventRegistrationToken m_xamlRootInputActivationChangedToken{};
+            bool m_isActivationWindowUwp{ false };
 
             // The default Time value if no Time is set.
             wf::TimeSpan m_defaultTime;

@@ -13,6 +13,7 @@
 #include "TimePickerAutomationPeer.g.h"
 #include "Window.g.h"
 #include "XamlRoot.g.h"
+#include "FrameworkApplication.g.h"
 #include <xstrutil.h>
 #include "AutomationProperties.h"
 #include "localizedResource.h"
@@ -132,7 +133,13 @@ _Check_return_ HRESULT TimePicker::AttachActivationHandler()
 
     if (window)
     {
-        IFC_RETURN(ctl::AsWeak(window, &m_weakActivationWindow));
+        // The UWP Window lives as long as the app, so it is looked up again on detach instead of
+        // being held weakly. A weak reference would allocate a block that lives as long as that Window.
+        m_isActivationWindowUwp = FrameworkApplication::GetCurrentNoRef()->GetAppPolicyWindowingModel() == AppPolicyWindowingModel_Universal;
+        if (!m_isActivationWindowUwp)
+        {
+            IFC_RETURN(ctl::AsWeak(window, &m_weakActivationWindow));
+        }
         IFC_RETURN(m_windowActivatedHandler.AttachEventHandler(
             window,
             [weakInstance](IInspectable*, xaml::IWindowActivatedEventArgs*) mutable
@@ -183,7 +190,16 @@ void TimePicker::DetachActivationHandler()
 {
     if (m_windowActivatedHandler)
     {
-        ctl::ComPtr<Window> window = m_weakActivationWindow.AsOrNull<Window>();
+        ctl::ComPtr<Window> window;
+        if (m_isActivationWindowUwp)
+        {
+            window = DXamlCore::GetCurrent()->GetUwpWindowNoRef();
+        }
+        else
+        {
+            window = m_weakActivationWindow.AsOrNull<Window>();
+        }
+
         if (window)
         {
             IGNOREHR(m_windowActivatedHandler.DetachEventHandler(ctl::iinspectable_cast(window.Get())));
@@ -193,6 +209,7 @@ void TimePicker::DetachActivationHandler()
             m_windowActivatedHandler = ctl::EventPtr<WindowActivatedEventCallback>();
         }
         m_weakActivationWindow.Reset();
+        m_isActivationWindowUwp = false;
     }
 
     if (m_xamlRootInputActivationChangedToken.value != 0)

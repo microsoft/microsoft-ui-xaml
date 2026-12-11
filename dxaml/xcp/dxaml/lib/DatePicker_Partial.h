@@ -368,6 +368,7 @@ namespace DirectUI
             ctl::WeakRefPtr m_weakActivationWindow;
             ctl::WeakRefPtr m_weakActivationXamlRoot;
             EventRegistrationToken m_xamlRootInputActivationChangedToken{};
+            bool m_isActivationWindowUwp{ false };
 
             // See the comment of AllowReactionToSelectionChange method for use of this variable.
             BOOLEAN m_reactionToSelectionChangeAllowed;
