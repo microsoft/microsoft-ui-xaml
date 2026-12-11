@@ -133,6 +133,14 @@ public:
     BEGIN_TEST_METHOD(CanReshowContentPresenterContentWhileItIsUnloading)
         TEST_METHOD_PROPERTY(L"Description", L"A ContentPresenter that rebuilds its child (e.g. ContentTemplate set to null again) while its UIElement content has an unload transition must keep showing the content instead of failing with E_INVALIDARG (#11047).")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(TemplatelessContentControlRemovesOldContentAfterUnloadTransition)
+        TEST_METHOD_PROPERTY(L"Description", L"A templateless ContentControl whose old UIElement content plays an unload transition keeps that content as an unloading child until the transition ends, then removes it (parent cleared, Unloaded raised once) and keeps the new content.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(TemplatelessContentControlUnregistersOldContentNameAfterUnloadTransition)
+        TEST_METHOD_PROPERTY(L"Description", L"A templateless ContentControl loaded from markup keeps its replaced, named UIElement content resolvable by FindName in the markup namescope while the content plays its unload transition and not after the transition removed it; once the control is removed from the tree its new content can't be added to another panel while the control is referenced, and can be once the control is released.")
+    END_TEST_METHOD()
 private:
     void TestThemeTransitionXaml(Platform::String^ path);
 

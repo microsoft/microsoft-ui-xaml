@@ -174,6 +174,14 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Simulates SurfacePresenter where the root is null. XamlIslandRoots not needed.
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(HitTestReportsBoundsStatsWhenInputTracingEnabled)
+        TEST_METHOD_PROPERTY(L"Description", L"With the Xaml provider's input keyword enabled, a programmatic hit test still returns the element under the point (and not one elsewhere) and reports the OuterBoundsStats event.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ProgrammaticHitTestOnDetachedSubtree)
+        TEST_METHOD_PROPERTY(L"Description", L"Programmatic point and rect hit tests on a subtree that was never in a visual tree succeed and return no elements, in particular none of the live window's elements or open popups, which a point hit test on the live content returns.")
+    END_TEST_METHOD()
+
     inline Platform::String^ GetResourcesPath() const;
     static bool VerifyPointContainsElementWithVisualTreeHelper(UIElement^ source, UIElement^ target, wf::Point point);
     static void VerifyTappedPoints(UIElement^ root, UIElement^ tappedElement, std::vector<wf::Point> points, int missedOffsetX, int missedOffsetY, bool verifyUsingTaps, bool doWindowSetup);

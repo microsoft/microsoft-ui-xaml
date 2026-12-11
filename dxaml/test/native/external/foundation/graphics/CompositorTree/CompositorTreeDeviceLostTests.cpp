@@ -19,6 +19,7 @@
 #include <UIAutomation.h>
 #include <AutoVariant.h>
 #include <AutoBSTR.h>
+#include <ControlHelper.h>
 
 using namespace ::Windows::Foundation;
 using namespace Platform;
@@ -760,6 +761,121 @@ void CompositorTreeDeviceLostTests::RebuildContentIslandPreservesUIAProviders()
         clickEvent->WaitForDefault();
         clickEvent->Reset();
     }
+}
+
+// Note: A full device reset is a test-only scenario (MockDComp with ResetDeviceAndVisuals*()).
+void CompositorTreeDeviceLostTests::HandOffAndHandInVisualsAreDiscardedOnFullDeviceReset()
+{
+    using ECP = Microsoft::UI::Xaml::Hosting::ElementCompositionPreview;
+    const auto& wh = TestServices::WindowHelper;
+    WUCRenderingScopeGuard wuc(DCompRendering::WUCCompleteSynchronousCompTree);
+
+    StackPanel^ root;
+    Border^ handOffElement;
+    Border^ handInElement;
+    Microsoft::UI::Composition::Visual^ handOffVisual;
+    Microsoft::UI::Composition::SpriteVisual^ handInVisual;
+    TestCleanupWrapper cleanup([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                handInVisual = nullptr;
+                handOffVisual = nullptr;
+                handInElement = nullptr;
+                handOffElement = nullptr;
+                root = nullptr;
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Releasing the test objects on the UI thread failed.");
+        }
+        wh->ResetWindowContentAndWaitForIdle();
+    });
+
+    RunOnUIThread([&]()
+    {
+        root = ref new StackPanel();
+        handOffElement = ref new Border();
+        handOffElement->Width = 50;
+        handOffElement->Height = 50;
+        handOffElement->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Green);
+        handInElement = ref new Border();
+        handInElement->Width = 60;
+        handInElement->Height = 40;
+        handInElement->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+        root->Children->Append(handOffElement);
+        root->Children->Append(handInElement);
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    bool handOffVisualFound = false, childVisualSet = false, handOffVisualStable = false;
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Get the hand-off visual of one Border and give the other Border a hand-in child visual.");
+        handOffVisual = ECP::GetElementVisual(handOffElement);
+        handOffVisualFound = handOffVisual != nullptr;
+        if (handOffVisualFound)
+        {
+            handInVisual = handOffVisual->Compositor->CreateSpriteVisual();
+            ECP::SetElementChildVisual(handInElement, handInVisual);
+            childVisualSet = ControlHelper::AreSameObject(handInVisual, ECP::GetElementChildVisual(handInElement));
+            handOffVisualStable = ControlHelper::AreSameObject(handOffVisual, ECP::GetElementVisual(handOffElement));
+        }
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_TRUE(handOffVisualFound);
+    VERIFY_IS_TRUE(childVisualSet);
+    VERIFY_IS_TRUE(handOffVisualStable);
+
+    auto mockDevice = wh->MockDCompDevice;
+    VERIFY_IS_NOT_NULL(mockDevice);
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Full device reset.");
+        wh->ResetDeviceAndVisualsWithoutUIThreadTick();
+    });
+    wh->SynchronouslyTickUIThread(2);
+    VERIFY_IS_NOT_NULL(wh->MockDCompDevice);
+    VERIFY_IS_TRUE(mockDevice != wh->MockDCompDevice);
+    wh->WaitForIdle();
+
+    bool childVisualCleared = false, newHandOffVisualFound = false, handOffVisualReplaced = false;
+    bool compositorReplaced = false, newHandOffVisualKept = false, contentKept = false;
+    double handOffWidth = 0, handOffHeight = 0, handInWidth = 0, handInHeight = 0;
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> The hand-in child visual is gone and the element gets a new hand-off visual.");
+        childVisualCleared = ECP::GetElementChildVisual(handInElement) == nullptr;
+        auto newHandOffVisual = ECP::GetElementVisual(handOffElement);
+        newHandOffVisualFound = newHandOffVisual != nullptr;
+        if (newHandOffVisualFound)
+        {
+            handOffVisualReplaced = !ControlHelper::AreSameObject(handOffVisual, newHandOffVisual);
+            // The old visual belongs to the compositor of the lost device.
+            compositorReplaced = !ControlHelper::AreSameObject(handOffVisual->Compositor, newHandOffVisual->Compositor);
+            newHandOffVisualKept = ControlHelper::AreSameObject(newHandOffVisual, ECP::GetElementVisual(handOffElement));
+        }
+
+        handOffWidth = handOffElement->ActualWidth;
+        handOffHeight = handOffElement->ActualHeight;
+        handInWidth = handInElement->ActualWidth;
+        handInHeight = handInElement->ActualHeight;
+        contentKept = ControlHelper::AreSameObject(root, wh->WindowContent);
+    });
+    VERIFY_IS_TRUE(childVisualCleared);
+    VERIFY_IS_TRUE(newHandOffVisualFound);
+    VERIFY_IS_TRUE(handOffVisualReplaced);
+    VERIFY_IS_TRUE(compositorReplaced);
+    VERIFY_IS_TRUE(newHandOffVisualKept);
+    VERIFY_ARE_EQUAL(50.0, handOffWidth);
+    VERIFY_ARE_EQUAL(50.0, handOffHeight);
+    VERIFY_ARE_EQUAL(60.0, handInWidth);
+    VERIFY_ARE_EQUAL(40.0, handInHeight);
+    VERIFY_IS_TRUE(contentKept);
 }
 
 } } } } } }

@@ -9,6 +9,9 @@
 #include <RuntimeEnabledFeatureOverride.h>
 #include <SafeEventRegistration.h>
 #include <TestCleanupWrapper.h>
+#include <algorithm>
+#include <cmath>
+#include <limits>
 
 using namespace test_infra;
 using namespace ::Tests::Native::External::Framework::Layout;
@@ -457,6 +460,194 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         VERIFY_IS_TRUE(sawFiniteViewport);
         VERIFY_IS_FALSE(sawInvalidViewport);
+    }
+
+    void LayoutManagerIntegrationTests::ValidateEffectiveViewportChangedWithNonInvertibleTransformBetweenViewports()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 400));
+
+        // Effective and max viewports reported to the listener, shared with the handler.
+        struct ReportedViewport { wf::Rect effective; wf::Rect max; };
+        auto viewports = std::make_shared<std::vector<ReportedViewport>>();
+        ViewportUserControl^ outer = nullptr;
+        ViewportUserControl^ inner = nullptr;
+        Border^ innerHost = nullptr;
+        StackPanel^ outerContent = nullptr;
+        ScaleTransform^ scale = nullptr;
+        MatrixTransform^ hostTransform = nullptr;
+        auto eventReg = CreateSafeEventRegistration(xaml::FrameworkElement, EffectiveViewportChanged);
+        // Release the XAML objects on the UI thread on every path, also after a failed check.
+        auto releaseElements = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    outer = nullptr; inner = nullptr; innerHost = nullptr; outerContent = nullptr; scale = nullptr; hostTransform = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the viewport test objects failed.");
+            }
+        });
+
+        auto takeViewports = [viewports]()
+        {
+            std::vector<ReportedViewport> result;
+            RunOnUIThread([&]() { result.swap(*viewports); });
+            for (const auto& reported : result)
+            {
+                const auto& ev = reported.effective;
+                const auto& mv = reported.max;
+                LOG_OUTPUT(L"  effective (%f, %f, %f, %f) max (%f, %f, %f, %f)",
+                    ev.X, ev.Y, ev.Width, ev.Height, mv.X, mv.Y, mv.Width, mv.Height);
+            }
+            return result;
+        };
+        auto isInvalid = [](const wf::Rect& rect) { return std::isinf(rect.Width) && rect.Width < 0; };
+        // The documented "no usable viewport" value: an empty rect at +infinity with -infinity extents.
+        auto isInvalidSentinel = [](const wf::Rect& rect)
+        {
+            const float inf = std::numeric_limits<float>::infinity();
+            return rect.X == inf && rect.Y == inf && rect.Width == -inf && rect.Height == -inf;
+        };
+        auto allInvalid = [&](const std::vector<ReportedViewport>& reported)
+        {
+            return std::all_of(reported.begin(), reported.end(), [&](const ReportedViewport& r)
+            {
+                return isInvalidSentinel(r.effective) && isInvalidSentinel(r.max);
+            });
+        };
+
+        LOG_OUTPUT(L"A 100x100 viewport at the top of a 200x200 viewport; the listener fills the inner viewport.");
+        RunOnUIThread([&]()
+        {
+            auto listener = ref new Border;
+            listener->Height = 100;
+            listener->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+
+            scale = ref new ScaleTransform;
+            inner = ref new ViewportUserControl;
+            inner->Width = 100;
+            inner->Height = 100;
+            inner->RenderTransform = scale;
+            inner->Content = listener;
+
+            // The host sits between the two viewports: its transform is part of the inner viewport's
+            // transform to the outer viewport, but not of the listener's transform to the inner viewport.
+            hostTransform = ref new MatrixTransform;
+            hostTransform->Matrix = MatrixHelper::Identity;
+            innerHost = ref new Border;
+            innerHost->RenderTransform = hostTransform;
+            innerHost->Child = inner;
+
+            auto spacer = ref new Border;
+            spacer->Height = 150;
+            outerContent = ref new StackPanel;
+            outerContent->Children->Append(innerHost);
+            outerContent->Children->Append(spacer);
+
+            outer = ref new ViewportUserControl;
+            outer->Width = 200;
+            outer->Height = 200;
+            outer->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            outer->VerticalAlignment = xaml::VerticalAlignment::Top;
+            outer->Content = outerContent;
+
+            auto root = ref new Grid;
+            root->Children->Append(outer);
+            TestServices::WindowHelper->WindowContent = root;
+
+            eventReg.Attach(
+                safe_cast<xaml::FrameworkElement^>(listener),
+                ref new wf::TypedEventHandler<xaml::FrameworkElement^, xaml::EffectiveViewportChangedEventArgs^>(
+                    [viewports](xaml::FrameworkElement^, xaml::EffectiveViewportChangedEventArgs^ e)
+            {
+                viewports->push_back({ e->EffectiveViewport, e->MaxViewport });
+            }));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto reported = takeViewports();
+        VERIFY_IS_FALSE(reported.empty());
+        VERIFY_IS_TRUE(std::none_of(reported.begin(), reported.end(), [&](const ReportedViewport& r) { return isInvalid(r.effective); }));
+
+        // A ScaleY of 0 on the inner viewport makes its transform to the outer viewport singular, so the
+        // global -> local conversion through the viewport chain has no inverse.
+        LOG_OUTPUT(L"Scale the inner viewport to 0 and run the viewport walk.");
+        RunOnUIThread([&]()
+        {
+            scale->ScaleY = 0.0;
+            InvalidateViewportHelper::InvalidateViewport(outer);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        reported = takeViewports();
+        VERIFY_IS_FALSE(reported.empty());
+        VERIFY_IS_TRUE(allInvalid(reported));
+
+        LOG_OUTPUT(L"Restore the scale: the listener gets the 100x100 viewport again.");
+        RunOnUIThread([&]()
+        {
+            scale->ScaleY = 1.0;
+            InvalidateViewportHelper::InvalidateViewport(outer);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        reported = takeViewports();
+        VERIFY_IS_FALSE(reported.empty());
+        VERIFY_IS_FALSE(isInvalid(reported.back().effective));
+        VERIFY_ARE_EQUAL(0.0f, reported.back().effective.Y);
+        VERIFY_ARE_EQUAL(100.0f, reported.back().effective.Width);
+        VERIFY_ARE_EQUAL(100.0f, reported.back().effective.Height);
+
+        // A rank-1 matrix on the host is singular but, unlike a 0 scale, keeps a non-empty bounding box for
+        // the inner viewport, so the visible part of the viewports is non-empty. The listener's own
+        // transform to the inner viewport stays invertible; only the viewport chain has no inverse.
+        LOG_OUTPUT(L"Give the element between the viewports a singular transform and run the viewport walk.");
+        RunOnUIThread([&]()
+        {
+            hostTransform->Matrix = MatrixHelper::FromElements(1, 1, 1, 1, 0, 0);
+            InvalidateViewportHelper::InvalidateViewport(outer);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        reported = takeViewports();
+        VERIFY_IS_FALSE(reported.empty());
+        VERIFY_IS_TRUE(allInvalid(reported));
+
+        LOG_OUTPUT(L"Restore the host transform: the listener gets the 100x100 viewport again.");
+        RunOnUIThread([&]()
+        {
+            hostTransform->Matrix = MatrixHelper::Identity;
+            InvalidateViewportHelper::InvalidateViewport(outer);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        reported = takeViewports();
+        VERIFY_IS_FALSE(reported.empty());
+        VERIFY_IS_FALSE(isInvalid(reported.back().effective));
+        VERIFY_ARE_EQUAL(0.0f, reported.back().effective.Y);
+        VERIFY_ARE_EQUAL(100.0f, reported.back().effective.Width);
+        VERIFY_ARE_EQUAL(100.0f, reported.back().effective.Height);
+
+        // Below the 150 high spacer only the top 50 pixels of the inner viewport are inside the outer viewport.
+        LOG_OUTPUT(L"Move the inner viewport below the spacer.");
+        RunOnUIThread([&]()
+        {
+            outerContent->Children->RemoveAt(0);
+            outerContent->Children->Append(innerHost);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        reported = takeViewports();
+        VERIFY_IS_FALSE(reported.empty());
+        VERIFY_IS_FALSE(isInvalid(reported.back().effective));
+        VERIFY_ARE_EQUAL(0.0f, reported.back().effective.Y);
+        VERIFY_ARE_EQUAL(100.0f, reported.back().effective.Width);
+        VERIFY_ARE_EQUAL(50.0f, reported.back().effective.Height);
     }
 
     void LayoutManagerIntegrationTests::ThrowsExceptionOnInvalidateViewportForNonScrollers()

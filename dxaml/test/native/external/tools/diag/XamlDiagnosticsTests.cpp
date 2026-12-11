@@ -18,6 +18,7 @@
 #include "PopupPage.xaml.h"
 #include "RuleTesterHelper.h"
 #include <ThemeHelper.h>
+#include <algorithm>
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Media;
@@ -517,6 +518,54 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 foundCollapsed = foundCollapsed || handle == collapsed.Handle;
             }
             VERIFY_IS_TRUE(foundCollapsed);
+        }
+
+        void XamlDiagnosticsTests::TestHitTestSkipsControlWithoutHitContent()
+        {
+            // The rect is inside the hole of the Border's 10px border, where only the Rectangle is drawn. A UserControl
+            // has no content of its own to hit, so it is returned only as the parent of a hit element.
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' "
+                L"      HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <UserControl x:Name='userControl' Width='100' Height='100'>"
+                L"    <Border x:Name='border' BorderBrush='Blue' BorderThickness='10'/>"
+                L"  </UserControl>"
+                L"  <Rectangle x:Name='rectangle' Width='20' Height='20' Fill='Red'/>"
+                L"</Grid>", callback);
+            const InstanceHandle userControl = callback->GetElementByName(L"userControl").Handle;
+            const InstanceHandle border = callback->GetElementByName(L"border").Handle;
+            const InstanceHandle rectangle = callback->GetElementByName(L"rectangle").Handle;
+
+            RECT rect = {};
+            RunOnUIThread([&]()
+            {
+                const auto origin = ih_cast<UserControl>(userControl)->TransformToVisual(nullptr)->TransformPoint(wf::Point(0, 0));
+                rect.left = static_cast<LONG>(origin.X) + 45;
+                rect.top = static_cast<LONG>(origin.Y) + 45;
+                rect.right = rect.left + 10;
+                rect.bottom = rect.top + 10;
+            });
+            LOG_OUTPUT(L"Hit testing {%d, %d, %d, %d}.", rect.left, rect.top, rect.right, rect.bottom);
+
+            auto verifyHits = [&](bool expectUserControl)
+            {
+                const auto handles = DoHitTest(rect);
+                const auto contains = [&](InstanceHandle handle) { return std::find(handles.begin(), handles.end(), handle) != handles.end(); };
+                VERIFY_IS_TRUE(contains(rectangle));
+                VERIFY_ARE_EQUAL(expectUserControl, contains(border));
+                VERIFY_ARE_EQUAL(expectUserControl, contains(userControl));
+            };
+
+            verifyHits(false);
+
+            LOG_OUTPUT(L"> Giving the Border a Background.");
+            RunOnUIThread([&]()
+            {
+                ih_cast<Border>(border)->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Yellow);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            verifyHits(true);
         }
 
         void XamlDiagnosticsTests::TestHitTestDoesntReturnElementsNotInTree()

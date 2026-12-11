@@ -5,10 +5,14 @@
 #include "UIElementWeakCollectionTests.h"
 #include <XamlTailored.h>
 #include "TestCleanupWrapper.h"
+#include <DisableErrorReportingScopeGuard.h>
+#include <ControlHelper.h>
 #include <collection.h>
+#include <functional>
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
+using namespace Microsoft::UI::Xaml::Media;
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Platform::Collections;
 using namespace ::Windows::Foundation::Collections;
@@ -202,4 +206,130 @@ void UIElementWeakCollectionTests::NonDependencyObject()
             VERIFY_IS_NULL(dependencyObject);
         }
     });
+}
+
+namespace
+{
+    // Runs a product call that may throw and returns its HRESULT, so a failure can be checked on the test thread.
+    HRESULT HResultOf(const std::function<void()>& call)
+    {
+        try
+        {
+            call();
+        }
+        catch (Platform::Exception^ e)
+        {
+            return e->HResult;
+        }
+        return S_OK;
+    }
+}
+
+void UIElementWeakCollectionTests::ThemeShadowReceiversValidateItems()
+{
+    TestCleanupWrapper cleanup;
+    auto wh = TestServices::WindowHelper;
+    DisableErrorReportingScopeGuard disableErrorReporting;
+
+    // Tree: root > outer > owner (owner.Shadow = shadow), plus siblings s1 and s2 under root.
+    HRESULT nullAppendHr = S_OK, nullInsertHr = S_OK, siblingAppendHr = E_FAIL, siblingInsertHr = E_FAIL;
+    HRESULT ownerAppendHr = S_OK, outerAppendHr = S_OK, rootAppendHr = S_OK;
+    unsigned int sizeAfterNull = 99, sizeAfterAncestors = 99;
+    bool insertedFirst = false, appendedSecond = false, itemsKept = false;
+
+    RunOnUIThread([&]()
+    {
+        Canvas^ root = ref new Canvas();
+        Canvas^ outer = ref new Canvas();
+        Canvas^ owner = ref new Canvas();
+        Canvas^ s1 = ref new Canvas();
+        Canvas^ s2 = ref new Canvas();
+        outer->Children->Append(owner);
+        root->Children->Append(outer);
+        root->Children->Append(s1);
+        root->Children->Append(s2);
+        wh->WindowContent = root;
+
+        ThemeShadow^ shadow = ref new ThemeShadow();
+        owner->Shadow = shadow;
+        UIElementWeakCollection^ receivers = shadow->Receivers;
+
+        LOG_OUTPUT(L"> Null receivers are rejected.");
+        nullAppendHr = HResultOf([&]() { receivers->Append(nullptr); });
+        nullInsertHr = HResultOf([&]() { receivers->InsertAt(0, nullptr); });
+        sizeAfterNull = receivers->Size;
+
+        LOG_OUTPUT(L"> A non-ancestor receiver is appended, a second one is inserted first.");
+        siblingAppendHr = HResultOf([&]() { receivers->Append(s1); });
+        siblingInsertHr = HResultOf([&]() { receivers->InsertAt(0, s2); });
+        insertedFirst = receivers->Size == 2 && ControlHelper::AreSameObject(receivers->GetAt(0), s2);
+        appendedSecond = receivers->Size == 2 && ControlHelper::AreSameObject(receivers->GetAt(1), s1);
+
+        LOG_OUTPUT(L"> The element using the shadow and its ancestors are rejected.");
+        ownerAppendHr = HResultOf([&]() { receivers->Append(owner); });
+        outerAppendHr = HResultOf([&]() { receivers->Append(outer); });
+        rootAppendHr = HResultOf([&]() { receivers->Append(root); });
+        sizeAfterAncestors = receivers->Size;
+        itemsKept = sizeAfterAncestors == 2 && ControlHelper::AreSameObject(receivers->GetAt(0), s2) && ControlHelper::AreSameObject(receivers->GetAt(1), s1);
+
+        // Product bug: CUIElementWeakCollection doesn't override CCollection::IndexOf, which always fails with
+        // E_INVALIDARG, so IndexOf reports every element as not found, even a present receiver. Once fixed, verify
+        // here that IndexOf(s1) returns true with index 1 and that IndexOf(outer) returns false.
+    });
+    wh->WaitForIdle();
+
+    VERIFY_ARE_EQUAL(E_INVALIDARG, nullAppendHr);
+    VERIFY_ARE_EQUAL(E_INVALIDARG, nullInsertHr);
+    VERIFY_ARE_EQUAL(0u, sizeAfterNull);
+    VERIFY_ARE_EQUAL(S_OK, siblingAppendHr);
+    VERIFY_ARE_EQUAL(S_OK, siblingInsertHr);
+    VERIFY_IS_TRUE(insertedFirst);
+    VERIFY_IS_TRUE(appendedSecond);
+    VERIFY_ARE_EQUAL(E_INVALIDARG, ownerAppendHr);
+    VERIFY_ARE_EQUAL(E_INVALIDARG, outerAppendHr);
+    VERIFY_ARE_EQUAL(E_INVALIDARG, rootAppendHr);
+    VERIFY_ARE_EQUAL(2u, sizeAfterAncestors);
+    VERIFY_IS_TRUE(itemsKept);
+
+    // Unlike the typed collection API, markup can try to add a non-UIElement item to Receivers: loading such markup
+    // fails, while the same markup with a Canvas item loads.
+    HRESULT brushMarkupHr = S_OK, canvasMarkupHr = E_FAIL;
+    unsigned int markupReceiverCount = 0;
+    RunOnUIThread([&]()
+    {
+        auto loadShadow = [](const wchar_t* receiver)
+        {
+            return safe_cast<ThemeShadow^>(Markup::XamlReader::Load(ref new Platform::String((
+                std::wstring(L"<ThemeShadow xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><ThemeShadow.Receivers>")
+                + receiver + L"</ThemeShadow.Receivers></ThemeShadow>").c_str())));
+        };
+        brushMarkupHr = HResultOf([&]() { loadShadow(L"<SolidColorBrush/>"); });
+        canvasMarkupHr = HResultOf([&]() { markupReceiverCount = loadShadow(L"<Canvas/>")->Receivers->Size; });
+    });
+    const HRESULT xamlParseFailed = static_cast<HRESULT>(0x802B000A); // E_XAMLPARSEFAILED (no test-visible symbol)
+    VERIFY_ARE_EQUAL(S_OK, canvasMarkupHr);
+    VERIFY_ARE_EQUAL(1u, markupReceiverCount);
+    VERIFY_ARE_EQUAL(xamlParseFailed, brushMarkupHr);
+
+    // A shadow kept in a live Grid's resources reaches the Grid through the dictionary's parent.
+    HRESULT gridAppendHr = S_OK, gridChildAppendHr = E_FAIL;
+    unsigned int resourceReceiverCount = 99;
+    RunOnUIThread([&]()
+    {
+        Grid^ grid = ref new Grid();
+        Border^ gridChild = ref new Border();
+        grid->Children->Append(gridChild);
+        wh->WindowContent = grid;
+
+        ThemeShadow^ shadow = ref new ThemeShadow();
+        grid->Resources->Insert(ref new Platform::String(L"shadow"), shadow);
+        gridAppendHr = HResultOf([&]() { shadow->Receivers->Append(grid); });
+        gridChildAppendHr = HResultOf([&]() { shadow->Receivers->Append(gridChild); });
+        resourceReceiverCount = shadow->Receivers->Size;
+    });
+    wh->WaitForIdle();
+
+    VERIFY_ARE_EQUAL(E_INVALIDARG, gridAppendHr);
+    VERIFY_ARE_EQUAL(S_OK, gridChildAppendHr);
+    VERIFY_ARE_EQUAL(1u, resourceReceiverCount);
 }

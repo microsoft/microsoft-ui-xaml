@@ -60,6 +60,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(ChildCollectionsRejectParentedElementsAndCycles)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that inserting an element that already has a parent, an ancestor of the collection owner, or a DependencyObjectCollection into itself fails and leaves every collection and parent unchanged.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(BindingToCollectionCountReadsItemCount)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a Binding with Path Count on a DoubleCollection or a UIElementCollection source shows the number of items, that a binding applied after an Append shows the new count, and that a binding to an unknown path shows its FallbackValue.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(AppendingObjectFromAnotherXamlThreadFails)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that, on a second XAML thread, appending a transform created on the test's XAML thread to a TransformCollection fails with RPC_E_WRONG_THREAD without changing the collection, while a transform created on the second thread is appended.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ChildCollectionModifiedDuringMeasureFails)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that appending to a panel's Children from a child's MeasureOverride fails with E_NER_INVALID_OPERATION without changing Children, and that the same append succeeds outside layout.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UIElementCollectionMoveValidatesIndexes)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that UIElementCollection.Move rejects an old or new index equal to Size with E_INVALIDARG, ignores a move to the same index and reorders the children for valid indexes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ActivatedUIElementCollectionIsEmptyAndOwnerless)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a UIElementCollection created as a XAML root object is empty and, having no owner panel, rejects Append with E_POINTER without changing its size.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

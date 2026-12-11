@@ -77,6 +77,11 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(HandOffAndHandInVisualsAreDiscardedOnFullDeviceReset)
+        TEST_METHOD_PROPERTY(L"Description", L"A full device reset discards an element's hand-off visual (GetElementVisual then returns a new visual) and another element's hand-in child visual (GetElementChildVisual returns null); both elements stay laid out and the new hand-off visual is kept.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
 private:
 
     typedef void(*RENDERACTION)(Microsoft::UI::Xaml::Controls::Panel^ rootPanel);

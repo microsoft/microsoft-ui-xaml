@@ -7,6 +7,7 @@
 #include <evntcons.h>
 #include <tdh.h>
 #include <XamlLogging.h>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -38,6 +39,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         std::wstring state;
         bool isPaused = false;
         uint32_t childCount = 0;
+
+        // GraphicsResource* events
+        std::wstring resourceName;
+        // Every scalar (non-array) integer, boolean and pointer field of the event (TDH integer-like in-types),
+        // zero-extended, by field name; and the ETW opcode.
+        std::map<std::wstring, uint64_t> numbers;
+        UCHAR opcode = 0;
+
+        bool Has(_In_z_ const wchar_t* field) const { return numbers.count(field) != 0; }
+        uint64_t Number(_In_z_ const wchar_t* field) const
+        {
+            const auto it = numbers.find(field);
+            return it != numbers.end() ? it->second : 0;
+        }
     };
 
     namespace ProfilerTraceDetails
@@ -48,6 +63,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             std::mutex lock;
             std::vector<ProfilerEvent> events;
             std::wstring namePrefix;
+            GUID provider = c_xamlProfilerProvider;
             DWORD processId = GetCurrentProcessId();
         };
 
@@ -116,7 +132,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             auto state = static_cast<TraceState*>(record->UserContext);
 
-            if (!IsEqualGUID(record->EventHeader.ProviderId, c_xamlProfilerProvider) || record->EventHeader.ProcessId != state->processId)
+            if (!IsEqualGUID(record->EventHeader.ProviderId, state->provider) || record->EventHeader.ProcessId != state->processId)
             {
                 return;
             }
@@ -161,20 +177,49 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TryGetStringProperty(record, L"State", profilerEvent.state);
             TryGetBoolProperty(record, L"IsPaused", profilerEvent.isPaused);
             TryGetUInt32Property(record, L"ChildCount", profilerEvent.childCount);
+            TryGetStringProperty(record, L"ResourceName", profilerEvent.resourceName);
+
+            profilerEvent.opcode = record->EventHeader.EventDescriptor.Opcode;
+            for (ULONG i = 0; i < info->TopLevelPropertyCount; ++i)
+            {
+                const EVENT_PROPERTY_INFO& property = info->EventPropertyInfoArray[i];
+                const USHORT inType = property.nonStructType.InType;
+                const bool isIntegerLike =
+                    inType == TDH_INTYPE_INT8 || inType == TDH_INTYPE_UINT8 || inType == TDH_INTYPE_INT16 || inType == TDH_INTYPE_UINT16 ||
+                    inType == TDH_INTYPE_INT32 || inType == TDH_INTYPE_UINT32 || inType == TDH_INTYPE_INT64 || inType == TDH_INTYPE_UINT64 ||
+                    inType == TDH_INTYPE_BOOLEAN || inType == TDH_INTYPE_POINTER || inType == TDH_INTYPE_SIZET ||
+                    inType == TDH_INTYPE_HEXINT32 || inType == TDH_INTYPE_HEXINT64;
+                // Arrays (a count taken from another field, a fixed count or more than one element) are not scalars.
+                const bool isArray = (property.Flags & (PropertyParamCount | PropertyParamFixedCount)) != 0 || property.count != 1;
+                if ((property.Flags & PropertyStruct) != 0 || !isIntegerLike || isArray)
+                {
+                    continue;
+                }
+                const auto fieldName = reinterpret_cast<const wchar_t*>(infoBuffer.data() + property.NameOffset);
+                std::vector<BYTE> bytes;
+                if (TryGetPropertyBytes(record, fieldName, bytes) && bytes.size() <= sizeof(uint64_t))
+                {
+                    uint64_t value = 0;
+                    memcpy(&value, bytes.data(), bytes.size());
+                    profilerEvent.numbers[fieldName] = value;
+                }
+            }
 
             std::lock_guard<std::mutex> guard(state->lock);
             state->events.push_back(std::move(profilerEvent));
         }
     }
 
-    // A private ETW session of the test process that enables the XAML profiler provider and logs to a file. An
-    // in-process private session needs no administrator rights, unlike a real-time session. The events whose name
-    // starts with the given prefix are read back from the file after the session stops.
+    // A private ETW session of the test process that enables the XAML profiler provider (or another provider of the
+    // process, with the given level and keywords) and logs to a file. An in-process private session needs no
+    // administrator rights, unlike a real-time session. The events whose name starts with the given prefix are read
+    // back from the file after the session stops.
     class XamlProfilerTraceSession
     {
     public:
-        explicit XamlProfilerTraceSession(_In_z_ const wchar_t* eventNamePrefix)
-            : m_eventNamePrefix(eventNamePrefix)
+        explicit XamlProfilerTraceSession(_In_z_ const wchar_t* eventNamePrefix, const GUID& provider = c_xamlProfilerProvider,
+            UCHAR level = TRACE_LEVEL_VERBOSE, ULONGLONG keywords = ~0ULL)
+            : m_eventNamePrefix(eventNamePrefix), m_provider(provider), m_level(level), m_keywords(keywords)
         {
         }
 
@@ -211,8 +256,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"StartTrace for the private session returned %u.", status);
             VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), status, L"StartTrace");
 
-            status = EnableTraceEx2(m_session, &c_xamlProfilerProvider, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_VERBOSE, ~0ULL, 0, c_providerCallbackTimeoutMs, nullptr);
-            LOG_OUTPUT(L"EnableTraceEx2 for the XAML profiler provider returned %u.", status);
+            status = EnableTraceEx2(m_session, &m_provider, EVENT_CONTROL_CODE_ENABLE_PROVIDER, m_level, m_keywords, 0, c_providerCallbackTimeoutMs, nullptr);
+            LOG_OUTPUT(L"EnableTraceEx2 for the provider returned %u.", status);
             VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), status, L"EnableTraceEx2");
         }
 
@@ -231,6 +276,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             auto state = std::make_shared<ProfilerTraceDetails::TraceState>();
             state->namePrefix = m_eventNamePrefix;
+            state->provider = m_provider;
             EVENT_TRACE_LOGFILEW logFile{};
             logFile.LogFileName = const_cast<LPWSTR>(m_file.c_str());
             logFile.ProcessTraceMode = PROCESS_TRACE_MODE_EVENT_RECORD;
@@ -265,7 +311,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             StopStatus status;
             if (m_session != 0)
             {
-                status.disable = EnableTraceEx2(m_session, &c_xamlProfilerProvider, EVENT_CONTROL_CODE_DISABLE_PROVIDER, 0, 0, 0, c_providerCallbackTimeoutMs, nullptr);
+                status.disable = EnableTraceEx2(m_session, &m_provider, EVENT_CONTROL_CODE_DISABLE_PROVIDER, 0, 0, 0, c_providerCallbackTimeoutMs, nullptr);
                 ResetProperties();
                 status.stop = ControlTraceW(m_session, nullptr, Properties(), EVENT_TRACE_CONTROL_STOP);
                 m_session = 0;
@@ -288,7 +334,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             properties->Wnode.BufferSize = size;
             properties->Wnode.Flags = WNODE_FLAG_TRACED_GUID;
             properties->Wnode.ClientContext = 1; // QueryPerformanceCounter timestamps
-            properties->Wnode.Guid = c_xamlProfilerProvider;
+            properties->Wnode.Guid = m_provider;
             properties->LogFileMode = EVENT_TRACE_PRIVATE_LOGGER_MODE | EVENT_TRACE_PRIVATE_IN_PROC | EVENT_TRACE_FILE_MODE_SEQUENTIAL;
             properties->LoggerNameOffset = sizeof(EVENT_TRACE_PROPERTIES);
             properties->LogFileNameOffset = sizeof(EVENT_TRACE_PROPERTIES) + nameBytes;
@@ -296,6 +342,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
         std::wstring m_eventNamePrefix;
+        GUID m_provider;
+        UCHAR m_level;
+        ULONGLONG m_keywords;
         std::vector<BYTE> m_properties;
         std::wstring m_name;
         std::wstring m_file;

@@ -49,6 +49,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"Description", L"Validates that Arrange fails with E_FAIL when ArrangeOverride returns a NaN or infinite size and succeeds again once ArrangeOverride returns a finite size.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(FrameworkElementRejectsInvalidLanguage)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that FrameworkElement.Language rejects a malformed language tag with E_DO_INVALID_CONTENT without changing the current language, while valid tags are accepted.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ContentAutomationNameUsesStringableContent)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the automation name of a Button whose content is a non-XAML object comes from the object's IStringable.ToString and follows content changes.")
         END_TEST_METHOD()

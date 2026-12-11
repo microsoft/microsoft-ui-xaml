@@ -629,6 +629,78 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(VisualElementState::ErrorResourceNotFound, error.State);
             VERIFY_ARE_EQUAL(std::wstring(L"AttachedFlyout:Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase/FlyoutPresenterStyle:Microsoft.UI.Xaml.Controls.Flyout"), error.Message);
         }
+
+        void ElementStateChangedTests::VerifyStyleTargetTypeMismatchSetFromCodeReportsInvalidResource()
+        {
+            // The second Button is an item of the ItemsControl, which is its logical parent.
+            auto content = ref new Platform::String(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>\r\n"
+                L"  <Button x:Name='inPanel' Content='In a panel'/>\r\n"
+                L"  <ItemsControl x:Name='items'>\r\n"
+                L"    <Button x:Name='item' Content='Item'/>\r\n"
+                L"  </ItemsControl>\r\n"
+                L"</StackPanel>\r\n");
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(content, callback);
+            const InstanceHandle itemsHandle = callback->GetElementByName(L"items").Handle;
+            VERIFY_IS_FALSE(callback->HasError());
+
+            for (const wchar_t* name : { L"inPanel", L"item" })
+            {
+                LOG_OUTPUT(L"> Setting a matching and then a TextBlock Style on Button '%s'.", name);
+                const InstanceHandle handle = callback->GetElementByName(name).Handle;
+                HRESULT matchingResult = E_PENDING;
+                HRESULT mismatchResult = E_PENDING;
+                size_t errorsAfterMatching = SIZE_MAX;
+                bool keptStyle = false;
+                bool keptBackground = false;
+                bool parentIsItemsControl = false;
+                RunOnUIThread([&]()
+                {
+                    auto sameObject = [](Platform::Object^ first, Platform::Object^ second)
+                    {
+                        wrl::ComPtr<IUnknown> firstIdentity;
+                        wrl::ComPtr<IUnknown> secondIdentity;
+                        return first != nullptr && second != nullptr &&
+                            SUCCEEDED(reinterpret_cast<IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity))) &&
+                            SUCCEEDED(reinterpret_cast<IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity))) &&
+                            firstIdentity == secondIdentity;
+                    };
+                    auto button = ih_cast<Button>(handle);
+                    auto matching = ref new Style(Button::typeid);
+                    matching->Setters->Append(ref new Setter(Control::BackgroundProperty, ref new SolidColorBrush(Microsoft::UI::Colors::Red)));
+                    auto mismatched = ref new Style(TextBlock::typeid);
+                    mismatched->Setters->Append(ref new Setter(TextBlock::FontSizeProperty, 30.0));
+                    try
+                    {
+                        button->Style = matching;
+                        matchingResult = S_OK;
+                        errorsAfterMatching = callback->GetErrorCount(handle);
+                        button->Style = mismatched;
+                        mismatchResult = S_OK;
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        (FAILED(matchingResult) ? matchingResult : mismatchResult) = e->HResult;
+                    }
+                    keptStyle = sameObject(button->Style, matching);
+                    auto background = dynamic_cast<SolidColorBrush^>(button->Background);
+                    keptBackground = background != nullptr && background->Color.A == 0xFF && background->Color.R == 0xFF &&
+                        background->Color.G == 0 && background->Color.B == 0;
+                    parentIsItemsControl = sameObject(button->Parent, ih_cast<ItemsControl>(itemsHandle));
+                });
+                const auto error = callback->GetLastError(handle);
+                LOG_OUTPUT(L"Matching style 0x%08x, mismatched style 0x%08x; error state %d '%s'; logical parent is the ItemsControl: %d.",
+                    matchingResult, mismatchResult, static_cast<int>(error.State), error.Message.c_str(), parentIsItemsControl);
+                VERIFY_ARE_EQUAL(S_OK, matchingResult);
+                VERIFY_ARE_EQUAL(static_cast<size_t>(0), errorsAfterMatching);
+                VERIFY_ARE_EQUAL(S_OK, mismatchResult);
+                VERIFY_IS_TRUE(keptStyle);
+                VERIFY_IS_TRUE(keptBackground);
+                VERIFY_ARE_EQUAL(wcscmp(name, L"item") == 0, parentIsItemsControl);
+                VERIFY_ARE_EQUAL(VisualElementState::ErrorInvalidResource, error.State);
+            }
+        }
         #pragma endregion
     }
 } } } } }

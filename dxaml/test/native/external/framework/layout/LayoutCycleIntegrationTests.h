@@ -40,6 +40,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Layout that converges in the very last layout iterations succeeds, while one more invalidation fails with a layout cycle error.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInvalidationInsideWarningWindowStoresContexts)
+            TEST_METHOD_PROPERTY(L"Description", L"During a layout cycle, invalidating the measure or the arrange of a measured Canvas child stores more layout cycle warning contexts than the same cycle invalidating a never-measured Canvas child; every cycle makes UIElement.UpdateLayout fail with a layout cycle error and layout converges once the handler is disarmed.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Framework::Layout

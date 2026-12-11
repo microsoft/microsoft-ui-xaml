@@ -737,6 +737,10 @@ public:
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ImplicitAnimationsSurviveDeviceLostAndClosedAnimation)
+        TEST_METHOD_PROPERTY(L"Description", L"A removed child kept visible by a running implicit Hide animation survives a device lost, and removing an element whose running implicit Show animation was closed by the app unloads it without failing.")
+    END_TEST_METHOD()
+
 private:
     Platform::String^ GetResourcesPath() const;
 

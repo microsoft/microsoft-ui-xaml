@@ -26,6 +26,10 @@ public:
     BEGIN_TEST_METHOD(AnimateToIdentity)
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(UnsizedCanvasProjectionCentersOnContentBounds)
+        TEST_METHOD_PROPERTY(L"Description", L"A PlaneProjection rotated by 180 degrees around Z on a Canvas without Width and Height (also as a ScrollViewer top header) rotates around the center of the Canvas content (the content swaps its halves in place); with Width and Height set it rotates around the center of that size.")
+    END_TEST_METHOD()
 };
 
 } } } } } }

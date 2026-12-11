@@ -298,6 +298,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Verify strict enforcement across Facades APIs")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(StrictChecksWithRunningFacadeAnimation)
+        TEST_METHOD_PROPERTY(L"Description", L"While an explicit Scale facade animation runs on a live element, non-strict properties (RenderTransform, Projection) are denied with E_ACCESSDENIED and not stored; once the animation is stopped RenderTransform can be set, which makes the element non-strict so the Scale animation is denied.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(TranslationTransition)
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")

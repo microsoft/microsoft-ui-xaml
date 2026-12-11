@@ -11,6 +11,9 @@
 #include <RuntimeEnabledFeatureOverride.h>
 #include "collection.h"
 #include <WUCRenderingScopeGuard.h>
+#include <MUX-ETWEvents.h>
+#include <evntprov.h>
+#include <winmeta.h>
 
 using namespace std;
 using namespace ::Windows::UI;
@@ -1741,6 +1744,182 @@ void HitTestBasic::ProgrammaticHitTestWithEmptyTree()
         LOG_OUTPUT(L"> Expecting E_FAIL when calling FindElementsInHostCoordinates with a null RootVisual.");
         VERIFY_ARE_EQUAL(hr, E_FAIL);
     });
+}
+
+void HitTestBasic::HitTestReportsBoundsStatsWhenInputTracingEnabled()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    Grid^ root = nullptr;
+    Border^ target = nullptr;
+    RunOnUIThread([&]()
+    {
+        root = ref new Grid();
+        root->Background = ref new SolidColorBrush(Microsoft::UI::Colors::White);
+        target = ref new Border();
+        target->Width = 100;
+        target->Height = 100;
+        target->HorizontalAlignment = HorizontalAlignment::Left;
+        target->VerticalAlignment = VerticalAlignment::Top;
+        target->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+        root->Children->Append(target);
+    });
+    WindowSetup(root);
+
+    // Every registration of the Xaml provider GUID gets the same enable state as Microsoft.UI.Xaml.dll's registration,
+    // so this one shows when the waiter's session has enabled the input keyword that BoundsTestEntry checks.
+    constexpr ULONGLONG xamlInputKeyword = WINDOWS_UI_XAML_ETW_PROVIDER_KEYWORD_Input;
+    REGHANDLE provider = 0;
+    VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), EventRegister(&WINDOWS_UI_XAML_ETW_PROVIDER, nullptr, nullptr, &provider));
+    auto unregisterProvider = wil::scope_exit([provider]() { EventUnregister(provider); });
+
+    // A first waiter (on the sibling InnerBoundsStats task, never waited on) enables the provider with the input keyword
+    // and keeps it enabled; the OuterBoundsStats waiter is armed only right before the two programmatic hit tests, so
+    // hit tests that run while the enable state settles cannot satisfy it.
+    auto startWaiter = [](Platform::String^ taskName)
+    {
+        test_infra::ETWWaiterHelper::StartWithTaskName(WINDOWS_UI_XAML_ETW_PROVIDER, taskName);
+        return wil::scope_exit([taskName]()
+        {
+            try
+            {
+                test_infra::ETWWaiterHelper::StopTaskName(WINDOWS_UI_XAML_ETW_PROVIDER, taskName);
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"Stopping the ETW waiter for %s failed with 0x%08X", taskName->Data(), e->HResult);
+            }
+        });
+    };
+    auto stopEnablingWaiter = startWaiter(L"InnerBoundsStats");
+
+    bool inputTracingEnabled = false;
+    for (int attempt = 0; attempt < 50 && !inputTracingEnabled; ++attempt)
+    {
+        wh->WaitForIdle();
+        inputTracingEnabled = !!EventProviderEnabled(provider, WINEVENT_LEVEL_INFO, xamlInputKeyword);
+    }
+    LOG_OUTPUT(L"Input keyword enabled at INFO level: %d", inputTracingEnabled);
+
+    Platform::String^ taskName = L"OuterBoundsStats";
+    auto stopWaiter = startWaiter(taskName);
+    LOG_OUTPUT(L"> Hit test inside and outside the target.");
+    const bool targetHit = VerifyPointContainsElementWithVisualTreeHelper(root, target, wf::Point(50.0f, 50.0f));
+    const bool targetHitOutside = VerifyPointContainsElementWithVisualTreeHelper(root, target, wf::Point(150.0f, 150.0f));
+
+    HRESULT waitHr = S_OK;
+    try
+    {
+        test_infra::ETWWaiterHelper::WaitForTaskName(WINDOWS_UI_XAML_ETW_PROVIDER, taskName, 10000);
+    }
+    catch (Platform::Exception^ e)
+    {
+        waitHr = e->HResult;
+    }
+    LOG_OUTPUT(L"OuterBoundsStats wait result 0x%08X", waitHr);
+
+    VERIFY_IS_TRUE(inputTracingEnabled);
+    VERIFY_IS_TRUE(targetHit);
+    VERIFY_IS_FALSE(targetHitOutside);
+    VERIFY_ARE_EQUAL(S_OK, waitHr);
+}
+
+void HitTestBasic::ProgrammaticHitTestOnDetachedSubtree()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    Grid^ root = nullptr;
+    Border^ liveBorder = nullptr;
+    Popup^ popup = nullptr;
+    Border^ popupChild = nullptr;
+    auto makeBorder = [](double size)
+    {
+        Border^ border = ref new Border();
+        border->Width = size;
+        border->Height = size;
+        border->HorizontalAlignment = HorizontalAlignment::Left;
+        border->VerticalAlignment = VerticalAlignment::Top;
+        border->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+        return border;
+    };
+
+    RunOnUIThread([&]()
+    {
+        root = ref new Grid();
+        liveBorder = makeBorder(200);
+        root->Children->Append(liveBorder);
+        popup = ref new Popup();
+        popupChild = makeBorder(100);
+        popup->Child = popupChild;
+        root->Children->Append(popup);
+    });
+    WindowSetup(root);
+    RunOnUIThread([&]() { popup->IsOpen = true; });
+    wh->WaitForIdle();
+    auto closePopup = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]() { popup->IsOpen = false; });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Closing the popup failed");
+        }
+    });
+
+    const wf::Point point(50.0f, 50.0f);
+    const wf::Rect rect(40.0f, 40.0f, 20.0f, 20.0f);
+    LOG_OUTPUT(L"> On the live content, the hit test returns the live element and the open popup's child.");
+    VERIFY_IS_TRUE(VerifyPointContainsElementWithVisualTreeHelper(root, liveBorder, point));
+    VERIFY_IS_TRUE(VerifyPointContainsElementWithVisualTreeHelper(root, popupChild, point));
+
+    HRESULT pointHr = E_FAIL, rectHr = E_FAIL;
+    unsigned int pointHits = 99, rectHits = 99;
+    RunOnUIThread([&]()
+    {
+        // The subtree has never been in a visual tree, so it has no popup root to hit test.
+        Border^ detached = makeBorder(100);
+        detached->Child = makeBorder(50);
+        auto countHits = [](IIterable<UIElement^>^ hits)
+        {
+            unsigned int count = 0;
+            for (auto it = hits->First(); it->HasCurrent; it->MoveNext())
+            {
+                ++count;
+            }
+            return count;
+        };
+
+        LOG_OUTPUT(L"> Point and rect hit tests on the detached subtree.");
+        try
+        {
+            pointHits = countHits(VisualTreeHelper::FindElementsInHostCoordinates(point, detached));
+            pointHr = S_OK;
+        }
+        catch (Platform::Exception^ e)
+        {
+            pointHr = e->HResult;
+        }
+        try
+        {
+            rectHits = countHits(VisualTreeHelper::FindElementsInHostCoordinates(rect, detached));
+            rectHr = S_OK;
+        }
+        catch (Platform::Exception^ e)
+        {
+            rectHr = e->HResult;
+        }
+        LOG_OUTPUT(L"Point 0x%08X (%u hits), rect 0x%08X (%u hits)", pointHr, pointHits, rectHr, rectHits);
+    });
+
+    // Neither the live content nor the open popup's child is returned.
+    VERIFY_ARE_EQUAL(S_OK, pointHr);
+    VERIFY_ARE_EQUAL(0u, pointHits);
+    VERIFY_ARE_EQUAL(S_OK, rectHr);
+    VERIFY_ARE_EQUAL(0u, rectHits);
 }
 
 // return points of bounds of given UIElement in the coordinate space of the XamlRoot of root

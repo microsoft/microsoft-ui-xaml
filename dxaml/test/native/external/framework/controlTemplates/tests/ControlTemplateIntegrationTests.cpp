@@ -12,6 +12,8 @@
 #include <ChildControl.h>
 #include <XDeferCustomControl.h>
 #include "CustomTypes.XamlTypeInfo.g.h"
+#include <cmath>
+#include <limits>
 
 using namespace Platform;
 using namespace ::Windows::Foundation;
@@ -467,6 +469,97 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_ARE_EQUAL(innerRectangle->Width, 200);
             VERIFY_ARE_EQUAL(innerRectangle->Height, 300);
         });
+    }
+
+    void ControlTemplateIntegrationTests::TemplateBindingFailuresFallBackOrThrow()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        HRESULT unexpectedHr = S_OK;
+        HRESULT incompatibleHr = E_FAIL;
+        HRESULT invalidMinWidthHr = S_OK;
+        HRESULT outsideTemplateHr = S_OK;
+        double widthFromNumber = 0;
+        double widthFromText = 0;
+        double minWidthBefore = 0;
+        double minWidthAfter = 0;
+
+        auto capture = [](std::function<void()> action) -> HRESULT
+        {
+            try
+            {
+                action();
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"  failed with HRESULT 0x%08x", static_cast<unsigned int>(e->HResult));
+                return e->HResult;
+            }
+            return S_OK;
+        };
+
+        // Applies a ContentControl template whose root is the given Border and returns the Border.
+        auto applyTemplate = [](ContentControl^ control, const wchar_t* border)
+        {
+            control->Template = safe_cast<ControlTemplate^>(XamlReader::Load(
+                ref new Platform::String(L"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ContentControl'>")
+                + ref new Platform::String(border) + L"</ControlTemplate>"));
+            auto rootCanvas = ref new Canvas();
+            rootCanvas->Children->Append(control);
+            control->ApplyTemplate();
+            return safe_cast<Border^>(VisualTreeHelper::GetChild(control, 0));
+        };
+
+        RunOnUIThread([&]()
+        {
+            unexpectedHr = capture([&]()
+            {
+                // Content is object-typed, so binding it to the double-typed Width needs a type check when the value changes.
+                auto control = ref new ContentControl();
+                auto part = applyTemplate(control, L"<Border Width='{TemplateBinding Content}'/>");
+
+                LOG_OUTPUT(L"A double Content is applied to Width.");
+                control->Content = 50.0;
+                widthFromNumber = part->Width;
+
+                LOG_OUTPUT(L"A Content that is not a number is not applied; Width falls back to its default.");
+                incompatibleHr = capture([control]() { control->Content = L"abc"; });
+                widthFromText = part->Width;
+            });
+        });
+        VERIFY_ARE_EQUAL(S_OK, unexpectedHr);
+
+        RunOnUIThread([&]()
+        {
+            unexpectedHr = capture([&]()
+            {
+                // Width and MinWidth are both double-typed, so a value MinWidth rejects is a real error.
+                auto control = ref new ContentControl();
+                control->Width = 100.0;
+                auto part = applyTemplate(control, L"<Border MinWidth='{TemplateBinding Width}'/>");
+
+                LOG_OUTPUT(L"Width -> MinWidth: a valid Width is applied, NaN is rejected by MinWidth and the error is propagated.");
+                minWidthBefore = part->MinWidth;
+                invalidMinWidthHr = capture([control]() { control->Width = std::numeric_limits<double>::quiet_NaN(); });
+                minWidthAfter = part->MinWidth;
+            });
+
+            LOG_OUTPUT(L"{TemplateBinding} on an element that is not in a template.");
+            outsideTemplateHr = capture([]()
+            {
+                XamlReader::Load(L"<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='{TemplateBinding Tag}'/>");
+            });
+        });
+
+        VERIFY_ARE_EQUAL(S_OK, unexpectedHr);
+        VERIFY_ARE_EQUAL(50.0, widthFromNumber);
+        VERIFY_ARE_EQUAL(S_OK, incompatibleHr);
+        VERIFY_IS_TRUE(std::isnan(widthFromText));
+        VERIFY_ARE_EQUAL(100.0, minWidthBefore);
+        VERIFY_ARE_EQUAL(E_INVALIDARG, invalidMinWidthHr);
+        VERIFY_ARE_EQUAL(100.0, minWidthAfter);
+        VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A) /* E_XAMLPARSEFAILED */, outsideTemplateHr);
     }
 
 } } } } } }

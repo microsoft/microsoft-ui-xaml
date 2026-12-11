@@ -237,6 +237,11 @@ public:
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(RenderElementInTransform3DSubtreeUsesLayoutSize)
+        TEST_METHOD_PROPERTY(L"Description", L"RenderTargetBitmap.RenderAsync of an element whose child overflows it renders the overflow too, but renders only the element's layout size once a parent has a Transform3D with depth.")
+        TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+    END_TEST_METHOD()
+
 private:
     void BasicRenderTargetBitmapInternal();
     void PopupChildRTBInternal();

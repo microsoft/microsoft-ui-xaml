@@ -7,6 +7,9 @@
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <DisableErrorReportingScopeGuard.h>
+#include <ThreadingAssertOverride.h>
+#include <xcperrorresource.h>
+#include <thread>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -84,6 +87,35 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             }
             return S_OK;
         }
+    }
+
+    namespace CoreCollectionTestTypes
+    {
+        // Once armed, appends a Border to its parent panel's Children from MeasureOverride and records the result.
+        ref class AppendDuringMeasureElement sealed : public xaml::FrameworkElement
+        {
+        internal:
+            AppendDuringMeasureElement() : armed(false), attempted(false), appendHr(S_OK) {}
+
+            bool armed;
+            bool attempted;
+            HRESULT appendHr;
+
+        protected:
+            virtual wf::Size MeasureOverride(wf::Size /* availableSize */) override
+            {
+                if (armed)
+                {
+                    armed = false;
+                    attempted = true;
+                    appendHr = CaptureFailure([this]()
+                    {
+                        safe_cast<xaml_controls::Panel^>(xaml_media::VisualTreeHelper::GetParent(this))->Children->Append(ref new xaml_controls::Border());
+                    });
+                }
+                return wf::Size(10.0f, 10.0f);
+            }
+        };
     }
 
     bool CoreCollectionIntegrationTests::ClassSetup()
@@ -481,6 +513,297 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             LOG_OUTPUT(L"Amplitude after the binding resolved through the collection owner: %f", ease->Amplitude);
             VERIFY_ARE_EQUAL(0.75, ease->Amplitude);
         });
+    }
+
+    void CoreCollectionIntegrationTests::BindingToCollectionCountReadsItemCount()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_media::DoubleCollection^ values = nullptr;
+        xaml_controls::TextBlock^ valuesCount = nullptr;
+        xaml_controls::TextBlock^ childrenCount = nullptr;
+        xaml_controls::TextBlock^ unknownPath = nullptr;
+        HRESULT setupHr = E_FAIL;
+        // Release the XAML objects on the UI thread on every path, also after a failed check.
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]() { values = nullptr; valuesCount = nullptr; childrenCount = nullptr; unknownPath = nullptr; });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the binding test objects failed.");
+            }
+        });
+
+        auto bind = [](xaml_controls::TextBlock^ target, Platform::Object^ source, Platform::String^ path)
+        {
+            auto binding = ref new xaml_data::Binding();
+            binding->Source = source;
+            binding->Path = ref new xaml::PropertyPath(path);
+            binding->FallbackValue = ref new Platform::String(L"fallback");
+            xaml_data::BindingOperations::SetBinding(target, xaml_controls::TextBlock::TextProperty, binding);
+        };
+
+        RunOnUIThread([&]()
+        {
+            setupHr = CaptureFailure([&]()
+            {
+                values = MakeDoubles({ 1.0, 2.0, 3.0 });
+                auto panel = ref new xaml_controls::StackPanel();
+                valuesCount = ref new xaml_controls::TextBlock();
+                childrenCount = ref new xaml_controls::TextBlock();
+                unknownPath = ref new xaml_controls::TextBlock();
+                panel->Children->Append(valuesCount);
+                panel->Children->Append(childrenCount);
+                panel->Children->Append(unknownPath);
+                bind(valuesCount, values, L"Count");
+                bind(childrenCount, panel->Children, L"Count");
+                bind(unknownPath, values, L"NoSuchProperty");
+                TestServices::WindowHelper->WindowContent = panel;
+            });
+        });
+        VERIFY_ARE_EQUAL(S_OK, setupHr);
+        TestServices::WindowHelper->WaitForIdle();
+
+        std::wstring valuesText, childrenText, unknownText, valuesTextAfterAppend;
+        HRESULT appendHr = E_FAIL;
+        RunOnUIThread([&]()
+        {
+            valuesText = valuesCount->Text->Data();
+            childrenText = childrenCount->Text->Data();
+            unknownText = unknownPath->Text->Data();
+            appendHr = CaptureFailure([&]()
+            {
+                values->Append(4.0);
+                bind(valuesCount, values, L"Count");
+            });
+            valuesTextAfterAppend = valuesCount->Text->Data();
+        });
+
+        LOG_OUTPUT(L"Count reads %s, %s; unknown path reads '%s'.", valuesText.c_str(), childrenText.c_str(), unknownText.c_str());
+        VERIFY_IS_TRUE(valuesText == L"3");
+        VERIFY_IS_TRUE(childrenText == L"3");
+        VERIFY_IS_TRUE(unknownText == L"fallback");
+
+        LOG_OUTPUT(L"A binding applied after an Append reads the new count.");
+        VERIFY_ARE_EQUAL(S_OK, appendHr);
+        VERIFY_IS_TRUE(valuesTextAfterAppend == L"4");
+    }
+
+    void CoreCollectionIntegrationTests::AppendingObjectFromAnotherXamlThreadFails()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        // Shared with the second XAML thread, which runs the appends; the transform belongs to the test's XAML thread.
+        struct ForeignThreadState
+        {
+            wil::unique_event finished{ wil::EventOptions::ManualReset };
+            HRESULT hr = E_FAIL;
+            HRESULT foreignHr = S_OK;
+            HRESULT localHr = E_FAIL;
+            unsigned int sizeAfterForeign = 0;
+            unsigned int sizeAfterLocal = 0;
+            unsigned int localIndex = 99;
+            xaml_media::TranslateTransform^ transform = nullptr;
+        };
+        auto state = std::make_shared<ForeignThreadState>();
+
+        // Debug builds assert when an object is AddRef'ed off its own thread; the product check under test comes later.
+        ThreadingAssertOverride threadingAssertOverride;
+        RunOnUIThread([&]() { state->transform = ref new xaml_media::TranslateTransform(); });
+
+        std::thread secondXamlThread([state]()
+        {
+            HRESULT hr = ::RoInitialize(RO_INIT_SINGLETHREADED);
+            if (SUCCEEDED(hr))
+            {
+                try
+                {
+                    auto controller = Microsoft::UI::Dispatching::DispatcherQueueController::CreateOnCurrentThread();
+                    auto manager = Microsoft::UI::Xaml::Hosting::WindowsXamlManager::InitializeForCurrentThread();
+                    {
+                        auto group = ref new xaml_media::TransformGroup();
+                        group->Children->Append(ref new xaml_media::ScaleTransform());
+                        state->foreignHr = CaptureFailure([&]() { group->Children->Append(state->transform); });
+                        state->sizeAfterForeign = group->Children->Size;
+
+                        auto local = ref new xaml_media::TranslateTransform();
+                        state->localHr = CaptureFailure([&]() { group->Children->Append(local); });
+                        state->sizeAfterLocal = group->Children->Size;
+                        group->Children->IndexOf(local, &state->localIndex);
+                    }
+                    manager = nullptr;
+                    controller->ShutdownQueue();
+                }
+                catch (Platform::Exception^ e)
+                {
+                    hr = e->HResult;
+                }
+                ::RoUninitialize();
+            }
+            state->hr = hr;
+            state->finished.SetEvent();
+        });
+
+        const bool finished = state->finished.wait(60000);
+        if (finished)
+        {
+            secondXamlThread.join();
+            RunOnUIThread([state]() { state->transform = nullptr; });
+        }
+        else
+        {
+            LOG_OUTPUT(L"The second XAML thread did not finish; detaching it.");
+            secondXamlThread.detach();
+        }
+
+        VERIFY_IS_TRUE(finished);
+        VERIFY_ARE_EQUAL(S_OK, state->hr);
+        LOG_OUTPUT(L"Appending the transform of the test's XAML thread on the second XAML thread fails.");
+        VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, state->foreignHr);
+        VERIFY_ARE_EQUAL(1u, state->sizeAfterForeign);
+        LOG_OUTPUT(L"Appending a transform created on the second XAML thread succeeds.");
+        VERIFY_ARE_EQUAL(S_OK, state->localHr);
+        VERIFY_ARE_EQUAL(2u, state->sizeAfterLocal);
+        VERIFY_ARE_EQUAL(1u, state->localIndex);
+    }
+
+    void CoreCollectionIntegrationTests::ChildCollectionModifiedDuringMeasureFails()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        xaml_controls::Grid^ panel = nullptr;
+        CoreCollectionTestTypes::AppendDuringMeasureElement^ child = nullptr;
+        // Release the XAML objects on the UI thread on every path, also after a failed check.
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]() { panel = nullptr; child = nullptr; });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the measure test objects failed.");
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            panel = ref new xaml_controls::Grid();
+            child = ref new CoreCollectionTestTypes::AppendDuringMeasureElement();
+            panel->Children->Append(child);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        HRESULT layoutHr = E_FAIL, outsideHr = E_FAIL, appendDuringMeasureHr = S_OK;
+        bool attempted = false, childStaysFirst = false;
+        unsigned int sizeAfterLayout = 0, sizeAfterOutside = 0;
+        RunOnUIThread([&]()
+        {
+            child->armed = true;
+            child->InvalidateMeasure();
+            layoutHr = CaptureFailure([&]() { panel->UpdateLayout(); });
+            attempted = child->attempted;
+            appendDuringMeasureHr = child->appendHr;
+            sizeAfterLayout = panel->Children->Size;
+
+            outsideHr = CaptureFailure([&]() { panel->Children->Append(ref new xaml_controls::Border()); });
+            sizeAfterOutside = panel->Children->Size;
+            childStaysFirst = AreSameObject(child, panel->Children->GetAt(0));
+        });
+
+        LOG_OUTPUT(L"The child appends to its parent's Children while the parent measures it.");
+        VERIFY_ARE_EQUAL(S_OK, layoutHr);
+        VERIFY_IS_TRUE(attempted);
+        VERIFY_ARE_EQUAL(static_cast<HRESULT>(E_NER_INVALID_OPERATION), appendDuringMeasureHr);
+        VERIFY_ARE_EQUAL(1u, sizeAfterLayout);
+
+        LOG_OUTPUT(L"Outside layout the same append succeeds.");
+        VERIFY_ARE_EQUAL(S_OK, outsideHr);
+        VERIFY_ARE_EQUAL(2u, sizeAfterOutside);
+        VERIFY_IS_TRUE(childStaysFirst);
+    }
+
+    void CoreCollectionIntegrationTests::UIElementCollectionMoveValidatesIndexes()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        RunOnUIThread([]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            auto a = ref new xaml_controls::Border();
+            auto b = ref new xaml_controls::Border();
+            auto c = ref new xaml_controls::Border();
+            panel->Children->Append(a);
+            panel->Children->Append(b);
+            panel->Children->Append(c);
+            auto children = panel->Children;
+            auto verifyOrder = [children](xaml::UIElement^ first, xaml::UIElement^ second, xaml::UIElement^ third)
+            {
+                VERIFY_ARE_EQUAL(3u, children->Size);
+                VERIFY_IS_TRUE(AreSameObject(first, children->GetAt(0)));
+                VERIFY_IS_TRUE(AreSameObject(second, children->GetAt(1)));
+                VERIFY_IS_TRUE(AreSameObject(third, children->GetAt(2)));
+            };
+
+            LOG_OUTPUT(L"An old index equal to Size is rejected.");
+            VERIFY_ARE_EQUAL(E_INVALIDARG, CaptureFailure([children]() { children->Move(3, 0); }));
+            verifyOrder(a, b, c);
+
+            LOG_OUTPUT(L"A new index equal to Size is rejected.");
+            VERIFY_ARE_EQUAL(E_INVALIDARG, CaptureFailure([children]() { children->Move(0, 3); }));
+            verifyOrder(a, b, c);
+
+            LOG_OUTPUT(L"Moving an element to its own index changes nothing.");
+            VERIFY_ARE_EQUAL(S_OK, CaptureFailure([children]() { children->Move(1, 1); }));
+            verifyOrder(a, b, c);
+
+            LOG_OUTPUT(L"Valid moves reorder the children.");
+            VERIFY_ARE_EQUAL(S_OK, CaptureFailure([children]() { children->Move(0, 2); }));
+            verifyOrder(b, c, a);
+            VERIFY_ARE_EQUAL(S_OK, CaptureFailure([children]() { children->Move(2, 0); }));
+            verifyOrder(a, b, c);
+        });
+    }
+
+    void CoreCollectionIntegrationTests::ActivatedUIElementCollectionIsEmptyAndOwnerless()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        HRESULT loadHr = E_FAIL;
+        bool isCollection = false;
+        unsigned int initialSize = 99;
+        HRESULT appendHr = S_OK;
+        unsigned int sizeAfterAppend = 99;
+        RunOnUIThread([&]()
+        {
+            // Not registered for RoActivateInstance in the test host, but the parser can create it as a root object.
+            xaml_controls::UIElementCollection^ collection = nullptr;
+            loadHr = CaptureFailure([&]()
+            {
+                collection = safe_cast<xaml_controls::UIElementCollection^>(xaml_markup::XamlReader::Load(
+                    L"<UIElementCollection xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'/>"));
+            });
+            isCollection = collection != nullptr;
+            if (collection != nullptr)
+            {
+                initialSize = collection->Size;
+                LOG_OUTPUT(L"Append on a collection without an owner panel.");
+                appendHr = CaptureFailure([collection]() { collection->Append(ref new xaml_controls::Border()); });
+                sizeAfterAppend = collection->Size;
+            }
+        });
+
+        VERIFY_ARE_EQUAL(S_OK, loadHr);
+        VERIFY_IS_TRUE(isCollection);
+        VERIFY_ARE_EQUAL(0u, initialSize);
+        VERIFY_ARE_EQUAL(E_POINTER, appendHr);
+        VERIFY_ARE_EQUAL(0u, sizeAfterAppend);
     }
 
 } } } } } }

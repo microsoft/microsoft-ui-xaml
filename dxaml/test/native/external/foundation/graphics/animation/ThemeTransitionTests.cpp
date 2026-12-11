@@ -20,6 +20,9 @@
 #include <CustomTypeMetadataProvider.h>
 #include <NavigationThemeTransitionTestPage.xaml.h>
 #include <WUCRenderingScopeGuard.h>
+#include <ControlHelper.h>
+#include <DisableErrorReportingScopeGuard.h>
+#include <xcperrorresource.h>
 
 using namespace test_infra;
 using namespace Private::Foundation::CustomTypes;
@@ -2340,5 +2343,205 @@ void ThemeTransitionTests::CanReshowContentPresenterContentWhileItIsUnloading()
         });
         TestServices::WindowHelper->WaitForIdle();
     }
+}
+
+void ThemeTransitionTests::TemplatelessContentControlRemovesOldContentAfterUnloadTransition()
+{
+    TestCleanupWrapper cleanup;
+    RuntimeEnabledFeatureScopeGuard<RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations> enableAnimations;
+    const auto& wh = TestServices::WindowHelper;
+
+    xaml_controls::ContentControl^ control = nullptr;
+    xaml_controls::Border^ oldContent = nullptr;
+    xaml_controls::Border^ newContent = nullptr;
+    auto oldContentUnloadedCount = std::make_shared<int>(0);
+    auto unloadedRegistration = CreateSafeEventRegistration(xaml::FrameworkElement, Unloaded);
+
+    RunOnUIThread([&]()
+    {
+        // Without a template the ContentControl hosts a UIElement content as its own child.
+        control = ref new xaml_controls::ContentControl();
+        control->Template = nullptr;
+        oldContent = ref new xaml_controls::Border();
+        oldContent->Width = 100;
+        oldContent->Height = 100;
+        auto transitions = ref new xaml_animation::TransitionCollection();
+        transitions->Append(ref new xaml_animation::ContentThemeTransition());
+        oldContent->Transitions = transitions;
+        control->Content = oldContent;
+        wh->WindowContent = control;
+        unloadedRegistration.Attach(oldContent, [oldContentUnloadedCount]() { ++*oldContentUnloadedCount; });
+    });
+    wh->WaitForIdle();
+
+    bool oldContentParentedBefore = false, oldContentKeptWhileUnloading = false, newContentParented = false;
+    int unloadedWhileUnloading = -1;
+    RunOnUIThread([&]()
+    {
+        oldContentParentedBefore = ControlHelper::AreSameObject(control, xaml_media::VisualTreeHelper::GetParent(oldContent));
+
+        LOG_OUTPUT(L"> Replace the content; the old content starts its unload transition.");
+        newContent = ref new xaml_controls::Border();
+        control->Content = newContent;
+        control->UpdateLayout();
+
+        oldContentKeptWhileUnloading = ControlHelper::AreSameObject(control, xaml_media::VisualTreeHelper::GetParent(oldContent));
+        newContentParented = ControlHelper::AreSameObject(control, xaml_media::VisualTreeHelper::GetParent(newContent));
+        unloadedWhileUnloading = *oldContentUnloadedCount;
+    });
+    VERIFY_IS_TRUE(oldContentParentedBefore);
+    VERIFY_IS_TRUE(oldContentKeptWhileUnloading);
+    VERIFY_IS_TRUE(newContentParented);
+    VERIFY_ARE_EQUAL(0, unloadedWhileUnloading);
+
+    // WaitForIdle waits for the transition; the removal and the Unloaded event follow on later ticks.
+    bool oldContentRemoved = false;
+    int unloadedCount = 0, childrenAfter = -1;
+    bool newContentIsOnlyChild = false;
+    for (int attempt = 0; attempt < 20 && !(oldContentRemoved && unloadedCount > 0); ++attempt)
+    {
+        wh->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            oldContentRemoved = xaml_media::VisualTreeHelper::GetParent(oldContent) == nullptr;
+            unloadedCount = *oldContentUnloadedCount;
+            childrenAfter = xaml_media::VisualTreeHelper::GetChildrenCount(control);
+            newContentIsOnlyChild = childrenAfter == 1 && ControlHelper::AreSameObject(newContent, xaml_media::VisualTreeHelper::GetChild(control, 0));
+        });
+    }
+    LOG_OUTPUT(L"After the transition: old content removed %d, Unloaded %d, children %d", oldContentRemoved, unloadedCount, childrenAfter);
+    VERIFY_IS_TRUE(oldContentRemoved);
+    VERIFY_ARE_EQUAL(1, unloadedCount);
+    VERIFY_IS_TRUE(newContentIsOnlyChild);
+
+    bool newContentKept = false;
+    RunOnUIThread([&]()
+    {
+        newContentKept = ControlHelper::AreSameObject(newContent, control->Content);
+        wh->WindowContent = nullptr;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_TRUE(newContentKept);
+}
+
+void ThemeTransitionTests::TemplatelessContentControlUnregistersOldContentNameAfterUnloadTransition()
+{
+    TestCleanupWrapper cleanup;
+    RuntimeEnabledFeatureScopeGuard<RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations> enableAnimations;
+    const auto& wh = TestServices::WindowHelper;
+
+    xaml_controls::Grid^ root = nullptr;
+    xaml_controls::ContentControl^ control = nullptr;
+    xaml::UIElement^ oldContent = nullptr;
+    xaml_controls::Border^ newContent = nullptr;
+    auto releaseOnUIThread = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]() { control = nullptr; oldContent = nullptr; newContent = nullptr; root = nullptr; });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Releasing the elements on the UI thread failed");
+        }
+    });
+
+    bool namedBefore = false;
+    RunOnUIThread([&]()
+    {
+        root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+            LR"(<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    <ContentControl Template="{x:Null}">
+                        <Border x:Name="OldContent" Width="100" Height="100">
+                            <Border.Transitions>
+                                <TransitionCollection>
+                                    <ContentThemeTransition/>
+                                </TransitionCollection>
+                            </Border.Transitions>
+                        </Border>
+                    </ContentControl>
+                </Grid>)"));
+        control = safe_cast<xaml_controls::ContentControl^>(root->Children->GetAt(0));
+        oldContent = safe_cast<xaml::UIElement^>(root->FindName(L"OldContent"));
+        namedBefore = oldContent != nullptr && ControlHelper::AreSameObject(oldContent, control->Content);
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_TRUE(namedBefore);
+
+    bool unloadingKeptAsChild = false, namedWhileUnloading = false;
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Replace the content; the old content starts its unload transition.");
+        newContent = ref new xaml_controls::Border();
+        control->Content = newContent;
+        control->UpdateLayout();
+        unloadingKeptAsChild = ControlHelper::AreSameObject(control, xaml_media::VisualTreeHelper::GetParent(oldContent));
+        namedWhileUnloading = ControlHelper::AreSameObject(oldContent, root->FindName(L"OldContent"));
+    });
+    VERIFY_IS_TRUE(unloadingKeptAsChild);
+    VERIFY_IS_TRUE(namedWhileUnloading);
+
+    // WaitForIdle waits for the transition; the removal follows on a later tick.
+    bool oldContentRemoved = false, nameResolvedAfter = true;
+    for (int attempt = 0; attempt < 20 && !oldContentRemoved; ++attempt)
+    {
+        wh->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            oldContentRemoved = xaml_media::VisualTreeHelper::GetParent(oldContent) == nullptr;
+            nameResolvedAfter = root->FindName(L"OldContent") != nullptr;
+        });
+    }
+    LOG_OUTPUT(L"After the transition: old content removed %d, name resolved %d", oldContentRemoved, nameResolvedAfter);
+    VERIFY_IS_TRUE(oldContentRemoved);
+    VERIFY_IS_FALSE(nameResolvedAfter);
+
+    LOG_OUTPUT(L"> Remove the ContentControl; while it is referenced its new content can't be added to another panel.");
+    DisableErrorReportingScopeGuard disableErrorReporting;
+    auto tryAddNewContentToRoot = [&]()
+    {
+        HRESULT hr = S_OK;
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                root->Children->Append(newContent);
+            }
+            catch (Platform::Exception^ e)
+            {
+                hr = e->HResult;
+            }
+        });
+        return hr;
+    };
+    RunOnUIThread([&]() { root->Children->Clear(); });
+    wh->WaitForIdle();
+    const HRESULT addWhileReferencedHr = tryAddNewContentToRoot();
+    unsigned int rootChildrenWhileReferenced = 99;
+    RunOnUIThread([&]()
+    {
+        rootChildrenWhileReferenced = root->Children->Size;
+        control = nullptr;
+    });
+    LOG_OUTPUT(L"Adding the new content while the control is referenced: 0x%08X, root children %u", addWhileReferencedHr, rootChildrenWhileReferenced);
+    VERIFY_ARE_EQUAL(static_cast<HRESULT>(E_NER_INVALID_OPERATION), addWhileReferencedHr);
+    VERIFY_ARE_EQUAL(0u, rootChildrenWhileReferenced);
+
+    LOG_OUTPUT(L"> Release the ContentControl; nothing keeps it, so its new content is free to be added to another panel.");
+    HRESULT addAfterReleaseHr = E_FAIL;
+    for (int attempt = 0; attempt < 20 && addAfterReleaseHr != S_OK; ++attempt)
+    {
+        wh->WaitForIdle();
+        addAfterReleaseHr = tryAddNewContentToRoot();
+    }
+    bool reparented = false;
+    RunOnUIThread([&]()
+    {
+        reparented = root->Children->Size == 1 && ControlHelper::AreSameObject(root, xaml_media::VisualTreeHelper::GetParent(newContent));
+    });
+    LOG_OUTPUT(L"Adding the new content after the control was released: 0x%08X", addAfterReleaseHr);
+    VERIFY_ARE_EQUAL(S_OK, addAfterReleaseHr);
+    VERIFY_IS_TRUE(reparented);
 }
 } } } } } }

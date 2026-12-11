@@ -956,6 +956,77 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         }
 
+        LOG_OUTPUT(L"Replacing the selected source item with an already selected container moves the selection to it.");
+        {
+            Platform::Collections::Vector<Platform::Object^>^ items = nullptr;
+            auto scene = LoadList<xaml_controls::ListView>(listMarkup, [&items](xaml::FrameworkElement^ root)
+            {
+                items = ref new Platform::Collections::Vector<Platform::Object^>();
+                for (auto text : { L"a", L"b", L"c" })
+                {
+                    auto item = ref new xaml_controls::ListViewItem();
+                    item->Content = ref new Platform::String(text);
+                    items->Append(item);
+                }
+                safe_cast<xaml_controls::ListView^>(root->FindName(L"list"))->ItemsSource = items;
+            });
+            if (!scene.list || !items)
+            {
+                return;
+            }
+            auto selectionRegistration = CreateSafeEventRegistration(xaml_primitives::Selector, SelectionChanged);
+            RunOnUIThread([&]() { scene.list->SelectedIndex = 0; });
+            auto log = TrackSelection(selectionRegistration, scene.list);
+            xaml_controls::ListViewItem^ replacement = nullptr;
+            auto release = wil::scope_exit([&]()
+            {
+                try { RunOnUIThread([&]() { replacement = nullptr; items = nullptr; scene = {}; }); } catch (...) {}
+            });
+
+            RunOnUIThread([&]()
+            {
+                replacement = ref new xaml_controls::ListViewItem();
+                replacement->Content = Str(L"m");
+                replacement->IsSelected = true;
+                items->SetAt(0, replacement);
+            });
+            Idle();
+
+            // Results are copied back and verified on the test thread.
+            int selectedIndex = -2;
+            bool selectedItemIsReplacement = false;
+            bool replacementSelected = false;
+            unsigned int selectedCount = 0;
+            bool selectedItemsHoldReplacement = false;
+            Platform::String^ states = nullptr;
+            int changeCount = -1;
+            Platform::String^ added = nullptr;
+            Platform::String^ removedItems = nullptr;
+            RunOnUIThread([&]()
+            {
+                selectedIndex = scene.list->SelectedIndex;
+                selectedItemIsReplacement = ControlHelper::AreSameObject(scene.list->SelectedItem, replacement);
+                replacementSelected = replacement->IsSelected;
+                selectedCount = scene.list->SelectedItems->Size;
+                selectedItemsHoldReplacement = selectedCount == 1 && ControlHelper::AreSameObject(scene.list->SelectedItems->GetAt(0), replacement);
+                states = SelectionStates(scene.list);
+                changeCount = log->count;
+                added = log->added;
+                removedItems = log->removed;
+            });
+            LOG_OUTPUT(L"SelectionChanged count %d, last added '%s', last removed '%s'", changeCount,
+                added ? added->Data() : L"(null)", removedItems ? removedItems->Data() : L"(null)");
+            VERIFY_ARE_EQUAL(0, selectedIndex);
+            VERIFY_IS_TRUE(selectedItemIsReplacement);
+            VERIFY_IS_TRUE(replacementSelected);
+            VERIFY_ARE_EQUAL(1u, selectedCount);
+            VERIFY_IS_TRUE(selectedItemsHoldReplacement);
+            VerifyText(L"100", states);
+            VERIFY_ARE_EQUAL(1, changeCount);
+            VerifyText(L"m", added);
+            VerifyText(L"a", removedItems);
+        }
+
         LOG_OUTPUT(L"Replacing a null (placeholder) item shows the new item.");
         {
             auto items = Strings({ L"a", nullptr, L"c" });
@@ -1032,6 +1103,85 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifyText(L"r", ItemText(scene.list->SelectedItem));
             VERIFY_ARE_EQUAL(4, view->CurrentPosition);
         });
+    }
+
+    void SelectorCoverageIntegrationTests::VerifySwitchToSingleModeTrimsMultipleSelection()
+    {
+        TestCleanupWrapper cleanup;
+
+        const std::wstring strings = L"<x:String>a</x:String><x:String>b</x:String><x:String>c</x:String><x:String>d</x:String><x:String>e</x:String>";
+        const std::pair<const wchar_t*, std::wstring> cases[] =
+        {
+            { L"ListView", L"<ListView x:Name='list' SelectionMode='Multiple' Width='200' Height='300'>" + strings + L"</ListView>" },
+            { L"ListBox", L"<ListBox x:Name='list' SelectionMode='Multiple' Width='200' Height='300'>" + strings + L"</ListBox>" },
+        };
+        for (const auto& testCase : cases)
+        {
+            LOG_OUTPUT(L"%s: select b, d and e, then switch to Single.", testCase.first);
+            auto scene = LoadList<xaml_primitives::Selector>(testCase.second);
+            if (!scene.list)
+            {
+                return;
+            }
+            auto releaseScene = wil::scope_exit([&]()
+            {
+                try { RunOnUIThread([&]() { scene = {}; }); } catch (...) {}
+            });
+
+            // One "removed|added|container states" entry per SelectionChanged, the states read inside the handler.
+            auto events = std::make_shared<std::vector<std::wstring>>();
+            auto selectionRegistration = CreateSafeEventRegistration(xaml_primitives::Selector, SelectionChanged);
+            int indexBefore = -2;
+            Platform::String^ statesBefore = nullptr;
+            RunOnUIThread([&]()
+            {
+                for (const int index : { 1, 3, 4 })
+                {
+                    safe_cast<xaml_primitives::SelectorItem^>(scene.list->ContainerFromIndex(index))->IsSelected = true;
+                }
+                indexBefore = scene.list->SelectedIndex;
+                statesBefore = SelectionStates(scene.list);
+
+                selectionRegistration.Attach(scene.list, ref new xaml_controls::SelectionChangedEventHandler(
+                    [events](Platform::Object^ sender, xaml_controls::SelectionChangedEventArgs^ e)
+                    {
+                        events->push_back(std::wstring(Join(e->RemovedItems)->Data()) + L"|" + Join(e->AddedItems)->Data() + L"|" +
+                            SelectionStates(safe_cast<xaml_controls::ItemsControl^>(sender))->Data());
+                    }));
+
+                if (auto listView = dynamic_cast<xaml_controls::ListViewBase^>(scene.list))
+                {
+                    listView->SelectionMode = xaml_controls::ListViewSelectionMode::Single;
+                }
+                else
+                {
+                    safe_cast<xaml_controls::ListBox^>(scene.list)->SelectionMode = xaml_controls::SelectionMode::Single;
+                }
+            });
+            Idle();
+
+            std::vector<std::wstring> recorded;
+            RunOnUIThread([&]()
+            {
+                selectionRegistration.Detach();
+                recorded = *events;
+                LOG_OUTPUT(L"After the switch: SelectedIndex %d, container states '%s'", scene.list->SelectedIndex, SelectionStates(scene.list)->Data());
+            });
+            for (const auto& entry : recorded)
+            {
+                LOG_OUTPUT(L"SelectionChanged removed|added|states: '%s'", entry.c_str());
+            }
+
+            VERIFY_ARE_EQUAL(1, indexBefore);
+            VerifyText(L"01011", statesBefore);
+            // Only the trimming SelectionChanged is checked. Product bug: after MakeSingleSelection keeps the item at
+            // SelectedIndex, the SelectionMode change handler calls Selector::UpdateCVSynchronizationState, which sets
+            // SelectedItem to null whenever the list is not synchronized with a collection view, so a second
+            // SelectionChanged deselects the kept item too. Once fixed, also assert exactly one SelectionChanged and that
+            // SelectedIndex stays 1 with container states "01000".
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(recorded.size(), static_cast<size_t>(1));
+            VerifyText(L"d,e||01000", ref new Platform::String(recorded[0].c_str()));
+        }
     }
 
     void SelectorCoverageIntegrationTests::VerifyXamlInitReplaysSelectedValueAndItem()

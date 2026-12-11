@@ -79,6 +79,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that when the TextBox extends far beyond both edges of the available area, the suggestion container's MaxHeight is exactly 0 (never negative) with MaxSuggestionListHeight=-1, and positive again once the control fits.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ReversedSuggestionListMirrorsSourceChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that with the default template a suggestion list that opens above the TextBox shows the suggestions in reverse order through a read-only view: replacing a suggestion raises exactly one ItemChanged at the mirrored index and updates the list, reading the view through First or GetView either enumerates the mirrored items or fails without changing the suggestions, and every modifying view member fails with E_NOTIMPL without changing the suggestions.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ReversedSuggestionListReleasesSourceSubscription)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the reversed suggestion view is released once the list opens below the TextBox even while an app handler is still registered on it, after which suggestion changes no longer reach that handler.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }
