@@ -125,7 +125,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             NavigationView nav = null;
             NavigationViewItem parent = null;
             Exception failure = null;
-            (bool Realized, bool ModelMapped, bool ModelSelected, bool ChildSelected, bool ParentSelected) state = default;
+            (bool Realized, bool ModelMapped, bool ModelSelected, bool ChildSelected, bool ParentSelected, bool ParentTracksChild) state = default;
 
             void RunOnUI(Action action)
             {
@@ -177,7 +177,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                         bool mapsToModel = ReferenceEquals(childModel, nav.MenuItemFromContainer(child));
                         nav.SelectedItem = childModel;
-                        state = (true, mapsToModel, ReferenceEquals(childModel, nav.SelectedItem), child.IsSelected, parent.IsSelected);
+                        state = (true, mapsToModel, ReferenceEquals(childModel, nav.SelectedItem),
+                            child.IsSelected, parent.IsSelected, parent.IsChildSelected);
                     });
                 }
             }
@@ -192,6 +193,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsTrue(state.ModelSelected, "Selecting the model must make it the current item.");
             Verify.IsTrue(state.ChildSelected, "Its already arranged child container must become selected.");
             Verify.IsFalse(state.ParentSelected, "Selecting the child must leave its parent unselected.");
+            Verify.IsTrue(state.ParentTracksChild, "The footer parent must track its selected descendant.");
         }
     }
 }
