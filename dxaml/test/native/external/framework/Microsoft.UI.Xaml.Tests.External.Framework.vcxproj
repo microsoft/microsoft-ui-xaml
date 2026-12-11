@@ -167,6 +167,7 @@
     <ClInclude Include="dataBinding\tests\DefaultValueConverterIntegrationTests.h" />
     <ClInclude Include="deferral\VisualStateGroupCollectionCustomWriterBasicTests.h" />
     <ClInclude Include="flyweight\FlyweightTests.h" />
+    <ClInclude Include="FrameworkTestHelpers.h" />
     <ClInclude Include="layering\Layering.CustomTypes.h" />
     <ClInclude Include="layering\FrameworkElementExTests.h" />
     <ClInclude Include="layering\InteractionTests.h" />

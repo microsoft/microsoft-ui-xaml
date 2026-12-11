@@ -21,6 +21,7 @@
 #include "NullablePropertiesButton.h"
 #include "CustomInterfaceObject.h"
 #include "CustomTypes.XamlTypeInfo.g.h"
+#include "..\..\FrameworkTestHelpers.h"
 
 #undef GetCurrentTime
 #include <Microsoft.UI.Xaml.h>
@@ -2384,15 +2385,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             template <typename TAction>
             HRESULT GetHResultOfAction(const TAction& action)
             {
-                try
-                {
-                    action();
-                }
-                catch (Platform::Exception^ e)
-                {
-                    return e->HResult;
-                }
-                return S_OK;
+                return Helpers::CaptureHResult(action);
             }
 
             bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
@@ -2781,7 +2774,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             RunOnUIThread([]()
             {
                 // XamlReader.Load reports a resource value that cannot be converted to the target property as E_XAMLPARSEFAILED.
-                const HRESULT c_xamlParseFailed = static_cast<HRESULT>(0x802B000A);
                 auto loadGridChild = [](const wchar_t* childMarkup) -> UIElement^
                 {
                     Platform::String^ markup =
@@ -2803,8 +2795,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_ARE_EQUAL((Thickness{ 5, 5, 5, 5 }), border->Margin);
 
                 LOG_OUTPUT(L"A Double ThemeResource on a String property and a String ThemeResource on a DateTime property fail to load.");
-                VERIFY_ARE_EQUAL(c_xamlParseFailed, GetHResultOfAction([&]() { loadGridChild(L"<TextBlock Text='{ThemeResource d}' />"); }));
-                VERIFY_ARE_EQUAL(c_xamlParseFailed, GetHResultOfAction([&]() { loadGridChild(L"<CalendarDatePicker Date='{ThemeResource s}' />"); }));
+                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, GetHResultOfAction([&]() { loadGridChild(L"<TextBlock Text='{ThemeResource d}' />"); }));
+                                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, GetHResultOfAction([&]() { loadGridChild(L"<CalendarDatePicker Date='{ThemeResource s}' />"); }));
             });
         }
 

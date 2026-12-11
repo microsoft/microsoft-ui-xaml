@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 #include "StringConversionsCoverageIntegrationTests.h"
+#include "..\..\FrameworkTestHelpers.h"
 
 using namespace Platform;
 using namespace Microsoft::UI::Xaml;
@@ -28,43 +29,11 @@ using Microsoft::UI::Xaml::Input::ManipulationModes;
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Framework { namespace Parser {
 
+    using namespace Helpers;
+
     namespace
     {
-        // XamlReader.Load reports every markup conversion failure as E_XAMLPARSEFAILED.
-        const HRESULT c_xamlParseFailed = static_cast<HRESULT>(0x802B000A);
-
-        // Storyboard.Begin originates E_NER_INVALID_OPERATION when the target property path cannot be resolved
-        // (CTimeline::ResolveLocalTarget), and the public API returns it unchanged.
-        const HRESULT c_invalidOperation = static_cast<HRESULT>(0x800F1000);
-
         const wchar_t c_xmlns[] = L" xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
-
-        // The test infrastructure converts text XAML to XBFv2 by default (EnforceXbfV2Stream); the product
-        // default writes text directly through the ObjectWriter. Run each scenario on both routes.
-        template <typename TBody>
-        void ForEachParserRoute(TBody body)
-        {
-            for (bool enforceXbfV2Stream : { true, false })
-            {
-                RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, enforceXbfV2Stream);
-                LOG_OUTPUT(L"Parser route: EnforceXbfV2Stream=%s", enforceXbfV2Stream ? L"true" : L"false");
-                body();
-            }
-        }
-
-        template <typename TFunc>
-        HRESULT CaptureHResult(TFunc&& func)
-        {
-            try
-            {
-                func();
-                return S_OK;
-            }
-            catch (Exception^ e)
-            {
-                return e->HResult;
-            }
-        }
 
         std::wstring Element(const wchar_t* tag, const std::wstring& attributes)
         {

@@ -15,6 +15,7 @@
 #include <DisableErrorReportingScopeGuard.h>
 #include <string>
 #include <vector>
+#include "..\FrameworkTestHelpers.h"
 
 using namespace Platform;
 using namespace ::Windows::Foundation;
@@ -224,6 +225,8 @@ namespace Microsoft { namespace UI { namespace Xaml {
     }
 
     namespace Tests { namespace Framework {
+
+        using namespace Helpers;
 
         bool ResourceDictionaryBasicTests::ClassSetup()
         {
@@ -6315,38 +6318,6 @@ namespace Microsoft { namespace UI { namespace Xaml {
             const wchar_t c_rdXmlns[] = L" xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
             const wchar_t c_rdResourceFolderUri[] = L"ms-appx:///resources/native/framework/resourcedictionary/";
 
-            // XamlReader.Load reports parse and resource resolution failures as E_XAMLPARSEFAILED.
-            const HRESULT c_rdXamlParseFailed = static_cast<HRESULT>(0x802B000A);
-            // E_NER_INVALID_OPERATION, which CResourceDictionary originates for local entries added to a Source dictionary.
-            const HRESULT c_rdInvalidOperation = static_cast<HRESULT>(0x800F1000);
-
-            template <typename TFunc>
-            HRESULT CaptureRdHResult(TFunc&& func)
-            {
-                try
-                {
-                    func();
-                    return S_OK;
-                }
-                catch (Platform::Exception^ e)
-                {
-                    return e->HResult;
-                }
-            }
-
-            // The test infrastructure converts text XAML to XBFv2 by default (EnforceXbfV2Stream); the product
-            // default parses text directly, which is where the old dictionary deferral (CDeferredKeys) runs.
-            template <typename TBody>
-            void ForEachRdParserRoute(TBody body)
-            {
-                for (bool enforceXbfV2Stream : { true, false })
-                {
-                    RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, enforceXbfV2Stream);
-                    LOG_OUTPUT(L"Parser route: EnforceXbfV2Stream=%s", enforceXbfV2Stream ? L"true" : L"false");
-                    body(enforceXbfV2Stream);
-                }
-            }
-
             const wchar_t* const c_keyedBrushColorNames[] = { L"Red", L"Green", L"Blue", L"Orange" };
 
             Color KeyedBrushColor(unsigned int index)
@@ -6375,16 +6346,6 @@ namespace Microsoft { namespace UI { namespace Xaml {
                     color = brush->Color;
                 }
                 return brush != nullptr;
-            }
-
-            bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
-            {
-                Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
-                Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
-                return first && second &&
-                    SUCCEEDED(reinterpret_cast<IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity))) &&
-                    SUCCEEDED(reinterpret_cast<IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity))) &&
-                    firstIdentity.Get() == secondIdentity.Get();
             }
         }
 
@@ -6418,10 +6379,10 @@ namespace Microsoft { namespace UI { namespace Xaml {
                     for (size_t i = 0; i < missingSources.size(); ++i)
                     {
                         auto dictionary = ref new ResourceDictionary();
-                        results[i] = CaptureRdHResult([&]() { dictionary->Source = ref new Uri(ref new Platform::String(missingSources[i].c_str())); });
+                        results[i] = CaptureHResult([&]() { dictionary->Source = ref new Uri(ref new Platform::String(missingSources[i].c_str())); });
                     }
 
-                    realSource = CaptureRdHResult([&]()
+                    realSource = CaptureHResult([&]()
                     {
                         auto dictionary = ref new ResourceDictionary();
                         dictionary->Source = ref new Uri(L"ms-appx:///resources/native/controls/General/SystemColorOverrideResourceDictionary.xaml");
@@ -6460,7 +6421,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
             const std::wstring selfMergingUri = std::wstring(c_rdResourceFolderUri) + L"RDSelfMerging.xaml";
             const std::wstring nestedPrefixUri = std::wstring(c_rdResourceFolderUri) + L"RDNestedPrefix.xaml.xaml";
 
-            ForEachRdParserRoute([&](bool /* enforceXbfV2Stream */)
+                        ForEachParserRoute([&]()
             {
                 struct
                 {
@@ -6478,17 +6439,17 @@ namespace Microsoft { namespace UI { namespace Xaml {
                     DisableErrorReportingScopeGuard disableErrors;
                     RunOnUIThread([&]()
                     {
-                        r.selfMarkup = CaptureRdHResult([&]()
+                        r.selfMarkup = CaptureHResult([&]()
                         {
                             XamlReader::Load(ref new Platform::String((L"<ResourceDictionary" + std::wstring(c_rdXmlns) + L" Source='" + selfMergingUri + L"'/>").c_str()));
                         });
-                        r.selfCode = CaptureRdHResult([&]()
+                        r.selfCode = CaptureHResult([&]()
                         {
                             auto dictionary = ref new ResourceDictionary();
                             dictionary->Source = ref new Uri(ref new Platform::String(selfMergingUri.c_str()));
                         });
 
-                        r.nested = CaptureRdHResult([&]()
+                        r.nested = CaptureHResult([&]()
                         {
                             auto dictionary = safe_cast<ResourceDictionary^>(XamlReader::Load(ref new Platform::String(
                                 (L"<ResourceDictionary" + std::wstring(c_rdXmlns) + L" Source='" + nestedPrefixUri + L"'/>").c_str())));
@@ -6505,7 +6466,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
                 // The nested load finds the Source it is loading in the cycle cache and fails instead of recursing; the
                 // failed parse of the outer file surfaces as E_XAMLPARSEFAILED from XamlReader.Load and as E_FAIL from
                 // the Source setter.
-                VERIFY_ARE_EQUAL(c_rdXamlParseFailed, r.selfMarkup);
+                VERIFY_ARE_EQUAL(c_xamlParseFailed, r.selfMarkup);
                 VERIFY_ARE_EQUAL(E_FAIL, r.selfCode);
 
                 // A different Source that is a prefix of the loading Source is not a cycle.
@@ -6528,7 +6489,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
                 Microsoft::UI::Colors::Purple, Microsoft::UI::Colors::Yellow, Microsoft::UI::Colors::Cyan, Microsoft::UI::Colors::Magenta };
             const std::wstring largeUri = std::wstring(c_rdResourceFolderUri) + L"RDLargeKeyed.xaml";
 
-            ForEachRdParserRoute([&](bool /* enforceXbfV2Stream */)
+                        ForEachParserRoute([&]()
             {
                 struct
                 {
@@ -6548,14 +6509,14 @@ namespace Microsoft { namespace UI { namespace Xaml {
                     RunOnUIThread([&]()
                     {
                         auto dictionary = ref new ResourceDictionary();
-                        r.load = CaptureRdHResult([&]()
+                        r.load = CaptureHResult([&]()
                         {
                             dictionary->Source = ref new Uri(ref new Platform::String(largeUri.c_str()));
                             r.hasFirst = TryGetBrushColor(dictionary, L"LargeSourceBrush7", r.first);
                             r.size = dictionary->Size;
                             r.hasLast = TryGetBrushColor(dictionary, L"LargeSourceBrush39", r.last);
                         });
-                        r.insert = CaptureRdHResult([&]() { dictionary->Insert(L"LocalBrush", ref new SolidColorBrush(Microsoft::UI::Colors::Red)); });
+                        r.insert = CaptureHResult([&]() { dictionary->Insert(L"LocalBrush", ref new SolidColorBrush(Microsoft::UI::Colors::Red)); });
                         r.hasLocal = dictionary->HasKey(L"LocalBrush");
                         r.sizeAfterInsert = dictionary->Size;
                     });
@@ -6570,7 +6531,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
                 VERIFY_ARE_EQUAL(fileColors[39 % 8], r.last);
 
                 // Resolving deferred items doesn't reopen the Source dictionary for local entries.
-                VERIFY_ARE_EQUAL(c_rdInvalidOperation, r.insert);
+                VERIFY_ARE_EQUAL(c_invalidOperation, r.insert);
                 VERIFY_IS_FALSE(r.hasLocal);
                 VERIFY_ARE_EQUAL(40u, r.sizeAfterInsert);
             });
@@ -6597,7 +6558,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
             const std::wstring brokenThemeMarkup = makeThemeMarkup(L"Broken",
                 L"<ResourceDictionary x:Key='BrokenNested' Source='" + std::wstring(c_rdResourceFolderUri) + L"MissingNestedDictionary.xaml'/>");
 
-            ForEachRdParserRoute([&](bool enforceXbfV2Stream)
+            ForEachParserRoute([&](bool enforceXbfV2Stream)
             {
                 struct
                 {
@@ -6632,7 +6593,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
                     DisableErrorReportingScopeGuard disableErrors;
                     RunOnUIThread([&]()
                     {
-                        r.root = CaptureRdHResult([&]()
+                        r.root = CaptureHResult([&]()
                         {
                             auto dictionary = safe_cast<ResourceDictionary^>(XamlReader::Load(ref new Platform::String(rootMarkup.c_str())));
                             r.hasBeforeSize = TryGetBrushColor(dictionary, L"Large3", r.beforeSize);
@@ -6642,14 +6603,14 @@ namespace Microsoft { namespace UI { namespace Xaml {
                             r.hasAfterSize = TryGetBrushColor(dictionary, L"Large38", r.afterSize);
                         });
 
-                        r.connectionId = CaptureRdHResult([&]()
+                        r.connectionId = CaptureHResult([&]()
                         {
                             auto dictionary = safe_cast<ResourceDictionary^>(XamlReader::Load(ref new Platform::String(connectionIdMarkup.c_str())));
                             r.hasConnected = TryGetBrushColor(dictionary, L"connectedItem", r.connected);
                             r.connectionIdSize = dictionary->Size;
                         });
 
-                        r.theme = CaptureRdHResult([&]()
+                        r.theme = CaptureHResult([&]()
                         {
                             auto grid = safe_cast<Grid^>(XamlReader::Load(ref new Platform::String(themeMarkup.c_str())));
                             auto defaultDictionary = safe_cast<ResourceDictionary^>(grid->Resources->ThemeDictionaries->Lookup(L"Default"));
@@ -6665,15 +6626,15 @@ namespace Microsoft { namespace UI { namespace Xaml {
 
                         Grid^ brokenGrid = nullptr;
                         ResourceDictionary^ brokenDictionary = nullptr;
-                        r.brokenLoad = CaptureRdHResult([&]()
+                        r.brokenLoad = CaptureHResult([&]()
                         {
                             brokenGrid = safe_cast<Grid^>(XamlReader::Load(ref new Platform::String(brokenThemeMarkup.c_str())));
                             brokenDictionary = safe_cast<ResourceDictionary^>(brokenGrid->Resources->ThemeDictionaries->Lookup(L"Default"));
                         });
                         if (brokenDictionary)
                         {
-                            r.brokenLookup = CaptureRdHResult([&]() { brokenDictionary->Lookup(L"Broken1"); });
-                            r.brokenLookupAgain = CaptureRdHResult([&]() { brokenDictionary->Lookup(L"Broken2"); });
+                            r.brokenLookup = CaptureHResult([&]() { brokenDictionary->Lookup(L"Broken1"); });
+                                                        r.brokenLookupAgain = CaptureHResult([&]() { brokenDictionary->Lookup(L"Broken2"); });
                         }
                         // Release the dictionaries whose nested dictionary could not be replayed.
                         brokenDictionary = nullptr;
@@ -6716,7 +6677,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
                 // again before each lookup.
                 if (enforceXbfV2Stream)
                 {
-                    VERIFY_ARE_EQUAL(c_rdXamlParseFailed, r.brokenLoad);
+                    VERIFY_ARE_EQUAL(c_xamlParseFailed, r.brokenLoad);
                 }
                 else
                 {
@@ -6742,7 +6703,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
                     L"</StackPanel></Grid>";
             };
 
-            ForEachRdParserRoute([&](bool /* enforceXbfV2Stream */)
+                                ForEachParserRoute([&]()
             {
                 for (bool deferredChildDictionary : { true, false })
                 {
@@ -6754,7 +6715,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
 
                     RunOnUIThread([&]()
                     {
-                        load = CaptureRdHResult([&]()
+                        load = CaptureHResult([&]()
                         {
                             auto grid = safe_cast<Grid^>(XamlReader::Load(ref new Platform::String(markup.c_str())));
                             auto outerCommand = grid->Resources->Lookup(L"outerCommand");

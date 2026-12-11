@@ -16,6 +16,7 @@
 #include <collection.h>
 #include <algorithm>
 #include <RuntimeEnabledFeatureOverride.h>
+#include "..\..\FrameworkTestHelpers.h"
 
 #include <CustomTypeMetadataProvider.h>
 #include <ParserTests.CustomButton.h>
@@ -1317,8 +1318,8 @@ L"<Control xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
             });
             LOG_OUTPUT(L"Trailing comma loads returned 0x%08X (columns) and 0x%08X (rows)", trailingCommaColumns, trailingCommaRows);
             // XamlReader.Load reports the rejected definition string as E_XAMLPARSEFAILED.
-            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), trailingCommaColumns);
-            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), trailingCommaRows);
+            VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, trailingCommaColumns);
+            VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, trailingCommaRows);
         };
         
         LOG_OUTPUT(L"Testing with XBFv2");
