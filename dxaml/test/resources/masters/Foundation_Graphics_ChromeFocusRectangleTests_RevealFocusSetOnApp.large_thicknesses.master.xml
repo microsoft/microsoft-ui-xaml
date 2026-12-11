@@ -22,8 +22,13 @@
                             <ReferenceParameter Name="PS">
                               <PropertySet>
                                 <Property Name="Matrix" Type="Matrix4x4">
-                                  <ExpressionAnimation String="transform*manipTransform.Matrix">
-                                    <ReferenceParameter Name="manipTransform">
+                                  <ExpressionAnimation String="transform*manipTransformSecondary.Matrix*manipTransformPrimary.Matrix">
+                                    <ReferenceParameter Name="manipTransformPrimary">
+                                      <DuplicatedMatrixTransform>
+                                        <ManipulationTransform Transform="Identity" />
+                                      </DuplicatedMatrixTransform>
+                                    </ReferenceParameter>
+                                    <ReferenceParameter Name="manipTransformSecondary">
                                       <DuplicatedMatrixTransform>
                                         <ManipulationTransform Transform="Identity" />
                                       </DuplicatedMatrixTransform>
