@@ -1746,6 +1746,81 @@ void HitTestBasic::ProgrammaticHitTestWithEmptyTree()
     });
 }
 
+void HitTestBasic::RoundedBorderWithoutBackgroundInScrollViewerHitsOnlyStroke()
+{
+    TestCleanupWrapper cleanup;
+
+    Grid^ root = nullptr;
+    Border^ border = nullptr;
+    Microsoft::UI::Xaml::Shapes::Rectangle^ child = nullptr;
+    RunOnUIThread([&]()
+    {
+        root = ref new Grid();
+        auto scrollViewer = ref new ScrollViewer();
+        scrollViewer->Width = 200;
+        scrollViewer->Height = 200;
+        scrollViewer->HorizontalAlignment = HorizontalAlignment::Left;
+        scrollViewer->VerticalAlignment = VerticalAlignment::Top;
+
+        border = ref new Border();
+        border->Width = 180;
+        border->Height = 400;
+        border->HorizontalAlignment = HorizontalAlignment::Left;
+        border->VerticalAlignment = VerticalAlignment::Top;
+        border->CornerRadius = CornerRadiusHelper::FromUniformRadius(12);
+        border->BorderThickness = ThicknessHelper::FromUniformLength(6);
+        border->BorderBrush = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+
+        child = ref new Microsoft::UI::Xaml::Shapes::Rectangle();
+        child->Width = 20;
+        child->Height = 20;
+        child->HorizontalAlignment = HorizontalAlignment::Left;
+        child->VerticalAlignment = VerticalAlignment::Top;
+        child->Fill = ref new SolidColorBrush(Microsoft::UI::Colors::Green);
+        border->Child = child;
+
+        scrollViewer->Content = border;
+        root->Children->Append(scrollViewer);
+    });
+    WindowSetup(root);
+
+    // Compares COM identity, since the hit list and the test hold different interfaces of the same element.
+    auto IsSameObject = [](Platform::Object^ a, Platform::Object^ b)
+    {
+        Microsoft::WRL::ComPtr<IUnknown> identityA;
+        Microsoft::WRL::ComPtr<IUnknown> identityB;
+        return a && b
+            && SUCCEEDED(reinterpret_cast<IUnknown*>(a)->QueryInterface(IID_PPV_ARGS(&identityA)))
+            && SUCCEEDED(reinterpret_cast<IUnknown*>(b)->QueryInterface(IID_PPV_ARGS(&identityB)))
+            && identityA.Get() == identityB.Get();
+    };
+    struct Hits { bool border = false; bool child = false; };
+    auto hitsAt = [&](float x, float y)
+    {
+        Hits hits;
+        RunOnUIThread([&]()
+        {
+            const auto origin = border->TransformToVisual(nullptr)->TransformPoint(wf::Point(0, 0));
+            for (auto element : VisualTreeHelper::FindElementsInHostCoordinates(wf::Point(origin.X + x, origin.Y + y), root))
+            {
+                hits.border = hits.border || IsSameObject(element, border);
+                hits.child = hits.child || IsSameObject(element, child);
+            }
+        });
+        return hits;
+    };
+
+    const Hits onStroke = hitsAt(90, 3);
+    const Hits inInterior = hitsAt(90, 100);
+    const Hits onChild = hitsAt(16, 16);
+    LOG_OUTPUT(L"Stroke: border %d; interior: border %d; child point: border %d child %d.", onStroke.border, inInterior.border, onChild.border, onChild.child);
+
+    VERIFY_IS_TRUE(onStroke.border);
+    VERIFY_IS_FALSE(inInterior.border);
+    VERIFY_IS_TRUE(onChild.child);
+    VERIFY_IS_TRUE(onChild.border);
+}
+
 void HitTestBasic::HitTestReportsBoundsStatsWhenInputTracingEnabled()
 {
     TestCleanupWrapper cleanup;

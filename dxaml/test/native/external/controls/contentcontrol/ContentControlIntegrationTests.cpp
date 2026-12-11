@@ -332,7 +332,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         Local::RecordingTemplateSelector^ recorder = nullptr;
         auto releaseRecorder = wil::scope_exit([&]()
         {
-            try { RunOnUIThread([&]() { recorder = nullptr; }); } catch (...) {}
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    // recorder->calls holds the ContentControl, which holds the recorder as its selector: break the cycle.
+                    if (contentControl)
+                    {
+                        contentControl->ContentTemplateSelector = nullptr;
+                    }
+                    if (recorder)
+                    {
+                        recorder->calls.clear();
+                    }
+                    recorder = nullptr;
+                });
+            }
+            catch (...) {}
         });
         RunOnUIThread([&]()
         {
@@ -509,7 +525,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         std::vector<Platform::Object^> groups;
         auto release = wil::scope_exit([&]()
         {
-            try { RunOnUIThread([&]() { listView = nullptr; selector = nullptr; groups.clear(); }); } catch (...) {}
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    // selector->calls holds the header containers, whose ContentTemplateSelector is the selector: break the cycle.
+                    if (selector)
+                    {
+                        selector->calls.clear();
+                    }
+                    listView = nullptr;
+                    selector = nullptr;
+                    groups.clear();
+                });
+            }
+            catch (...) {}
         });
 
         RunOnUIThread([&]()

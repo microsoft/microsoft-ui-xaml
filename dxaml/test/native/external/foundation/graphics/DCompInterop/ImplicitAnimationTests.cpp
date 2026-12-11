@@ -8204,4 +8204,86 @@ void ImplicitAnimationTests::ImplicitAnimationsSurviveDeviceLostAndClosedAnimati
     VERIFY_ARE_EQUAL(0u, childCount);
 }
 
+void ImplicitAnimationTests::HideAnimationOnDetachedElementKeepsOnlyItsOwnSubtreeVisible()
+{
+    TestCleanupWrapper cleanup;
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+
+    auto wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverride(wf::Size(400, 400));
+
+    StackPanel^ panel;
+    xaml_shapes::Rectangle^ detached;
+    xaml_shapes::Rectangle^ plain;
+    Visual^ detachedVisual;
+    ScalarKeyFrameAnimation^ hideAnimation;
+    auto plainUnloadedCount = std::make_shared<int>(0);
+    auto plainUnloadedRegistration = CreateSafeEventRegistration(FrameworkElement, Unloaded);
+    auto readCount = [](const std::shared_ptr<int>& count) { int value = -1; RunOnUIThread([&]() { value = *count; }); return value; };
+    auto makeRectangle = [](::Windows::UI::Color color)
+    {
+        auto rectangle = ref new xaml_shapes::Rectangle();
+        rectangle->Width = 50;
+        rectangle->Height = 50;
+        rectangle->Fill = ref new SolidColorBrush(color);
+        return rectangle;
+    };
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Give an element that is not in the tree a 1000 s Hide animation.");
+        detached = makeRectangle(mu::Colors::Red);
+        detachedVisual = safe_cast<Visual^>(ElementCompositionPreview::GetElementVisual(detached));
+        hideAnimation = CreateOpacityKFA(1000);
+        hideAnimation->InsertKeyFrame(1.0f, 0.0f);
+        ElementCompositionPreview::SetImplicitHideAnimation(detached, hideAnimation);
+
+        panel = ref new StackPanel();
+        plain = makeRectangle(mu::Colors::Blue);
+        panel->Children->Append(plain);
+        wh->WindowContent = panel;
+        plainUnloadedRegistration.Attach(plain, [plainUnloadedCount]() { ++*plainUnloadedCount; });
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Remove a child without a Hide animation; the detached element's animation is not under it.");
+        panel->Children->RemoveAt(0);
+    });
+    wh->WaitForIdle();
+    const bool plainKeptVisible = wh->IsKeepingVisible(plain);
+    const int plainUnloaded = readCount(plainUnloadedCount);
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Add the element with the Hide animation to the panel, then remove it.");
+        panel->Children->Append(detached);
+    });
+    wh->WaitForIdle();
+    RunOnUIThread([&]() { panel->Children->RemoveAt(0); });
+    wh->WaitForIdle();
+    const bool animatedKeptVisible = wh->IsKeepingVisible(detached);
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Stop the Hide animation.");
+        detachedVisual->StopAnimationGroup(hideAnimation);
+    });
+    wh->WaitForImplicitShowHideComplete();
+    bool animatedKeptVisibleAfterStop = true;
+    for (int attempt = 0; attempt < 10 && animatedKeptVisibleAfterStop; ++attempt)
+    {
+        wh->WaitForIdle();
+        animatedKeptVisibleAfterStop = wh->IsKeepingVisible(detached);
+    }
+    LOG_OUTPUT(L"Plain child: kept visible %d, Unloaded %d. Animated element: kept visible %d, after stop %d.",
+        plainKeptVisible, plainUnloaded, animatedKeptVisible, animatedKeptVisibleAfterStop);
+
+    VERIFY_IS_FALSE(plainKeptVisible);
+    VERIFY_ARE_EQUAL(1, plainUnloaded);
+    VERIFY_IS_TRUE(animatedKeptVisible);
+    VERIFY_IS_FALSE(animatedKeptVisibleAfterStop);
+}
+
 }}}}}}

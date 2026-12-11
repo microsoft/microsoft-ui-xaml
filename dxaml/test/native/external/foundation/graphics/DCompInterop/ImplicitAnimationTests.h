@@ -741,6 +741,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"A removed child kept visible by a running implicit Hide animation survives a device lost, and removing an element whose running implicit Show animation was closed by the app unloads it without failing.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(HideAnimationOnDetachedElementKeepsOnlyItsOwnSubtreeVisible)
+        TEST_METHOD_PROPERTY(L"Description", L"An implicit Hide animation set on an element that is not in the tree does not keep an unrelated removed child visible (the child unloads), and still keeps that element visible once it is added and removed.")
+    END_TEST_METHOD()
+
 private:
     Platform::String^ GetResourcesPath() const;
 

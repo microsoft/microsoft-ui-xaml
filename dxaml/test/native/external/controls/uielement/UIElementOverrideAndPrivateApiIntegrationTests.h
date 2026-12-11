@@ -63,7 +63,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyInfiniteDesiredSizeFailsMeasure)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that Measure fails with E_UNEXPECTED when the measured desired width or height is infinite (an infinite MinWidth or MinHeight with an infinite available size), and succeeds when a finite available size clips it or the size is finite.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Measure fails with E_UNEXPECTED when the measured desired width or height is infinite (an infinite MinWidth or MinHeight with an infinite available size), and succeeds when a finite available size clips it or the size is finite; also for a MediaPlayerPresenter without a player, which falls back to its specified size.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
     };

@@ -81,7 +81,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ReversedSuggestionListMirrorsSourceChanges)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that with the default template a suggestion list that opens above the TextBox shows the suggestions in reverse order through a read-only view: replacing a suggestion raises exactly one ItemChanged at the mirrored index and updates the list, reading the view through First or GetView either enumerates the mirrored items or fails without changing the suggestions, and every modifying view member fails with E_NOTIMPL without changing the suggestions.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that with the default template a suggestion list that opens above the TextBox shows the suggestions in reverse order through a read-only view: replacing a suggestion raises exactly one ItemChanged at the mirrored index and updates the list, reading the view through First or GetView either enumerates the mirrored items or fails without changing the suggestions, and every modifying view member fails with E_NOTIMPL without changing the suggestions, and the view keeps mirroring the suggestions after the list stops showing it.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 

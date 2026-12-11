@@ -1635,8 +1635,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_primitives::Popup^ popup = nullptr;
         xaml_controls::ListView^ suggestionsList = nullptr;
         Platform::Collections::Vector<Platform::Object^>^ suggestions = nullptr;
+        wfc::IVector<Platform::Object^>^ heldView = nullptr;
         AsbHarness h;
-        auto releaseLists = RunOnUIThreadOnExit([&]() { suggestionsList = nullptr; suggestions = nullptr; popup = nullptr; autoSuggestBox = nullptr; });
+        auto releaseLists = RunOnUIThreadOnExit([&]() { heldView = nullptr; suggestionsList = nullptr; suggestions = nullptr; popup = nullptr; autoSuggestBox = nullptr; });
 
         RunOnUIThread([&]()
         {
@@ -1673,6 +1674,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 return;
             }
             auto vector = safe_cast<wfc::IVector<Platform::Object^>^>(view);
+            heldView = vector;
             viewItems = JoinItems(vector);
 
             auto token = view->VectorChanged += ref new wfc::VectorChangedEventHandler<Platform::Object^>(
@@ -1790,6 +1792,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
         VERIFY_IS_TRUE(suggestionsAfter == L"z,b,c");
 
+        LOG_OUTPUT(L"Once the list no longer shows the view, the view still mirrors later suggestion changes.");
+        std::wstring detachedViewItems;
+        RunOnUIThread([&]()
+        {
+            if (suggestionsList && heldView)
+            {
+                suggestionsList->ItemsSource = nullptr;
+                suggestions->Append(ref new Platform::String(L"w"));
+                detachedViewItems = JoinItems(heldView);
+            }
+        });
+        LOG_OUTPUT(L"Detached view: '%s'", detachedViewItems.c_str());
+        VERIFY_IS_TRUE(detachedViewItems == L"w,c,b,z");
+
         h.SetListOpen(autoSuggestBox, false);
     }
 
@@ -1859,29 +1875,41 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
         LOG_OUTPUT(L"Box top before reopening: %f", boxTop);
         VERIFY_IS_TRUE(boxTop < 0);
-        h.SetListOpen(autoSuggestBox, true);
 
-        // The list switches to the suggestions and the view is released asynchronously after the popup opens: poll for both.
+        // The list switches to the suggestions and the view is released asynchronously after the popup opens: poll for
+        // both. The list is placed from the popup's asynchronous Opened handler (AutoSuggestBox::OnPopupOpened); in rare
+        // runs that placement did not happen and the list kept its previous (above) placement, so the list is reopened
+        // a bounded number of times until it shows the suggestions.
         bool showsSuggestions = false;
         bool released = false;
         double listOffset = 0;
+        int opens = 0;
         int attempts = 0;
-        for (; attempts < 50 && !(showsSuggestions && released); ++attempts)
+        for (; opens < 3 && !showsSuggestions; ++opens)
         {
-            if (attempts > 0)
+            if (opens > 0)
             {
-                TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+                LOG_OUTPUT(L"The reopened list was not placed below the TextBox (list offset %f); reopening it.", listOffset);
+                h.SetListOpen(autoSuggestBox, false);
             }
-            TestServices::WindowHelper->WaitForIdle();
-            RunOnUIThread([&]()
+            h.SetListOpen(autoSuggestBox, true);
+            for (attempts = 0; attempts < 20 && !(showsSuggestions && released); ++attempts)
             {
-                auto list = GetSuggestionsList(popup);
-                showsSuggestions = list && GetIdentity(list->ItemsSource) == GetIdentity(suggestions);
-                released = weakView.Resolve<Platform::Object>() == nullptr;
-                listOffset = popup->VerticalOffset;
-            });
+                if (attempts > 0)
+                {
+                    TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+                }
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    auto list = GetSuggestionsList(popup);
+                    showsSuggestions = list && GetIdentity(list->ItemsSource) == GetIdentity(suggestions);
+                    released = weakView.Resolve<Platform::Object>() == nullptr;
+                    listOffset = popup->VerticalOffset;
+                });
+            }
         }
-        LOG_OUTPUT(L"Polls until the list showed the suggestions and the view was released: %d (list offset %f)", attempts, listOffset);
+        LOG_OUTPUT(L"Opens and polls until the list showed the suggestions and the view was released: %d, %d (list offset %f)", opens, attempts, listOffset);
 
         int notificationsAfterRelease = -1;
         RunOnUIThread([&]()

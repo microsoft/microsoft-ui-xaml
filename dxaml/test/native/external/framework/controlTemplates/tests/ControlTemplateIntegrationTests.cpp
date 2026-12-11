@@ -480,6 +480,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         HRESULT incompatibleHr = E_FAIL;
         HRESULT invalidMinWidthHr = S_OK;
         HRESULT outsideTemplateHr = S_OK;
+        HRESULT dataTemplateHr = S_OK;
         double widthFromNumber = 0;
         double widthFromText = 0;
         double minWidthBefore = 0;
@@ -550,6 +551,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 XamlReader::Load(L"<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='{TemplateBinding Tag}'/>");
             });
+
+            LOG_OUTPUT(L"{TemplateBinding} in a DataTemplate: the loaded content has no templated parent.");
+            dataTemplateHr = capture([]()
+            {
+                auto dataTemplate = safe_cast<xaml::DataTemplate^>(XamlReader::Load(
+                    L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border Width='{TemplateBinding Tag}'/></DataTemplate>"));
+                dataTemplate->LoadContent();
+            });
         });
 
         VERIFY_ARE_EQUAL(S_OK, unexpectedHr);
@@ -560,6 +569,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         VERIFY_ARE_EQUAL(E_INVALIDARG, invalidMinWidthHr);
         VERIFY_ARE_EQUAL(100.0, minWidthAfter);
         VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A) /* E_XAMLPARSEFAILED */, outsideTemplateHr);
+        VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A) /* E_XAMLPARSEFAILED */, dataTemplateHr);
     }
 
 } } } } } }

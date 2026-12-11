@@ -122,6 +122,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TestUiLayerForWindowOffsetsInAppToolbarBelowTitleBar)
+                TEST_METHOD_PROPERTY(L"Description", L"The UI layer of a Window with a custom title bar moves an in-app toolbar (named InAppMenuRoot) added through Append or InsertAt down to the title bar height and keeps its other margins; other children keep their margins.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(TestRegisterInstance)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that we can successfully call into XamlDiagnostics and register an custom instance.")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")

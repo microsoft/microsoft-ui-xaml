@@ -18,6 +18,7 @@
 #include "PopupPage.xaml.h"
 #include "RuleTesterHelper.h"
 #include <ThemeHelper.h>
+#include <HostingCoverageTestHelpers.h>
 #include <algorithm>
 
 using namespace Microsoft::UI::Xaml;
@@ -566,6 +567,194 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
             TestServices::WindowHelper->WaitForIdle();
             verifyHits(true);
+        }
+
+        void XamlDiagnosticsTests::TestUiLayerForWindowOffsetsInAppToolbarBelowTitleBar()
+        {
+            namespace hosting = Microsoft::UI::Xaml::Tests::Common::HostingCoverage;
+            // The in-app toolbar that a diagnostics tool adds to a Window's UI layer is identified by the element name
+            // "InAppMenuRoot". With a custom title bar, the UI layer moves the toolbar's top margin to the title bar
+            // height so that the toolbar is not covered by it.
+            const double titleBarHeight = 40;
+            // No visual tree callback is advised: closing the Window would report its tree to it.
+            TestCleanupWrapper cleanup;
+
+            if (!TestServices::WindowHelper->IsFocusedWindow)
+            {
+                TestServices::WindowHelper->RestoreForegroundWindow();
+                TestServices::WindowHelper->WaitForIdle();
+            }
+            auto restoreForeground = wil::scope_exit([]() { hosting::RestoreHostForegroundNoThrow(); });
+
+            hosting::ScopedDesktopWindow window;
+            Border^ titleBar = nullptr;
+            Grid^ uiLayer = nullptr;
+            wrl::ComPtr<IInspectable> layer;
+            std::vector<FrameworkElement^> added;
+            // Runs before the Window closes: take the test's elements out of the UI layer and release the Xaml objects
+            // on the UI thread.
+            auto release = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        for (auto element : added)
+                        {
+                            try
+                            {
+                                unsigned int index = 0;
+                                if (uiLayer && uiLayer->Children->IndexOf(element, &index))
+                                {
+                                    uiLayer->Children->RemoveAt(index);
+                                }
+                            }
+                            catch (...)
+                            {
+                                LOG_OUTPUT(L"Removing a test element from the UI layer failed.");
+                            }
+                        }
+                        added.clear();
+                        uiLayer = nullptr;
+                        layer.Reset();
+                        titleBar = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Releasing the UI layer test objects on the UI thread failed.");
+                }
+            });
+
+            HRESULT setupResult = E_UNEXPECTED;
+            RunOnUIThread([&]()
+            {
+                window.Create();
+                auto root = ref new Grid();
+                titleBar = ref new Border();
+                titleBar->Height = titleBarHeight;
+                titleBar->VerticalAlignment = xaml::VerticalAlignment::Top;
+                titleBar->Background = ref new SolidColorBrush(Microsoft::UI::Colors::SteelBlue);
+                root->Children->Append(titleBar);
+                setupResult = hosting::CallAndGetHResult([&]()
+                {
+                    window->Content = root;
+                    window->ExtendsContentIntoTitleBar = true;
+                    window->SetTitleBar(titleBar);
+                    window->Activate();
+                });
+            });
+            VERIFY_SUCCEEDED(setupResult);
+            VERIFY_IS_TRUE(hosting::WaitForUICondition(
+                [&]() { return titleBar->XamlRoot != nullptr && titleBar->ActualHeight == titleBarHeight; },
+                L"the custom title bar to be laid out"));
+            TestServices::WindowHelper->WaitForIdle();
+
+            InstanceHandle xamlRootHandle = 0;
+            HRESULT handleResult = E_UNEXPECTED;
+            RunOnUIThread([&]()
+            {
+                handleResult = m_tap->GetHandleFromIInspectable(reinterpret_cast<IInspectable*>(titleBar->XamlRoot), &xamlRootHandle);
+            });
+            VERIFY_SUCCEEDED(handleResult);
+            auto unregisterXamlRoot = wil::scope_exit([&]()
+            {
+                if (xamlRootHandle != 0)
+                {
+                    m_tap->UnregisterInstance(xamlRootHandle);
+                }
+            });
+            VERIFY_SUCCEEDED(m_tap->GetUiLayerForXamlRoot(xamlRootHandle, &layer));
+            VERIFY_IS_NOT_NULL(layer.Get());
+
+            struct Observed
+            {
+                bool isGrid = false;
+                xaml::Thickness appendedToolbar = {};
+                xaml::Thickness appendedOther = {};
+                xaml::Thickness insertedToolbar = {};
+                xaml::Thickness insertedOther = {};
+                unsigned int insertedToolbarIndex = 0xFFFFFFFF;
+                HRESULT result = E_UNEXPECTED;
+            } observed;
+            RunOnUIThread([&]()
+            {
+                uiLayer = dynamic_cast<Grid^>(reinterpret_cast<Platform::Object^>(layer.Get()));
+                observed.isGrid = uiLayer != nullptr;
+                if (!observed.isGrid)
+                {
+                    return;
+                }
+
+                auto makeElement = [&](Platform::String^ name, double left, double top, double right, double bottom)
+                {
+                    auto element = ref new Border();
+                    element->Name = name;
+                    element->Width = 10;
+                    element->Height = 10;
+                    element->Margin = xaml::ThicknessHelper::FromLengths(left, top, right, bottom);
+                    added.push_back(element);
+                    return element;
+                };
+
+                observed.result = hosting::CallAndGetHResult([&]()
+                {
+                    auto appendedToolbar = makeElement(L"InAppMenuRoot", 5, 1, 7, 9);
+                    uiLayer->Children->Append(appendedToolbar);
+                    observed.appendedToolbar = appendedToolbar->Margin;
+
+                    auto appendedOther = makeElement(L"DiagnosticsAdorner", 2, 3, 4, 6);
+                    uiLayer->Children->Append(appendedOther);
+                    observed.appendedOther = appendedOther->Margin;
+
+                    // A second toolbar is inserted only after the first one left the layer.
+                    unsigned int index = 0;
+                    if (uiLayer->Children->IndexOf(appendedToolbar, &index))
+                    {
+                        uiLayer->Children->RemoveAt(index);
+                    }
+
+                    auto insertedToolbar = makeElement(L"InAppMenuRoot", 6, 2, 8, 10);
+                    uiLayer->Children->InsertAt(0, insertedToolbar);
+                    observed.insertedToolbar = insertedToolbar->Margin;
+                    uiLayer->Children->IndexOf(insertedToolbar, &observed.insertedToolbarIndex);
+
+                    auto insertedOther = makeElement(L"DiagnosticsHighlight", 3, 4, 5, 7);
+                    uiLayer->Children->InsertAt(0, insertedOther);
+                    observed.insertedOther = insertedOther->Margin;
+                });
+            });
+
+            auto logThickness = [](const wchar_t* label, const xaml::Thickness& value)
+            {
+                LOG_OUTPUT(L"%s: %.1f, %.1f, %.1f, %.1f", label, value.Left, value.Top, value.Right, value.Bottom);
+            };
+            logThickness(L"Appended toolbar margin", observed.appendedToolbar);
+            logThickness(L"Appended other margin", observed.appendedOther);
+            logThickness(L"Inserted toolbar margin", observed.insertedToolbar);
+            logThickness(L"Inserted other margin", observed.insertedOther);
+
+            VERIFY_IS_TRUE(observed.isGrid);
+            VERIFY_SUCCEEDED(observed.result);
+
+            LOG_OUTPUT(L"A toolbar appended to the UI layer moves below the title bar and keeps its other margins.");
+            VERIFY_ARE_EQUAL(5.0, observed.appendedToolbar.Left);
+            VERIFY_ARE_EQUAL(titleBarHeight, observed.appendedToolbar.Top);
+            VERIFY_ARE_EQUAL(7.0, observed.appendedToolbar.Right);
+            VERIFY_ARE_EQUAL(9.0, observed.appendedToolbar.Bottom);
+
+            LOG_OUTPUT(L"A toolbar inserted into the UI layer moves the same way.");
+            VERIFY_ARE_EQUAL(0u, observed.insertedToolbarIndex);
+            VERIFY_ARE_EQUAL(6.0, observed.insertedToolbar.Left);
+            VERIFY_ARE_EQUAL(titleBarHeight, observed.insertedToolbar.Top);
+            VERIFY_ARE_EQUAL(8.0, observed.insertedToolbar.Right);
+            VERIFY_ARE_EQUAL(10.0, observed.insertedToolbar.Bottom);
+
+            LOG_OUTPUT(L"Other UI layer children keep their margins.");
+            VERIFY_ARE_EQUAL(3.0, observed.appendedOther.Top);
+            VERIFY_ARE_EQUAL(2.0, observed.appendedOther.Left);
+            VERIFY_ARE_EQUAL(4.0, observed.insertedOther.Top);
+            VERIFY_ARE_EQUAL(3.0, observed.insertedOther.Left);
         }
 
         void XamlDiagnosticsTests::TestHitTestDoesntReturnElementsNotInTree()

@@ -901,6 +901,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_ARE_EQUAL(cases[i].expectedHeight, results[i].second.Height);
             }
         }
+
+        // A MediaPlayerPresenter without a MediaPlayer has no natural size, so its measure falls back to the specified size:
+        // with only an infinite MinWidth/MinHeight, the same rules as above apply.
+        HRESULT presenterInfiniteResult = S_OK;
+        HRESULT presenterClippedResult = E_FAIL;
+        wf::Size presenterClippedSize(0, 0);
+        RunOnUIThread([&]()
+        {
+            auto presenter = ref new xaml_controls::MediaPlayerPresenter();
+            presenterInfiniteResult = CaptureHResult([&]()
+            {
+                presenter->MinWidth = inf;
+                presenter->MinHeight = inf;
+                presenter->Measure(wf::Size(inf, inf));
+            });
+            presenter->InvalidateMeasure();
+            presenterClippedResult = CaptureHResult([&]() { presenter->Measure(wf::Size(100, 60)); });
+            presenterClippedSize = presenter->DesiredSize;
+        });
+        LOG_OUTPUT(L"MediaPlayerPresenter without a player, infinite MinWidth/MinHeight: infinite available 0x%08x, finite available 0x%08x (%f, %f).",
+            presenterInfiniteResult, presenterClippedResult, presenterClippedSize.Width, presenterClippedSize.Height);
+        VERIFY_ARE_EQUAL(E_UNEXPECTED, presenterInfiniteResult);
+        VERIFY_ARE_EQUAL(S_OK, presenterClippedResult);
+        VERIFY_ARE_EQUAL(100.0f, presenterClippedSize.Width);
+        VERIFY_ARE_EQUAL(60.0f, presenterClippedSize.Height);
     }
 
 } } } } } }
