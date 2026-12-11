@@ -150,6 +150,35 @@ public:
 
     // IXamlDiagnostics Interface
 
+    STDMETHOD(TryGetExistingElementVisual)(
+        _In_ InstanceHandle element,
+        _Outptr_result_maybenull_ IInspectable** visual) override
+    {
+        wrl::ComPtr<IXamlDiagnosticsPrivate> diagnostics;
+        RETURN_IF_FAILED(m_xamlDiagnostics.As(&diagnostics));
+        RETURN_IF_FAILED(diagnostics->TryGetExistingElementVisual(element, visual));
+        return S_OK;
+    }
+
+    STDMETHOD(GetResourceSnapShot)(
+        _Out_ XamlResourceSnapshot* snapshot) override
+    {
+        wrl::ComPtr<IXamlDiagnosticsPrivate> diagnostics;
+        RETURN_IF_FAILED(m_xamlDiagnostics.As(&diagnostics));
+        RETURN_IF_FAILED(diagnostics->GetResourceSnapShot(snapshot));
+        return S_OK;
+    }
+
+    STDMETHOD(TryGetDispatcherQueueForObject)(
+        _In_ InstanceHandle object,
+        _Outptr_result_maybenull_ IInspectable** dispatcherQueue) override
+    {
+        wrl::ComPtr<IXamlDiagnosticsTestHooks> testHooks;
+        RETURN_IF_FAILED(m_xamlDiagnostics.As(&testHooks));
+        RETURN_IF_FAILED(testHooks->TryGetDispatcherQueueForObject(object, dispatcherQueue));
+        return S_OK;
+    }
+
     STDMETHOD(GetDispatcher)(
         _Outptr_ IInspectable** ppDispatcher) override;
 

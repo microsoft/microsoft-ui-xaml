@@ -579,7 +579,7 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerPressed(
                     AutomaticDragHelper* helper = nullptr;
 
                     IFC(spListView->get_CanDragItems(&canDragItems));
-                    IFC(spListView->get_CanReorderItems(&canReorderItems));
+                    IFC(spListView->GetCanReorderItemsOverItemsSource(&canReorderItems));
 
                     isDraggable = canDragItems || canReorderItems;
 
@@ -664,7 +664,7 @@ IFACEMETHODIMP ListViewBaseItem::OnHolding(
                 BOOLEAN canDragItems = FALSE;
                 BOOLEAN canReorderItems = FALSE;
                 IFC(spListView->get_CanDragItems(&canDragItems));
-                IFC(spListView->get_CanReorderItems(&canReorderItems));
+                IFC(spListView->GetCanReorderItemsOverItemsSource(&canReorderItems));
 
                 if (canDragItems || canReorderItems)
                 {
@@ -820,8 +820,6 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerReleased(
 
         m_inCheckboxPressedForTouch = FALSE;
 
-        AutomaticDragHelper* helper = DXamlCore::GetCurrent()->GetAutomaticDragHelper(this);
-
         m_tpLastTouchPressedArgs.Clear();
 
         if (!isHandled &&
@@ -832,7 +830,9 @@ IFACEMETHODIMP ListViewBaseItem::OnPointerReleased(
 
         IFC(ReleasePointerCapture(spPointer.Get()));
 
-        if (helper != nullptr)
+        // Look the helper up only now: the tap (ItemClick, selection) and capture-loss callouts
+        // above can clear CanDrag, which deletes the helper.
+        if (AutomaticDragHelper* helper = DXamlCore::GetCurrent()->GetAutomaticDragHelper(this))
         {
             IFC(helper->HandlePointerReleasedEventArgs(pArgs));
         }
@@ -2431,7 +2431,7 @@ _Check_return_ HRESULT ListViewBaseItem::ChangeVisualStateWithContextNewStyle(
 
         // Holding gesture will show drag visual
         IFC_RETURN(spListView->get_CanDragItems(&criteria.canDrag));
-        IFC_RETURN(spListView->get_CanReorderItems(&criteria.canReorder));
+        IFC_RETURN(spListView->GetCanReorderItemsOverItemsSource(&criteria.canReorder, true /* isForVisualState */));
         if (spListView->GetIsHolding())
         {
             criteria.isHolding = TRUE;

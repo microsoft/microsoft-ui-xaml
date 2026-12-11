@@ -6,9 +6,12 @@
 #include "pch.h"
 #include "common.h"
 
+#include <atomic>
+#include <chrono>
 #include <deque>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -17,6 +20,8 @@
 #include "TableView.properties.h"
 #include "TableViewRowInfo.h"
 #include "TableViewTip.h"
+#include "DragEscapeHook.h"
+#include "TableViewRowFlattener.h"
 
 // ThemeSettings (Microsoft.UI.System) is used below for UI-thread High Contrast change notifications.
 // Included here (not the shared CppWinRTIncludes.h) to keep the rebuild scope local to TableView.
@@ -89,10 +94,27 @@ namespace TableViewDetails
         {
             auto const className = winrt::get_class_name(column);
             std::wstring_view const name{ className };
-            return name != winrt::name_of<winrt::TableViewTextColumn>() &&
-                name != winrt::name_of<winrt::TableViewTemplateColumn>() && name != winrt::name_of<winrt::TableViewColumn>();
+            return name != winrt::name_of<winrt::TableViewTemplateColumn>() && name != winrt::name_of<winrt::TableViewColumn>();
         }
         catch (...) { return true; }
+    }
+
+    // cppwinrt's == compares raw ABI pointers, which can differ for the same object across a QI,
+    // so fall back to canonical IUnknown identity.
+    inline bool IsSameObject(winrt::IInspectable const& left, winrt::IInspectable const& right)
+    {
+        if (left == right)
+        {
+            return true;
+        }
+
+        if (!left || !right)
+        {
+            return false;
+        }
+
+        return left.as<winrt::Windows::Foundation::IUnknown>() ==
+               right.as<winrt::Windows::Foundation::IUnknown>();
     }
 }
 
@@ -109,6 +131,15 @@ struct ColumnResizeFrozenColumn
 {
     winrt::weak_ref<winrt::TableViewColumn> column{ nullptr };
     winrt::IInspectable width{ nullptr };
+};
+
+// A locked Star column before a resized one, held at the width it rendered when the resize began.
+struct LockedColumnHold
+{
+    winrt::weak_ref<winrt::TableViewColumn> column{ nullptr };
+    double width{ 0.0 };
+    // What the Auto columns took when the hold was latched; growth past it can make the hold stale.
+    double autoTotal{ 0.0 };
 };
 
 // One in-flight resize drag. The gripper owns the gesture; this is only the host's anchor for it,
@@ -132,6 +163,12 @@ struct ColumnResizeDragState
     bool didDelta{ false };
     // Filled on the first write, not at DragStarted, so a press that never moves mutates nothing.
     std::vector<ColumnResizeFrozenColumn> frozen;
+    // The table's locked-column holds before the first write, restored if the drag is canceled.
+    std::optional<std::pair<std::vector<LockedColumnHold>, size_t>> lockedHoldsBefore;
+    // A double-click fit writes a Pixel width even when an Auto or Star column already has its size.
+    bool commitPixelWidth{ false };
+    uint64_t lastPressTimestamp{ 0 };
+    winrt::Point lastPressPosition{};
 };
 
 // Per-instance cache of density metrics and the resolved gridline brush. Held as a
@@ -151,14 +188,23 @@ struct TableViewResourceCache
         double rowMinHeight{ 0.0 };
         bool hasCellPadding{ false };
         winrt::Thickness cellPadding{};
+        bool hasCellTextPadding{ false };
+        winrt::Thickness cellTextPadding{};
+        bool hasHeaderTextPadding{ false };
+        winrt::Thickness headerTextPadding{};
+        bool hasGroupHeaderTextPadding{ false };
+        winrt::Thickness groupHeaderTextPadding{};
         bool hasHeaderCellPadding{ false };
         winrt::Thickness headerCellPadding{};
+        bool hasGroupHeaderMinHeight{ false };
+        double groupHeaderMinHeight{};
+        bool hasGroupHeaderPadding{ false };
+        winrt::Thickness groupHeaderPadding{};
     };
     DensityInfo density{};
 
-    // Font sizes resolved from fixed (non-density-suffixed) ThemeResource keys, so they do NOT
-    // vary with Density; kept out of DensityInfo to avoid implying otherwise. Still cached and
-    // cleared by InvalidateTableViewResourceCache alongside the other resolved resources.
+    // Built-in text defaults to 14px at every density. Density/theme changes clear
+    // this cache alongside the other resolved resources.
     struct FontInfo
     {
         bool hasCellFontSize{ false };
@@ -166,18 +212,14 @@ struct TableViewResourceCache
     };
     FontInfo font{};
 
-    // Cached hierarchy geometry. Runtime resource swaps raise no notification, so they apply only
+    // Cached group header geometry. Runtime resource swaps raise no notification, so they apply only
     // after cache invalidation (density/theme/HC/re-template) and row re-prepare.
-    struct HierarchyInfo
+    struct GroupHeaderInfo
     {
-        bool hasRowIndentSize{ false };
-        double rowIndentSize{ 0.0 };
-        bool hasRowExpanderSize{ false };
-        double rowExpanderSize{ 0.0 };
         bool hasGroupHeaderContentOffset{ false };
         double groupHeaderContentOffset{ 0.0 };
     };
-    HierarchyInfo hierarchy{};
+    GroupHeaderInfo groupHeader{};
 
     // Resolved gridline brush; re-resolved when the theme or high-contrast state changes.
     struct GridLineInfo
@@ -195,27 +237,15 @@ struct TableViewResourceCache
     double lastFrozenColumnsHorizontalOffset{ 0.0 };
 };
 
-namespace ShapingHelpers { class CustomSortRankAdapter; }
 class GroupedEntry;
-
-struct TableViewSourceSortBinding
-{
-    winrt::hstring MemberPath;
-    winrt::hstring AxisToken;
-    winrt::TableViewKeySelector KeySelector{ nullptr };
-    std::shared_ptr<ShapingHelpers::CustomSortRankAdapter> CustomSortState;
-
-    // Drops any comparer and its ranks without discarding the selector: the selector closes over
-    // the state by shared_ptr, so replacing it would orphan the live closure.
-    void ResetCustomSort();
-    void Clear();
-};
 
 class TableView :
     public ReferenceTracker<TableView, winrt::implementation::TableViewT>,
     public TableViewProperties
 {
 public:
+    static void ClearResourceProperties();
+
     TableView();
     // Drops the recycle pools the row-template selector caches. Those pools close a
     // repeater -> template-wrapper -> selector -> template -> pool -> repeater cycle through plain
@@ -223,13 +253,20 @@ public:
     // one edge we own is cut. See TableViewRowTemplateSelector::Detach.
     ~TableView();
 
+    // Released off the UI thread, the delete is queued there and ReferenceTracker holds a safety reference until it
+    // runs, so weak references still resolve the table.
+    static void final_release(std::unique_ptr<TableView>&& self)
+    {
+        self->m_deleteQueued = true;
+        ReferenceTracker::final_release(std::move(self));
+    }
+
     // IFrameworkElement overrides
     void OnApplyTemplate();
     winrt::AutomationPeer OnCreateAutomationPeer();
 
     // Property-changed callbacks (from TableViewProperties)
     void OnItemsSourcePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
-    void OnIsReadOnlyPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     void OnColumnsPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     void OnHeadersVisibilityPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     void OnGridLinesVisibilityPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
@@ -239,22 +276,26 @@ public:
     void OnGroupHeaderTemplatePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     void OnDensityPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
 
-    // Density resources fall back to Standard defaults; rows and columns call these via get_self.
+    // Density resources fall back to the selected preset; rows and columns call these via get_self.
     double GetDensityRowMinHeight();
     winrt::Thickness GetDensityCellPadding();
     winrt::Thickness GetDensityHeaderCellPadding();
+    double GetDensityGroupHeaderMinHeight();
+    winrt::Thickness GetDensityGroupHeaderPadding();
+    winrt::Style GetGroupHeaderStyle(winrt::TableViewGroupHeader const& header);
+    static bool IsDefaultGroupHeaderContentTemplate(winrt::TableViewGroupHeader const& header);
+    static bool StyleSetsProperty(const winrt::Style& style, const winrt::DependencyProperty& property);
     double GetCellFontSize();
+    winrt::Thickness GetDensityCellTextPadding();
+    winrt::Thickness GetDensityHeaderTextPadding();
+    winrt::Thickness GetDensityGroupHeaderTextPadding();
+    winrt::Thickness GetDisplayCellPadding(double contentVerticalOffset = 0.0);
     void AttachFocusCornerRadius(winrt::FrameworkElement const& target);
 
-    // Per-level indent from the TableViewRowIndentSize resource, cached for rows.
-    double GetRowIndentSize();
-
-    // Chevron gutter width from TableViewRowExpanderSize (same key the template binds).
-    double GetRowExpanderSize();
     double GetGroupHeaderContentOffset();
 
     // Resolved grid-line brush (theme/HC-aware, cached); rows call this via get_self, like the
-    // density/font accessors above.
+    // density accessors above.
     winrt::Brush GetGridLineBrush();
 
     static winrt::SortIndicatorDirection ToSortIndicatorDirection(winrt::SortDirection direction);
@@ -289,7 +330,10 @@ public:
     // UIA Transform support for the column header peer. Driven through the column's gripper so the
     // bounds, Star handling and announcement match a pointer or Alt+Arrow resize exactly.
     bool CanResizeColumnFromAutomation(const winrt::TableViewColumn& column);
-    bool TryResizeColumnFromAutomation(const winrt::TableViewColumn& column, double width);
+    bool TryResizeColumnFromAutomation(const winrt::TableViewColumn& column, double width, bool commitPixelWidth = false);
+    bool AutoFitColumn(const winrt::TableViewColumn& column);
+    static double DoubleClickSlop(const winrt::UIElement& element);
+    static uint64_t DoubleClickIntervalMicroseconds();
     void AnnounceColumnWidth(const winrt::IInspectable& announcer, const winrt::TableViewColumn& column);
 
     // Coalesces bursts of column-driven header rebuilds (bulk Columns edits, per-column Header /
@@ -313,8 +357,17 @@ public:
     // refreshes gridline visuals from the resolved widths).
     void OnColumnWidthChanged(const winrt::TableViewColumn& column);
 
+    // Internal - ends the locked-column holds; called when an input they were latched against changes.
+    void ExpireLockedColumnHolds();
+
     // TableViewTemplateColumn calls this when CellTemplate changes so realized rows regenerate cells.
     void OnColumnCellTemplateChanged(const winrt::TableViewColumn& column, bool resetAutoWidth = true);
+    // Posts (or, outside a live tree, runs) the regeneration.
+    void ScheduleColumnCellRegeneration(const winrt::TableViewColumn& column, bool resetAutoWidth, bool postOffTree = false);
+    void ScheduleReattachedColumnCellRegeneration(const winrt::TableViewColumn& column);
+    void ScheduleReattachedColumnCellRegenerations();
+    void RegenerateColumnCells(const winrt::TableViewColumn& column, bool resetAutoWidth);
+    void RegenerateColumnCellsFromPost(const winrt::TableViewColumn& column);
 
     // TableViewColumn calls this when Header / HeaderTemplate / HeaderTemplateSelector changes so
     // headers re-render and Auto columns recompute their content width.
@@ -338,12 +391,72 @@ public:
 
     // Automation peer accessors; weak refs may be null before OnApplyTemplate.
     winrt::ItemsRepeater GetRowsRepeaterInternal() const { return m_rowsRepeater.get(); }
+    // Changes whenever a row index captured earlier may no longer name the same row.
+    uint64_t RowsSourceVersionInternal() const noexcept { return m_rowsSourceVersion; }
     winrt::Panel GetHeaderHostInternal() const { return m_headerHost.get(); }
     bool AreColumnHeadersShownInternal() { return ShouldShowColumnHeaders(); }
     int32_t GetRowCountInternal() const { return GetItemsSourceCount(); }
     int32_t GetDataRowPositionInSetInternal(int32_t rowIndex) const;
     int32_t GetDataRowSizeOfSetInternal() const;
+    // 1-based UIA Level of a row under nested groups (top-level header 1, one deeper per level); 0 otherwise.
+    int32_t GetGroupedRowAutomationLevelInternal(int32_t rowIndex) const;
+    // A nested group header's 1-based position and count among the headers under its parent; false otherwise.
+    bool TryGetGroupHeaderSetInternal(int32_t rowIndex, int32_t& position, int32_t& size) const;
     winrt::ScrollViewer GetBodyScrollerInternal() const { return m_bodyScroller.get(); }
+    // Releases the rows repeater's layout anchor, made by GetOrCreateElement(anchor's index), without scrolling.
+    // Only a StartBringIntoView releases an anchor GetOrCreateElement made; left behind, the repeater keeps
+    // realizing around its index and the viewport goes blank. Every site that makes one must therefore
+    // either release it or end in a StartBringIntoView of its own:
+    //  - Lookups and focus moves (GetItem, FindItemByProperty, FocusRowElementInternal, FocusContainerByIdentity)
+    //    release it when they return, through MadeRowsAnchor.
+    //  - Re-shape focus holds it in m_reshapeFocusAnchor so the target stays realized until focus lands,
+    //    then releases it in TryLandReshapeFocus or CancelReshapeFocusRestore.
+    //  - The row and cell peers' Realize releases it on failure; on success its own StartBringIntoView does.
+    //  - StartBringItemIntoView's TryBringPendingItemIntoView looks the row up first, and releases one it made on
+    //    each early return through MadeRowsAnchor; on success its own StartBringIntoView does.
+    void ReleaseRowsRepeaterAnchor(winrt::UIElement const& anchor);
+
+    // Creates rows with GetOrCreateElement and releases the anchor that made, if any, when it goes out of scope.
+    class MadeRowsAnchor
+    {
+    public:
+        explicit MadeRowsAnchor(TableView& table) : m_table(table) {}
+        MadeRowsAnchor(MadeRowsAnchor const&) = delete;
+        MadeRowsAnchor& operator=(MadeRowsAnchor const&) = delete;
+
+        ~MadeRowsAnchor()
+        {
+            if (m_anchor)
+            {
+                try
+                {
+                    m_table.ReleaseRowsRepeaterAnchor(m_anchor);
+                }
+                catch (...)
+                {
+                    // A destructor must not throw. A failed release only leaves the anchor in place until
+                    // the next bring-into-view or Reset, which is no worse than not having made it here.
+                }
+            }
+        }
+
+        winrt::UIElement GetOrCreate(winrt::ItemsRepeater const& repeater, int32_t index)
+        {
+            auto element = repeater.GetOrCreateElement(index);
+            m_anchor = element;
+            return element;
+        }
+
+        // True once GetOrCreate has made an element, whose container recycles after the release.
+        explicit operator bool() const noexcept { return static_cast<bool>(m_anchor); }
+
+        // The caller's own StartBringIntoView of the element released the anchor.
+        void Disown() noexcept { m_anchor = nullptr; }
+
+    private:
+        TableView& m_table;
+        winrt::UIElement m_anchor{ nullptr };
+    };
 
     // Test hook for moving keyboard focus into the body at a row index; false for invalid indexes
     // or before rows exist. Focus lands at whichever LEVEL the cursor is on - the ROW container by
@@ -363,35 +476,19 @@ public:
     // Up/Down move between while the user has not drilled into cells.
     bool FocusRowContainer(int32_t rowIndex, std::optional<double> alignRatio = std::nullopt);
 
-    // The row that body entry should land on when focus is aimed at a row CONTAINER from outside
-    // the table. Used by TableViewRow's GettingFocus redirect: entering the table returns to the
-    // row the user left, while a move that started inside the table keeps the row it names.
-    // Otherwise falls back to the viewport edge row.
-    winrt::TableViewRow ResolveFocusEntryRow(
-        winrt::TableViewRow const& row,
-        winrt::DependencyObject const& oldFocusedElement,
-        winrt::FocusNavigationDirection direction = winrt::FocusNavigationDirection::None);
-
     // No side effects; the caller arms the level it redirects to.
     struct FocusEntryTarget
     {
         winrt::TableViewRow Row{ nullptr };
-        winrt::UIElement Element{ nullptr };
+        // A UIElement, or a Hyperlink in the empty-state content.
+        winrt::DependencyObject Element{ nullptr };
         bool CellLevel{ false };
+        bool Remembered{ false };
     };
-    FocusEntryTarget ResolveFocusEntryTarget(
-        winrt::TableViewRow const& row,
-        winrt::DependencyObject const& oldFocusedElement,
-        winrt::FocusNavigationDirection direction);
 
-    // Tab from another band onto a row or group header outside the viewport lands on the
-    // viewport edge row or group header instead. Returns true when focus was redirected.
-    bool TryRedirectBandEntryToViewport(
-        winrt::UIElement const& target,
-        winrt::Microsoft::UI::Xaml::Input::GettingFocusEventArgs const& args);
-
-    static bool IsEntryRedirectTargetFocusable(winrt::UIElement const& target, winrt::DependencyObject const& owner);
-    winrt::UIElement FindViewportEdgeElementInternal(bool last, bool includeGroupHeaders) const;
+    static bool IsEntryRedirectTargetFocusable(winrt::DependencyObject const& target, winrt::DependencyObject const& owner);
+    // allowNoViewport: without a body scroller, every realized row counts as in view (entry only; paging keeps its estimate).
+    winrt::UIElement FindViewportEdgeElementInternal(bool last, bool includeGroupHeaders, bool allowNoViewport = false) const;
 
     // A redirect re-raises GettingFocus with the same CorrelationId; redirect once to avoid a loop.
     bool HasRedirectedFocusEntry(winrt::guid const& correlationId) const noexcept
@@ -406,22 +503,26 @@ public:
 
     void ArmCellLevelRowInternal(winrt::TableViewRow const& row);
 
-    winrt::TableViewRow FindViewportEdgeRowInternal(bool last) const;
-
     winrt::hstring GetContainerIdentityInternal(winrt::UIElement const& container)
     {
         return TryGetContainerIdentity(container);
     }
 
+    winrt::AutomationPeer GetGroupAutomationElementInternal(winrt::hstring const& identity)
+    {
+        auto const it = m_groupAutomationElements.find(identity);
+        return it != m_groupAutomationElements.end() ? it->second : nullptr;
+    }
+    void SetGroupAutomationElementInternal(winrt::hstring const& identity, winrt::AutomationPeer const& element);
+    void RetireGroupAutomationElements(std::vector<winrt::hstring> const& groupIdentities);
+    // The rows-source index of the group header with this identity, or -1 when no header has it.
+    int32_t GetGroupHeaderIndexInternal(winrt::hstring const& identity);
+
     // Two-level cursor state. False = ROW level, true = CELL level. Owned here rather than on the
     // row because it has to survive row recycling and follow the cursor from row to row.
-    bool IsCellCursorActiveInternal() const noexcept { return m_cellCursorActive; }
     void SetCellCursorActiveInternal(bool active);
 
-    // Shared header/body column cursor, in visible-column coordinates.
-    int32_t CurrentColumnCursorInternal() const noexcept { return m_currentCellColumn; }
-
-    void OnRowCellFocusChanged(winrt::TableViewRow const& row);
+    void OnRowCellFocusChanged(winrt::TableViewRow const& row, winrt::DependencyObject const& focusedElement);
 
     bool TryGetFocusedCell(int32_t& rowIndex, int32_t& columnIndex, bool requireExactCell) const;
 
@@ -432,104 +533,56 @@ public:
         int32_t visibleColumnIndex,
         winrt::FocusState focusState = winrt::FocusState::Keyboard);
 
-    // True when handled (menu shown, or suppressed: editing, nested or stale target); false lets the
+    // Actionable headers and cells are the only header/body keyboard focus targets.
+    bool IsColumnUserSortableInternal(winrt::TableViewColumn const& column);
+    bool IsHeaderCellActionableInternal(winrt::FrameworkElement const& header);
+    void RefreshCellFocusLevelsInternal();
+    void RefreshHeaderTabStopsInternal();
+    // The inactive-header IsTabStop stamp; an app's local IsTabStop value or binding is never ours.
+    bool HasHeaderTabStopStampInternal(winrt::FrameworkElement const& header);
+    void ClearHeaderTabStopStampInternal(winrt::FrameworkElement const& header);
+
+    // True when handled (menu shown, or suppressed: nested or stale target); false lets the
     // request bubble to the native ContextFlyout chain.
     bool ProcessContextMenuRequest(
         TableViewDetails::ContextMenuTarget const& target,
         winrt::ContextRequestedEventArgs const& args);
 
-    // The one context menu policy check: no TableView menu opens while a cell is editing.
-    bool AreContextMenusSuppressed() const noexcept { return IsEditing(); }
-
-    // Marks an unhandled request handled while a cell is editing, so no ContextFlyout on the
-    // element that raised it or on any ancestor opens. Hooked below every element that can carry a
-    // TableView menu the request handlers do not reach (group headers, the table itself).
-    void SuppressContextRequestWhileEditing(winrt::ContextRequestedEventArgs const& args);
+    bool FocusContextMenuTargetFromPointer(TableViewDetails::ContextMenuTarget const& target);
 
     // A column a context menu request can target: in this table's Columns, owned by it, Visible.
     bool IsContextMenuColumn(winrt::TableViewColumn const& column) const;
 
     winrt::Size MeasureOverride(winrt::Size const& availableSize);
 
-
-    enum class EditingUnit
-    {
-        Cell,
-        Row,
-    };
-
-    winrt::IInspectable CurrentItem();
-    winrt::TableViewColumn CurrentColumn();
     void SetCurrentCell(winrt::IInspectable const& item, winrt::TableViewColumn const& column);
 
+    // Measure, arrange and the repeater's element callbacks. App-visible work is posted from here.
+    [[nodiscard]] auto BeginLayoutCallbackScope()
+    {
+        ++m_layoutCallbackDepth;
+        return gsl::finally([this]() { --m_layoutCallbackDepth; });
+    }
+    bool IsInLayoutCallback() const noexcept { return m_layoutCallbackDepth > 0 || s_elementLayoutDepth > 0; }
 
-    bool IsEditing() const noexcept { return m_editState != EditState::None; }
+    // Measure/arrange of the control's own elements (cells panels, group headers). Per thread, not
+    // per table: any of them can run app code that reaches a table.
+    static inline thread_local uint32_t s_elementLayoutDepth{ 0 };
+    struct ElementLayoutScope
+    {
+        ElementLayoutScope() noexcept { ++s_elementLayoutDepth; }
+        ~ElementLayoutScope() { --s_elementLayoutDepth; }
+        ElementLayoutScope(ElementLayoutScope const&) = delete;
+        ElementLayoutScope& operator=(ElementLayoutScope const&) = delete;
+    };
 
-    // The editor currently in the tree, or null. Internal: the cell automation peer needs it to
-    // route IValueProvider.SetValue through the public edit lifecycle.
-    winrt::FrameworkElement CurrentEditingElement() const;
-
-    // Turns a row's container-level item into the object an edit writes to. Identity today; the
-    // seam a wrapping layer (grouping) changes in one place. Public so TableViewRow's gesture
-    // handler resolves the edit target exactly the way the control does - when those disagreed,
-    // begin-edit failed on every row.
-    winrt::IInspectable UnwrapEditingDataItem(winrt::IInspectable const& item) const;
+    // Turns a row's container-level item into the data item. Identity today; the seam a wrapping
+    // layer (grouping) changes in one place.
+    winrt::IInspectable UnwrapDataItem(winrt::IInspectable const& item) const;
 
     // Identity comparison that survives boxing and re-projection. Raw IInspectable equality is not
     // reliable for boxed values, so anything comparing data items must use this.
     static bool SameInspectableIdentity(winrt::IInspectable const& lhs, winrt::IInspectable const& rhs);
-
-    bool BeginEdit();
-    bool BeginEdit(winrt::IInspectable const& item, winrt::TableViewColumn const& column);
-    bool CommitEdit();
-    bool CommitEditInternal(EditingUnit unit);
-    bool CancelEdit();
-    bool CancelEditInternal(EditingUnit unit);
-
-    // Forced teardown (source-driven reset / ItemsSource replacement / unload). Cannot be vetoed.
-    // sourceReplaced: the edited item belongs to a data set the control is leaving.
-    bool TerminateEditForReset(bool force, bool sourceReplaced = false);
-    // Same, but leaves the edited row's visuals alone. For callers inside a layout pass, where
-    // restoring the display child would mutate the tree during measure.
-    //
-    // insideLayoutPass additionally defers the app-visible NOTIFICATIONS (CellEditEnding /
-    // EditEnded) onto the dispatcher. Raising them synchronously runs app code inside
-    // ItemsRepeater's measure, and a handler that touches the tree or invalidates layout
-    // re-enters the pass we are standing in and fail-fasts. Pass true only from a genuine layout
-    // pass - the DP-change callers are re-entrant for FOCUS reasons, not layout ones.
-    bool TerminateEditWithoutVisualRestore(bool insideLayoutPass = false, bool sourceReplaced = false);
-
-    // Runs an app-visible notification now, or on the dispatcher when we are inside a layout pass.
-    void PostEditNotification(std::function<void()> notify);
-
-    // Closes an open edit when the column it is on becomes read-only. Called by
-    // TableViewColumn::OnPropertyChanged, which cannot reach the edit state itself.
-    void OnColumnIsReadOnlyChanged(winrt::TableViewColumn const& column);
-    // Control-initiated reshape (sort / group / expand). Stays cancelable.
-    bool TryTerminateEditForControlInitiatedReshape();
-
-    // Defer a source-reshaping operation until the open edit closes. Opaque action, so editing
-    // needs no compile-time knowledge of sorting, grouping or expansion.
-    void QueueCoalescedEditReshape(std::function<void()> operation);
-    // Unlike the queue above, survives a vetoed close and replays only once no edit is open.
-    void QueueReshapeAfterEditCloses(std::function<void()> operation);
-    void ClearCoalescedEditReshape();
-    void DrainCoalescedEditReshape();
-
-    // ----- Editing input gestures (TableView_EditingInput.cpp) -----
-    // The pointer gesture lives on TableViewRow: the row owns its cells, so it is the level that
-    // can resolve which cell a press landed on.
-
-    void OnKeyDownForEditing(
-        const winrt::IInspectable& sender,
-        const winrt::KeyRoutedEventArgs& args);
-    void OnLosingFocusForEditing(
-        const winrt::IInspectable& sender,
-        const winrt::Microsoft::UI::Xaml::Input::LosingFocusEventArgs& args);
-    void QueueFocusLossCommit();
-    void CompleteFocusLossCommit();
-    // Keeps the Escape that closed an editor's flyout from also cancelling the edit.
-    void MarkEditorFlyoutClosing();
 
     // ----- Selection (TableView_Selection.cpp) -----
     // SelectionModel owns the selected index and reconciles it across collection changes; this
@@ -560,19 +613,9 @@ public:
 
     void RefreshRowSelectionState(winrt::TableViewRow const& row);
     void RefreshRowSelectionState(winrt::TableViewRow const& row, int32_t selectedIndex);
-    void RefreshRowHierarchyState(winrt::TableViewRow const& row, int32_t index);
 
-    // Restamps realized rows after a reshape; rows that kept their index are not re-prepared.
-    void RefreshRealizedRowHierarchyState();
-
-    // Deferred and coalesced: element indices are only trustworthy after the repeater reconciles.
-    void QueueRefreshRealizedRowHierarchyState();
-
-    // Rewired whenever the pipeline re-reads the row view.
-    void UpdateRowHierarchyResetSubscription();
-    void OnRowsSourceResetForHierarchy(
-        const winrt::IInspectable& sender,
-        const winrt::NotifyCollectionChangedEventArgs& args);
+    // Re-applies the lead-cell offset of realized rows after the metrics it reads changed.
+    void RefreshRealizedRowLeadCellOffsets();
 
     // For the automation peers, which cannot reach the private members. Both read the model.
     int32_t SelectedIndexInternal() const;
@@ -583,8 +626,10 @@ public:
     // Item-based because the element factory is only handed the item.
     TableViewRowKind GetRowKindForItem(winrt::IInspectable const& item) const;
     winrt::hstring GetGroupHeaderNameCandidate(GroupedEntry const& entry);
-    bool TryGetTableViewSourceRowInfo(int32_t rowIndex, TableViewRowInfo& rowInfo) const;
-    bool IsTableViewSourceGrouped() const;
+    bool TryGetRowInfo(int32_t rowIndex, TableViewRowInfo& rowInfo) const;
+    TableViewRowMetadataProvider RowMetadataInternal() const { return m_tableViewSourceRowMetadata; }
+    // True when the rows include group headers.
+    bool IsGroupedRowSource() const;
     // True when the flat row at `index` is a group header rather than a data row. Group headers
     // share the flat projection (and its index space) with data rows, but are not selectable and
     // must be recognized by keyboard navigation as valid focus anchors.
@@ -594,17 +639,17 @@ public:
     // target group's identity immediately and apply the mutation on a later turn.
     void ToggleGroupExpansion(winrt::UIElement const& container);
     void SetGroupExpansion(winrt::UIElement const& container, bool expand);
-    // Expands the row and all descendants (Multiply key). Same deferral as above.
-    void ExpandRowSubtree(winrt::UIElement const& container);
 
-    // Tree keyboard navigation. Each moves row focus and returns whether it did.
-    bool TryFocusParentRow(winrt::UIElement const& container);
-
-    // Public bulk expansion commands (from TableView IDL), one pair per axis.
     void ExpandAllGroups();
     void CollapseAllGroups();
-    void ExpandAllRows();
-    void CollapseAllRows();
+    void ExpandGroup(winrt::IInspectable const& groupKey);
+    void CollapseGroup(winrt::IInspectable const& groupKey);
+
+    // Displayed-row index space, the one Select/SelectedIndex use: group headers take slots.
+    int32_t IndexOf(winrt::IInspectable const& item);
+    void StartBringItemIntoView(int32_t index, winrt::BringIntoViewOptions const& options);
+    // Expands the item's collapsed groups first; the index is found again on each attempt.
+    void StartBringItemIntoView(winrt::IInspectable const& item, winrt::BringIntoViewOptions const& options);
 
     // The peer resolves the row index of its header through the repeater rather than a tree walk.
     winrt::ItemsRepeater GetRowsRepeaterForPeer() const { return m_rowsRepeater.get(); }
@@ -618,13 +663,25 @@ public:
     bool SortByColumn(const winrt::TableViewColumn& column, winrt::SortDirection direction);
     bool ToggleSortDirection(const winrt::TableViewColumn& column);
     bool ClearSort();
+    // Pointer, keyboard and UIA Invoke: the only callers CanUserSort/CanUserSortColumns gate.
+    bool ToggleSortDirectionFromUserInput(const winrt::TableViewColumn& column);
+    // The app wrote TableViewColumn.SortDirection (not the control). Display only.
+    void OnColumnSortDirectionSetByApp(const winrt::TableViewColumn& column, winrt::SortDirection direction);
+    // The lit direction is the app's (set through SortDirection, or its own source sort), not one this table applied.
+    bool IsSortLitOnlyByAppInternal() const { return IsSortLitOnlyByApp(); }
+    // A column's sort key (CustomSortComparer, SortMemberPath, DisplayMemberBinding) changed: re-sorts
+    // a column this table sorted on its new key, or clears its sort when it has no key left.
+    void OnColumnSortKeyChanged(const winrt::TableViewColumn& column);
+    // The chevron and click handler are stamped at header-build time; rebuilds when sortability changed.
+    void RefreshHeaderSortability(const winrt::TableViewColumn& column);
+    void RaiseColumnSortStateAutomationChanged(const winrt::TableViewColumn& column, winrt::SortDirection oldDirection);
 
     // Republishes every realized header chevron from its column's SortDirection DP. A push rather
     // than a binding: SortIndicatorDirection and SortDirection are distinct WinRT enums, so a
     // {Binding} between them silently does nothing. Called by TableViewColumn.
     void RefreshSortIndicators();
-    // CanSort gates whether the chevron is built at all, so a runtime flip needs a header rebuild.
-    void OnColumnCanSortChanged(const winrt::TableViewColumn& column);
+    // CanUserSort gates whether the chevron and click handler are built, so a runtime flip needs a header rebuild.
+    void OnColumnCanUserSortChanged(const winrt::TableViewColumn& column);
     void OnCanUserSortColumnsPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     // Drops a column that has left Columns from the active sort state. Returns true when the sort
     // state changed.
@@ -638,7 +695,6 @@ private:
     enum class HeaderRelease { All, DetachedColumns, Column };
     void ReleaseHeaderCells(const winrt::Panel& host, HeaderRelease scope = HeaderRelease::All, const winrt::TableViewColumn& column = nullptr);
     void MoveHeaderFocusOffRemovedColumn(const winrt::Panel& host, const winrt::FrameworkElement& removedCell, const winrt::TableViewColumn& removedColumn, winrt::FocusState focusState);
-    bool FocusBodyAfterHeaderRemoval(winrt::FocusState focusState);
     void RebuildHeadersCore();
     winrt::Style CompatibleHeaderStyle(const winrt::Style& style);
     winrt::TableViewColumn GetFocusedHeaderColumn(const winrt::Panel& host, winrt::FocusState& focusState) const;
@@ -667,6 +723,7 @@ private:
     // Index of `item` in the ItemsSource, by identity; -1 when absent or the source is not set.
     // Still needed because SelectionModel indexes but does not look items up.
     int32_t IndexOfItem(winrt::IInspectable const& item) const;
+    bool IsDisplayedItemMatch(winrt::IInspectable const& row, winrt::IInspectable const& target, bool targetIsValue) const;
 
     // The selected item for an already-read index, so a caller that has one does not rebuild the
     // model's IndexPath just to resolve it again.
@@ -674,6 +731,38 @@ private:
 
     // The realized container for a data index, or null.
     winrt::TableViewRow FindRealizedRowForIndex(int32_t index);
+
+    // StartBringItemIntoView: one pending request, retried after layout until the rows can realize it.
+    int32_t DisplayedRowCount() const;
+    winrt::ItemsSourceView DisplayedRowsView() const;
+    bool HasPendingBringIntoView() const noexcept { return m_pendingBringIntoViewIndex >= 0 || m_pendingBringIntoViewByItem; }
+    void StartPendingBringIntoView(int32_t index, winrt::BringIntoViewOptions const& options);
+    void BringItemIntoViewCore(winrt::IInspectable const& item, winrt::BringIntoViewOptions const& options, uint64_t request);
+    void ArmPendingBringIntoView();
+    void CancelPendingBringItemIntoView();
+    void RevokePendingBringIntoViewLayout();
+    bool TryBringPendingItemIntoView();
+    void PostPendingBringIntoViewAttempt();
+    void RunPendingBringIntoViewAttempt();
+    bool IsBringIntoViewSatisfied(winrt::FrameworkElement const& element, winrt::BringIntoViewOptions const& options) const;
+    static constexpr int32_t s_bringIntoViewPasses{ 3 };
+    // Layout passes to wait for an issued scroll to apply before re-issuing.
+    static constexpr int32_t s_bringIntoViewWaits{ 10 };
+    bool m_bringIntoViewIssued{ false };
+    bool m_bringIntoViewAttemptInProgress{ false };
+    int32_t m_bringIntoViewPassesLeft{ 0 };
+    int32_t m_bringIntoViewWaitsLeft{ 0 };
+    double m_bringIntoViewIssueOffset{ 0.0 };
+    int32_t m_pendingBringIntoViewIndex{ -1 };
+    winrt::BringIntoViewOptions m_pendingBringIntoViewOptions{ nullptr };
+    winrt::event_token m_pendingBringIntoViewLayoutToken{};
+    // The item overload's request follows its item: the index is resolved again on each attempt, so a reshape (a
+    // GroupExpanding handler's lazy load) does not cancel it. A source swap does.
+    bool m_pendingBringIntoViewByItem{ false };
+    tracker_ref<winrt::IInspectable> m_pendingBringIntoViewItem{ this };
+    // Bumped by each StartBringItemIntoView and by a source swap, so an item request that runs group handlers can tell
+    // it was superseded while they ran.
+    uint64_t m_bringIntoViewRequest{ 0 };
 
     void PushSelectionProperties();
     void RaiseSelectionChanged(winrt::IInspectable const& addedItem);
@@ -711,8 +800,10 @@ private:
     bool ShouldDeferSelectionRequest();
     void ClearPendingSelection();
     bool DrainPendingSelection();
+    // Select / Deselect / DeselectAll and user gestures: supersede any held or pending restore.
+    void ApplyExplicitSelection(int32_t index);
 
-    winrt::SelectionModel m_selectionModel{ nullptr };
+    tracker_ref<winrt::SelectionModel> m_selectionModel{ this };
     winrt::SelectionModel::SelectionChanged_revoker m_selectionModelChangedRevoker{};
     // The app fault that left OnSelectionModelSelectionChanged during the CallSelectionModel in progress (depth).
     TableViewTip::AppFaultHop m_selectionModelAppFault;
@@ -737,16 +828,22 @@ private:
     // "restored".
     tracker_ref<winrt::IInspectable> m_stickySelectedItem{ this };
 
-    // Tree sources only: node key of m_stickySelectedItem, so a re-created row keeps selection
-    // across the Reset. Used only for Reset restore, never across a source swap.
-    winrt::hstring m_stickySelectedIdentity;
-    winrt::hstring m_pendingSelectedIdentity;
-    winrt::hstring HierarchyIdentityForIndex(int32_t index) const;
-
     // Armed by OnSelectionSourceReset when a Reset drops the selection with a surviving sticky item,
     // consumed by OnSelectionItemsSourceCollectionChanged to run the identity restore once the
     // model has reconciled.
     bool m_resetSelectionRestorePending{ false };
+
+    // Armed by OnSelectionSourceReset when the selected row leaves a view but its item stays in the
+    // source (a live sort, filter or group move: ItemRemoved, then ItemInserted elsewhere). The row is
+    // re-selected when it comes back, or the clear is published at the end of the turn.
+    bool m_moveSelectionRestorePending{ false };
+    // Bumped by each selection request of the app or the user (ApplyExplicitSelection), so an operation that restores a
+    // selection it captured (a header sort) can tell a newer one was made meanwhile.
+    uint64_t m_explicitSelectionRequest{ 0 };
+    bool IsItemInViewSource(winrt::IInspectable const& item) const;
+    void FinishMoveSelectionRestore();
+    // Publishes the outcome of a suppressed restore once: properties, chrome, UIA and SelectionChanged.
+    void PublishRestoredSelection();
 
     // Bumped on every publish so a re-entrant one can tell that a newer selection overtook it and
     // it must not finish its own (now stale) notification.
@@ -766,109 +863,19 @@ private:
     // (it clears the selection unconditionally) and so always keeps its original registration.
     // Re-registering these two against the same view would move them behind the model's and invert
     // the detector -> model -> restamp order ResolveSelectionAfterSourceChange documents.
-    winrt::ItemsSourceView m_selectionCollectionChangedView{ nullptr };
-    winrt::ItemsSourceView m_selectionResetDetectorView{ nullptr };
+    tracker_ref<winrt::ItemsSourceView> m_selectionCollectionChangedView{ this };
+    tracker_ref<winrt::ItemsSourceView> m_selectionResetDetectorView{ this };
 
 private:
-    // Explicit edit lifecycle, replacing four independent booleans whose 16 nominal combinations
-    // encoded the real invariants only in the ordering of guards spread across five methods.
-    //
-    //   None      -> no edit open.
-    //   Beginning -> inside BeginningEdit; reentrant edit operations are rejected.
-    //   Editing   -> edit open and interactive.
-    //   Ending    -> inside CellEditEnding/RowEditEnding, or waiting on a deferral one took.
-    //
-    // Legal: None->Beginning->{None, Editing}; Editing->Ending->{Editing, None}, where
-    // Ending->Editing is the veto/validation-failure path that keeps the edit open.
-    enum class EditState
-    {
-        None,
-        Beginning,
-        Editing,
-        Ending,
-    };
-
-    EditState m_editState{ EditState::None };
-
-    // True once this edit has written to the data item. A validation failure keeps the edit open
-    // AFTER the write, so a later cancel has to push the pre-edit value back to the source rather
-    // than only restoring the editor.
-    bool m_editSourceWritten{ false };
-
-    // True while a forced teardown arrived during the Beginning window, where EndCurrentEdit cannot
-    // close the edit. BeginEdit re-checks it and unwinds instead of promoting to Editing over a row
-    // that has already been recycled onto a different item.
-    bool m_abandonPendingBeginEdit{ false };
-
-    // True only while a queued reshape is replaying, so the drain is not re-entered by it.
-    bool m_isApplyingCoalescedEditReshape{ false };
-
-    // Bumped when a forced teardown closes an edit awaiting a deferral, so a late completion can
-    // recognise itself as stale.
-    uint32_t m_editGeneration{ 0 };
-
-    // Pending source-reshaping operations. A deque, not a vector: the drain pops from the front so
-    // replay order matches arrival order.
-    std::deque<std::function<void()>> m_pendingEditReshapes;
-    std::deque<std::function<void()>> m_reshapesAfterEditCloses;
-
-    // Keyboard/focus position. Deliberately NOT redefined while an edit is open, so a value read
-    // inside an EditEnding handler stays valid once the edit closes.
+    // Keyboard/focus position.
     tracker_ref<winrt::IInspectable> m_currentItem{ this };
-    tracker_ref<winrt::TableViewColumn> m_currentColumn{ this };
 
-    // True while a teardown must not touch the edited row's visuals (recycle / rebuild paths).
-    bool m_suppressEditVisualRestore{ false };
-    // True only while tearing down from inside ItemsRepeater's measure/arrange. Distinct from
-    // m_suppressEditVisualRestore, which is also set by DP-change callbacks where the hazard is
-    // focus re-entrancy rather than layout re-entrancy.
-    bool m_insideLayoutPass{ false };
+    uint32_t m_layoutCallbackDepth{ 0 };
 
     void SetCurrentItem(winrt::IInspectable const& item);
-    void UpdateCurrentColumn(winrt::TableViewColumn const& column);
 
-    // Shared tail of the synchronous and deferred edit-close paths.
-    bool CompleteEditEnd(EditingUnit unit, winrt::TableViewEditAction action, bool honorCancel, bool vetoed, ActionTip* tip = nullptr);
-    // The cell being edited. Distinct from m_currentItem/m_currentColumn, which track focus.
-    tracker_ref<winrt::IInspectable> m_currentEditItem{ this };
-    tracker_ref<winrt::TableViewColumn> m_currentEditColumn{ this };
-    tracker_ref<winrt::TableViewRow> m_currentEditRow{ this };
-
-    // Whatever the column's PrepareCellForEdit handed back, returned to it on cancel.
-    tracker_ref<winrt::IInspectable> m_editUneditedValue{ this };
-
-    bool RaiseBeginningEdit(winrt::IInspectable const& item, winrt::TableViewColumn const& column, ActionTip& tip);
-    // Returns Vetoed or Completed. Synchronous: there is no deferral in this release, so a handler
-    // must set Cancel before it returns.
-    enum class EditEndingResult { Vetoed, Completed };
-    EditEndingResult RaiseEditEnding(
-        EditingUnit unit,
-        winrt::TableViewEditAction action,
-        bool honorCancel,
-        ActionTip* tip);
-
-    bool TryResolveFocusedCell(winrt::IInspectable& item, winrt::TableViewColumn& column);
-    bool TryResolveCurrentCell(winrt::IInspectable& item, winrt::TableViewColumn& column);
-    bool TryResolveCurrentCellForEdit(winrt::IInspectable& item, winrt::TableViewColumn& column);
     bool TryGetItemAtRowIndex(int32_t rowIndex, winrt::IInspectable& item) const;
     winrt::TableViewRow FindRealizedRowForItem(winrt::IInspectable const& item);
-    bool TryBeginEditVisual(winrt::IInspectable const& item, winrt::TableViewColumn const& column);
-    // Beginning -> None without touching the row's visual or the item transaction.
-    void ResetPendingBeginEdit();
-
-    void EndEditVisual(winrt::TableViewEditAction action, ActionTip* tip);
-
-    // Applies the outcome of an edit close: writes or reverts, tears down the visual, clears state.
-    // Shared by the synchronous and deferred paths so they cannot drift.
-    bool FinishEditTeardown(EditingUnit unit, winrt::TableViewEditAction action, bool honorCancel, ActionTip* tip);
-    bool EndCurrentEdit(EditingUnit unit, winrt::TableViewEditAction action, bool honorCancel);
-
-    // Scoped to the property the edited column writes; falls back to the object-level check only
-    // when the column reports no single editing property path.
-    bool HasBlockingValidationErrors(
-        winrt::IInspectable const& item,
-        winrt::TableViewColumn const& column,
-        ActionTip* tip = nullptr);
 
 private:
     // A synchronous action owns its own operation state (and TiP test, when the operation has one) and shares the
@@ -916,7 +923,6 @@ private:
         std::optional<HRESULT> m_recoveredError;
     };
 
-    void AttachSourceTip(winrt::TableViewSource const& source);
     // Whether a synchronous action is tracked: only while a loaded session is active and the rows are not drained.
     bool TracksTipActions() const noexcept { return m_telemetrySession.active && !m_rowsSourceDrained; }
     uint64_t BeginTipOperation(TableViewTip::Operation operation, bool admitted = true) noexcept;
@@ -925,11 +931,6 @@ private:
     // App code failed (threw, or its write did not land) and TableView carried on without rethrowing.
     void NoteRecoveredAppFault(TableViewTip::Operation operation, TableViewTip::Stage stage,
         TableViewTip::AppFaultKind kind, std::optional<HRESULT> error) noexcept;
-    // A column's editing hook threw and TableView carried on. The hooks are TableView's code, so this fails the action
-    // (or, without one, is reported as TableView's recovered failure), unless app code it ran threw (appFault): then it
-    // is recovered as the app's.
-    void NoteColumnFault(ActionTip* tip, TableViewTip::Operation operation, HRESULT error,
-        std::optional<TableViewTip::AppFaultKind> appFault = std::nullopt) noexcept;
     ActionTip* CalloutAction() const noexcept;
     // An app fault ignores the operation; any other failure fails it.
     void FailTipOperation(uint64_t generation, TableViewTip::Stage stage, std::optional<TableViewTip::Fault> fault) noexcept;
@@ -965,7 +966,6 @@ private:
     uint64_t m_tipLifetimeGeneration{};
     TableViewTip::IgnoreReason m_tipCancellationReason{ TableViewTip::IgnoreReason::Cancelled };
     uint32_t m_tipMutationDepth{};
-    uint32_t m_tipSourceMutationDepth{};
     winrt::event_token m_tipInitializationLayoutToken{};
     bool m_templateApplied{};
     // The applied template lacks PART_RowsRepeater, PART_HeaderRow or PART_HeaderHost (TableView_Instance).
@@ -993,6 +993,10 @@ private:
     void OnBodyScrollerViewChanged(
         const winrt::IInspectable& sender,
         const winrt::ScrollViewerViewChangedEventArgs& args);
+    void SyncHeaderScroller();
+    void StartHeaderScrollAnimation();
+    void UpdateHeaderScrollOffset();
+    void StopHeaderScrollAnimation();
 
     // Defer ScrollViewer ancestor lookup until Loaded because ScrollViewer template names are shadowed.
     void OnHeaderHostLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
@@ -1001,6 +1005,7 @@ private:
     // ThemeSettings must be created once a XamlRoot/WindowId is available (Loaded); its Changed handler
     // refreshes HC-dependent resources directly on the UI thread (Changed is raised there).
     void OnTableViewLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
+    void OnXamlRootChanged(const winrt::XamlRoot& sender, const winrt::XamlRootChangedEventArgs& args);
     void OnThemeSettingsChanged(const winrt::Microsoft::UI::System::ThemeSettings& sender, const winrt::IInspectable& args);
 
     void UpdateHeaderVisibility();
@@ -1008,6 +1013,7 @@ private:
     void RefreshGridLinesOnRealizedRows();
     void QueueTerminalGridLineRefresh(bool isGeometryRetry = false);
     void RefreshTerminalGridLines();
+    std::optional<winrt::Rect> GetInnerBorderBounds();
     std::optional<bool> ShouldSuppressTrailingGridLine();
     std::optional<bool> ShouldSuppressBottomGridLine(
         const winrt::FrameworkElement& element,
@@ -1032,31 +1038,37 @@ private:
     void ClearGroupHeaderElement(winrt::TableViewGroupHeader const& header);
     void UpdateGroupHeaderWidth(winrt::TableViewGroupHeader const& header);
 
+    // A header sort this table wrote: a new view of the same SourceCollection gets it back, new data drops it.
+    // WPF drops it on any ItemsSource change; kept deliberately so a rebuilt view keeps the user's order.
+    // Dormant while there is no view, or the view is an unsortable IsSourceGrouped view of the same data.
+    struct TableSortIntent
+    {
+        winrt::weak_ref<winrt::TableViewColumn> Column;
+        winrt::SortDirection Direction{ winrt::SortDirection::None };
+        winrt::weak_ref<winrt::IInspectable> SourceCollection;
+        bool Dormant{ false };
+    };
+
     // Split responsibilities driven off the ItemsSource DP:
-    //   AdoptItemsSource   - source lifetime. Runs only when ItemsSource actually changes: normalize
-    //                        a plain collection into a control-owned TableViewSource, detach the
-    //                        previous source, adopt the new one, and wire its owner + handlers.
-    //   RefreshRowsPipeline- pushes the active source's view into the repeater (identity-guarded),
+    //   AdoptItemsSource   - source lifetime. Runs only when ItemsSource actually changes: routes the
+    //                        source through a view and builds the row projection over it.
+    //   RefreshRowsPipeline- pushes the projection's rows into the repeater (identity-guarded),
     //                        re-reads its row-metadata provider, and re-resolves empty-state +
     //                        selection. Runs on every re-entry (template applied, repeater
-    //                        reloaded, shaping verb) with no lifetime work.
-    // reclaimActiveSource: re-bind the source this table released on Unloaded, or retry a refused one.
-    void AdoptItemsSource(bool reclaimActiveSource = false);
-    void ReclaimItemsSource();
+    //                        reloaded, projection rebuilt) with no lifetime work.
+    // sortIntent: the table's header sort on the view being replaced (TakeTableSortIntent).
+    void AdoptItemsSource(std::optional<TableSortIntent> sortIntent = std::nullopt);
     void RefreshRowsPipeline();
-    // Raised by the bound TableViewSource when a shaping verb swapped its projection
-    // (grouped <-> flat), so the cached view / row metadata are re-read.
-    void OnTableViewSourceProjectionChanged();
-    // Raised by the bound TableViewSource after a shaping verb rewrote the projection. A
-    // programmatic reshape has no input event behind it, so this is the only thing that tells a
-    // UIA client its cached rows are stale. reorderOnly separates a pure re-sort (same children,
-    // new order) from a membership change.
-    void OnTableViewSourceShapingChanged(bool reorderOnly);
-    // Last writer wins between the two sort front-ends. The control owns ONE axis and publishes
-    // the chevron from it; TableViewSource.Sort declares an untokenized axis the control cannot
-    // address. When the app declares or clears a sort directly on the source, the control stands
-    // down: it drops its own axis and every column's SortDirection, so the rows are ordered by
-    // exactly one sort and no chevron claims an axis that is not primary (or no longer exists).
+    // Re-reads the projection's rows and row metadata without touching the repeater.
+    void RefreshCachedProjection();
+    // Raised by the row flattener after it rebuilt (flat <-> grouped, or a group set rebuilt in place),
+    // so the cached view / row metadata are re-read.
+    void OnFlattenedRowsChanged();
+    // After a sort the view applied: restores body focus and tells a UIA client the rows were reordered
+    // (a programmatic re-sort has no input event behind it).
+    void OnRowsReorderedBySort();
+    // The arrow follows the view's primary SortDescription: a sort the app (or another consumer of the
+    // view) applies lights the column that sorts the same path.
     void ReconcileSortStateWithSource();
     void QueueReconcileSortStateWithSource();
     // Suppresses ReconcileSortStateWithSource for the duration of a control-initiated verb, whose
@@ -1076,30 +1088,48 @@ private:
     void UpdateEmptyState();
     void UpdateItemsSourceCollectionChangedSubscription();
     void OnItemsSourceCollectionChanged(const winrt::IInspectable& sender, const winrt::IInspectable& args);
+    // Released (its delete queued) or found unreachable by the GC while weak references still resolve it: its tracker_refs
+    // and its handlers' managed targets may be collected, so source changes must not reach it.
+    bool IsReleased() const { return m_deleteQueued || (m_reachabilityProbe && !m_reachabilityProbe.safe_get()); }
+    std::atomic<bool> m_deleteQueued{ false };
+    // A DependencyObject only this table references, so the GC finds it reachable exactly when it finds the table
+    // reachable. Not a template part: one can be reachable through another root, and there is none before the template
+    // is applied.
+    tracker_ref<winrt::DependencyObject> m_reachabilityProbe{ this };
 
     winrt::event_token m_columnsVectorChangedToken{};
 
-    // --- TableViewSource binding ---
+    // --- Rows ---
     //
-    // The projection the rows are driven from. For a bound TableViewSource this IS the source's
-    // ItemsSourceView; otherwise it is the raw ItemsSource wrapped. Cached because the shape can
-    // be swapped underneath us by a shaping verb.
-    winrt::ItemsSourceView m_rowsItemsSourceView{ nullptr };
+    // The rows the repeater is driven from: the view itself for flat rows, else the flattener's grouped
+    // rows. Cached because the flattener can switch rows underneath us. A tracker_ref, as every reference here that leads
+    // to the view: a view whose Filter captures the page holding this table must not keep them alive.
+    tracker_ref<winrt::ItemsSourceView> m_rowsItemsSourceView{ this };
 
-    // The single active source, whether the app assigned it or the control synthesized it over a
-    // plain ItemsSource. Held strongly through a tracker_ref: TableViewSource is a ReferenceTracker,
-    // so this edge is visible to the GC's cross-boundary cycle walker (the same reason ItemsRepeater
-    // holds its ItemsSourceView by tracker_ref) and double-retention of an app-assigned source
-    // alongside the ItemsSource DP cannot leak. Also used to detach the previous source on a swap:
-    // binding a different source must clear the old one's owner and handlers, or a source still
-    // subscribed to the app's collection keeps driving a control it no longer belongs to. Released
-    // when ItemsSource changes to null / a different source; the source keeps only a weak
-    // back-pointer to the owner, so this is not a hard cycle. Reassigned exclusively by
-    // AdoptItemsSource, so every other path reads it as a stable answer rather than re-deriving it.
-    tracker_ref<winrt::TableViewSource> m_activeSource{ this };
+    // The CollectionViewSource this table wraps a plain ItemsSource in; null when the app supplied an
+    // ICollectionView. A tracker_ref, so the GC's cycle walker sees this edge into the app's collection.
+    tracker_ref<winrt::Microsoft::UI::Xaml::Data::CollectionViewSource> m_internalViewSource{ this };
+    // Presents the view's items as rows (flat or grouped). Never sorts, filters or groups.
+    // Reassigned only by AdoptItemsSource.
+    std::shared_ptr<TableViewRowFlattener> m_rowFlattener{};
 
-    // Row semantics for the current projection (row kind, identity, group expansion). Null when no
-    // TableViewSource is bound, or when the projection is degraded and carries no shaped identity.
+    // The view's shaping, when it has any; a header sort writes to it (SortDescriptions, or CustomSort for a
+    // CustomSortComparer column). Null for a view that cannot be sorted this way (an app's own ICollectionView,
+    // an IsSourceGrouped view): a header click then raises Sorting only, and the app sorts.
+    tracker_ref<winrt::Microsoft::UI::Xaml::Data::ICollectionViewShaping> m_collectionViewShaping{ this };
+    winrt::Windows::Foundation::Collections::IObservableVector<winrt::Microsoft::UI::Xaml::Data::SortDescription>::VectorChanged_revoker m_collectionViewSortChangedRevoker{};
+    bool m_updatingCollectionViewSort{ false };
+    // The view's CustomSort this table installed for a CustomSortComparer column; the arrow stays
+    // on that column while the view still sorts with it.
+    winrt::Microsoft::UI::Xaml::Data::CollectionViewComparer m_collectionViewCustomSort{ nullptr };
+    // The view's current sort is one this table wrote (not the app's): only then does an implicit
+    // clear remove it, or a new CustomSortComparer re-sort it.
+    bool m_collectionViewSortByTable{ false };
+    // Bumped by each AdoptItemsSource, so one that app code re-entered does not install its rows over the newer ones,
+    // and a sort whose callbacks replaced ItemsSource can tell its view is gone.
+    uint64_t m_itemsSourceAdoption{ 0 };
+    // Row semantics for the current projection (row kind, identity, group expansion). Null for flat rows,
+    // where a row is its item.
     TableViewRowMetadataProvider m_tableViewSourceRowMetadata{};
     // Bumped on every metadata swap so a request captured against the previous provider can tell
     // that the provider which produced its identity is gone. Identities are value-based strings,
@@ -1107,40 +1137,53 @@ private:
     // brand-new source.
     uint64_t m_rowMetadataGeneration{ 0 };
 
-    // Which axis a bulk command drives; both share the coalescing/focus/restamp machinery.
-    enum class BulkExpansionAxis
-    {
-        Groups,
-        Rows,
-    };
-
-    // Bumped when a bulk expand/collapse is REQUESTED (not when a deferred one replays), per axis,
-    // so a queued per-item request that predates the bulk is dropped instead of re-creating the
-    // exception the bulk set erases, while one made after it - or on the other axis - survives.
+    // Bumped when a bulk expand/collapse is REQUESTED (not when a deferred one replays), so a queued
+    // per-group request that predates the bulk is dropped instead of re-creating the exception the
+    // bulk set erases, while one made after it survives.
     uint64_t m_groupBulkExpansionGeneration{ 0 };
-    uint64_t m_rowBulkExpansionGeneration{ 0 };
-    uint64_t& BulkExpansionGeneration(BulkExpansionAxis axis)
+    // Bulk requests posted to the DispatcherQueue and not yet run.
+    uint32_t m_deferredBulkExpansions{ 0 };
+    // Non-zero while a bulk expansion raises GroupExpanding. A handler's ExpandGroup/CollapseGroup for another group is
+    // held then, and applied after the bulk change, in the order made.
+    uint32_t m_bulkExpansionRaisingExpanding{ 0 };
+    struct HeldGroupRequest
     {
-        return axis == BulkExpansionAxis::Rows ? m_rowBulkExpansionGeneration : m_groupBulkExpansionGeneration;
-    }
+        winrt::IInspectable GroupKey{ nullptr };
+        bool Expand{ false };
+        uint64_t BulkGeneration{ 0 };
+    };
+    std::vector<HeldGroupRequest> m_groupRequestsDuringBulkExpansion;
 
-    void RequestGroupExpansion(winrt::UIElement const& container, std::optional<bool> desired, bool subtree = false);
+    void RequestGroupExpansion(winrt::UIElement const& container, std::optional<bool> desired);
     void QueueGroupExpansionByIdentity(
         winrt::hstring const& identity,
-        std::optional<bool> desired,
-        BulkExpansionAxis axis,
-        bool subtree = false);
+        std::optional<bool> desired);
     void ApplyGroupExpansionByIdentity(
         winrt::hstring const& identity,
         std::optional<bool> desired,
         uint64_t generation,
-        BulkExpansionAxis axis,
-        uint64_t bulkGeneration,
-        bool subtree = false);
+        uint64_t bulkGeneration);
     void RaiseGroupStructureChanged();
+    std::optional<winrt::ExpandCollapseState> TryGetGroupExpandCollapseState(winrt::hstring const& identity);
 
-    void SetBulkExpansion(bool expand, BulkExpansionAxis axis);
-    void ApplyBulkExpansion(bool expand, BulkExpansionAxis axis);
+    // Group identity -> ExpandCollapseState before a toggle that has not reached its header yet.
+    std::unordered_map<winrt::hstring, winrt::ExpandCollapseState> m_pendingGroupExpansionStates;
+    // Cleared with m_rowMetadataGeneration: identities are only meaningful within one projection.
+    std::unordered_map<winrt::hstring, winrt::AutomationPeer> m_groupAutomationElements;
+
+    void SetBulkExpansion(bool expand);
+    bool DeferBulkExpansionIfBusy(bool expand, uint64_t bulkGeneration);
+    void ApplyBulkExpansion(bool expand);
+    void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand);
+    void SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool expand, uint64_t bulkGeneration);
+    static std::optional<winrt::hstring> ResolveGroupArgument(TableViewRowFlattener const& flattener, winrt::IInspectable const& argument);
+    // Never raised inside measure or arrange: every caller runs on a later turn or is posted out of layout.
+    void RaiseGroupExpanding(winrt::IInspectable const& groupKey, winrt::IInspectable const& group);
+    void RaiseGroupExpandingFor(winrt::hstring const& identity, winrt::IInspectable const& groupKey, winrt::IInspectable const& group);
+    bool IsRaisingGroupExpanding(winrt::hstring const& identity) const;
+    // Identities whose GroupExpanding is being raised; a nested request for one of them is a no-op.
+    std::vector<std::pair<winrt::hstring, uint64_t>> m_groupsRaisingExpanding;
+    void RaiseGroupCollapsed(winrt::IInspectable const& groupKey, winrt::IInspectable const& group);
 
     void ForEachRealizedGroupHeader(std::function<void(winrt::TableViewGroupHeader const&, int32_t)> const& fn);
 
@@ -1152,15 +1195,17 @@ private:
     // structural reshape that recycles the focused header container, dropping focus (and its
     // visual) to nothing. Capture the header's identity + FocusState at gesture time, then restore
     // focus to the same group's header after the relayout settles, unless focus left the table.
-    // Also covers focused hierarchical rows a reset recycles (keyboard / programmatic focus only).
     void CaptureContainerFocusForRestore(
         winrt::UIElement const& container,
         winrt::hstring const& identity,
         winrt::FocusState gestureState = winrt::FocusState::Unfocused);
     winrt::hstring CaptureFocusedContainerForRestore();
     void RestoreContainerFocusIfPending(winrt::hstring const& identity);
+    // adoption: the ItemsSource adoption the restore was armed in; a restore armed for another source does nothing.
     void ArmContainerFocusRestore(
-        winrt::hstring const& identity, winrt::FocusState focusState, bool fromPointerGesture, int32_t attemptsLeft);
+        winrt::hstring const& identity, winrt::FocusState focusState, bool fromPointerGesture, int32_t attemptsLeft, uint64_t adoption);
+    // Drops a pending group header focus restore: the source it was armed for is replaced.
+    void CancelContainerFocusRestore();
     bool FocusContainerByIdentity(
         winrt::hstring const& identity, winrt::FocusState focusState, bool fromPointerGesture, bool finalAttempt);
     static constexpr int32_t s_containerFocusRestoreAttempts{ 4 };
@@ -1181,42 +1226,105 @@ private:
 
     // --- Sorting ---
     //
-    // Re-validated after every point where app code could have run (a Sorting handler, or an
-    // edit-ending handler): the columns collection may have changed underneath the request that is
-    // still in flight.
-    // requireCanSort=false is only for clearing a column that has just opted out of sorting.
+    // Re-validated after every point where app code could have run (a Sorting handler): the
+    // columns collection may have changed underneath the request that is still in flight.
+    // requireCanSort=false skips the sort-key check; only for clearing a column's own sort.
     bool IsSortRequestStillValid(const winrt::TableViewColumn& column, bool requireCanSort = true) const;
     bool IsSortClearStillValid() const;
     bool CanSortColumnNow(const winrt::TableViewColumn& column, bool requireCanSort = true) const;
-    // False when the active source cannot order its rows (a null item or one object twice).
-    bool CanApplySortTo(winrt::SortDirection direction) const;
-    // The source the rows are projected through, app-assigned or synthesized. Non-null means the
-    // control can reshape the rows itself.
-    winrt::TableViewSource ShapingSourceInternal() const;
     // Writes the single-column sort state into the columns; does not reshape.
     void ApplySingleColumnSortState(const winrt::TableViewColumn& column, winrt::SortDirection direction);
-    // Applies the current sort state to the bound TableViewSource. Returns false when there is no
-    // TableViewSource, or the trigger column resolves no sort key.
-    // explicitClear: the app or user asked to clear, so a clear also removes app-declared axes.
-    // Any other clear (a column leaving, CanUserSortColumns turning off) removes only this table's axis.
-    bool SyncTableViewSourceSort(const winrt::TableViewColumn& trigger, winrt::SortDirection direction, uint64_t tipGeneration, bool explicitClear = false);
-    bool SortByColumnInternal(const winrt::TableViewColumn& column, winrt::SortDirection direction, bool measureTip, bool requireCanSort = true);
+    // Writes the column's sort to the view's ICollectionViewShaping: its SortDescriptions, or, for a
+    // CustomSortComparer column, its CustomSort. Returns false when the view has no shaping, the trigger
+    // resolves no sort key, or the column's comparer threw (the view's previous sort is put back).
+    // explicitClear: the app or user asked to clear, so a clear also removes the app's sort. Any other
+    // clear (a column leaving, CanUserSortColumns turning off) removes only a sort this table wrote.
+    bool CanSortThroughCollectionView(const winrt::TableViewColumn& column, winrt::SortDirection direction) const;
+    // restoring: re-applying a sort to a newly adopted view, before its rows are pushed; skips the row refresh.
+    bool SyncCollectionViewSort(const winrt::TableViewColumn& trigger, winrt::SortDirection direction, bool explicitClear,
+        bool restoring = false);
+    // resort: a key reconcile offering the column's current key; re-sorts even in the same direction,
+    // and a cancel declines that key.
+    bool SortByColumnInternal(const winrt::TableViewColumn& column, winrt::SortDirection direction, bool measureTip,
+        bool requireCanSort = true, bool resort = false);
     bool ClearSortInternal(bool measureTip, bool explicitClear = false);
-    // The lit column describes the app's source sort, not one this table installed.
+    // The bodies of ToggleSortDirection and ClearSortInternal, run inside one sort transition.
+    bool ToggleSortDirectionCore(const winrt::TableViewColumn& column);
+    bool ClearSortCore(bool measureTip, bool explicitClear);
+    // The lit column's direction was set by the app through SortDirection, not applied by this table.
     bool IsSortLitOnlyByApp() const;
-    winrt::TableViewKeySelector GetTableViewSourceSortKeySelector(const winrt::hstring& sortMemberPath);
-    // Re-places a live-tracked item among CustomSortComparer ranks. True if any sort key moved.
-    bool RepositionCustomSortItem(const winrt::IInspectable& item, bool reshapePending);
-    // Drops CustomSortComparer ranks for rows that left the source: `item` when non-null,
-    // otherwise every ranked row not in `liveRows`.
-    void ReleaseCustomSortRows(const winrt::IInspectable& item, const std::vector<winrt::IInspectable>& liveRows);
-    // Re-ranks the control's CustomSortComparer axis after a reclaim; see m_rerankCustomSortOnReconcile.
-    void RerankCustomSortAfterReclaim();
-    bool RaiseSortingAndCheckCanceled(const winrt::TableViewColumn& trigger, winrt::SortDirection direction);
+    enum class SortingOutcome
+    {
+        // No Sorting handler was attached, so the event was not raised.
+        NotRaised,
+        // A handler ran and did not cancel.
+        Handled,
+        Canceled,
+    };
+    // offersKey: the request re-sorts the trigger on its current key, so a cancel declines that key.
+    SortingOutcome RaiseSorting(const winrt::TableViewColumn& trigger, winrt::SortDirection direction, bool offersKey = false);
+
+    // Sorting and Sorted handlers may change a column's sort key. A change made inside a transition
+    // only marks the table dirty; once the outermost transition ends, a reconcile on the next
+    // dispatcher turn compares the sorted column's key with the key the view's sort was written with
+    // (m_installedSortKey) and with the key a cancelled Sorting declined. A decline lasts only while
+    // the column's key still equals it.
+    template <typename F> bool RunSortTransition(F&& transition);
+    void ScheduleSortKeyReconcile(bool allowSynchronous);
+    void ReconcileSortKeys();
+    void ReconcileSortKey(const winrt::TableViewColumn& column);
+    void RecordDeclinedSortKey(const winrt::TableViewColumn& column);
+    void ForgetDeclinedSortKeys(const winrt::TableViewColumn& column = nullptr);
+    // Forgets the column's decline once its key moved off it; true if the key is still declined.
+    bool IsSortKeyStillDeclined(const winrt::TableViewColumn& column);
+    // The installed key is this column's: the view's sort is one this table wrote for it.
+    bool IsInstalledSortKeyFor(const winrt::TableViewColumn& column) const;
+    struct DeclinedSortKey
+    {
+        winrt::weak_ref<winrt::TableViewColumn> Column;
+        winrt::hstring MemberPath;
+        // Weak: the decline must not keep the app's comparer alive. Dead means expired.
+        winrt::weak_ref<winrt::ITableViewSortComparer> Comparer;
+        // Only for a comparer that can't be weakly referenced; compared, never called.
+        winrt::ITableViewSortComparer StrongComparer{ nullptr };
+        bool HasComparer{ false };
+        // Any later key change, even one made while the column was out of the table, ends the decline.
+        uint32_t Generation{ 0 };
+    };
+    // The key the view's current sort was written with: a SortDescription path, or the column's
+    // comparer (compared by identity), and the column's key generation at that time.
+    struct InstalledSortKey
+    {
+        winrt::weak_ref<winrt::TableViewColumn> Column;
+        winrt::hstring MemberPath;
+        winrt::ITableViewSortComparer Comparer{ nullptr };
+        uint32_t Generation{ 0 };
+    };
+    std::optional<InstalledSortKey> m_installedSortKey;
+    std::optional<TableSortIntent> m_tableSortIntent;
+    void RememberTableSortIntent(const winrt::TableViewColumn& column, winrt::SortDirection direction);
+    // The intent, if the current view still sorts with what this table wrote. Called before the sort state is reset
+    // for a new ItemsSource.
+    std::optional<TableSortIntent> TakeTableSortIntent();
+    // A header click, SortByColumn or ToggleSortDirection over a view this table cannot sort (IsSourceGrouped) raised
+    // Sorting, and a handler ran and did not cancel: the handler is taken to order the data, so the dormant header
+    // sort is dropped rather than written to a later view.
+    void ForgetDormantSortIntentForHandledSort();
+    // Writes the intent to the newly adopted view and lights its column, raising no Sorting or Sorted.
+    void RestoreTableSortIntent(const TableSortIntent& intent);
+    // On the rows' Reset: drops the comparer column's sort, and its intent, once the view sorts with another CustomSort.
+    void ForgetReplacedTableComparerSort();
+    std::vector<DeclinedSortKey> m_declinedSortKeys;
+    uint32_t m_sortTransitionDepth{ 0 };
+    bool m_sortKeysDirty{ false };
+    bool m_sortKeyReconcileQueued{ false };
+    bool m_reconcilingSortKeys{ false };
     // Single funnel for "the sort state has been written to the columns": reshapes, restores the
     // selection, raises Sorted, and announces.
     // A non-null trigger is always an explicit request; a null one is explicit only when asked.
-    void RecomputeSortDPsAndRaiseInternal(const winrt::TableViewColumn& trigger, bool measureTip = true, bool explicitClear = false);
+    // applyDirection: write this direction to the trigger's arrow once the reshape succeeded.
+    bool RecomputeSortDPsAndRaiseInternal(const winrt::TableViewColumn& trigger, bool measureTip = true, bool explicitClear = false,
+        std::optional<winrt::SortDirection> applyDirection = std::nullopt);
 
     // Silently drops the active sort when the data set is replaced. See the definition for why this
     // is not ClearSort.
@@ -1228,24 +1336,63 @@ private:
     // re-enter the collection that is still mutating, so the reshape runs on the next turn.
     void QueueClearSortAfterColumnRemoval();
     bool m_clearSortAfterColumnRemovalQueued{ false };
+    // Removes `column` from the sort state; queues the clear when it was sorted.
+    void PurgeLeavingColumnFromSortState(const winrt::TableViewColumn& column);
+    // IObservableVector has no Move, so RemoveAt + InsertAt of the same instance before the queued
+    // clear runs is a move: the column gets its sort back and the clear finds nothing to do.
+    void RestoreSortOfMovedColumn(const winrt::TableViewColumn& column);
+    // Any other change to the sort or to the columns while the column is out makes the restore stale.
+    void CancelPendingSortRestore()
+    {
+        m_sortedColumnPendingRemoval = nullptr;
+        m_sortedColumnPendingRemovalDeclined.reset();
+        m_sortedColumnPendingRemovalAppLit = false;
+    }
+    winrt::weak_ref<winrt::TableViewColumn> m_sortedColumnPendingRemoval;
+    winrt::SortDirection m_sortedColumnPendingRemovalDirection{ winrt::SortDirection::None };
+    std::optional<DeclinedSortKey> m_sortedColumnPendingRemovalDeclined;
+    // The leaving column's direction was one the app only displayed.
+    bool m_sortedColumnPendingRemovalAppLit{ false };
 
-    // v1 is single-column sort, so this holds at most one entry. It stays a vector because the
-    // clear/purge walks are written against the collection and multi-column sort is the expected
-    // next step. Weak refs: a column removed from Columns must not be kept alive by sort state.
+    // At most one entry (single-column sort). Weak refs: sort state must not keep a removed column alive.
     std::vector<tracker_ref<winrt::TableViewColumn>> m_sortedColumns;
-    TableViewSourceSortBinding m_tableViewSourceSort;
+    // The lit column's direction was written by the app through SortDirection and has not ordered the rows.
+    bool m_sortDisplaySetByApp{ false };
+    // The control's own SortDirection writes run inside this scope; app writes made meanwhile are
+    // applied when the outermost scope ends.
+    [[nodiscard]] auto BeginSortStateUpdate()
+    {
+        ++m_sortStateUpdateDepth;
+        return gsl::finally([this]() { EndSortStateUpdate(); });
+    }
+    void EndSortStateUpdate() noexcept;
+    std::vector<winrt::TableViewColumn> SnapshotSortedColumns() const;
+    uint32_t m_sortStateUpdateDepth{ 0 };
+    // Set by SyncCollectionViewSort when the column's comparer threw while the view sorted.
+    std::optional<TableViewTip::ContainedFaults> m_sortAbortedByComparerFault;
+    std::vector<winrt::weak_ref<winrt::TableViewColumn>> m_deferredAppSortWrites;
+    void AdoptColumnSortDirection(winrt::TableViewColumn const& column);
 
     tracker_ref<winrt::ItemsRepeater> m_rowsRepeater{ this };
     tracker_ref<winrt::ContentControl> m_emptyStatePresenter{ this };
     tracker_ref<winrt::FrameworkElement> m_headerRow{ this };
     tracker_ref<winrt::Panel> m_headerHost{ this };
     tracker_ref<winrt::ScrollViewer> m_headerScroller{ this };
+    winrt::ScrollViewer::ViewChanged_revoker m_headerScrollerViewChangedRevoker{};
     winrt::UIElement::ContextRequested_revoker m_headerContextRequestedRevoker{};
-    winrt::UIElement::ContextRequested_revoker m_templateRootContextRequestedRevoker{};
     // Keeps the header band locked to the body when focus moves to an off-screen header.
     winrt::UIElement::BringIntoViewRequested_revoker m_headerBringIntoViewRevoker{};
     winrt::UIElement::BringIntoViewRequested_revoker m_bodyBringIntoViewRevoker{};
+    // Targets of the requests ReleaseRowsRepeaterAnchor raised; OnBodyBringIntoViewRequested swallows them.
+    std::vector<winrt::weak_ref<winrt::UIElement>> m_anchorReleaseTargets;
+    // A release asked for while unloaded, when no bring-into-view request can route; retried on Loaded.
+    bool m_anchorReleaseDeferred{ false };
     tracker_ref<winrt::ScrollViewer> m_bodyScroller{ this };
+    double m_headerRequestedOffset{ std::numeric_limits<double>::quiet_NaN() };
+    // The expression doesn't keep the property sets it reads alive.
+    winrt::ExpressionAnimation m_headerScrollAnimation{ nullptr };
+    winrt::CompositionPropertySet m_headerScrollOffset{ nullptr };
+    winrt::CompositionPropertySet m_bodyManipulationProperties{ nullptr };
 
     winrt::event_token m_rowElementPreparedToken{};
     winrt::event_token m_rowElementClearingToken{};
@@ -1253,9 +1400,13 @@ private:
     winrt::event_token m_bodyScrollerViewChangedToken{};
     // Body-viewport resize invalidates measure so Star columns resolve during the table layout pass.
     winrt::FrameworkElement::SizeChanged_revoker m_bodyScrollerSizeChangedRevoker{};
+    winrt::ScrollViewer::DirectManipulationStarted_revoker m_bodyManipulationStartedRevoker{};
+    winrt::ScrollViewer::DirectManipulationCompleted_revoker m_bodyManipulationCompletedRevoker{};
     winrt::event_token m_headerHostLoadedToken{};
     // Set while a drag is in flight, so Escape can reach the gripper that owns it.
     std::shared_ptr<ColumnResizeDragState> m_activeColumnResizeDrag{};
+    std::vector<LockedColumnHold> m_lockedColumnHolds;
+    size_t m_lockedColumnHoldsSignature{ 0 };
     // True while a control-initiated sort verb is mutating the source. Its own mutations must not
     // be mistaken for the app declaring a sort behind the control's back.
     bool m_isApplyingControlInitiatedSort{ false };
@@ -1284,16 +1435,13 @@ private:
     // Deferred restore of keyboard focus to a group header after a toggle reshape recycles it.
     winrt::event_token m_pendingGroupFocusLayoutToken{};
     winrt::hstring m_pendingGroupFocusIdentity{};
+    // m_rowMetadataGeneration at capture: an identity names a header only within the projection it came from.
+    uint64_t m_pendingGroupFocusGeneration{ 0 };
     winrt::FocusState m_pendingGroupFocusState{ winrt::FocusState::Unfocused };
     bool m_pendingGroupFocusFromPointerGesture{ false };
     winrt::event_token m_pendingGroupRowRefreshLayoutToken{};
     // Count changes refresh both empty state and the terminal row separator.
     winrt::ItemsSourceView::CollectionChanged_revoker m_itemsSourceCollectionChangedRevoker{};
-    // Only edge that restamps realized rows when hierarchy metadata changes without the row set
-    // changing (e.g. a node losing its last child).
-    winrt::ItemsSourceView::CollectionChanged_revoker m_rowHierarchyResetRevoker{};
-    winrt::ItemsSourceView m_rowHierarchyResetView{ nullptr };
-    bool m_rowHierarchyRefreshQueued{ false };
 
     // --- Re-shape focus restore (dev-spec Keyboard, "Re-shape while focused"); see TableView_Keyboard.cpp ---
     void CaptureBodyFocusForReshape();
@@ -1316,16 +1464,19 @@ private:
     int32_t m_lastBodyFocusColumn{ 0 };
     bool m_lastBodyFocusCellLevel{ false };
     winrt::FocusState m_lastBodyFocusState{ winrt::FocusState::Keyboard };
+    tracker_ref<winrt::IInspectable> m_lastBodyFocusItem{ this };
     bool m_suppressBodyFocusTracking{ false };
     winrt::UIElement::GotFocus_revoker m_bodyFocusTrackerGotFocusRevoker{};
-    winrt::UIElement::LosingFocus_revoker m_bodyFocusTrackerLosingFocusRevoker{};
+    RoutedEventHandler_revoker m_bodyFocusTrackerLosingFocusRevoker{};
     void ArmReshapeFocusAttempt();
     void OnReshapeFocusAttempt();
     void CancelReshapeFocusRestore();
     void CancelReshapeFocusRestoreForUserInput();
     bool TryLandReshapeFocus();
+    void ReleaseReshapeFocusAnchor();
     bool IsBodyFocusAtRow(int32_t rowIndex) const;
     bool IsBodyFocusInContainer(winrt::UIElement const& container) const;
+    bool IsInUnrealizedBodyContainer(winrt::DependencyObject const& element) const;
     // Keyboard moves to a row that is not arranged yet finish through the same attempt loop.
     void BeginPendingBodyFocus(
         int32_t row, int32_t column, bool cellLevel, std::optional<double> alignRatio, winrt::IInspectable const& item = nullptr);
@@ -1347,12 +1498,31 @@ private:
     void OnRowsSourceResetForFocus(
         const winrt::IInspectable& sender,
         const winrt::NotifyCollectionChangedEventArgs& args);
+    // A live move (Remove + Insert) or a Reset the view raised on its own: focus follows the row's item.
+    void CaptureBodyFocusForMove(int32_t focusedRow);
+    bool RestoreBodyFocusToCapturedItem();
+    // The focused body row before a rows source change: the change handler runs before ItemsRepeater's.
+    int32_t GetBodyFocusRowBeforeChange() const;
+    bool IsBodyRowInViewport(int32_t row) const;
+    void ShiftLastBodyFocusRow(const winrt::NotifyCollectionChangedEventArgs& args);
+    winrt::DependencyObject GetFocusedBodyElement() const;
+    bool IsInRecycledRow(const winrt::DependencyObject& element) const;
+    void RecordFocusRescueSource();
+    void NoteFocusChangeWhileFollowingItem(const winrt::DependencyObject& oldFocus, const winrt::DependencyObject& newFocus);
+    bool IsInPendingFocusItemRow(const winrt::DependencyObject& element) const;
+    void CancelFollowedFocusLandingForNewerFocus(const winrt::DependencyObject& oldFocus, const winrt::DependencyObject& newFocus);
+    // The element ItemsRepeater moves focus away from when it recycles the focused row; any other focus move
+    // while focus follows an item is the app's or the user's, and wins.
+    winrt::weak_ref<winrt::DependencyObject> m_focusRescueFrom{ nullptr };
+    bool m_reshapeFocusMovedElsewhere{ false };
     bool m_reshapeFocusValid{ false };
     bool m_reshapeFocusDisarmQueued{ false };
     int32_t m_reshapeFocusRow{ -1 };
     int32_t m_reshapeFocusColumn{ 0 };
     bool m_reshapeFocusCellLevel{ false };
     winrt::FocusState m_reshapeFocusState{ winrt::FocusState::Keyboard };
+    tracker_ref<winrt::IInspectable> m_reshapeFocusItem{ this };
+    bool m_reshapeFocusFollowsItem{ false };
     // The consumed capture, replayed until it sticks.
     int32_t m_pendingReshapeFocusRow{ -1 };
     int32_t m_pendingReshapeFocusColumn{ 0 };
@@ -1361,8 +1531,15 @@ private:
     std::optional<double> m_pendingReshapeFocusAlign{};
     // Keyboard pending focus follows its item, so source edits above it cannot retarget the move.
     winrt::IInspectable m_pendingBodyFocusItem{ nullptr };
+    // The pending landing is a followed item's: a newer focus move elsewhere cancels it.
+    bool m_pendingFocusFollowsItem{ false };
     // Set by BeginPendingBodyFocus: a keyboard move scrolling to its row, not a re-shape restore.
     bool m_pendingBodyFocusFromKeyboard{ false };
+    // Where a pending keyboard move started (the header for Down); focus still there does not cancel it.
+    winrt::weak_ref<winrt::DependencyObject> m_pendingBodyFocusOrigin{ nullptr };
+    // The container a restore realized with GetOrCreateElement, which made it the repeater's layout
+    // anchor; held until released so the repeater does not keep realizing around it alone.
+    winrt::weak_ref<winrt::UIElement> m_reshapeFocusAnchor{ nullptr };
     int32_t m_reshapeFocusAttemptsLeft{ 0 };
     // Set for the turn a restore is armed in; that turn's input triggered the re-shape.
     bool m_reshapeFocusArmedThisTurn{ false };
@@ -1377,7 +1554,9 @@ private:
     bool m_reshapeFocusWaitForLayout{ false };
     // Subscribed before the repeater so a Reset is observed while the rows are still realized.
     winrt::ItemsSourceView::CollectionChanged_revoker m_reshapeFocusDetectorRevoker{};
-    winrt::ItemsSourceView m_reshapeFocusDetectorView{ nullptr };
+    tracker_ref<winrt::ItemsSourceView> m_reshapeFocusDetectorView{ this };
+    // Bumped by every rows-source change (and view replacement), before the repeater re-indexes.
+    uint64_t m_rowsSourceVersion{ 0 };
     // ActualThemeChanged refreshes imperatively-resolved brushes that ItemsRepeater rows do not re-pump.
     winrt::event_token m_actualThemeChangedToken{};
 
@@ -1395,21 +1574,16 @@ private:
     // Only touched on the UI thread now, so no atomic is required.
     bool m_isHighContrast{ false };
     winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
+    winrt::XamlRoot::Changed_revoker m_xamlRootChangedRevoker{};
+    double m_layoutRasterizationScale{ 0.0 };
 
     winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker{};
     void OnTableViewUnloaded();
     void ReleaseThemeSettings() noexcept;
     bool m_rowsSourceDrained{ false };
-    // Unloaded released ownership of m_activeSource; Loaded reclaims it.
-    bool m_activeSourceReleased{ false };
-    // While released the rank hooks were off: edits went unseen and removed rows stayed ranked.
-    bool m_rerankCustomSortOnReconcile{ false };
-    // The source whose owner refused this table, which waits to be offered it on release.
-    winrt::weak_ref<winrt::TableViewSource> m_awaitedSource{ nullptr };
-    void StopAwaitingSource();
 
     bool IsContextMenuTargetCurrent(TableViewDetails::ContextMenuTarget const& target) const;
-    // IsContextMenuTargetCurrent plus, for body targets, an unchanged source and no edit in progress.
+    // IsContextMenuTargetCurrent plus, for body targets, an unchanged source.
     bool IsContextMenuRequestCurrent(
         TableViewDetails::ContextMenuTarget const& target,
         winrt::IInspectable const& sourceSnapshot);
@@ -1421,7 +1595,9 @@ private:
     void OnHeaderContextRequested(winrt::ContextRequestedEventArgs const& args);
     std::optional<TableViewDetails::ContextMenuTarget> ResolveHeaderContextMenuTarget(
         winrt::ContextRequestedEventArgs const& args);
-    TableViewDetails::ContextMenuCandidate ResolveContextFlyout(TableViewDetails::ContextMenuTarget const& target);
+    TableViewDetails::ContextMenuCandidate ResolveContextFlyout(
+        TableViewDetails::ContextMenuTarget const& target,
+        bool includeTableFlyout);
     void ShowContextFlyout(
         TableViewDetails::ContextMenuTarget const& target,
         TableViewDetails::ContextMenuCandidate const& candidate,
@@ -1443,7 +1619,13 @@ private:
     bool IsColumnResizePinned(const winrt::TableViewColumn& column);
     // Collapses the gripper of every pinned column; it stays in the tree for keyboard resize lookup.
     void RefreshResizeGripperAvailability();
-    void FreezeColumnsBeforeResize(const winrt::TableViewColumn& column, std::vector<ColumnResizeFrozenColumn>& frozen);
+    void FreezeColumnsBeforeResize(const winrt::TableViewColumn& column, ColumnResizeDragState& state);
+    // Hash of the hold inputs a user resize does not change: the viewport width, the Columns identities,
+    // and each column's authored Width, MinWidth (and whether it is local), MaxWidth, Visibility and
+    // CanUserResize. Auto measurements and the RasterizationScale are not hashed; ResolveColumnWidths
+    // checks Auto growth separately.
+    size_t LockedColumnHoldsSignature();
+    void ClearLockedColumnHolds(bool invalidate);
     winrt::ResizeGripper GetAvailableResizeGripper(const winrt::TableViewColumn& column);
     bool IsColumnResizeAllowed(const winrt::TableViewColumn& column);
     static void RestoreColumnWidth(const winrt::TableViewColumn& column, const winrt::IInspectable& localWidth);
@@ -1476,7 +1658,7 @@ private:
         const winrt::KeyRoutedEventArgs& args);
 
     bool TryHandleHeaderColumnResizeKey(const winrt::KeyRoutedEventArgs& args);
-    // Header-band arrows and clamping; Tab is the only cross-band move.
+    // Header-row arrows and clamping; Tab leaves the table.
     bool TryHandleHeaderNavigationKey(const winrt::KeyRoutedEventArgs& args);
     bool TryHandleHeaderVerticalKey(const winrt::KeyRoutedEventArgs& args);
     // Moves focus to a visible header by visible-column index; step 0 means exact only.
@@ -1484,15 +1666,25 @@ private:
     // Visible-column index of the header that currently has focus, or -1 when focus is elsewhere.
     int32_t GetFocusedVisibleHeaderIndex() const;
     // Header entry resolves to the remembered column, or the nearest focusable header around it.
-    int32_t ResolveHeaderEntryIndex(const std::vector<winrt::FrameworkElement>& cells) const;
-    // Redirects header Tab entry from the first header to the remembered column.
-    void OnHeaderHostGettingFocus(
+    int32_t ResolveHeaderEntryIndex(const std::vector<winrt::FrameworkElement>& cells);
+    // The table is one tab stop: Tab/Shift+Tab entry from outside lands on the header row, else the
+    // body; focus aimed at a non-actionable header is redirected or cancelled.
+    void OnTableGettingFocus(
         const winrt::IInspectable& sender,
         const winrt::Microsoft::UI::Xaml::Input::GettingFocusEventArgs& args);
+    bool TryRedirectTableEntry(const winrt::Microsoft::UI::Xaml::Input::GettingFocusEventArgs& args);
+    bool TrySetBodyEntryTarget(const winrt::Microsoft::UI::Xaml::Input::GettingFocusEventArgs& args);
+    FocusEntryTarget ResolveBodyEntryTarget(bool last);
+    bool FocusBodyEntryTarget(bool select, winrt::FocusState focusState = winrt::FocusState::Keyboard);
+    void QueueFocusTableEntry(winrt::DependencyObject const& expected, bool bodyOnly);
+    void MoveFocusOffCollapsingHeaders();
+    winrt::FocusManager::GettingFocus_revoker m_headerCollapseFocusRevoker{};
+    winrt::FrameworkElement FindOwnHeaderCell(winrt::DependencyObject const& element) const;
+    int32_t FindActionableHeaderIndex(const std::vector<winrt::FrameworkElement>& cells, int32_t visibleIndex, int32_t step);
+    winrt::UIElement::GettingFocus_revoker m_tableGettingFocusRevoker{};
     void OnHeaderHostGotFocus(
         const winrt::IInspectable& sender,
         const winrt::RoutedEventArgs& args);
-    winrt::UIElement::GettingFocus_revoker m_headerHostGettingFocusRevoker{};
     winrt::UIElement::GotFocus_revoker m_headerHostGotFocusRevoker{};
     // Enter / Space on a focused, sortable column header: the keyboard path to sorting.
     bool TryHandleHeaderSortKey(const winrt::KeyRoutedEventArgs& args);
@@ -1514,18 +1706,6 @@ private:
     // bubbling handlers run.
     winrt::KeyEventHandler m_previewKeyDownHandler{ nullptr };
 
-    winrt::KeyEventHandler m_editingKeyDownHandler{ nullptr };
-    winrt::UIElement::LosingFocus_revoker m_editingLosingFocusRevoker{};
-
-    bool m_focusLossCommitQueued{ false };
-    // Set while a focus-loss commit waits for the editor's own flyout to close.
-    winrt::FlyoutBase::Closed_revoker m_editorFlyoutClosedRevoker{};
-    winrt::FlyoutBase::Closing_revoker m_editorFlyoutClosingRevoker{};
-    // Same, for any other popup that took focus from the editor (a picker, a button flyout).
-    winrt::Popup::Closed_revoker m_editorPopupClosedRevoker{};
-    // True from the editor flyout's Closing until the current input has been dispatched.
-    bool m_editorFlyoutClosing{ false };
-
     int32_t m_navAnchorRow{ -1 };
     int32_t m_navAnchorCellRow{ -1 };
     int32_t m_navAnchorCellColumn{ -1 };
@@ -1541,6 +1721,23 @@ private:
 
     // Two-level ARIA treegrid body cursor: row level or cell level.
     bool m_cellCursorActive{ false };
+    // Up/Down at cell level keep this column across rows where it lands on a neighbor or the row.
+    int32_t m_cellIntentColumn{ -1 };
+    int32_t m_cellIntentRow{ -1 };
+    // Horizontal offset before row-level Right drilled in, so Left can undo it in one step.
+    double m_drillInOffset{ -1.0 };
+    int32_t m_drillInRow{ -1 };
+    // The offset our own reveals left after the drill-in; any other horizontal scroll (a touchpad pan,
+    // app code) moves the body off it and expires the restore.
+    double m_drillSettledOffset{ -1.0 };
+    bool m_drillRevealPending{ false };
+    // The popped-out row's own focus bring-into-view arrives later and would undo the restore.
+    winrt::weak_ref<winrt::UIElement> m_drillRestoreRow{};
+    double m_drillRestoreOffset{ -1.0 };
+    // Selection changes counted, so entry can tell a selection made after the remembered row.
+    uint32_t m_selectionSequence{ 0 };
+    uint32_t m_rememberedSelectionSequence{ 0 };
+    winrt::weak_ref<winrt::DependencyObject> m_lastFocusedWithin{ nullptr };
     // True while Enter has moved focus into hosted cell content; Escape restores grid navigation
     // after hosted controls, such as ComboBox, handle their own Escape.
     bool m_cellInteractionActive{ false };
@@ -1557,11 +1754,10 @@ private:
     int32_t GetPageTargetRow(int32_t currentRow, bool pageDown, int32_t rowCount);
     // Focus is exactly on one of this table's rows, group headers or cells, not on hosted content.
     bool IsFocusExactlyOnBodyItem() const;
-    bool IsFocusInsideEditingElement() const;
-    bool RowShowsCurrentItemInternal(winrt::TableViewRow const& row) const;
 
     // Row-level Left/Right drill between row and cells; group headers use Left/Right for expand/collapse.
     bool TryHandleRowLevelDrillKey(const winrt::KeyRoutedEventArgs& args);
+    bool ScrollBodyHorizontallyInternal(bool forward, bool toEdge = false, winrt::UIElement const& keepInView = nullptr);
     bool TryHandleGroupHeaderExpandCollapseKey(const winrt::KeyRoutedEventArgs& args);
     // Enter from a focused cell moves into interactive display content; Escape moves back out.
     bool TryHandleCellInteractionEnterKey(const winrt::KeyRoutedEventArgs& args);
@@ -1598,4 +1794,85 @@ private:
 
     int32_t GetFocusedRowIndex() const;
     int32_t GetEstimatedRowsPerPage(); // Non-const — GetDensityRowMinHeight() mutates the resource cache.
+
+    // --- Column reorder (TableView_ColumnReorder.cpp) ---
+public:
+    void OnCanUserReorderColumnsPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
+    // A neighbouring position is allowed, so the header is actionable.
+    bool CanUserMoveColumnInternal(const winrt::TableViewColumn& column);
+    void CancelColumnReorderDrag();
+    void QueueCancelColumnReorderDrag();
+    // For TableViewTestHooks: a press on the column's header and its manipulation, without a pointer.
+    bool BeginColumnReorderDragForTesting(const winrt::TableViewColumn& column);
+    bool UpdateColumnReorderDragForTesting(double translationX) { return UpdateColumnReorderDrag(translationX); }
+    bool CompleteColumnReorderDragForTesting(double translationX);
+    bool IsColumnReorderDraggingForTesting() const noexcept { return m_columnReorder && m_columnReorder->dragging; }
+
+private:
+    // The visible owned columns other than the moving one; own is its slot among them, [min, max] the allowed slots.
+    struct ColumnReorderSlots
+    {
+        std::vector<winrt::TableViewColumn> others;
+        int32_t own{ -1 };
+        int32_t min{ 0 };
+        int32_t max{ 0 };
+    };
+
+    // A header press that becomes a reorder once its manipulation starts. Header-row coordinates.
+    struct ColumnReorderDragState
+    {
+        winrt::weak_ref<winrt::TableViewColumn> column{ nullptr };
+        winrt::Pointer pointer{ nullptr };
+        double pressX{ 0.0 };
+        double pointerX{ 0.0 };
+        bool dragging{ false };
+        // The header band scrolled; the drag ends without a drop.
+        bool stale{ false };
+        double headerOffset{ 0.0 };
+        // The source header's grab offset, left edge and width.
+        double grabOffset{ 0.0 };
+        double sourceLeft{ 0.0 };
+        double sourceWidth{ 0.0 };
+        double bandEdge{ -std::numeric_limits<double>::infinity() };
+        // The frozen band's width and the body offset the drag measured.
+        double frozenWidth{ 0.0 };
+        double bodyOffset{ 0.0 };
+        float sourceBase{ 0.0f };
+        ColumnReorderSlots slots;
+        // Per slots.others: edges, cell, pre-drag Translation.X and running slide.
+        std::vector<std::pair<double, double>> edges;
+        std::vector<winrt::weak_ref<winrt::FrameworkElement>> cells;
+        std::vector<float> bases;
+        winrt::weak_ref<winrt::FrameworkElement> source{ nullptr };
+        struct Slide { float from{ 0.0f }; float to{ 0.0f }; std::chrono::steady_clock::time_point start{}; };
+        std::vector<Slide> slides;
+    };
+
+    void HookColumnReorderInput();
+    void OnHeaderHostPointerPressedForReorder(const winrt::PointerRoutedEventArgs& args);
+    winrt::TableViewColumn HeaderColumnFromSource(const winrt::IInspectable& source, winrt::FrameworkElement& headerCell);
+    bool TryHandleHeaderColumnReorderKey(const winrt::KeyRoutedEventArgs& args);
+    bool BeginColumnReorderDrag();
+    bool UpdateColumnReorderDrag(double translationX, bool preview = true);
+    void ApplyColumnReorderPreview(ColumnReorderDragState& state);
+    bool ColumnReorderLayoutChanged(double frozenWidth, double bodyOffset);
+    void EndColumnReorderDrag(bool commit);
+    static int32_t ColumnReorderSlotAt(const ColumnReorderDragState& state);
+    bool ConsumeColumnReorderTap();
+    ColumnReorderSlots GetColumnReorderSlots(const winrt::TableViewColumn& column, bool fullRange);
+    int32_t ColumnReorderTargetIndex(const winrt::TableViewColumn& column, const ColumnReorderSlots& slots, int32_t slot);
+    bool IsColumnMoveAllowed(uint32_t from, uint32_t to);
+    bool TryReorderColumn(const winrt::TableViewColumn& column, int32_t slot);
+
+    std::optional<ColumnReorderDragState> m_columnReorder;
+    DragEscapeHook m_columnReorderEscape;
+    winrt::weak_ref<winrt::TableViewColumn> m_movingColumn{ nullptr };
+    bool m_suppressHeaderTap{ false };
+    bool m_bodyManipulating{ false };
+    uint32_t m_columnReorderGeneration{ 0 };
+    uint32_t m_rebuildHeadersQueueGeneration{ 0 };
+    winrt::weak_ref<winrt::UIElement> m_columnReorderHookedHost{ nullptr };
+    std::vector<std::pair<winrt::RoutedEvent, winrt::IInspectable>> m_columnReorderHandlers;
+    // The host's own ManipulationMode local value, restored on unhook.
+    winrt::IInspectable m_columnReorderSavedManipulationMode{ nullptr };
 };

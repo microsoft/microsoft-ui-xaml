@@ -237,11 +237,21 @@ void LinedFlowLayout::UninitializeForContextCore(
 
     m_wasInitializedForContext = false;
     m_itemCount = 0;
+    m_elementManager.ResetIsVirtualizingContextCache();
     if (m_isVirtualizingContext)
     {
         m_isVirtualizingContext = false;
         m_elementManager.ClearRealizedRange();
     }
+    if (m_activeMeasureConstrainedLinesDepth > 0)
+    {
+        m_pendingClearElementWidths = true;
+    }
+    else
+    {
+        ClearElementWidths();
+    }
+    m_forceRelayout = true;
 
     InvalidateMeasureTimerStop(false /*isForDestructor*/);
     UnlockItems();
@@ -251,6 +261,7 @@ winrt::Size LinedFlowLayout::MeasureOverride(
     winrt::VirtualizingLayoutContext const& context,
     winrt::Size const& availableSize)
 {
+    m_elementManager.ResetIsVirtualizingContextCache();
     const float availableWidth = availableSize.Width;
 
 #ifdef DBG
@@ -478,8 +489,7 @@ winrt::Size LinedFlowLayout::MeasureOverride(
         {
             m_elementManager.ClearRealizedRange();
         }
-        m_elementAvailableWidths = nullptr;
-        m_elementDesiredWidths = nullptr;
+        ClearElementWidths();
         SetAverageItemsPerLine(std::pair<double, double>(0.0 /*averageItemsPerLineRaw*/, 0.0 /*averageItemsPerLineSnapped*/));
         ClearItemAspectRatios();
         m_averageItemAspectRatioDbg = 0.0f;
@@ -507,6 +517,7 @@ winrt::Size LinedFlowLayout::ArrangeOverride(
     winrt::VirtualizingLayoutContext const& context,
     winrt::Size const& finalSize)
 {
+    m_elementManager.ResetIsVirtualizingContextCache();
 #ifdef DBG
     LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_FLT_FLT, METH_NAME, this, L"finalSize", finalSize.Width, finalSize.Height);
 
@@ -534,6 +545,7 @@ void LinedFlowLayout::OnItemsChangedCore(
 {
     LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH, METH_NAME, this);
 
+    m_elementManager.ResetIsVirtualizingContextCache();
     m_elementManager.DataSourceChanged(source, args);
 
     m_itemCount = context.ItemCount();
@@ -787,20 +799,33 @@ void LinedFlowLayout::ArrangeConstrainedLines(
                         LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"Arrange line", lineIndex);
                     }
 
-                    if (m_elementAvailableWidths && m_elementDesiredWidths)
+                    if (m_hasElementWidths)
                     {
                         MUX_ASSERT(!UsesFastPathLayout());
 
-                        const auto elementTracker = tracker_ref<winrt::UIElement>(this, element);
-                        auto recordedSizeIterator = m_elementAvailableWidths->find(elementTracker);
-
-                        if (recordedSizeIterator == m_elementAvailableWidths->end())
+                        const auto elementIt = m_elementWidths.find(GetElementKey(element));
+                        if (elementIt != m_elementWidths.end())
                         {
-                            recordedSizeIterator = m_elementDesiredWidths->find(elementTracker);
-
-                            if (recordedSizeIterator != m_elementDesiredWidths->end())
+                            if (elementIt->second.m_availableWidthGeneration == m_elementWidthsGeneration)
                             {
-                                const float desiredWidth = recordedSizeIterator->second;
+                                const float arrangeWidthDbg = elementIt->second.m_availableWidth;
+
+                                if (std::abs(arrangeWidthDbg - element.DesiredSize().Width) >= 1.0f ||
+                                    sizedItemIndex == LogItemIndexDbg())
+                                {
+                                    if (sizedItemIndex != LogItemIndexDbg())
+                                    {
+                                        LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"sizedItemIndex", sizedItemIndex);
+                                    }
+                                    LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_FLT, METH_NAME, this, L"element.DesiredSize.Width", element.DesiredSize().Width);
+                                    LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_FLT, METH_NAME, this, L"arrangeWidthDbg", arrangeWidthDbg);
+                                    LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_FLT, METH_NAME, this, L"arrangeWidth", arrangeWidth);
+                                    LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_FLT, METH_NAME, this, L"renderWidth", element.RenderSize().Width);
+                                }
+                            }
+                            else if (elementIt->second.m_desiredWidthGeneration == m_elementWidthsGeneration)
+                            {
+                                const float desiredWidth = elementIt->second.m_desiredWidth;
 
                                 if ((std::abs(desiredWidth - element.DesiredSize().Width) >= 1.0f || std::abs(actualLineHeight - element.DesiredSize().Height) >= 1.0f) ||
                                     sizedItemIndex == LogItemIndexDbg())
@@ -816,23 +841,6 @@ void LinedFlowLayout::ArrangeConstrainedLines(
                                     LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_FLT, METH_NAME, this, L"arrangeWidth", arrangeWidth);
                                     LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_FLT, METH_NAME, this, L"renderWidth", element.RenderSize().Width);
                                 }
-                            }
-                        }
-                        else
-                        {
-                            const float arrangeWidthDbg = recordedSizeIterator->second;
-
-                            if (std::abs(arrangeWidthDbg - element.DesiredSize().Width) >= 1.0f ||
-                                sizedItemIndex == LogItemIndexDbg())
-                            {
-                                if (sizedItemIndex != LogItemIndexDbg())
-                                {
-                                    LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"sizedItemIndex", sizedItemIndex);
-                                }
-                                LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_FLT, METH_NAME, this, L"element.DesiredSize.Width", element.DesiredSize().Width);
-                                LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_FLT, METH_NAME, this, L"arrangeWidthDbg", arrangeWidthDbg);
-                                LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_FLT, METH_NAME, this, L"arrangeWidth", arrangeWidth);
-                                LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH_STR_FLT, METH_NAME, this, L"renderWidth", element.RenderSize().Width);
                             }
                         }
                     }
@@ -933,8 +941,7 @@ void LinedFlowLayout::ClearItemAspectRatios()
 bool LinedFlowLayout::ComputeFrozenItemsAndLayout(
     winrt::VirtualizingLayoutContext const& context,
     std::vector<int>& oldLineItemCounts,
-    std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> oldElementAvailableWidths,
-    std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> oldElementDesiredWidths,
+    bool hasOldElementWidths,
     double scrollViewport,
     double scrollOffset,
     double lineSpacing,
@@ -1010,10 +1017,13 @@ bool LinedFlowLayout::ComputeFrozenItemsAndLayout(
         if (!forceRelayout)
         {
             // m_firstFrozenItemIndex & m_lastFrozenItemIndex may still be -1 for example when scrollViewport==0.0.
+            const bool noFrozenLinesWithSizedRangeChange =
+                m_firstFrozenLineIndex == -1 &&
+                (m_firstSizedLineIndex < firstStillSizedLineIndex || m_lastSizedLineIndex > lastStillSizedLineIndex);
 
             if (m_itemsInfoFirstIndex == -1)
             {
-                if (oldElementDesiredWidths && oldElementAvailableWidths)
+                if (hasOldElementWidths)
                 {
                     const int clampedAdjustedFirstStillSizedItemIndex = std::clamp(adjustedFirstStillSizedItemIndex, firstRealizedItemIndex, lastRealizedItemIndex);
                     const int clampedAdjustedLastStillSizedItemIndex = std::clamp(adjustedLastStillSizedItemIndex, firstRealizedItemIndex, lastRealizedItemIndex);
@@ -1032,14 +1042,20 @@ bool LinedFlowLayout::ComputeFrozenItemsAndLayout(
                     // the pre-frozen-range is laid out in isolation. The same is applicable to the post-frozen-range.
                     std::tuple<bool /*preFrozenItemHasNewDesiredWidth*/, bool /*frozenItemHasNewDesiredWidth*/, bool /*postFrozenItemHasNewDesiredWidth*/> itemRangesHaveNewDesiredWidths =
                         ItemRangesHaveNewDesiredWidths(
-                            oldElementDesiredWidths,
-                            std::min(firstStillSizedItemIndex, m_firstFrozenItemIndex),
-                            std::max(lastStillSizedItemIndex, m_lastFrozenItemIndex));
+                            m_firstFrozenItemIndex == -1 ? firstStillSizedItemIndex : std::min(firstStillSizedItemIndex, m_firstFrozenItemIndex),
+                            m_lastFrozenItemIndex == -1 ? lastStillSizedItemIndex : std::max(lastStillSizedItemIndex, m_lastFrozenItemIndex));
 
-                    // forceRelayout is set to True when a frozen item has a new or modified DesiredSize.
-                    forceRelayout = std::get<1>(itemRangesHaveNewDesiredWidths);
+                    itemHasNewDesiredWidth =
+                        std::get<0>(itemRangesHaveNewDesiredWidths) ||
+                        std::get<1>(itemRangesHaveNewDesiredWidths) ||
+                        std::get<2>(itemRangesHaveNewDesiredWidths);
 
-                    itemHasNewDesiredWidth = forceRelayout || std::get<0>(itemRangesHaveNewDesiredWidths) || std::get<2>(itemRangesHaveNewDesiredWidths);
+                    // forceRelayout is set to True when a frozen item has a new or modified DesiredSize, or when no lines are frozen
+                    // (for example when scrollViewport == 0.0) and any item width or sized-line bound changed.
+                    forceRelayout =
+                        std::get<1>(itemRangesHaveNewDesiredWidths) ||
+                        noFrozenLinesWithSizedRangeChange ||
+                        (m_firstFrozenLineIndex == -1 && itemHasNewDesiredWidth);
 
                     if (!forceRelayout)
                     {
@@ -1051,10 +1067,9 @@ bool LinedFlowLayout::ComputeFrozenItemsAndLayout(
 
                         if (!preFrozenItemHasNewDesiredWidth && !postFrozenItemHasNewDesiredWidth)
                         {
-                            // Measure realized items based on previously computed available widths 'oldElementAvailableWidths'.
-                            // Re-populate m_elementAvailableWidths with the old & re-applied available widths.
+                            // Measure realized items based on previously computed available widths.
+                            // Preserve the old & re-applied available widths for the current measure pass.
                             MeasureItemRangeRegularPath(
-                                oldElementAvailableWidths,
                                 actualLineHeight,
                                 clampedAdjustedFirstStillSizedItemIndex /*beginRealizedItemIndex*/,
                                 clampedAdjustedLastStillSizedItemIndex /*endRealizedItemIndex*/);
@@ -1064,20 +1079,18 @@ bool LinedFlowLayout::ComputeFrozenItemsAndLayout(
                             MUX_ASSERT(clampedAdjustedFirstStillSizedItemIndex <= m_firstFrozenItemIndex);
                             MUX_ASSERT(clampedAdjustedLastStillSizedItemIndex >= m_lastFrozenItemIndex);
 
-                            // Measure frozen items based on previously computed available widths 'oldElementAvailableWidths'.
-                            // Re-populate m_elementAvailableWidths with the old & re-applied available widths.
+                            // Measure frozen items based on previously computed available widths.
+                            // Preserve the old & re-applied available widths for the current measure pass.
                             MeasureItemRangeRegularPath(
-                                oldElementAvailableWidths,
                                 actualLineHeight,
                                 m_firstFrozenItemIndex /*beginRealizedItemIndex*/,
                                 m_lastFrozenItemIndex /*endRealizedItemIndex*/);
 
                             if (!preFrozenItemHasNewDesiredWidth && clampedAdjustedFirstStillSizedItemIndex <= m_firstFrozenItemIndex - 1)
                             {
-                                // Measure pre-frozen items based on previously computed available widths 'oldElementAvailableWidths'.
-                                // Re-populate m_elementAvailableWidths with the old & re-applied available widths.
+                                // Measure pre-frozen items based on previously computed available widths.
+                                // Preserve the old & re-applied available widths for the current measure pass.
                                 MeasureItemRangeRegularPath(
-                                    oldElementAvailableWidths,
                                     actualLineHeight,
                                     clampedAdjustedFirstStillSizedItemIndex /*beginRealizedItemIndex*/,
                                     m_firstFrozenItemIndex - 1 /*endRealizedItemIndex*/);
@@ -1085,10 +1098,9 @@ bool LinedFlowLayout::ComputeFrozenItemsAndLayout(
 
                             if (!postFrozenItemHasNewDesiredWidth && m_lastFrozenItemIndex + 1 <= clampedAdjustedLastStillSizedItemIndex)
                             {
-                                // Measure post-frozen items based on previously computed available widths 'oldElementAvailableWidths'.
-                                // Re-populate m_elementAvailableWidths with the old & re-applied available widths.
+                                // Measure post-frozen items based on previously computed available widths.
+                                // Preserve the old & re-applied available widths for the current measure pass.
                                 MeasureItemRangeRegularPath(
-                                    oldElementAvailableWidths,
                                     actualLineHeight,
                                     m_lastFrozenItemIndex + 1 /*beginRealizedItemIndex*/,
                                     clampedAdjustedLastStillSizedItemIndex /*endRealizedItemIndex*/);
@@ -1096,6 +1108,14 @@ bool LinedFlowLayout::ComputeFrozenItemsAndLayout(
                         }
                     }
                 }
+                else if (noFrozenLinesWithSizedRangeChange)
+                {
+                    forceRelayout = true;
+                }
+            }
+            else if (noFrozenLinesWithSizedRangeChange)
+            {
+                forceRelayout = true;
             }
             else
             {
@@ -1375,6 +1395,8 @@ bool LinedFlowLayout::ComputeFrozenItemsRange(
         m_lastFrozenLineIndex = -1;
         m_firstFrozenItemIndex = -1;
         m_lastFrozenItemIndex = -1;
+        adjustedBeginSizedItemIndex = beginSizedItemIndex;
+        adjustedEndSizedItemIndex = endSizedItemIndex;
         return false;
     }
 
@@ -1680,17 +1702,23 @@ void LinedFlowLayout::ComputeItemsLayoutWithLockedItems(
 
                         elementAvailableSize.Width = itemWidth;
 
-                        MUX_ASSERT(m_elementAvailableWidths);
+                        MUX_ASSERT(m_hasElementWidths);
 
-                        const auto elementTracker = tracker_ref<winrt::UIElement>(this, element);
+                        void* const elementKey = GetElementKey(element);
+                        auto elementIt = m_elementWidths.find(elementKey);
 
-                        if (m_elementAvailableWidths->find(elementTracker) == m_elementAvailableWidths->end())
+                        if (elementIt == m_elementWidths.end())
                         {
-                            m_elementAvailableWidths->insert(std::pair<tracker_ref<winrt::UIElement>, float>(elementTracker, itemWidth));
+                            elementIt = m_elementWidths.emplace(
+                                std::piecewise_construct,
+                                std::forward_as_tuple(elementKey),
+                                std::forward_as_tuple(this, element)).first;
                         }
-                        else
+
+                        if (elementIt->second.m_availableWidthGeneration != m_elementWidthsGeneration)
                         {
-                            m_elementAvailableWidths->emplace(elementTracker, itemWidth);
+                            elementIt->second.m_availableWidth = itemWidth;
+                            elementIt->second.m_availableWidthGeneration = m_elementWidthsGeneration;
                         }
 
 #ifdef DBG
@@ -2057,7 +2085,7 @@ float LinedFlowLayout::ComputeItemsLayoutFastPath(
 }
 
 // Computes the ItemsLayout with the best drawback by assigning items to lines - for the regular path.
-// This method populates the m_itemsInfoArrangeWidths / m_lineItemCounts vectors and the m_elementAvailableWidths map,
+// This method populates the m_itemsInfoArrangeWidths / m_lineItemCounts vectors and the m_elementWidths map,
 // using the m_itemsInfoDesiredAspectRatiosForRegularPath, m_itemsInfoMinWidthsForRegularPath, m_itemsInfoMaxWidthsForRegularPath,
 // m_itemsInfoMinWidth, m_itemsInfoMaxWidth fields.
 // The work is broken down into 6 successive phases:
@@ -2775,7 +2803,7 @@ void LinedFlowLayout::EnsureAndMeasureItemRange(
     MUX_ASSERT(!(!forward && beginRealizedItemIndex < endRealizedItemIndex));
     MUX_ASSERT(beginRealizedItemIndex < context.ItemCount());
     MUX_ASSERT(endRealizedItemIndex < context.ItemCount());
-    MUX_ASSERT(m_elementDesiredWidths);
+    MUX_ASSERT(m_hasElementWidths);
 
     int beginNewRealizedItemIndexDbg = -1, endNewRealizedItemIndexDbg = -1;
 #endif
@@ -2808,9 +2836,10 @@ void LinedFlowLayout::EnsureAndMeasureItemRange(
         {
             if (const auto element = m_elementManager.GetRealizedElement(realizedItemIndex /*dataIndex*/))
             {
-                const auto elementTracker = tracker_ref<winrt::UIElement>(this, element);
+                void* const elementKey = GetElementKey(element);
+                auto elementIt = m_elementWidths.find(elementKey);
 
-                if (m_elementDesiredWidths->find(elementTracker) == m_elementDesiredWidths->end())
+                if (elementIt == m_elementWidths.end() || elementIt->second.m_desiredWidthGeneration != m_elementWidthsGeneration)
                 {
                     const auto elementAvailableSize = winrt::Size(std::numeric_limits<float>::infinity(), static_cast<float>(actualLineHeight));
 
@@ -2834,7 +2863,22 @@ void LinedFlowLayout::EnsureAndMeasureItemRange(
                         }
                     }
 
-                    m_elementDesiredWidths->insert(std::pair<tracker_ref<winrt::UIElement>, float>(elementTracker, desiredSize.Width));
+                    auto entryIt = m_elementWidths.find(elementKey);
+                    if (entryIt == m_elementWidths.end())
+                    {
+                        entryIt = m_elementWidths.emplace(
+                            std::piecewise_construct,
+                            std::forward_as_tuple(elementKey),
+                            std::forward_as_tuple(this, element)).first;
+                    }
+                    else if (entryIt->second.m_desiredWidthGeneration == m_elementWidthsGeneration - 1)
+                    {
+                        entryIt->second.m_previousDesiredWidth = entryIt->second.m_desiredWidth;
+                        entryIt->second.m_previousDesiredWidthGeneration = entryIt->second.m_desiredWidthGeneration;
+                    }
+
+                    entryIt->second.m_desiredWidth = desiredSize.Width;
+                    entryIt->second.m_desiredWidthGeneration = m_elementWidthsGeneration;
 
                     if (desiredSize.Height != 0.0f && m_aspectRatios != nullptr)
                     {
@@ -2957,20 +3001,33 @@ void LinedFlowLayout::EnsureAndResizeItemAspectRatios(
     m_aspectRatios->Resize(itemAspectRatiosStorageSize, referenceItemIndex);
 }
 
-void LinedFlowLayout::EnsureElementAvailableWidths()
+void LinedFlowLayout::ClearElementWidths()
 {
-    if (!m_elementAvailableWidths)
+    m_elementWidths.clear();
+    m_hasElementWidths = false;
+    m_pendingClearElementWidths = false;
+}
+
+void LinedFlowLayout::PruneStaleElementWidths()
+{
+    for (auto it = m_elementWidths.begin(); it != m_elementWidths.end(); )
     {
-        m_elementAvailableWidths = std::make_shared<std::map<tracker_ref<winrt::UIElement>, float>>();
+        if (it->second.m_desiredWidthGeneration < m_elementWidthsGeneration &&
+            it->second.m_availableWidthGeneration < m_elementWidthsGeneration)
+        {
+            it = m_elementWidths.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
     }
 }
 
-void LinedFlowLayout::EnsureElementDesiredWidths()
+/* static */
+void* LinedFlowLayout::GetElementKey(winrt::UIElement const& element)
 {
-    if (!m_elementDesiredWidths)
-    {
-        m_elementDesiredWidths = std::make_shared<std::map<tracker_ref<winrt::UIElement>, float>>();
-    }
+    return winrt::get_abi(element.try_as<winrt::Windows::Foundation::IUnknown>());
 }
 
 void LinedFlowLayout::EnsureElementRealized(
@@ -3372,8 +3429,7 @@ void LinedFlowLayout::ExitRegularPath()
     m_itemsInfoFirstIndex = -1;
     m_unsizedNearLineCount = -1;
     m_unrealizedNearLineCount = -1;
-    m_elementAvailableWidths = nullptr;
-    m_elementDesiredWidths = nullptr;
+    ClearElementWidths();
     ResetSizedLines();
 }
 
@@ -3618,32 +3674,26 @@ winrt::Size LinedFlowLayout::GetDesiredSizeForAvailableSize(
             measureWidthToRestore = arrangeWidth;
         }
     }
-    else if (m_elementAvailableWidths != nullptr && m_elementDesiredWidths != nullptr)
+    else if (m_hasElementWidths)
     {
         // Check if the element has a recorded desired or available width
         // to restore after measurement with the provided 'availableSize'.
-        const auto elementTracker = tracker_ref<winrt::UIElement>(this, element);
-        auto recordedSizeIterator = m_elementAvailableWidths->find(elementTracker);
-        
-        if (recordedSizeIterator == m_elementAvailableWidths->end())
-        {
-            recordedSizeIterator = m_elementDesiredWidths->find(elementTracker);
+        const auto elementIt = m_elementWidths.find(GetElementKey(element));
 
-            if (recordedSizeIterator == m_elementDesiredWidths->end())
-            {
-                // No recorded width to use to undo effects of a measure with 'availableSize'.
-                return winrt::Size{ -1.0f, -1.0f };
-            }
-            else
-            {
-                // Use the previous desired width to undo the effects of the measure with 'availableSize'.
-                measureWidthToRestore = recordedSizeIterator->second;
-            }
+        if (elementIt != m_elementWidths.end() && elementIt->second.m_availableWidthGeneration == m_elementWidthsGeneration)
+        {
+            // Use the previous available width to undo the effects of the measure with 'availableSize'.
+            measureWidthToRestore = elementIt->second.m_availableWidth;
+        }
+        else if (elementIt != m_elementWidths.end() && elementIt->second.m_desiredWidthGeneration == m_elementWidthsGeneration)
+        {
+            // Use the previous desired width to undo the effects of the measure with 'availableSize'.
+            measureWidthToRestore = elementIt->second.m_desiredWidth;
         }
         else
         {
-            // Use the previous available width to undo the effects of the measure with 'availableSize'.
-            measureWidthToRestore = recordedSizeIterator->second;
+            // No recorded width to use to undo effects of a measure with 'availableSize'.
+            return winrt::Size{ -1.0f, -1.0f };
         }
     }
 
@@ -5174,21 +5224,24 @@ void LinedFlowLayout::InvalidateMeasureAsync()
     // refcounting problem where in some scenarios the outer object gets
     // an extra Release() in this process.
     auto weakThis {winrt::make_weak(static_cast<winrt::LinedFlowLayout>(*this))};
-    m_dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler(
-        [weakThis]()
+    if (m_dispatcherQueue)
     {
-        if (winrt::WindowsXamlManager::GetForCurrentThread() == nullptr)
+        m_dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler(
+            [weakThis]()
         {
-            // Exit early if Xaml core has already shut down.
-            return;
-        }
+            if (winrt::WindowsXamlManager::GetForCurrentThread() == nullptr)
+            {
+                // Exit early if Xaml core has already shut down.
+                return;
+            }
 
-        if(auto strongThis = weakThis.get())
-        {
-            LinedFlowLayout* rawThis = winrt::get_self<LinedFlowLayout>(strongThis);
-            rawThis->InvalidateLayout(false /*forceRelayout*/, false /*resetItemsInfo*/, true /*invalidateMeasure*/);
-        }
-    }));
+            if (auto strongThis = weakThis.get())
+            {
+                LinedFlowLayout* rawThis = winrt::get_self<LinedFlowLayout>(strongThis);
+                rawThis->InvalidateLayout(false /*forceRelayout*/, false /*resetItemsInfo*/, true /*invalidateMeasure*/);
+            }
+        }));
+    }
 }
 
 // Starts the timer used to trigger an asynchronous measure pass when no items info was provided by the ItemsInfoRequested
@@ -5215,7 +5268,16 @@ void LinedFlowLayout::InvalidateMeasureTimerStart(
     {
         m_invalidateMeasureTimer = winrt::DispatcherTimer();
 
-        m_invalidateMeasureTimer.Tick({ this, &LinedFlowLayout::InvalidateMeasureTimerTick });
+        auto weakThis{ winrt::make_weak(static_cast<winrt::LinedFlowLayout>(*this)) };
+        m_invalidateMeasureTimerTickRevoker = m_invalidateMeasureTimer.Tick(
+            winrt::auto_revoke,
+            [weakThis](winrt::IInspectable const& sender, winrt::IInspectable const& args)
+            {
+                if (auto strongThis = weakThis.get())
+                {
+                    winrt::get_self<LinedFlowLayout>(strongThis)->InvalidateMeasureTimerTick(sender, args);
+                }
+            });
     }
 
     m_invalidateMeasureTimerTickCount = tickCount;
@@ -5245,9 +5307,17 @@ void LinedFlowLayout::InvalidateMeasureTimerStop(bool isForDestructor)
         LINEDFLOWLAYOUT_TRACE_INFO(*this, TRACE_MSG_METH, METH_NAME, this);
     }
 
-    if (m_invalidateMeasureTimer && m_invalidateMeasureTimer.IsEnabled())
+    if (m_invalidateMeasureTimer)
     {
-        m_invalidateMeasureTimer.Stop();
+        if (m_invalidateMeasureTimer.IsEnabled())
+        {
+            m_invalidateMeasureTimer.Stop();
+        }
+
+        if (isForDestructor)
+        {
+            m_invalidateMeasureTimerTickRevoker.revoke();
+        }
     }
 }
 
@@ -5460,19 +5530,17 @@ bool LinedFlowLayout::LineHasLockedItem(
 }
 
 // Returns a boolean triplet covering 3 adjacent item ranges: items preceding the frozen ones, the frozen items, and finally the items following the frozen ones.
-// A True value is returned either when an item is recorded in m_elementDesiredWidths and not in oldElementDesiredWidths because of fast scrolling, or
-// m_elementDesiredWidths & oldElementDesiredWidths have an item with different widths.
+// A True value is returned either when an item has a newly recorded desired width in the current measure pass with no width recorded in the previous pass
+// (because of fast scrolling), or when the current and previous desired widths differ.
 std::tuple<bool, bool, bool> LinedFlowLayout::ItemRangesHaveNewDesiredWidths(
-    std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> oldElementDesiredWidths,
     int beginRealizedItemIndex,
     int endRealizedItemIndex)
 {
     MUX_ASSERT(m_itemsInfoFirstIndex == -1);
-    MUX_ASSERT(m_elementDesiredWidths);
-    MUX_ASSERT(oldElementDesiredWidths);
+    MUX_ASSERT(m_hasElementWidths);
     MUX_ASSERT(beginRealizedItemIndex <= endRealizedItemIndex);
-    MUX_ASSERT(beginRealizedItemIndex <= m_firstFrozenItemIndex);
-    MUX_ASSERT(endRealizedItemIndex >= m_lastFrozenItemIndex);
+    MUX_ASSERT(m_firstFrozenItemIndex == -1 || beginRealizedItemIndex <= m_firstFrozenItemIndex);
+    MUX_ASSERT(m_lastFrozenItemIndex == -1 || endRealizedItemIndex >= m_lastFrozenItemIndex);
 
     bool preFrozenItemHasNewDesiredWidth = false;
     bool frozenItemHasNewDesiredWidth = false;
@@ -5483,20 +5551,21 @@ std::tuple<bool, bool, bool> LinedFlowLayout::ItemRangesHaveNewDesiredWidths(
         {
             if (const auto element = m_elementManager.GetRealizedElement(itemIndex /*dataIndex*/))
             {
-                const auto elementTracker = tracker_ref<winrt::UIElement>(this, element);
-                const bool hasNewDesiredWidth = m_elementDesiredWidths->find(elementTracker) != m_elementDesiredWidths->end();
+                const auto elementIt = m_elementWidths.find(GetElementKey(element));
+                const bool hasNewDesiredWidth = elementIt != m_elementWidths.end() &&
+                    elementIt->second.m_desiredWidthGeneration == m_elementWidthsGeneration;
 
                 if (hasNewDesiredWidth)
                 {
-                    const bool hasOldDesiredWidth = oldElementDesiredWidths->find(elementTracker) != oldElementDesiredWidths->end();
-                    const float newDesiredWidth = m_elementDesiredWidths->at(elementTracker);
+                    const bool hasOldDesiredWidth = elementIt->second.m_previousDesiredWidthGeneration == m_elementWidthsGeneration - 1;
+                    const float newDesiredWidth = elementIt->second.m_desiredWidth;
                     bool desiredWidthChanged = false;
 
                     MUX_ASSERT(element.DesiredSize().Width == newDesiredWidth);
 
                     if (hasOldDesiredWidth)
                     {
-                        const float oldDesiredWidth = oldElementDesiredWidths->at(elementTracker);
+                        const float oldDesiredWidth = elementIt->second.m_previousDesiredWidth;
 
                         desiredWidthChanged = oldDesiredWidth != newDesiredWidth;
 
@@ -6354,22 +6423,30 @@ int LinedFlowLayout::MeasureConstrainedLines(
         oldLineItemCounts = m_lineItemCounts;
     }
 
-    std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> oldElementAvailableWidths;
-    std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> oldElementDesiredWidths;
+    const bool hasOldElementWidths = m_hasElementWidths;
+    m_hasElementWidths = true;
+    ++m_elementWidthsGeneration;
+    ++m_activeMeasureConstrainedLinesDepth;
 
-    if (m_elementAvailableWidths)
+    struct ElementWidthsPruneGuard
     {
-        oldElementAvailableWidths = m_elementAvailableWidths;
-        m_elementAvailableWidths = nullptr;
-    }
-    EnsureElementAvailableWidths();
-
-    if (m_elementDesiredWidths)
-    {
-        oldElementDesiredWidths = m_elementDesiredWidths;
-        m_elementDesiredWidths = nullptr;
-    }
-    EnsureElementDesiredWidths();
+        LinedFlowLayout* layout;
+        ~ElementWidthsPruneGuard()
+        {
+            --layout->m_activeMeasureConstrainedLinesDepth;
+            if (layout->m_activeMeasureConstrainedLinesDepth == 0)
+            {
+                if (layout->m_pendingClearElementWidths)
+                {
+                    layout->ClearElementWidths();
+                }
+                else
+                {
+                    layout->PruneStaleElementWidths();
+                }
+            }
+        }
+    } pruneGuard{ this };
     
     int firstStillSizedLineIndex;
     int lastStillSizedLineIndex;
@@ -6810,8 +6887,7 @@ int LinedFlowLayout::MeasureConstrainedLines(
     const bool itemHasNewDesiredWidth = ComputeFrozenItemsAndLayout(
         context,
         oldLineItemCounts,
-        oldElementAvailableWidths,
-        oldElementDesiredWidths,
+        hasOldElementWidths,
         scrollViewport,
         scrollOffset,
         lineSpacing,
@@ -6905,10 +6981,9 @@ void LinedFlowLayout::MeasureItemRange(
     }
 }
 
-// Measures a range of realized items based on previously computed available widths elementAvailableWidths.
-// Re-populates m_elementAvailableWidths with the old & re-applied available widths.
+// Measures a range of realized items based on previously computed available widths.
+// Preserves the old & re-applied available widths for the current measure pass.
 void LinedFlowLayout::MeasureItemRangeRegularPath(
-    std::shared_ptr<std::map<tracker_ref<winrt::UIElement>, float>> elementAvailableWidths,
     double actualLineHeight,
     int beginRealizedItemIndex,
     int endRealizedItemIndex)
@@ -6917,7 +6992,7 @@ void LinedFlowLayout::MeasureItemRangeRegularPath(
 
     MUX_ASSERT(m_itemsInfoFirstIndex == -1);
     MUX_ASSERT(beginRealizedItemIndex <= endRealizedItemIndex);
-    MUX_ASSERT(elementAvailableWidths);
+    MUX_ASSERT(m_hasElementWidths);
 
     for (int realizedItemIndex = beginRealizedItemIndex; realizedItemIndex <= endRealizedItemIndex; realizedItemIndex++)
     {
@@ -6928,19 +7003,18 @@ void LinedFlowLayout::MeasureItemRangeRegularPath(
         // Making sure the element is not null for safety.
         if (element)
         {
-            const auto elementTracker = tracker_ref<winrt::UIElement>(this, element);
             float elementAvailableWidth{ -1.0f };
+            const auto elementIt = m_elementWidths.find(GetElementKey(element));
 
-            if (elementAvailableWidths->find(elementTracker) != elementAvailableWidths->end())
+            if (elementIt != m_elementWidths.end() && elementIt->second.m_availableWidthGeneration == m_elementWidthsGeneration - 1)
             {
                 // The element has an existing recorded available width because it needs to be scaled up or down, to fill or fit the available line width respectively.
-                elementAvailableWidth = elementAvailableWidths->at(elementTracker);
+                elementAvailableWidth = elementIt->second.m_availableWidth;
 
-                MUX_ASSERT(m_elementAvailableWidths);
-                MUX_ASSERT(m_elementAvailableWidths->find(elementTracker) == m_elementAvailableWidths->end());
+                MUX_ASSERT(elementIt->second.m_availableWidthGeneration != m_elementWidthsGeneration);
 
                 // Maintain that recording and measure the element again with it.
-                m_elementAvailableWidths->insert(std::pair<tracker_ref<winrt::UIElement>, float>(elementTracker, elementAvailableWidth));
+                elementIt->second.m_availableWidthGeneration = m_elementWidthsGeneration;
             }
             else if (const auto frameworkElement = element.try_as<winrt::FrameworkElement>())
             {

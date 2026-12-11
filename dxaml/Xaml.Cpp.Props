@@ -58,19 +58,6 @@
     <ProduceStaticLibrary>true</ProduceStaticLibrary>
   </PropertyGroup>
 
-  <!-- It is, at times, desirable to not produce a static libary or a dynamic link library, but just compile the sources.   -->
-  <!-- To accomplish this, we have defined a CompileOnly configuration type.  However, MSBuild doesn't understand this, so  -->
-  <!-- when we encounter it, we will switch to a standard StaticLibrary, but will set a property so that before we         -->
-  <!-- actually link the lib, we will clear out all the lib sources                                                         -->
-  <PropertyGroup Condition="'$(ConfigurationType)'=='CompileOnly'">
-    <ConfigurationType>StaticLibrary</ConfigurationType>
-    <SuppressStaticLibrary>true</SuppressStaticLibrary>
-    <BeforeLibTargets>
-      $(BeforeLibTargets);
-      SuppressStaticLibrary;
-    </BeforeLibTargets>
-  </PropertyGroup>
-
   <!-- This can probably be cleaned up.  We have a number of tests that intend to compile to OBJs (not libs) so they specify no target  -->
   <!-- However, we haven't figured out yet how to do that with MSBuild.  So if there is no ConfigurationType defined, assume static lib -->
   <Import Condition="'$(ConfigurationType)'=='Unknown'" Project="msbuild\buildsettings\LibraryCompile.props" />
@@ -98,13 +85,6 @@
       WINUI_BUILD_VERSION=$(ProductBuildVersion);
       $(ArchDefines)
     </XamlCommonPreprocessorDefinitions>
-  </PropertyGroup>
-
-  <!-- XamlProfiler producer master switch. The ETW tree-tracking instrumentation is enabled in
-       Debug builds and disabled by default for all other configurations. -->
-  <PropertyGroup>
-    <XamlProfilerEnabled>false</XamlProfilerEnabled>
-    <XamlProfilerEnabled Condition="'$(Configuration)'=='Debug'">true</XamlProfilerEnabled>
   </PropertyGroup>
 
 </Project>

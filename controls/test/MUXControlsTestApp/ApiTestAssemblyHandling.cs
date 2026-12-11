@@ -19,6 +19,12 @@ namespace MUXControlsTestApp
     [TestClass]
     public class ApiTestAssemblyHandling
     {
+        private static Thread s_appThread;
+        private static readonly ManualResetEvent s_appMainReturned = new ManualResetEvent(false);
+
+        // How long AssemblyCleanup waits for the XAML app to exit before ending the process itself.
+        private static readonly TimeSpan s_appExitTimeout = TimeSpan.FromSeconds(30);
+
         [AssemblyInitialize]
         [TestProperty("CoreClrProfile", "localDotNet")]
         [TestProperty("Classification", "Integration")]
@@ -26,8 +32,9 @@ namespace MUXControlsTestApp
         [TestProperty("TestPass:MinOSVer", WindowsOSVersion.RS4)]
         [TestProperty("HelixWorkItemCreation", "CreateWorkItemPerTestClass")]
         [TestProperty("IsolationLevel", "Class")]
-        [TestProperty("RunAs", "UAP")]
-        [TestProperty("UAP:Host", "PackagedCWA")]
+        // The self-contained desktop app uses manifest-based activation; RunAs=UAP adds an
+        // unnecessary package-removal operation that can hang on RS5 after the app has exited.
+        [TestProperty("RunAs", "User")]
         public static void AssemblyInitialize(TestContext testContext)
         {
             if (testContext.Properties.Contains("WaitForDebugger") || testContext.Properties.Contains("WaitForAppDebugger"))
@@ -47,15 +54,20 @@ namespace MUXControlsTestApp
 
             ApiTestBase.EnableAllXamlOptionalChanges();
 
-            // This is the entry point for API tests rather than Program.Main, so we'll call that on another thread
-            // in order to initialize the XAML application for API testing.  It needs to be on its own thread because
-            // it doesn't return - it contains the application loop.
-#nullable enable
-            _ = ThreadPool.QueueUserWorkItem((object? param) =>
+            // Preserve the MTA used by the existing TAEF harness instead of changing COM/UIA
+            // marshaling to STA. Own the worker so cleanup can join it rather than reuse a pool thread.
+            s_appMainReturned.Reset();
+            s_appThread = new Thread(() =>
             {
-                Program.Main(Array.Empty<string>());
-            });
-#nullable restore
+                try { Program.Main(Array.Empty<string>()); }
+                finally { s_appMainReturned.Set(); }
+            })
+            {
+                IsBackground = true,
+                Name = "MUXControls API test UI"
+            };
+            s_appThread.SetApartmentState(ApartmentState.MTA);
+            s_appThread.Start();
 
             App.AppLaunchedEvent.WaitOne();
         }
@@ -69,8 +81,23 @@ namespace MUXControlsTestApp
         [AssemblyCleanup]
         public static void AssemblyCleanup()
         {
-            // Closing a desktop application using Application.Close() doesn't presently work, so we'll just kill the app instead.
-            // TODO 27390753: Remove this function once the bug on this is fixed.
+            // Exit the XAML app and join its UI thread, then leave ending the host process to TAEF.
+            // This used to kill the process from a thread-pool thread instead (TODO 27390753), which raced TAEF's own
+            // shutdown of the host: the host died with exit code 0xFFFFFFFF partway through it, and on Windows 10 RS5
+            // te.exe often never recovered, holding the pipeline job until its 300-minute timeout.
+            var dispatcherQueue = IdleSynchronizer.DispatcherQueue;
+            if (s_appThread != null)
+            {
+                dispatcherQueue?.TryEnqueue(() => Microsoft.UI.Xaml.Application.Current.Exit());
+                if (s_appThread.Join(s_appExitTimeout))
+                {
+                    Log.Comment("The XAML app exited.");
+                    return;
+                }
+            }
+
+            // The app didn't exit in time, so fall back to ending the process ourselves.
+            Log.Warning(string.Format("The XAML app didn't exit within {0} seconds (Main returned: {1}), so ending the test host process.", s_appExitTimeout.TotalSeconds, s_appMainReturned.WaitOne(0)));
 #nullable enable
             _ = ThreadPool.QueueUserWorkItem((object? param) => Process.GetCurrentProcess().Kill());
 #nullable restore

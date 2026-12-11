@@ -55,7 +55,7 @@
 
     <controls:SamplePresenter
         Header="Task Manager"
-        Description="A Task Manager-style process list built from TableViewTemplateColumn cells: an icon and name, a status, and four metric cells whose tint deepens with load. A DispatcherTimer updates the metrics live, and sorting a metric column keeps the list in order as the values change. The search box filters the same TableViewSource with Filter, and Shaping groups it into the Task Manager categories with GroupBy. Select a process to end it or move it to another category."
+        Description="A Task Manager-style process list built from TableViewTemplateColumn cells: an icon and name, a status, and four metric cells whose tint deepens with load. A DispatcherTimer updates the metrics live, and with live sorting a sorted metric column keeps the list in order as the values change. The search box filters the same CollectionViewSource with Filter, and Shaping groups it into the Task Manager categories with GroupDescriptions. Select a process to end it or move it to another category."
         Snippet="TaskManager"
         StretchExample="True"
         TryIt="Click the CPU header and watch the busiest processes trade places on every live update. Type edge in the search box to filter, then select a process and choose End task. Switch Shaping to Grouped to band the processes into Apps, Background processes and Windows processes."
@@ -110,12 +110,13 @@
                     Grid.Row="1"
                     AutomationProperties.AutomationId="TaskManagerTable"
                     AutomationProperties.Name="Processes"
-                    ItemsSource="{x:Bind Source}"
+                    ItemsSource="{x:Bind Source.View}"
+                    CanUserReorderColumns="{x:Bind ReorderColumnsToggle.IsOn, Mode=OneWay}"
                     SelectionMode="Single"
                     VerticalAlignment="Stretch"
                     MinHeight="320">
                     <!-- SortMemberPath names the raw value behind each template; a cell is announced by its value. -->
-                    <tv:TableViewTemplateColumn Header="Name" Width="*" MinWidth="140" CellTemplate="{StaticResource ProcessNameTemplate}" SortMemberPath="Name"/>
+                    <tv:TableViewTemplateColumn Header="Name" Width="*" MinWidth="140" CellTemplate="{StaticResource ProcessNameTemplate}" SortMemberPath="Name" FrozenEdge="Leading"/>
                     <tv:TableViewTemplateColumn Header="Status" Width="130" CellTemplate="{StaticResource ProcessStatusTemplate}" SortMemberPath="StatusText"/>
                     <tv:TableViewTemplateColumn x:Name="CpuColumn" Header="CPU" Width="100" CellTemplate="{StaticResource CpuHeatTemplate}" SortMemberPath="CpuPercent" HeaderToolTip="CPU use per core. Opens sorted highest first"/>
                     <tv:TableViewTemplateColumn x:Name="MemoryColumn" Header="Memory" Width="100" CellTemplate="{StaticResource MemoryHeatTemplate}" SortMemberPath="MemoryMB" HeaderToolTip="Working set. Opens sorted highest first"/>
@@ -132,7 +133,7 @@
                 <controls:RailSection
                     IsFirst="True"
                     Header="Live data"
-                    Description="A DispatcherTimer rewrites every process's CPU, memory, disk and network values, and the cells follow through their bindings. A value change does not move a row, so while a metric column is sorted each update re-declares that sort with TableViewSource.Sort(path, direction).">
+                    Description="A DispatcherTimer rewrites every process's CPU, memory, disk and network values, and the cells follow through their bindings. The CollectionViewSource sets IsLiveSortingRequested, so while a metric column is sorted each changed row moves to its place as its value changes, with no Refresh().">
                     <ToggleSwitch
                         x:Name="LiveUpdatesToggle"
                         AutomationProperties.AutomationId="TaskManagerLiveUpdatesToggle"
@@ -155,10 +156,29 @@
                 </controls:RailSection>
                 <!-- /snippet -->
 
+                <controls:RailSection
+                    Header="Column order"
+                    Description="With CanUserReorderColumns on, drag a header, or press Ctrl+Shift+Left or Right on a focused header, to move a column. Name is frozen and cannot be moved, so it stays first. ColumnReordered saves the order, and the page restores it the next time it opens, as Task Manager does.">
+                    <StackPanel Spacing="8">
+                        <ToggleSwitch
+                            x:Name="ReorderColumnsToggle"
+                            AutomationProperties.AutomationId="TaskManagerReorderColumnsToggle"
+                            Header="Reorder columns"
+                            IsOn="True"/>
+                        <Button
+                            x:Name="ResetColumnOrderButton"
+                            AutomationProperties.AutomationId="TaskManagerResetColumnOrderButton"
+                            Content="Reset column order"
+                            Click="OnResetColumnOrderClick"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"/>
+                    </StackPanel>
+                </controls:RailSection>
+
                 <controls:ShapingOptions
                     x:Name="Shaping"
                     AutomationIdPrefix="TaskManager"
-                    Description="Grouping bands the processes by category, as Task Manager does, or by status. TableViewSource.GroupBy reshapes the same source in place rather than rebuilding it, so the control can keep the sort, the selection and the scroll position.">
+                    Description="Grouping bands the processes by category, as Task Manager does, or by status. A PropertyGroupDescription on the page's CollectionViewSource groups the same rows in the same View and, as any change to its rules does in WPF, replaces a header sort with its own sort.">
                     <ComboBoxItem Content="Category" Tag="Category"/>
                     <ComboBoxItem Content="Status" Tag="StatusText"/>
                 </controls:ShapingOptions>
