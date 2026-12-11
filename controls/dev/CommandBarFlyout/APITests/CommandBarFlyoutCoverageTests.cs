@@ -5,9 +5,11 @@ using Common;
 using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Microsoft.UI.Composition;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -15,7 +17,9 @@ using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 
 using WEX.TestExecution;
@@ -717,11 +721,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyOverflowDirectionFollowsPlacementWithoutPrimaryCommands()
         {
-            EnsureTestWindowIsMaximized();
-            bool? capWasEnabled = SetTestFrameLabDimensionCap(false);
+            var previousWindowState = EnsureTestWindowIsMaximized();
+            bool? capWasEnabled = null;
 
             try
             {
+                capWasEnabled = SetTestFrameLabDimensionCap(false);
+
                 foreach (bool anchorAtBottom in new[] { true, false })
                 {
                     CommandBarFlyout flyout = null;
@@ -799,7 +805,461 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     SetTestFrameLabDimensionCap(capWasEnabled.Value);
                 }
+                RestoreTestWindowState(previousWindowState);
             }
+        }
+
+        // Scenario: two CommandBarFlyoutCommandBars with a primary and a secondary command get a SystemBackdrop before they are
+        //     templated; on the second one the backdrop is cleared again before it enters the tree. Both are put in the tree
+        //     and expanded (IsOpen = true, which opens the overflow popup).
+        // Expected: the bar whose backdrop is still set hosts a backdrop placement visual in its primary-items backdrop root
+        //     and, once expanded, in its overflow-popup backdrop root; the bar whose backdrop was cleared hosts neither.
+        // Failure means: CommandBarFlyoutCommandBar::OnPropertyChanged keeps the backdrop links of a cleared SystemBackdrop,
+        //     so the bar keeps showing (and later reconnects) a system backdrop the app removed.
+        [TestMethod]
+        public void VerifyClearedSystemBackdropLeavesNoBackdropVisual()
+        {
+            foreach (bool keepBackdrop in new[] { true, false })
+            {
+                var log = new List<string>();
+                RecordingBackdrop backdrop = null;
+                CommandBarFlyoutCommandBar commandBar = null;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    backdrop = new RecordingBackdrop(keepBackdrop ? "Kept" : "Cleared", log);
+                    commandBar = new CommandBarFlyoutCommandBar();
+                    commandBar.PrimaryCommands.Add(new AppBarButton() { Label = "Primary", Icon = new SymbolIcon(Symbol.Cut) });
+                    commandBar.SecondaryCommands.Add(new AppBarButton() { Label = "Secondary" });
+                    commandBar.SystemBackdrop = backdrop;
+                    if (!keepBackdrop)
+                    {
+                        commandBar.SystemBackdrop = null;
+                    }
+
+                    Content = commandBar;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var primaryBackdropRoot = FindNamedDescendant<FrameworkElement>(commandBar, "PrimaryItemsSystemBackdropRoot");
+                        Verify.AreEqual(keepBackdrop, ElementCompositionPreview.GetElementChildVisual(primaryBackdropRoot) != null,
+                            "The primary items host a backdrop placement visual only while a SystemBackdrop is set (backdrop kept: " + keepBackdrop + ").");
+                        commandBar.IsOpen = true;
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(commandBar.IsOpen, "The command bar is expanded.");
+                        var overflowBackdropRoot = FindNamedDescendant<FrameworkElement>(commandBar, "OverflowPopupSystemBackdropRoot");
+                        Verify.AreEqual(keepBackdrop, ElementCompositionPreview.GetElementChildVisual(overflowBackdropRoot) != null,
+                            "The open overflow hosts a backdrop placement visual only while a SystemBackdrop is set (backdrop kept: " + keepBackdrop + ").");
+                        Verify.AreEqual(keepBackdrop ? 2 : 0, backdrop.Connected.Count, "Only a backdrop that is still set is connected when the bar loads.");
+                        commandBar.IsOpen = false;
+                    });
+                    IdleSynchronizer.Wait();
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => commandBar.SystemBackdrop = null);
+                    IdleSynchronizer.Wait();
+                }
+            }
+        }
+
+        // Scenario: CommandBarFlyoutCommandBars use an app template whose primary items area is empty (zero width), whose
+        //     overflow content root is a fixed-size Border (120x40, then 200x60 with MaxWidth = 150) and whose MoreButton is
+        //     declared with IsTabStop="True". The bars have no primary commands; their template settings are read while
+        //     collapsed and while expanded.
+        // Expected: the template settings describe the measured parts: ExpandedWidth is the overflow width capped by MaxWidth;
+        //     because the collapsed (primary) width is zero the bar is always shown at its expanded width, so CurrentWidth equals
+        //     ExpandedWidth and every width-expansion offset is 0 in both states; the open animation starts half the width to
+        //     the left and the close animation ends one full width to the left; the overflow expands up by its full height
+        //     (animations start half way) or down from the top of the bar (there are no primary commands); the clip rects
+        //     cover the expanded width (overflow clip: its height + 2 for the border). The MoreButton of the template is not a
+        //     tab stop once the bar is templated.
+        // Failure means: CommandBarFlyoutCommandBar::UpdateTemplateSettings computes animation offsets or clips that do not
+        //     match the template's parts (e.g. it animates a width change for a bar that has no collapsed width), or
+        //     OnApplyTemplate leaves the MoreButton as an extra tab stop.
+        [TestMethod]
+        public void VerifyFlyoutTemplateSettingsDescribeCustomTemplateParts()
+        {
+            foreach (var shape in new[] { new { Width = 120.0, Height = 40.0, MaxWidth = double.PositiveInfinity }, new { Width = 200.0, Height = 60.0, MaxWidth = 150.0 } })
+            {
+                CommandBarFlyoutCommandBar commandBar = null;
+                Exception templateException = null;
+                double expectedWidth = Math.Min(shape.Width, shape.MaxWidth);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    try
+                    {
+                        commandBar = new CommandBarFlyoutCommandBar() { Template = CreateTemplateWithFixedOverflowSize(shape.Width, shape.Height) };
+                        if (!double.IsInfinity(shape.MaxWidth))
+                        {
+                            commandBar.MaxWidth = shape.MaxWidth;
+                        }
+                        commandBar.SecondaryCommands.Add(new AppBarButton() { Label = "Secondary" });
+                        Content = commandBar;
+                        Content.UpdateLayout();
+                    }
+                    catch (Exception e)
+                    {
+                        templateException = e;
+                    }
+                });
+                IdleSynchronizer.Wait();
+                Verify.IsNull(templateException, "Templating the command bar with an app template does not throw: " + templateException);
+
+                foreach (bool expanded in new[] { false, true })
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        commandBar.IsOpen = expanded;
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        string state = " (" + shape.Width + "x" + shape.Height + ", expanded: " + expanded + ")";
+                        Verify.IsFalse(FindNamedDescendant<Button>(commandBar, "MoreButton").IsTabStop, "The template's MoreButton is not a tab stop" + state);
+
+                        var settings = commandBar.FlyoutTemplateSettings;
+                        Verify.AreEqual(expectedWidth, settings.ExpandedWidth, "ExpandedWidth" + state);
+                        Verify.AreEqual(expectedWidth, settings.CurrentWidth, "A bar without a collapsed width is shown at its expanded width" + state);
+                        Verify.AreEqual(0.0, settings.WidthExpansionDelta, "WidthExpansionDelta" + state);
+                        Verify.AreEqual(0.0, settings.WidthExpansionAnimationStartPosition, "WidthExpansionAnimationStartPosition" + state);
+                        Verify.AreEqual(0.0, settings.WidthExpansionAnimationEndPosition, "WidthExpansionAnimationEndPosition" + state);
+                        Verify.AreEqual(0.0, settings.WidthExpansionMoreButtonAnimationStartPosition, "WidthExpansionMoreButtonAnimationStartPosition" + state);
+                        Verify.AreEqual(0.0, settings.WidthExpansionMoreButtonAnimationEndPosition, "WidthExpansionMoreButtonAnimationEndPosition" + state);
+                        Verify.AreEqual(-expectedWidth / 2, settings.OpenAnimationStartPosition, "OpenAnimationStartPosition" + state);
+                        Verify.AreEqual(0.0, settings.OpenAnimationEndPosition, "OpenAnimationEndPosition" + state);
+                        Verify.AreEqual(-expectedWidth, settings.CloseAnimationEndPosition, "CloseAnimationEndPosition" + state);
+
+                        Verify.AreEqual(-shape.Height, settings.ExpandUpOverflowVerticalPosition, "ExpandUpOverflowVerticalPosition" + state);
+                        Verify.AreEqual(shape.Height / 2, settings.ExpandUpAnimationStartPosition, "ExpandUpAnimationStartPosition" + state);
+                        Verify.AreEqual(0.0, settings.ExpandUpAnimationEndPosition, "ExpandUpAnimationEndPosition" + state);
+                        Verify.AreEqual(shape.Height, settings.ExpandUpAnimationHoldPosition, "ExpandUpAnimationHoldPosition" + state);
+                        Verify.AreEqual(-shape.Height / 2, settings.ExpandDownAnimationStartPosition, "ExpandDownAnimationStartPosition" + state);
+                        Verify.AreEqual(0.0, settings.ExpandDownAnimationEndPosition, "ExpandDownAnimationEndPosition" + state);
+                        Verify.AreEqual(-shape.Height, settings.ExpandDownAnimationHoldPosition, "ExpandDownAnimationHoldPosition" + state);
+                        Verify.AreEqual(0.0, settings.ExpandDownOverflowVerticalPosition, "Without primary commands the overflow expands down from the top" + state);
+
+                        VerifyRect(new global::Windows.Foundation.Rect(0, 0, expectedWidth, 0), settings.ContentClipRect, "ContentClipRect" + state);
+                        VerifyRect(new global::Windows.Foundation.Rect(0, 0, expectedWidth, shape.Height + 2), settings.OverflowContentClipRect, "OverflowContentClipRect" + state);
+                    });
+                }
+
+                RunOnUIThread.Execute(() => commandBar.IsOpen = false);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        // Scenario: the attached property CommandBarFlyoutCommandBarAutomationProperties.ControlType (which the
+        //     CommandBarFlyout styles use to make commands MenuItems) is read and set on a Button in the tree.
+        // Expected: it defaults to Custom; setting it reads back through GetControlType and the DependencyProperty, and is
+        //     forwarded to AutomationProperties.AutomationControlType, which the element's automation peer reports.
+        // Failure means: the attached property does not store its value or does not forward it, so commands in a
+        //     CommandBarFlyout report the wrong control type to assistive technology.
+        [TestMethod]
+        public void VerifyControlTypeAttachedPropertyIsForwardedToAutomation()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var button = new Button() { Content = "Command" };
+                Content = button;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(AutomationControlType.Custom, CommandBarFlyoutCommandBarAutomationProperties.GetControlType(button), "The default control type is Custom.");
+
+                foreach (var controlType in new[] { AutomationControlType.MenuItem, AutomationControlType.Menu })
+                {
+                    CommandBarFlyoutCommandBarAutomationProperties.SetControlType(button, controlType);
+                    Verify.AreEqual(controlType, CommandBarFlyoutCommandBarAutomationProperties.GetControlType(button), "GetControlType reads back " + controlType);
+                    Verify.AreEqual(controlType, (AutomationControlType)button.GetValue(CommandBarFlyoutCommandBarAutomationProperties.ControlTypeProperty), "The DependencyProperty holds " + controlType);
+                    Verify.AreEqual(controlType, AutomationProperties.GetAutomationControlType(button), "The value is forwarded to AutomationProperties.AutomationControlType: " + controlType);
+                    Verify.AreEqual(controlType, FrameworkElementAutomationPeer.CreatePeerForElement(button).GetAutomationControlType(), "The automation peer reports " + controlType);
+                }
+            });
+        }
+
+        // Scenario: a TextCommandBarFlyout for a RichEditBox whose document has typed (undoable) text. While the flyout opens an
+        //     app moves the Undo command from the secondary to the primary commands and invokes it there; then it does the
+        //     same with Redo, then with Select All.
+        // Expected: each command executes on the RichEditBox (the typing is undone, then redone, then the whole document is
+        //     selected) and, because it was executed from the primary commands, the flyout rebuilds its command set for the
+        //     new text state: the moved command is back among the secondary commands, Redo is offered after Undo, Undo after
+        //     Redo, and Copy after Select All.
+        // Failure means: TextCommandBarFlyout's Execute*Command does not refresh the commands after a primary command ran, so
+        //     the flyout keeps offering commands that no longer apply (or hides ones that now do).
+        [TestMethod]
+        public void VerifyTextCommandExecutedFromPrimaryCommandsRefreshesTheCommands()
+        {
+            const string typedText = "Typed";
+            RichEditBox richEditBox = null;
+            TextCommandBarFlyout flyout = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                richEditBox = new RichEditBox() { Width = 300, Height = 100 };
+                Content = richEditBox;
+                Content.UpdateLayout();
+                richEditBox.Document.Selection.TypeText(typedText);
+                Verify.IsTrue(richEditBox.Document.CanUndo(), "Precondition: typing can be undone.");
+                flyout = new TextCommandBarFlyout();
+            });
+            IdleSynchronizer.Wait();
+
+            ExecuteTextCommandFromPrimaryCommands(flyout, richEditBox, StandardUICommandKind.Undo);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(string.Empty, GetDocumentText(richEditBox), "Undo removed the typed text.");
+                Verify.IsNotNull(FindCommand(flyout.SecondaryCommands, StandardUICommandKind.Redo), "Redo is offered after Undo ran.");
+            });
+            CloseFlyout(flyout);
+
+            ExecuteTextCommandFromPrimaryCommands(flyout, richEditBox, StandardUICommandKind.Redo);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(typedText, GetDocumentText(richEditBox), "Redo restored the typed text.");
+                Verify.IsNotNull(FindCommand(flyout.SecondaryCommands, StandardUICommandKind.Undo), "Undo is offered again after Redo ran.");
+            });
+            CloseFlyout(flyout);
+
+            RunOnUIThread.Execute(() =>
+            {
+                richEditBox.Document.Selection.SetRange(0, 0);
+                Verify.AreEqual(0, richEditBox.Document.Selection.Length, "Precondition: nothing is selected.");
+            });
+            ExecuteTextCommandFromPrimaryCommands(flyout, richEditBox, StandardUICommandKind.SelectAll);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(typedText, richEditBox.Document.Selection.Text.TrimEnd('\r', '\n'), "Select All selected the whole text.");
+                Verify.IsNotNull(FindCommand(flyout.SecondaryCommands.Concat(flyout.PrimaryCommands), StandardUICommandKind.Copy), "Copy is offered once text is selected.");
+            });
+            CloseFlyout(flyout);
+        }
+
+        // Scenario: a TextCommandBarFlyout for a RichEditBox whose whole text is selected. While the flyout opens an app puts
+        //     Copy into the primary commands and invokes it there; then Cut; then (with nothing selected) Paste.
+        // Expected: Copy keeps the text and the rebuilt command set offers Paste (the clipboard now has text); Cut removes the
+        //     text and the rebuilt set no longer offers Copy (nothing is selected) but still offers Paste; after Paste the
+        //     command set is rebuilt as well (Paste is back where the flyout puts it, not among the primary commands).
+        // Failure means: TextCommandBarFlyout::ExecuteCut/Copy/PasteCommand do not refresh the commands after running from the
+        //     primary commands (the path touch input uses), so the flyout shows stale clipboard commands.
+        [TestMethod]
+        public void VerifyClipboardCommandExecutedFromPrimaryCommandsRefreshesTheCommands()
+        {
+            const string typedText = "Clipboard";
+            RichEditBox richEditBox = null;
+            TextCommandBarFlyout flyout = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                richEditBox = new RichEditBox() { Width = 300, Height = 100 };
+                Content = richEditBox;
+                Content.UpdateLayout();
+                richEditBox.Document.Selection.TypeText(typedText);
+                richEditBox.Document.Selection.Expand(TextRangeUnit.Story);
+                flyout = new TextCommandBarFlyout();
+            });
+            IdleSynchronizer.Wait();
+
+            ExecuteTextCommandFromPrimaryCommands(flyout, richEditBox, StandardUICommandKind.Copy);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(typedText, GetDocumentText(richEditBox), "Copy keeps the text.");
+                Verify.IsNotNull(FindCommand(flyout.SecondaryCommands.Concat(flyout.PrimaryCommands), StandardUICommandKind.Paste), "Paste is offered once the clipboard has text.");
+            });
+            CloseFlyout(flyout);
+
+            ExecuteTextCommandFromPrimaryCommands(flyout, richEditBox, StandardUICommandKind.Cut);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(string.Empty, GetDocumentText(richEditBox), "Cut removed the selected text.");
+                Verify.IsNull(FindCommand(flyout.SecondaryCommands.Concat(flyout.PrimaryCommands), StandardUICommandKind.Copy), "Copy is no longer offered: nothing is selected.");
+                Verify.IsNotNull(FindCommand(flyout.SecondaryCommands.Concat(flyout.PrimaryCommands), StandardUICommandKind.Paste), "Paste is still offered.");
+            });
+            CloseFlyout(flyout);
+
+            // (What the paste inserts depends on the system clipboard delivering its content to the app, which is not
+            // deterministic on the test machines, so only the command refresh is checked for Paste.)
+            ExecuteTextCommandFromPrimaryCommands(flyout, richEditBox, StandardUICommandKind.Paste);
+            CloseFlyout(flyout);
+        }
+
+        // Scenario: a TextBox (spell checking off, so the system does not repopulate it) has app items in its proofing menu: a
+        //     MenuFlyoutItem, a ToggleMenuFlyoutItem and a MenuFlyoutSubItem that contains another ToggleMenuFlyoutItem. A
+        //     TextCommandBarFlyout is shown for it in Standard mode; then the nested toggle item is invoked, and in a second
+        //     round the top-level toggle item.
+        // Expected: the flyout offers the proofing menu as a secondary command and opens it automatically; invoking a toggle
+        //     item of the proofing menu, also one inside a sub menu, toggles it and closes the TextCommandBarFlyout.
+        // Failure means: TextCommandBarFlyout::UpdateButtons does not hook Click of ToggleMenuFlyoutItems or of items in
+        //     proofing sub menus, so the text flyout stays open after the user picked a proofing option.
+        [TestMethod]
+        public void VerifyProofingMenuToggleItemsCloseTheTextCommandBarFlyout()
+        {
+            TextBox textBox = null;
+            TextCommandBarFlyout flyout = null;
+            MenuFlyout proofingMenu = null;
+            ToggleMenuFlyoutItem topLevelToggle = null;
+            ToggleMenuFlyoutItem nestedToggle = null;
+            var proofingOpened = new AutoResetEvent(false);
+            var proofingClosed = new AutoResetEvent(false);
+            EventHandler<object> onProofingOpened = (s, a) => proofingOpened.Set();
+            EventHandler<object> onProofingClosed = (s, a) => proofingClosed.Set();
+
+            RunOnUIThread.Execute(() =>
+            {
+                textBox = new TextBox() { Text = "Some text", IsSpellCheckEnabled = false, Width = 300 };
+                Content = textBox;
+                Content.UpdateLayout();
+
+                proofingMenu = textBox.ProofingMenuFlyout as MenuFlyout;
+                Verify.IsNotNull(proofingMenu, "A TextBox has a proofing MenuFlyout.");
+                proofingMenu.Opened += onProofingOpened;
+                proofingMenu.Closed += onProofingClosed;
+                topLevelToggle = new ToggleMenuFlyoutItem() { Text = "Top-level option" };
+                nestedToggle = new ToggleMenuFlyoutItem() { Text = "Nested option" };
+                var subItem = new MenuFlyoutSubItem() { Text = "More options" };
+                subItem.Items.Add(nestedToggle);
+                proofingMenu.Items.Add(new MenuFlyoutItem() { Text = "Suggestion" });
+                proofingMenu.Items.Add(topLevelToggle);
+                proofingMenu.Items.Add(subItem);
+
+                flyout = new TextCommandBarFlyout();
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                foreach (var toggle in new[] { nestedToggle, topLevelToggle })
+                {
+                    proofingOpened.Reset();
+                    proofingClosed.Reset();
+                    ShowFlyout(flyout, textBox, FlyoutShowMode.Standard);
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var proofingButton = flyout.SecondaryCommands.OfType<AppBarButton>().SingleOrDefault(button => button.Flyout == proofingMenu);
+                        Verify.IsNotNull(proofingButton, "The proofing menu is offered as a secondary command.");
+                    });
+                    Verify.IsTrue(proofingOpened.WaitOne(TestUtilities.DefaultWaitMs), "The proofing menu opens with the text flyout.");
+                    IdleSynchronizer.Wait();
+
+                    bool wasChecked = false;
+                    RunOnUIThread.Execute(() => wasChecked = toggle.IsChecked);
+                    ExpectFlyoutCloses(flyout, () => ((IToggleProvider)FrameworkElementAutomationPeer.CreatePeerForElement(toggle).GetPattern(PatternInterface.Toggle)).Toggle(), "Invoking the proofing toggle item '" + (toggle == nestedToggle ? "nested" : "top-level") + "'");
+                    RunOnUIThread.Execute(() => Verify.AreEqual(!wasChecked, toggle.IsChecked, "The proofing toggle item was toggled."));
+                    Verify.IsTrue(proofingClosed.WaitOne(TestUtilities.DefaultWaitMs), "The proofing menu closes with the text flyout.");
+                    IdleSynchronizer.Wait();
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    proofingMenu.Opened -= onProofingOpened;
+                    proofingMenu.Closed -= onProofingClosed;
+                    proofingMenu.Hide();
+                    flyout.Hide();
+                    proofingMenu.Items.Clear();
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        private static ControlTemplate CreateTemplateWithFixedOverflowSize(double width, double height)
+        {
+            return (ControlTemplate)XamlReader.Load(string.Format(CultureInfo.InvariantCulture,
+                @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                   xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                   xmlns:primitives='using:Microsoft.UI.Xaml.Controls.Primitives'
+                                   TargetType='primitives:CommandBarFlyoutCommandBar'>
+                    <Grid>
+                        <Grid x:Name='PrimaryItemsRoot' />
+                        <Button x:Name='MoreButton' IsTabStop='True' Content='More' />
+                        <Popup x:Name='OverflowPopup'>
+                            <Grid x:Name='OverflowContentRoot'>
+                                <Border Width='{0}' Height='{1}' />
+                            </Grid>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>", width, height));
+        }
+
+        // Opens the flyout for the target; while it opens, moves the command of the given kind (offered by the flyout in its
+        // secondary or primary commands) to the end of the primary commands; then invokes it there and waits until idle.
+        // Verifies that the flyout stays open and, for a command that the flyout itself put in the secondary commands, that
+        // the rebuilt command set has it back there instead of in the primary commands.
+        private void ExecuteTextCommandFromPrimaryCommands(TextCommandBarFlyout flyout, FrameworkElement target, StandardUICommandKind kind)
+        {
+            string openingError = null;
+            bool wasSecondary = false;
+            EventHandler<object> onOpening = (s, a) =>
+            {
+                // An exception escaping this handler would take down the test host: record the problem, verify on the test thread.
+                var command = FindCommand(flyout.SecondaryCommands, kind);
+                wasSecondary = command != null;
+                if (wasSecondary)
+                {
+                    flyout.SecondaryCommands.Remove(command);
+                    flyout.PrimaryCommands.Add(command);
+                }
+                else if (FindCommand(flyout.PrimaryCommands, kind) == null)
+                {
+                    openingError = kind + " is not offered by the flyout.";
+                }
+            };
+
+            RunOnUIThread.Execute(() => flyout.Opening += onOpening);
+            try
+            {
+                ShowFlyout(flyout, target);
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => flyout.Opening -= onOpening);
+            }
+            Verify.IsNull(openingError, "Precondition: " + openingError);
+
+            RunOnUIThread.Execute(() => InvokeButton(FindCommand(flyout.PrimaryCommands, kind)));
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(flyout.IsOpen, "Running " + kind + " from the primary commands does not close the flyout.");
+                if (wasSecondary)
+                {
+                    Verify.IsNull(FindCommand(flyout.PrimaryCommands, kind), kind + " is no longer a primary command after the commands were rebuilt.");
+                }
+            });
+        }
+        private static AppBarButton FindCommand(IEnumerable<ICommandBarElement> commands, StandardUICommandKind kind)
+        {
+            return commands.OfType<AppBarButton>().SingleOrDefault(button => button.Command is StandardUICommand c && c.Kind == kind);
+        }
+
+        private static string GetDocumentText(RichEditBox richEditBox)
+        {
+            richEditBox.Document.GetText(TextGetOptions.None, out string text);
+            return text.TrimEnd('\r', '\n');
+        }
+
+        private static T FindNamedDescendant<T>(DependencyObject root, string name) where T : FrameworkElement
+        {
+            var element = TestUtilities.FindDescendents<T>(root).SingleOrDefault(e => e.Name == name);
+            Verify.IsNotNull(element, "Template part " + name + " exists.");
+            return element;
+        }
+
+        private static void VerifyRect(global::Windows.Foundation.Rect expected, global::Windows.Foundation.Rect actual, string message)
+        {
+            Verify.AreEqual(expected, actual, message);
         }
 
         // Turns the TestFrame's "inner frame in lab dimensions" cap (max 1024x664 for the page presenter) on or off and returns
@@ -856,20 +1316,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             ((IToggleProvider)new AppBarToggleButtonAutomationPeer(button)).Toggle();
         }
 
-        private static void EnsureTestWindowIsMaximized()
+        // Maximizes the test window and returns its previous state (for RestoreTestWindowState).
+        private static Microsoft.UI.Windowing.OverlappedPresenterState EnsureTestWindowIsMaximized()
         {
             Microsoft.UI.Windowing.OverlappedPresenter presenter = null;
+            var previousState = Microsoft.UI.Windowing.OverlappedPresenterState.Maximized;
             RunOnUIThread.Execute(() =>
             {
                 presenter = MUXControlsTestApp.App.CurrentWindow.AppWindow.Presenter as Microsoft.UI.Windowing.OverlappedPresenter;
                 Verify.IsNotNull(presenter, "The test window uses an OverlappedPresenter.");
-                if (presenter.State != Microsoft.UI.Windowing.OverlappedPresenterState.Maximized)
+                previousState = presenter.State;
+                if (previousState != Microsoft.UI.Windowing.OverlappedPresenterState.Maximized)
                 {
                     presenter.Maximize();
                 }
             });
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() => Verify.AreEqual(Microsoft.UI.Windowing.OverlappedPresenterState.Maximized, presenter.State, "The test window is maximized."));
+            return previousState;
+        }
+
+        private static void RestoreTestWindowState(Microsoft.UI.Windowing.OverlappedPresenterState previousState)
+        {
+            if (previousState == Microsoft.UI.Windowing.OverlappedPresenterState.Maximized)
+            {
+                return;
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                var presenter = (Microsoft.UI.Windowing.OverlappedPresenter)MUXControlsTestApp.App.CurrentWindow.AppWindow.Presenter;
+                if (previousState == Microsoft.UI.Windowing.OverlappedPresenterState.Minimized)
+                {
+                    presenter.Minimize();
+                }
+                else
+                {
+                    presenter.Restore();
+                }
+            });
+            IdleSynchronizer.Wait();
         }
 
         private void ShowFlyout(FlyoutBase flyout, FrameworkElement target, FlyoutShowMode showMode = FlyoutShowMode.Transient)
@@ -996,6 +1482,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop disconnectedTarget)
             {
+                // A target can be disconnected without having been connected to this backdrop (e.g. a backdrop that is set
+                // and cleared before the bar loads), so it can be a new wrapper: keep it alive as well.
+                lock (s_keepAlive) { s_keepAlive.Add(disconnectedTarget); }
                 _log.Add(Name + ":disconnected");
                 Disconnected.Add(disconnectedTarget);
             }
