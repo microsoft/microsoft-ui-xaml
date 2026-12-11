@@ -1110,14 +1110,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         VerifyRelationshipsFollowVerticalOffset(targets, verticalOffset, true /*updatedByCompletedManipulation*/);
     }
 
-    void ScrollViewerViewportLifecycleInputCoverageIntegrationTests::RelationshipAppliedToScrollViewerOutOfTreeHasNoEffect()
+    void ScrollViewerViewportLifecycleInputCoverageIntegrationTests::RelationshipAppliedBeforeScrollViewerEntersTreeTakesEffectOnceLoaded()
     {
         TestCleanupWrapper cleanup;
         RuntimeEnabledFeatureOverride enableAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
         SetUpWindow();
 
-        // Values no relationship update produces here, so that any update of the secondary element is observable.
-        const double sentinelTranslateX = 7.0;
+        // A value no relationship update produces here, so that any update of the auxiliary holder is observable.
         const double sentinelTranslateY = -13.0;
 
         xaml_controls::Grid^ root = nullptr;
@@ -1125,61 +1124,81 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             root = ref new xaml_controls::Grid();
         });
-        auto observed = LoadInWindow(root, [&]()
+        auto inTree = LoadInWindow(root, [&]()
         {
             return CreateObservedScrollViewer(CreateContentGrid(c_tallContentHeight));
         });
-        auto detach = wil::scope_exit([observed]() { DetachViewChanged(observed); });
 
-        LOG_OUTPUT(L"Apply a static element relationship to a ScrollViewer that is not in the tree.");
-        // The relationship is deliberately not removed: with no viewport to attach to, it stays pending until XAML shuts
-        // down at the end of the test, which releases it.
-        xaml_controls::ScrollViewer^ outOfTreeScrollViewer = nullptr;
-        RelationshipTarget pending;
+        LOG_OUTPUT(L"Apply static element relationships to two ScrollViewers that are not in the tree.");
+        std::shared_ptr<ObservedScrollViewer> loadedLater;
+        RelationshipTarget appliedBeforeLoad;
+        xaml_controls::ScrollViewer^ neverLoaded = nullptr;
+        RelationshipTarget leftPending;
         RunOnUIThreadAndVerifyNoException([&]()
         {
-            auto outOfTreeContent = CreateContentGrid(c_tallContentHeight);
-            outOfTreeScrollViewer = ref new xaml_controls::ScrollViewer();
-            outOfTreeScrollViewer->Content = outOfTreeContent;
-            pending = CreateStaticElementTarget(outOfTreeScrollViewer, outOfTreeContent, 0, false /*collapsed*/, L"Out of tree");
-            pending.transform->TranslateX = sentinelTranslateX;
-            pending.transform->TranslateY = sentinelTranslateY;
-            pending.auxiliaryTransform->TranslateX = sentinelTranslateX;
-            pending.auxiliaryTransform->TranslateY = sentinelTranslateY;
-            pending.relationship->Apply();
+            auto loadedLaterContent = CreateContentGrid(c_tallContentHeight);
+            loadedLater = CreateObservedScrollViewer(loadedLaterContent);
+            loadedLater->scrollViewer->Margin = xaml::Thickness{ c_viewportSize + 20.0, 0, 0, 0 };
+            appliedBeforeLoad = CreateStaticElementTarget(loadedLater->scrollViewer, loadedLaterContent, 0, false /*collapsed*/, L"Applied before load");
+            appliedBeforeLoad.auxiliaryTransform->TranslateY = sentinelTranslateY;
+
+            auto neverLoadedContent = CreateContentGrid(c_tallContentHeight);
+            neverLoaded = ref new xaml_controls::ScrollViewer();
+            neverLoaded->Content = neverLoadedContent;
+            leftPending = CreateStaticElementTarget(neverLoaded, neverLoadedContent, 0, false /*collapsed*/, L"Left pending");
         });
+        // The relationship on the ScrollViewer that never enters the tree is intentionally not removed: with no viewport
+        // to attach to, it stays pending until XAML shuts down at the end of the test, which releases it.
+        auto detach = wil::scope_exit([inTree, loadedLater, appliedBeforeLoad]()
+        {
+            DetachViewChanged(inTree);
+            DetachViewChanged(loadedLater);
+            RemoveRelationships({ appliedBeforeLoad });
+        });
+        ApplyRelationships({ appliedBeforeLoad, leftPending });
         TestServices::WindowHelper->WaitForIdle();
 
         LOG_OUTPUT(L"Animated ChangeView to 600 on the ScrollViewer in the tree.");
-        VERIFY_IS_TRUE(ChangeView(observed, nullptr, ref new Platform::Box<double>(600.0), false /*disableAnimation*/));
-        VERIFY_IS_LESS_THAN(std::abs(WaitForVerticalOffset(observed, 600.0) - 600.0), c_offsetTolerance);
+        VERIFY_IS_TRUE(ChangeView(inTree, nullptr, ref new Platform::Box<double>(600.0), false /*disableAnimation*/));
+        VERIFY_IS_LESS_THAN(std::abs(WaitForVerticalOffset(inTree, 600.0) - 600.0), c_offsetTolerance);
         TestServices::WindowHelper->WaitForIdle();
 
-        bool isOutOfTree = false;
-        double translateX = 0;
-        double translateY = 0;
-        double auxiliaryTranslateX = 0;
-        double auxiliaryTranslateY = 0;
-        double outOfTreeVerticalOffset = -1;
+        bool isLoadedLaterOutOfTree = false;
+        double translateYOutOfTree = 0;
         RunOnUIThread([&]()
         {
-            isOutOfTree = xaml_media::VisualTreeHelper::GetParent(outOfTreeScrollViewer) == nullptr && outOfTreeScrollViewer->XamlRoot == nullptr;
-            translateX = pending.transform->TranslateX;
-            translateY = pending.transform->TranslateY;
-            auxiliaryTranslateX = pending.auxiliaryTransform->TranslateX;
-            auxiliaryTranslateY = pending.auxiliaryTransform->TranslateY;
-            outOfTreeVerticalOffset = outOfTreeScrollViewer->VerticalOffset;
+            isLoadedLaterOutOfTree = xaml_media::VisualTreeHelper::GetParent(loadedLater->scrollViewer) == nullptr && loadedLater->scrollViewer->XamlRoot == nullptr;
+            translateYOutOfTree = appliedBeforeLoad.auxiliaryTransform->TranslateY;
         });
-        LOG_OUTPUT(L"Out of tree=%d, VerticalOffset=%f; secondary element transform (%f, %f), auxiliary transform (%f, %f).",
-            isOutOfTree, outOfTreeVerticalOffset, translateX, translateY, auxiliaryTranslateX, auxiliaryTranslateY);
-        VERIFY_IS_TRUE(isOutOfTree);
-        VERIFY_ARE_EQUAL(0.0, outOfTreeVerticalOffset);
-        // The relationship has no effect: neither the secondary element's transform nor the dependency property holder
-        // was updated, although a ScrollViewer in the tree went through a whole manipulation.
-        VERIFY_ARE_EQUAL(sentinelTranslateX, translateX);
-        VERIFY_ARE_EQUAL(sentinelTranslateY, translateY);
-        VERIFY_ARE_EQUAL(sentinelTranslateX, auxiliaryTranslateX);
-        VERIFY_ARE_EQUAL(sentinelTranslateY, auxiliaryTranslateY);
+        LOG_OUTPUT(L"ScrollViewer out of the tree=%d, auxiliary TranslateY %f.", isLoadedLaterOutOfTree, translateYOutOfTree);
+        VERIFY_IS_TRUE(isLoadedLaterOutOfTree);
+        // While its ScrollViewer is out of the tree, the relationship does not update its holder.
+        VERIFY_ARE_EQUAL(sentinelTranslateY, translateYOutOfTree);
+
+        LOG_OUTPUT(L"Add the ScrollViewer to the tree, then run an animated ChangeView to 600 on it.");
+        LoadInWindow(root, [loadedLater]() { return loadedLater; });
+        VERIFY_IS_TRUE(ChangeView(loadedLater, nullptr, ref new Platform::Box<double>(600.0), false /*disableAnimation*/));
+        VERIFY_IS_LESS_THAN(std::abs(WaitForVerticalOffset(loadedLater, 600.0) - 600.0), c_offsetTolerance);
+        TestServices::WindowHelper->WaitForIdle();
+
+        double horizontalOffset = 0;
+        double verticalOffset = 0;
+        float zoomFactor = 0;
+        GetView(loadedLater->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
+        // The queued relationship took effect once its ScrollViewer was in the tree: the completed manipulation left the
+        // holder translated by the new vertical offset.
+        VerifyRelationshipsFollowVerticalOffset({ appliedBeforeLoad }, verticalOffset, true /*updatedByCompletedManipulation*/);
+
+        bool isNeverLoadedOutOfTree = false;
+        double neverLoadedVerticalOffset = -1;
+        RunOnUIThread([&]()
+        {
+            isNeverLoadedOutOfTree = xaml_media::VisualTreeHelper::GetParent(neverLoaded) == nullptr && neverLoaded->XamlRoot == nullptr;
+            neverLoadedVerticalOffset = neverLoaded->VerticalOffset;
+        });
+        LOG_OUTPUT(L"ScrollViewer never added to the tree: out of the tree=%d, VerticalOffset=%f.", isNeverLoadedOutOfTree, neverLoadedVerticalOffset);
+        VERIFY_IS_TRUE(isNeverLoadedOutOfTree);
+        VERIFY_ARE_EQUAL(0.0, neverLoadedVerticalOffset);
     }
 
     } } }

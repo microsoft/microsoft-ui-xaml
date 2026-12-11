@@ -10,7 +10,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         // ScrollViewer DirectManipulation viewport lifecycle while an animated ChangeView is in flight: content shrink,
         // content replacement and move, removal and re-insertion in the tree, headers and secondary content
-        // relationships added or removed, manipulability toggled by a zero width, and a relationship on a ScrollViewer out of the tree.
+        // relationships added or removed, manipulability toggled by a zero width, and relationships applied to ScrollViewers before they enter the tree.
         class ScrollViewerViewportLifecycleInputCoverageIntegrationTests : public WEX::TestClass<ScrollViewerViewportLifecycleInputCoverageIntegrationTests>
         {
         public:
@@ -45,8 +45,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
-            BEGIN_TEST_METHOD(RelationshipAppliedToScrollViewerOutOfTreeHasNoEffect)
-                TEST_METHOD_PROPERTY(L"Description", L"Validates that a secondary content relationship applied to a ScrollViewer that is not in the tree is accepted and has no effect: the secondary element's transform and dependency property holder keep their values while a ScrollViewer in the tree completes an animated ChangeView. The relationship is left pending until XAML shuts down.")
+            BEGIN_TEST_METHOD(RelationshipAppliedBeforeScrollViewerEntersTreeTakesEffectOnceLoaded)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that a static element relationship applied to a ScrollViewer that is not in the tree is accepted and leaves its auxiliary dependency property holder unchanged while another ScrollViewer in the tree completes an animated ChangeView, and that once its ScrollViewer is added to the tree, an animated ChangeView on it leaves the holder translated by the new vertical offset. A second relationship, applied to a ScrollViewer that never enters the tree, is accepted, that ScrollViewer stays at offset 0, and the relationship is left pending until XAML shuts down.")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
         };

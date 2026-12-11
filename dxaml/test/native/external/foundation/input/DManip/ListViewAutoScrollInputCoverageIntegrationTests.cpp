@@ -15,6 +15,7 @@
 #include "../InputCoverageTestHelpers.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <limits>
 
@@ -40,6 +41,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         const std::chrono::milliseconds c_autoScrollTimeout(10000);
         const std::chrono::milliseconds c_settleTimeout(15000);
+        const std::chrono::milliseconds c_settleNudgeInterval(250);
 
         // With animations enabled, an edge auto-scroll can come to rest a few pixels short of the end of the content
         // (observed up to 6 px), where it would otherwise stop exactly at the end.
@@ -75,13 +77,35 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             double target = -1.0;
             bool isAccepted = false;
             bool threw = false;
-            ULONGLONG issuedTick = 0;
+            double issuedTime = 0.0;
+            // Auto-scroll rate (px/ms) measured over the view changes just before the request, and the time span and
+            // number of view changes it was measured over.
+            double autoScrollRate = 0.0;
+            double rateMeasurementSpan = 0.0;
+            int rateSampleCount = 0;
             bool isTargetReached = false;
             double offsetWhenTargetReached = -1.0;
             double scrollableHeightWhenTargetReached = -1.0;
+            double millisecondsToReachTarget = 0.0;
             // Logged only.
             int viewChangesSinceIssued = 0;
-            ULONGLONG millisecondsToReachTarget = 0;
+            double firstIncrementAfterIssued = 0.0;
+            double millisecondsToFirstViewChange = 0.0;
+        };
+
+        // Time in milliseconds on a monotonic clock.
+        double GetMilliseconds()
+        {
+            return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        }
+
+        // Span of the recent view changes the auto-scroll rate is measured over before a ChangeView is issued.
+        const double c_rateMeasurementSpan = 250.0;
+
+        struct OffsetSample
+        {
+            double time = 0.0;
+            double offset = 0.0;
         };
 
         // View changes observed during an edge auto-scroll, shared with the ViewChanged handler by value.
@@ -126,6 +150,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             // Offset-only ChangeView calls issued from the handler during the auto-scroll: each one targets the current
             // offset plus its delta, once the offset reaches its threshold.
             std::vector<ChangeViewStep> changeViewSteps;
+            // Recent view changes, used to measure the auto-scroll rate. Cleared when a ChangeView is issued, so that a
+            // rate never includes the offset change caused by an earlier request.
+            std::vector<OffsetSample> recentSamples;
         };
 
         struct Scene
@@ -320,21 +347,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                             observation->lastOffset = offset;
                             observation->maxOffset = (std::max)(observation->maxOffset, offset);
 
+                            const double now = GetMilliseconds();
                             for (auto& step : observation->changeViewSteps)
                             {
                                 if (step.isIssued && !step.isTargetReached)
                                 {
                                     ++step.viewChangesSinceIssued;
+                                    if (step.viewChangesSinceIssued == 1)
+                                    {
+                                        step.firstIncrementAfterIssued = offset - step.origin;
+                                        step.millisecondsToFirstViewChange = now - step.issuedTime;
+                                    }
                                     if (offset >= step.target - c_tolerance)
                                     {
                                         step.isTargetReached = true;
                                         step.offsetWhenTargetReached = offset;
                                         step.scrollableHeightWhenTargetReached = scrollViewer->ScrollableHeight;
-                                        step.millisecondsToReachTarget = ::GetTickCount64() - step.issuedTick;
-                                        LOG_OUTPUT(L"ChangeView target %f reached at VerticalOffset %f (ScrollableHeight %f) after %d view change(s), %llu ms.",
+                                        step.millisecondsToReachTarget = now - step.issuedTime;
+                                        LOG_OUTPUT(L"ChangeView target %f reached at VerticalOffset %f (ScrollableHeight %f) after %d view change(s), %f ms.",
                                             step.target, offset, step.scrollableHeightWhenTargetReached, step.viewChangesSinceIssued, step.millisecondsToReachTarget);
                                     }
                                 }
+                            }
+
+                            auto& samples = observation->recentSamples;
+                            samples.push_back(OffsetSample{ now, offset });
+                            while (samples.size() > 2 && samples[1].time <= now - c_rateMeasurementSpan)
+                            {
+                                samples.erase(samples.begin());
                             }
 
                             for (auto& step : observation->changeViewSteps)
@@ -344,9 +384,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                                     step.isIssued = true;
                                     step.origin = offset;
                                     step.target = offset + step.delta;
-                                    step.issuedTick = ::GetTickCount64();
-                                    LOG_OUTPUT(L"ChangeView %s from %f to %f during the auto-scroll.",
-                                        step.disableAnimation ? L"without animation" : L"with animation", offset, step.target);
+                                    if (samples.size() >= 2)
+                                    {
+                                        step.rateSampleCount = static_cast<int>(samples.size());
+                                        step.rateMeasurementSpan = samples.back().time - samples.front().time;
+                                        if (step.rateMeasurementSpan > 0.0)
+                                        {
+                                            step.autoScrollRate = (samples.back().offset - samples.front().offset) / step.rateMeasurementSpan;
+                                        }
+                                    }
+                                    samples.clear();
+                                    LOG_OUTPUT(L"ChangeView %s from %f to %f during the auto-scroll, which ran at %f px/ms over the last %d view change(s) (%f ms).",
+                                        step.disableAnimation ? L"without animation" : L"with animation", offset, step.target,
+                                        step.autoScrollRate, step.rateSampleCount, step.rateMeasurementSpan);
+                                    step.issuedTime = GetMilliseconds();
                                     try
                                     {
                                         step.isAccepted = scrollViewer->ChangeView(nullptr, ref new Platform::Box<double>(step.target), nullptr, step.disableAnimation);
@@ -497,6 +548,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             }
         }
 
+        // Waits, for a bounded time, for the settled event: the auto-scroll toward the bottom edge coming to rest at the end
+        // of the content. Drag events are raised as the mouse moves, and the auto-scroll can stop short of the end once the
+        // pointer stops moving: keep moving the held pointer by one pixel inside the bottom edge area, as a user's hand
+        // does, until the view comes to rest there.
+        bool WaitForAutoScrollToSettleAtBottom(const std::shared_ptr<Scene>& scene, const std::shared_ptr<MouseState>& mouse)
+        {
+            bool isSettled = false;
+            int nudgeCount = 0;
+            const auto attempts = c_settleTimeout / c_settleNudgeInterval;
+            for (int attempt = 0; attempt < attempts && !isSettled; ++attempt)
+            {
+                isSettled = scene->observation->settledEvent->WaitForNoThrow(c_settleNudgeInterval);
+                if (!isSettled)
+                {
+                    const wf::Point next{ mouse->position.X + ((attempt % 2 == 0) ? 1.0f : -1.0f), c_bottomEdgeY };
+                    LOG_OUTPUT(L"Not at rest at the end of the content yet: move the pointer to (%f, %f).", next.X, next.Y);
+                    TestServices::InputHelper->MouseDrag(mouse->position, next, MouseButton::Left);
+                    mouse->position = next;
+                    ++nudgeCount;
+                }
+            }
+            LOG_OUTPUT(L"Auto-scroll at rest at the end of the content=%d, after %d pointer move(s) of one pixel.", isSettled, nudgeCount);
+            return isSettled;
+        }
+
         struct StickyHeaderState
         {
             bool isItemFound = false;
@@ -625,7 +701,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         LOG_OUTPUT(L"Waiting for the auto-scroll to pass VerticalOffset 300.");
         VERIFY_IS_TRUE(scene->observation->highThresholdEvent->WaitForNoThrow(c_autoScrollTimeout));
         LOG_OUTPUT(L"Waiting for the auto-scroll to stop at the end of the content.");
-        VERIFY_IS_TRUE(scene->observation->settledEvent->WaitForNoThrow(c_settleTimeout));
+        VERIFY_IS_TRUE(WaitForAutoScrollToSettleAtBottom(scene, mouse));
 
         LOG_OUTPUT(L"Release the left mouse button.");
         ReleaseMouse(mouse);
@@ -789,7 +865,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         LOG_OUTPUT(L"Waiting for the auto-scroll to pass VerticalOffset 300, where the first ChangeView is called.");
         VERIFY_IS_TRUE(scene->observation->highThresholdEvent->WaitForNoThrow(c_autoScrollTimeout));
         LOG_OUTPUT(L"Waiting for the auto-scroll to stop at the end of the content.");
-        VERIFY_IS_TRUE(scene->observation->settledEvent->WaitForNoThrow(c_settleTimeout));
+        VERIFY_IS_TRUE(WaitForAutoScrollToSettleAtBottom(scene, mouse));
 
         LOG_OUTPUT(L"Release the left mouse button.");
         ReleaseMouse(mouse);
@@ -802,10 +878,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double largestTarget = 0.0;
         for (const auto& step : observation.changeViewSteps)
         {
-            LOG_OUTPUT(L"ChangeView %s from %f to %f: issued=%d accepted=%d threw=%d, target reached=%d at VerticalOffset %f (ScrollableHeight %f) after %d view change(s), %llu ms.",
+            LOG_OUTPUT(L"ChangeView %s from %f to %f: issued=%d accepted=%d threw=%d, target reached=%d at VerticalOffset %f (ScrollableHeight %f) after %d view change(s), %f ms.",
                 step.disableAnimation ? L"without animation" : L"with animation",
                 step.origin, step.target, step.isIssued, step.isAccepted, step.threw, step.isTargetReached,
                 step.offsetWhenTargetReached, step.scrollableHeightWhenTargetReached, step.viewChangesSinceIssued, step.millisecondsToReachTarget);
+            LOG_OUTPUT(L"  Auto-scroll rate before the request: %f px/ms over %d view change(s) (%f ms), so %f ms to cover %f px by auto-scrolling alone. First view change after the request: +%f px after %f ms (%f px at the auto-scroll rate).",
+                step.autoScrollRate, step.rateSampleCount, step.rateMeasurementSpan,
+                (step.autoScrollRate > 0.0) ? step.delta / step.autoScrollRate : 0.0, step.delta,
+                step.firstIncrementAfterIssued, step.millisecondsToFirstViewChange, step.autoScrollRate * step.millisecondsToFirstViewChange);
             largestTarget = (std::max)(largestTarget, step.target);
         }
 
@@ -826,6 +906,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_IS_TRUE(step.isTargetReached);
             VERIFY_IS_GREATER_THAN_OR_EQUAL(step.offsetWhenTargetReached, step.target - c_tolerance);
             VERIFY_IS_LESS_THAN(step.offsetWhenTargetReached, step.scrollableHeightWhenTargetReached - c_tolerance);
+            // The auto-scroll alone would also pass the target eventually: the request must have moved the view there in
+            // well under half the time the auto-scroll, at the rate it ran just before the request, takes to cover the
+            // distance.
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(step.rateSampleCount, 3);
+            VERIFY_IS_GREATER_THAN(step.autoScrollRate, 0.0);
+            VERIFY_IS_LESS_THAN(step.millisecondsToReachTarget, 0.5 * step.delta / step.autoScrollRate);
         }
         // Neither request stopped the auto-scroll: it continued, never scrolling back up, to the end of the content.
         LOG_OUTPUT(L"The auto-scroll came to rest %f px short of the end of the content.", scrollableHeight - verticalOffset);
