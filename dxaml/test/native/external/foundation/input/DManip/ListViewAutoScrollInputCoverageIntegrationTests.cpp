@@ -90,8 +90,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             bool lowThresholdReached = false;
             std::shared_ptr<Event> lowThresholdEvent = std::make_shared<Event>();
 
-            // Set on a final view change after the last threshold of interest was reached, and, unless lowThreshold
-            // is used, at the end of the content.
+            // Set on a final view change after the last threshold of interest was reached and the view is at the end
+            // of the content, or, when lowThreshold is used, back at the start of the content.
             std::shared_ptr<Event> settledEvent = std::make_shared<Event>();
 
             // When changeViewDelta > 0: a ChangeView without animation to the current offset plus changeViewDelta is
@@ -345,7 +345,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                             if (!isIntermediate && observation->highThresholdReached)
                             {
                                 const bool isSettled = (observation->lowThreshold >= 0.0)
-                                    ? observation->lowThresholdReached
+                                    ? observation->lowThresholdReached && offset <= c_tolerance
                                     : offset >= scrollViewer->ScrollableHeight - c_tolerance;
                                 if (isSettled)
                                 {
@@ -692,8 +692,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             }
         }
         VERIFY_IS_TRUE(isLowThresholdReached);
+        // The auto-scroll can stop short of the start of the content once the pointer stops moving: keep moving it inside
+        // the top edge area until the view comes to rest at the start of the content.
         LOG_OUTPUT(L"Waiting for the auto-scroll to stop at the start of the content.");
-        VERIFY_IS_TRUE(scene->observation->settledEvent->WaitForNoThrow(c_settleTimeout));
+        bool isSettled = false;
+        for (int attempt = 0; attempt < 60 && !isSettled; ++attempt)
+        {
+            isSettled = scene->observation->settledEvent->WaitForNoThrow(std::chrono::milliseconds(250));
+            if (!isSettled)
+            {
+                const wf::Point next{ mouse->position.X + ((attempt % 2 == 0) ? 1.0f : -1.0f), c_topEdgeY };
+                TestServices::InputHelper->MouseDrag(mouse->position, next, MouseButton::Left);
+                mouse->position = next;
+            }
+        }
+        VERIFY_IS_TRUE(isSettled);
 
         LOG_OUTPUT(L"Release the left mouse button.");
         ReleaseMouse(mouse);

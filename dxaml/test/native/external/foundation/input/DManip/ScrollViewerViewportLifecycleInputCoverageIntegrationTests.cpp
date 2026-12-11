@@ -598,7 +598,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
         {
-            return reinterpret_cast<IUnknown*>(first) == reinterpret_cast<IUnknown*>(second);
+            if (first == nullptr || second == nullptr)
+            {
+                return false;
+            }
+            Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
+            Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
+            if (FAILED(reinterpret_cast<IInspectable*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity))) ||
+                FAILED(reinterpret_cast<IInspectable*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity))))
+            {
+                return false;
+            }
+            return firstIdentity.Get() == secondIdentity.Get();
         }
 
         // Removes the ScrollViewer from its parent panel and inserts it back at the same index, with no frame in
@@ -1009,17 +1020,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         LOG_OUTPUT(L"Remove a relationship whose secondary element no longer exists.");
         SecondaryContentRelationship^ orphanRelationship = nullptr;
+        Platform::WeakReference temporaryElementWeak;
         RunOnUIThreadAndVerifyNoException([&]()
         {
             auto temporaryElement = ref new xaml_controls::Border();
             auto temporaryTransform = ref new xaml_media::CompositeTransform();
             temporaryElement->RenderTransform = temporaryTransform;
+            temporaryElementWeak = Platform::WeakReference(temporaryElement);
             orphanRelationship = SecondaryContentRelationship::CreateStaticElementRelationship(
                 observed->scrollViewer, temporaryElement, temporaryTransform, false /*isHorizontallyStatic*/, false /*isInverted*/);
         });
-        // Lets the temporary element, which the relationship only references weakly, be released.
-        TestServices::WindowHelper->WaitForIdle();
-        TestServices::WindowHelper->WaitForIdle();
+        // The relationship only references the temporary element weakly: wait, for a bounded time, until it is released.
+        bool temporaryElementReleased = false;
+        int releaseAttempts = 0;
+        while (releaseAttempts < 20 && !temporaryElementReleased)
+        {
+            ++releaseAttempts;
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                temporaryElementReleased = temporaryElementWeak.Resolve<xaml_controls::Border>() == nullptr;
+            });
+        }
+        LOG_OUTPUT(L"Temporary element released=%d after %d idle wait(s).", temporaryElementReleased, releaseAttempts);
+        VERIFY_IS_TRUE(temporaryElementReleased);
         bool removed = false;
         RunOnUIThread([&]()
         {

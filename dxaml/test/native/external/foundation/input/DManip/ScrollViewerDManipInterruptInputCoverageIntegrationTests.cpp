@@ -892,44 +892,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         const auto initial = getHeaderPositions();
 
-        // Calls DisableOverpan or EnableOverpan, optionally right after starting an animated ChangeView (while its viewport
-        // is active), and returns whether the calls were accepted.
-        const auto setOverpan = [scene](bool disableOverpan, bool startAnimatedChangeView, double horizontal, double vertical)
+        // Calls DisableOverpan or EnableOverpan on the UI thread. Overpan itself only shows for touch or precision touchpad
+        // manipulations past the content boundary (ChangeView clamps to the extent), so this test does not observe it; it
+        // only checks that changing the overpan modes does not disturb ChangeView targets or header positions.
+        struct OverpanCallResult
         {
-            bool accepted = !startAnimatedChangeView;
             bool isPrivateInterfaceAvailable = false;
-            bool overpanCallFailed = false;
-            scene->view->finalViewChangedEvent->Reset();
-            RunOnUIThread([&]()
+            bool callFailed = false;
+        };
+        const auto setOverpan = [](xaml_controls::ScrollViewer^ scrollViewer, bool disableOverpan, OverpanCallResult& result)
+        {
+            auto scrollViewerPrivate = dynamic_cast<xaml_controls::IScrollViewerPrivate^>(scrollViewer);
+            result.isPrivateInterfaceAvailable = scrollViewerPrivate != nullptr;
+            if (scrollViewerPrivate != nullptr)
             {
-                if (startAnimatedChangeView)
+                try
                 {
-                    accepted = scene->scrollViewer->ChangeView(ref new Platform::Box<double>(horizontal), ref new Platform::Box<double>(vertical), nullptr, false /*disableAnimation*/);
-                }
-                auto scrollViewerPrivate = dynamic_cast<xaml_controls::IScrollViewerPrivate^>(scene->scrollViewer);
-                isPrivateInterfaceAvailable = scrollViewerPrivate != nullptr;
-                if (scrollViewerPrivate != nullptr)
-                {
-                    try
+                    if (disableOverpan)
                     {
-                        if (disableOverpan)
-                        {
-                            scrollViewerPrivate->DisableOverpan();
-                        }
-                        else
-                        {
-                            scrollViewerPrivate->EnableOverpan();
-                        }
+                        scrollViewerPrivate->DisableOverpan();
                     }
-                    catch (...)
+                    else
                     {
-                        overpanCallFailed = true;
+                        scrollViewerPrivate->EnableOverpan();
                     }
                 }
-            });
-            VERIFY_IS_TRUE(accepted);
-            VERIFY_IS_TRUE(isPrivateInterfaceAvailable);
-            VERIFY_IS_FALSE(overpanCallFailed);
+                catch (...)
+                {
+                    result.callFailed = true;
+                }
+            }
         };
         const auto verifyView = [&](double expectedHorizontal, double expectedVertical)
         {
@@ -946,14 +938,49 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         };
 
         LOG_OUTPUT(L"Disable overpan while the ScrollViewer is idle, then run an animated ChangeView to (200, 400).");
-        setOverpan(true /*disableOverpan*/, false /*startAnimatedChangeView*/, 0.0, 0.0);
+        OverpanCallResult idleCall;
+        RunOnUIThread([&]()
+        {
+            setOverpan(scene->scrollViewer, true /*disableOverpan*/, idleCall);
+        });
+        VERIFY_IS_TRUE(idleCall.isPrivateInterfaceAvailable);
+        VERIFY_IS_FALSE(idleCall.callFailed);
         TestServices::WindowHelper->WaitForIdle();
         VERIFY_IS_TRUE(ChangeView(scene, ref new Platform::Box<double>(200.0), ref new Platform::Box<double>(400.0), nullptr, false /*disableAnimation*/));
         verifyView(200.0, 400.0);
 
-        LOG_OUTPUT(L"Animated ChangeView to (50, 100); enable overpan again while it runs.");
-        setOverpan(false /*disableOverpan*/, true /*startAnimatedChangeView*/, 50.0, 100.0);
+        LOG_OUTPUT(L"Animated ChangeView from (200, 400) to (50, 100); enable overpan again from its first intermediate view change.");
+        auto animatedCall = std::make_shared<OverpanCallResult>();
+        RunOnUIThread([&]()
+        {
+            scene->view->intermediateViewActionDoneEvent->Reset();
+            scene->view->intermediateViewAction = [animatedCall, setOverpan](xaml_controls::ScrollViewer^ scrollViewer)
+            {
+                setOverpan(scrollViewer, false /*disableOverpan*/, *animatedCall);
+            };
+        });
+        VERIFY_IS_TRUE(ChangeView(scene, ref new Platform::Box<double>(50.0), ref new Platform::Box<double>(100.0), nullptr, false /*disableAnimation*/));
+        const bool actionRan = scene->view->intermediateViewActionDoneEvent->WaitForNoThrow(std::chrono::milliseconds(5000));
         verifyView(50.0, 100.0);
+
+        bool actionFailed = true;
+        double offsetAtAction = -1.0;
+        OverpanCallResult animatedCallResult;
+        RunOnUIThread([&]()
+        {
+            scene->view->intermediateViewAction = nullptr;
+            actionFailed = scene->view->intermediateViewActionFailed;
+            offsetAtAction = scene->view->offsetAtIntermediateViewAction;
+            animatedCallResult = *animatedCall;
+        });
+        LOG_OUTPUT(L"EnableOverpan called at vertical offset %f (ran=%d, failed=%d, call failed=%d).", offsetAtAction, actionRan, actionFailed, animatedCallResult.callFailed);
+        VERIFY_IS_TRUE(actionRan);
+        VERIFY_IS_FALSE(actionFailed);
+        VERIFY_IS_TRUE(animatedCallResult.isPrivateInterfaceAvailable);
+        VERIFY_IS_FALSE(animatedCallResult.callFailed);
+        // Premise: overpan was enabled mid-animation, once the view had left its start offset and before it reached its target.
+        VERIFY_IS_LESS_THAN(offsetAtAction, 400.0 - c_offsetTolerance);
+        VERIFY_IS_GREATER_THAN(offsetAtAction, 100.0 + c_offsetTolerance);
 
         LOG_OUTPUT(L"Animated ChangeView to (300, 500) with overpan enabled again.");
         VERIFY_IS_TRUE(ChangeView(scene, ref new Platform::Box<double>(300.0), ref new Platform::Box<double>(500.0), nullptr, false /*disableAnimation*/));

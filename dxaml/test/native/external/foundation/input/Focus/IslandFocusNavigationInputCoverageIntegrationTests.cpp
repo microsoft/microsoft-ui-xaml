@@ -8,10 +8,7 @@
 #include <TestEvent.h>
 #include <TestCleanupWrapper.h>
 
-#ifdef BUILD_WINDOWS
-    #error "BUILD_WINDOWS must not be defined."
-#endif
-#include <Microsoft.UI.Interop.h>
+#include "ChildIslandTestHelpers.h"
 
 #include <cmath>
 
@@ -43,28 +40,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             xaml_input::FocusInputDeviceKind inputDevice = xaml_input::FocusInputDeviceKind::None;
         };
 
-        // A second XAML island hosted in a child window of the test window, on the test's UI thread.
-        struct ChildIsland
-        {
-            HWND hwnd = nullptr;
-            xaml_hosting::DesktopWindowXamlSource^ source = nullptr;
-            wf::EventRegistrationToken takeFocusToken{};
-            std::shared_ptr<TakeFocusObservation> takeFocus = std::make_shared<TakeFocusObservation>();
-        };
-
-        void RegisterChildWindowClass()
-        {
-            WNDCLASSEXW windowClass = {};
-            windowClass.cbSize = sizeof(windowClass);
-            windowClass.lpfnWndProc = ::DefWindowProcW;
-            windowClass.hInstance = ::GetModuleHandleW(nullptr);
-            windowClass.lpszClassName = c_childWindowClassName;
-            if (!::RegisterClassExW(&windowClass))
-            {
-                VERIFY_ARE_EQUAL(static_cast<DWORD>(ERROR_CLASS_ALREADY_EXISTS), ::GetLastError());
-            }
-        }
-
         bool IsSameObject(Platform::Object^ first, Platform::Object^ second)
         {
             if (first == nullptr || second == nullptr)
@@ -78,92 +53,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             return firstIdentity.Get() == secondIdentity.Get();
         }
 
-        // Closes the island and destroys its window on the UI thread. Called from a scope guard, so it must not throw.
-        void CloseChildIsland(const std::shared_ptr<ChildIsland>& island)
+        const RECT c_childWindowRect{ c_childWindowOffset, c_childWindowOffset, c_childWindowOffset + 320, c_childWindowOffset + 220 };
+
+        // The shared child island, with the TakeFocusRequested requests it raised.
+        struct ObservedChildIsland : public ChildIsland
         {
-            try
-            {
-                RunOnUIThread([island]()
+            std::shared_ptr<TakeFocusObservation> takeFocus = std::make_shared<TakeFocusObservation>();
+        };
+
+        // Creates the island with the given content and observes its TakeFocusRequested. The content is placed before
+        // the island is returned so that tests start from an island where nothing has been focused yet.
+        std::shared_ptr<ObservedChildIsland> CreateObservedChildIsland(xaml::UIElement^ content)
+        {
+            return CreateChildIsland<ObservedChildIsland>(c_childWindowClassName, c_childWindowRect, content,
+                [](ObservedChildIsland& island)
                 {
-                    if (island->source)
+                    auto takeFocus = island.takeFocus;
+                    const auto takeFocusToken = island.source->TakeFocusRequested +=
+                        ref new wf::TypedEventHandler<xaml_hosting::DesktopWindowXamlSource^, xaml_hosting::DesktopWindowXamlSourceTakeFocusRequestedEventArgs^>(
+                            [takeFocus](xaml_hosting::DesktopWindowXamlSource^, xaml_hosting::DesktopWindowXamlSourceTakeFocusRequestedEventArgs^ args)
+                            {
+                                ++takeFocus->count;
+                                takeFocus->reason = args->Request->Reason;
+                                takeFocus->hintRect = args->Request->HintRect;
+                                takeFocus->correlationId = args->Request->CorrelationId;
+                            });
+                    island.beforeClose = [takeFocusToken](xaml_hosting::DesktopWindowXamlSource^ source)
                     {
-                        if (island->takeFocusToken.Value != 0)
-                        {
-                            island->source->TakeFocusRequested -= island->takeFocusToken;
-                        }
-                        delete island->source;
-                        island->source = nullptr;
-                    }
-                    if (island->hwnd)
-                    {
-                        ::DestroyWindow(island->hwnd);
-                        island->hwnd = nullptr;
-                    }
+                        source->TakeFocusRequested -= takeFocusToken;
+                    };
                 });
-                TestServices::WindowHelper->WaitForIdle();
-            }
-            catch (...)
-            {
-            }
-        }
-
-        // Creates the island on the UI thread with the given content. The content is placed before the island is
-        // returned so that tests start from an island where nothing has been focused yet.
-        std::shared_ptr<ChildIsland> CreateChildIsland(xaml::UIElement^ content)
-        {
-            auto island = std::make_shared<ChildIsland>();
-            // Release whatever was created if any step below fails.
-            auto closeOnFailure = wil::scope_exit([island]() { CloseChildIsland(island); });
-
-            RunOnUIThread([&]()
-            {
-                RegisterChildWindowClass();
-
-                auto mainRoot = TestServices::WindowHelper->WindowContent->XamlRoot;
-                VERIFY_IS_NOT_NULL(mainRoot);
-                ABI::Microsoft::UI::WindowId mainWindowId{ mainRoot->ContentIslandEnvironment->AppWindowId.Value };
-                HWND mainHwnd = nullptr;
-                VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(mainWindowId, &mainHwnd));
-                VERIFY_IS_NOT_NULL(mainHwnd);
-
-                island->hwnd = ::CreateWindowExW(
-                    0, c_childWindowClassName, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
-                    c_childWindowOffset, c_childWindowOffset, 320, 220, mainHwnd, nullptr, ::GetModuleHandleW(nullptr), nullptr);
-                VERIFY_IS_NOT_NULL(island->hwnd);
-
-                ABI::Microsoft::UI::WindowId childWindowId{};
-                VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowIdFromWindow(island->hwnd, &childWindowId));
-
-                island->source = ref new xaml_hosting::DesktopWindowXamlSource();
-                island->source->Initialize(::Microsoft::UI::WindowId{ childWindowId.Value });
-                island->source->Content = content;
-
-                auto takeFocus = island->takeFocus;
-                island->takeFocusToken = island->source->TakeFocusRequested +=
-                    ref new wf::TypedEventHandler<xaml_hosting::DesktopWindowXamlSource^, xaml_hosting::DesktopWindowXamlSourceTakeFocusRequestedEventArgs^>(
-                        [takeFocus](xaml_hosting::DesktopWindowXamlSource^, xaml_hosting::DesktopWindowXamlSourceTakeFocusRequestedEventArgs^ args)
-                        {
-                            ++takeFocus->count;
-                            takeFocus->reason = args->Request->Reason;
-                            takeFocus->hintRect = args->Request->HintRect;
-                            takeFocus->correlationId = args->Request->CorrelationId;
-                        });
-            });
-            TestServices::WindowHelper->WaitForIdle();
-
-            // Back on the test thread: the child window and the island exist, and the island hosts the content.
-            VERIFY_IS_NOT_NULL(island->hwnd);
-            VERIFY_IS_TRUE(!!::IsWindow(island->hwnd));
-            VERIFY_IS_NOT_NULL(island->source);
-            bool contentIsHosted = false;
-            RunOnUIThread([&]()
-            {
-                contentIsHosted = IsSameObject(island->source->Content, content) && (content == nullptr || content->XamlRoot != nullptr);
-            });
-            VERIFY_IS_TRUE(contentIsHosted);
-
-            closeOnFailure.release();
-            return island;
         }
 
         // NavigateFocus moves keyboard focus into the island, so the test window must be the foreground window.
@@ -256,7 +175,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         xaml_controls::Canvas^ scene = nullptr;
         RunOnUIThread([&]() { scene = CreateFourButtonScene(); });
-        auto island = CreateChildIsland(scene);
+        auto island = CreateObservedChildIsland(scene);
         auto closeIsland = wil::scope_exit([island]() { CloseChildIsland(island); });
 
         // Every directional request is directional navigation by the host: GettingFocus reports a directional input
@@ -384,7 +303,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             scene->VerticalAlignment = xaml::VerticalAlignment::Top;
             scene->Margin = xaml::ThicknessHelper::FromLengths(10, 30, 0, 0);
         });
-        auto island = CreateChildIsland(scene);
+        auto island = CreateObservedChildIsland(scene);
         auto closeIsland = wil::scope_exit([island]() { CloseChildIsland(island); });
 
         // The departing origin is expressed in the island's coordinate space, where the content occupies its
@@ -476,7 +395,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             scene->Children->Append(first);
             scene->Children->Append(second);
         });
-        auto island = CreateChildIsland(scene);
+        auto island = CreateObservedChildIsland(scene);
         auto closeIsland = wil::scope_exit([island]() { CloseChildIsland(island); });
 
         RunOnUIThread([&]()
@@ -525,7 +444,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             xaml_controls::Canvas^ scene = nullptr;
             RunOnUIThread([&]() { scene = CreateTextOnlyScene(); });
-            auto island = CreateChildIsland(scene);
+            auto island = CreateObservedChildIsland(scene);
             auto closeIsland = wil::scope_exit([island]() { CloseChildIsland(island); });
 
             RunOnUIThread([&]()
@@ -545,7 +464,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         LOG_OUTPUT(L"An island without content.");
         {
-            auto island = CreateChildIsland(nullptr);
+            auto island = CreateObservedChildIsland(nullptr);
             auto closeIsland = wil::scope_exit([island]() { CloseChildIsland(island); });
 
             RunOnUIThread([&]()

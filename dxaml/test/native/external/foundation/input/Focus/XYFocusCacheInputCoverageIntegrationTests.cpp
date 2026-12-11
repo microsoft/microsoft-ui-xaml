@@ -11,10 +11,7 @@
 #include <FocusTestHelper.h>
 #include <RuntimeEnabledFeatureOverride.h>
 
-#ifdef BUILD_WINDOWS
-    #error "BUILD_WINDOWS must not be defined."
-#endif
-#include <Microsoft.UI.Interop.h>
+#include "ChildIslandTestHelpers.h"
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -50,6 +47,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
 
         const wchar_t c_childWindowClassName[] = L"XYFocusCacheInputCoverageChild";
+        const RECT c_childWindowRect{ 330, 10, 650, 230 };
 
         // A Canvas with one button above another, both left-aligned.
         xaml_controls::Canvas^ CreateTopBottomScene(xaml_controls::Button^& top, xaml_controls::Button^& bottom)
@@ -75,98 +73,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             xaml_controls::Canvas::SetTop(bottom, 120);
             canvas->Children->Append(bottom);
             return canvas;
-        }
-
-        // A second XAML island, with its own content root, hosted in a child window of the test window.
-        struct ChildIsland
-        {
-            HWND hwnd = nullptr;
-            xaml_hosting::DesktopWindowXamlSource^ source = nullptr;
-        };
-
-        void RegisterChildWindowClass()
-        {
-            WNDCLASSEXW windowClass = {};
-            windowClass.cbSize = sizeof(windowClass);
-            windowClass.lpfnWndProc = ::DefWindowProcW;
-            windowClass.hInstance = ::GetModuleHandleW(nullptr);
-            windowClass.lpszClassName = c_childWindowClassName;
-            if (!::RegisterClassExW(&windowClass))
-            {
-                VERIFY_ARE_EQUAL(static_cast<DWORD>(ERROR_CLASS_ALREADY_EXISTS), ::GetLastError());
-            }
-        }
-
-        // Closes the island and destroys its window on the UI thread. Called from scope guards, so it must not throw.
-        void CloseChildIsland(const std::shared_ptr<ChildIsland>& island)
-        {
-            try
-            {
-                RunOnUIThread([island]()
-                {
-                    try
-                    {
-                        if (island->source)
-                        {
-                            delete island->source;
-                        }
-                    }
-                    catch (...)
-                    {
-                    }
-                    island->source = nullptr;
-                    if (island->hwnd)
-                    {
-                        ::DestroyWindow(island->hwnd);
-                        island->hwnd = nullptr;
-                    }
-                });
-                TestServices::WindowHelper->WaitForIdle();
-            }
-            catch (...)
-            {
-            }
-        }
-
-        std::shared_ptr<ChildIsland> CreateChildIsland(xaml::UIElement^ content)
-        {
-            auto island = std::make_shared<ChildIsland>();
-            auto closeOnFailure = wil::scope_exit([island]() { CloseChildIsland(island); });
-
-            RunOnUIThread([&]()
-            {
-                RegisterChildWindowClass();
-
-                auto mainRoot = TestServices::WindowHelper->WindowContent->XamlRoot;
-                VERIFY_IS_NOT_NULL(mainRoot);
-                ABI::Microsoft::UI::WindowId mainWindowId{ mainRoot->ContentIslandEnvironment->AppWindowId.Value };
-                HWND mainHwnd = nullptr;
-                VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(mainWindowId, &mainHwnd));
-                VERIFY_IS_NOT_NULL(mainHwnd);
-
-                island->hwnd = ::CreateWindowExW(
-                    0, c_childWindowClassName, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
-                    330, 10, 320, 220, mainHwnd, nullptr, ::GetModuleHandleW(nullptr), nullptr);
-                VERIFY_IS_NOT_NULL(island->hwnd);
-
-                ABI::Microsoft::UI::WindowId childWindowId{};
-                VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowIdFromWindow(island->hwnd, &childWindowId));
-
-                island->source = ref new xaml_hosting::DesktopWindowXamlSource();
-                island->source->Initialize(::Microsoft::UI::WindowId{ childWindowId.Value });
-                island->source->Content = content;
-            });
-            TestServices::WindowHelper->WaitForIdle();
-
-            bool contentIsHosted = false;
-            RunOnUIThread([&]()
-            {
-                contentIsHosted = island->source != nullptr && content->XamlRoot != nullptr;
-            });
-            VERIFY_IS_TRUE(contentIsHosted);
-
-            closeOnFailure.release();
-            return island;
         }
     }
 
@@ -313,7 +219,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 scene = CreateTopBottomScene(top, bottom);
             });
-            auto island = CreateChildIsland(scene);
+            auto island = CreateChildIsland(c_childWindowClassName, c_childWindowRect, scene);
             auto closeIsland = wil::scope_exit([island]() { CloseChildIsland(island); });
 
             IslandSearch result;

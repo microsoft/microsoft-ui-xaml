@@ -47,7 +47,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 #endif
 
             BEGIN_TEST_METHOD(OverpanModesChangedDuringAnimatedChangeViewKeepHeadersPinned)
-                TEST_METHOD_PROPERTY(L"Description", L"Validates that, on a ScrollViewer with headers, an animated ChangeView after overpan was disabled while idle, one during which overpan is enabled again, and a later one all reach their targets, with the headers following the content only along their scrolling axis.")
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that, on a ScrollViewer with headers, disabling overpan while the ScrollViewer is idle and enabling it again from the first intermediate view change of an animated ChangeView, while the view is between its start and its target, does not keep that ChangeView, the one before it or a later one from reaching their targets, and that the headers keep following the content only along their scrolling axis.")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
