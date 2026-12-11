@@ -14,7 +14,7 @@ using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using WEX.Logging.Interop;
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common.HResults;
-using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.RepeaterApiTestGuard;
+using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common.RepeaterApiTestGuard;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 {
@@ -591,34 +591,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 }
 
                 return results;
-            }
-        }
-    }
-
-    // UI-thread runner shared by the SelectionNodeTests, LinedFlowLayoutTests and LayoutContextAdapterTests.
-    internal static class RepeaterApiTestGuard
-    {
-        // Runs the body on the UI thread. An exception thrown by a product call is turned into a test failure on the test
-        // thread instead of escaping the UI-thread callback (which can take down te.processhost); Verify failures keep
-        // propagating unchanged.
-        internal static void RunGuarded(string context, Action body)
-        {
-            Exception failure = null;
-            RunOnUIThread.Execute(() =>
-            {
-                try
-                {
-                    body();
-                }
-                catch (Exception e) when (!(e is VerifyFailureException))
-                {
-                    failure = e;
-                }
-            });
-
-            if (failure != null)
-            {
-                Verify.Fail($"{context}: unexpected {failure.GetType().Name} HResult=0x{failure.HResult:X8}: {failure}");
             }
         }
     }

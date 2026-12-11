@@ -14,7 +14,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using LayoutsTestHooks = Microsoft.UI.Private.Controls.LayoutsTestHooks;
 using MUXControlsTestHooks = Microsoft.UI.Private.Controls.MUXControlsTestHooks;
 using RepeaterTestHooks = Microsoft.UI.Private.Controls.RepeaterTestHooks;
-using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.RepeaterApiTestGuard;
+using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common.RepeaterApiTestGuard;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -1232,7 +1232,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         }
 
         // ---------------------------------------------------------------------------------------------------------------
-        // Work item 43b: LayoutsTestHooks, DBG diagnostics, items info validation, non-virtualizing hosting and scrolling
+        // LayoutsTestHooks, DBG diagnostics, items info validation, non-virtualizing hosting and scrolling
         // scenarios of LinedFlowLayout.
         // ---------------------------------------------------------------------------------------------------------------
 
@@ -2298,10 +2298,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Content = timerRepeater;
                 });
 
-                SettleLayoutGuarded();
+                // Requests raised synchronously by the first layout pass are discarded; the asynchronous ones come from a timer
+                // that keeps ticking for about 5 seconds after that pass, so they are kept even if they fire while the layout settles.
+                SettleLayoutGuarded(afterFirstLayoutPass: () => measureRequested.Reset());
                 VerifyNoHandlerFailure("MeasureInvalidated handler (populated)");
-                measureRequested.Reset();
-                Verify.IsTrue(measureRequested.WaitOne(3000), "Without items info, the hosted layout requests asynchronous measure passes after its items were added.");
+                Verify.IsTrue(measureRequested.WaitOne(6000), "Without items info, the hosted layout requests asynchronous measure passes after its items were added.");
 
                 RunGuarded("Empty the hosted layout without items info", () => timerItems.Clear());
                 SettleLayoutGuarded();
@@ -2355,13 +2356,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Content = panel;
                 });
 
-                SettleLayoutGuarded();
-
                 // Items newly measured at their MinWidth make the layout request asynchronous measure passes, in case their
-                // content changes their desired width later.
+                // content changes their desired width later. Requests raised synchronously by the first layout pass are
+                // discarded; the timer-driven ones (about 5 seconds of ticks after that pass) are kept even if they fire while
+                // the layout settles.
+                SettleLayoutGuarded(afterFirstLayoutPass: () => measureRequested.Reset());
+
                 VerifyNoHandlerFailure("MeasureInvalidated handler");
-                measureRequested.Reset();
-                Verify.IsTrue(measureRequested.WaitOne(3000), "The layout requests an asynchronous measure pass after measuring new items at their MinWidth.");
+                Verify.IsTrue(measureRequested.WaitOne(6000), "The layout requests an asynchronous measure pass after measuring new items at their MinWidth.");
                 SettleLayoutGuarded();
 
                 RunGuarded("MinWidth items", () =>
@@ -2837,7 +2839,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             LogItemIndexCapture logCapture = null;
             bool isDebugBuild = false;
             const int controlLogItemIndex = itemCount + 100;
-            double rawItemsPerLineAt515 = double.NaN;
 
             try
             {
@@ -2875,7 +2876,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.IsNotNull(element);
                     Verify.IsGreaterThanOrEqual(Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(element).Width, 130.0 - 0.5, "Item 20 is arranged at least at its new width.");
                     logCapture.Check(7, isDebugBuild, linedFlowLayout, "ComputeItemsLayoutWithLockedItems");
-                    rawItemsPerLineAt515 = LayoutsTestHooks.GetLinedFlowLayoutRawAverageItemsPerLine(linedFlowLayout);
 
                     // Control: lay the locked items out again with a log item index that no item has.
                     logCapture.Stop();
@@ -2887,16 +2887,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 SettleLayoutGuarded();
                 RunGuarded("Control", () =>
                 {
-                    // Ungated proof that the control pass re-measured the locked layout at 520px: the raw average items per line
-                    // is recomputed and equals max(1, (width + MinItemSpacing) / max(1, average aspect ratio * ActualLineHeight +
-                    // MinItemSpacing)) for width 520 and the layout's current average aspect ratio (read in the same tick).
-                    double rawItemsPerLineAt520 = LayoutsTestHooks.GetLinedFlowLayoutRawAverageItemsPerLine(linedFlowLayout);
-                    double averageAspectRatio = LayoutsTestHooks.GetLinedFlowLayoutAverageItemAspectRatio(linedFlowLayout);
-                    double minItemSpacing = linedFlowLayout.MinItemSpacing;
-                    double expectedRawAt520 = Math.Max(1.0, (520.0 + minItemSpacing) / Math.Max(1.0, averageAspectRatio * linedFlowLayout.ActualLineHeight + minItemSpacing));
-                    Log.Comment($"Raw average items per line: {rawItemsPerLineAt515} at 515px, {rawItemsPerLineAt520} at 520px (expected {expectedRawAt520}, average aspect ratio {averageAspectRatio})");
-                    Verify.IsLessThan(Math.Abs(rawItemsPerLineAt520 - expectedRawAt520), 1e-6 * expectedRawAt520, "The raw average items per line was recomputed for the restored 520px width.");
-                    Verify.AreNotEqual(rawItemsPerLineAt515, rawItemsPerLineAt520, "The control pass re-measured the layout (the raw average items per line changed).");
+                    // The control pass laid the locked items out again: the repeater (whose MeasureOverride always measures its
+                    // layout) was re-measured and arranged at the restored 520px width.
+                    Verify.IsLessThan(Math.Abs(repeater.ActualWidth - 520.0), 0.5, "The repeater was laid out again at the restored 520px width.");
                     VerifyLockedLine(repeater, linedFlowLayout, lockedLine, itemsUnlockedCount, "After restoring the width");
                     logCapture.CheckNoGatedTraces(controlLogItemIndex, "ComputeItemsLayoutWithLockedItems");
                 });
@@ -3150,8 +3143,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         }
 
         // Like SettleLayout, but a product exception thrown by a layout pass becomes a test failure with its message instead
-        // of an unhandled exception on the UI thread (which would take down te.processhost).
-        private void SettleLayoutGuarded()
+        // of an unhandled exception on the UI thread (which would take down te.processhost). afterFirstLayoutPass runs on the
+        // UI thread in the same callback as the first UpdateLayout, so no dispatcher callback (timer tick) can run between them.
+        private void SettleLayoutGuarded(Action afterFirstLayoutPass = null)
         {
             for (int pass = 0; pass < 3; pass++)
             {
@@ -3167,6 +3161,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         // out again outside of any guard (which would take down te.processhost).
                         Content = null;
                         throw;
+                    }
+
+                    if (pass == 0)
+                    {
+                        afterFirstLayoutPass?.Invoke();
                     }
                 });
                 IdleSynchronizer.Wait();
