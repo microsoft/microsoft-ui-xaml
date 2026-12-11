@@ -364,6 +364,99 @@ void TransformAnimationTargetCoverageIntegrationTests::VerifyTransformAnimations
     }
 }
 
+void TransformAnimationTargetCoverageIntegrationTests::VerifyRunningTransformAnimationsRenderProgressInComposition()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(700, 250), 1.0f);
+
+    // Animations that are neither paused nor sought: the render has to follow them as they run, which it only does if
+    // the animation is handed over to the composition and its transform is marked as changed.
+    for (const TransformCase& testCase : MakeTransformCases())
+    {
+        if (wcscmp(testCase.name, L"ScaleTransform.CenterX") != 0 && wcscmp(testCase.name, L"SkewTransform.AngleX") != 0)
+        {
+            continue;
+        }
+        LOG_OUTPUT(L"Animating %s from %.0f to %.0f over twelve seconds", testCase.name, testCase.from, testCase.to);
+
+        Canvas^ initialPanel = nullptr;   // Static starting value.
+        Canvas^ animatedPanel = nullptr;  // Starts like initialPanel and is animated.
+        Storyboard^ storyboard = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            ReleaseOnUIThread([&]()
+            {
+                if (storyboard != nullptr)
+                {
+                    storyboard->Stop();
+                }
+                storyboard = nullptr;
+                initialPanel = animatedPanel = nullptr;
+            });
+        });
+
+        DependencyObject^ target = nullptr;
+        RunOnUIThread([&]()
+        {
+            UIElement^ rect = nullptr;
+            initialPanel = MakePanel(&rect);
+            testCase.apply(rect, testCase.from);
+            AddCornerAnchors(initialPanel);
+            animatedPanel = MakePanel(&rect);
+            target = testCase.apply(rect, testCase.from);
+            AddCornerAnchors(animatedPanel);
+
+            auto root = ref new StackPanel();
+            root->Orientation = Orientation::Horizontal;
+            root->Children->Append(initialPanel);
+            root->Children->Append(animatedPanel);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+        VERIFY_IS_NOT_NULL(animatedPanel);
+        VERIFY_IS_NOT_NULL(target);
+
+        auto initialCapture = CaptureElement(initialPanel, 300);
+        auto startCapture = CaptureElement(animatedPanel, 300);
+        VERIFY_ARE_EQUAL(0, CountDifferentPixels(*startCapture, *initialCapture));
+
+        RunOnUIThread([&]()
+        {
+            auto animation = MakeDoubleAnimation(target, testCase.property, 12 * c_oneSecond);
+            animation->From = testCase.from;
+            animation->To = testCase.to;
+            storyboard = MakeStoryboard({ animation });
+            storyboard->Begin();
+        });
+
+        // Wait, bounded, until the render of the running animation differs visibly from the starting one. The check that the
+        // animation is still in its active period, before and after the capture, shows that the render changed while it
+        // ran and not because it ended and filled with its final value.
+        ClockState stateBefore = ClockState::Stopped;
+        ClockState stateAfter = ClockState::Stopped;
+        int different = 0;
+        int frames = 0;
+        for (; frames < 600 && different <= 300; ++frames)
+        {
+            wh->SynchronouslyTickUIThread(4);
+            RunOnUIThread([&]() { stateBefore = storyboard->GetCurrentState(); });
+            auto capture = CaptureElement(animatedPanel, 300);
+            RunOnUIThread([&]() { stateAfter = storyboard->GetCurrentState(); });
+            different = CountDifferentPixels(*capture, *initialCapture);
+            if (stateBefore != ClockState::Active || stateAfter != ClockState::Active)
+            {
+                break;
+            }
+        }
+        LOG_OUTPUT(L"%s: %d different pixels from the starting render after %d rounds; state %d before and %d after the capture",
+            testCase.name, different, frames, static_cast<int>(stateBefore), static_cast<int>(stateAfter));
+        VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Active), static_cast<int>(stateBefore));
+        VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Active), static_cast<int>(stateAfter));
+        VERIFY_IS_TRUE(different > 300);
+    }
+}
+
 void TransformAnimationTargetCoverageIntegrationTests::VerifyEasingCurvesRenderedInCompositionFollowTheirCurves()
 {
     TestCleanupWrapper cleanup;

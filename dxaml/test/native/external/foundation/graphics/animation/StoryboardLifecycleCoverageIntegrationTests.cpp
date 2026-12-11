@@ -333,7 +333,25 @@ void StoryboardLifecycleCoverageIntegrationTests::VerifyRunningStoryboardKeepsAd
     VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Active), static_cast<int>(afterResume.clock));
     VERIFY_ARE_EQUAL(0, completedCount->load());
 
-    LOG_OUTPUT(L"A paused storyboard holds its values.");
+    LOG_OUTPUT(L"Resuming at every frame does not hold the running animations back: they keep progressing and never go back.");
+    State previous = afterResume;
+    const State beforeRepeatedResume = afterResume;
+    for (int frame = 0; frame < 12; ++frame)
+    {
+        RunOnUIThread([&]() { storyboard->Resume(); });
+        wh->SynchronouslyTickUIThread(1);
+        const State current = observe();
+        VERIFY_IS_TRUE(current.width >= previous.width);
+        VERIFY_IS_TRUE(current.x >= previous.x);
+        VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Active), static_cast<int>(current.clock));
+        previous = current;
+    }
+    LOG_OUTPUT(L"Width %.3f -> %.3f, x %.3f -> %.3f over twelve frames with a Resume in each",
+        beforeRepeatedResume.width, previous.width, beforeRepeatedResume.x, previous.x);
+    VERIFY_IS_TRUE(previous.width > beforeRepeatedResume.width);
+    VERIFY_IS_TRUE(previous.x > beforeRepeatedResume.x);
+    VERIFY_ARE_EQUAL(0, completedCount->load());
+    const State beforePause = previous;
     RunOnUIThread([&]() { storyboard->Pause(); });
     wh->SynchronouslyTickUIThread(5);
     const State paused = observe();
@@ -342,7 +360,7 @@ void StoryboardLifecycleCoverageIntegrationTests::VerifyRunningStoryboardKeepsAd
     LOG_OUTPUT(L"Paused: width %.3f, x %.3f; later: width %.3f, x %.3f", paused.width, paused.x, stillPaused.width, stillPaused.x);
     VERIFY_ARE_EQUAL(paused.width, stillPaused.width);
     VERIFY_ARE_EQUAL(paused.x, stillPaused.x);
-    VERIFY_IS_TRUE(paused.width >= afterResume.width && paused.width < c_endWidth);
+    VERIFY_IS_TRUE(paused.width >= beforePause.width && paused.width < c_endWidth);
     VERIFY_ARE_EQUAL(0, completedCount->load());
 
     LOG_OUTPUT(L"Resumed, it continues from where it stopped, to the end, and completes once.");

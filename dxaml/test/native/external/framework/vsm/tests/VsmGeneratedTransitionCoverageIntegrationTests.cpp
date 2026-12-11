@@ -550,6 +550,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             { L"RepeatDuration", L"Duration='0:0:1' RepeatBehavior='0:0:2'", L"", false },
             // A repeat count of zero makes the storyboard last no time at all.
             { L"RepeatZeroCount", L"Duration='0:0:1' RepeatBehavior='0x'", L"", true },
+            // The total length is the iteration length times the repeat count: the shortest representable duration repeated a
+            // the shortest representable duration repeated a huge number of times is far from zero, where dividing by the
+            // count would make it vanish.
+            { L"RepeatHugeCount", L"Duration='0:0:0.0000001' RepeatBehavior='300000000000000000000000000000000000000x'", L"", false },
             // An empty storyboard of unlimited duration may be completed at once; one with an animation is not.
             { L"DurationForever", L"Duration='Forever'",
                 L"<DoubleAnimation Storyboard.TargetName='target' Storyboard.TargetProperty='Opacity' To='0.9' Duration='0:0:1'/>", false },

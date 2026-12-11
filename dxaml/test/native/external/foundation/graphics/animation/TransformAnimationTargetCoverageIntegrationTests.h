@@ -25,6 +25,10 @@ public:
     BEGIN_TEST_METHOD(VerifyTransformAnimationsRenderMidwayLikeTheStaticMidValue)
         TEST_METHOD_PROPERTY(L"Description", L"An animation of a transform center, skew angle, rotation center or projection offset that is sought to its middle and paused renders exactly like the same element with the halfway value set statically, and differently from the starting value.")
     END_TEST_METHOD()
+    BEGIN_TEST_METHOD(VerifyRunningTransformAnimationsRenderProgressInComposition)
+        TEST_METHOD_PROPERTY(L"Description", L"A long animation of the center of a scale transform and of the horizontal angle of a skew transform, neither paused nor sought, makes the render differ visibly from the starting one while the animation is still in its active period.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(VerifyEasingCurvesRenderedInCompositionFollowTheirCurves)
         TEST_METHOD_PROPERTY(L"Description", L"A scale animation with each easing function in each easing mode, sought to 50% and to 75% and paused, renders at the width the curve gives, as captured from the composition.")
     END_TEST_METHOD()

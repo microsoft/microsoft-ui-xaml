@@ -935,6 +935,72 @@ void StrokeHitTestCoverageIntegrationTests::VerifyCuspedLoopedAndSCurvedCubicStr
     checker.Verify(600);
 }
 
+void StrokeHitTestCoverageIntegrationTests::VerifyTinyDashArrayHitTestFollowsTheScaledUpDashes()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(800, 600), 1.0f);
+
+    // A dash array of 0.001 and 0.001 times the thickness of 20 is only 0.04 long, below the minimum of 0.1, so it is scaled
+    // up to 0.1 with its proportions: dashes of 0.05 from the start of the line, each followed by a gap of 0.05. Without
+    // the scaling the dash would be 0.02 long; with a wrong scale it would be almost nothing.
+    Canvas^ root = nullptr;
+    xaml_shapes::Path^ shortPath = nullptr;
+    xaml_shapes::Path^ longPath = nullptr;
+    auto release = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            shortPath = nullptr;
+            longPath = nullptr;
+            root = nullptr;
+            wh->WindowContent = nullptr;
+        });
+    });
+    RunOnUIThread([&]()
+    {
+        root = safe_cast<Canvas^>(xaml_markup::XamlReader::Load(ref new Platform::String((std::wstring(L"<Canvas ") + c_ns + L" Width='800' Height='600'>"
+            L"  <Path x:Name='shortPath' Data='M 100,100 L 100.06,100' Stroke='Red' StrokeThickness='20' StrokeDashArray='0.001 0.001'/>"
+            L"  <Path x:Name='longPath' Data='M 100,300 L 100.45,300' Stroke='Red' StrokeThickness='20' StrokeDashArray='0.001 0.001'/>"
+            L"</Canvas>").c_str())));
+        shortPath = safe_cast<Path^>(root->FindName(L"shortPath"));
+        longPath = safe_cast<Path^>(root->FindName(L"longPath"));
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_NOT_NULL(shortPath);
+    VERIFY_IS_NOT_NULL(longPath);
+
+    HitChecker checker;
+    RunOnUIThread([&]()
+    {
+        // The line of 0.06 holds one dash of 0.05 (flat caps); the points checked are well inside the dash or beyond the line.
+        for (float x : { 100.005f, 100.02f, 100.03f, 100.045f })
+        {
+            checker.Expect(IsPointHit(root, shortPath, x, 100), true, DescribePoint(L"short line, in the dash", x, 100));
+            checker.Expect(IsPointHit(root, shortPath, x, 109.5f), true, DescribePoint(L"short line, in the dash, near the side", x, 109.5));
+            checker.Expect(IsPointHit(root, shortPath, x, 90.5f), true, DescribePoint(L"short line, in the dash, near the other side", x, 90.5));
+            checker.Expect(IsPointHit(root, shortPath, x, 110.5f), false, DescribePoint(L"short line, in the dash, beyond the pen", x, 110.5));
+            checker.Expect(IsPointHit(root, shortPath, x, 89.5f), false, DescribePoint(L"short line, in the dash, beyond the other side", x, 89.5));
+        }
+        for (float x : { 99.99f, 100.07f })
+        {
+            checker.Expect(IsPointHit(root, shortPath, x, 100), false, DescribePoint(L"short line, outside the dash", x, 100));
+        }
+
+        // The line of 0.45 alternates dashes and gaps of 0.05, which a tiny rectangle tells apart.
+        for (float x : { 100.005f, 100.11f, 100.21f, 100.31f, 100.41f })
+        {
+            checker.Expect(IsRectHit(root, longPath, x, 299.995f, 0.01f), true, DescribePoint(L"long line, rectangle in a dash", x, 300));
+        }
+        for (float x : { 100.065f, 100.165f, 100.265f })
+        {
+            checker.Expect(IsRectHit(root, longPath, x, 299.995f, 0.01f), false, DescribePoint(L"long line, rectangle in a gap", x, 300));
+        }
+    });
+    checker.Verify(30);
+}
+
 void StrokeHitTestCoverageIntegrationTests::VerifyTinyDashArrayIsScaledUpAndRendersHalfCovered()
 {
     TestCleanupWrapper cleanup;

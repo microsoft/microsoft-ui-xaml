@@ -50,6 +50,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Hit testing thick strokes of cubics with a cusp, a loop, an S shape and a hook, in both traversal directions, hits exactly the points closer to the curve than half the thickness (away from the flat ends), also where the offset rails fold.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(VerifyTinyDashArrayHitTestFollowsTheScaledUpDashes)
+        TEST_METHOD_PROPERTY(L"Description", L"Hit testing a stroke whose dash array is below the minimum length finds the dash scaled up to its proportional share of the minimum (0.05 of 0.1) and the gap after it, within the pen width.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(VerifyTinyDashArrayIsScaledUpAndRendersHalfCovered)
         TEST_METHOD_PROPERTY(L"Description", L"A dash array whose total length is below the minimum is scaled up to it with its proportions, so a pattern of equal dashes and gaps renders at about half coverage along the whole stroke.")
     END_TEST_METHOD()
