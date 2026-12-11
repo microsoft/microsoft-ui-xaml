@@ -10,7 +10,6 @@ from agentstaging.models import PipelineState  # noqa: E402
 POLICY = {
     "stagingBranch": "staging/agentic_signoff",
     "sizeLimits": {"maxChangedLines": 100, "maxFiles": 3},
-    "humanRequiredGlobs": [".github/workflows/**", "build/**", "**/*.nuspec"],
     "securitySensitive": {
         "label": "security-sensitive",
         "signoffLabel": "security-signoff",
@@ -45,13 +44,21 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(verdict.conclusion, "success")
         self.assertEqual(verdict.headSha, "abc")
 
-    def test_wrong_base_missing_label_and_not_allowlisted_all_reported(self):
-        verdict = self.run_intake(make_pr(labels=(), baseRef="main", authorAllowlisted=False))
+    def test_wrong_base_and_untrusted_author_all_reported(self):
+        verdict = self.run_intake(make_pr(baseRef="main", authorAllowlisted=False, authorAssociation="CONTRIBUTOR"))
         self.assertEqual(verdict.conclusion, "failure")
         self.assertIn("Base branch", verdict.summary)
-        self.assertIn("agent-authored", verdict.summary)
-        self.assertIn("not allowlisted", verdict.summary)
-        self.assertEqual(verdict.summary.count("\n- ") + 1, 3)
+        self.assertIn("not a repository member", verdict.summary)
+        self.assertEqual(verdict.summary.count("\n- ") + 1, 2)
+
+    def test_human_pr_without_label_from_member_passes_without_human_review(self):
+        verdict = self.run_intake(make_pr(labels=(), authorAllowlisted=False, authorAssociation="MEMBER"))
+        self.assertEqual(verdict.conclusion, "success")
+
+    def test_fork_pr_is_rejected(self):
+        verdict = self.run_intake(make_pr(repo="microsoft/microsoft-ui-xaml", headRepo="someone/microsoft-ui-xaml"))
+        self.assertEqual(verdict.conclusion, "failure")
+        self.assertIn("fork", verdict.summary)
 
     def test_fix_label_admits_without_agent_label(self):
         self.assertEqual(self.run_intake(make_pr(labels=("staging-fix",))).conclusion, "success")
@@ -76,16 +83,9 @@ class IntakeTests(unittest.TestCase):
         many = self.run_intake(make_pr([file(f"f{i}.cpp") for i in range(4)]))
         self.assertIn("4 files", many.summary)
 
-    def test_human_required_path_tells_author_to_recreate_from_main(self):
-        verdict = self.run_intake(make_pr([file("build\\AzurePipelines\\x.yml")]))
-        self.assertEqual(verdict.conclusion, "failure")
-        self.assertIn("build/AzurePipelines/x.yml", verdict.summary)
-        self.assertIn("branch cut from main", verdict.summary)
-
-    def test_rename_out_of_human_required_path_is_caught(self):
-        moved = file("src/x.nuspec.bak")
-        moved["previousPath"] = "src/pkg/x.nuspec"
-        self.assertEqual(self.run_intake(make_pr([moved])).conclusion, "failure")
+    def test_build_and_workflow_paths_need_no_human(self):
+        verdict = self.run_intake(make_pr([file("build\\AzurePipelines\\x.yml"), file(".github/workflows/y.yml")]))
+        self.assertEqual(verdict.conclusion, "success")
 
     def test_security_sensitive_needs_signoff_label(self):
         for pr in (make_pr([file("dxaml/xcp/core/CryptoHelper.cpp")]),
@@ -119,24 +119,24 @@ class IntakeTests(unittest.TestCase):
         patch = "--- a/x.cs\n+++ b/x.cs\n-    [Ignore]\n+    [IgnoreDataMember]\n"
         self.assertEqual(self.run_intake(make_pr([file("dxaml/test/a.cs", patch)])).conclusion, "success")
 
-    def test_bvt_edits_are_human_required(self):
+    def test_bvt_edits_pass_with_a_note_for_the_agent_reviewers(self):
         by_path = self.run_intake(make_pr([file("test/bvt/bvt-manifest.json")]))
-        self.assertIn("BVT", by_path.summary)
-        self.assertEqual(by_path.conclusion, "failure")
+        self.assertEqual(by_path.conclusion, "success")
+        self.assertIn("BVT definition changed", by_path.summary)
         removed = self.run_intake(make_pr([file("dxaml/test/a.cpp", '-        TEST_METHOD_PROPERTY(L"BVT", L"True")\n')]))
-        self.assertEqual(removed.conclusion, "failure")
+        self.assertEqual(removed.conclusion, "success")
         self.assertIn("removes a BVT test property", removed.summary)
 
-    def test_public_api_changes_fail(self):
+    def test_public_api_changes_pass_with_a_note(self):
         for path in ("controls/dev/ItemsView/ItemsView.idl", "dxaml/xcp/dxaml/idl/winrt/core/x.json"):
             verdict = self.run_intake(make_pr([file(path)]))
-            self.assertEqual(verdict.conclusion, "failure", path)
+            self.assertEqual(verdict.conclusion, "success", path)
             self.assertIn("Public API", verdict.summary)
 
-    def test_x86_only_code_is_action_required(self):
+    def test_x86_only_code_is_a_note(self):
         patch = "+#if defined(_M_IX86)\n+ x();\n+#endif\n"
         verdict = self.run_intake(make_pr([file("dxaml/xcp/core/a.cpp", patch)]))
-        self.assertEqual(verdict.conclusion, "action_required")
+        self.assertEqual(verdict.conclusion, "success")
         self.assertIn("x86-only", verdict.summary)
 
     def test_banned_words_are_whole_word_case_insensitive(self):
@@ -144,39 +144,13 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(self.run_intake(make_pr(title="Fix hackathon sample"), banned=["hack"]).conclusion, "success")
 
     def test_failure_outranks_action_required_and_lists_every_reason(self):
-        verdict = self.run_intake(make_pr([file("build/x.yml"), file("a/Crypto.cpp")], title="todo"), banned=["todo"])
+        verdict = self.run_intake(make_pr([file("a/Crypto.cpp")], title="todo", authorAllowlisted=False),
+                                  banned=["todo"])
         self.assertEqual(verdict.conclusion, "failure")
-        for text in ("Human-required", "Banned words", "security-signoff"):
+        for text in ("not a repository member", "Banned words", "security-signoff"):
             self.assertIn(text, verdict.summary)
 
 
 if __name__ == "__main__":
     unittest.main()
 
-
-class HumanPrTests(unittest.TestCase):
-    def _pr(self, approvals):
-        return {"number": 5, "author": "alice", "title": "Fix staging pipeline", "body": "", "labels": [],
-                "baseRef": "staging/agentic_signoff", "headRef": "user/alice/x", "authorAllowlisted": False,
-                "files": [{"path": "build/AgentStaging/WinUI-Staging-Validation.yml", "status": "modified",
-                           "additions": 3, "deletions": 1, "patch": ""}],
-                "humanApprovals": approvals, "headSha": "h"}
-
-    def test_human_pr_needs_approval_from_someone_else(self):
-        from agentstaging import config, intake
-        from agentstaging.models import PipelineState
-
-        policy = config.load_policy()
-        self.assertEqual(intake.evaluate_intake(self._pr([]), policy, PipelineState(), []).conclusion,
-                         "action_required")
-        self.assertEqual(intake.evaluate_intake(self._pr(["alice"]), policy, PipelineState(), []).conclusion,
-                         "action_required")
-        self.assertEqual(intake.evaluate_intake(self._pr(["bob"]), policy, PipelineState(), []).conclusion,
-                         "success")
-
-    def test_human_pr_to_other_base_still_fails(self):
-        from agentstaging import config, intake
-        from agentstaging.models import PipelineState
-
-        pr = dict(self._pr(["bob"]), baseRef="main")
-        self.assertEqual(intake.evaluate_intake(pr, config.load_policy(), PipelineState(), []).conclusion, "failure")

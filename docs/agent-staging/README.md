@@ -8,7 +8,9 @@ plus two human area experts.
 
 1. **Intake (per PR, to `staging/agentic_signoff`)**: existing lightweight `main` checks plus two independent runs
    of the Cortex `winui-pr-review` workflow (primary and verifier). Both must approve; either can block.
-   Merges are squash-only.
+   This applies to every PR into staging, agent- or human-authored: there is no human review at staging (humans
+   review at promotion). PRs must come from branches in this repository by members, collaborators or allowlisted
+   authors. Security-sensitive PRs also need the `security-signoff` label. Merges are squash-only.
 2. **Scheduled validation (hourly, configurable 1 to 4 hours)**: x64fre and arm64fre build plus the BVT
    (`test/bvt/bvt-manifest.json`, at most 50 tests) on Win11 25H2 over `LKG..head`. A green run advances LKG.
 3. **Failure handling**: an agent finds the culprit PR, notifies the PR owner and pipeline owners, and opens an
@@ -40,7 +42,7 @@ The `Staging infra checks` workflow enforces this with
 
 | File | Purpose |
 | --- | --- |
-| `.github/agent-staging/agent-review-policy.json` | Review runs, size limits, human-required and security-sensitive paths |
+| `.github/agent-staging/agent-review-policy.json` | Review runs, size limits, security-sensitive paths, Cortex review roster |
 | `.github/agent-staging/pipeline-owners.json` | Roles, schedules (IST) and failure policy |
 | `test/bvt/bvt-manifest.json` | BVT test list and architectures |
 

@@ -96,7 +96,7 @@ def validate_review_policy(policy):
     for key in ("maxMergesPerDay", "maxConcurrentReviewPairs"):
         _require_positive_int(intake, key, errors, "intake.")
 
-    for key in ("humanRequiredGlobs", "protectedPipelineGlobs", "allowedNewPipelineGlobs"):
+    for key in ("protectedPipelineGlobs", "allowedNewPipelineGlobs"):
         _require_str_list(policy, key, errors, "")
 
     security = policy.get("securitySensitive") or {}
