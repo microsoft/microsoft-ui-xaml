@@ -287,7 +287,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void ContentOnlyTemplateStillClosesAndReopensTheLogicalPane()
         {
             Exception failure = null;
-            (bool InitialOpen, bool MinimalOpen, bool RestoredOpen, bool ContentStaysLoaded) state = default;
+            (bool NoSplitView, bool InitialOpen, bool MinimalOpen, bool RestoredOpen, bool ContentStaysLoaded) state = default;
             RunOnUIThread.Execute(() =>
             {
                 try
@@ -304,6 +304,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         nav.IsPaneOpen = true;
                         Content = nav;
                         nav.UpdateLayout();
+                        bool noSplitView = VisualTreeUtils.FindVisualChildByName(nav, "RootSplitView") == null;
                         bool initiallyLoaded = article.IsLoaded && article.ActualWidth > 0;
                         bool initialOpen = nav.IsPaneOpen;
                         nav.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
@@ -312,7 +313,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         bool stillLoaded = article.IsLoaded && article.ActualWidth > 0;
                         nav.PaneDisplayMode = NavigationViewPaneDisplayMode.Left;
                         nav.UpdateLayout();
-                        state = (initialOpen, minimalOpen, nav.IsPaneOpen,
+                        state = (noSplitView, initialOpen, minimalOpen, nav.IsPaneOpen,
                             initiallyLoaded && stillLoaded && (nav.Content as TextBlock) == article &&
                             article.IsLoaded && article.ActualWidth > 0);
                     }
@@ -328,6 +329,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
 
             Verify.IsNull(failure, "A content-only template must support pane mode changes without a SplitView.");
+            Verify.IsTrue(state.NoSplitView, "The applied content-only template must not provide a RootSplitView part.");
             Verify.IsTrue(state.InitialOpen, "The fixture must start with the logical pane open.");
             Verify.IsFalse(state.MinimalOpen, "Switching to LeftMinimal must close the logical pane.");
             Verify.IsTrue(state.RestoredOpen, "Switching back to Left must reopen the logical pane.");
@@ -337,7 +339,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void LegacyOverlayPaneTitleLeavesRoomForVisibleBackButton()
         {
-            var observed = new List<(Visibility BackVisibility, double BackRight, double TitleLeft, double TitleWidth, string Title)>();
+            var observed = new List<(Visibility BackVisibility, double BackRight, double BackWidth, double TitleLeft,
+                double TitleWidth, double Tolerance, string Title)>();
             Exception failure = null;
             RunOnUIThread.Execute(() =>
             {
@@ -374,10 +377,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             {
                                 return;
                             }
-                            double backRight = back.Visibility == Visibility.Visible
-                                ? back.TransformToVisual(nav).TransformPoint(new Point(back.ActualWidth, 0)).X : 0;
-                            double titleLeft = title.TransformToVisual(nav).TransformPoint(new Point(0, 0)).X;
-                            observed.Add((back.Visibility, backRight, titleLeft, title.ActualWidth, title.Text));
+                            Rect backBounds = back.Visibility == Visibility.Visible ? GetBoundsRelativeTo(back, nav) : default;
+                            Rect titleBounds = GetBoundsRelativeTo(title, nav);
+                            observed.Add((back.Visibility, backBounds.Right, backBounds.Width, titleBounds.Left,
+                                titleBounds.Width, GetLayoutRoundingTolerance(title), title.Text));
                         }
                         finally
                         {
@@ -407,6 +410,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsGreaterThan(observed[1].BackRight, 0.0, "The visible back button must occupy space.");
             Verify.IsGreaterThan(observed[1].TitleLeft, observed[0].TitleLeft, "The title must make room for the visible back button.");
             Verify.IsGreaterThanOrEqual(observed[1].TitleLeft, observed[1].BackRight, "The arranged title must not overlap the back button.");
+            Verify.IsGreaterThan(observed[1].BackWidth, 0.0, "A visible back button must have an arranged width.");
+            double shift = observed[1].TitleLeft - observed[0].TitleLeft;
+            Verify.IsTrue(Math.Abs(shift - observed[1].BackWidth) <= observed[1].Tolerance,
+                "The title must shift by the full arranged back button width, within one physical pixel.");
         }
 
         [TestMethod]
@@ -636,7 +643,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                     </StackPanel>
                                 </Grid>
                             </ControlTemplate>");
-                        main = new NavigationViewItem { Content = "First destination", Height = 64 };
+                        main = new NavigationViewItem { Content = "First destination", Height = 180 };
                         nav.MenuItems.Add(main);
                         for (int i = 0; i < 5; i++)
                         {
