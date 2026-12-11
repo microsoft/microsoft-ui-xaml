@@ -46,6 +46,7 @@ private:
     void RaiseSelectedIndexChanged();
 
     /* NumberPanel logic */
+    void UpdateNumberPanelWithTracking(const int numberOfPages);
     void UpdateNumberPanel(const int numberOfPages);
     void UpdateNumberOfPanelCollectionInfiniteItems();
     void UpdateNumberPanelCollectionAllItems(const int numberOfPages);
@@ -68,6 +69,8 @@ private:
 
     int m_lastSelectedPageIndex = -1;
     int m_lastNumberOfPagesCount = 0;
+    uint32_t m_numberPanelUpdateCount = 0;
+    bool m_isUpdatingNumberPanel = false;
 
     tracker_ref<winrt::ComboBox> m_comboBox{ this };
     tracker_ref<winrt::NumberBox> m_numberBox{ this };

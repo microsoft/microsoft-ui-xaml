@@ -65,9 +65,8 @@ DisplayMode Auto will show a NumberBox. In "infinity mode", we do not show the l
 1. Adjust SelectedPageIndex to be between 0 and NumberOfPages. In infinity mode we only ensure that the value is 0 or larger.
 2. Adjust the selection of ComboBox or NumberBox respectively
 3. Update edge buttons visibility
-4. Update TemplateSettings collections
-5. Move the selection indicator if necessary
-6. Raise SelectedIndexChanged event on control and automation peer
+4. Update the active TemplateSettings collection, including moving the NumberPanel selection indicator. Repeat the NumberPanel update only when needed to preserve a re-entrant repair.
+5. Raise SelectedIndexChanged event on control and automation peer
 
 #### ButtonPanelAlwaysShowFirstLastPage property
 1. Update TemplateSettings collections for NumberPanel
