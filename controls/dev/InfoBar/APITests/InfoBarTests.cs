@@ -307,5 +307,93 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
             });
         }
+
+        // Scenario: Creates an automation peer for an InfoBar whose Title has 70,000 characters, puts it in the tree and
+        //     opens it, closes it, then reopens it with a short title. The opened notification text that
+        //     InfoBar::UpdateVisibility composes for the peer (StringUtil::FormatString) is then longer than the
+        //     FormatMessage output limit (64K characters), so composing it fails.
+        // Expected: Opening still completes: InfoBarVisible state, AccessibilityView Control, and the "Title" TextBlock shows
+        //     the whole title. Closing reaches InfoBarCollapsed / AccessibilityView Raw and raises Closed once
+        //     (Programmatic). Reopening with a short title shows InfoBarVisible again. Nothing throws.
+        // Failure means: a failed notification text breaks opening or closing an InfoBar that has an automation peer
+        //     (InfoBar::UpdateVisibility), or the InfoBar no longer shows or hides itself correctly afterwards.
+        [TestMethod]
+        public void VerifyInfoBarWithOversizedTitleOpensAndCloses()
+        {
+            const int titleLength = 70000;
+            string longTitle = new string('a', titleLength);
+            InfoBar infoBar = null;
+            var closedReasons = new List<InfoBarCloseReason>();
+            global::System.Exception uiException = null;
+
+            string GetVisibilityState()
+            {
+                var root = VisualTreeHelper.GetChild(infoBar, 0) as FrameworkElement;
+                Verify.IsNotNull(root, "InfoBar template root");
+                foreach (var group in VisualStateManager.GetVisualStateGroups(root))
+                {
+                    if (group.Name == "InfoBarVisibility")
+                    {
+                        return group.CurrentState?.Name;
+                    }
+                }
+                return null;
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    infoBar = new InfoBar { Title = longTitle, Message = "Message" };
+                    infoBar.Closed += (s, e) => closedReasons.Add(e.Reason);
+                    Verify.IsNotNull(FrameworkElementAutomationPeer.CreatePeerForElement(infoBar), "InfoBar automation peer");
+                    Content = infoBar;
+                    Content.UpdateLayout();
+                    Verify.AreEqual("InfoBarCollapsed", GetVisibilityState(), "A closed InfoBar starts collapsed.");
+
+                    infoBar.IsOpen = true;
+                    Content.UpdateLayout();
+                }
+                catch (global::System.Exception e)
+                {
+                    uiException = e;
+                }
+            });
+            IdleSynchronizer.Wait();
+            Verify.IsNull(uiException, "Opening an InfoBar with an oversized title must not throw: " + uiException);
+
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    Verify.IsTrue(infoBar.IsOpen);
+                    Verify.AreEqual("InfoBarVisible", GetVisibilityState());
+                    Verify.AreEqual(Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Control, Microsoft.UI.Xaml.Automation.AutomationProperties.GetAccessibilityView(infoBar));
+                    var title = VisualTreeUtils.FindVisualChildByName(infoBar, "Title") as Microsoft.UI.Xaml.Controls.TextBlock;
+                    Verify.IsNotNull(title, "Title template part");
+                    Verify.AreEqual(titleLength, title.Text.Length, "The Title TextBlock shows the whole title.");
+
+                    infoBar.IsOpen = false;
+                    Content.UpdateLayout();
+                    Verify.IsFalse(infoBar.IsOpen);
+                    Verify.AreEqual("InfoBarCollapsed", GetVisibilityState());
+                    Verify.AreEqual(Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw, Microsoft.UI.Xaml.Automation.AutomationProperties.GetAccessibilityView(infoBar));
+                    Verify.AreEqual(1, closedReasons.Count, "Closed is raised once.");
+                    Verify.AreEqual(InfoBarCloseReason.Programmatic, closedReasons[0]);
+
+                    infoBar.Title = "Title";
+                    infoBar.IsOpen = true;
+                    Content.UpdateLayout();
+                    Verify.AreEqual("InfoBarVisible", GetVisibilityState(), "Reopening with a short title shows the InfoBar.");
+                    Verify.AreEqual(Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Control, Microsoft.UI.Xaml.Automation.AutomationProperties.GetAccessibilityView(infoBar));
+                }
+                catch (global::System.Exception e)
+                {
+                    uiException = e;
+                }
+            });
+            IdleSynchronizer.Wait();
+            Verify.IsNull(uiException, "Closing and reopening the InfoBar must not throw: " + uiException);
+        }
     }
 }

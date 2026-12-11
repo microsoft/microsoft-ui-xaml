@@ -122,14 +122,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                 });
 
-                // BringingIntoView is raised asynchronously after StartBringIntoView returns: an idle wait is long enough for it,
-                // which also makes the zero-event checks after the idle waits of (1) and (2) meaningful.
-                IdleSynchronizer.Wait();
-                RunOnUIThread.Execute(() =>
-                {
-                    Verify.AreEqual(1, bringingIntoViewCount, "(3) A visible target raises exactly one BringingIntoView event once the UI thread is idle");
-                });
-
+                // BringingIntoView is raised asynchronously after StartBringIntoView returns and before the view starts to move, so
+                // it is counted once the ViewChanged event of (3) arrived. A late event from (1) or (2) would also have arrived by
+                // then and makes the total larger than one.
                 WaitForEvent("Waiting for ScrollPresenter.ViewChanged event", scrollPresenterViewChangedEvent);
                 IdleSynchronizer.Wait();
 
