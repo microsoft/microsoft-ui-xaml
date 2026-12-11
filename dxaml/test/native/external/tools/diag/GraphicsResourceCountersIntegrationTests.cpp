@@ -255,7 +255,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             Canvas^ root = nullptr;
             Border^ shadowed = nullptr;
-            auto releaseRoot = wil::scope_exit([&]() { ReleaseOnUIThreadNoThrow([&]() { root = nullptr; shadowed = nullptr; }); });
+            ScrollViewer^ scrollViewer = nullptr;
+            auto releaseRoot = wil::scope_exit([&]() { ReleaseOnUIThreadNoThrow([&]() { root = nullptr; shadowed = nullptr; scrollViewer = nullptr; }); });
             VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
             {
                 root = ref new Canvas();
@@ -280,7 +281,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             XamlResourceSnapshot shadowedSnapshot{};
             XamlResourceSnapshot scene{};
             {
-                XamlProfilerTraceSession session(L"GraphicsResource");
+                // All profiler events: the graphics resource events and the visual tree events of the removal below.
+                XamlProfilerTraceSession session(L"");
                 session.Start();
                 start = TakeSnapshot(m_tap.Get(), L"start");
 
@@ -302,7 +304,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     root->Children->Append(shadowed);
 
                     // A ScrollViewer with content to scroll.
-                    auto scrollViewer = ref new ScrollViewer();
+                    scrollViewer = ref new ScrollViewer();
                     scrollViewer->Width = 100;
                     scrollViewer->Height = 100;
                     auto content = ref new Border();
@@ -342,6 +344,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TestServices::WindowHelper->WaitForIdle();
 
                 scene = TakeSnapshot(m_tap.Get(), L"scene");
+
+                // Removing the ScrollViewer removes its visuals (including the hit-test visual of its scrollable content).
+                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+                {
+                    unsigned int index = 0;
+                    if (root->Children->IndexOf(scrollViewer, &index))
+                    {
+                        root->Children->RemoveAt(index);
+                    }
+                }));
+                TestServices::WindowHelper->WaitForIdle();
                 events = session.StopAndCollect();
             }
             const XamlResourceSnapshot stopped = TakeSnapshot(m_tap.Get(), L"after the provider was disabled");
@@ -370,6 +383,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_GREATER_THAN_OR_EQUAL(Delta(unshadowed, shadowedSnapshot, SurfaceBrush), Delta(unshadowed, shadowedSnapshot, VisualSurface));
             // Each counted creation also writes a GraphicsResourceCreated event while the provider is enabled.
             VERIFY_IS_GREATER_THAN_OR_EQUAL(static_cast<UINT64>(CountEvents(events, L"GraphicsResourceCreated")), createdDelta);
+            // Removing the ScrollViewer while the provider was enabled wrote visual removal events.
+            LOG_OUTPUT(L"WucVisualChildRemoved events: %Iu", CountEvents(events, L"WucVisualChildRemoved"));
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(CountEvents(events, L"WucVisualChildRemoved"), static_cast<size_t>(1));
 
             // Disabled: the counters are not reported.
             for (UINT32 slot = 0; slot < SlotCount; ++slot)

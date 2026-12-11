@@ -39,7 +39,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     L"composition visuals, brushes and visual surfaces that a drop shadow, a ScrollViewer with scrollable content and a "
                     L"RenderTargetBitmap capture create (adding the drop shadow creates a visual surface and at least as many surface brushes), "
                     L"never reports destroyed or live counts for kinds without a lifetime, "
-                    L"is matched by at least as many GraphicsResourceCreated events, and reports no counters once the provider is disabled.")
+                    L"is matched by at least as many GraphicsResourceCreated events, writes visual removal events when the ScrollViewer is "
+                    L"removed, and reports no counters once the provider is disabled.")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(SnapshotTracksLiveAndDestroyedSurfaceWrappers)
