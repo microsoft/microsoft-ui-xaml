@@ -345,6 +345,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             int childY = -1;
             int childWidth = -1;
             int childHeight = -1;
+            int childDesiredHeight = -1;
             int topHeight = -1;
             int bottomHeight = -1;
             int rootWidth = -1;
@@ -363,14 +364,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 layout.childY = static_cast<int>(origin.Y);
                 layout.childWidth = static_cast<int>(child->ActualWidth);
                 layout.childHeight = static_cast<int>(child->ActualHeight);
+                layout.childDesiredHeight = static_cast<int>(child->DesiredSize.Height);
                 layout.topHeight = static_cast<int>(topAppBar->ActualHeight);
                 layout.bottomHeight = static_cast<int>(bottomAppBar->ActualHeight);
                 layout.rootWidth = static_cast<int>(xamlRoot->Size.Width);
                 layout.rootHeight = static_cast<int>(xamlRoot->Size.Height);
                 layout.changedCount = *changedCount;
             });
-            LOG_OUTPUT(L"%s: page %dx%d, child at (%d,%d) %dx%d, app bars %d/%d, XamlRoot %dx%d, XamlRoot.Changed %d", label,
-                layout.pageWidth, layout.pageHeight, layout.childX, layout.childY, layout.childWidth, layout.childHeight,
+            LOG_OUTPUT(L"%s: page %dx%d, child at (%d,%d) %dx%d (desired height %d), app bars %d/%d, XamlRoot %dx%d, XamlRoot.Changed %d", label,
+                layout.pageWidth, layout.pageHeight, layout.childX, layout.childY, layout.childWidth, layout.childHeight, layout.childDesiredHeight,
                 layout.topHeight, layout.bottomHeight, layout.rootWidth, layout.rootHeight, layout.changedCount);
             return layout;
         };
@@ -381,6 +383,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             window.Create();
             page = ref new xaml_controls::Page();
             child = ref new xaml_controls::Border();
+            // Taller than any window here, so the Border's desired height is the height the page offered it when it was last measured.
+            auto tallContent = ref new xaml_shapes::Rectangle();
+            tallContent->Height = 1000;
+            child->Child = tallContent;
             page->Content = child;
             topAppBar = ref new xaml_controls::CommandBar();
             topAppBar->Content = L"Top";
@@ -455,6 +461,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         const Layout notInvalidated = readLayout(L"Window bounds again, page not invalidated");
         VERIFY_ARE_EQUAL(visibleBounds.topHeight, notInvalidated.childY);
         VERIFY_ARE_EQUAL(visibleBounds.childHeight, notInvalidated.childHeight);
+        VERIFY_ARE_EQUAL(visibleBounds.childHeight, notInvalidated.childDesiredHeight);
 
         // Hiding and showing the window changes the XamlRoot (IsHostVisible) but not its size. A full-window page lays itself
         // out again on every XamlRoot change, so it now picks up the window bounds and the content fills the page.
@@ -475,6 +482,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0, afterRootChange.childY);
         VERIFY_ARE_EQUAL(afterRootChange.pageWidth, afterRootChange.childWidth);
         VERIFY_ARE_EQUAL(afterRootChange.pageHeight, afterRootChange.childHeight);
+        // The page was measured again (not only arranged): its content was offered the whole page height.
+        VERIFY_ARE_EQUAL(afterRootChange.pageHeight, afterRootChange.childDesiredHeight);
 #endif
     }
 

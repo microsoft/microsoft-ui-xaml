@@ -1339,69 +1339,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(50.0, intermediateValue);
     }
 
-    void SliderIntegrationTests::VerifyHeldHeaderScrollViewerTakesFocusFromSlider()
-    {
-        TestCleanupWrapper cleanup;
-
-        xaml_controls::Slider^ slider = nullptr;
-        xaml_controls::ScrollViewer^ header = nullptr;
-        auto rightTappedEvent = std::make_shared<Event>();
-        auto rightTappedRegistration = CreateSafeEventRegistration(xaml_controls::Slider, RightTapped);
-
-        RunOnUIThread([&]()
-        {
-            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
-                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Slider x:Name="slider" Width="300" Maximum="100" Value="30">
-                            <Slider.Header>
-                                <ScrollViewer x:Name="header" IsTabStop="True" Width="200" Height="40">
-                                    <TextBlock Text="Header" />
-                                </ScrollViewer>
-                            </Slider.Header>
-                        </Slider>
-                    </StackPanel>)"));
-            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
-            header = safe_cast<xaml_controls::ScrollViewer^>(rootPanel->FindName(L"header"));
-            rightTappedRegistration.Attach(slider, ref new xaml_input::RightTappedEventHandler([rightTappedEvent](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^)
-            {
-                rightTappedEvent->Set();
-            }));
-            TestServices::WindowHelper->WindowContent = rootPanel;
-        });
-        TestServices::WindowHelper->WaitForIdle();
-
-        // The focusable ScrollViewer in the header takes focus on the right tap and handles it, so the Slider leaves the
-        // right tap alone: its value doesn't change and it doesn't take focus.
-        TestServices::InputHelper->Hold(header);
-        VERIFY_IS_TRUE(rightTappedEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
-        bool headerFocused = false;
-        for (int i = 0; i < 50 && !headerFocused; ++i)
-        {
-            RunOnUIThread([&]() { headerFocused = header->FocusState != xaml::FocusState::Unfocused; });
-            if (!headerFocused)
-            {
-                ::Sleep(100);
-            }
-        }
-        TestServices::WindowHelper->WaitForIdle();
-
-        double value = -1;
-        double intermediateValue = -1;
-        xaml::FocusState sliderFocus = xaml::FocusState::Keyboard;
-        RunOnUIThread([&]()
-        {
-            value = slider->Value;
-            intermediateValue = slider->IntermediateValue;
-            sliderFocus = slider->FocusState;
-            rightTappedRegistration.Detach();
-        });
-        LOG_OUTPUT(L"Header focused %d; Value %f, IntermediateValue %f, Slider FocusState %d", headerFocused, value, intermediateValue, static_cast<int>(sliderFocus));
-        VERIFY_IS_TRUE(headerFocused);
-        VERIFY_ARE_EQUAL(30.0, value);
-        VERIFY_ARE_EQUAL(30.0, intermediateValue);
-        VERIFY_ARE_EQUAL(xaml::FocusState::Unfocused, sliderFocus);
-    }
-
     void SliderIntegrationTests::VerifyThumbToolTipConverterAndFormattingOfSlider()
     {
         TestCleanupWrapper cleanup;

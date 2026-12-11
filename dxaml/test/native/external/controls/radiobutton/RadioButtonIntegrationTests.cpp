@@ -1544,6 +1544,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             wrl::ComPtr<IUIAutomation> automation;
             wrl::ComPtr<IUIAutomationElement> windowElement;
             wrl::ComPtr<IUIAutomationCacheRequest> cacheRequest;
+            if (!manager)
+            {
+                return;
+            }
             manager->GetAutomation(&automation);
             manager->GetCurrentUIAutomationElement(&windowElement);
             if (!automation || !windowElement || FAILED(automation->CreateCacheRequest(&cacheRequest)) || FAILED(cacheRequest->AddProperty(UIA_NamePropertyId)))

@@ -121,7 +121,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyPressAndHoldOnItemSelectsInComboBox)
-            TEST_METHOD_PROPERTY(L"Description", L"In an open ComboBox, a press-and-hold (right tap) on an item selects it and closes the drop-down, while a press-and-hold whose RightTapped an app handler marks handled, or that a focusable ScrollViewer inside the item takes (by taking focus), neither selects the item nor closes the drop-down.")
+            TEST_METHOD_PROPERTY(L"Description", L"In an open ComboBox, a press-and-hold (right tap) on an item selects it and closes the drop-down, while a press-and-hold whose RightTapped an app handler marks handled, or that a MenuFlyoutItem inside the item takes, neither selects the item nor closes the drop-down.")
         END_TEST_METHOD()
     };
 
