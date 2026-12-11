@@ -1,0 +1,21 @@
+{
+  "name": "WinUI Gatekeeper",
+  "description": "Orchestration identity for the WinUI agentic staging branch (staging/agentic_signoff): agent review checks, merges into staging, LKG tags, main-to-staging sync, promotion PRs, revert PRs and status comments.",
+  "url": "https://github.com/microsoft/microsoft-ui-xaml/tree/staging/agentic_signoff/docs/agent-staging",
+  "hook_attributes": {
+    "url": "https://<control-center-host>/api/github-webhook",
+    "active": true
+  },
+  "public": false,
+  "default_permissions": {
+    "metadata": "read",
+    "contents": "write",
+    "pull_requests": "write",
+    "issues": "write",
+    "checks": "write",
+    "statuses": "write",
+    "actions_variables": "write",
+    "members": "read"
+  },
+  "default_events": ["issue_comment", "pull_request", "pull_request_review"]
+}

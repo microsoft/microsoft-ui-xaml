@@ -1,0 +1,66 @@
+# Agentic staging: admin setup
+
+Steps that need an administrator. The code is in `staging/agentic_signoff`; nothing runs until these are done.
+Order matters: the App (1) and Azure (2) come first because most later steps need their ids and secrets.
+
+| # | Work item | Who | Step |
+| --- | --- | --- | --- |
+| 1 | WI-09 | microsoft org owner or GitHub App manager | Create the **WinUI Gatekeeper** App from `.github/agent-staging/gatekeeper-app-manifest.json` (Settings > Developer settings > GitHub Apps > New, or the manifest flow). Install it on `microsoft/microsoft-ui-xaml` only. Generate a private key and a webhook secret. |
+| 2 | WI-08 | Owner of the subscription used by the main pipelines (service connection `2f7f8da3-…`) | Create resource group `rg-winui-agent-staging` with a storage account (table `agentstaging`) and a Standard Static Web App for the Control Center. No change to existing resources. |
+| 3 | WI-10 | WinUI ADO project admin | Service connections: `AgentStaging-Azure` (ARM, workload identity, *Storage Table Data Contributor* on the account) and `AgentStaging-Cortex` (GitHub, read access to `gim-home/winui-cortex`). Fill variable group `AgentStaging-Secrets` (id 6785) from steps 1, 2 and 5. Group `AgentStaging-ValidationLock` (6786) gets an *Exclusive Lock* check. |
+| 4 | WI-35 | WinUI ADO admin (or grant "Create build pipeline" on `\AgentStaging`) | Register the pipelines below, then put their ids into `STAGING_*_PIPELINE_ID` in group 6785. |
+| 5 | WI-04 | Owner of the target Teams channel | Add a Workflows "Post to a channel when a webhook request is received" flow; put its URL into `TEAMS_WEBHOOK_URL`. |
+| 6 | WI-11 | Copilot/model admin | A service identity with model entitlement for the review pipeline; set `AgentReviewPool` to a pool running as it. |
+| 7 | WI-12 | CLA bot owners | Allowlist the Gatekeeper App bot for `license/cla`. |
+| 8 | WI-14, WI-15 | Repo admin, after step 1 | Apply the staging and LKG-tag rulesets below (replace `<GATEKEEPER_APP_ID>`), then delete interim ruleset 29268450. |
+| 9 | WI-16 | Repo admin, owner-approved | Create the main-only ruleset, then remove `refs/heads/main` from ruleset 1069940 (order keeps main protected). |
+| 10 | WI-36 | WinDevPool-Arm64 pool admins | Add a Win11-25H2 arm64 image with capacity for hourly runs. Until then run Validation with `arm64TestsEnabled: false`. |
+| 11 | WI-55b | Step 2 owner | Deploy the Control Center: `pwsh build/AgentStaging/dashboard/Package-Dashboard.ps1 -OutputPath out/dashboard`, see `build/AgentStaging/dashboard/README.md`. Set the App webhook URL to `https://<host>/api/github-webhook`. |
+
+## Pipelines (step 4)
+
+`POST https://dev.azure.com/microsoft/WinUI/_apis/build/definitions?api-version=7.1`, one per pipeline, folder
+`\AgentStaging`, queue `Azure Pipelines` (22113), repository `microsoft/microsoft-ui-xaml` (GitHub connection
+`40419ca6-61a5-498b-80df-f1734aba3dde`, the one `WinUI-GitHub-PR` uses), default branch
+`refs/heads/staging/agentic_signoff`, YAML `build/AgentStaging/<name>.yml`:
+
+`WinUI-Staging-Validation`, `WinUI-Staging-AgentReview`, `WinUI-Staging-SyncMain`, `WinUI-Staging-Promotion`,
+`WinUI-Staging-PromotionMonitor`, `WinUI-Staging-Culprit`, `WinUI-Staging-Probe`, `WinUI-Staging-Revert`,
+`WinUI-Staging-ShadowBvt`.
+
+```json
+{
+  "name": "WinUI-Staging-Validation", "path": "\\AgentStaging", "type": "build", "queueStatus": "disabled",
+  "queue": { "id": 22113 },
+  "repository": { "id": "microsoft/microsoft-ui-xaml", "type": "GitHub", "name": "microsoft/microsoft-ui-xaml",
+    "defaultBranch": "refs/heads/staging/agentic_signoff", "url": "https://github.com/microsoft/microsoft-ui-xaml.git",
+    "properties": { "connectedServiceId": "40419ca6-61a5-498b-80df-f1734aba3dde",
+                    "apiUrl": "https://api.github.com/repos/microsoft/microsoft-ui-xaml" } },
+  "process": { "type": 2, "yamlFilename": "build/AgentStaging/WinUI-Staging-Validation.yml" }
+}
+```
+
+Register them disabled and enable them once steps 1–3 are done. Grant the build service *Queue builds* on these
+pipelines (process-requests queues them) and on `WinUI-GitHub-PR` (195405) for the promotion monitor's
+"Rerun failed jobs".
+
+## Rulesets (steps 8 and 9)
+
+Staging (replaces interim 29268450): target `refs/heads/staging/agentic_signoff`; rules: deletion, non_fast_forward,
+pull_request (0 approvals, dismiss stale reviews, squash only), required_status_checks (strict) `license/cla`,
+`Validate area owners`, `staging-intake-policy`, `winui-agent-review/primary` and `winui-agent-review/verifier`
+(integration id = App id); bypass: the Gatekeeper App (always), so it can push the daily sync merge.
+
+LKG tags: target `refs/tags/staging-lkg/*`; rules: creation, update, deletion; bypass: the Gatekeeper App.
+
+Main (WI-16): step 1 create "Main branch protection (agentic promotion)" for `refs/heads/main` with the same rules
+and bypass actors as 1069940 except `allowed_merge_methods: ["squash", "merge"]`; step 2 remove
+`refs/heads/main` from 1069940's include list. The merge-method audit (#13189) flags any non-promotion PR merged
+with a merge commit.
+
+## After setup
+
+1. Enable the pipelines; run `WinUI-Staging-Validation` with `force: true` on the sandbox branch
+   `staging/agentic_signoff_sandbox` (E12 tests T03, T04a).
+2. Run `WinUI-Staging-ShadowBvt` for Phase 0 (WI-39) and write the measurement report (WI-60).
+3. Phase gates WI-61/62/63 advance when their E12 tests pass.
