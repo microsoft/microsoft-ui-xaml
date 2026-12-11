@@ -135,6 +135,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 }
             }
 
+            // Whether popup is among the open popups of the XamlRoot of root (identity compared through IUnknown).
+            bool IsListedOpen(Primitives::Popup^ popup, UIElement^ root)
+            {
+                bool listed = false;
+                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+                {
+                    Microsoft::WRL::ComPtr<IUnknown> ours;
+                    reinterpret_cast<IUnknown*>(popup)->QueryInterface(IID_PPV_ARGS(&ours));
+                    auto openPopups = Media::VisualTreeHelper::GetOpenPopupsForXamlRoot(root->XamlRoot);
+                    for (unsigned int i = 0; i < openPopups->Size; ++i)
+                    {
+                        Microsoft::WRL::ComPtr<IUnknown> candidate;
+                        reinterpret_cast<IUnknown*>(openPopups->GetAt(i))->QueryInterface(IID_PPV_ARGS(&candidate));
+                        listed = listed || (candidate.Get() == ours.Get());
+                    }
+                }));
+                return listed;
+            }
+
             // Completion of one RenderAsync call; shared by value with its handler, which also keeps the bitmap alive.
             struct RenderRequest
             {
@@ -941,26 +960,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { popups[0]->IsOpen = true; popups[1]->IsOpen = true; }));
             TestServices::WindowHelper->WaitForIdle();
 
-            // Whether a popup is among the open popups of its XamlRoot.
-            auto isListedOpen = [&](Primitives::Popup^ popup)
-            {
-                bool listed = false;
-                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
-                {
-                    Microsoft::WRL::ComPtr<IUnknown> ours;
-                    reinterpret_cast<IUnknown*>(popup)->QueryInterface(IID_PPV_ARGS(&ours));
-                    auto openPopups = Media::VisualTreeHelper::GetOpenPopupsForXamlRoot(root->XamlRoot);
-                    for (unsigned int i = 0; i < openPopups->Size; ++i)
-                    {
-                        Microsoft::WRL::ComPtr<IUnknown> candidate;
-                        reinterpret_cast<IUnknown*>(openPopups->GetAt(i))->QueryInterface(IID_PPV_ARGS(&candidate));
-                        listed = listed || (candidate.Get() == ours.Get());
-                    }
-                }));
-                return listed;
-            };
-            VERIFY_IS_TRUE(isListedOpen(popups[0]), L"Precondition: the open popup with the transition is listed.");
-            VERIFY_IS_TRUE(isListedOpen(popups[1]), L"Precondition: the open popup without a transition is listed.");
+            VERIFY_IS_TRUE(IsListedOpen(popups[0], root), L"Precondition: the open popup with the transition is listed.");
+            VERIFY_IS_TRUE(IsListedOpen(popups[1], root), L"Precondition: the open popup without a transition is listed.");
 
             // Closes one popup while the profiler is enabled; returns the comp node insertions it caused.
             auto closeAndCountInsertions = [&](Primitives::Popup^ popup, const wchar_t* label)
@@ -973,7 +974,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { popup->IsOpen = false; }));
                     // WaitForIdle also waits for a closing transition to finish.
                     TestServices::WindowHelper->WaitForIdle();
-                    listedOpen = isListedOpen(popup);
+                    listedOpen = IsListedOpen(popup, root);
                     events = session.StopAndCollect();
                 }
                 const size_t inserted = CountEvents(events, L"CompNodeChildInserted");
@@ -985,6 +986,101 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             const size_t withTransition = closeAndCountInsertions(popups[0], L"with a transition");
             // The closing transition of the popup's child needs a comp node of its own to be positioned.
             VERIFY_IS_GREATER_THAN(withTransition, withoutTransition);
+        }
+
+        void GraphicsResourceCountersIntegrationTests::ProfilerTracesCompNodesOfPopupOpenedUnderTransparentAncestor()
+        {
+            TestCleanupWrapper cleanup;
+
+            // Two identical scenes: an outer Grid holding an inner Grid holding a closed popup. Both Grids need a comp node of
+            // their own (non-zero CenterPoint). The first outer Grid is transparent, so the render walk skips both Grids
+            // and neither has a comp node.
+            Canvas^ root = nullptr;
+            Grid^ parents[2] = {};
+            Primitives::Popup^ popups[2] = {};
+            auto releaseScene = wil::scope_exit([&]()
+            {
+                ReleaseOnUIThreadNoThrow([&]()
+                {
+                    for (auto& popup : popups)
+                    {
+                        if (popup != nullptr)
+                        {
+                            popup->IsOpen = false;
+                        }
+                        popup = nullptr;
+                    }
+                    for (auto& parent : parents)
+                    {
+                        parent = nullptr;
+                    }
+                    root = nullptr;
+                });
+            });
+            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+            {
+                root = ref new Canvas();
+                root->Width = 300;
+                root->Height = 200;
+                for (int i = 0; i < 2; ++i)
+                {
+                    auto parent = ref new Grid();
+                    parent->Width = 100;
+                    parent->Height = 100;
+                    parent->Background = ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 0, 0, 255 });
+                    parent->CenterPoint = ::Windows::Foundation::Numerics::float3(1, 1, 0);
+                    parent->Opacity = (i == 0) ? 0.0 : 1.0;
+                    Canvas::SetLeft(parent, 20 + 140 * i);
+                    Canvas::SetTop(parent, 20);
+
+                    auto inner = ref new Grid();
+                    inner->Margin = ThicknessHelper::FromUniformLength(10);
+                    inner->Background = ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 255, 255, 0 });
+                    inner->CenterPoint = ::Windows::Foundation::Numerics::float3(1, 1, 0);
+
+                    auto popup = ref new Primitives::Popup();
+                    popup->ShouldConstrainToRootBounds = true;
+                    auto child = ref new Border();
+                    child->Width = 60;
+                    child->Height = 40;
+                    child->Background = ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 0, 128, 0 });
+                    popup->Child = child;
+                    inner->Children->Append(popup);
+                    parent->Children->Append(inner);
+                    root->Children->Append(parent);
+                    parents[i] = parent;
+                    popups[i] = popup;
+                }
+                TestServices::WindowHelper->WindowContent = root;
+            }));
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Opens one popup while the profiler is enabled; returns the comp node insertions it caused.
+            auto openAndCountInsertions = [&](Primitives::Popup^ popup, const wchar_t* label)
+            {
+                std::vector<ProfilerEvent> events;
+                bool listedOpen = false;
+                {
+                    XamlProfilerTraceSession session(L"");
+                    session.Start();
+                    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { popup->IsOpen = true; }));
+                    TestServices::WindowHelper->WaitForIdle();
+                    listedOpen = IsListedOpen(popup, root);
+                    // Temporary comp nodes of a frame are removed when the next frame renders.
+                    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { root->Background = ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 240, 240, 240 }); }));
+                    TestServices::WindowHelper->WaitForIdle();
+                    events = session.StopAndCollect();
+                }
+                const size_t inserted = CountEvents(events, L"CompNodeChildInserted");
+                LOG_OUTPUT(L"Opening the popup %s: %Iu event(s), %Iu CompNodeChildInserted", label, events.size(), inserted);
+                VERIFY_IS_TRUE(listedOpen);
+                return inserted;
+            };
+            const size_t underVisibleParent = openAndCountInsertions(popups[1], L"under the visible parent");
+            const size_t underTransparentParent = openAndCountInsertions(popups[0], L"under the transparent parent");
+            // Positioning the popup inserts temporary comp nodes for the two Grids, the inner one under the outer one; when
+            // the next frame removes the outer temporary node, the inner one is inserted into the outer node's parent.
+            VERIFY_IS_GREATER_THAN(underTransparentParent, underVisibleParent);
         }
     }
 } } } } }
