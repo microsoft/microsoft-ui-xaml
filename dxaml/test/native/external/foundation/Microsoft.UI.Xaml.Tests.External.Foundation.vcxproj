@@ -191,8 +191,8 @@
     <ClInclude Include="input\HitTest\HitTestStickyHeaders.h" />
     <ClInclude Include="input\HitTest\HitTestTransform3D.h" />
     <ClInclude Include="input\HitTest\TouchTargeting.h" />
-    <ClInclude Include="input\Keyboard\BasicKeyboardTests.h" />
     <ClInclude Include="input\Keyboard\WindowMessageInputCoverageIntegrationTests.h" />
+    <ClInclude Include="input\Keyboard\BasicKeyboardTests.h" />
     <ClInclude Include="input\Pointer\BasicPointerTests.h" />
     <ClInclude Include="input\Pointer\PointerGestureInputCoverageIntegrationTests.h" />
     <ClInclude Include="input\Pointer\CoreWindowInteropTests.h" />
@@ -354,8 +354,8 @@
     <ClCompile Include="input\HitTest\HitTestStickyHeaders.cpp" />
     <ClCompile Include="input\HitTest\TouchTargeting.cpp" />
     <ClCompile Include="input\HitTest\GlobalBoundsTests.cpp" />
-    <ClCompile Include="input\Keyboard\BasicKeyboardTests.cpp" />
     <ClCompile Include="input\Keyboard\WindowMessageInputCoverageIntegrationTests.cpp" />
+    <ClCompile Include="input\Keyboard\BasicKeyboardTests.cpp" />
     <ClCompile Include="input\Pointer\BasicPointerTests.cpp" />
     <ClCompile Include="input\Pointer\PointerGestureInputCoverageIntegrationTests.cpp" />
     <ClCompile Include="input\Pointer\ReplayPointerUpdateTests.cpp" />
