@@ -4524,6 +4524,7 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 UINT borderDropCount = 0;
                 UINT dropCompletedCount = 0;
                 DataPackageOperation dropResult = DataPackageOperation::None;
+                BitmapImage^ bitmapImage = nullptr;
             };
             auto state = std::make_shared<State>();
 
@@ -4582,6 +4583,7 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 canvas->Children->Append(image);
 
                 bitmapImage = ref new BitmapImage();
+                state->bitmapImage = bitmapImage;
 
                 rectLoadedRegistration.Attach(rect, ref new RoutedEventHandler([state](Platform::Object^, RoutedEventArgs^)
                 {
@@ -4603,7 +4605,7 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     state->imageOpenedEvent->Set();
                 }));
 
-                rectDragStartingRegistration.Attach(rect, ref new wf::TypedEventHandler<UIElement^, DragStartingEventArgs^>([state, bitmapImage](UIElement^ sender, DragStartingEventArgs^ args)
+                rectDragStartingRegistration.Attach(rect, ref new wf::TypedEventHandler<UIElement^, DragStartingEventArgs^>([state](UIElement^ sender, DragStartingEventArgs^ args)
                 {
                     state->dragStartingCount++;
 
@@ -4614,7 +4616,7 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     // The bitmap is already decoded and displayed by an Image element at this point.
                     try
                     {
-                        args->DragUI->SetContentFromBitmapImage(bitmapImage);
+                        args->DragUI->SetContentFromBitmapImage(state->bitmapImage);
                     }
                     catch (Platform::Exception^)
                     {
@@ -4647,6 +4649,26 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 }));
 
                 TestServices::WindowHelper->WindowContent = mainGrid;
+            });
+
+            // The XAML objects are released on the UI thread, also when a wait below times out.
+            auto releaseObjects = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        state->bitmapImage = nullptr;
+                        bitmapImage = nullptr;
+                        image = nullptr;
+                        border = nullptr;
+                        rect = nullptr;
+                        canvas = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                }
             });
 
             TestServices::WindowHelper->WaitForIdle();
@@ -4685,9 +4707,29 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
 
             RestoreForegroundWindowIfAvailable();
 
-            // The counters are written on the UI thread; read them there and verify them on the test thread.
+            // The counters are written on the UI thread; read them there and verify them on the test thread. The Image still
+            // shows the bitmap after the drag.
             State observed;
-            RunOnUIThread([&]() { observed = *state; });
+            bool imageStillShowsBitmap = false;
+            int pixelWidthAfterDrag = 0;
+            RunOnUIThread([&]()
+            {
+                observed = *state;
+                observed.bitmapImage = nullptr;
+                auto source = image->Source;
+                if (source != nullptr)
+                {
+                    Microsoft::WRL::ComPtr<IUnknown> sourceIdentity;
+                    Microsoft::WRL::ComPtr<IUnknown> bitmapIdentity;
+                    imageStillShowsBitmap =
+                        SUCCEEDED(reinterpret_cast<IUnknown*>(source)->QueryInterface(IID_PPV_ARGS(&sourceIdentity))) &&
+                        SUCCEEDED(reinterpret_cast<IUnknown*>(bitmapImage)->QueryInterface(IID_PPV_ARGS(&bitmapIdentity))) &&
+                        sourceIdentity.Get() == bitmapIdentity.Get();
+                }
+                pixelWidthAfterDrag = bitmapImage->PixelWidth;
+            });
+            VERIFY_IS_TRUE(imageStillShowsBitmap);
+            VERIFY_ARE_EQUAL(pixelWidth, pixelWidthAfterDrag);
             VERIFY_ARE_EQUAL(1u, observed.dragStartingCount);
             VERIFY_ARE_EQUAL(0u, observed.dragStartingErrorCount);
             VERIFY_ARE_EQUAL(1u, observed.borderDropCount);

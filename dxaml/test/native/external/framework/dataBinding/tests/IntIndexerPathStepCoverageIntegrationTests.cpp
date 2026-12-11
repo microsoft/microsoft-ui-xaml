@@ -335,8 +335,8 @@ public:
     }
 };
 
-// Observable vector whose subscription to VectorChanged fails with E_FAIL. A binding source that rejects the subscription is
-// expected to surface that failure to the caller of SetBinding (the binding cannot track the source).
+// Observable vector whose subscription to VectorChanged fails with E_FAIL. The binding cannot track such a source;
+// the test checks the current behavior, SetBinding reporting the failure to its caller.
 ref class IntIndexerFailingObservableVector sealed : wfc::IObservableVector<Object^>
 {
 internal:

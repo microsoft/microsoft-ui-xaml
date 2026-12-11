@@ -661,21 +661,27 @@ void ShapeLayoutCoverageIntegrationTests::VerifyRectangleMinimumSizesDecideTheLa
         VerifySize(L"UniformToFill with a minimum size in a ScrollViewer scrolling both ways (desired size)", desired, { 10, 10 });
     }
 
-    // The minimum size wins over the explicit size of the other dimension's layout: an infinite minimum height (or width)
-    // gives an infinite layout size. An outline of infinite extent is treated as empty, so its fill has no area to hit,
-    // while a finite twin is hit at the same place.
-    const wchar_t* const infiniteCases[][2] = {
-        { L"Width='100' MinHeight='Infinity'", L"Width='100' Height='100'" },
-        { L"Height='100' MinWidth='Infinity'", L"Width='100' Height='100'" },
+    // MinHeight (MinWidth) also bounds the layout height (width) from below, so an infinite minimum gives an infinite layout
+    // size in that dimension while the other dimension keeps its explicit size. Current behavior: an outline of infinite
+    // extent is treated as empty (CShape::GetOutlineRect resets an infinite size to 0), so its fill has no area to hit, while
+    // a finite twin at the same place is hit.
+    struct InfiniteCase
+    {
+        const wchar_t* sizes;
+        bool infiniteHeight;
+    };
+    const InfiniteCase infiniteCases[] = {
+        { L"Width='100' MinHeight='Infinity'", true },
+        { L"Height='100' MinWidth='Infinity'", false },
     };
     for (const auto& infiniteCase : infiniteCases)
     {
         Scene scene(std::wstring(L"<Canvas {NS} Width='800' Height='600'>")
-            + L"<Rectangle x:Name='shape' Fill='Red' " + infiniteCase[0] + L"/>"
-            + L"<Rectangle x:Name='twin' Fill='Red' Canvas.Left='300' Canvas.Top='300' " + infiniteCase[1] + L"/>"
+            + L"<Rectangle x:Name='twin' Fill='Red' Width='100' Height='100'/>"
+            + L"<Rectangle x:Name='shape' Fill='Red' " + infiniteCase.sizes + L"/>"
             + L"</Canvas>");
         const wf::Size size = scene.ActualSizeOf(L"shape");
-        LOG_OUTPUT(L"%s: actual %f x %f", infiniteCase[0], size.Width, size.Height);
+        LOG_OUTPUT(L"%s: actual %f x %f", infiniteCase.sizes, size.Width, size.Height);
         bool shapeHit = true;
         bool twinHit = false;
         RunOnUIThread([&]()
@@ -683,10 +689,18 @@ void ShapeLayoutCoverageIntegrationTests::VerifyRectangleMinimumSizesDecideTheLa
             shapeHit = IsPointHit(scene.Root(), scene.Find<UIElement>(L"shape"), 50, 50);
             twinHit = IsPointHit(scene.Root(), scene.Find<UIElement>(L"twin"), 50, 50);
         });
-        VERIFY_ARE_EQUAL(100.0f, std::isinf(size.Height) ? size.Width : size.Height);
-        VERIFY_IS_TRUE((std::isinf(size.Height) && size.Height > 0) || (std::isinf(size.Width) && size.Width > 0));
+        if (infiniteCase.infiniteHeight)
+        {
+            VERIFY_ARE_EQUAL(100.0f, size.Width);
+            VERIFY_IS_TRUE(std::isinf(size.Height) && size.Height > 0);
+        }
+        else
+        {
+            VERIFY_ARE_EQUAL(100.0f, size.Height);
+            VERIFY_IS_TRUE(std::isinf(size.Width) && size.Width > 0);
+        }
         VERIFY_IS_FALSE(shapeHit, L"The fill of an infinite outline has no area to hit.");
-        VERIFY_IS_TRUE(twinHit, L"The finite twin is hit.");
+        VERIFY_IS_TRUE(twinHit, L"The finite twin at the same place is hit.");
     }
 }
 
