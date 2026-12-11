@@ -236,8 +236,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Scenario: call the vector members that only the ABI exposes: typed IVector<SelectorBarItem>.GetMany with windows
         //           inside, at and past the end and with a buffer smaller than the remaining items; and the IVector<IInspectable>
         //           view's GetView, GetMany, ReplaceAll and RemoveAtEnd (including on an empty vector).
-        // Expected: GetMany copies min(capacity, Count - startIndex) items starting at startIndex (0 when startIndex >= Count)
-        //           and leaves the rest of the buffer empty; the IInspectable view's GetView/GetMany/ReplaceAll either work
+        // Expected: GetMany copies min(capacity, Count - startIndex) items starting at startIndex (0 when startIndex == Count;
+        //           nothing, or E_BOUNDS, when startIndex > Count) and leaves the rest of the buffer empty; the IInspectable view's GetView/GetMany/ReplaceAll either work
         //           as the IVector contract says or fail with E_NOTIMPL (current product behavior) and change nothing;
         //           RemoveAtEnd removes the last item with an ItemRemoved at the new Count, and changes nothing on an empty
         //           vector.
@@ -269,7 +269,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     VerifyGetMany(typedVector, 1, 5, "B,C", "a buffer larger than the remaining items");
                     VerifyGetMany(typedVector, 2, 0, "", "a zero-capacity buffer");
                     VerifyGetMany(typedVector, 3, 2, "", "startIndex == Count");
-                    VerifyGetMany(typedVector, 7, 2, "", "startIndex > Count");
+
+                    // startIndex > Count is not defined by the IVector contract: S_OK with nothing copied and E_BOUNDS are both
+                    // seen in WinRT vectors. Nothing may be copied either way.
+                    var pastEnd = new IntPtr[2];
+                    try
+                    {
+                        int pastEndHr = NativeCollection.VectorGetMany(typedVector, 7, pastEnd, out uint pastEndCopied);
+                        Verify.IsTrue(pastEndHr == E_BOUNDS || (pastEndHr == S_OK && pastEndCopied == 0),
+                            $"GetMany with startIndex > Count copies nothing or fails with E_BOUNDS (HRESULT 0x{pastEndHr:X8}, copied {pastEndCopied})");
+                        Verify.IsTrue(pastEnd.All(item => item == IntPtr.Zero), "GetMany with startIndex > Count leaves the buffer empty");
+                    }
+                    finally
+                    {
+                        NativeCollection.ReleaseAll(pastEnd);
+                    }
 
                     VerifyInspectableViewBatchMembers();
                     VerifyItems("A,B,C", typed, objects, "after the batch members of another vector");
@@ -360,13 +374,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     Verify.AreEqual(S_OK, replaceOneHr, "IVector<IInspectable>.ReplaceAll succeeds or is not implemented (E_NOTIMPL)");
                     VerifyItems("B", typed, objects, "after ReplaceAll with item B");
-                    recorder.Clear();
+                    recorder.VerifyChangedOnBothViews("ReplaceAll with item B");
                 }
 
                 int replaceNoneHr = NativeCollection.VectorReplaceAll(objectVector, new IntPtr[0]);
+                Verify.AreEqual(replaceOneHr, replaceNoneHr, "ReplaceAll is either implemented or not implemented for any number of items");
                 if (replaceNoneHr == E_NOTIMPL)
                 {
-                    Verify.AreEqual(E_NOTIMPL, replaceOneHr, "ReplaceAll is consistently not implemented");
                     VerifyItems("A,B,C", typed, objects, "after a not-implemented ReplaceAll with no items");
                     recorder.Verify("", "a not-implemented ReplaceAll with no items");
                 }
@@ -374,6 +388,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     Verify.AreEqual(S_OK, replaceNoneHr, "IVector<IInspectable>.ReplaceAll with no items succeeds or is not implemented (E_NOTIMPL)");
                     VerifyItems("", typed, objects, "after ReplaceAll with no items");
+                    recorder.VerifyChangedOnBothViews("ReplaceAll with no items");
                 }
             }
             finally
@@ -461,6 +476,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             Verify.AreEqual(S_OK, getManyHr, "IIterator<IInspectable>.GetMany succeeds or is not implemented (E_NOTIMPL)");
                             Verify.AreEqual(2u, copied, "IIterator<IInspectable>.GetMany fills the buffer");
                             Verify.AreEqual("A,B", string.Join(",", buffer.Select(ItemText)), "IIterator<IInspectable>.GetMany copies the first items in order");
+                            Verify.AreEqual("C", CurrentText(freshIterator), "IIterator<IInspectable>.GetMany leaves the iterator on the item after the copied ones");
                         }
                     }
                     finally
@@ -686,6 +702,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 WEX.TestExecution.Verify.AreEqual(expected, string.Join(",", _objectChanges), "IObservableVector<object>.VectorChanged for " + context);
                 _typedChanges.Clear();
                 _objectChanges.Clear();
+            }
+
+            // A change whose exact notifications the contract leaves open (e.g. ReplaceAll): both observable interfaces
+            // must report at least one change, and the same ones.
+            public void VerifyChangedOnBothViews(string context)
+            {
+                string typedChanges = string.Join(",", _typedChanges);
+                WEX.TestExecution.Verify.AreNotEqual("", typedChanges, "IObservableVector<SelectorBarItem>.VectorChanged for " + context);
+                WEX.TestExecution.Verify.AreEqual(typedChanges, string.Join(",", _objectChanges), "Both observable interfaces report the same changes for " + context);
+                Clear();
             }
 
             public void Clear()
