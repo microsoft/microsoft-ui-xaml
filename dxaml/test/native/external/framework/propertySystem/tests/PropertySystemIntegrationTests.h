@@ -237,7 +237,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(StyleSetterValuesOfOtherTypesConvertToTargetProperty)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that Style setter enum values are converted to Int32, Boolean and enum target properties, that unconvertible setter values leave the property unchanged, and that a null Duration setter value reads back as null.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Style setter enum values are converted to Int32, Boolean and enum target properties, and that unconvertible setter values leave the property unchanged.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SetValueNullOnValueTypePropertiesKeepsPreviousValue)

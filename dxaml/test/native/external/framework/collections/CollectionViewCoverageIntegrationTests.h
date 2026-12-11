@@ -50,7 +50,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ViewCustomPropertiesAreReadOnly)
-            TEST_METHOD_PROPERTY(L"Description", L"The view's CurrentItem/CurrentPosition/IsCurrentAfterLast/IsCurrentBeforeFirst custom properties and a group's Group property report their primitive type, CanRead true and CanWrite false; SetValue, GetIndexedValue and SetIndexedValue fail with E_NOTIMPL and leave the currency and group unchanged; the property object answers QueryInterface for ICustomProperty (same COM identity) and for every IID it reports from GetIids, which include ICustomProperty.")
+            TEST_METHOD_PROPERTY(L"Description", L"The view's CurrentItem/CurrentPosition/IsCurrentAfterLast/IsCurrentBeforeFirst custom properties report their primitive type, CanRead true and CanWrite false; SetValue, GetIndexedValue and SetIndexedValue fail with E_NOTIMPL and leave the currency unchanged; a group's Group property is not writable and its SetValue fails with E_NOTIMPL leaving the group key and items unchanged; the property object answers QueryInterface for ICustomProperty (same COM identity) and for every IID it reports from GetIids, which include ICustomProperty.")
         END_TEST_METHOD()
     };
 
