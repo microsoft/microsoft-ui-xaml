@@ -1295,26 +1295,20 @@ L"<Control xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
             HRESULT trailingCommaRows = S_OK;
             RunOnUIThread([&]()
             {
-                auto loadResult = [](Platform::String^ markup)
+                trailingCommaColumns = Helpers::CaptureHResult([]()
                 {
-                    try
-                    {
-                        xaml_markup::XamlReader::Load(markup);
-                        return S_OK;
-                    }
-                    catch (Platform::Exception^ e)
-                    {
-                        return static_cast<HRESULT>(e->HResult);
-                    }
-                };
-                trailingCommaColumns = loadResult(
-                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
-                    L"  ColumnDefinitions='50, *,'>"
-                    L"</Grid>");
-                trailingCommaRows = loadResult(
-                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
-                    L"  RowDefinitions='*, Auto,'>"
-                    L"</Grid>");
+                    xaml_markup::XamlReader::Load(
+                        L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                        L"  ColumnDefinitions='50, *,'>"
+                        L"</Grid>");
+                });
+                trailingCommaRows = Helpers::CaptureHResult([]()
+                {
+                    xaml_markup::XamlReader::Load(
+                        L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                        L"  RowDefinitions='*, Auto,'>"
+                        L"</Grid>");
+                });
             });
             LOG_OUTPUT(L"Trailing comma loads returned 0x%08X (columns) and 0x%08X (rows)", trailingCommaColumns, trailingCommaRows);
             // XamlReader.Load reports the rejected definition string as E_XAMLPARSEFAILED.

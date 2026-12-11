@@ -2388,19 +2388,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 return Helpers::CaptureHResult(action);
             }
 
-            bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
-            {
-                if (first == nullptr || second == nullptr)
-                {
-                    return first == nullptr && second == nullptr;
-                }
-
-                ComPtr<IUnknown> firstUnknown;
-                ComPtr<IUnknown> secondUnknown;
-                VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstUnknown)));
-                VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondUnknown)));
-                return firstUnknown.Get() == secondUnknown.Get();
-            }
+            using Helpers::AreSameObject;
         }
 
         void PropertySystemIntegrationTests::SetPropertyFromSingleAndInt32ConvertToTypedPropertyStorage()
