@@ -260,6 +260,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TextReadingDirectionFromFirstLetterOnAnyLine)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that multi-line Text takes its reading direction from the first letter on any line, as Runs do")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TextReadingDirectionFromAnyLineOrdersFirstLine)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that the reading direction taken from a later line also orders the first line and holds with TextAlignment Left, for Text as for Runs")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(StartEndHorizontalTextAlignment)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies new TextAlignment enums and new HorizontalTextAlignment property")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
