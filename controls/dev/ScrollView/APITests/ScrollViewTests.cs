@@ -306,6 +306,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestProperty("Description", "Verifies a ScrollView template without a horizontal scroll bar part drives its vertical ScrollBar and keeps the auto-hiding scroll bars separator collapsed.")]
         public void VerifyScrollBarsSeparatorStaysCollapsedWithoutHorizontalScrollBarPart()
         {
+            if (!PlatformConfiguration.IsDebugBuildConfiguration() && !new UISettings().AutoHideScrollBars)
+            {
+                // The ScrollViewTestHooks auto-hide override is only read by debug product builds; without it, scroll controllers
+                // auto-hide only when the OS setting says so.
+                Log.Warning("Test is disabled on release builds when the OS does not auto-hide scroll bars.");
+                return;
+            }
+
             ScrollView scrollView = null;
             Rectangle rectangleScrollViewContent = null;
             AutoResetEvent scrollViewLoadedEvent = new AutoResetEvent(false);
