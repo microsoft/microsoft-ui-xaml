@@ -303,55 +303,66 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             XamlRoot heldOldXamlRoot = null;
             Flyout flyout = null;
 
-            RunOnUIThread.Execute(() =>
+            try
             {
-                window1 = new Window();
-                closedButton = new Button() { Content = "Closed" };
-                window1.Content = closedButton;
-                window1.Activate();
-            });
+                RunOnUIThread.Execute(() =>
+                {
+                    window1 = new Window();
+                    closedButton = new Button() { Content = "Closed" };
+                    window1.Content = closedButton;
+                    window1.Activate();
+                });
 
-            IdleSynchronizer.Wait();
+                IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+                RunOnUIThread.Execute(() =>
+                {
+                    heldOldXamlRoot = closedButton.XamlRoot;
+                    Verify.IsNotNull(heldOldXamlRoot, "Expected XamlRoot on open Window.");
+                    window1.Close();
+                    window1 = null;
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    flyout = new Flyout() { Content = new TextBlock() { Text = "Delayed" } };
+                    flyout.ShowAt(closedButton);
+                    Verify.IsFalse(flyout.IsOpen, "Flyout should not open on a closed window's element.");
+
+                    // Reusing the same Flyout on a live Window must still succeed.
+                    window2 = new Window();
+                    liveButton = new Button() { Content = "Live" };
+                    window2.Content = liveButton;
+                    window2.Activate();
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    flyout.ShowAt(liveButton);
+                    Verify.IsTrue(flyout.IsOpen, "Flyout should open normally on a live Window after a skipped ShowAt on a closed Window.");
+                });
+            }
+            finally
             {
-                heldOldXamlRoot = closedButton.XamlRoot;
-                Verify.IsNotNull(heldOldXamlRoot, "Expected XamlRoot on open Window.");
-                window1.Close();
-                window1 = null;
-            });
+                RunOnUIThread.Execute(() =>
+                {
+                    flyout?.Hide();
+                    window1?.Close();
+                    window2?.Close();
+                    window1 = null;
+                    window2 = null;
+                    closedButton = null;
+                    liveButton = null;
+                    heldOldXamlRoot = null;
+                    flyout = null;
+                });
 
-            IdleSynchronizer.Wait();
-
-            RunOnUIThread.Execute(() =>
-            {
-                flyout = new Flyout() { Content = new TextBlock() { Text = "Delayed" } };
-                flyout.ShowAt(closedButton);
-                Verify.IsFalse(flyout.IsOpen, "Flyout should not open on a closed window's element.");
-
-                // Reusing the same Flyout on a live Window must still succeed.
-                window2 = new Window();
-                liveButton = new Button() { Content = "Live" };
-                window2.Content = liveButton;
-                window2.Activate();
-            });
-
-            IdleSynchronizer.Wait();
-
-            RunOnUIThread.Execute(() =>
-            {
-                flyout.ShowAt(liveButton);
-                Verify.IsTrue(flyout.IsOpen, "Flyout should open normally on a live Window after a skipped ShowAt on a closed Window.");
-                flyout.Hide();
-                window2.Close();
-                window2 = null;
-                closedButton = null;
-                liveButton = null;
-                heldOldXamlRoot = null;
-                flyout = null;
-            });
-
-            IdleSynchronizer.Wait();
+                IdleSynchronizer.Wait();
+            }
         }
 
         [TestMethod]
@@ -362,63 +373,82 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Window window2 = null;
             Page page1 = null;
             AppBar reusedBar = null;
-
-            RunOnUIThread.Execute(() =>
-            {
-                reusedBar = new AppBar() { Content = new TextBlock() { Text = "ReusedBar" } };
-                page1 = new Page()
-                {
-                    TopAppBar = reusedBar,
-                    Content = new Grid(),
-                };
-                window1 = new Window() { Content = page1 };
-                window1.Activate();
-            });
-
-            IdleSynchronizer.Wait();
-
-            RunOnUIThread.Execute(() =>
-            {
-                window1.Close();
-                window1 = null;
-                page1.TopAppBar = null;
-                page1 = null;
-            });
-
-            IdleSynchronizer.Wait();
-
             bool inlineOverlayInserted = false;
-            RunOnUIThread.Execute(() =>
+
+            try
             {
-                var panel = new StackPanel();
-                panel.Children.Add(reusedBar);
-                window2 = new Window() { Content = panel };
-                window2.Activate();
-            });
+                RunOnUIThread.Execute(() =>
+                {
+                    reusedBar = new AppBar() { Content = new TextBlock() { Text = "ReusedBar" } };
+                    page1 = new Page()
+                    {
+                        TopAppBar = reusedBar,
+                        Content = new Grid(),
+                    };
+                    window1 = new Window() { Content = page1 };
+                    window1.Activate();
+                });
 
-            IdleSynchronizer.Wait();
+                IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+                RunOnUIThread.Execute(() =>
+                {
+                    window1.Close();
+                    window1 = null;
+                    page1.TopAppBar = null;
+                    page1 = null;
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var panel = new StackPanel();
+                    panel.Children.Add(reusedBar);
+                    window2 = new Window() { Content = panel };
+                    window2.Activate();
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    reusedBar.IsOpen = true;
+                    reusedBar.UpdateLayout();
+
+                    // AppBar::SetupOverlayState runs only in AppBarMode_Inline and inserts a 1x1
+                    // light-dismiss Rectangle at index 0 of its LayoutRoot Grid.
+                    var layoutRoot = VisualTreeHelper.GetChildrenCount(reusedBar) > 0
+                        ? VisualTreeHelper.GetChild(reusedBar, 0) as Grid
+                        : null;
+                    inlineOverlayInserted = layoutRoot != null &&
+                        layoutRoot.Children.Count > 0 &&
+                        layoutRoot.Children[0] is Rectangle;
+                });
+            }
+            finally
             {
-                reusedBar.IsOpen = true;
-                reusedBar.UpdateLayout();
+                RunOnUIThread.Execute(() =>
+                {
+                    if (reusedBar != null)
+                    {
+                        reusedBar.IsOpen = false;
+                    }
+                    if (page1 != null)
+                    {
+                        page1.TopAppBar = null;
+                        page1 = null;
+                    }
+                    window1?.Close();
+                    window2?.Close();
+                    window1 = null;
+                    window2 = null;
+                    reusedBar = null;
+                });
 
-                // AppBar::SetupOverlayState runs only in AppBarMode_Inline and inserts a 1x1
-                // light-dismiss Rectangle at index 0 of its LayoutRoot Grid.
-                var layoutRoot = VisualTreeHelper.GetChildrenCount(reusedBar) > 0
-                    ? VisualTreeHelper.GetChild(reusedBar, 0) as Grid
-                    : null;
-                inlineOverlayInserted = layoutRoot != null &&
-                    layoutRoot.Children.Count > 0 &&
-                    layoutRoot.Children[0] is Rectangle;
+                IdleSynchronizer.Wait();
+            }
 
-                reusedBar.IsOpen = false;
-                window2.Close();
-                window2 = null;
-                reusedBar = null;
-            });
-
-            IdleSynchronizer.Wait();
             Verify.IsTrue(inlineOverlayInserted,
                 "Expected reused AppBar cleared from Page.TopAppBar after Window close to reset to AppBarMode_Inline and create its inline overlay.");
         }
@@ -429,38 +459,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             Window window = null;
             WindowClosingAppBar bar = null;
-
-            RunOnUIThread.Execute(() =>
-            {
-                bar = new WindowClosingAppBar()
-                {
-                    ClosedDisplayMode = AppBarClosedDisplayMode.Hidden,
-                    Content = new TextBlock() { Text = "HiddenBar" },
-                };
-                var page = new Page()
-                {
-                    TopAppBar = bar,
-                    Content = new Grid(),
-                };
-                window = new Window() { Content = page };
-                bar.TargetWindow = window;
-                window.Activate();
-            });
-
-            IdleSynchronizer.Wait();
-
             bool xamlRootWasNullBeforeBase = false;
             bool baseCompleted = false;
-            RunOnUIThread.Execute(() =>
-            {
-                bar.IsOpen = true;
-                xamlRootWasNullBeforeBase = bar.XamlRootWasNullBeforeBase;
-                baseCompleted = bar.BaseOnOpeningCompleted;
-                window = null;
-                bar = null;
-            });
 
-            IdleSynchronizer.Wait();
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    bar = new WindowClosingAppBar()
+                    {
+                        ClosedDisplayMode = AppBarClosedDisplayMode.Hidden,
+                        Content = new TextBlock() { Text = "HiddenBar" },
+                    };
+                    var page = new Page()
+                    {
+                        TopAppBar = bar,
+                        Content = new Grid(),
+                    };
+                    window = new Window() { Content = page };
+                    bar.TargetWindow = window;
+                    window.Activate();
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    bar.IsOpen = true;
+                    xamlRootWasNullBeforeBase = bar.XamlRootWasNullBeforeBase;
+                    baseCompleted = bar.BaseOnOpeningCompleted;
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (bar != null)
+                    {
+                        bar.TargetWindow = null;
+                        bar = null;
+                    }
+                    window?.Close();
+                    window = null;
+                });
+
+                IdleSynchronizer.Wait();
+            }
+
             Verify.IsTrue(xamlRootWasNullBeforeBase,
                 "Expected AppBar.XamlRoot to be null after closing Window inside OnOpening before calling base.");
             Verify.IsTrue(baseCompleted,
@@ -594,31 +639,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Window window = null;
             UIElement content = null;
 
-            RunOnUIThread.Execute(() =>
+            try
             {
-                window = new Window();
-                content = createContent();
-                window.Content = content;
-                window.Activate();
-            });
+                RunOnUIThread.Execute(() =>
+                {
+                    window = new Window();
+                    content = createContent();
+                    window.Content = content;
+                    window.Activate();
+                });
 
-            IdleSynchronizer.Wait();
+                IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+                RunOnUIThread.Execute(() =>
+                {
+                    var xamlRoot = content.XamlRoot;
+                    Verify.IsNotNull(xamlRoot, "Expected XamlRoot to be created while Window is open.");
+
+                    objects["Window"] = new WeakReference(window);
+                    objects["Content"] = new WeakReference(content);
+                    objects["XamlRoot"] = new WeakReference(xamlRoot);
+                });
+            }
+            finally
             {
-                var xamlRoot = content.XamlRoot;
-                Verify.IsNotNull(xamlRoot, "Expected XamlRoot to be created while Window is open.");
+                RunOnUIThread.Execute(() =>
+                {
+                    window?.Close();
+                    window = null;
+                    content = null;
+                });
 
-                objects["Window"] = new WeakReference(window);
-                objects["Content"] = new WeakReference(content);
-                objects["XamlRoot"] = new WeakReference(xamlRoot);
-
-                window.Close();
-                window = null;
-                content = null;
-            });
-
-            IdleSynchronizer.Wait();
+                IdleSynchronizer.Wait();
+            }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -629,69 +682,83 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             bool verifyLayoutBoundsResubscribed)
         {
             Window window = null;
+            global::Windows.Foundation.TypedEventHandler<XamlRoot, XamlRootChangedEventArgs> onXamlRootChanged = null;
 
-            RunOnUIThread.Execute(() =>
+            try
             {
-                window = new Window();
-                window.Content = content;
-                window.Activate();
-            });
-
-            IdleSynchronizer.Wait();
-
-            if (verifyLayoutBoundsResubscribed)
-            {
-                int measureCountBefore = 0;
-                int xamlRootChangedCount = 0;
-                global::Windows.Foundation.TypedEventHandler<XamlRoot, XamlRootChangedEventArgs> onXamlRootChanged =
-                    (s, e) => xamlRootChangedCount++;
-
                 RunOnUIThread.Execute(() =>
                 {
-                    var xamlRoot = content.XamlRoot;
-                    Verify.IsNotNull(xamlRoot, "Expected XamlRoot on reused Page in second Window.");
-                    xamlRoot.Changed += onXamlRootChanged;
-                    measureCountBefore = content.MeasureCount;
-                    window.AppWindow.Hide();
+                    window = new Window();
+                    window.Content = content;
+                    window.Activate();
                 });
 
                 IdleSynchronizer.Wait();
 
-                RunOnUIThread.Execute(() =>
+                if (verifyLayoutBoundsResubscribed)
                 {
-                    window.AppWindow.Show();
-                });
+                    int measureCountBefore = 0;
+                    int xamlRootChangedCount = 0;
+                    onXamlRootChanged = (s, e) => xamlRootChangedCount++;
 
-                IdleSynchronizer.Wait();
-
-                RunOnUIThread.Execute(() =>
-                {
-                    var xamlRoot = content.XamlRoot;
-                    if (xamlRoot != null)
+                    RunOnUIThread.Execute(() =>
                     {
-                        // Unsubscribe so the nested closure (which references the outer display class
-                        // holding `content`) cannot keep the reused MeasuringPage alive.
-                        xamlRoot.Changed -= onXamlRootChanged;
-                    }
-                    Verify.IsGreaterThan(xamlRootChangedCount, 0, "Expected XamlRoot.Changed to fire when toggling Window visibility.");
-                    Verify.IsGreaterThan(content.MeasureCount, measureCountBefore,
-                        "Expected reused Page to re-subscribe to Window2's LayoutBoundsChangedHelper and invalidate measure on XamlRoot.Changed.");
+                        var xamlRoot = content.XamlRoot;
+                        Verify.IsNotNull(xamlRoot, "Expected XamlRoot on reused Page in second Window.");
+                        xamlRoot.Changed += onXamlRootChanged;
+                        measureCountBefore = content.MeasureCount;
+                        window.AppWindow.Hide();
+                    });
+
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        window.AppWindow.Show();
+                    });
+
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var xamlRoot = content.XamlRoot;
+                        if (xamlRoot != null)
+                        {
+                            // Unsubscribe so the nested closure (which references the outer display class
+                            // holding `content`) cannot keep the reused MeasuringPage alive.
+                            xamlRoot.Changed -= onXamlRootChanged;
+                            onXamlRootChanged = null;
+                        }
+                        Verify.IsGreaterThan(xamlRootChangedCount, 0, "Expected XamlRoot.Changed to fire when toggling Window visibility.");
+                        Verify.IsGreaterThan(content.MeasureCount, measureCountBefore,
+                            "Expected reused Page to re-subscribe to Window2's LayoutBoundsChangedHelper and invalidate measure on XamlRoot.Changed.");
+                    });
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var xamlRoot = content.XamlRoot;
+                    Verify.IsNotNull(xamlRoot, "Expected XamlRoot to be created while Window is open.");
+
+                    objects[prefix] = new WeakReference(window);
+                    objects[prefix + "_XamlRoot"] = new WeakReference(xamlRoot);
                 });
             }
-
-            RunOnUIThread.Execute(() =>
+            finally
             {
-                var xamlRoot = content.XamlRoot;
-                Verify.IsNotNull(xamlRoot, "Expected XamlRoot to be created while Window is open.");
+                RunOnUIThread.Execute(() =>
+                {
+                    if (onXamlRootChanged != null && content?.XamlRoot != null)
+                    {
+                        content.XamlRoot.Changed -= onXamlRootChanged;
+                        onXamlRootChanged = null;
+                    }
+                    window?.Close();
+                    window = null;
+                });
 
-                objects[prefix] = new WeakReference(window);
-                objects[prefix + "_XamlRoot"] = new WeakReference(xamlRoot);
-
-                window.Close();
-                window = null;
-            });
-
-            IdleSynchronizer.Wait();
+                IdleSynchronizer.Wait();
+            }
         }
 
         private void WaitAndGCWithRetries(Dictionary<string, WeakReference> objects)
