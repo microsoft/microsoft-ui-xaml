@@ -48,7 +48,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyRootLevelPeersNavigateAsSiblings)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates previous and next sibling navigation between peers that are direct children of the XAML window.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates parent, previous and next sibling navigation between peers that have no parent peer (Buttons in a StackPanel that is the window content): they share one parent and walk to each other in order.")
         END_TEST_METHOD()
     };
 

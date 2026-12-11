@@ -71,7 +71,7 @@ namespace
                     &m_d3dDevice,
                     nullptr,
                     nullptr);
-                if (hr == DXGI_ERROR_UNSUPPORTED || hr == DXGI_ERROR_SDK_COMPONENT_MISSING || hr == DXGI_ERROR_NOT_CURRENTLY_AVAILABLE)
+                if (hr == DXGI_ERROR_UNSUPPORTED || hr == DXGI_ERROR_NOT_FOUND || hr == DXGI_ERROR_NOT_CURRENTLY_AVAILABLE)
                 {
                     LOG_OUTPUT(L"No hardware D3D11 device on this machine (0x%08x); skipping.", hr);
                     WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped);
@@ -329,8 +329,8 @@ void SwapChainBackgroundPanelTests::SetSwapChainOffUIThreadFails()
     VERIFY_ARE_EQUAL(baseline + 1, ReferenceCount(swapChain.Get()));
 
     // The work item owns everything it touches, so a late worker never references destroyed stack state.
-    // The worker releases its reference to the panel before it signals, so on the normal path the panel is not released
-    // off the UI thread (if the wait timed out, the late worker would still release it on the thread pool).
+    // The worker drops its reference to the panel before it signals. It is never the last reference: the scene keeps the
+    // panel alive until it is released on the UI thread (only a late worker after a timed-out wait could drop the last one).
     struct OffThreadResult
     {
         Microsoft::WRL::ComPtr<ISwapChainBackgroundPanelNative> native;
@@ -348,6 +348,7 @@ void SwapChainBackgroundPanelTests::SetSwapChainOffUIThreadFails()
     });
     ::Windows::System::Threading::ThreadPool::RunAsync(workItem);
     completed->WaitForDefault();
+    VERIFY_IS_NULL(result->native.Get());
 
     LOG_OUTPUT(L"Off-thread SetSwapChain(nullptr) returned 0x%08x", result->callResult);
     VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, result->callResult);
