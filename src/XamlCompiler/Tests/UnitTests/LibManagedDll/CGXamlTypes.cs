@@ -241,6 +241,24 @@ namespace LibManagedDll
             set => SetValue(SliderValueProperty, value);
         }
 
+        public static readonly DependencyProperty TintColorProperty =
+            DependencyProperty.Register(nameof(TintColor), typeof(Windows.UI.Color), typeof(TwoWayEnumBindingPage), new PropertyMetadata(default(Windows.UI.Color)));
+
+        public Windows.UI.Color TintColor
+        {
+            get => (Windows.UI.Color)GetValue(TintColorProperty);
+            set => SetValue(TintColorProperty, value);
+        }
+
+        public static readonly DependencyProperty CustomStructProperty =
+            DependencyProperty.Register(nameof(CustomStruct), typeof(MyCustomValueStruct), typeof(TwoWayEnumBindingPage), new PropertyMetadata(default(MyCustomValueStruct)));
+
+        public MyCustomValueStruct CustomStruct
+        {
+            get => (MyCustomValueStruct)GetValue(CustomStructProperty);
+            set => SetValue(CustomStructProperty, value);
+        }
+
         public string FormatAmount(int amount) => $"${amount}.00";
 
         public void ParseAmount(string text)
@@ -249,6 +267,25 @@ namespace LibManagedDll
             {
                 Amount = parsed;
             }
+        }
+    }
+
+    public struct MyCustomValueStruct
+    {
+        public double Value;
+        public int Kind;
+        public string Label;
+    }
+
+    public class CustomStructHost : FrameworkElement
+    {
+        public static readonly DependencyProperty CustomStructProperty =
+            DependencyProperty.Register(nameof(CustomStruct), typeof(MyCustomValueStruct), typeof(CustomStructHost), new PropertyMetadata(default(MyCustomValueStruct)));
+
+        public MyCustomValueStruct CustomStruct
+        {
+            get => (MyCustomValueStruct)GetValue(CustomStructProperty);
+            set => SetValue(CustomStructProperty, value);
         }
     }
 

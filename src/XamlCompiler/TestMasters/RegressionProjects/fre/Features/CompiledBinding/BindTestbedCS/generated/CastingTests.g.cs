@@ -111,8 +111,7 @@ namespace BindTestbed
             private struct TwoWayTargetUpdateState<T>
             {
                 public int Depth;
-                public bool TargetChanged;
-                public T LastTargetValue;
+                public T TargetValue;
             }
 
             // Fields for two-way binding target update state.
@@ -773,8 +772,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj8_Text.Depth > 0)
                     {
-                        this.twoWayState_obj8_Text.TargetChanged = true;
-                        return;
+                        var currentTargetValue = this.obj8.Text;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(currentTargetValue, this.twoWayState_obj8_Text.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj8_Text.TargetValue = currentTargetValue;
                     }
                     if (this.dataRoot != null)
                     {
@@ -794,15 +797,8 @@ namespace BindTestbed
                 {
                     targetValue = global::System.String.Empty;
                 }
-                if (this.twoWayState_obj8_Text.Depth == 0)
-                {
-                    this.twoWayState_obj8_Text.TargetChanged = false;
-                }
-                this.twoWayState_obj8_Text.LastTargetValue = targetValue;
+                this.twoWayState_obj8_Text.TargetValue = targetValue;
                 this.twoWayState_obj8_Text.Depth++;
-                global::System.String lastTargetValue = default(global::System.String);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue, null);
@@ -812,18 +808,8 @@ namespace BindTestbed
                     this.twoWayState_obj8_Text.Depth--;
                     if (this.twoWayState_obj8_Text.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj8_Text.LastTargetValue;
-                        targetChanged = this.twoWayState_obj8_Text.TargetChanged;
-                        this.twoWayState_obj8_Text.TargetChanged = false;
-                        this.twoWayState_obj8_Text.LastTargetValue = default(global::System.String);
-                        completedOuter = true;
+                        this.twoWayState_obj8_Text.TargetValue = default(global::System.String);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(targetObj.Text, lastTargetValue))
-                {
-                    this.UpdateTwoWay_8_Text();
                 }
             }
             private void UpdateTwoWay_11_IsTapEnabled()
@@ -832,8 +818,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj11_IsTapEnabled.Depth > 0)
                     {
-                        this.twoWayState_obj11_IsTapEnabled.TargetChanged = true;
-                        return;
+                        var currentTargetValue = this.obj11.IsTapEnabled;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Boolean>.Default.Equals(currentTargetValue, this.twoWayState_obj11_IsTapEnabled.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj11_IsTapEnabled.TargetValue = currentTargetValue;
                     }
                     if (this.dataRoot != null)
                     {
@@ -849,15 +839,8 @@ namespace BindTestbed
             }
             private void SetTwoWay_11_IsTapEnabled(global::Microsoft.UI.Xaml.UIElement targetObj, global::System.Boolean targetValue)
             {
-                if (this.twoWayState_obj11_IsTapEnabled.Depth == 0)
-                {
-                    this.twoWayState_obj11_IsTapEnabled.TargetChanged = false;
-                }
-                this.twoWayState_obj11_IsTapEnabled.LastTargetValue = targetValue;
+                this.twoWayState_obj11_IsTapEnabled.TargetValue = targetValue;
                 this.twoWayState_obj11_IsTapEnabled.Depth++;
-                global::System.Boolean lastTargetValue = default(global::System.Boolean);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(targetObj, targetValue);
@@ -867,18 +850,8 @@ namespace BindTestbed
                     this.twoWayState_obj11_IsTapEnabled.Depth--;
                     if (this.twoWayState_obj11_IsTapEnabled.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj11_IsTapEnabled.LastTargetValue;
-                        targetChanged = this.twoWayState_obj11_IsTapEnabled.TargetChanged;
-                        this.twoWayState_obj11_IsTapEnabled.TargetChanged = false;
-                        this.twoWayState_obj11_IsTapEnabled.LastTargetValue = default(global::System.Boolean);
-                        completedOuter = true;
+                        this.twoWayState_obj11_IsTapEnabled.TargetValue = default(global::System.Boolean);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.Boolean>.Default.Equals(targetObj.IsTapEnabled, lastTargetValue))
-                {
-                    this.UpdateTwoWay_11_IsTapEnabled();
                 }
             }
             private void UpdateTwoWay_14_IsChecked()
@@ -887,8 +860,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj14_IsChecked.Depth > 0)
                     {
-                        this.twoWayState_obj14_IsChecked.TargetChanged = true;
-                        return;
+                        var currentTargetValue = this.obj14.IsChecked;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Nullable<global::System.Boolean>>.Default.Equals(currentTargetValue, this.twoWayState_obj14_IsChecked.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj14_IsChecked.TargetValue = currentTargetValue;
                     }
                     if (this.dataRoot != null)
                     {
@@ -904,15 +881,8 @@ namespace BindTestbed
             }
             private void SetTwoWay_14_IsChecked(global::Microsoft.UI.Xaml.Controls.Primitives.ToggleButton targetObj, global::System.Nullable<global::System.Boolean> targetValue)
             {
-                if (this.twoWayState_obj14_IsChecked.Depth == 0)
-                {
-                    this.twoWayState_obj14_IsChecked.TargetChanged = false;
-                }
-                this.twoWayState_obj14_IsChecked.LastTargetValue = targetValue;
+                this.twoWayState_obj14_IsChecked.TargetValue = targetValue;
                 this.twoWayState_obj14_IsChecked.Depth++;
-                global::System.Nullable<global::System.Boolean> lastTargetValue = default(global::System.Nullable<global::System.Boolean>);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(targetObj, targetValue, null);
@@ -922,18 +892,8 @@ namespace BindTestbed
                     this.twoWayState_obj14_IsChecked.Depth--;
                     if (this.twoWayState_obj14_IsChecked.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj14_IsChecked.LastTargetValue;
-                        targetChanged = this.twoWayState_obj14_IsChecked.TargetChanged;
-                        this.twoWayState_obj14_IsChecked.TargetChanged = false;
-                        this.twoWayState_obj14_IsChecked.LastTargetValue = default(global::System.Nullable<global::System.Boolean>);
-                        completedOuter = true;
+                        this.twoWayState_obj14_IsChecked.TargetValue = default(global::System.Nullable<global::System.Boolean>);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.Nullable<global::System.Boolean>>.Default.Equals(targetObj.IsChecked, lastTargetValue))
-                {
-                    this.UpdateTwoWay_14_IsChecked();
                 }
             }
             private void UpdateTwoWay_37_FontSize()
@@ -942,8 +902,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj37_FontSize.Depth > 0)
                     {
-                        this.twoWayState_obj37_FontSize.TargetChanged = true;
-                        return;
+                        var currentTargetValue = this.obj37.FontSize;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(currentTargetValue, this.twoWayState_obj37_FontSize.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj37_FontSize.TargetValue = currentTargetValue;
                     }
                     if (this.dataRoot != null)
                     {
@@ -959,15 +923,8 @@ namespace BindTestbed
             }
             private void SetTwoWay_37_FontSize(global::Microsoft.UI.Xaml.Controls.TextBlock targetObj, global::System.Double targetValue)
             {
-                if (this.twoWayState_obj37_FontSize.Depth == 0)
-                {
-                    this.twoWayState_obj37_FontSize.TargetChanged = false;
-                }
-                this.twoWayState_obj37_FontSize.LastTargetValue = targetValue;
+                this.twoWayState_obj37_FontSize.TargetValue = targetValue;
                 this.twoWayState_obj37_FontSize.Depth++;
-                global::System.Double lastTargetValue = default(global::System.Double);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(targetObj, targetValue);
@@ -977,18 +934,8 @@ namespace BindTestbed
                     this.twoWayState_obj37_FontSize.Depth--;
                     if (this.twoWayState_obj37_FontSize.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj37_FontSize.LastTargetValue;
-                        targetChanged = this.twoWayState_obj37_FontSize.TargetChanged;
-                        this.twoWayState_obj37_FontSize.TargetChanged = false;
-                        this.twoWayState_obj37_FontSize.LastTargetValue = default(global::System.Double);
-                        completedOuter = true;
+                        this.twoWayState_obj37_FontSize.TargetValue = default(global::System.Double);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(targetObj.FontSize, lastTargetValue))
-                {
-                    this.UpdateTwoWay_37_FontSize();
                 }
             }
 

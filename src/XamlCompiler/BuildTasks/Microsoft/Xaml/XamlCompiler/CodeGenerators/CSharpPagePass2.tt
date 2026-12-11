@@ -491,8 +491,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             private struct TwoWayTargetUpdateState<T>
             {
                 public int Depth;
-                public bool TargetChanged;
-                public T LastTargetValue;
+                public T TargetValue;
             }
 
             // Fields for two-way binding target update state.
@@ -1492,8 +1491,12 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             if (ba.NeedsTwoWayReentrancyGuard) { #>
                     if (this.<#=ba.TwoWayStateFieldName#>.Depth > 0)
                     {
-                        this.<#=ba.TwoWayStateFieldName#>.TargetChanged = true;
-                        return;
+                        var currentTargetValue = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba).CSharpName()#>;
+                        if (global::System.Collections.Generic.EqualityComparer<<#=ba.MemberType#>>.Default.Equals(currentTargetValue, this.<#=ba.TwoWayStateFieldName#>.TargetValue))
+                        {
+                            return;
+                        }
+                        this.<#=ba.TwoWayStateFieldName#>.TargetValue = currentTargetValue;
                     }
 <#+             } #>
 <#+             MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
@@ -1513,7 +1516,6 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
 <#+ private void Output_SetTwoWay(BindAssignment ba)#>
 <#+ {#>
-<#+     string targetGetExpr = ba.IsAttachable ? $"{ba.MemberDeclaringType.CSharpName()}.Get{ba.MemberName}(targetObj)" : $"targetObj.{ba.MemberName}"; #>
             private void <#=ba.SetTwoWayMethodName#>(<#=ba.MemberTargetType#> targetObj, <#=ba.MemberType#> targetValue)
             {
 <#+     if (ba.MemberType.IsNullable) { #>
@@ -1529,15 +1531,8 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 }
 <#+         } #>
 <#+     } #>
-                if (this.<#=ba.TwoWayStateFieldName#>.Depth == 0)
-                {
-                    this.<#=ba.TwoWayStateFieldName#>.TargetChanged = false;
-                }
-                this.<#=ba.TwoWayStateFieldName#>.LastTargetValue = targetValue;
+                this.<#=ba.TwoWayStateFieldName#>.TargetValue = targetValue;
                 this.<#=ba.TwoWayStateFieldName#>.Depth++;
-                <#=ba.MemberType#> lastTargetValue = default(<#=ba.MemberType#>);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
 <#+     if (ba.MemberType.IsNullable) { #>
@@ -1551,25 +1546,8 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     this.<#=ba.TwoWayStateFieldName#>.Depth--;
                     if (this.<#=ba.TwoWayStateFieldName#>.Depth == 0)
                     {
-                        lastTargetValue = this.<#=ba.TwoWayStateFieldName#>.LastTargetValue;
-                        targetChanged = this.<#=ba.TwoWayStateFieldName#>.TargetChanged;
-                        this.<#=ba.TwoWayStateFieldName#>.TargetChanged = false;
-                        this.<#=ba.TwoWayStateFieldName#>.LastTargetValue = default(<#=ba.MemberType#>);
-                        completedOuter = true;
+                        this.<#=ba.TwoWayStateFieldName#>.TargetValue = default(<#=ba.MemberType#>);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<<#=ba.MemberType#>>.Default.Equals(<#=targetGetExpr#>, lastTargetValue))
-                {
-<#+     if (ba.ConnectionIdElement.NeedsNullCheckBeforeSetValue) { #>
-                    if (<#=ba.ConnectionIdElement.ReferenceExpression.CSharpName()#> != null)
-                    {
-                        this.<#=ba.UpdateTwoWayMethodName#>();
-                    }
-<#+     } else { #>
-                    this.<#=ba.UpdateTwoWayMethodName#>();
-<#+     } #>
                 }
             }
 <#+ } #>

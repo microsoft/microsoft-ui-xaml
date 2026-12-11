@@ -45,8 +45,7 @@ namespace BindTestbed
             private struct TwoWayTargetUpdateState<T>
             {
                 public int Depth;
-                public bool TargetChanged;
-                public T LastTargetValue;
+                public T TargetValue;
             }
 
             // Fields for two-way binding target update state.
@@ -158,8 +157,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj2_IsChecked.Depth > 0)
                     {
-                        this.twoWayState_obj2_IsChecked.TargetChanged = true;
-                        return;
+                        var currentTargetValue = this.obj2.IsChecked;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Nullable<global::System.Boolean>>.Default.Equals(currentTargetValue, this.twoWayState_obj2_IsChecked.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj2_IsChecked.TargetValue = currentTargetValue;
                     }
                     if (global::BindTestbedModel.FakeSettings.Instance != null)
                     {
@@ -169,15 +172,8 @@ namespace BindTestbed
             }
             private void SetTwoWay_2_IsChecked(global::Microsoft.UI.Xaml.Controls.Primitives.ToggleButton targetObj, global::System.Nullable<global::System.Boolean> targetValue)
             {
-                if (this.twoWayState_obj2_IsChecked.Depth == 0)
-                {
-                    this.twoWayState_obj2_IsChecked.TargetChanged = false;
-                }
-                this.twoWayState_obj2_IsChecked.LastTargetValue = targetValue;
+                this.twoWayState_obj2_IsChecked.TargetValue = targetValue;
                 this.twoWayState_obj2_IsChecked.Depth++;
-                global::System.Nullable<global::System.Boolean> lastTargetValue = default(global::System.Nullable<global::System.Boolean>);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(targetObj, targetValue, null);
@@ -187,18 +183,8 @@ namespace BindTestbed
                     this.twoWayState_obj2_IsChecked.Depth--;
                     if (this.twoWayState_obj2_IsChecked.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj2_IsChecked.LastTargetValue;
-                        targetChanged = this.twoWayState_obj2_IsChecked.TargetChanged;
-                        this.twoWayState_obj2_IsChecked.TargetChanged = false;
-                        this.twoWayState_obj2_IsChecked.LastTargetValue = default(global::System.Nullable<global::System.Boolean>);
-                        completedOuter = true;
+                        this.twoWayState_obj2_IsChecked.TargetValue = default(global::System.Nullable<global::System.Boolean>);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.Nullable<global::System.Boolean>>.Default.Equals(targetObj.IsChecked, lastTargetValue))
-                {
-                    this.UpdateTwoWay_2_IsChecked();
                 }
             }
 

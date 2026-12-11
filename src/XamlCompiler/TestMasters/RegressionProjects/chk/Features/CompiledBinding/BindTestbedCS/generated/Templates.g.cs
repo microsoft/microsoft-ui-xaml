@@ -916,8 +916,7 @@ namespace BindTestbed
             private struct TwoWayTargetUpdateState<T>
             {
                 public int Depth;
-                public bool TargetChanged;
-                public T LastTargetValue;
+                public T TargetValue;
             }
 
             // Fields for two-way binding target update state.
@@ -1184,8 +1183,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj24_Text.Depth > 0)
                     {
-                        this.twoWayState_obj24_Text.TargetChanged = true;
-                        return;
+                        var currentTargetValue = this.obj24.Text;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(currentTargetValue, this.twoWayState_obj24_Text.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj24_Text.TargetValue = currentTargetValue;
                     }
                     if (this.obj17 != null)
                     {
@@ -1199,15 +1202,8 @@ namespace BindTestbed
                 {
                     targetValue = global::System.String.Empty;
                 }
-                if (this.twoWayState_obj24_Text.Depth == 0)
-                {
-                    this.twoWayState_obj24_Text.TargetChanged = false;
-                }
-                this.twoWayState_obj24_Text.LastTargetValue = targetValue;
+                this.twoWayState_obj24_Text.TargetValue = targetValue;
                 this.twoWayState_obj24_Text.Depth++;
-                global::System.String lastTargetValue = default(global::System.String);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue, null);
@@ -1217,18 +1213,8 @@ namespace BindTestbed
                     this.twoWayState_obj24_Text.Depth--;
                     if (this.twoWayState_obj24_Text.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj24_Text.LastTargetValue;
-                        targetChanged = this.twoWayState_obj24_Text.TargetChanged;
-                        this.twoWayState_obj24_Text.TargetChanged = false;
-                        this.twoWayState_obj24_Text.LastTargetValue = default(global::System.String);
-                        completedOuter = true;
+                        this.twoWayState_obj24_Text.TargetValue = default(global::System.String);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(targetObj.Text, lastTargetValue))
-                {
-                    this.UpdateTwoWay_24_Text();
                 }
             }
 
@@ -2207,8 +2193,7 @@ namespace BindTestbed
             private struct TwoWayTargetUpdateState<T>
             {
                 public int Depth;
-                public bool TargetChanged;
-                public T LastTargetValue;
+                public T TargetValue;
             }
 
             // Fields for two-way binding target update state.
@@ -2385,8 +2370,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj26_Text.Depth > 0)
                     {
-                        this.twoWayState_obj26_Text.TargetChanged = true;
-                        return;
+                        var currentTargetValue = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Text;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(currentTargetValue, this.twoWayState_obj26_Text.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj26_Text.TargetValue = currentTargetValue;
                     }
                     if (this.dataRoot != null)
                     {
@@ -2400,15 +2389,8 @@ namespace BindTestbed
                 {
                     targetValue = global::System.String.Empty;
                 }
-                if (this.twoWayState_obj26_Text.Depth == 0)
-                {
-                    this.twoWayState_obj26_Text.TargetChanged = false;
-                }
-                this.twoWayState_obj26_Text.LastTargetValue = targetValue;
+                this.twoWayState_obj26_Text.TargetValue = targetValue;
                 this.twoWayState_obj26_Text.Depth++;
-                global::System.String lastTargetValue = default(global::System.String);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue, null);
@@ -2418,20 +2400,7 @@ namespace BindTestbed
                     this.twoWayState_obj26_Text.Depth--;
                     if (this.twoWayState_obj26_Text.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj26_Text.LastTargetValue;
-                        targetChanged = this.twoWayState_obj26_Text.TargetChanged;
-                        this.twoWayState_obj26_Text.TargetChanged = false;
-                        this.twoWayState_obj26_Text.LastTargetValue = default(global::System.String);
-                        completedOuter = true;
-                    }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(targetObj.Text, lastTargetValue))
-                {
-                    if ((this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
-                    {
-                        this.UpdateTwoWay_26_Text();
+                        this.twoWayState_obj26_Text.TargetValue = default(global::System.String);
                     }
                 }
             }

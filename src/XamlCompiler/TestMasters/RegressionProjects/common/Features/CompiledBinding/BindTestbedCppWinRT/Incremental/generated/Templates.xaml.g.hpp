@@ -1313,33 +1313,17 @@ namespace winrt::BindTestbed::implementation
         struct TwoWayTargetUpdateState
         {
             int32_t Depth{ 0 };
-            bool TargetChanged{ false };
-            T LastTargetValue{ DefaultTargetValue<T>() };
+            T TargetValue{ DefaultTargetValue<T>() };
         };
 
         template <typename T>
         struct TwoWayTargetUpdateScope
         {
             TwoWayTargetUpdateState<T>& State;
-            T& OutLastTargetValue;
-            bool& OutTargetChanged;
-            bool& OutCompletedOuter;
-            TwoWayTargetUpdateScope(
-                TwoWayTargetUpdateState<T>& state,
-                T const& targetValue,
-                T& outLastTargetValue,
-                bool& outTargetChanged,
-                bool& outCompletedOuter)
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, T const& targetValue)
                 : State(state)
-                , OutLastTargetValue(outLastTargetValue)
-                , OutTargetChanged(outTargetChanged)
-                , OutCompletedOuter(outCompletedOuter)
             {
-                if (State.Depth == 0)
-                {
-                    State.TargetChanged = false;
-                }
-                State.LastTargetValue = targetValue;
+                State.TargetValue = targetValue;
                 ++State.Depth;
             }
             ~TwoWayTargetUpdateScope()
@@ -1347,11 +1331,7 @@ namespace winrt::BindTestbed::implementation
                 --State.Depth;
                 if (State.Depth == 0)
                 {
-                    OutLastTargetValue = std::move(State.LastTargetValue);
-                    OutTargetChanged = State.TargetChanged;
-                    State.TargetChanged = false;
-                    State.LastTargetValue = DefaultTargetValue<T>();
-                    OutCompletedOuter = true;
+                    State.TargetValue = DefaultTargetValue<T>();
                 }
             }
             TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
@@ -1371,9 +1351,13 @@ namespace winrt::BindTestbed::implementation
             {
                 return left == right || (!(left == left) && !(right == right));
             }
+            else if constexpr (std::is_trivially_copyable_v<T>)
+            {
+                return ::memcmp(&left, &right, sizeof(T)) == 0;
+            }
             else
             {
-                return true;
+                return false;
             }
         }
 
@@ -1432,8 +1416,12 @@ namespace winrt::BindTestbed::implementation
             {
                 if (twoWayState_obj22_Text.Depth > 0)
                 {
-                    twoWayState_obj22_Text.TargetChanged = true;
-                    return;
+                    auto currentTargetValue = this->obj22.get().Text();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj22_Text.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj22_Text.TargetValue = currentTargetValue;
                 }
                 // Update Two Way binding
                 if (GetDataRoot() != nullptr)
@@ -1445,20 +1433,8 @@ namespace winrt::BindTestbed::implementation
 
         void SetTwoWay_22_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& targetObj, ::winrt::hstring targetValue)
         {
-            ::winrt::hstring lastTargetValue{ DefaultTargetValue<::winrt::hstring>() };
-            bool targetChanged{ false };
-            bool completedOuter{ false };
-            {
-                TwoWayTargetUpdateScope<::winrt::hstring> updateScope{ twoWayState_obj22_Text, targetValue, lastTargetValue, targetChanged, completedOuter };
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue);
-            }
-            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Text(), lastTargetValue))
-            {
-                if (this->obj22.get())
-                {
-                    UpdateTwoWay_22_Text();
-                }
-            }
+            TwoWayTargetUpdateScope<::winrt::hstring> updateScope{ twoWayState_obj22_Text, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue);
         }
 
         virtual void ReleaseAllListeners() override

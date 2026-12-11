@@ -125,8 +125,7 @@ namespace BindTestbed
             private struct TwoWayTargetUpdateState<T>
             {
                 public int Depth;
-                public bool TargetChanged;
-                public T LastTargetValue;
+                public T TargetValue;
             }
 
             // Fields for two-way binding target update state.
@@ -443,8 +442,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj6_Value.Depth > 0)
                     {
-                        this.twoWayState_obj6_Value.TargetChanged = true;
-                        return;
+                        var currentTargetValue = this.obj6.Value;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(currentTargetValue, this.twoWayState_obj6_Value.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj6_Value.TargetValue = currentTargetValue;
                     }
                     if (this.dataRoot != null)
                     {
@@ -457,15 +460,8 @@ namespace BindTestbed
             }
             private void SetTwoWay_6_Value(global::Microsoft.UI.Xaml.Controls.Primitives.RangeBase targetObj, global::System.Double targetValue)
             {
-                if (this.twoWayState_obj6_Value.Depth == 0)
-                {
-                    this.twoWayState_obj6_Value.TargetChanged = false;
-                }
-                this.twoWayState_obj6_Value.LastTargetValue = targetValue;
+                this.twoWayState_obj6_Value.TargetValue = targetValue;
                 this.twoWayState_obj6_Value.Depth++;
-                global::System.Double lastTargetValue = default(global::System.Double);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(targetObj, targetValue);
@@ -475,18 +471,8 @@ namespace BindTestbed
                     this.twoWayState_obj6_Value.Depth--;
                     if (this.twoWayState_obj6_Value.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj6_Value.LastTargetValue;
-                        targetChanged = this.twoWayState_obj6_Value.TargetChanged;
-                        this.twoWayState_obj6_Value.TargetChanged = false;
-                        this.twoWayState_obj6_Value.LastTargetValue = default(global::System.Double);
-                        completedOuter = true;
+                        this.twoWayState_obj6_Value.TargetValue = default(global::System.Double);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(targetObj.Value, lastTargetValue))
-                {
-                    this.UpdateTwoWay_6_Value();
                 }
             }
             private void UpdateTwoWay_7_Value()
@@ -495,8 +481,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj7_Value.Depth > 0)
                     {
-                        this.twoWayState_obj7_Value.TargetChanged = true;
-                        return;
+                        var currentTargetValue = this.obj7.Value;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(currentTargetValue, this.twoWayState_obj7_Value.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj7_Value.TargetValue = currentTargetValue;
                     }
                     if (this.dataRoot != null)
                     {
@@ -512,15 +502,8 @@ namespace BindTestbed
             }
             private void SetTwoWay_7_Value(global::Microsoft.UI.Xaml.Controls.Primitives.RangeBase targetObj, global::System.Double targetValue)
             {
-                if (this.twoWayState_obj7_Value.Depth == 0)
-                {
-                    this.twoWayState_obj7_Value.TargetChanged = false;
-                }
-                this.twoWayState_obj7_Value.LastTargetValue = targetValue;
+                this.twoWayState_obj7_Value.TargetValue = targetValue;
                 this.twoWayState_obj7_Value.Depth++;
-                global::System.Double lastTargetValue = default(global::System.Double);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_RangeBase_Value(targetObj, targetValue);
@@ -530,18 +513,8 @@ namespace BindTestbed
                     this.twoWayState_obj7_Value.Depth--;
                     if (this.twoWayState_obj7_Value.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj7_Value.LastTargetValue;
-                        targetChanged = this.twoWayState_obj7_Value.TargetChanged;
-                        this.twoWayState_obj7_Value.TargetChanged = false;
-                        this.twoWayState_obj7_Value.LastTargetValue = default(global::System.Double);
-                        completedOuter = true;
+                        this.twoWayState_obj7_Value.TargetValue = default(global::System.Double);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(targetObj.Value, lastTargetValue))
-                {
-                    this.UpdateTwoWay_7_Value();
                 }
             }
 

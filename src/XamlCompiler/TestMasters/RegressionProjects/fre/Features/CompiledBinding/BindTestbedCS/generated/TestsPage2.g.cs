@@ -273,8 +273,7 @@ namespace BindTestbed
             private struct TwoWayTargetUpdateState<T>
             {
                 public int Depth;
-                public bool TargetChanged;
-                public T LastTargetValue;
+                public T TargetValue;
             }
 
             // Fields for two-way binding target update state.
@@ -1098,8 +1097,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.Depth > 0)
                     {
-                        this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.TargetChanged = true;
-                        return;
+                        var currentTargetValue = global::BindTestbedModel.AttachedProperties.GetAttachedEmployee(this.obj24);
+                        if (global::System.Collections.Generic.EqualityComparer<global::BindTestbedModel.IEmployee>.Default.Equals(currentTargetValue, this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.TargetValue = currentTargetValue;
                     }
                     if (this.dataRoot != null)
                     {
@@ -1115,15 +1118,8 @@ namespace BindTestbed
             }
             private void SetTwoWay_24_BindTestbedModel_AttachedProperties_AttachedEmployee(global::Microsoft.UI.Xaml.Controls.TextBlock targetObj, global::BindTestbedModel.IEmployee targetValue)
             {
-                if (this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.Depth == 0)
-                {
-                    this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.TargetChanged = false;
-                }
-                this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.LastTargetValue = targetValue;
+                this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.TargetValue = targetValue;
                 this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.Depth++;
-                global::BindTestbedModel.IEmployee lastTargetValue = default(global::BindTestbedModel.IEmployee);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_BindTestbedModel_AttachedProperties_AttachedEmployee(targetObj, targetValue, null);
@@ -1133,18 +1129,8 @@ namespace BindTestbed
                     this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.Depth--;
                     if (this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.LastTargetValue;
-                        targetChanged = this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.TargetChanged;
-                        this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.TargetChanged = false;
-                        this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.LastTargetValue = default(global::BindTestbedModel.IEmployee);
-                        completedOuter = true;
+                        this.twoWayState_obj24_BindTestbedModel_AttachedProperties_AttachedEmployee.TargetValue = default(global::BindTestbedModel.IEmployee);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::BindTestbedModel.IEmployee>.Default.Equals(global::BindTestbedModel.AttachedProperties.GetAttachedEmployee(targetObj), lastTargetValue))
-                {
-                    this.UpdateTwoWay_24_BindTestbedModel_AttachedProperties_AttachedEmployee();
                 }
             }
             private void UpdateTwoWay_25_Text()
@@ -1153,8 +1139,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj25_Text.Depth > 0)
                     {
-                        this.twoWayState_obj25_Text.TargetChanged = true;
-                        return;
+                        var currentTargetValue = this.obj25.Text;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(currentTargetValue, this.twoWayState_obj25_Text.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj25_Text.TargetValue = currentTargetValue;
                     }
                     if (this.dataRoot != null)
                     {
@@ -1174,15 +1164,8 @@ namespace BindTestbed
                 {
                     targetValue = global::System.String.Empty;
                 }
-                if (this.twoWayState_obj25_Text.Depth == 0)
-                {
-                    this.twoWayState_obj25_Text.TargetChanged = false;
-                }
-                this.twoWayState_obj25_Text.LastTargetValue = targetValue;
+                this.twoWayState_obj25_Text.TargetValue = targetValue;
                 this.twoWayState_obj25_Text.Depth++;
-                global::System.String lastTargetValue = default(global::System.String);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue, null);
@@ -1192,18 +1175,8 @@ namespace BindTestbed
                     this.twoWayState_obj25_Text.Depth--;
                     if (this.twoWayState_obj25_Text.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj25_Text.LastTargetValue;
-                        targetChanged = this.twoWayState_obj25_Text.TargetChanged;
-                        this.twoWayState_obj25_Text.TargetChanged = false;
-                        this.twoWayState_obj25_Text.LastTargetValue = default(global::System.String);
-                        completedOuter = true;
+                        this.twoWayState_obj25_Text.TargetValue = default(global::System.String);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(targetObj.Text, lastTargetValue))
-                {
-                    this.UpdateTwoWay_25_Text();
                 }
             }
             private void UpdateTwoWay_46_Microsoft_UI_Xaml_Controls_Grid_Column()
@@ -1212,8 +1185,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.Depth > 0)
                     {
-                        this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.TargetChanged = true;
-                        return;
+                        var currentTargetValue = global::Microsoft.UI.Xaml.Controls.Grid.GetColumn(this.obj46);
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Int32>.Default.Equals(currentTargetValue, this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.TargetValue = currentTargetValue;
                     }
                     if (this.dataRoot != null)
                     {
@@ -1226,15 +1203,8 @@ namespace BindTestbed
             }
             private void SetTwoWay_46_Microsoft_UI_Xaml_Controls_Grid_Column(global::Microsoft.UI.Xaml.FrameworkElement targetObj, global::System.Int32 targetValue)
             {
-                if (this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.Depth == 0)
-                {
-                    this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.TargetChanged = false;
-                }
-                this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.LastTargetValue = targetValue;
+                this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.TargetValue = targetValue;
                 this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.Depth++;
-                global::System.Int32 lastTargetValue = default(global::System.Int32);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Grid_Column(targetObj, targetValue);
@@ -1244,18 +1214,8 @@ namespace BindTestbed
                     this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.Depth--;
                     if (this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.LastTargetValue;
-                        targetChanged = this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.TargetChanged;
-                        this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.TargetChanged = false;
-                        this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.LastTargetValue = default(global::System.Int32);
-                        completedOuter = true;
+                        this.twoWayState_obj46_Microsoft_UI_Xaml_Controls_Grid_Column.TargetValue = default(global::System.Int32);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.Int32>.Default.Equals(global::Microsoft.UI.Xaml.Controls.Grid.GetColumn(targetObj), lastTargetValue))
-                {
-                    this.UpdateTwoWay_46_Microsoft_UI_Xaml_Controls_Grid_Column();
                 }
             }
 

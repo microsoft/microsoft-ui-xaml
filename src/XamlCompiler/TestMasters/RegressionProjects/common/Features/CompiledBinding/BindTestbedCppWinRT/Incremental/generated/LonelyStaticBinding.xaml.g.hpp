@@ -155,33 +155,17 @@ namespace winrt::BindTestbed::implementation
         struct TwoWayTargetUpdateState
         {
             int32_t Depth{ 0 };
-            bool TargetChanged{ false };
-            T LastTargetValue{ DefaultTargetValue<T>() };
+            T TargetValue{ DefaultTargetValue<T>() };
         };
 
         template <typename T>
         struct TwoWayTargetUpdateScope
         {
             TwoWayTargetUpdateState<T>& State;
-            T& OutLastTargetValue;
-            bool& OutTargetChanged;
-            bool& OutCompletedOuter;
-            TwoWayTargetUpdateScope(
-                TwoWayTargetUpdateState<T>& state,
-                T const& targetValue,
-                T& outLastTargetValue,
-                bool& outTargetChanged,
-                bool& outCompletedOuter)
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, T const& targetValue)
                 : State(state)
-                , OutLastTargetValue(outLastTargetValue)
-                , OutTargetChanged(outTargetChanged)
-                , OutCompletedOuter(outCompletedOuter)
             {
-                if (State.Depth == 0)
-                {
-                    State.TargetChanged = false;
-                }
-                State.LastTargetValue = targetValue;
+                State.TargetValue = targetValue;
                 ++State.Depth;
             }
             ~TwoWayTargetUpdateScope()
@@ -189,11 +173,7 @@ namespace winrt::BindTestbed::implementation
                 --State.Depth;
                 if (State.Depth == 0)
                 {
-                    OutLastTargetValue = std::move(State.LastTargetValue);
-                    OutTargetChanged = State.TargetChanged;
-                    State.TargetChanged = false;
-                    State.LastTargetValue = DefaultTargetValue<T>();
-                    OutCompletedOuter = true;
+                    State.TargetValue = DefaultTargetValue<T>();
                 }
             }
             TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
@@ -213,9 +193,13 @@ namespace winrt::BindTestbed::implementation
             {
                 return left == right || (!(left == left) && !(right == right));
             }
+            else if constexpr (std::is_trivially_copyable_v<T>)
+            {
+                return ::memcmp(&left, &right, sizeof(T)) == 0;
+            }
             else
             {
-                return true;
+                return false;
             }
         }
 
@@ -276,8 +260,12 @@ namespace winrt::BindTestbed::implementation
             {
                 if (twoWayState_obj2_IsChecked.Depth > 0)
                 {
-                    twoWayState_obj2_IsChecked.TargetChanged = true;
-                    return;
+                    auto currentTargetValue = obj2.IsChecked();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj2_IsChecked.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj2_IsChecked.TargetValue = currentTargetValue;
                 }
                 // Update Two Way binding
                 if (::winrt::BindTestbedModel::FakeSettings::Instance() != nullptr)
@@ -289,17 +277,8 @@ namespace winrt::BindTestbed::implementation
 
         void SetTwoWay_2_IsChecked(::winrt::Microsoft::UI::Xaml::Controls::Primitives::ToggleButton const& targetObj, ::winrt::Windows::Foundation::IReference<bool> targetValue)
         {
-            ::winrt::Windows::Foundation::IReference<bool> lastTargetValue{ DefaultTargetValue<::winrt::Windows::Foundation::IReference<bool>>() };
-            bool targetChanged{ false };
-            bool completedOuter{ false };
-            {
-                TwoWayTargetUpdateScope<::winrt::Windows::Foundation::IReference<bool>> updateScope{ twoWayState_obj2_IsChecked, targetValue, lastTargetValue, targetChanged, completedOuter };
-                Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(targetObj, targetValue, std::nullopt);
-            }
-            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.IsChecked(), lastTargetValue))
-            {
-                UpdateTwoWay_2_IsChecked();
-            }
+            TwoWayTargetUpdateScope<::winrt::Windows::Foundation::IReference<bool>> updateScope{ twoWayState_obj2_IsChecked, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(targetObj, targetValue, std::nullopt);
         }
 
         virtual void ReleaseAllListeners() override

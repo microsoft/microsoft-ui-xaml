@@ -780,6 +780,36 @@ public static class Harness
         }
 
         [TestMethod]
+        public void TwoWayBinding_SliderCoercion_UpdatesSourceSynchronouslyBeforeSubsequentCallbacks()
+        {
+            RunCompiledScenario(
+                "<Slider Value='{x:Bind SliderValue, Mode=TwoWay}'/>",
+                @"
+                var page = new TwoWayEnumBindingPage();
+                var slider = new Slider { Minimum = 20.0, Maximum = 100.0 };
+                var bindings = ((IComponentConnector)page).GetBindingConnector(1, page);
+                bindings.Connect(2, slider);
+                page.RaiseLoading();
+
+                double observedSourceInLaterCallback = -1.0;
+                slider.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.RangeBase.ValueProperty, (s, dp) =>
+                {
+                    observedSourceInLaterCallback = page.SliderValue;
+                });
+
+                // Setting source to 5.0 clamps Slider.Value to 20.0; x:Bind must write 20.0 back
+                // synchronously so callbacks registered after x:Bind already see 20.0 in the source.
+                page.SliderValue = 5.0;
+
+                if (slider.Value != 20.0)
+                    throw new Exception($""Expected Slider.Value=20.0, got {slider.Value}"");
+                if (observedSourceInLaterCallback != 20.0)
+                    throw new Exception($""Expected subsequent callback to observe source=20.0, got {observedSourceInLaterCallback}"");
+                if (page.SliderValue != 20.0)
+                    throw new Exception($""Expected final source=20.0, got {page.SliderValue}"");");
+        }
+
+        [TestMethod]
         public void TwoWayBinding_NestedForwardUpdateInSelectionChangedStillApplies()
         {
             RunCompiledScenario(
@@ -1115,7 +1145,7 @@ public static class Harness
 
             AssertGenerated(code, @"private struct TwoWayTargetUpdateState<T>");
             AssertGenerated(code, @"private TwoWayTargetUpdateState<global::System\.Object> twoWayState_obj2_SelectedItem;");
-            AssertGenerated(code, @"private void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(this\.initialized\)\s*\{\s*if \(this\.twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*this\.twoWayState_obj2_SelectedItem\.TargetChanged = true;\s*return;\s*\}");
+            AssertGenerated(code, @"private void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(this\.initialized\)\s*\{\s*if \(this\.twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*var currentTargetValue = this\.obj2\.SelectedItem;\s*if \(global::System\.Collections\.Generic\.EqualityComparer<global::System\.Object>\.Default\.Equals\(currentTargetValue, this\.twoWayState_obj2_SelectedItem\.TargetValue\)\)\s*\{\s*return;\s*\}\s*this\.twoWayState_obj2_SelectedItem\.TargetValue = currentTargetValue;\s*\}");
             AssertGenerated(code, @"private void SetTwoWay_2_SelectedItem\(");
         }
 
@@ -1129,7 +1159,7 @@ public static class Harness
             AssertGenerated(code, @"struct TwoWayTargetUpdateState");
             AssertGenerated(code, @"struct TwoWayTargetUpdateScope");
             AssertGenerated(code, @"TwoWayTargetUpdateState<std::optional<::winrt::LibManagedDll::MyEnum>> twoWayState_obj2_SelectedItem\{\};");
-            AssertGenerated(code, @"void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(IsInitialized\(\)\)\s*\{\s*if \(twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*twoWayState_obj2_SelectedItem\.TargetChanged = true;\s*return;\s*\}");
+            AssertGenerated(code, @"void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(IsInitialized\(\)\)\s*\{\s*if \(twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*auto currentInspectable = obj2\.SelectedItem\(\);");
             AssertGenerated(code, @"void SetTwoWay_2_SelectedItem\(");
             AssertGenerated(code, @"try_as<::winrt::LibManagedDll::MyEnum>");
         }
@@ -1144,8 +1174,9 @@ public static class Harness
             AssertGenerated(code, @"struct TwoWayTargetUpdateState");
             AssertGenerated(code, @"struct TwoWayTargetUpdateScope");
             AssertGenerated(code, @"TwoWayTargetUpdateState<::Platform::Object\^> twoWayState_obj2_SelectedItem;");
-            AssertGenerated(code, @"void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(this->IsInitialized\(\)\)\s*\{\s*if \(this->twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*this->twoWayState_obj2_SelectedItem\.TargetChanged = true;\s*return;\s*\}");
+            AssertGenerated(code, @"void UpdateTwoWay_2_SelectedItem\(\)\s*\{\s*if \(this->IsInitialized\(\)\)\s*\{\s*if \(this->twoWayState_obj2_SelectedItem\.Depth > 0\)\s*\{\s*auto currentTargetValue = this->obj2->SelectedItem;\s*if \(AreBoxedValuesEqual<::LibManagedDll::MyEnum>\(currentTargetValue, this->twoWayState_obj2_SelectedItem\.TargetValue\)\)\s*\{\s*return;\s*\}\s*this->twoWayState_obj2_SelectedItem\.TargetValue = currentTargetValue;\s*\}");
             AssertGenerated(code, @"void SetTwoWay_2_SelectedItem\(");
+            AssertGenerated(code, @"CompareValueStruct");
         }
 
         [TestMethod]
@@ -1157,8 +1188,317 @@ public static class Harness
 
             AssertGenerated(code, @"Private Structure TwoWayTargetUpdateState\(Of T\)");
             AssertGenerated(code, @"Private twoWayState_obj2_SelectedItem As TwoWayTargetUpdateState\(Of Global\.System\.Object\)");
-            AssertGenerated(code, @"Private Sub UpdateTwoWay_2_SelectedItem\(\)\s*If Me\.initialized Then\s*If Me\.twoWayState_obj2_SelectedItem\.Depth > 0 Then\s*Me\.twoWayState_obj2_SelectedItem\.TargetChanged = True\s*Return\s*End If");
+            AssertGenerated(code, @"Private Sub UpdateTwoWay_2_SelectedItem\(\)\s*If Me\.initialized Then\s*If Me\.twoWayState_obj2_SelectedItem\.Depth > 0 Then\s*Dim currentTargetValue As Global\.System\.Object = Me\.obj2\.SelectedItem\s*If Global\.System\.Collections\.Generic\.EqualityComparer\(Of Global\.System\.Object\)\.Default\.Equals\(currentTargetValue, Me\.twoWayState_obj2_SelectedItem\.TargetValue\) Then\s*Return\s*End If\s*Me\.twoWayState_obj2_SelectedItem\.TargetValue = currentTargetValue\s*End If");
             AssertGenerated(code, @"Private Sub SetTwoWay_2_SelectedItem\(");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_CppCXValueStruct_GeneratesValueComparisonAndRuns()
+        {
+            string xaml = @"<StackPanel>
+                <Border>
+                    <Border.Background>
+                        <SolidColorBrush Color='{x:Bind TintColor, Mode=TwoWay}'/>
+                    </Border.Background>
+                </Border>
+                <ComboBox SelectedItem='{x:Bind TintColor, Mode=TwoWay}'/>
+                <dll:CustomStructHost CustomStruct='{x:Bind CustomStruct, Mode=TwoWay}'/>
+            </StackPanel>";
+
+            string code = GeneratePageCode(xaml, CodeGenLanguage.Cpp);
+
+            // Verify generated C++/CX emits field-by-field comparison for MyCustomValueStruct,
+            // trivially-copyable memcmp fallback for Color/PODs without operator==, and never returns true blindly.
+            AssertGenerated(code, @"CompareValueStruct\(const U& left, const U& right, int\)\s*\{\s*return AreValuesEqual\(left\.Value, right\.Value\) && AreValuesEqual\(left\.Kind, right\.Kind\) && AreValuesEqual\(left\.Label, right\.Label\);");
+            AssertGenerated(code, @"std::is_trivially_copyable<T>::value.*::memcmp\(&left, &right, sizeof\(T\)\) == 0");
+            AssertGenerated(code, @"AreBoxedValuesEqual<::Windows::UI::Color>");
+            Assert.IsFalse(Regex.IsMatch(code, @"!HasEqualityOperator<T>::value,\s*bool>::type\s*AreValuesEqual\([^)]*\)\s*\{\s*return true;\s*\}", RegexOptions.Singleline),
+                $"C++/CX AreValuesEqual must not treat all non-operator== value structs as equal:{Environment.NewLine}{code}");
+
+            // Extract the exact generated helper declarations (TwoWayTargetUpdateState through AreBoxedValuesEqual)
+            // directly from the compiler output and compile + execute them with MSVC /ZW.
+            Match helperMatch = Regex.Match(
+                code,
+                @"(    template <typename T>\s*struct TwoWayTargetUpdateState.*?    static bool AreBoxedValuesEqual\(::Platform::Object\^ left, ::Platform::Object\^ right\)\s*\{.*?\n    \})",
+                RegexOptions.Singleline);
+            Assert.IsTrue(helperMatch.Success, $"Could not extract generated C++/CX helpers from:{Environment.NewLine}{code}");
+            string generatedHelpers = helperMatch.Groups[1].Value;
+
+            CompileAndRunCppCXTest(generatedHelpers);
+        }
+
+        private static void CompileAndRunCppCXTest(string generatedHelpers)
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "XamlCompilerCppCXTwoWayTest-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                string srcPath = Path.Combine(tempDir, "cx_runtime_test.cpp");
+                string exePath = Path.Combine(tempDir, "cx_runtime_test.exe");
+                string cppSource = $@"
+#include <cstdio>
+#include <cstring>
+#include <cwchar>
+#include <cmath>
+#include <limits>
+#include <new>
+#include <type_traits>
+#include <vector>
+#include <functional>
+#include <windows.h>
+#include <roapi.h>
+
+namespace LibManagedDll
+{{
+    public value struct MyCustomValueStruct
+    {{
+        double Value;
+        int Kind;
+        ::Platform::String^ Label;
+    }};
+}}
+
+struct GeneratedHarness
+{{
+{generatedHelpers}
+
+    TwoWayTargetUpdateState<::Windows::UI::Color> colorState;
+    TwoWayTargetUpdateState<::Platform::Object^> boxedColorState;
+    TwoWayTargetUpdateState<::LibManagedDll::MyCustomValueStruct> structState;
+
+    ::Windows::UI::Color targetColor{{ 0, 0, 0, 0 }};
+    ::Windows::UI::Color sourceColor{{ 0, 0, 0, 0 }};
+    int colorSourceWrites = 0;
+    std::vector<std::function<void()>> colorCallbacks;
+    std::function<::Windows::UI::Color(::Windows::UI::Color)> colorCoercer;
+
+    void SetTargetColor(::Windows::UI::Color value)
+    {{
+        if (colorCoercer) value = colorCoercer(value);
+        targetColor = value;
+        for (auto& cb : colorCallbacks) cb();
+    }}
+
+    void UpdateTwoWayColor()
+    {{
+        if (colorState.Depth > 0)
+        {{
+            auto currentTargetValue = targetColor;
+            if (AreValuesEqual(currentTargetValue, colorState.TargetValue))
+            {{
+                return;
+            }}
+            colorState.TargetValue = currentTargetValue;
+        }}
+        ++colorSourceWrites;
+        sourceColor = targetColor;
+    }}
+
+    void SetTwoWayColor(::Windows::UI::Color value)
+    {{
+        TwoWayTargetUpdateScope<::Windows::UI::Color> scope(colorState, value);
+        SetTargetColor(value);
+    }}
+
+    ::Platform::Object^ targetBoxedColor = nullptr;
+    ::Windows::UI::Color sourceBoxedColor{{ 0, 0, 0, 0 }};
+    int boxedColorSourceWrites = 0;
+    std::function<::Platform::Object^(::Platform::Object^)> boxedCoercer;
+
+    void UpdateTwoWayBoxedColor()
+    {{
+        if (boxedColorState.Depth > 0)
+        {{
+            auto currentTargetValue = targetBoxedColor;
+            if (AreBoxedValuesEqual<::Windows::UI::Color>(currentTargetValue, boxedColorState.TargetValue))
+            {{
+                return;
+            }}
+            boxedColorState.TargetValue = currentTargetValue;
+        }}
+        ++boxedColorSourceWrites;
+        sourceBoxedColor = safe_cast<::Platform::IBox<::Windows::UI::Color>^>(targetBoxedColor)->Value;
+    }}
+
+    void SetTwoWayBoxedColor(::Platform::Object^ value)
+    {{
+        TwoWayTargetUpdateScope<::Platform::Object^> scope(boxedColorState, value);
+        targetBoxedColor = boxedCoercer ? boxedCoercer(value) : value;
+        UpdateTwoWayBoxedColor();
+    }}
+
+    ::LibManagedDll::MyCustomValueStruct targetStruct{{ 0.0, 0, nullptr }};
+    ::LibManagedDll::MyCustomValueStruct sourceStruct{{ 0.0, 0, nullptr }};
+    int structSourceWrites = 0;
+    std::function<::LibManagedDll::MyCustomValueStruct(::LibManagedDll::MyCustomValueStruct)> structCoercer;
+
+    void UpdateTwoWayStruct()
+    {{
+        if (structState.Depth > 0)
+        {{
+            auto currentTargetValue = targetStruct;
+            if (AreValuesEqual(currentTargetValue, structState.TargetValue))
+            {{
+                return;
+            }}
+            structState.TargetValue = currentTargetValue;
+        }}
+        ++structSourceWrites;
+        sourceStruct = targetStruct;
+    }}
+
+    void SetTwoWayStruct(::LibManagedDll::MyCustomValueStruct value)
+    {{
+        TwoWayTargetUpdateScope<::LibManagedDll::MyCustomValueStruct> scope(structState, value);
+        targetStruct = structCoercer ? structCoercer(value) : value;
+        UpdateTwoWayStruct();
+    }}
+}};
+
+int main()
+{{
+    RoInitialize(RO_INIT_MULTITHREADED);
+    GeneratedHarness h;
+    h.colorCallbacks.push_back([&]() {{ h.UpdateTwoWayColor(); }});
+
+    // 1. Unchanged Color echo is suppressed.
+    ::Windows::UI::Color semi{{ 128, 10, 20, 30 }};
+    h.sourceColor = semi;
+    h.SetTwoWayColor(semi);
+    if (h.colorSourceWrites != 0) {{ printf(""FAIL: echo wrote back %d times\n"", h.colorSourceWrites); ExitProcess(1); }}
+
+    // 2. Coerced Color (alpha 128 -> 255) writes back synchronously before subsequent callbacks run.
+    unsigned char observedAlphaInLaterCallback = 0;
+    h.colorCallbacks.push_back([&]() {{ observedAlphaInLaterCallback = h.sourceColor.A; }});
+    h.colorCoercer = [](::Windows::UI::Color c) {{ c.A = 255; return c; }};
+    h.sourceColor = semi;
+    h.SetTwoWayColor(semi);
+    if (h.colorSourceWrites != 1) {{ printf(""FAIL: coerced Color writes=%d\n"", h.colorSourceWrites); ExitProcess(2); }}
+    if (h.sourceColor.A != 255) {{ printf(""FAIL: sourceColor.A=%u\n"", h.sourceColor.A); ExitProcess(3); }}
+    if (observedAlphaInLaterCallback != 255) {{ printf(""FAIL: later callback saw alpha=%u\n"", observedAlphaInLaterCallback); ExitProcess(4); }}
+
+    // 3. Nested target update during Color forward push is preserved.
+    h.colorCoercer = nullptr;
+    h.colorCallbacks.clear();
+    bool redirected = false;
+    h.colorCallbacks.push_back([&]() {{
+        if (!redirected && h.targetColor.A == 128)
+        {{
+            redirected = true;
+            ::Windows::UI::Color nested{{ 64, 1, 2, 3 }};
+            h.sourceColor = nested;
+            h.SetTwoWayColor(nested);
+            ::Windows::UI::Color mutated{{ 200, 1, 2, 3 }};
+            h.SetTargetColor(mutated);
+        }}
+    }});
+    h.colorCallbacks.push_back([&]() {{ h.UpdateTwoWayColor(); }});
+    h.sourceColor = semi;
+    h.SetTwoWayColor(semi);
+    if (h.sourceColor.A != 200 || h.sourceColor.R != 1) {{ printf(""FAIL: nested Color A=%u R=%u\n"", h.sourceColor.A, h.sourceColor.R); ExitProcess(5); }}
+
+    // 4. Boxed IBox<Color>^ echo suppressed and alpha 128 -> 255 coercion propagated.
+    h.sourceBoxedColor = semi;
+    h.SetTwoWayBoxedColor(semi);
+    if (h.boxedColorSourceWrites != 0) {{ printf(""FAIL: boxed Color echo writes=%d\n"", h.boxedColorSourceWrites); ExitProcess(6); }}
+    h.boxedCoercer = [](::Platform::Object^ v) -> ::Platform::Object^ {{
+        auto c = safe_cast<::Platform::IBox<::Windows::UI::Color>^>(v)->Value;
+        c.A = 255;
+        return c;
+    }};
+    h.SetTwoWayBoxedColor(semi);
+    if (h.boxedColorSourceWrites != 1 || h.sourceBoxedColor.A != 255) {{ printf(""FAIL: boxed Color coercion writes=%d A=%u\n"", h.boxedColorSourceWrites, h.sourceBoxedColor.A); ExitProcess(7); }}
+
+    // 5. Custom value struct with double NaN, tail padding, and Platform::String^ field.
+    double nanVal = std::numeric_limits<double>::quiet_NaN();
+    ::LibManagedDll::MyCustomValueStruct s1{{ nanVal, 7, ref new ::Platform::String(L""abc"") }};
+    h.structCoercer = [&](::LibManagedDll::MyCustomValueStruct) {{
+        // Distinct Platform::String^ instance with identical contents + NaN + same Kind => equal.
+        return ::LibManagedDll::MyCustomValueStruct{{ nanVal, 7, ref new ::Platform::String(L""abc"") }};
+    }};
+    h.SetTwoWayStruct(s1);
+    if (h.structSourceWrites != 0) {{ printf(""FAIL: equal custom struct writes=%d\n"", h.structSourceWrites); ExitProcess(8); }}
+
+    h.structCoercer = [&](::LibManagedDll::MyCustomValueStruct s) {{
+        s.Label = ref new ::Platform::String(L""coerced"");
+        return s;
+    }};
+    h.SetTwoWayStruct(s1);
+    if (h.structSourceWrites != 1 || h.sourceStruct.Label == nullptr || wcscmp(h.sourceStruct.Label->Data(), L""coerced"") != 0) {{ printf(""FAIL: coerced custom struct writes=%d\n"", h.structSourceWrites); ExitProcess(9); }}
+
+    printf(""CX_RUNTIME_TEST_PASS\n"");
+    ExitProcess(0);
+}}
+";
+                File.WriteAllText(srcPath, cppSource);
+
+                string devCmd = FindVsDevCmd();
+                bool hasClInPath = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("VCToolsInstallDir"));
+                string compileArgs = hasClInPath
+                    ? $"/c cl /nologo /ZW /EHsc \"{srcPath}\" /Fe:\"{exePath}\" /link vccorlib.lib runtimeobject.lib"
+                    : $"/c call \"{devCmd}\" -arch=amd64 -no_logo >nul && cl /nologo /ZW /EHsc \"{srcPath}\" /Fe:\"{exePath}\" /link vccorlib.lib runtimeobject.lib";
+
+                RunProcessOrFail("cmd.exe", compileArgs, tempDir, "Compile C++/CX runtime test");
+                string runOutput = RunProcessOrFail(exePath, string.Empty, tempDir, "Execute C++/CX runtime test");
+                Assert.IsTrue(runOutput.Contains("CX_RUNTIME_TEST_PASS"), $"Unexpected C++/CX runtime output: {runOutput}");
+            }
+            finally
+            {
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
+        }
+
+        private static string FindVsDevCmd()
+        {
+            string vsInstallDir = Environment.GetEnvironmentVariable("VSINSTALLDIR");
+            if (!string.IsNullOrEmpty(vsInstallDir))
+            {
+                string candidate = Path.Combine(vsInstallDir, "Common7", "Tools", "VsDevCmd.bat");
+                if (File.Exists(candidate)) return candidate;
+            }
+
+            string vswhere = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                "Microsoft Visual Studio", "Installer", "vswhere.exe");
+            if (File.Exists(vswhere))
+            {
+                string installPath = RunProcessOrFail(
+                    vswhere,
+                    "-latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath",
+                    Path.GetTempPath(),
+                    "Locate Visual Studio via vswhere").Trim();
+                if (!string.IsNullOrEmpty(installPath))
+                {
+                    string candidate = Path.Combine(installPath, "Common7", "Tools", "VsDevCmd.bat");
+                    if (File.Exists(candidate)) return candidate;
+                }
+            }
+
+            Assert.Fail("Could not locate VsDevCmd.bat or MSVC C++/CX compiler (cl.exe).");
+            return null;
+        }
+
+        private static string RunProcessOrFail(string fileName, string arguments, string workingDirectory, string stepName)
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = fileName,
+                Arguments = arguments,
+                WorkingDirectory = workingDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using (var process = System.Diagnostics.Process.Start(psi))
+            {
+                string stdout = process.StandardOutput.ReadToEnd();
+                string stderr = process.StandardError.ReadToEnd();
+                Assert.IsTrue(process.WaitForExit(120000), $"{stepName} timed out.");
+                Assert.AreEqual(0, process.ExitCode,
+                    $"{stepName} failed (exit {process.ExitCode}):{Environment.NewLine}STDOUT:{Environment.NewLine}{stdout}{Environment.NewLine}STDERR:{Environment.NewLine}{stderr}");
+                return stdout;
+            }
         }
 
         [TestMethod]

@@ -263,33 +263,17 @@
         struct TwoWayTargetUpdateState
         {
             int32_t Depth{ 0 };
-            bool TargetChanged{ false };
-            T LastTargetValue{ DefaultTargetValue<T>() };
+            T TargetValue{ DefaultTargetValue<T>() };
         };
 
         template <typename T>
         struct TwoWayTargetUpdateScope
         {
             TwoWayTargetUpdateState<T>& State;
-            T& OutLastTargetValue;
-            bool& OutTargetChanged;
-            bool& OutCompletedOuter;
-            TwoWayTargetUpdateScope(
-                TwoWayTargetUpdateState<T>& state,
-                T const& targetValue,
-                T& outLastTargetValue,
-                bool& outTargetChanged,
-                bool& outCompletedOuter)
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, T const& targetValue)
                 : State(state)
-                , OutLastTargetValue(outLastTargetValue)
-                , OutTargetChanged(outTargetChanged)
-                , OutCompletedOuter(outCompletedOuter)
             {
-                if (State.Depth == 0)
-                {
-                    State.TargetChanged = false;
-                }
-                State.LastTargetValue = targetValue;
+                State.TargetValue = targetValue;
                 ++State.Depth;
             }
             ~TwoWayTargetUpdateScope()
@@ -297,11 +281,7 @@
                 --State.Depth;
                 if (State.Depth == 0)
                 {
-                    OutLastTargetValue = std::move(State.LastTargetValue);
-                    OutTargetChanged = State.TargetChanged;
-                    State.TargetChanged = false;
-                    State.LastTargetValue = DefaultTargetValue<T>();
-                    OutCompletedOuter = true;
+                    State.TargetValue = DefaultTargetValue<T>();
                 }
             }
             TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
@@ -321,9 +301,13 @@
             {
                 return left == right || (!(left == left) && !(right == right));
             }
+            else if constexpr (std::is_trivially_copyable_v<T>)
+            {
+                return ::memcmp(&left, &right, sizeof(T)) == 0;
+            }
             else
             {
-                return true;
+                return false;
             }
         }
 
@@ -751,6 +735,7 @@
 
 <#+ private void Output_UpdateTwoWay(BindAssignment ba)#>
 <#+ {#>
+<#+     bool usesUnboxedCompare = ba.NeedsBox && !ba.ValueType.IsBoxedType() && !ba.BindStatus.HasFlag(BindStatus.HasConverter); #>
 
         void <#=ba.UpdateTwoWayMethodName#>()
         {
@@ -758,8 +743,22 @@
             {
                 if (<#=ba.TwoWayStateFieldName#>.Depth > 0)
                 {
-                    <#=ba.TwoWayStateFieldName#>.TargetChanged = true;
-                    return;
+<#+     if (usesUnboxedCompare) { #>
+                    auto currentInspectable = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba).CppWinRTName()#>;
+                    auto currentTargetValue = currentInspectable ? currentInspectable.try_as<<#=ba.ValueType#>>() : std::optional<<#=ba.ValueType#>>{};
+                    if (AreValuesEqual(currentTargetValue, <#=ba.TwoWayStateFieldName#>.TargetValue))
+                    {
+                        return;
+                    }
+                    <#=ba.TwoWayStateFieldName#>.TargetValue = currentTargetValue;
+<#+     } else { #>
+                    auto currentTargetValue = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba).CppWinRTName()#>;
+                    if (AreValuesEqual(currentTargetValue, <#=ba.TwoWayStateFieldName#>.TargetValue))
+                    {
+                        return;
+                    }
+                    <#=ba.TwoWayStateFieldName#>.TargetValue = currentTargetValue;
+<#+     } #>
                 }
                 // Update Two Way binding
 <#+     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
@@ -776,7 +775,6 @@
 
 <#+ private void Output_SetTwoWay(BindAssignment ba)#>
 <#+ {#>
-<#+     string targetGetExpr = ba.IsAttachable ? $"{ba.MemberDeclaringType.CppWinRTName()}::Get{ba.MemberName}(targetObj)" : $"targetObj.{ba.MemberName}()"; #>
 <#+     bool usesUnboxedCompare = ba.NeedsBox && !ba.ValueType.IsBoxedType() && !ba.BindStatus.HasFlag(BindStatus.HasConverter); #>
 <#+     if (!usesUnboxedCompare || ba.BindStatus.HasFlag(BindStatus.HasFallbackValue) || ba.ConnectionIdElement.CanBeInstantiatedLater) { #>
 
@@ -790,52 +788,15 @@
 <#+         } #>
 <#+         if (usesUnboxedCompare) { #>
             auto stateValue = targetValue ? targetValue.try_as<<#=ba.ValueType#>>() : std::optional<<#=ba.ValueType#>>{};
-            std::optional<<#=ba.ValueType#>> lastTargetValue{};
-            bool targetChanged{ false };
-            bool completedOuter{ false };
-            {
-                TwoWayTargetUpdateScope<std::optional<<#=ba.ValueType#>>> updateScope{ <#=ba.TwoWayStateFieldName#>, stateValue, lastTargetValue, targetChanged, completedOuter };
-                Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue, std::nullopt);
-            }
-            if (completedOuter && targetChanged)
-            {
-                auto currentInspectable = <#=targetGetExpr#>;
-                auto currentValue = currentInspectable ? currentInspectable.try_as<<#=ba.ValueType#>>() : std::optional<<#=ba.ValueType#>>{};
-                if (!AreValuesEqual(currentValue, lastTargetValue))
-                {
-<#+             if (ba.ConnectionIdElement.NeedsNullCheckBeforeSetValue) { #>
-                    if (<#=ba.ConnectionIdElement.ReferenceExpression.CppWinRTName()#>)
-                    {
-                        <#=ba.UpdateTwoWayMethodName#>();
-                    }
-<#+             } else { #>
-                    <#=ba.UpdateTwoWayMethodName#>();
-<#+             } #>
-                }
-            }
+            TwoWayTargetUpdateScope<std::optional<<#=ba.ValueType#>>> updateScope{ <#=ba.TwoWayStateFieldName#>, stateValue };
+            Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue, std::nullopt);
 <#+         } else { #>
-            <#=ba.MemberType#> lastTargetValue{ DefaultTargetValue<<#=ba.MemberType#>>() };
-            bool targetChanged{ false };
-            bool completedOuter{ false };
-            {
-                TwoWayTargetUpdateScope<<#=ba.MemberType#>> updateScope{ <#=ba.TwoWayStateFieldName#>, targetValue, lastTargetValue, targetChanged, completedOuter };
+            TwoWayTargetUpdateScope<<#=ba.MemberType#>> updateScope{ <#=ba.TwoWayStateFieldName#>, targetValue };
 <#+             if (ba.MemberType.IsNullable) { #>
-                Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue, std::nullopt);
+            Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue, std::nullopt);
 <#+             } else { #>
-                Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue);
+            Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue);
 <#+             } #>
-            }
-            if (completedOuter && targetChanged && !AreValuesEqual(<#=targetGetExpr#>, lastTargetValue))
-            {
-<#+             if (ba.ConnectionIdElement.NeedsNullCheckBeforeSetValue) { #>
-                if (<#=ba.ConnectionIdElement.ReferenceExpression.CppWinRTName()#>)
-                {
-                    <#=ba.UpdateTwoWayMethodName#>();
-                }
-<#+             } else { #>
-                <#=ba.UpdateTwoWayMethodName#>();
-<#+             } #>
-            }
 <#+         } #>
         }
 <#+     } #>
@@ -845,29 +806,8 @@
         {
             auto boxedValue = ::winrt::box_value(targetValue);
             std::optional<<#=ba.ValueType#>> stateValue{ targetValue };
-            std::optional<<#=ba.ValueType#>> lastTargetValue{};
-            bool targetChanged{ false };
-            bool completedOuter{ false };
-            {
-                TwoWayTargetUpdateScope<std::optional<<#=ba.ValueType#>>> updateScope{ <#=ba.TwoWayStateFieldName#>, stateValue, lastTargetValue, targetChanged, completedOuter };
-                Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, boxedValue, std::nullopt);
-            }
-            if (completedOuter && targetChanged)
-            {
-                auto currentInspectable = <#=targetGetExpr#>;
-                auto currentValue = currentInspectable ? currentInspectable.try_as<<#=ba.ValueType#>>() : std::optional<<#=ba.ValueType#>>{};
-                if (!AreValuesEqual(currentValue, lastTargetValue))
-                {
-<#+         if (ba.ConnectionIdElement.NeedsNullCheckBeforeSetValue) { #>
-                    if (<#=ba.ConnectionIdElement.ReferenceExpression.CppWinRTName()#>)
-                    {
-                        <#=ba.UpdateTwoWayMethodName#>();
-                    }
-<#+         } else { #>
-                    <#=ba.UpdateTwoWayMethodName#>();
-<#+         } #>
-                }
-            }
+            TwoWayTargetUpdateScope<std::optional<<#=ba.ValueType#>>> updateScope{ <#=ba.TwoWayStateFieldName#>, stateValue };
+            Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, boxedValue, std::nullopt);
         }
 <#+     } #>
 <#+ } #>

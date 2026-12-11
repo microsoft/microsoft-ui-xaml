@@ -448,8 +448,7 @@ End Namespace
 
             Private Structure TwoWayTargetUpdateState(Of T)
                 Public Depth As Integer
-                Public TargetChanged As Boolean
-                Public LastTargetValue As T
+                Public TargetValue As T
             End Structure
 
             ' Fields for two-way binding target update state.
@@ -1303,8 +1302,11 @@ End Namespace
                 If Me.initialized Then
 <#+         if (ba.NeedsTwoWayReentrancyGuard) { #>
                     If Me.<#=ba.TwoWayStateFieldName#>.Depth > 0 Then
-                        Me.<#=ba.TwoWayStateFieldName#>.TargetChanged = True
-                        Return
+                        Dim currentTargetValue As <#=ba.MemberType#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba).VBName()#>
+                        If Global.System.Collections.Generic.EqualityComparer(Of <#=ba.MemberType#>).Default.Equals(currentTargetValue, Me.<#=ba.TwoWayStateFieldName#>.TargetValue) Then
+                            Return
+                        End If
+                        Me.<#=ba.TwoWayStateFieldName#>.TargetValue = currentTargetValue
                     End If
 <#+         } #>
 <#+         MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
@@ -1324,7 +1326,6 @@ End Namespace
 
 <#+ private void Output_SetTwoWay(BindAssignment ba)#>
 <#+ {#>
-<#+     string targetGetExpr = ba.IsAttachable ? $"{ba.MemberDeclaringType.VBName()}.Get{ba.MemberName}(targetObj)" : $"targetObj.{ba.MemberName}"; #>
             Private Sub <#=ba.SetTwoWayMethodName#>(targetObj As <#=ba.MemberTargetType#>, targetValue As <#=ba.MemberType#>)
 <#+     if (ba.ConnectionIdElement.IsWeakRef) { #>
                 If targetObj Is Nothing Then
@@ -1342,14 +1343,8 @@ End Namespace
                 End If
 <#+         } #>
 <#+     } #>
-                If Me.<#=ba.TwoWayStateFieldName#>.Depth = 0 Then
-                    Me.<#=ba.TwoWayStateFieldName#>.TargetChanged = False
-                End If
-                Me.<#=ba.TwoWayStateFieldName#>.LastTargetValue = targetValue
+                Me.<#=ba.TwoWayStateFieldName#>.TargetValue = targetValue
                 Me.<#=ba.TwoWayStateFieldName#>.Depth += 1
-                Dim lastTargetValue As <#=ba.MemberType#> = Nothing
-                Dim targetChanged As Boolean = False
-                Dim completedOuter As Boolean = False
                 Try
 <#+     if (ba.MemberType.IsNullable) { #>
                     XamlBindingSetters.Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue, Nothing)
@@ -1359,22 +1354,9 @@ End Namespace
                 Finally
                     Me.<#=ba.TwoWayStateFieldName#>.Depth -= 1
                     If Me.<#=ba.TwoWayStateFieldName#>.Depth = 0 Then
-                        lastTargetValue = Me.<#=ba.TwoWayStateFieldName#>.LastTargetValue
-                        targetChanged = Me.<#=ba.TwoWayStateFieldName#>.TargetChanged
-                        Me.<#=ba.TwoWayStateFieldName#>.TargetChanged = False
-                        Me.<#=ba.TwoWayStateFieldName#>.LastTargetValue = Nothing
-                        completedOuter = True
+                        Me.<#=ba.TwoWayStateFieldName#>.TargetValue = Nothing
                     End If
                 End Try
-                If completedOuter AndAlso targetChanged AndAlso Not Global.System.Collections.Generic.EqualityComparer(Of <#=ba.MemberType#>).Default.Equals(<#=targetGetExpr#>, lastTargetValue) Then
-<#+     if (ba.ConnectionIdElement.NeedsNullCheckBeforeSetValue) { #>
-                    If <#=ba.ConnectionIdElement.ReferenceExpression.VBName()#> IsNot Nothing Then
-                        Me.<#=ba.UpdateTwoWayMethodName#>()
-                    End If
-<#+     } else { #>
-                    Me.<#=ba.UpdateTwoWayMethodName#>()
-<#+     } #>
-                End If
             End Sub
 <#+ } #>
 

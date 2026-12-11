@@ -55,8 +55,7 @@ namespace BindTestbed
             private struct TwoWayTargetUpdateState<T>
             {
                 public int Depth;
-                public bool TargetChanged;
-                public T LastTargetValue;
+                public T TargetValue;
             }
 
             // Fields for two-way binding target update state.
@@ -286,8 +285,12 @@ namespace BindTestbed
                 {
                     if (this.twoWayState_obj4_NullableDoubleDP.Depth > 0)
                     {
-                        this.twoWayState_obj4_NullableDoubleDP.TargetChanged = true;
-                        return;
+                        var currentTargetValue = this.obj4.NullableDoubleDP;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Nullable<global::System.Double>>.Default.Equals(currentTargetValue, this.twoWayState_obj4_NullableDoubleDP.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj4_NullableDoubleDP.TargetValue = currentTargetValue;
                     }
                     if (this.dataRoot != null)
                     {
@@ -300,15 +303,8 @@ namespace BindTestbed
             }
             private void SetTwoWay_4_NullableDoubleDP(global::BindTestbedModel.NullablePropertiesButton targetObj, global::System.Nullable<global::System.Double> targetValue)
             {
-                if (this.twoWayState_obj4_NullableDoubleDP.Depth == 0)
-                {
-                    this.twoWayState_obj4_NullableDoubleDP.TargetChanged = false;
-                }
-                this.twoWayState_obj4_NullableDoubleDP.LastTargetValue = targetValue;
+                this.twoWayState_obj4_NullableDoubleDP.TargetValue = targetValue;
                 this.twoWayState_obj4_NullableDoubleDP.Depth++;
-                global::System.Nullable<global::System.Double> lastTargetValue = default(global::System.Nullable<global::System.Double>);
-                bool targetChanged = false;
-                bool completedOuter = false;
                 try
                 {
                     XamlBindingSetters.Set_BindTestbedModel_NullablePropertiesButton_NullableDoubleDP(targetObj, targetValue, null);
@@ -318,18 +314,8 @@ namespace BindTestbed
                     this.twoWayState_obj4_NullableDoubleDP.Depth--;
                     if (this.twoWayState_obj4_NullableDoubleDP.Depth == 0)
                     {
-                        lastTargetValue = this.twoWayState_obj4_NullableDoubleDP.LastTargetValue;
-                        targetChanged = this.twoWayState_obj4_NullableDoubleDP.TargetChanged;
-                        this.twoWayState_obj4_NullableDoubleDP.TargetChanged = false;
-                        this.twoWayState_obj4_NullableDoubleDP.LastTargetValue = default(global::System.Nullable<global::System.Double>);
-                        completedOuter = true;
+                        this.twoWayState_obj4_NullableDoubleDP.TargetValue = default(global::System.Nullable<global::System.Double>);
                     }
-                }
-                if (completedOuter
-                    && targetChanged
-                    && !global::System.Collections.Generic.EqualityComparer<global::System.Nullable<global::System.Double>>.Default.Equals(targetObj.NullableDoubleDP, lastTargetValue))
-                {
-                    this.UpdateTwoWay_4_NullableDoubleDP();
                 }
             }
 

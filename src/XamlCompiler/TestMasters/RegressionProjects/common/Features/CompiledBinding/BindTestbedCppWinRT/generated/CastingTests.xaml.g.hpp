@@ -394,33 +394,17 @@ namespace winrt::BindTestbed::implementation
         struct TwoWayTargetUpdateState
         {
             int32_t Depth{ 0 };
-            bool TargetChanged{ false };
-            T LastTargetValue{ DefaultTargetValue<T>() };
+            T TargetValue{ DefaultTargetValue<T>() };
         };
 
         template <typename T>
         struct TwoWayTargetUpdateScope
         {
             TwoWayTargetUpdateState<T>& State;
-            T& OutLastTargetValue;
-            bool& OutTargetChanged;
-            bool& OutCompletedOuter;
-            TwoWayTargetUpdateScope(
-                TwoWayTargetUpdateState<T>& state,
-                T const& targetValue,
-                T& outLastTargetValue,
-                bool& outTargetChanged,
-                bool& outCompletedOuter)
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, T const& targetValue)
                 : State(state)
-                , OutLastTargetValue(outLastTargetValue)
-                , OutTargetChanged(outTargetChanged)
-                , OutCompletedOuter(outCompletedOuter)
             {
-                if (State.Depth == 0)
-                {
-                    State.TargetChanged = false;
-                }
-                State.LastTargetValue = targetValue;
+                State.TargetValue = targetValue;
                 ++State.Depth;
             }
             ~TwoWayTargetUpdateScope()
@@ -428,11 +412,7 @@ namespace winrt::BindTestbed::implementation
                 --State.Depth;
                 if (State.Depth == 0)
                 {
-                    OutLastTargetValue = std::move(State.LastTargetValue);
-                    OutTargetChanged = State.TargetChanged;
-                    State.TargetChanged = false;
-                    State.LastTargetValue = DefaultTargetValue<T>();
-                    OutCompletedOuter = true;
+                    State.TargetValue = DefaultTargetValue<T>();
                 }
             }
             TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
@@ -452,9 +432,13 @@ namespace winrt::BindTestbed::implementation
             {
                 return left == right || (!(left == left) && !(right == right));
             }
+            else if constexpr (std::is_trivially_copyable_v<T>)
+            {
+                return ::memcmp(&left, &right, sizeof(T)) == 0;
+            }
             else
             {
-                return true;
+                return false;
             }
         }
 
@@ -867,8 +851,12 @@ namespace winrt::BindTestbed::implementation
             {
                 if (twoWayState_obj6_Text.Depth > 0)
                 {
-                    twoWayState_obj6_Text.TargetChanged = true;
-                    return;
+                    auto currentTargetValue = obj6.Text();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj6_Text.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj6_Text.TargetValue = currentTargetValue;
                 }
                 // Update Two Way binding
                 if (GetDataRoot() != nullptr)
@@ -886,17 +874,8 @@ namespace winrt::BindTestbed::implementation
 
         void SetTwoWay_6_Text(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& targetObj, ::winrt::hstring targetValue)
         {
-            ::winrt::hstring lastTargetValue{ DefaultTargetValue<::winrt::hstring>() };
-            bool targetChanged{ false };
-            bool completedOuter{ false };
-            {
-                TwoWayTargetUpdateScope<::winrt::hstring> updateScope{ twoWayState_obj6_Text, targetValue, lastTargetValue, targetChanged, completedOuter };
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue);
-            }
-            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.Text(), lastTargetValue))
-            {
-                UpdateTwoWay_6_Text();
-            }
+            TwoWayTargetUpdateScope<::winrt::hstring> updateScope{ twoWayState_obj6_Text, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue);
         }
 
         void UpdateTwoWay_9_IsTapEnabled()
@@ -905,8 +884,12 @@ namespace winrt::BindTestbed::implementation
             {
                 if (twoWayState_obj9_IsTapEnabled.Depth > 0)
                 {
-                    twoWayState_obj9_IsTapEnabled.TargetChanged = true;
-                    return;
+                    auto currentTargetValue = obj9.IsTapEnabled();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj9_IsTapEnabled.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj9_IsTapEnabled.TargetValue = currentTargetValue;
                 }
                 // Update Two Way binding
                 if (GetDataRoot() != nullptr)
@@ -924,17 +907,8 @@ namespace winrt::BindTestbed::implementation
 
         void SetTwoWay_9_IsTapEnabled(::winrt::Microsoft::UI::Xaml::UIElement const& targetObj, bool targetValue)
         {
-            bool lastTargetValue{ DefaultTargetValue<bool>() };
-            bool targetChanged{ false };
-            bool completedOuter{ false };
-            {
-                TwoWayTargetUpdateScope<bool> updateScope{ twoWayState_obj9_IsTapEnabled, targetValue, lastTargetValue, targetChanged, completedOuter };
-                Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(targetObj, targetValue);
-            }
-            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.IsTapEnabled(), lastTargetValue))
-            {
-                UpdateTwoWay_9_IsTapEnabled();
-            }
+            TwoWayTargetUpdateScope<bool> updateScope{ twoWayState_obj9_IsTapEnabled, targetValue };
+            Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(targetObj, targetValue);
         }
 
         void UpdateTwoWay_12_IsChecked()
@@ -943,8 +917,12 @@ namespace winrt::BindTestbed::implementation
             {
                 if (twoWayState_obj12_IsChecked.Depth > 0)
                 {
-                    twoWayState_obj12_IsChecked.TargetChanged = true;
-                    return;
+                    auto currentTargetValue = obj12.IsChecked();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj12_IsChecked.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj12_IsChecked.TargetValue = currentTargetValue;
                 }
                 // Update Two Way binding
                 if (GetDataRoot() != nullptr)
@@ -962,17 +940,8 @@ namespace winrt::BindTestbed::implementation
 
         void SetTwoWay_12_IsChecked(::winrt::Microsoft::UI::Xaml::Controls::Primitives::ToggleButton const& targetObj, ::winrt::Windows::Foundation::IReference<bool> targetValue)
         {
-            ::winrt::Windows::Foundation::IReference<bool> lastTargetValue{ DefaultTargetValue<::winrt::Windows::Foundation::IReference<bool>>() };
-            bool targetChanged{ false };
-            bool completedOuter{ false };
-            {
-                TwoWayTargetUpdateScope<::winrt::Windows::Foundation::IReference<bool>> updateScope{ twoWayState_obj12_IsChecked, targetValue, lastTargetValue, targetChanged, completedOuter };
-                Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(targetObj, targetValue, std::nullopt);
-            }
-            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.IsChecked(), lastTargetValue))
-            {
-                UpdateTwoWay_12_IsChecked();
-            }
+            TwoWayTargetUpdateScope<::winrt::Windows::Foundation::IReference<bool>> updateScope{ twoWayState_obj12_IsChecked, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(targetObj, targetValue, std::nullopt);
         }
 
         void UpdateTwoWay_31_FontSize()
@@ -981,8 +950,12 @@ namespace winrt::BindTestbed::implementation
             {
                 if (twoWayState_obj31_FontSize.Depth > 0)
                 {
-                    twoWayState_obj31_FontSize.TargetChanged = true;
-                    return;
+                    auto currentTargetValue = obj31.FontSize();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj31_FontSize.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj31_FontSize.TargetValue = currentTargetValue;
                 }
                 // Update Two Way binding
                 if (GetDataRoot() != nullptr)
@@ -1000,17 +973,8 @@ namespace winrt::BindTestbed::implementation
 
         void SetTwoWay_31_FontSize(::winrt::Microsoft::UI::Xaml::Controls::TextBlock const& targetObj, double targetValue)
         {
-            double lastTargetValue{ DefaultTargetValue<double>() };
-            bool targetChanged{ false };
-            bool completedOuter{ false };
-            {
-                TwoWayTargetUpdateScope<double> updateScope{ twoWayState_obj31_FontSize, targetValue, lastTargetValue, targetChanged, completedOuter };
-                Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(targetObj, targetValue);
-            }
-            if (completedOuter && targetChanged && !AreValuesEqual(targetObj.FontSize(), lastTargetValue))
-            {
-                UpdateTwoWay_31_FontSize();
-            }
+            TwoWayTargetUpdateScope<double> updateScope{ twoWayState_obj31_FontSize, targetValue };
+            Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(targetObj, targetValue);
         }
 
         virtual void ReleaseAllListeners() override
