@@ -243,7 +243,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 return;
             }
 
-            Verify.IsTrue(StaysLastPublished(published, bitmap => HasPixel(bitmap, CheckerSize, 0, expectedPixel)),
+            Verify.IsTrue(StaysLastPublished(published, assigned, bitmap => HasPixel(bitmap, CheckerSize, 0, expectedPixel)),
                 "A superseded build must not publish its stale bitmap after the final one.");
 
             RunOnUIThread.Execute(() =>
@@ -338,7 +338,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 return;
             }
 
-            Verify.IsTrue(StaysLastPublished(published, isFinal), "A superseded build must not publish its stale bitmap after the final one.");
+            Verify.IsTrue(StaysLastPublished(published, assigned, isFinal), "A superseded build must not publish its stale bitmap after the final one.");
             RunOnUIThread.Execute(() =>
             {
                 WriteableBitmap last;
@@ -351,7 +351,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Scenario: a large ring ColorSpectrum has loaded; then Components is changed twice in one UI turn
         //     ((Hue, Value) and then (Value, Saturation)), so the second rebuild supersedes the first one.
         // Expected: whichever way that race resolves, the spectrum ends up drawn with the (Value, Saturation) brush
-        //     (blending between two different hue surfaces at weight 0 for red), never with the (Hue, Value) one.
+        //     (blending between two different hue surfaces at weight 0 for red), never with the (Hue, Value) one, and the
+        //     drawn ring shows (Value, Saturation) pixels: only shades and tints of red, including saturated reds.
         // Failure means: ColorSpectrum::CreateBitmapsAndColorMap stops honouring a newer rebuild, so surfaces for an
         //     older Components value could remain drawn.
         // Note: that the first build is cancelled mid-loop (ColorSpectrum.cpp 993) is timing dependent (the ring is
@@ -407,6 +408,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             Verify.IsTrue(finalBrushPublished.WaitOne(AsyncTimeoutMs), "The (Value, Saturation) spectrum should be published.");
             Verify.IsTrue(StaysSpectrumBrush(spectrumRectangle, IsValueSaturationBrushForRed), "A superseded build must not replace the final (Value, Saturation) brush.");
+            VerifyDrawnRingShowsRedValueSaturation(colorSpectrum);
 
             RunOnUIThread.Execute(() =>
             {
@@ -497,7 +499,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         //     size and (Value, Saturation) components.
         // Expected: unloading during a build leaves the control usable: whichever way the build/cancel race resolved, the
         //     spectrum ends up drawn with the (Value, Saturation) brush (two different hue surfaces at weight 0 for red),
-        //     which no (Value, Hue) leftover can produce (that one uses saturation surfaces at weight 1).
+        //     which no (Value, Hue) leftover can produce (that one uses saturation surfaces at weight 1), and the drawn ring
+        //     shows (Value, Saturation) pixels: only shades and tints of red, including saturated reds.
         // Failure means: unloading while a build is running leaves the spectrum unable to build and draw later surfaces.
         // Note: that the unload really cancels the running build (ColorHelpers.cpp 581) cannot be asserted race-free (a build
         //     that completed just before the unload has already queued its publication), so no zero-publication oracle is
@@ -563,6 +566,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             Verify.IsTrue(finalBrushDrawn.WaitOne(AsyncTimeoutMs), "A spectrum that was unloaded during a build must still draw its new (Value, Saturation) surfaces.");
             Verify.IsTrue(StaysSpectrumBrush(spectrumRectangle, IsValueSaturationBrushForRed), "A superseded build must not replace the final (Value, Saturation) brush.");
+            VerifyDrawnRingShowsRedValueSaturation(colorSpectrum);
 
             RunOnUIThread.Execute(() =>
             {
@@ -578,65 +582,260 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
-        // Waits (event driven, bounded) until the last published bitmap satisfies the predicate; the predicate runs on the UI thread.
-        // Product guarantee (ColorHelpers.cpp CreateCheckeredBackgroundAsync): every build runs on its own ThreadPool worker and
-        // queues its publication when that worker completes, i.e. in completion order, not request order; a cancelled build
-        // publishes nothing, but a build that completed before the cancel may still publish after a newer one.
-        // The two StaysXxx helpers below therefore require the expected result to REMAIN the published result for a window.
+        // Product behaviour the helpers below rely on (ColorHelpers.cpp CreateCheckeredBackgroundAsync, ColorSpectrum.cpp
+        // CreateBitmapsAndColorMap): every build runs on its own ThreadPool worker and queues its publication when that worker
+        // completes, i.e. in completion order, not request order; a cancelled build publishes nothing, but a build that
+        // completed before the cancel may still publish after a newer one. The StaysXxx helpers therefore require the
+        // expected result to REMAIN the published result for a window, and they observe every publication in that window
+        // (event and property-changed callbacks) instead of sampling the latest one.
         private const int StabilityWindowMs = 2000;
 
-        private static bool StaysLastPublished(List<WriteableBitmap> published, Func<WriteableBitmap, bool> predicate)
+        // Every bitmap published after the verified final one ('assigned' is signalled by the publication callback) until
+        // the window ends must also satisfy the predicate; the predicate runs on the UI thread.
+        private static bool StaysLastPublished(List<WriteableBitmap> published, AutoResetEvent assigned, Func<WriteableBitmap, bool> predicate)
         {
-            WriteableBitmap verified = null;
+            int checkedCount;
+            lock (published) { checkedCount = published.Count; }
+
             bool stable = true;
             var end = DateTime.UtcNow.AddMilliseconds(StabilityWindowMs);
             do
             {
+                TimeSpan remaining = end - DateTime.UtcNow;
+                if (remaining > TimeSpan.Zero)
+                {
+                    assigned.WaitOne(remaining);
+                }
+
                 IdleSynchronizer.Wait();
                 RunOnUIThread.Execute(() =>
                 {
-                    WriteableBitmap last = null;
-                    lock (published) { last = published.Count == 0 ? null : published[published.Count - 1]; }
-                    if (!ReferenceEquals(last, verified))
+                    List<WriteableBitmap> newer;
+                    lock (published)
                     {
-                        stable = last != null && predicate(last);
-                        verified = last;
+                        newer = published.GetRange(checkedCount, published.Count - checkedCount);
+                        checkedCount = published.Count;
+                    }
+
+                    foreach (WriteableBitmap bitmap in newer)
+                    {
+                        if (!predicate(bitmap))
+                        {
+                            stable = false;
+                            Log.Warning("A bitmap that does not match the final request was published after the final one.");
+                        }
                     }
                 });
-
-                if (stable)
-                {
-                    Thread.Sleep(100);
-                }
             }
             while (stable && DateTime.UtcNow < end);
 
             return stable;
         }
 
+        // The spectrum's current brush must satisfy the predicate, and so must every brush assigned to it until the window
+        // ends (watched with a Fill property-changed callback).
         private static bool StaysSpectrumBrush(Rectangle spectrumRectangle, Func<SpectrumBrush, bool> predicate)
         {
-            bool stable = true;
-            var end = DateTime.UtcNow.AddMilliseconds(StabilityWindowMs);
-            do
+            var violated = new ManualResetEvent(false);
+            long token = 0;
+            bool matchesAtStart = false;
+
+            RunOnUIThread.Execute(() =>
             {
-                IdleSynchronizer.Wait();
-                RunOnUIThread.Execute(() =>
+                matchesAtStart = spectrumRectangle.Fill is SpectrumBrush current && predicate(current);
+                token = spectrumRectangle.RegisterPropertyChangedCallback(Shape.FillProperty, (o, dp) =>
                 {
-                    var brush = spectrumRectangle.Fill as SpectrumBrush;
-                    stable = brush != null && predicate(brush);
+                    if (!(spectrumRectangle.Fill is SpectrumBrush brush && predicate(brush)))
+                    {
+                        violated.Set();
+                    }
                 });
+            });
 
-                if (stable)
-                {
-                    Thread.Sleep(100);
-                }
-            }
-            while (stable && DateTime.UtcNow < end);
-
-            return stable;
+            bool violatedInWindow = !matchesAtStart || violated.WaitOne(StabilityWindowMs);
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => spectrumRectangle.UnregisterPropertyChangedCallback(Shape.FillProperty, token));
+            return !violatedInWindow && !violated.WaitOne(0);
         }
 
+        // Renders the spectrum's ring (SpectrumEllipse) once both surfaces of its brush are decoded and checks the drawn pixels:
+        // (Value, Saturation) at hue 0 draws only shades and tints of red (green == blue, red >= green), including clearly
+        // saturated reds. A brush wired the same way but holding the pixels of another Components value would draw other hues
+        // or only greys: a publication stores its pixels in the surfaces of the CURRENT Components value
+        // (ColorSpectrum.cpp CreateBitmapsAndColorMap), so the brush wiring alone does not show which build is drawn.
+        private void VerifyDrawnRingShowsRedValueSaturation(ColorSpectrum colorSpectrum)
+        {
+            Ellipse spectrumEllipse = null;
+            SpectrumBrush brush = null;
+            var decoded = new CountdownEvent(2);
+            bool decodeFailed = false;
+
+            RunOnUIThread.Execute(() =>
+            {
+                spectrumEllipse = VisualTreeUtils.FindVisualChildByName(colorSpectrum, "SpectrumEllipse") as Ellipse;
+                brush = spectrumEllipse?.Fill as SpectrumBrush;
+                if (brush == null || brush.MinSurface == null || brush.MaxSurface == null)
+                {
+                    return;
+                }
+
+                // Everything below runs on the UI thread, where LoadCompleted is raised too: count each surface once.
+                var surfaces = new[] { brush.MinSurface, brush.MaxSurface };
+                var counted = new bool[surfaces.Length];
+                for (int i = 0; i < surfaces.Length; i++)
+                {
+                    int index = i;
+                    surfaces[index].LoadCompleted += (sender, args) =>
+                    {
+                        decodeFailed |= args.Status != LoadedImageSourceLoadStatus.Success;
+                        if (!counted[index])
+                        {
+                            counted[index] = true;
+                            decoded.Signal();
+                        }
+                    };
+
+                    if (surfaces[index].DecodedPhysicalSize.Width > 0 && !counted[index])
+                    {
+                        counted[index] = true;
+                        decoded.Signal();
+                    }
+                }
+            });
+
+            Verify.IsNotNull(spectrumEllipse, "The ring spectrum should have its SpectrumEllipse part.");
+            Verify.IsNotNull(brush, "The ring should be drawn with a SpectrumBrush that has two surfaces.");
+            if (spectrumEllipse == null || brush == null)
+            {
+                return;
+            }
+
+            Verify.IsTrue(decoded.Wait(AsyncTimeoutMs), "Both surfaces of the drawn brush should be decoded.");
+            Verify.IsFalse(decodeFailed, "Decoding the spectrum surfaces should succeed.");
+
+            // The decoded surfaces reach the composition brush on a later frame: render until the ring's centre is drawn
+            // (bounded; between attempts wait for a rendered frame).
+            (int Width, int Height, byte[] Pixels) drawn = (0, 0, null);
+            var frameRendered = new AutoResetEvent(false);
+            EventHandler<RenderedEventArgs> onRendered = (sender, args) => frameRendered.Set();
+            RunOnUIThread.Execute(() => CompositionTarget.Rendered += onRendered);
+            try
+            {
+                for (int attempt = 0; attempt < 20; attempt++)
+                {
+                    drawn = RenderPixels(spectrumEllipse, 240);
+                    if (drawn.Pixels != null && GetAlpha(drawn, drawn.Width / 2, drawn.Height / 2) == 255)
+                    {
+                        break;
+                    }
+
+                    drawn = (0, 0, null);
+                    frameRendered.WaitOne(250);
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => CompositionTarget.Rendered -= onRendered);
+            }
+
+            Verify.IsNotNull(drawn.Pixels, "The ring spectrum should be drawn.");
+            if (drawn.Pixels == null)
+            {
+                return;
+            }
+
+            int opaque = 0;
+            int notRed = 0;
+            int clearlyRed = 0;
+            const int GridSize = 12;
+            for (int row = 0; row < GridSize; row++)
+            {
+                for (int column = 0; column < GridSize; column++)
+                {
+                    int x = (2 * column + 1) * drawn.Width / (2 * GridSize);
+                    int y = (2 * row + 1) * drawn.Height / (2 * GridSize);
+                    if (GetAlpha(drawn, x, y) != 255)
+                    {
+                        continue;
+                    }
+
+                    opaque++;
+                    int offset = 4 * (drawn.Width * y + x);
+                    int b = drawn.Pixels[offset];
+                    int g = drawn.Pixels[offset + 1];
+                    int r = drawn.Pixels[offset + 2];
+                    if (Math.Abs(g - b) > 6 || r + 6 < g)
+                    {
+                        notRed++;
+                        Log.Comment(string.Format(CultureInfo.InvariantCulture, "Pixel ({0}, {1}) is not a shade of red: R={2} G={3} B={4}", x, y, r, g, b));
+                    }
+                    else if (r - Math.Max(g, b) >= 100)
+                    {
+                        clearlyRed++;
+                    }
+                }
+            }
+
+            Log.Comment(string.Format(CultureInfo.InvariantCulture, "Drawn ring ({0}x{1}) samples: {2} opaque, {3} clearly red, {4} not red.", drawn.Width, drawn.Height, opaque, clearlyRed, notRed));
+            Verify.IsGreaterThan(opaque, 50, "Most samples inside the ring should be drawn.");
+            Verify.AreEqual(0, notRed, "A (Value, Saturation) ring at hue 0 draws only shades and tints of red.");
+            Verify.IsGreaterThan(clearlyRed, 0, "A (Value, Saturation) ring at hue 0 includes saturated reds, not only greys.");
+        }
+
+        private static int GetAlpha((int Width, int Height, byte[] Pixels) bitmap, int x, int y)
+        {
+            int offset = 4 * (bitmap.Width * y + x);
+            return x < 0 || y < 0 || x >= bitmap.Width || y >= bitmap.Height || offset + 4 > bitmap.Pixels.Length ? -1 : bitmap.Pixels[offset + 3];
+        }
+
+        // Renders the element scaled to about 'size' pixels and returns the bitmap's size and BGRA pixels (Pixels is null if
+        // rendering did not complete).
+        private static (int Width, int Height, byte[] Pixels) RenderPixels(UIElement element, int size)
+        {
+            RenderTargetBitmap rtb = null;
+            var rendered = new ManualResetEvent(false);
+            var status = global::Windows.Foundation.AsyncStatus.Started;
+            RunOnUIThread.Execute(() =>
+            {
+                rtb = new RenderTargetBitmap();
+                rtb.RenderAsync(element, size, size).Completed = (operation, operationStatus) =>
+                {
+                    status = operationStatus;
+                    rendered.Set();
+                };
+            });
+
+            if (!rendered.WaitOne(AsyncTimeoutMs) || status != global::Windows.Foundation.AsyncStatus.Completed)
+            {
+                return (0, 0, null);
+            }
+
+            int width = 0;
+            int height = 0;
+            byte[] pixels = null;
+            rendered.Reset();
+            RunOnUIThread.Execute(() =>
+            {
+                width = rtb.PixelWidth;
+                height = rtb.PixelHeight;
+                rtb.GetPixelsAsync().Completed = (operation, operationStatus) =>
+                {
+                    if (operationStatus == global::Windows.Foundation.AsyncStatus.Completed)
+                    {
+                        pixels = operation.GetResults().ToArray();
+                    }
+
+                    rendered.Set();
+                };
+            });
+
+            if (!rendered.WaitOne(AsyncTimeoutMs) || pixels == null || pixels.Length < 4 * width * height)
+            {
+                return (0, 0, null);
+            }
+
+            return (width, height, pixels);
+        }
         private static bool WaitUntilLastPublished(List<WriteableBitmap> published, AutoResetEvent assigned, Func<WriteableBitmap, bool> predicate)
         {
             bool matched = false;
