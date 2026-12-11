@@ -7,6 +7,7 @@
 #include "Vector.h"
 #include "VectorChangedEventArgs.h"
 #include "TreeViewTrace.h"
+#include "ViewModel.h"
 
 using TreeNodeSelectionState = TreeViewNode::TreeNodeSelectionState;
 
@@ -218,8 +219,10 @@ void TreeViewNode::OnItemsSourceChanged(const winrt::IInspectable& sender, const
 
         case winrt::NotifyCollectionChangedAction::Replace:
         {
+            TreeViewChildrenEditScope editScope;
             RemoveFromChildrenNodes(args.OldStartingIndex(), args.OldItems().Size());
             AddToChildrenNodes(args.NewStartingIndex(), args.NewItems().Size());
+            editScope.Complete();
             break;
         }
         }
@@ -410,8 +413,10 @@ void TreeViewNodeVector::InsertAt(unsigned int index, winrt::TreeViewNode const&
 
 void TreeViewNodeVector::SetAt(unsigned int index, winrt::TreeViewNode const& item, bool updateItemsSource)
 {
+    TreeViewChildrenEditScope editScope;
     RemoveAt(index, updateItemsSource,false /* updateIsExpanded */);
     InsertAt(index, item, updateItemsSource);
+    editScope.Complete();
 }
 
 void TreeViewNodeVector::RemoveAt(unsigned int index, bool updateItemsSource,bool updateIsExpanded)
@@ -452,6 +457,7 @@ void TreeViewNodeVector::RemoveAtEnd(bool updateItemsSource)
 
 void TreeViewNodeVector::ReplaceAll(winrt::array_view<winrt::TreeViewNode const> values, bool updateItemsSource)
 {
+    TreeViewChildrenEditScope editScope;
     const auto inner = GetVectorInnerImpl();
 
     const auto count = inner->Size();
@@ -483,6 +489,7 @@ void TreeViewNodeVector::ReplaceAll(winrt::array_view<winrt::TreeViewNode const>
             Append(value, updateItemsSource);
         }
     }
+    editScope.Complete();
 }
 
 void TreeViewNodeVector::Clear(bool updateItemsSource,bool updateIsExpanded)

@@ -1148,7 +1148,8 @@ void ViewModel::UpdateSelectionStateOfAncestors(winrt::TreeViewNode const& targe
             if (previousState != selectionState)
             {
                 UpdateNodeSelection(parentNode, selectionState);
-                NotifyContainerOfSelectionChange(parentNode, selectionState);
+                // A SelectedNodes.VectorChanged handler can change the selection again, so show the node's current state.
+                NotifyContainerOfSelectionChange(parentNode, NodeSelectionState(parentNode));
                 UpdateSelectionStateOfAncestors(parentNode);
             }
         }
@@ -1180,6 +1181,94 @@ TreeNodeSelectionState ViewModel::SelectionStateBasedOnChildren(winrt::TreeViewN
     }
 
     return hasSelectedChildren ? TreeNodeSelectionState::Selected : TreeNodeSelectionState::UnSelected;
+}
+
+// Selected parents are kept in sync by SelectedNodeChildrenChanged (which also makes new children inherit the
+// selection). Partially selected and unselected parents have no such handler, so re-evaluate them here when a child
+// moves in or out, e.g. by drag and drop.
+void ViewModel::UpdateParentSelectionOnChildrenChanged(winrt::TreeViewNode const& parentNode, winrt::CollectionChange const& collectionChange, unsigned int index)
+{
+    if (IsInSingleSelectionMode() || parentNode == m_originNode.safe_get())
+    {
+        return;
+    }
+
+    const auto previousState = NodeSelectionState(parentNode);
+    switch (previousState)
+    {
+    case TreeNodeSelectionState::Selected:
+        return;
+
+    case TreeNodeSelectionState::UnSelected:
+        // Removing children can't select an unselected parent, and adding an unselected child changes nothing. A Reset
+        // is only skipped when it left no children.
+        if (collectionChange == winrt::CollectionChange::ItemRemoved ||
+            (collectionChange == winrt::CollectionChange::Reset && parentNode.Children().Size() == 0) ||
+            (collectionChange == winrt::CollectionChange::ItemInserted &&
+                NodeSelectionState(parentNode.Children().GetAt(index)) == TreeNodeSelectionState::UnSelected))
+        {
+            return;
+        }
+        break;
+
+    case TreeNodeSelectionState::PartialSelected:
+        // A partially selected parent stays partially selected when a child is added.
+        if (collectionChange == winrt::CollectionChange::ItemInserted)
+        {
+            return;
+        }
+        break;
+    }
+
+    if (TreeViewChildrenEditScope::IsOpen())
+    {
+        TreeViewChildrenEditScope::DeferParentSelectionUpdate(*this, parentNode);
+        return;
+    }
+
+    UpdateParentSelectionFromChildren(parentNode, previousState);
+}
+
+void ViewModel::UpdateParentSelectionAfterChildrenEdit(winrt::TreeViewNode const& parentNode)
+{
+    // The parent can leave this tree during the edit.
+    if (IsInSingleSelectionMode() || !IsInTree(parentNode))
+    {
+        return;
+    }
+
+    const auto previousState = NodeSelectionState(parentNode);
+    if (previousState != TreeNodeSelectionState::Selected)
+    {
+        UpdateParentSelectionFromChildren(parentNode, previousState);
+    }
+}
+
+void ViewModel::UpdateParentSelectionFromChildren(winrt::TreeViewNode const& parentNode, TreeNodeSelectionState const& previousState)
+{
+    // A partially selected parent that lost its last child has no selected descendants left.
+    const auto selectionState = parentNode.Children().Size() > 0 ?
+        SelectionStateBasedOnChildren(parentNode) :
+        TreeNodeSelectionState::UnSelected;
+
+    if (selectionState != previousState)
+    {
+        UpdateNodeSelection(parentNode, selectionState);
+        // A SelectedNodes.VectorChanged handler can change the selection again, so show the node's current state.
+        NotifyContainerOfSelectionChange(parentNode, NodeSelectionState(parentNode));
+        UpdateSelectionStateOfAncestors(parentNode);
+    }
+}
+
+bool ViewModel::IsInTree(winrt::TreeViewNode const& node)
+{
+    const auto originNode = m_originNode.safe_get();
+    auto ancestor = node.Parent();
+    while (ancestor && ancestor != originNode)
+    {
+        ancestor = ancestor.Parent();
+    }
+    return originNode && ancestor == originNode;
 }
 
 void ViewModel::NotifyContainerOfSelectionChange(winrt::TreeViewNode const& targetNode, TreeNodeSelectionState const& selectionState)
@@ -1389,6 +1478,8 @@ void ViewModel::TreeViewNodeVectorChanged(winrt::TreeViewNode const& sender, win
         break;
     }
     }
+
+    UpdateParentSelectionOnChildrenChanged(sender, collectionChange, index);
 }
 
 void ViewModel::RemoveDetachedSelectedNodes()
@@ -1581,3 +1672,51 @@ void ViewModel::ClearEventTokenVectors()
     m_IsExpandedChangedEventTokenVector.clear();
     m_selectedNodeChildrenChangedEventTokenVector.clear();
 }
+
+#pragma region TreeViewChildrenEditScope
+
+thread_local unsigned int TreeViewChildrenEditScope::s_depth{ 0 };
+thread_local std::vector<std::pair<winrt::weak_ref<ViewModel>, winrt::TreeViewNode>> TreeViewChildrenEditScope::s_deferredParents{};
+
+TreeViewChildrenEditScope::~TreeViewChildrenEditScope()
+{
+    // An exception ended the edit before Complete: drop the updates it deferred.
+    if (!m_isCompleted && --s_depth == 0)
+    {
+        s_deferredParents.clear();
+    }
+}
+
+void TreeViewChildrenEditScope::Complete()
+{
+    MUX_ASSERT(!m_isCompleted);
+    m_isCompleted = true;
+    if (--s_depth == 0)
+    {
+        // Updating a parent raises SelectedNodes.VectorChanged, whose handlers can edit children again.
+        while (!s_deferredParents.empty())
+        {
+            const auto deferredParents = std::move(s_deferredParents);
+            s_deferredParents.clear();
+            for (auto const& [weakViewModel, parentNode] : deferredParents)
+            {
+                if (const auto viewModel = weakViewModel.get())
+                {
+                    viewModel->UpdateParentSelectionAfterChildrenEdit(parentNode);
+                }
+            }
+        }
+    }
+}
+
+void TreeViewChildrenEditScope::DeferParentSelectionUpdate(ViewModel& viewModel, winrt::TreeViewNode const& parentNode)
+{
+    const bool isDeferred = std::any_of(s_deferredParents.cbegin(), s_deferredParents.cend(),
+        [&parentNode](auto const& deferredParent) { return deferredParent.second == parentNode; });
+    if (!isDeferred)
+    {
+        s_deferredParents.emplace_back(viewModel.get_weak(), parentNode);
+    }
+}
+
+#pragma endregion
