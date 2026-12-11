@@ -18,6 +18,16 @@ public:
         TEST_METHOD_PROPERTY(L"Classification", L"Integration")
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(SkipBrushTransitionsBeforeFirstDraw)
+        TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(CleanUpUndrawnBrushTransition)
+        TEST_METHOD_PROPERTY(L"Classification", L"Integration")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
 };
 
 } } } } } }

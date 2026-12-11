@@ -11,6 +11,7 @@
 #include "WUCBrushManager.h"
 #include "SharedTransitionAnimations.h"
 #include "MockEasingFunctions.h"
+#include "PropertyTransitions.h"
 
 namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Brushes {
 
@@ -95,6 +96,67 @@ void SolidColorBrushUnitTests::ValidateSetUpSolidColorBrushTransition()
         WUComp::ICompositionBrush* wucBrush5 = brushManager.GetColorBrush(&brush, { &element1, ElementBrushProperty::Fill }).Get();
         VERIFY_ARE_EQUAL(defaultBrush, wucBrush5);
     }
+}
+
+void SolidColorBrushUnitTests::SkipBrushTransitionsBeforeFirstDraw()
+{
+    WUCBrushManager brushManager;
+    CSolidColorBrush firstBrush;
+    CSolidColorBrush secondBrush;
+    secondBrush.m_rgb = 0xff123456;
+    CUIElement element;
+
+    #pragma warning(suppress: 6387) // This test does not need core services.
+    CREATEPARAMETERS cp(nullptr);
+    xref_ptr<CDependencyObject> transition;
+    VERIFY_SUCCEEDED(CBrushTransition::Create(transition.ReleaseAndGetAddressOf(), &cp));
+    const auto& brushTransition = *static_cast<CBrushTransition*>(transition.get());
+
+    VERIFY_IS_FALSE(element.IsInPCScene());
+
+    LOG_OUTPUT(L"> An initial background must not fade in from transparent before the first draw.");
+    brushManager.SetUpBrushTransitionIfAllowed(nullptr, &firstBrush, element, ElementBrushProperty::Fill, brushTransition);
+    VERIFY_IS_FALSE(brushManager.HasActiveBrushTransitions(&element));
+
+    LOG_OUTPUT(L"> Repeated background changes before the first draw must not queue a transition.");
+    brushManager.SetUpBrushTransitionIfAllowed(&firstBrush, &secondBrush, element, ElementBrushProperty::Fill, brushTransition);
+    VERIFY_IS_TRUE(brushManager.m_wucColorBrushTransitions->empty());
+}
+
+void SolidColorBrushUnitTests::CleanUpUndrawnBrushTransition()
+{
+    WUCBrushManager brushManager;
+    CSolidColorBrush firstBrush;
+    CSolidColorBrush secondBrush;
+    CUIElement element;
+    CUIElement otherElement;
+    const wf::TimeSpan duration = {0};
+
+    #pragma warning(suppress: 6387) // This test does not need core services.
+    CREATEPARAMETERS cp(nullptr);
+    xref_ptr<CDependencyObject> transition;
+    VERIFY_SUCCEEDED(CBrushTransition::Create(transition.ReleaseAndGetAddressOf(), &cp));
+    const auto& brushTransition = *static_cast<CBrushTransition*>(transition.get());
+
+    LOG_OUTPUT(L"> Seed pending transitions to model a background change followed by leaving the scene.");
+    brushManager.SetUpBrushTransitionIfAllowedHelper(&firstBrush, &secondBrush, element, ElementBrushProperty::Fill, duration);
+    brushManager.SetUpBrushTransitionIfAllowedHelper(&firstBrush, &secondBrush, element, ElementBrushProperty::Stroke, duration);
+    brushManager.SetUpBrushTransitionIfAllowedHelper(&firstBrush, &secondBrush, otherElement, ElementBrushProperty::Fill, duration);
+    VERIFY_ARE_EQUAL(static_cast<size_t>(3), brushManager.m_wucColorBrushTransitions->size());
+    VERIFY_IS_FALSE(element.IsInPCScene());
+
+    LOG_OUTPUT(L"> Even a same-brush assignment must clear the pending transition while outside the scene.");
+    brushManager.SetUpBrushTransitionIfAllowed(&secondBrush, &secondBrush, element, ElementBrushProperty::Fill, brushTransition);
+    VERIFY_IS_FALSE(brushManager.HasActiveBrushTransition(&element, ElementBrushProperty::Fill));
+    VERIFY_IS_TRUE(brushManager.HasActiveBrushTransition(&element, ElementBrushProperty::Stroke));
+    VERIFY_IS_TRUE(brushManager.HasActiveBrushTransition(&otherElement, ElementBrushProperty::Fill));
+    VERIFY_ARE_EQUAL(static_cast<size_t>(2), brushManager.m_wucColorBrushTransitions->size());
+
+    LOG_OUTPUT(L"> Clearing the brush must also clear a pending transition without affecting other elements.");
+    brushManager.SetUpBrushTransitionIfAllowed(&secondBrush, nullptr, element, ElementBrushProperty::Stroke, brushTransition);
+    VERIFY_IS_FALSE(brushManager.HasActiveBrushTransitions(&element));
+    VERIFY_IS_TRUE(brushManager.HasActiveBrushTransitions(&otherElement));
+    VERIFY_ARE_EQUAL(static_cast<size_t>(1), brushManager.m_wucColorBrushTransitions->size());
 }
 
 } } } } } }

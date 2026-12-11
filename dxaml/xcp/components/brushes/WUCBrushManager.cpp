@@ -520,6 +520,13 @@ void WUCBrushManager::SetUpBrushTransitionIfAllowed(
     ElementBrushProperty elementBrushProperty,
     const CBrushTransition& brushTransition)
 {
+    if (!element.IsInPCScene())
+    {
+        // There is no rendered brush to transition from, including after leaving the scene.
+        CleanUpBrushTransition(element, elementBrushProperty);
+        return;
+    }
+
     if (from != to)
     {
         wf::TimeSpan duration = brushTransition.GetDuration();
