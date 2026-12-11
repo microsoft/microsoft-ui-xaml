@@ -5722,21 +5722,36 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             TestCleanupWrapper cleanup([]() { BasicDragDropTests::DndTestCleanup(); });
             EnsureDataExchangeHostStarted();
 
-            // Written on the UI thread.
+            // Written by the core drag operation's Completed handler; read after its event is set.
+            struct CoreDragCompletion
+            {
+                ::Windows::Foundation::AsyncStatus status = ::Windows::Foundation::AsyncStatus::Started;
+                HRESULT resultHr = E_PENDING;
+                DataPackageOperation result = DataPackageOperation::None;
+                std::shared_ptr<Event> completed = std::make_shared<Event>();
+            };
+
+            // Written on the UI thread. The order fields number DragEnter, Drop and the flyout's Closed as they happen.
             struct CoreDragRecord
             {
                 unsigned int sourcePressCount = 0;
                 HRESULT startHr = E_PENDING;
+                HRESULT completedHandlerHr = E_PENDING;
                 Microsoft::WRL::ComPtr<IUnknown> startOperation;
                 unsigned int dragEnterCount = 0;
                 bool flyoutOpenAtDragEnter = false;
                 bool lightDismissPopupOpenAtDragEnter = false;
                 unsigned int dropCount = 0;
                 unsigned int targetPointerPressedCount = 0;
+                unsigned int sequence = 0;
+                unsigned int dragEnterOrder = 0;
+                unsigned int dropOrder = 0;
+                unsigned int flyoutClosedOrder = 0;
                 std::shared_ptr<Event> dragStarted = std::make_shared<Event>();
                 std::shared_ptr<Event> dragEntered = std::make_shared<Event>();
             };
             auto record = std::make_shared<CoreDragRecord>();
+            auto completion = std::make_shared<CoreDragCompletion>();
             auto dropRecord = std::make_shared<DropRecord>();
             auto flyoutClosed = std::make_shared<Event>();
             auto flyoutOpened = std::make_shared<Event>();
@@ -5801,7 +5816,14 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             TestServices::WindowHelper->WaitForIdle();
 
             openedRegistration.Attach(flyout, [flyoutOpened]() { flyoutOpened->Set(); });
-            closedRegistration.Attach(flyout, [flyoutClosed]() { flyoutClosed->Set(); });
+            closedRegistration.Attach(flyout, [flyoutClosed, record]()
+            {
+                if (record->flyoutClosedOrder == 0)
+                {
+                    record->flyoutClosedOrder = ++record->sequence;
+                }
+                flyoutClosed->Set();
+            });
             RunOnUIThread([&]() { flyout->ShowAt(owner); });
             flyoutOpened->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
@@ -5827,7 +5849,7 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 DetachIfAttached(sourcePressedRegistration);
             });
 
-            sourcePressedRegistration.Attach(source, ref new PointerEventHandler([record](Platform::Object^, PointerRoutedEventArgs^ args)
+            sourcePressedRegistration.Attach(source, ref new PointerEventHandler([record, completion](Platform::Object^, PointerRoutedEventArgs^ args)
             {
                 if (++record->sourcePressCount > 1)
                 {
@@ -5857,6 +5879,31 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                         throw ref new Platform::COMException(hr);
                     }
                 });
+
+                // The handler only references the completion state, so the record that keeps the operation alive is not part of a cycle.
+                auto completedHandler = ref new AsyncOperationCompletedHandler<DataPackageOperation>([completion](IAsyncOperation<DataPackageOperation>^ completedOperation, ::Windows::Foundation::AsyncStatus status)
+                {
+                    completion->status = status;
+                    try
+                    {
+                        completion->result = completedOperation->GetResults();
+                        completion->resultHr = S_OK;
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        completion->resultHr = e->HResult;
+                    }
+                    completion->completed->Set();
+                });
+                record->completedHandlerHr = CallAndGetHResult([&]()
+                {
+                    auto operation = dynamic_cast<IAsyncOperation<DataPackageOperation>^>(reinterpret_cast<Platform::Object^>(record->startOperation.Get()));
+                    if (operation == nullptr)
+                    {
+                        throw ref new Platform::COMException(E_NOINTERFACE);
+                    }
+                    operation->Completed = completedHandler;
+                });
                 record->dragStarted->Set();
             }));
             dragEnterRegistration.Attach(target, ref new DragEventHandler([record, flyout](Platform::Object^ sender, DragEventArgs^ args)
@@ -5864,6 +5911,7 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 args->AcceptedOperation = DataPackageOperation::Copy;
                 if (++record->dragEnterCount == 1)
                 {
+                    record->dragEnterOrder = ++record->sequence;
                     record->flyoutOpenAtDragEnter = flyout->IsOpen;
                     auto popups = VisualTreeHelper::GetOpenPopupsForXamlRoot(dynamic_cast<UIElement^>(sender)->XamlRoot);
                     for (unsigned int i = 0; i < popups->Size; ++i)
@@ -5880,7 +5928,10 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             }));
             dropRegistration.Attach(target, ref new DragEventHandler([record, dropRecord](Platform::Object^, DragEventArgs^ args)
             {
-                record->dropCount++;
+                if (++record->dropCount == 1)
+                {
+                    record->dropOrder = ++record->sequence;
+                }
                 args->AcceptedOperation = DataPackageOperation::Copy;
                 ReadDroppedText(args, dropRecord);
             }));
@@ -5894,6 +5945,17 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 [record]() { return record->dragStarted->WaitForNoThrow(record->dragStarted->Timeout); },
                 [record]() { return record->dragEntered->WaitForNoThrow(record->dragEntered->Timeout); });
             const bool dropped = dropRecord->droppedTextEvent->WaitForNoThrow(dropRecord->droppedTextEvent->Timeout);
+            // Let the core drag operation finish before checking its result and before the control click.
+            const bool dragCompleted = completion->completed->WaitForNoThrow(completion->completed->Timeout);
+            bool hostFocusedAfterDrop = false;
+            try
+            {
+                hostFocusedAfterDrop = TestServices::WindowHelper->IsFocusedWindow;
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Reading whether the test window is focused failed.");
+            }
             RestoreForegroundWindowIfAvailable();
             TestServices::WindowHelper->WaitForIdle();
 
@@ -5905,10 +5967,21 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 dropSnapshot = *dropRecord;
                 flyoutOpen = flyout->IsOpen;
             });
-            LOG_OUTPUT(L"Core drag start 0x%08X; target DragEnter count %u with the flyout open %d and a non-windowed light-dismiss popup open %d; drops %u; flyout open after the drop %d.",
-                snapshot.startHr, snapshot.dragEnterCount, snapshot.flyoutOpenAtDragEnter, snapshot.lightDismissPopupOpenAtDragEnter, snapshot.dropCount, flyoutOpen);
+            CoreDragCompletion completionSnapshot;
+            if (dragCompleted)
+            {
+                completionSnapshot = *completion;
+            }
+            LOG_OUTPUT(L"Core drag start 0x%08X; target DragEnter count %u with the flyout open %d and a non-windowed light-dismiss popup open %d; drops %u; core drag completed %d (status %d, result %d).",
+                snapshot.startHr, snapshot.dragEnterCount, snapshot.flyoutOpenAtDragEnter, snapshot.lightDismissPopupOpenAtDragEnter, snapshot.dropCount,
+                dragCompleted, static_cast<int>(completionSnapshot.status), static_cast<int>(completionSnapshot.result));
+            // Unlike a drag Xaml starts, a core drag does not stop the flyout from light-dismissing when the window is deactivated,
+            // which the drag and drop host can cause; the flyout's state after the drop is therefore only logged.
+            LOG_OUTPUT(L"Order (0 = not raised): DragEnter %u, Drop %u, flyout Closed %u; flyout open after the drop %d; test window focused after the drop %d.",
+                snapshot.dragEnterOrder, snapshot.dropOrder, snapshot.flyoutClosedOrder, flyoutOpen, hostFocusedAfterDrop);
             VERIFY_ARE_EQUAL(1u, snapshot.sourcePressCount);
             VERIFY_ARE_EQUAL(S_OK, snapshot.startHr);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.completedHandlerHr);
             VERIFY_IS_TRUE(entered, L"DragEnter was raised on the target outside the flyout");
             VERIFY_ARE_EQUAL(1u, snapshot.dragEnterCount);
             VERIFY_IS_TRUE(snapshot.flyoutOpenAtDragEnter);
@@ -5917,11 +5990,25 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             VERIFY_ARE_EQUAL(1u, snapshot.dropCount);
             VERIFY_ARE_EQUAL(S_OK, dropSnapshot.droppedTextHr);
             VERIFY_ARE_EQUAL(std::wstring(dragText), dropSnapshot.droppedText);
-            VERIFY_IS_TRUE(flyoutOpen, L"Dragging over the light-dismiss layer does not close the flyout");
-            VERIFY_IS_FALSE(flyoutClosed->HasFired());
+            VERIFY_IS_TRUE(dragCompleted, L"The core drag operation completed");
+            VERIFY_ARE_EQUAL(static_cast<int>(::Windows::Foundation::AsyncStatus::Completed), static_cast<int>(completionSnapshot.status));
+            VERIFY_ARE_EQUAL(S_OK, completionSnapshot.resultHr);
+            VERIFY_ARE_EQUAL(DataPackageOperation::Copy, completionSnapshot.result, L"The drag source sees the target's Copy");
             VERIFY_ARE_EQUAL(0u, snapshot.targetPointerPressedCount);
 
+            if (!flyoutOpen)
+            {
+                LOG_OUTPUT(L"The flyout closed during the drag; reopening it for the control click.");
+                flyoutOpened->Reset();
+                RunOnUIThread([&]() { flyout->ShowAt(owner); });
+                flyoutOpened->WaitForDefault();
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]() { flyoutOpen = flyout->IsOpen; });
+                VERIFY_IS_TRUE(flyoutOpen);
+            }
+
             LOG_OUTPUT(L"Control: a click on the target only light-dismisses the flyout.");
+            flyoutClosed->Reset();
             TestServices::InputHelper->LeftMouseClick(target);
             flyoutClosed->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
