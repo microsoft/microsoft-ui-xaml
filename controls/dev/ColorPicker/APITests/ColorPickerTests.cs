@@ -341,6 +341,71 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: set a ColorSpectrum's HsvColor to fully saturated, full-value colors whose hue is outside [0, 360):
+        //           exactly 360, 420, 720 (more than one turn), -60, -240 and -360, then a hue inside the range.
+        // Expected: the hue is taken modulo 360, so Color becomes red for 360, 720 and -360, yellow for 420 (60), magenta
+        //           for -60 (300), and green for -240 (120); every change of the resulting color raises one ColorChanged
+        //           whose NewColor is that color; a hue of 240 then gives blue.
+        // A failure means: HSV to RGB conversion (HsvToRgb) does not wrap hues outside [0, 360), so a color picker that
+        //           receives such a hue (for example from an app or a binding) shows the wrong color.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ColorSpectrum maps HsvColor hues outside [0, 360) to the color of the hue modulo 360.")]
+        public void ColorSpectrumWrapsHuesOutsideTheColorWheel()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                ColorSpectrum colorSpectrum = new ColorSpectrum();
+                var newColors = new global::System.Collections.Generic.List<Color>();
+                TypedEventHandler<ColorSpectrum, ColorChangedEventArgs> handler = (sender, args) => newColors.Add(args.NewColor);
+                colorSpectrum.ColorChanged += handler;
+                try
+                {
+                    var red = Microsoft.UI.ColorHelper.FromArgb(255, 255, 0, 0);
+                    var yellow = Microsoft.UI.ColorHelper.FromArgb(255, 255, 255, 0);
+                    var green = Microsoft.UI.ColorHelper.FromArgb(255, 0, 255, 0);
+                    var blue = Microsoft.UI.ColorHelper.FromArgb(255, 0, 0, 255);
+                    var magenta = Microsoft.UI.ColorHelper.FromArgb(255, 255, 0, 255);
+
+                    var cases = new (float Hue, Color Expected, string Name)[]
+                    {
+                        (360.0f, red, "red"),
+                        (420.0f, yellow, "yellow"),
+                        (720.0f, red, "red"),
+                        (-60.0f, magenta, "magenta"),
+                        (-240.0f, green, "green"),
+                        (-360.0f, red, "red"),
+                        (240.0f, blue, "blue"),
+                    };
+
+                    Color previous = colorSpectrum.Color;
+                    int expectedEvents = 0;
+                    foreach (var testCase in cases)
+                    {
+                        colorSpectrum.HsvColor = new Vector4() { X = testCase.Hue, Y = 1.0f, Z = 1.0f, W = 1.0f };
+                        Verify.AreEqual(testCase.Expected, colorSpectrum.Color, $"Hue {testCase.Hue} gives {testCase.Name}");
+                        if (!testCase.Expected.Equals(previous))
+                        {
+                            expectedEvents++;
+                            Verify.AreEqual(expectedEvents, newColors.Count, $"Hue {testCase.Hue}: one ColorChanged for the new color");
+                            if (newColors.Count == expectedEvents)
+                            {
+                                Verify.AreEqual(testCase.Expected, newColors[expectedEvents - 1], $"Hue {testCase.Hue}: ColorChanged.NewColor");
+                            }
+                        }
+                        previous = colorSpectrum.Color;
+                    }
+                }
+                catch (Exception e)
+                {
+                    Verify.Fail("Unexpected exception on the UI thread: " + e);
+                }
+                finally
+                {
+                    colorSpectrum.ColorChanged -= handler;
+                }
+            });
+        }
+
         [TestMethod]
         public void ColorPickerDerivationTest()
         {

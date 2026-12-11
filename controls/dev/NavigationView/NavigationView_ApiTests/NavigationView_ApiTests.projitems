@@ -11,5 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationViewItemSeparatorStateTests.cs" />
   </ItemGroup>
 </Project>

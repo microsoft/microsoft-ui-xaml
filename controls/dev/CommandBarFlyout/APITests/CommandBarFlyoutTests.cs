@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using Windows.Foundation.Collections;
 using Windows.Foundation.Metadata;
 using Windows.System;
 using Microsoft.UI.Xaml;
@@ -71,6 +72,131 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
 
             CloseFlyout(commandBarFlyout);
+        }
+
+        // Scenario: open a CommandBarFlyout (6 primary, 3 secondary commands), then, while it is open, replace primary
+        //           command 0 and secondary command 2 (the last) with new buttons through the indexer, remove primary
+        //           command 1 and secondary command 0, and finally remove the new secondary button again.
+        // Expected: after each edit the inner CommandBar's PrimaryCommands and SecondaryCommands hold exactly the flyout's
+        //           commands in the same order: a replaced command is gone and its replacement is at the same index, a
+        //           removed command is gone and the later ones moved up, and the counts follow the flyout's counts. Each removal
+        //           changes the CommandBar's collection with exactly one ItemRemoved at the removed index; each replacement
+        //           reports an ItemChanged at the replaced index; no edit resets the CommandBar's collection.
+        // A failure means: SharedHelpers::ForwardVectorChange no longer forwards ItemChanged/ItemRemoved changes, so an
+        //           open CommandBarFlyout shows stale or missing commands after the app edits its command lists.
+        [TestMethod]
+        [TestProperty("Description", "Verifies replacing and removing commands of an open CommandBarFlyout is propagated to its CommandBar.")]
+        public void VerifyFlyoutCommandReplacementsAndRemovalsArePropagatedToTheCommandBar()
+        {
+            CommandBarFlyout commandBarFlyout = null;
+            Button commandBarFlyoutTarget = null;
+
+            SetupCommandBarFlyoutTest(out commandBarFlyout, out commandBarFlyoutTarget);
+            OpenFlyout(commandBarFlyout, commandBarFlyoutTarget);
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    try
+                    {
+                        Popup flyoutPopup = VisualTreeHelper.GetOpenPopupsForXamlRoot(commandBarFlyout.XamlRoot).Last();
+                        CommandBar commandBar = TestUtilities.FindDescendents<CommandBar>(flyoutPopup).Single();
+                        VerifyCommandsMatch(commandBarFlyout, commandBar, 6, 3, "After opening");
+
+                        // The CommandBar's own collection changes, as "Primary:<CollectionChange>@<Index>" / "Secondary:...".
+                        var commandBarEvents = new List<string>();
+                        VectorChangedEventHandler<ICommandBarElement> onPrimaryChanged = (sender, args) => commandBarEvents.Add("Primary:" + args.CollectionChange + "@" + args.Index);
+                        VectorChangedEventHandler<ICommandBarElement> onSecondaryChanged = (sender, args) => commandBarEvents.Add("Secondary:" + args.CollectionChange + "@" + args.Index);
+                        commandBar.PrimaryCommands.VectorChanged += onPrimaryChanged;
+                        commandBar.SecondaryCommands.VectorChanged += onSecondaryChanged;
+                        void VerifyCommandBarEvents(string expected, string when)
+                        {
+                            Verify.AreEqual(expected, string.Join(",", commandBarEvents), when + ": exactly this change of the CommandBar's commands (no reset, no extra events)");
+                            commandBarEvents.Clear();
+                        }
+
+                        // A replacement may be reported by the CommandBar's collection with more than one event, so only the
+                        // forwarded change itself is required: an ItemChanged at the replaced index, and no reset.
+                        void VerifyCommandBarReplacementEvents(string expectedChange, string when)
+                        {
+                            string events = string.Join(",", commandBarEvents);
+                            Verify.IsTrue(commandBarEvents.Contains(expectedChange), when + ": the CommandBar's commands report " + expectedChange + " (events: " + events + ")");
+                            Verify.IsFalse(commandBarEvents.Any(change => change.Contains(":Reset@")), when + ": the CommandBar's commands are not reset (events: " + events + ")");
+                            commandBarEvents.Clear();
+                        }
+
+                        try
+                        {
+                            var oldPrimary0 = commandBarFlyout.PrimaryCommands[0];
+                            var newPrimary0 = new AppBarButton() { Label = "New primary", Icon = new SymbolIcon(Symbol.Add) };
+                            commandBarFlyout.PrimaryCommands[0] = newPrimary0;
+                            VerifyCommandBarReplacementEvents("Primary:ItemChanged@0", "After replacing primary command 0");
+                            VerifyCommandsMatch(commandBarFlyout, commandBar, 6, 3, "After replacing primary command 0");
+                            Verify.AreEqual(newPrimary0, commandBar.PrimaryCommands[0], "The replacement is the CommandBar's primary command 0");
+                            Verify.IsFalse(commandBar.PrimaryCommands.Contains(oldPrimary0), "The replaced primary command is no longer in the CommandBar");
+
+                            var oldSecondary2 = commandBarFlyout.SecondaryCommands[2];
+                            var newSecondary2 = new AppBarButton() { Label = "New secondary" };
+                            commandBarFlyout.SecondaryCommands[2] = newSecondary2;
+                            VerifyCommandBarReplacementEvents("Secondary:ItemChanged@2", "After replacing the last secondary command");
+                            VerifyCommandsMatch(commandBarFlyout, commandBar, 6, 3, "After replacing the last secondary command");
+                            Verify.AreEqual(newSecondary2, commandBar.SecondaryCommands[2], "The replacement is the CommandBar's secondary command 2");
+                            Verify.IsFalse(commandBar.SecondaryCommands.Contains(oldSecondary2), "The replaced secondary command is no longer in the CommandBar");
+
+                            var removedPrimary1 = commandBarFlyout.PrimaryCommands[1];
+                            var primary2 = commandBarFlyout.PrimaryCommands[2];
+                            commandBarFlyout.PrimaryCommands.RemoveAt(1);
+                            VerifyCommandBarEvents("Primary:ItemRemoved@1", "After removing primary command 1");
+                            VerifyCommandsMatch(commandBarFlyout, commandBar, 5, 3, "After removing primary command 1");
+                            Verify.IsFalse(commandBar.PrimaryCommands.Contains(removedPrimary1), "The removed primary command is no longer in the CommandBar");
+                            Verify.AreEqual(primary2, commandBar.PrimaryCommands[1], "The next primary command moved up to index 1");
+
+                            var removedSecondary0 = commandBarFlyout.SecondaryCommands[0];
+                            commandBarFlyout.SecondaryCommands.RemoveAt(0);
+                            VerifyCommandBarEvents("Secondary:ItemRemoved@0", "After removing secondary command 0");
+                            VerifyCommandsMatch(commandBarFlyout, commandBar, 5, 2, "After removing secondary command 0");
+                            Verify.IsFalse(commandBar.SecondaryCommands.Contains(removedSecondary0), "The removed secondary command is no longer in the CommandBar");
+                            Verify.AreEqual(newSecondary2, commandBar.SecondaryCommands[1], "The new secondary command moved up to index 1");
+
+                            commandBarFlyout.SecondaryCommands.RemoveAt(1);
+                            VerifyCommandBarEvents("Secondary:ItemRemoved@1", "After removing the new secondary command");
+                            VerifyCommandsMatch(commandBarFlyout, commandBar, 5, 1, "After removing the new secondary command");
+                            Verify.IsFalse(commandBar.SecondaryCommands.Contains(newSecondary2), "The removed replacement is no longer in the CommandBar");
+                        }
+                        finally
+                        {
+                            commandBar.PrimaryCommands.VectorChanged -= onPrimaryChanged;
+                            commandBar.SecondaryCommands.VectorChanged -= onSecondaryChanged;
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        Verify.Fail("Unexpected exception on the UI thread: " + e);
+                    }
+                });
+                IdleSynchronizer.Wait();
+            }
+            finally
+            {
+                CloseFlyout(commandBarFlyout);
+            }
+        }
+
+        private static void VerifyCommandsMatch(CommandBarFlyout flyout, CommandBar commandBar, int expectedPrimaryCount, int expectedSecondaryCount, string when)
+        {
+            Verify.AreEqual(expectedPrimaryCount, flyout.PrimaryCommands.Count, when + ": flyout primary command count");
+            Verify.AreEqual(expectedSecondaryCount, flyout.SecondaryCommands.Count, when + ": flyout secondary command count");
+            Verify.AreEqual(flyout.PrimaryCommands.Count, commandBar.PrimaryCommands.Count, when + ": CommandBar primary command count");
+            Verify.AreEqual(flyout.SecondaryCommands.Count, commandBar.SecondaryCommands.Count, when + ": CommandBar secondary command count");
+            for (int i = 0; i < Math.Min(flyout.PrimaryCommands.Count, commandBar.PrimaryCommands.Count); i++)
+            {
+                Verify.AreEqual(flyout.PrimaryCommands[i], commandBar.PrimaryCommands[i], when + ": primary command " + i);
+            }
+            for (int i = 0; i < Math.Min(flyout.SecondaryCommands.Count, commandBar.SecondaryCommands.Count); i++)
+            {
+                Verify.AreEqual(flyout.SecondaryCommands[i], commandBar.SecondaryCommands[i], when + ": secondary command " + i);
+            }
         }
 
         private enum CommandBarSizingOptions
