@@ -18,6 +18,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="$(MSBuildThisFileDirectory)CommandBarFlyoutCoveragePage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="$(MSBuildThisFileDirectory)ExtraCommandBarFlyoutPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -33,6 +37,9 @@
     </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)CommandBarFlyoutPage.xaml.cs">
       <DependentUpon>CommandBarFlyoutPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)CommandBarFlyoutCoveragePage.xaml.cs">
+      <DependentUpon>CommandBarFlyoutCoveragePage.xaml</DependentUpon>
     </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)ExtraCommandBarFlyoutPage.xaml.cs">
       <DependentUpon>ExtraCommandBarFlyoutPage.xaml</DependentUpon>
