@@ -1,0 +1,466 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+using System;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using Windows.Globalization.NumberFormatting;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using MUXControlsTestApp.Utilities;
+using Common;
+
+using WEX.TestExecution;
+using WEX.TestExecution.Markup;
+using WEX.Logging.Interop;
+
+namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
+{
+    // Additional NumberBox coverage: the typed accessors of the TextBox-forwarded properties, the NumberFormatter
+    // validation, incomplete expressions, LabeledBy forwarding and the Compact spin-button popup.
+    [TestClass]
+    public partial class NumberBoxCoverageTests : ApiTestBase
+    {
+        // Scenario: read the defaults of, then set and read back, every TextBox-forwarded NumberBox property
+        //     (Description, InputScope, PlaceholderText, PreventKeyboardDisplayOnProgrammaticFocus, SelectionFlyout,
+        //     SelectionHighlightColor, TextAlignment, TextReadingOrder) and Value, through the typed CLR properties and
+        //     through the DependencyProperty identifiers; then load the control.
+        // Expected: documented defaults; each typed setter/getter agrees with GetValue/SetValue of its identifier and
+        //     with the value stored; the inner InputBox/description presenter show the values once loaded.
+        // Failure means: a generated NumberBox typed accessor reads or writes the wrong dependency property, or a
+        //     property is no longer forwarded to the template's TextBox.
+        [TestMethod]
+        public void VerifyTypedPropertiesRoundTripThroughDependencyProperties()
+        {
+            NumberBox numberBox = null;
+            MenuFlyout selectionFlyout = null;
+            SolidColorBrush highlightBrush = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox();
+
+                Verify.IsNull(numberBox.Description);
+                Verify.AreEqual("", numberBox.PlaceholderText);
+                Verify.IsFalse(numberBox.PreventKeyboardDisplayOnProgrammaticFocus);
+                Verify.IsNull(numberBox.SelectionFlyout);
+                Verify.IsNull(numberBox.SelectionHighlightColor);
+                Verify.AreEqual(TextAlignment.Left, numberBox.TextAlignment);
+                Verify.AreEqual(TextReadingOrder.Default, numberBox.TextReadingOrder);
+                Verify.IsTrue(double.IsNaN(numberBox.Value), "The default Value is NaN (no value).");
+                Verify.IsNotNull(numberBox.InputScope);
+                if (numberBox.InputScope != null)
+                {
+                    Verify.AreEqual(1, numberBox.InputScope.Names.Count);
+                    Verify.AreEqual(InputScopeNameValue.Number, numberBox.InputScope.Names[0].NameValue, "The default InputScope is Number.");
+                }
+
+                selectionFlyout = new MenuFlyout();
+                highlightBrush = new SolidColorBrush(Microsoft.UI.Colors.Orange);
+                var inputScope = new InputScope();
+                inputScope.Names.Add(new InputScopeName { NameValue = InputScopeNameValue.CurrencyAmountAndSymbol });
+
+                numberBox.Description = "A description";
+                numberBox.InputScope = inputScope;
+                numberBox.PlaceholderText = "Enter a number";
+                numberBox.PreventKeyboardDisplayOnProgrammaticFocus = true;
+                numberBox.SelectionFlyout = selectionFlyout;
+                numberBox.SelectionHighlightColor = highlightBrush;
+                numberBox.TextAlignment = TextAlignment.Right;
+                numberBox.TextReadingOrder = TextReadingOrder.DetectFromContent;
+                numberBox.Value = 12.5;
+
+                Verify.AreEqual("A description", numberBox.Description);
+                Verify.AreEqual("A description", numberBox.GetValue(NumberBox.DescriptionProperty));
+                Verify.AreEqual(InputScopeNameValue.CurrencyAmountAndSymbol, numberBox.InputScope.Names[0].NameValue);
+                Verify.IsTrue(ReferenceEquals(numberBox.InputScope, numberBox.GetValue(NumberBox.InputScopeProperty)));
+                Verify.AreEqual("Enter a number", numberBox.PlaceholderText);
+                Verify.AreEqual("Enter a number", numberBox.GetValue(NumberBox.PlaceholderTextProperty));
+                Verify.IsTrue(numberBox.PreventKeyboardDisplayOnProgrammaticFocus);
+                Verify.AreEqual(true, numberBox.GetValue(NumberBox.PreventKeyboardDisplayOnProgrammaticFocusProperty));
+                Verify.IsTrue(ReferenceEquals(selectionFlyout, numberBox.SelectionFlyout));
+                Verify.IsTrue(ReferenceEquals(selectionFlyout, numberBox.GetValue(NumberBox.SelectionFlyoutProperty)));
+                Verify.IsTrue(ReferenceEquals(highlightBrush, numberBox.SelectionHighlightColor));
+                Verify.IsTrue(ReferenceEquals(highlightBrush, numberBox.GetValue(NumberBox.SelectionHighlightColorProperty)));
+                Verify.AreEqual(TextAlignment.Right, numberBox.TextAlignment);
+                Verify.AreEqual(TextAlignment.Right, (TextAlignment)numberBox.GetValue(NumberBox.TextAlignmentProperty));
+                Verify.AreEqual(TextReadingOrder.DetectFromContent, numberBox.TextReadingOrder);
+                Verify.AreEqual(TextReadingOrder.DetectFromContent, (TextReadingOrder)numberBox.GetValue(NumberBox.TextReadingOrderProperty));
+                Verify.AreEqual(12.5, numberBox.Value);
+                Verify.AreEqual(12.5, (double)numberBox.GetValue(NumberBox.ValueProperty));
+
+                // The dependency-property route and the typed route are the same storage.
+                numberBox.SetValue(NumberBox.PlaceholderTextProperty, "Changed via DP");
+                Verify.AreEqual("Changed via DP", numberBox.PlaceholderText);
+                numberBox.SetValue(NumberBox.ValueProperty, 3.0);
+                Verify.AreEqual(3.0, numberBox.Value);
+                numberBox.Value = double.NaN;
+                Verify.IsTrue(double.IsNaN(numberBox.Value), "NaN clears the value.");
+                numberBox.PlaceholderText = "Enter a number";
+
+                Content = numberBox;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var inputBox = TestUtilities.FindDescendents<TextBox>(numberBox).FirstOrDefault(e => e.Name == "InputBox");
+                // The InputBox's own TextBox template also contains a "DescriptionPresenter" (its own, unset Description), so
+                // select the NumberBox's presenter: the one that is not inside the InputBox.
+                var descriptionPresenter = inputBox == null ? null : TestUtilities.FindDescendents<ContentPresenter>(numberBox)
+                    .FirstOrDefault(e => e.Name == "DescriptionPresenter" && !IsDescendantOf(e, inputBox));
+                Verify.IsNotNull(inputBox, "The template should contain the InputBox.");
+                Verify.IsNotNull(descriptionPresenter, "The template should contain the DescriptionPresenter.");
+                if (inputBox == null || descriptionPresenter == null)
+                {
+                    return;
+                }
+
+                Verify.AreEqual("Enter a number", inputBox.PlaceholderText);
+                Verify.IsTrue(inputBox.PreventKeyboardDisplayOnProgrammaticFocus);
+                Verify.IsTrue(ReferenceEquals(selectionFlyout, inputBox.SelectionFlyout));
+                Verify.IsTrue(ReferenceEquals(highlightBrush, inputBox.SelectionHighlightColor));
+                Verify.AreEqual(TextAlignment.Right, inputBox.TextAlignment);
+                Verify.AreEqual(TextReadingOrder.DetectFromContent, inputBox.TextReadingOrder);
+                Verify.AreEqual(InputScopeNameValue.CurrencyAmountAndSymbol, inputBox.InputScope.Names[0].NameValue);
+                Verify.AreEqual("A description", descriptionPresenter.Content);
+            });
+        }
+
+        // Scenario: assign a NumberFormatter that implements INumberFormatter2 but not INumberParser, and (on another
+        //     NumberBox) one that implements both and then drive the box through it.
+        // Expected: the first assignment throws ArgumentException; the second is accepted, is used to format Value
+        //     and to parse typed text.
+        // Failure means: NumberBox::ValidateNumberFormatter stops rejecting formatters that cannot parse (the box would
+        //     later fail while validating input) or stops accepting valid custom formatters.
+        [TestMethod]
+        public void VerifyNumberFormatterMustAlsoParse()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var rejecting = new NumberBox();
+                // Due to a bug in C#/WinRT (https://github.com/microsoft/CsWinRT/issues/430) the message isn't checked.
+                Verify.Throws<ArgumentException>(() => rejecting.NumberFormatter = new FormatterWithoutParser(),
+                    "A NumberFormatter that is not an INumberParser must be rejected.");
+
+                var accepting = new NumberBox();
+                var formatter = new FormatterWithParser();
+                accepting.NumberFormatter = formatter;
+                Content = accepting;
+                Content.UpdateLayout();
+
+                accepting.Value = 3.5;
+                Verify.AreEqual("<3.5>", accepting.Text, "Value is displayed through the custom formatter.");
+
+                accepting.Text = "<8.25>";
+                Verify.AreEqual(8.25, accepting.Value, "Typed text is parsed through the custom formatter.");
+                Verify.AreEqual("<8.25>", accepting.Text);
+            });
+        }
+
+        // Scenario: with expression evaluation on, commit "3 + 4" and then expressions that end in an operator without a
+        //     right operand ("5 *", "2 ^", "8 /", "1 -"); repeat the incomplete ones with validation disabled.
+        // Expected: the complete expression commits (7); an incomplete expression changes nothing: the value stays 7
+        //     and, with the default validation, the text reverts to "7"; with validation disabled the text is kept.
+        // Failure means: NumberBoxParser::ComputePostfixExpression evaluates an operator with fewer than two operands
+        //     (reading an empty stack), committing a garbage value or crashing.
+        [TestMethod]
+        public void VerifyIncompleteExpressionsAreRejected()
+        {
+            var numberBox = SetupNumberBox();
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                numberBox.AcceptsExpression = true;
+                numberBox.NumberFormatter = new DecimalFormatter(new[] { "en-US" }, "US") { IntegerDigits = 1, FractionDigits = 0 };
+
+                numberBox.Text = "3 + 4";
+                Verify.AreEqual(7.0, numberBox.Value, "A complete expression commits its result.");
+
+                foreach (string incomplete in new[] { "5 *", "2 ^", "8 /", "1 -", "1 +" })
+                {
+                    numberBox.Text = incomplete;
+                    Verify.AreEqual(7.0, numberBox.Value, "'" + incomplete + "' must not change the value.");
+                    Verify.AreEqual("7", numberBox.Text, "'" + incomplete + "' is reverted to the current value.");
+                }
+
+                numberBox.ValidationMode = NumberBoxValidationMode.Disabled;
+                numberBox.Text = "5 *";
+                Verify.AreEqual(7.0, numberBox.Value, "An incomplete expression does not change the value even without validation.");
+                Verify.AreEqual("5 *", numberBox.Text, "With validation disabled the invalid text is kept.");
+            });
+        }
+
+        // Scenario: set AutomationProperties.LabeledBy on a loaded NumberBox (twice), and on a NumberBox before its
+        //     template exists.
+        // Expected: the label is forwarded to the template's input TextBox immediately, and also when the template is
+        //     applied later.
+        // Failure means: NumberBox no longer re-evaluates the forwarded UIA properties when LabeledBy changes (or on
+        //     template application), so screen readers would not associate the label with the inner text box.
+        [TestMethod]
+        public void VerifyLabeledByIsForwardedToInputBox()
+        {
+            NumberBox loaded = null;
+            NumberBox late = null;
+            TextBlock firstLabel = null;
+            TextBlock secondLabel = null;
+            TextBlock lateLabel = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                firstLabel = new TextBlock { Text = "Quantity" };
+                secondLabel = new TextBlock { Text = "Amount" };
+                lateLabel = new TextBlock { Text = "Count" };
+
+                loaded = new NumberBox();
+                late = new NumberBox();
+                AutomationProperties.SetLabeledBy(late, lateLabel);
+
+                var panel = new StackPanel();
+                panel.Children.Add(firstLabel);
+                panel.Children.Add(secondLabel);
+                panel.Children.Add(lateLabel);
+                panel.Children.Add(loaded);
+                panel.Children.Add(late);
+                Content = panel;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var loadedInput = TestUtilities.FindDescendents<TextBox>(loaded).FirstOrDefault(e => e.Name == "InputBox");
+                var lateInput = TestUtilities.FindDescendents<TextBox>(late).FirstOrDefault(e => e.Name == "InputBox");
+                Verify.IsNotNull(loadedInput, "The template should contain the InputBox.");
+                Verify.IsNotNull(lateInput, "The template should contain the InputBox.");
+                if (loadedInput == null || lateInput == null)
+                {
+                    return;
+                }
+
+                Verify.IsNull(AutomationProperties.GetLabeledBy(loadedInput), "No label is forwarded before one is set.");
+                Verify.IsTrue(ReferenceEquals(lateLabel, AutomationProperties.GetLabeledBy(lateInput)), "A label set before the template existed is forwarded on template application.");
+
+                AutomationProperties.SetLabeledBy(loaded, firstLabel);
+                Verify.IsTrue(ReferenceEquals(firstLabel, AutomationProperties.GetLabeledBy(loadedInput)), "A label set on a loaded NumberBox is forwarded to the InputBox.");
+
+                AutomationProperties.SetLabeledBy(loaded, secondLabel);
+                Verify.IsTrue(ReferenceEquals(secondLabel, AutomationProperties.GetLabeledBy(loadedInput)), "A changed label is forwarded again.");
+                Verify.IsTrue(ReferenceEquals(secondLabel, AutomationProperties.GetLabeledBy(loaded)));
+            });
+        }
+
+        // Scenario: select the Compact spin-button placement, focus the input box, move focus away, and repeat with the
+        //     Inline and Hidden placements.
+        // Expected: Compact selects the SpinButtonsPopup state on the NumberBox and on its TextBox and opens the up/down
+        //     popup while the box has focus, closing it on lost focus; Inline and Hidden never open the popup and select
+        //     SpinButtonsVisible / SpinButtonsCollapsed.
+        // Failure means: NumberBox::UpdateSpinButtonPlacement no longer maps Compact to the popup state, or
+        //     OnNumberBoxGotFocus/OnNumberBoxLostFocus stop opening/closing the compact popup.
+        [TestMethod]
+        public void VerifyCompactSpinButtonsPopupOpensOnFocusAndClosesOnLostFocus()
+        {
+            NumberBox numberBox = null;
+            Button otherButton = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox { SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
+                otherButton = new Button { Content = "Other" };
+                var panel = new StackPanel();
+                panel.Children.Add(numberBox);
+                panel.Children.Add(otherButton);
+                Content = panel;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            TextBox inputBox = null;
+            Popup popup = null;
+            // NumberBox opens/closes the popup in its own GotFocus/LostFocus handlers, which the focus manager raises
+            // asynchronously after Focus() returns. These handlers are added after the product's (registered in its
+            // constructor), so by the time they run the product's handler has run too.
+            var gotFocus = new AutoResetEvent(false);
+            var lostFocus = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                inputBox = TestUtilities.FindDescendents<TextBox>(numberBox).FirstOrDefault(e => e.Name == "InputBox");
+                popup = TestUtilities.FindDescendents<Popup>(numberBox).FirstOrDefault(e => e.Name == "UpDownPopup");
+                Verify.IsNotNull(inputBox, "The template should contain the InputBox.");
+                Verify.IsNotNull(popup, "The template should contain the UpDownPopup.");
+                if (inputBox == null || popup == null)
+                {
+                    return;
+                }
+
+                numberBox.GotFocus += (sender, args) => gotFocus.Set();
+                numberBox.LostFocus += (sender, args) => lostFocus.Set();
+
+                Verify.AreEqual("SpinButtonsPopup", GetSpinButtonState(numberBox), "Compact placement selects the popup state on the NumberBox.");
+                Verify.AreEqual("SpinButtonsPopup", GetSpinButtonState(inputBox), "Compact placement selects the popup state on the TextBox.");
+                Verify.IsFalse(popup.IsOpen, "The popup is closed until the box gets focus.");
+            });
+
+            if (inputBox == null || popup == null)
+            {
+                return;
+            }
+
+            Log.Comment("Compact: focusing the box opens the popup, leaving it closes the popup.");
+            MoveFocus(inputBox, gotFocus);
+            VerifyPopupIsOpen(popup, true, "Focusing a Compact NumberBox opens its spin-button popup.");
+            MoveFocus(otherButton, lostFocus);
+            VerifyPopupIsOpen(popup, false, "Losing focus closes the popup.");
+
+            Log.Comment("Inline: the popup stays closed.");
+            ChangePlacement(numberBox, inputBox, NumberBoxSpinButtonPlacementMode.Inline, "SpinButtonsVisible");
+            MoveFocus(inputBox, gotFocus);
+            VerifyPopupIsOpen(popup, false, "Inline placement never opens the popup.");
+            MoveFocus(otherButton, lostFocus);
+            VerifyPopupIsOpen(popup, false, "Inline placement never opens the popup.");
+
+            Log.Comment("Hidden: the popup stays closed.");
+            ChangePlacement(numberBox, inputBox, NumberBoxSpinButtonPlacementMode.Hidden, "SpinButtonsCollapsed");
+            MoveFocus(inputBox, gotFocus);
+            VerifyPopupIsOpen(popup, false, "Hidden placement never opens the popup.");
+            MoveFocus(otherButton, lostFocus);
+            VerifyPopupIsOpen(popup, false, "Hidden placement never opens the popup.");
+
+            Log.Comment("Back to Compact: the popup opens on the next focus.");
+            ChangePlacement(numberBox, inputBox, NumberBoxSpinButtonPlacementMode.Compact, "SpinButtonsPopup");
+            MoveFocus(inputBox, gotFocus);
+            VerifyPopupIsOpen(popup, true, "Switching back to Compact opens the popup on the next focus.");
+            MoveFocus(otherButton, lostFocus);
+            VerifyPopupIsOpen(popup, false, "Losing focus closes the popup.");
+        }
+
+        // True when 'element' is inside the visual subtree of 'ancestor' (used to tell the NumberBox's own template parts
+        // from same-named parts of the nested InputBox TextBox template).
+        private static bool IsDescendantOf(DependencyObject element, DependencyObject ancestor)
+        {
+            for (var parent = VisualTreeHelper.GetParent(element); parent != null; parent = VisualTreeHelper.GetParent(parent))
+            {
+                if (ReferenceEquals(parent, ancestor))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Moves focus in one UI-thread action and waits (off the UI thread) until the NumberBox has raised the matching
+        // GotFocus/LostFocus event.
+        private static void MoveFocus(Control target, AutoResetEvent expectedEvent)
+        {
+            expectedEvent.Reset();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(target.Focus(FocusState.Programmatic), "The control should take focus.");
+            });
+
+            Verify.IsTrue(expectedEvent.WaitOne(DefaultWaitTimeInMS), "The NumberBox should raise the focus event for this focus change.");
+            IdleSynchronizer.Wait();
+        }
+
+        private static void VerifyPopupIsOpen(Popup popup, bool expectedIsOpen, string message)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(expectedIsOpen, popup.IsOpen, message);
+            });
+        }
+
+        private static void ChangePlacement(NumberBox numberBox, TextBox inputBox, NumberBoxSpinButtonPlacementMode mode, string expectedState)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox.SpinButtonPlacementMode = mode;
+                Verify.AreEqual(expectedState, GetSpinButtonState(numberBox), mode + " placement selects " + expectedState + " on the NumberBox.");
+                Verify.AreEqual(expectedState, GetSpinButtonState(inputBox), mode + " placement selects " + expectedState + " on the TextBox.");
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        private NumberBox SetupNumberBox()
+        {
+            NumberBox numberBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox();
+                Content = numberBox;
+            });
+
+            return numberBox;
+        }
+
+        // The NumberBox and its inner TextBox each have a SpinButtonStates visual state group.
+        private static string GetSpinButtonState(Control control)
+        {
+            var layoutRoot = VisualTreeHelper.GetChild(control, 0) as FrameworkElement;
+            Verify.IsNotNull(layoutRoot, "The control should have a template root.");
+            if (layoutRoot == null)
+            {
+                return null;
+            }
+
+            foreach (var group in VisualStateManager.GetVisualStateGroups(layoutRoot))
+            {
+                if (group.Name == "SpinButtonStates")
+                {
+                    return group.CurrentState == null ? null : group.CurrentState.Name;
+                }
+            }
+
+            Verify.Fail("The template root should contain the SpinButtonStates group.");
+            return null;
+        }
+
+        // A formatter that can format but not parse: not usable as a NumberBox.NumberFormatter.
+        private partial class FormatterWithoutParser : INumberFormatter2
+        {
+            public string FormatInt(long value) => "<" + value.ToString(CultureInfo.InvariantCulture) + ">";
+
+            public string FormatUInt(ulong value) => "<" + value.ToString(CultureInfo.InvariantCulture) + ">";
+
+            public string FormatDouble(double value) => "<" + value.ToString("R", CultureInfo.InvariantCulture) + ">";
+        }
+
+        // The same formatter plus parsing: usable as a NumberBox.NumberFormatter.
+        private sealed partial class FormatterWithParser : FormatterWithoutParser, INumberParser
+        {
+            public long? ParseInt(string text)
+            {
+                return long.TryParse(Unwrap(text), NumberStyles.Integer, CultureInfo.InvariantCulture, out long value) ? value : (long?)null;
+            }
+
+            public ulong? ParseUInt(string text)
+            {
+                return ulong.TryParse(Unwrap(text), NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong value) ? value : (ulong?)null;
+            }
+
+            public double? ParseDouble(string text)
+            {
+                return double.TryParse(Unwrap(text), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ? value : (double?)null;
+            }
+
+            private static string Unwrap(string text)
+            {
+                text = text.Trim();
+                return text.StartsWith("<") && text.EndsWith(">") ? text.Substring(1, text.Length - 2) : text;
+            }
+        }
+    }
+}
