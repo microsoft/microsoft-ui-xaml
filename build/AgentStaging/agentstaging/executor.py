@@ -21,7 +21,7 @@ def _resolve_recipients(action, owners):
     out = []
     for name in names:
         if name in ("pipeline-owner", "pipelineOwner"):
-            out.append(owners.get("namedContact", ""))
+            out.append(owners.get("currentPipelineOwner") or owners.get("namedContact", ""))
         elif name:
             out.append(name)
     return sorted({n for n in out if n})

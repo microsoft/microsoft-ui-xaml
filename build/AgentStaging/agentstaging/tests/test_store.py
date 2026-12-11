@@ -85,6 +85,19 @@ class OpenStoreTests(unittest.TestCase):
             open_store("s3:bucket")
 
 
+class RotationTests(unittest.TestCase):
+    def test_current_owner_uses_ist_date(self):
+        from datetime import datetime, timezone
+        from agentstaging.config import current_pipeline_owner
+
+        owners = {"namedContact": "lead", "rotation": [{"start": "2026-12-14", "owner": "a"},
+                                                       {"start": "2026-12-21", "owner": "b"}]}
+        self.assertEqual(current_pipeline_owner(owners, datetime(2026, 12, 13, 12, tzinfo=timezone.utc)), "lead")
+        # 2026-12-20 19:00 UTC is already 2026-12-21 in IST.
+        self.assertEqual(current_pipeline_owner(owners, datetime(2026, 12, 20, 19, tzinfo=timezone.utc)), "b")
+        self.assertEqual(current_pipeline_owner(owners, datetime(2026, 12, 15, tzinfo=timezone.utc)), "a")
+
+
 class ModelRoundTripTests(unittest.TestCase):
     def test_round_trip_ignores_unknown_keys(self):
         state = PipelineState(consecutiveFailures=2, frozen=True)

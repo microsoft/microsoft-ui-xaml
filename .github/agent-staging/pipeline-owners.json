@@ -23,5 +23,11 @@
     "createAdoTaskOnFailure": true,
     "revertApprovalRequired": true
   },
-  "phase": 0
+  "phase": 0,
+  "rotation": [
+    {
+      "start": "2026-12-14",
+      "owner": "neerajmsgithub"
+    }
+  ]
 }

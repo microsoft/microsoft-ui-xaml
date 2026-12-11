@@ -20,8 +20,23 @@ def load_policy(root=None) -> dict:
     return _read_json(POLICY_PATH, root)
 
 
-def load_owners(root=None) -> dict:
-    return _read_json(OWNERS_PATH, root)
+def load_owners(root=None, now=None) -> dict:
+    """Owners config with `currentPipelineOwner` resolved from the weekly IST rotation (WI-03)."""
+    owners = _read_json(OWNERS_PATH, root)
+    owner = current_pipeline_owner(owners, now)
+    if owner:
+        owners["currentPipelineOwner"] = owner
+    return owners
+
+
+def current_pipeline_owner(owners: dict, now=None) -> str:
+    """Latest rotation entry whose `start` (IST date, YYYY-MM-DD) is on or before today in IST."""
+    from datetime import datetime, timedelta, timezone
+
+    now = now or datetime.now(timezone.utc)
+    today = (now.astimezone(timezone.utc) + timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d")
+    entries = sorted((e for e in owners.get("rotation", []) if e.get("start", "") <= today), key=lambda e: e["start"])
+    return entries[-1]["owner"] if entries else owners.get("namedContact", "")
 
 
 def load_area_tests(root=None) -> dict:
