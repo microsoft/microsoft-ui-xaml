@@ -123,6 +123,103 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
         }
 
+        void PropertySystemIntegrationTests::SparseValuesSurviveEnterLeaveAndThemeChanges()
+        {
+            Grid^ root = nullptr;
+            Grid^ tile = nullptr;
+            WeakReference weakTag;
+            WeakReference weakTransition;
+            const Thickness padding = { 1, 2, 3, 4 };
+            const Thickness borderThickness = { 2, 3, 4, 5 };
+            const Thickness focusMargin = { 3, 4, 5, 6 };
+            const CornerRadius cornerRadius = { 4, 5, 6, 7 };
+            const Point origin = { 0.25f, 0.75f };
+
+            RunOnUIThread([&]()
+            {
+                root = safe_cast<Grid^>(XamlReader::Load(
+                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                    L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' RequestedTheme='Light'>"
+                    L"<Grid.Resources><ResourceDictionary><ResourceDictionary.ThemeDictionaries>"
+                    L"<ResourceDictionary x:Key='Light'><SolidColorBrush x:Key='SparseBrush' Color='Red'/></ResourceDictionary>"
+                    L"<ResourceDictionary x:Key='Dark'><SolidColorBrush x:Key='SparseBrush' Color='Blue'/></ResourceDictionary>"
+                    L"</ResourceDictionary.ThemeDictionaries></ResourceDictionary></Grid.Resources>"
+                    L"<Grid Background='{ThemeResource SparseBrush}'/></Grid>"));
+                tile = safe_cast<Grid^>(root->Children->GetAt(0));
+                root->Children->Clear();
+                tile->Padding = padding;
+                tile->BorderThickness = borderThickness;
+                tile->CornerRadius = cornerRadius;
+                tile->FocusVisualMargin = focusMargin;
+                tile->RenderTransformOrigin = origin;
+                auto tag = ref new Grid();
+                weakTag = WeakReference(tag);
+                tile->Tag = tag;
+                auto transition = ref new BrushTransition();
+                transition->Duration = { 0 };
+                weakTransition = WeakReference(transition);
+                tile->BackgroundTransition = transition;
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            auto verifyValues = [&]()
+            {
+                VERIFY_ARE_EQUAL(padding, tile->Padding);
+                VERIFY_ARE_EQUAL(borderThickness, tile->BorderThickness);
+                VERIFY_ARE_EQUAL(cornerRadius, tile->CornerRadius);
+                VERIFY_ARE_EQUAL(focusMargin, tile->FocusVisualMargin);
+                VERIFY_ARE_EQUAL(origin, tile->RenderTransformOrigin);
+                VERIFY_IS_NOT_NULL(weakTag.Resolve<Grid>());
+                VERIFY_ARE_EQUAL(weakTag.Resolve<Grid>(), tile->Tag);
+                VERIFY_IS_NOT_NULL(weakTransition.Resolve<BrushTransition>());
+                VERIFY_ARE_EQUAL(weakTransition.Resolve<BrushTransition>(), tile->BackgroundTransition);
+            };
+
+            for (int cycle = 0; cycle != 2; ++cycle)
+            {
+                RunOnUIThread([&]()
+                {
+                    root->Children->Append(tile);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    verifyValues();
+                    VERIFY_ARE_EQUAL(root, VisualTreeHelper::GetParent(tile));
+                    root->RequestedTheme = cycle == 0 ? ElementTheme::Dark : ElementTheme::Light;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    verifyValues();
+                    VERIFY_ARE_EQUAL(cycle == 0 ? Colors::Blue : Colors::Red,
+                        safe_cast<SolidColorBrush^>(tile->Background)->Color);
+                    root->Children->Clear();
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    verifyValues();
+                    VERIFY_IS_NULL(VisualTreeHelper::GetParent(tile));
+                });
+            }
+
+            RunOnUIThread([&]()
+            {
+                tile->ClearValue(FrameworkElement::TagProperty);
+                tile->BackgroundTransition = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NULL(weakTag.Resolve<Grid>());
+                VERIFY_IS_NULL(weakTransition.Resolve<BrushTransition>());
+                tile = nullptr;
+                root = nullptr;
+            });
+        }
+
         void PropertySystemIntegrationTests::UnboxMatrix3D()
         {
             RunOnUIThread([&]()
