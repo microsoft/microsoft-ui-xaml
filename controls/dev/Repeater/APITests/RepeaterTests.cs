@@ -1761,6 +1761,135 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             return 0;
         }
 
+        // Scenario: scroll a repeater and then shrink its viewport so that its children include recycled containers and
+        //           realized containers whose child order differs from their item order; get the children in tab focus
+        //           order (the list the framework walks for Tab navigation) and walk it with C# and with the native
+        //           IIterator (GetMany batches, then past the end).
+        // Expected: the sequence is exactly the realized containers sorted by item index, without the recycled ones;
+        //           GetMany(0) does not advance, batches return the next elements, and at the end GetMany returns 0,
+        //           HasCurrent is false and MoveNext/Current fail with E_BOUNDS.
+        // A failure means: Tab navigation could visit recycled containers or items out of order.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ItemsRepeater's children in tab focus order are its realized children sorted by index, and the native iterator's GetMany batching and E_BOUNDS past the end.")]
+        public void VerifyChildrenInTabFocusOrderIteratorReturnsRealizedChildrenInIndexOrder()
+        {
+            TabOrderProbeRepeater repeater = null;
+            ScrollViewer scrollViewer = null;
+            var viewChanged = new ManualResetEvent(false);
+            EventHandler<ScrollViewerViewChangedEventArgs> onViewChanged = (sender, args) =>
+            {
+                if (!args.IsIntermediate)
+                {
+                    viewChanged.Set();
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new TabOrderProbeRepeater() {
+                    ItemsSource = Enumerable.Range(0, 50).Select(i => "Item #" + i).ToList(),
+                    ItemTemplate = CreateDataTemplateWithContent(@"<Button Height='50' Content='{Binding}'/>"),
+                    Layout = new StackLayout(),
+                    HorizontalCacheLength = 0,
+                    VerticalCacheLength = 0
+                };
+                scrollViewer = new ScrollViewer() { Content = repeater, Width = 200, Height = 400 };
+                scrollViewer.ViewChanged += onViewChanged;
+                Content = scrollViewer;
+                Content.UpdateLayout();
+                scrollViewer.ChangeView(null, 300, null, disableAnimation: true);
+            });
+
+            Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                scrollViewer.Height = 150;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var children = Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(repeater)).Select(i => (UIElement)VisualTreeHelper.GetChild(repeater, i)).ToList();
+                var expected = children.Where(c => repeater.GetElementIndex(c) >= 0).OrderBy(c => repeater.GetElementIndex(c)).ToList();
+                var expectedIndexes = expected.Select(c => repeater.GetElementIndex(c)).ToList();
+                var childOrderIndexes = children.Select(c => repeater.GetElementIndex(c)).Where(index => index >= 0).ToList();
+                Log.Comment($"Children: {children.Count}, realized: {expected.Count} [{string.Join(",", expectedIndexes)}], realized child order [{string.Join(",", childOrderIndexes)}]");
+                Verify.IsGreaterThan(children.Count, expected.Count, "Some children are recycled containers.");
+                Verify.IsGreaterThanOrEqual(expected.Count, 3, "Several containers are realized.");
+                // Precondition: the containers created first (for items 0..7) were recycled by the scroll and reused for
+                // higher items, so the realized children are NOT in index order. Without this, a tab order that just
+                // returned the children in child order would pass too.
+                Verify.IsFalse(childOrderIndexes.SequenceEqual(expectedIndexes), "The realized children are not already in index order.");
+                for (int i = 0; i < expected.Count; i++)
+                {
+                    Verify.AreEqual(expectedIndexes[0] + i, expectedIndexes[i], "The realized range is contiguous.");
+                    Verify.AreSame(expected[i], repeater.TryGetElement(expectedIndexes[i]));
+                }
+
+                var tabOrder = repeater.CallGetChildrenInTabFocusOrder();
+                Verify.IsNotNull(tabOrder);
+
+                var managed = tabOrder.ToList();
+                Verify.AreEqual(expected.Count, managed.Count, "C# enumeration returns only the realized children.");
+                for (int i = 0; i < expected.Count; i++)
+                {
+                    Verify.AreSame(expected[i], managed[i], $"Position {i} holds item {expectedIndexes[i]}.");
+                }
+
+                IntPtr iterator = Common.NativeIterator.First(tabOrder);
+                try
+                {
+                    var batch = new List<DependencyObject>();
+                    Verify.AreEqual(0, Common.NativeIterator.GetMany(iterator, 0, batch, out int hr), "GetMany(0)");
+                    Verify.AreEqual(0, hr);
+                    Verify.AreSame(expected[0], Common.NativeIterator.Current<DependencyObject>(iterator, out hr), "GetMany(0) does not advance.");
+                    Verify.AreEqual(0, hr);
+
+                    Verify.AreEqual(2, Common.NativeIterator.GetMany(iterator, 2, batch, out hr), "GetMany(2)");
+                    Verify.AreEqual(0, hr);
+                    Verify.AreSame(expected[0], batch[0]);
+                    Verify.AreSame(expected[1], batch[1]);
+
+                    batch.Clear();
+                    Verify.AreEqual(expected.Count - 2, Common.NativeIterator.GetMany(iterator, 100, batch, out hr), "GetMany returns the remaining children.");
+                    Verify.AreEqual(0, hr);
+                    for (int i = 2; i < expected.Count; i++)
+                    {
+                        Verify.AreSame(expected[i], batch[i - 2]);
+                    }
+
+                    batch.Clear();
+                    Verify.AreEqual(0, Common.NativeIterator.GetMany(iterator, 1, batch, out hr), "GetMany at the end.");
+                    Verify.AreEqual(0, hr);
+                    Verify.IsFalse(Common.NativeIterator.HasCurrent(iterator), "HasCurrent at the end.");
+                    Verify.AreEqual(E_BOUNDS, Common.NativeIterator.MoveNext(iterator, out _), "MoveNext at the end.");
+                    Verify.IsNull(Common.NativeIterator.Current<DependencyObject>(iterator, out hr), "Current at the end.");
+                    Verify.AreEqual(E_BOUNDS, hr);
+                }
+                finally
+                {
+                    if (iterator != IntPtr.Zero)
+                    {
+                        Marshal.Release(iterator);
+                    }
+                }
+
+                scrollViewer.ViewChanged -= onViewChanged;
+                Content = null;
+            });
+        }
+
+        private partial class TabOrderProbeRepeater : ItemsRepeater
+        {
+            public IEnumerable<DependencyObject> CallGetChildrenInTabFocusOrder()
+            {
+                return GetChildrenInTabFocusOrder();
+            }
+        }
+
         private static void VerifyThrowsWithHResult(int expectedHResult, Action action, string context)
         {
             int hresult = CaptureHResult(action);
