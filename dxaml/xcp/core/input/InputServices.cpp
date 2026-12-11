@@ -12872,7 +12872,17 @@ CInputServices::BringIntoViewport(
             {
                 bounds.X += contentOffsetX;
                 bounds.Y += contentOffsetY;
-                IFC(pDirectManipulationService->BringIntoViewport(pViewport, bounds, fAnimate));
+                hr = pDirectManipulationService->BringIntoViewport(pViewport, bounds, fAnimate);
+                if (hr == HRESULT_FROM_WIN32(ERROR_INVALID_STATE))
+                {
+                    // DManip did not change the view. Continue as when it takes no action, so *pfHandled stays FALSE
+                    // and the configuration that was active before a non-animated call is restored below.
+                    hr = S_OK;
+                }
+                else
+                {
+                    IFC(hr);
+                }
             }
 
             IFC(pDirectManipulationService->GetViewportStatus(pViewport, newStatus));
