@@ -107,6 +107,24 @@ def _banned_hits(text: str, banned_words):
     return hits
 
 
+def _human_pr_verdict(pr, policy, head) -> CheckVerdict:
+    """Human PRs into staging (staging infrastructure changes) are reviewed by humans, not by the agent gates.
+
+    They pass once enough maintainers other than the author have approved; `pr["humanApprovals"]` holds the
+    logins whose latest review is APPROVED and whose association is MEMBER, OWNER or COLLABORATOR.
+    """
+    needed = int((policy.get("humanReview") or {}).get("minApprovals", 1))
+    author = str(pr.get("author", "")).lower()
+    approvers = sorted({a for a in pr.get("humanApprovals") or [] if a.lower() != author})
+    if len(approvers) >= needed:
+        return CheckVerdict(CHECK_NAME, "success", "Human-reviewed PR",
+                            f"Not agent-authored; approved by {', '.join('@' + a for a in approvers)}.", head)
+    return CheckVerdict(CHECK_NAME, "action_required", "Human PR needs maintainer approval",
+                        f"PRs into staging without the '{AGENT_LABEL}' label need {needed} approval(s) from a "
+                        f"maintainer other than the author ({len(approvers)} so far). Product changes by humans "
+                        "should go to main.", head)
+
+
 def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: list) -> CheckVerdict:
     failures, actions = [], []
     labels = {label.lower() for label in pr.get("labels") or []}
@@ -117,6 +135,8 @@ def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: 
 
     if pr.get("baseRef") != staging:
         failures.append(f"Base branch must be {staging} (got {pr.get('baseRef')!r}).")
+    elif not labels & ADMIT_LABELS:
+        return _human_pr_verdict(pr, policy, pr.get("headSha", ""))
     if not labels & ADMIT_LABELS:
         failures.append(f"PR must carry the '{AGENT_LABEL}' label (or '{FIX_LABEL}'/'{REVERT_LABEL}').")
     if not pr.get("authorAllowlisted"):

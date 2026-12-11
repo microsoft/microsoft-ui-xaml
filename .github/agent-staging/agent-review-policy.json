@@ -82,5 +82,8 @@
       "\\bsecurity\\b",
       "vulnerab"
     ]
+  },
+  "humanReview": {
+    "minApprovals": 1
   }
 }

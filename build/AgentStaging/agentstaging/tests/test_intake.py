@@ -152,3 +152,31 @@ class IntakeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HumanPrTests(unittest.TestCase):
+    def _pr(self, approvals):
+        return {"number": 5, "author": "alice", "title": "Fix staging pipeline", "body": "", "labels": [],
+                "baseRef": "staging/agentic_signoff", "headRef": "user/alice/x", "authorAllowlisted": False,
+                "files": [{"path": "build/AgentStaging/WinUI-Staging-Validation.yml", "status": "modified",
+                           "additions": 3, "deletions": 1, "patch": ""}],
+                "humanApprovals": approvals, "headSha": "h"}
+
+    def test_human_pr_needs_approval_from_someone_else(self):
+        from agentstaging import config, intake
+        from agentstaging.models import PipelineState
+
+        policy = config.load_policy()
+        self.assertEqual(intake.evaluate_intake(self._pr([]), policy, PipelineState(), []).conclusion,
+                         "action_required")
+        self.assertEqual(intake.evaluate_intake(self._pr(["alice"]), policy, PipelineState(), []).conclusion,
+                         "action_required")
+        self.assertEqual(intake.evaluate_intake(self._pr(["bob"]), policy, PipelineState(), []).conclusion,
+                         "success")
+
+    def test_human_pr_to_other_base_still_fails(self):
+        from agentstaging import config, intake
+        from agentstaging.models import PipelineState
+
+        pr = dict(self._pr(["bob"]), baseRef="main")
+        self.assertEqual(intake.evaluate_intake(pr, config.load_policy(), PipelineState(), []).conclusion, "failure")
