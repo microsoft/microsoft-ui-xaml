@@ -250,6 +250,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(IsTextTrimmedWhenMaxLinesDropsText)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that IsTextTrimmed is true exactly when MaxLines drops text, with TextTrimming None, for Text and for a Run")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(IsTextTrimmedUpdatesWhenMaxLinesDropsText)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that IsTextTrimmed follows MaxLines after a change, and that IsTextTrimmedChanged is raised once per change of value")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(IsTextTrimmedFastPath)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify fast path text block can return IsTextTrimmed, the property can be bound to, and an event is raised when changed")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
