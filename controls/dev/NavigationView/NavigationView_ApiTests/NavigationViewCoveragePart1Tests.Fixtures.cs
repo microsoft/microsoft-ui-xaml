@@ -60,13 +60,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static bool WaitForChildSelectionScan()
         {
             var drained = new TaskCompletionSource<bool>();
-            bool queued = false;
-            RunFixtureAction(() =>
-            {
-                var dispatcher = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-                queued = dispatcher.TryEnqueue(
-                    global::Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => drained.TrySetResult(true));
-            });
+            var dispatcher = IdleSynchronizer.DispatcherQueue;
+            bool queued = dispatcher != null && dispatcher.TryEnqueue(
+                global::Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => drained.TrySetResult(true));
             Verify.IsTrue(queued, "Queue the check after the preselection scan.");
             if (!queued)
             {
