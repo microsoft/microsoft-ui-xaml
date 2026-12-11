@@ -385,6 +385,10 @@ End Namespace
 <#+                     foreach (var bindAssignment in bindElement.BindAssignments)#>
 <#+                     {#>
             Private <#=bindAssignment.ObjectDeferredAssignmentCodeName#> As <#=bindAssignment.MemberType#>
+<#+                         if (bindAssignment.HasDeferredValueProxy)#>
+<#+                         {#>
+            Private <#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> As Global.System.Boolean
+<#+                         }#>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
@@ -827,7 +831,9 @@ End Namespace
                         If (Me.<#=element.ObjectCodeName#> IsNot Nothing) Then
 <#+                         foreach (BindAssignment bindAssignment in element.BindAssignments.Where(ba => ba.HasDeferredValueProxy))#>
 <#+                         {#>
-                            Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>
+                            If (Me.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#>) Then
+                                Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=element.GetMemberGetExpression(bindAssignment)#>
+                            End If
 <#+                         }#>
                             Me.<#=element.ObjectCodeName#> = Nothing
                         End If
@@ -1509,21 +1515,30 @@ End Namespace
 <#+             }#>
                 End If
 <#+         } else { #>
-<#+             if (element.NeedsNullCheckBeforeSetValue) { #>
-                If <#=objRef#> IsNot Nothing Then
+<#+             // Keep every value the bindings assign, and mark it as assigned, so that unloading only snapshots values that were assigned (and not inherited or default ones), #>
+<#+             // and the value that Connect() applies is never the default of the member type, which is not always valid. The setter is passed the stored value, so that it is only computed once. #>
+<#+             bool storesDeferredValue = includeDeferredSet && element.CanBeInstantiatedLater && bindAssignment.HasDeferredValueProxy; #>
+<#+             string setterValue = value; #>
+<#+             if (storesDeferredValue) { #>
+                Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>
+                Me.<#=bindAssignment.ObjectDeferredAssignmentIsSetCodeName#> = True
+<#+                 setterValue = "Me." + bindAssignment.ObjectDeferredAssignmentCodeName.VBName(); #>
+<#+             } #>
+<#+             // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) #>
+<#+             var guards = new List<string>(); #>
+<#+             if (element.NeedsNullCheckBeforeSetValue) { guards.Add(objRef + " IsNot Nothing"); } #>
+<#+             if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("Me." + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.VBName()); } #>
+<#+             if (guards.Count > 0) { #>
+                If <#=string.Join(" AndAlso ", guards)#> Then
 <#+             PushIndent();#>
 <#+             }#>
 <#+             if (bindAssignment.MemberType.IsNullable) { #>
-                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=value#>, <#=bindAssignment.TargetNullValueExpression#>)
+                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=setterValue#>, <#=bindAssignment.TargetNullValueExpression#>)
 <#+             } else {#>
-                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=value#>)
+                XamlBindingSetters.Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=objRef#>, <#=setterValue#>)
 <#+             }#>
-<#+             if (element.NeedsNullCheckBeforeSetValue) { #>
+<#+             if (guards.Count > 0) { #>
 <#+                 PopIndent();#>
-<#+                 if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
-                Else
-                    Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>
-<#+                 }#>
                 End If
 <#+             }#>
 <#+         }#>

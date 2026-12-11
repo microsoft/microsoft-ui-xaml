@@ -200,7 +200,7 @@ namespace winrt::CppWinRT::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj8 = targetElement;
                     // MainPage.xaml line 27
-                    if (obj8)
+                    if (obj8 && hasDeferredValue_obj8_Text)
                     {
                         Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj8, obj8TextDeferredValue);
                     }
@@ -217,7 +217,10 @@ namespace winrt::CppWinRT::implementation
                     {
                         if (obj8)
                         {
-                            obj8TextDeferredValue = obj8.Text();
+                            if (hasDeferredValue_obj8_Text)
+                            {
+                                obj8TextDeferredValue = obj8.Text();
+                            }
                             obj8 = nullptr;
                         }
                 }
@@ -262,6 +265,7 @@ namespace winrt::CppWinRT::implementation
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Controls::StackPanel> obj5;
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj8 { nullptr };
         ::winrt::hstring obj8TextDeferredValue {};
+        bool hasDeferredValue_obj8_Text { false };
 
         // Update methods for each path node used in binding steps.
 
@@ -281,13 +285,11 @@ namespace winrt::CppWinRT::implementation
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // MainPage.xaml line 27
+                obj8TextDeferredValue = ::winrt::to_hstring(obj);
+                hasDeferredValue_obj8_Text = true;
                 if (obj8)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj8, ::winrt::to_hstring(obj));
-                }
-                else
-                {
-                    obj8TextDeferredValue = ::winrt::to_hstring(obj);
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj8, obj8TextDeferredValue);
                 }
             }
         }
@@ -316,7 +318,7 @@ namespace winrt::CppWinRT::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Grid>();
                     obj2 = targetElement;
                     // MainPage.xaml line 15
-                    if (obj2)
+                    if (obj2 && hasDeferredValue_obj2_Tag)
                     {
                         Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj2, obj2TagDeferredValue, std::nullopt);
                     }
@@ -327,7 +329,7 @@ namespace winrt::CppWinRT::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::Button>();
                     obj9 = targetElement;
                     // MainPage.xaml line 16
-                    if (obj9)
+                    if (obj9 && hasDeferredValue_obj9_Content)
                     {
                         Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj9, obj9ContentDeferredValue, std::nullopt);
                     }
@@ -344,7 +346,10 @@ namespace winrt::CppWinRT::implementation
                     {
                         if (obj2)
                         {
-                            obj2TagDeferredValue = obj2.Tag();
+                            if (hasDeferredValue_obj2_Tag)
+                            {
+                                obj2TagDeferredValue = obj2.Tag();
+                            }
                             obj2 = nullptr;
                         }
                         DisconnectUnloadedObject(9);
@@ -354,7 +359,10 @@ namespace winrt::CppWinRT::implementation
                     {
                         if (obj9)
                         {
-                            obj9ContentDeferredValue = obj9.Content();
+                            if (hasDeferredValue_obj9_Content)
+                            {
+                                obj9ContentDeferredValue = obj9.Content();
+                            }
                             obj9 = nullptr;
                         }
                 }
@@ -369,8 +377,10 @@ namespace winrt::CppWinRT::implementation
         // Fields for each control that has bindings.
         ::winrt::Microsoft::UI::Xaml::Controls::Grid obj2 { nullptr };
         ::winrt::Windows::Foundation::IInspectable obj2TagDeferredValue {nullptr};
+        bool hasDeferredValue_obj2_Tag { false };
         ::winrt::Microsoft::UI::Xaml::Controls::Button obj9 { nullptr };
         ::winrt::Windows::Foundation::IInspectable obj9ContentDeferredValue {nullptr};
+        bool hasDeferredValue_obj9_Content { false };
 
         // Update methods for each path node used in binding steps.
 
@@ -390,22 +400,18 @@ namespace winrt::CppWinRT::implementation
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // MainPage.xaml line 15
+                obj2TagDeferredValue = obj;
+                hasDeferredValue_obj2_Tag = true;
                 if (obj2)
                 {
-                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj2, obj, std::nullopt);
-                }
-                else
-                {
-                    obj2TagDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj2, obj2TagDeferredValue, std::nullopt);
                 }
                 // MainPage.xaml line 16
+                obj9ContentDeferredValue = obj;
+                hasDeferredValue_obj9_Content = true;
                 if (obj9)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj9, obj, std::nullopt);
-                }
-                else
-                {
-                    obj9ContentDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_Controls_ContentControl_Content(obj9, obj9ContentDeferredValue, std::nullopt);
                 }
             }
         }

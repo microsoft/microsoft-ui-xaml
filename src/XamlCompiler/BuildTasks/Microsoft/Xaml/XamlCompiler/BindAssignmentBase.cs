@@ -56,6 +56,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         public virtual LanguageSpecificString ObjectDeferredAssignmentCodeName => new LanguageSpecificString(() => string.Format("{0}{1}DeferredValue", ConnectionIdElement.ObjectCodeName, MemberName));
 
+        // Tracks whether the bindings assigned the property, so that the deferred value field is only applied when the
+        // element is realized (and only copied back when it is unloaded) if it holds a real value, as opposed to the
+        // default of the member type, which can be invalid, or an inherited value. The name doesn't start with the
+        // object code name so that it can't collide with the field of an event handler (the object code name followed
+        // by the event name).
+        public virtual LanguageSpecificString ObjectDeferredAssignmentIsSetCodeName => new LanguageSpecificString(() => string.Format("hasDeferredValue_{0}_{1}", ConnectionIdElement.ObjectCodeName, MemberName));
+
         public string MemberName => bindMember.Member.Name;
 
         public virtual string MemberFullName => string.Format("{0}.{1}", MemberDeclaringType.UnderlyingType.FullName, MemberName);

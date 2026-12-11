@@ -182,7 +182,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj14 = targetElement;
                     // MainPage.xaml line 54
-                    if (obj14)
+                    if (obj14 && hasDeferredValue_obj14_Text)
                     {
                         Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj14, obj14TextDeferredValue);
                     }
@@ -193,7 +193,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     auto targetElement = target.as<::winrt::Microsoft::UI::Xaml::Controls::TextBlock>();
                     obj15 = targetElement;
                     // MainPage.xaml line 58
-                    if (obj15)
+                    if (obj15 && hasDeferredValue_obj15_Text)
                     {
                         Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj15, obj15TextDeferredValue);
                     }
@@ -210,7 +210,10 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     {
                         if (obj14)
                         {
-                            obj14TextDeferredValue = obj14.Text();
+                            if (hasDeferredValue_obj14_Text)
+                            {
+                                obj14TextDeferredValue = obj14.Text();
+                            }
                             obj14 = nullptr;
                         }
                 }
@@ -219,7 +222,10 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     {
                         if (obj15)
                         {
-                            obj15TextDeferredValue = obj15.Text();
+                            if (hasDeferredValue_obj15_Text)
+                            {
+                                obj15TextDeferredValue = obj15.Text();
+                            }
                             obj15 = nullptr;
                         }
                 }
@@ -332,8 +338,10 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj13 { nullptr };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj14 { nullptr };
         ::winrt::hstring obj14TextDeferredValue {};
+        bool hasDeferredValue_obj14_Text { false };
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj15 { nullptr };
         ::winrt::hstring obj15TextDeferredValue {};
+        bool hasDeferredValue_obj15_Text { false };
 
         // Fields for binding tracking.
         ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged> cachePC_;
@@ -402,13 +410,11 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // MainPage.xaml line 54
+                obj14TextDeferredValue = obj;
+                hasDeferredValue_obj14_Text = true;
                 if (obj14)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj14, obj);
-                }
-                else
-                {
-                    obj14TextDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj14, obj14TextDeferredValue);
                 }
             }
             if((phase & ((1 << 1) | NOT_PHASED )) != 0)
@@ -419,13 +425,11 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
             if((phase & ((1 << 19) | NOT_PHASED )) != 0)
             {
                 // MainPage.xaml line 58
+                obj15TextDeferredValue = obj;
+                hasDeferredValue_obj15_Text = true;
                 if (obj15)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj15, obj);
-                }
-                else
-                {
-                    obj15TextDeferredValue = obj;
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj15, obj15TextDeferredValue);
                 }
             }
         }
