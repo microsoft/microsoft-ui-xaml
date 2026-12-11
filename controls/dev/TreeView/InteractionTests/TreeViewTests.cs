@@ -21,8 +21,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     // Class-level [TestProperty("Ignore", "True")] (added when MUXControlsTestApp became a desktop .NET app)
     // removed: a /runignoredtests trial of the 88 ignored tests passed 83/88 unmodified; the
     // 5 failures were test-side (stale check-box tap geometry, fixed in ToggleTreeViewItemCheckBox) or infra
-    // (MUXTestInfra AppWatcher 15-minute app-lifetime limit; TestCleanup's RestartAppIfLongRunning schedules an
-    // app restart after 10 minutes). TreeViewFastReorderTest and TreeViewDataLateInitTest were re-enabled too.
+    // (MUXTestInfra AppWatcher 15-minute app-lifetime limit, handled centrally in MUXTestInfra).
+    // TreeViewFastReorderTest and TreeViewDataLateInitTest were re-enabled too.
     [TestClass]
     public class TreeViewTests
     {
@@ -40,33 +40,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         public void TestCleanup()
         {
             TestCleanupHelper.Cleanup();
-            RestartAppIfLongRunning();
-        }
-
-        // MUXTestInfra's AppWatcherThread fails the test host once one app instance has run for 15 minutes
-        // (Application.cs: "Test app process ran for an unexpectedly long time"). This class has ~90 tests that share
-        // one instance, so whichever test straddles that mark fails with 0xE0434352 before it starts. Once the
-        // instance is older than the threshold, ask the next TestSetupHelper to restart it. Same mitigation as the
-        // TableView interaction tests (TableViewInteractionTestHelpers.RestartAppIfLongRunning), which can't be
-        // called from here because that file is only compiled when FeatureTableViewEnabled is set.
-        private static readonly TimeSpan s_appRestartThreshold = TimeSpan.FromMinutes(10);
-
-        private static void RestartAppIfLongRunning()
-        {
-            try
-            {
-                var process = TestEnvironment.Application.Process;
-                if (process != null && !process.HasExited && DateTime.Now - process.StartTime > s_appRestartThreshold)
-                {
-                    Log.Comment("Test app has run for over {0} minutes; scheduling a restart before the AppWatcherThread limit.",
-                        s_appRestartThreshold.TotalMinutes);
-                    TestEnvironment.ShouldRestartApplication = true;
-                }
-            }
-            catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception)
-            {
-                // The process could not be queried; leave the restart decision to the infra.
-            }
         }
 
         private bool IsPhoneDevice()
@@ -2924,6 +2897,61 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     ClickButton("GetSelected");
                     Verify.AreEqual("Selected: Node 1", ReadResult());
                 }
+            }
+        }
+
+        // Scenario: Node mode, Multiple selection, Root expanded. A real mouse click on a button outside the tree (so the
+        //   last input device is the mouse, as for a Voice Access user who also uses the mouse), then UIA Invoke on Root.0
+        //   ("click Root.0"), then another mouse click and UIA SetFocus on Root.1, then a real Space key ("press space").
+        // Expected: Invoke raises ItemInvoked for Root.0 and leaves Root.0 with Keyboard focus; SetFocus leaves Root.1 with
+        //   Keyboard focus; Space then selects Root.1 (ADO 62851374).
+        // Failure means: an item focused through UIA Invoke or SetFocus is left with Pointer focus, so no focus rectangle
+        //   shows where a following Space or arrow key will act (TreeViewItemAutomationPeer Invoke/SetFocusCore).
+        [TestMethod]
+        [TestProperty("TestSuite", "C")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void TreeViewItemUiaInvokeAndSetFocusGiveKeyboardFocus()
+        {
+            if (IsPhoneDevice())
+            {
+                return;
+            }
+
+            using (var setup = new TestSetupHelper("TreeView Tests"))
+            {
+                ClickButton("ToggleSelectionMode"); // Single -> Multiple
+                UIObject root = LabelFirstItem();
+                new ExpandCollapseImplementation(root).Expand();
+                Wait.ForIdle();
+                ClickButton("GetItemCount");
+                Verify.AreEqual("4", ReadResult(), "Root should be expanded");
+                ClickButton("LabelItems");
+                UIObject root0 = FindElement.ById("Root.0");
+                UIObject root1 = FindElement.ById("Root.1");
+                Verify.IsNotNull(root0);
+                Verify.IsNotNull(root1);
+
+                Log.Comment("Mouse click outside the tree, then UIA Invoke on Root.0");
+                InputHelper.LeftClick(FindElement.ByName("GetSelected"));
+                Wait.ForIdle();
+                new InvokeImplementation(root0).Invoke();
+                Wait.ForIdle();
+                Verify.AreEqual("ItemClicked:Root.0", ReadResult());
+                ClickButton("GetFocusedItemState");
+                Verify.AreEqual("Root.0:Keyboard", ReadResult());
+
+                Log.Comment("Mouse click outside the tree, then UIA SetFocus on Root.1, then Space");
+                InputHelper.LeftClick(FindElement.ByName("GetSelected"));
+                Wait.ForIdle();
+                root1.SetFocus();
+                Wait.ForIdle();
+                ClickButton("GetFocusedItemState");
+                Verify.AreEqual("Root.1:Keyboard", ReadResult());
+
+                KeyboardHelper.PressKey(Key.Space);
+                Wait.ForIdle();
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.1", ReadResult());
             }
         }
 

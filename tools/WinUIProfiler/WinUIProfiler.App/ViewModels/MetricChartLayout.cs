@@ -4,7 +4,8 @@ namespace WinUIProfiler.App.ViewModels;
 
 internal readonly record struct MetricChartLayout(double Maximum, long StartQpc, long WindowQpc)
 {
-    public static MetricChartLayout Create(IReadOnlyList<MetricSeries> series, bool percent, long firstTimestampQpc, long qpcFrequency)
+    public static MetricChartLayout Create(IReadOnlyList<MetricSeries> series, bool percent, long firstTimestampQpc,
+        long qpcFrequency, long? windowStartQpc = null)
     {
         ArgumentNullException.ThrowIfNull(series);
         ArgumentOutOfRangeException.ThrowIfNegative(firstTimestampQpc);
@@ -18,7 +19,7 @@ internal readonly record struct MetricChartLayout(double Maximum, long StartQpc,
         var maximum = percent ? observed > 0 ? Math.Min(100, 10 * observed) : 1 : Math.Max(64, Math.Ceiling(observed * 1.1 / 64) * 64);
         var latest = points.Select(point => point.TimestampQpc).DefaultIfEmpty(firstTimestampQpc).Max();
         var window = qpcFrequency * MetricHistory.WindowSeconds;
-        return new(maximum, Math.Max(firstTimestampQpc, latest - window), window);
+        return new(maximum, windowStartQpc ?? Math.Max(firstTimestampQpc, latest - window), window);
     }
 
     public double GetX(long timestampQpc, double width)

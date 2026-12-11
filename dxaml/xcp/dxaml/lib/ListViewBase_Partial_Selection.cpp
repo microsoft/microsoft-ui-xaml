@@ -230,6 +230,7 @@ _Check_return_ HRESULT ListViewBase::OnItemsChanged(
                                                             // of reordering items after a drop.
 
     IFCPTR(pArgs);
+    m_isReorderBlockedByViewValid = false;
     IFC(pArgs->get_CollectionChange(&action));
 
     // Update before the base call: it can raise SelectionChanged, and changes made by its handlers must apply after this one.

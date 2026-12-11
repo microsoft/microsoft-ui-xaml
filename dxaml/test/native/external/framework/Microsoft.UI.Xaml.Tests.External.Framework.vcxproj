@@ -60,11 +60,19 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="activation\abi_tests\ActivationABITests.h" />
+    <ClInclude Include="activation\abi_tests\ApplicationCoverageABITests.h" />
     <ClInclude Include="settings\XamlOptionalChangesTests.h" />
+    <ClInclude Include="settings\DebugSettingsDiagnosticLevelsIntegrationTests.h" />
+    <ClInclude Include="errorReporting\ErrorServiceFallbackIntegrationTests.h" />
     <ClInclude Include="activation\tests\ActivationIntegrationTests.h" />
+    <ClInclude Include="collections\CollectionViewCoverageIntegrationTests.h" />
+    <ClInclude Include="collections\ValueCollectionsCoverageIntegrationTests.h" />
     <ClInclude Include="collections\VectorIntegrationTests.h" />
     <ClInclude Include="collections\CoreCollectionIntegrationTests.h" />
+    <ClInclude Include="collections\RuntimeCollectionsIntegrationTests.h" />
+    <ClInclude Include="collections\VisualTreeHelperApiIntegrationTests.h" />
     <ClInclude Include="componentconnector\tests\ComponentConnectorTests.h" />
+    <ClInclude Include="componentconnector\tests\ConnectionIdOnPrimitiveIntegrationTests.h" />
     <ClInclude Include="componentconnector\tests\CustomPages.h" />
     <ClInclude Include="controlTemplates\tests\ControlTemplateIntegrationTests.h" />
     <ClInclude Include="customTypes\App.xaml.h">
@@ -95,6 +103,9 @@
       <DependentUpon>customTypes\DummyIdlForInclusionInXamlTypeinfo.idl</DependentUpon>
     </ClInclude>
     <ClInclude Include="customTypes\DataItem.h">
+      <DependentUpon>customTypes\DummyIdlForInclusionInXamlTypeinfo.idl</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="customTypes\ReentrantResourceTemplateSelector.h">
       <DependentUpon>customTypes\DummyIdlForInclusionInXamlTypeinfo.idl</DependentUpon>
     </ClInclude>
     <ClInclude Include="customTypes\DataSource.h">
@@ -153,8 +164,10 @@
     <ClInclude Include="customTypes\XDeferCustomPageResourcesDT.xaml.h">
       <DependentUpon>customTypes\XDeferCustomPageResourcesDT.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="dataBinding\tests\BindingPathStepCoverageIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\BindingIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\PropertyPathAccessIntegrationTests.h" />
+    <ClInclude Include="dataBinding\tests\DefaultValueConverterIntegrationTests.h" />
     <ClInclude Include="deferral\VisualStateGroupCollectionCustomWriterBasicTests.h" />
     <ClInclude Include="flyweight\FlyweightTests.h" />
     <ClInclude Include="layering\Layering.CustomTypes.h" />
@@ -163,9 +176,11 @@
     <ClInclude Include="layering\PanelExTests.h" />
     <ClInclude Include="layering\StrictModeTests.h" />
     <ClInclude Include="layout\Layout.CustomTypes.h" />
+    <ClInclude Include="layout\LayoutCycleIntegrationTests.h" />
     <ClInclude Include="layout\LayoutInformationIntegrationTests.h" />
     <ClInclude Include="layout\LayoutManagerIntegrationTests.h" />
     <ClInclude Include="layout\LayoutTests.h" />
+    <ClInclude Include="layout\PanelIntegrationTests.h" />
     <ClInclude Include="lifetime\abi_tests\TrackerHandleIntegrationTests.h" />
     <ClInclude Include="lifetime\abi_tests\TrackerHelperBase.h" />
     <ClInclude Include="lifetime\tests\CoreShutdownTests.h" />
@@ -179,9 +194,14 @@
     <ClInclude Include="parser\tests\CollectionInitializationStringIntegrationTests.h" />
     <ClInclude Include="parser\tests\XamlNodeStreamValidationTests.h" />
     <ClInclude Include="parser\tests\XClassPeerTypeTests.h" />
+    <ClInclude Include="parser\tests\MarkupExtensionParsingIntegrationTests.h" />
+    <ClInclude Include="parser\tests\XamlTextRouteParsingIntegrationTests.h" />
+    <ClInclude Include="parser\tests\XamlBinaryWriterIntegrationTests.h" />
+    <ClInclude Include="parser\tests\XamlSchemaContextCoverageIntegrationTests.h" />
     <ClInclude Include="peers\tests\PeerIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\MyButton.h" />
     <ClInclude Include="propertySystem\Tests\PropertySystemIntegrationTests.h" />
+    <ClInclude Include="propertySystem\Tests\PropertyMetadataFactoryIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\EnumBoxingIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\PropertyDefaultValueIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\SizeHelperIntegrationTests.h" />
@@ -192,23 +212,33 @@
     <ClInclude Include="resourceDictionary\ResourceDictionaryVectorInterfaceTests.h" />
     <ClInclude Include="resourceLoading\tests\CustomResourceLoader.h" />
     <ClInclude Include="resourceLoading\tests\ResourceLoadingIntegrationTests.h" />
+    <ClInclude Include="resourceLoading\tests\AppDataUriCoverageTests.h" />
     <ClInclude Include="simple\SimplePropertiesTests.h" />
     <ClInclude Include="styles\tests\StyleIntegrationTests.h" />
     <ClInclude Include="styles\tests\StyleWithXBindTests.h" />
     <ClInclude Include="styles\tests\TestCustomResourceLoader.h" />
     <ClInclude Include="vsm\tests\VsmIntegrationTests.h" />
     <ClInclude Include="vsm\tests\VisualStateGroupEventsTests.h" />
+    <ClInclude Include="vsm\tests\OptimizedVisualStateManagerIntegrationTests.h" />
     <ClInclude Include="vsm\tests\VisualTransitionInterruptIntegrationTests.h" />
     <ClInclude Include="xdefer\tests\ElementDeferralTests.h" />
     <ClInclude Include="xdefer\tests\ElementTraits.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="activation\abi_tests\ActivationABITests.cpp" />
+    <ClCompile Include="activation\abi_tests\ApplicationCoverageABITests.cpp" />
     <ClCompile Include="settings\XamlOptionalChangesTests.cpp" />
+    <ClCompile Include="settings\DebugSettingsDiagnosticLevelsIntegrationTests.cpp" />
+    <ClCompile Include="errorReporting\ErrorServiceFallbackIntegrationTests.cpp" />
     <ClCompile Include="activation\tests\ActivationIntegrationTests.cpp" />
+    <ClCompile Include="collections\CollectionViewCoverageIntegrationTests.cpp" />
+    <ClCompile Include="collections\ValueCollectionsCoverageIntegrationTests.cpp" />
     <ClCompile Include="collections\VectorIntegrationTests.cpp" />
     <ClCompile Include="collections\CoreCollectionIntegrationTests.cpp" />
+    <ClCompile Include="collections\RuntimeCollectionsIntegrationTests.cpp" />
+    <ClCompile Include="collections\VisualTreeHelperApiIntegrationTests.cpp" />
     <ClCompile Include="componentconnector\tests\ComponentConnectorTests.cpp" />
+    <ClCompile Include="componentconnector\tests\ConnectionIdOnPrimitiveIntegrationTests.cpp" />
     <ClCompile Include="componentconnector\tests\CustomPages.cpp" />
     <ClCompile Include="controlTemplates\tests\ControlTemplateIntegrationTests.cpp" />
     <ClCompile Include="customTypes\App.xaml.cpp" />
@@ -236,17 +266,21 @@
     <ClCompile Include="customTypes\XDeferCustomPageEvents.xaml.cpp" />
     <ClCompile Include="customTypes\XDeferCustomPageNested.xaml.cpp" />
     <ClCompile Include="customTypes\XDeferCustomPageResourcesDT.xaml.cpp" />
+    <ClCompile Include="dataBinding\tests\BindingPathStepCoverageIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\BindingIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\PropertyPathAccessIntegrationTests.cpp" />
+    <ClCompile Include="dataBinding\tests\DefaultValueConverterIntegrationTests.cpp" />
     <ClCompile Include="deferral\VisualStateGroupCollectionCustomWriterBasicTests.cpp" />
     <ClCompile Include="flyweight\FlyweightTests.cpp" />
     <ClCompile Include="layering\FrameworkElementExTests.cpp" />
     <ClCompile Include="layering\InteractionTests.cpp" />
     <ClCompile Include="layering\PanelExTests.cpp" />
     <ClCompile Include="layering\StrictModeTests.cpp" />
+    <ClCompile Include="layout\LayoutCycleIntegrationTests.cpp" />
     <ClCompile Include="layout\LayoutInformationIntegrationTests.cpp" />
     <ClCompile Include="layout\LayoutManagerIntegrationTests.cpp" />
     <ClCompile Include="layout\LayoutTests.cpp" />
+    <ClCompile Include="layout\PanelIntegrationTests.cpp" />
     <ClCompile Include="lifetime\abi_tests\TrackerHandleIntegrationTests.cpp" />
     <ClCompile Include="lifetime\tests\CoreShutdownTests.cpp" />
     <ClCompile Include="lifetime\tests\LoadUnloadTests.cpp" />
@@ -258,8 +292,13 @@
     <ClCompile Include="parser\tests\CollectionInitializationStringIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\XamlNodeStreamValidationTests.cpp" />
     <ClCompile Include="parser\tests\XClassPeerTypeTests.cpp" />
+    <ClCompile Include="parser\tests\MarkupExtensionParsingIntegrationTests.cpp" />
+    <ClCompile Include="parser\tests\XamlTextRouteParsingIntegrationTests.cpp" />
+    <ClCompile Include="parser\tests\XamlBinaryWriterIntegrationTests.cpp" />
+    <ClCompile Include="parser\tests\XamlSchemaContextCoverageIntegrationTests.cpp" />
     <ClCompile Include="peers\tests\PeerIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertySystemIntegrationTests.cpp" />
+    <ClCompile Include="propertySystem\Tests\PropertyMetadataFactoryIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\EnumBoxingIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertyDefaultValueIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\SizeHelperIntegrationTests.cpp" />
@@ -271,12 +310,14 @@
     <ClCompile Include="resourceDictionary\ResourceDictionaryVectorInterfaceTests.cpp" />
     <ClCompile Include="resourceLoading\tests\ResourceLoadingIntegrationTests.cpp" />
     <ClCompile Include="resourceLoading\tests\CustomResourceLoader.cpp" />
+    <ClCompile Include="resourceLoading\tests\AppDataUriCoverageTests.cpp" />
     <ClCompile Include="simple\SimplePropertiesTests.cpp" />
     <ClCompile Include="styles\tests\StyleIntegrationTests.cpp" />
     <ClCompile Include="styles\tests\StyleWithXBindTests.cpp" />
     <ClCompile Include="styles\tests\TestCustomResourceLoader.cpp" />
     <ClCompile Include="vsm\tests\VsmIntegrationTests.cpp" />
     <ClCompile Include="vsm\tests\VisualStateGroupEventsTests.cpp" />
+    <ClCompile Include="vsm\tests\OptimizedVisualStateManagerIntegrationTests.cpp" />
     <ClCompile Include="vsm\tests\VisualTransitionInterruptIntegrationTests.cpp" />
     <ClCompile Include="xdefer\tests\ElementDeferralTests.cpp" />
   </ItemGroup>
@@ -294,6 +335,11 @@
     <Page Include="customTypes\XDeferCustomPageNested.xaml" />
     <Page Include="customTypes\XDeferCustomPageResourcesDT.xaml" />
     <Page Include="customTypes\ResourceReferenceTraceDeferredTemplates.xaml" />
+    <Page Include="customTypes\ReentrantSelectorResources.xaml" />
+    <Page Include="customTypes\ReentrantSectionResources.xaml" />
+    <Page Include="customTypes\ReentrantNestedProviderResources.xaml" />
+    <Page Include="customTypes\ReentrantNestedBackReferenceResources.xaml" />
+    <Page Include="customTypes\ReentrantThemeProviderResources.xaml" />
     <Page Include="customTypes\DuplicateDefaultStyle.xaml" />
   </ItemGroup>
   <Import Project="$(DetoursPath)\build\native\Detours.targets" />

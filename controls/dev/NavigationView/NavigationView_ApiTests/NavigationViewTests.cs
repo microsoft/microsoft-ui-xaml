@@ -411,6 +411,69 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        public void VerifyTemplateStaticResourceConverterSurvivesMergedDictionaryRemoval()
+        {
+            ControlTemplate template = null;
+            ResourceDictionary tempDict = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    tempDict = (ResourceDictionary)XamlReader.Load(@"
+                        <ResourceDictionary
+                            xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                            xmlns:primitives='using:Microsoft.UI.Xaml.Controls.Primitives'>
+                            <primitives:CornerRadiusFilterConverter x:Key='TempRightCornerRadiusFilterConverter' Filter='Right' />
+                        </ResourceDictionary>");
+                    Application.Current.Resources.MergedDictionaries.Add(tempDict);
+
+                    template = (ControlTemplate)XamlReader.Load(@"
+                        <ControlTemplate
+                            xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                            TargetType='ContentControl'>
+                            <Grid x:Name='TemplateGrid'
+                                CornerRadius='{Binding Source={ThemeResource OverlayCornerRadius}, Converter={StaticResource TempRightCornerRadiusFilterConverter}}' />
+                        </ControlTemplate>");
+
+                    var first = new ContentControl { Template = template };
+                    Content = first;
+                    Content.UpdateLayout();
+
+                    Content = null;
+                    Application.Current.Resources.MergedDictionaries.Remove(tempDict);
+                    tempDict = null;
+                });
+                IdleSynchronizer.Wait();
+
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var second = new ContentControl { Template = template };
+                    Content = second;
+                    Content.UpdateLayout();
+                    var grid = (Grid)VisualTreeUtils.FindVisualChildByName(second, "TemplateGrid");
+                    Verify.IsNotNull(grid);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (tempDict != null)
+                    {
+                        Application.Current.Resources.MergedDictionaries.Remove(tempDict);
+                    }
+                });
+            }
+        }
+
         private static bool IsAncestorOf(DependencyObject ancestor, DependencyObject element)
         {
             for (var current = VisualTreeHelper.GetParent(element); current != null; current = VisualTreeHelper.GetParent(current))
@@ -1917,6 +1980,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     firstIndicator.OpacityTransition = transition;
                     secondIndicator.OpacityTransition = transition;
                     navView.SelectedItem = null;
+                    Verify.AreEqual(0.0, firstIndicator.Opacity);
                 });
                 IdleSynchronizer.Wait();
 
@@ -1929,6 +1993,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(0.0, firstIndicator.Opacity);
                     Verify.AreEqual(1.0, secondIndicator.Opacity);
                     navView.SelectedItem = null;
+                    Verify.AreEqual(0.0, secondIndicator.Opacity);
                 });
                 IdleSynchronizer.Wait();
 
@@ -1943,6 +2008,195 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(0.0, secondIndicator.Opacity);
                     Verify.AreEqual(transition, firstIndicator.OpacityTransition);
                     Verify.AreEqual(transition, secondIndicator.OpacityTransition);
+
+                    // Clearing selection and selecting another item in the same tick must also stay reset-only.
+                    navView.SelectedItem = null;
+                    navView.SelectedItem = second;
+                    Verify.AreEqual(second, navView.SelectedItem);
+                    Verify.AreEqual(0.0, firstIndicator.Opacity);
+                    Verify.AreEqual(1.0, secondIndicator.Opacity);
+                    Verify.AreEqual(transition, firstIndicator.OpacityTransition);
+                    Verify.AreEqual(transition, secondIndicator.OpacityTransition);
+                });
+            }
+        }
+
+        [TestMethod]
+        public void VerifyClearingSelectedItemCancelsPendingTopOverflowIndicatorAnimation()
+        {
+            NavigationView navView = null;
+            NavigationViewItem overflowItem = null;
+            Button overflowButton = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 300,
+                    Height = 200
+                };
+                for (int i = 0; i < 6; i++)
+                {
+                    var item = new NavigationViewItem { Content = $"Overflow Test Item {i}" };
+                    navView.MenuItems.Add(item);
+                    if (i == 5)
+                    {
+                        overflowItem = item;
+                    }
+                }
+                Content = navView;
+                Content.UpdateLayout();
+                overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
+                Verify.IsNotNull(overflowButton);
+                Verify.AreEqual(Visibility.Visible, overflowButton.Visibility, "Precondition: items should overflow in Top mode.");
+                overflowButton.Flyout.ShowAt(overflowButton);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.SelectedItem);
+                Verify.IsTrue(overflowItem.IsLoaded, "Precondition: overflow leaf should be prepared in open flyout.");
+                overflowItem.IsSelected = true;
+                navView.SelectedItem = null;
+                Content.UpdateLayout();
+            });
+            DrainLowPriorityDispatcherQueue();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.SelectedItem);
+                Verify.IsFalse(overflowItem.IsSelected);
+                foreach (NavigationViewItem item in navView.MenuItems)
+                {
+                    var indicator = VisualTreeUtils.FindVisualChildByName(item, "SelectionIndicator") as UIElement;
+                    if (indicator != null)
+                    {
+                        Verify.AreEqual(0.0, indicator.Opacity, $"Indicator on '{item.Content}' must stay hidden after clearing selection.");
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifySelectionChangedOnClearUnderUnselectPrevItemHonorsIsSelected()
+        {
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top })
+            {
+                var navView = SetupNavigationView(mode);
+                NavigationViewItem first = null;
+                NavigationViewItem second = null;
+                NavigationViewItem fallback = null;
+                long callbackToken = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    first = (NavigationViewItem)navView.MenuItems[0];
+                    second = (NavigationViewItem)navView.MenuItems[1];
+                    fallback = new NavigationViewItem { Content = "Fallback" };
+                    navView.MenuItems.Add(fallback);
+                    Content.UpdateLayout();
+                    navView.SelectedItem = first;
+                });
+                IdleSynchronizer.Wait();
+
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        bool clearedFromDeselection = false;
+                        callbackToken = first.RegisterPropertyChangedCallback(NavigationViewItem.IsSelectedProperty, (sender, dp) =>
+                        {
+                            if (!clearedFromDeselection && !first.IsSelected)
+                            {
+                                clearedFromDeselection = true;
+                                navView.SelectedItem = null;
+                            }
+                        });
+                        navView.SelectionChanged += (sender, args) =>
+                        {
+                            if (args.SelectedItem == null)
+                            {
+                                fallback.IsSelected = true;
+                            }
+                        };
+
+                        navView.SelectedItem = second;
+                        Verify.IsTrue(clearedFromDeselection, "Deselection callback should have cleared SelectedItem under UnselectPrevItem.");
+                    });
+                    DrainLowPriorityDispatcherQueue();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual(fallback, navView.SelectedItem, $"{mode}: SelectionChanged handler's IsSelected fallback must not be suppressed.");
+                        Verify.IsTrue(fallback.IsSelected);
+                        Verify.IsFalse(first.IsSelected);
+                        Verify.IsFalse(second.IsSelected);
+                    });
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (callbackToken != 0 && first != null)
+                        {
+                            first.UnregisterPropertyChangedCallback(NavigationViewItem.IsSelectedProperty, callbackToken);
+                        }
+                    });
+                }
+            }
+        }
+
+        [TestMethod]
+        public void VerifySelectionChangedFallbackAfterPaneDisplayModeChangeAndSelectedItemRemoval()
+        {
+            foreach (var pair in new[] {
+                (Initial: NavigationViewPaneDisplayMode.Left, Switched: NavigationViewPaneDisplayMode.Top),
+                (Initial: NavigationViewPaneDisplayMode.Top, Switched: NavigationViewPaneDisplayMode.Left) })
+            {
+                var navView = SetupNavigationView(pair.Initial);
+                NavigationViewItem first = null;
+                NavigationViewItem second = null;
+                int selectionChangedCount = 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    first = (NavigationViewItem)navView.MenuItems[0];
+                    second = (NavigationViewItem)navView.MenuItems[1];
+                    navView.SelectedItem = first;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    navView.PaneDisplayMode = pair.Switched;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    navView.SelectionChanged += (sender, args) =>
+                    {
+                        selectionChangedCount++;
+                        Verify.IsLessThanOrEqual(selectionChangedCount, 4, "SelectionChanged fallback must not recurse.");
+                        if (args.SelectedItem == null && navView.MenuItems.Count > 0)
+                        {
+                            navView.SelectedItem = navView.MenuItems[0];
+                        }
+                    };
+
+                    navView.MenuItems.RemoveAt(0);
+                });
+                DrainLowPriorityDispatcherQueue();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(second, navView.SelectedItem, $"{pair.Initial}->{pair.Switched}: fallback should select the remaining MenuItems[0].");
+                    Verify.IsTrue(second.IsSelected);
+                    Verify.AreEqual(2, selectionChangedCount, $"{pair.Initial}->{pair.Switched}: expected SelectionChanged for null clear and fallback selection.");
                 });
             }
         }
@@ -2203,6 +2457,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var navView = SetupDataBoundNavigationView(items);
             bool inRemove = false;
             bool raisedDuringRemove = false;
+            int countAfterNormalTick = -1;
             var selectedItems = new List<object>();
 
             RunOnUIThread.Execute(() =>
@@ -2235,12 +2490,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     inRemove = false;
                 }
+
+                // Same-priority callbacks execute FIFO, so a Normal-priority probe enqueued right
+                // after RemoveAt runs after a Normal-priority clear but before a Low-priority one.
+                navView.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, () =>
+                {
+                    countAfterNormalTick = selectedItems.Count;
+                });
             });
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {
                 Verify.IsFalse(raisedDuringRemove, "SelectionChanged(null) must not re-enter synchronously during CollectionChanged.");
+                Verify.AreEqual(2, countAfterNormalTick, "Removing the selected item must dispatch SelectionChanged(null) and complete the fallback reselection at Normal priority.");
                 Verify.AreEqual(items[0], navView.SelectedItem);
                 Verify.AreEqual(2, selectedItems.Count);
                 if (selectedItems.Count >= 2)
@@ -5156,44 +5419,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         });
 
                         IdleSynchronizer.Wait();
-                        RunOnUIThread.Execute(() =>
+                        global::Windows.Foundation.TypedEventHandler<NavigationView, NavigationViewSelectionChangedEventArgs> selectionChangedHandler = (sender, args) =>
                         {
-                            var invokedItems = new List<NavigationViewItemBase>();
-                            navView.SelectionChanged += (sender, args) =>
+                            events.Add("SelectionChanged");
+                            selectionChangedEvent.Set();
+                        };
+                        try
+                        {
+                            RunOnUIThread.Execute(() =>
                             {
-                                events.Add("SelectionChanged");
-                                selectionChangedEvent.Set();
-                            };
-                            navView.ItemInvoked += (sender, args) =>
-                            {
-                                invokedItems.Add(args.InvokedItemContainer);
-                                events.Add("ItemInvoked");
-                                if (invokedItems.Count == 1)
+                                var invokedItems = new List<NavigationViewItemBase>();
+                                navView.SelectionChanged += selectionChangedHandler;
+                                navView.ItemInvoked += (sender, args) =>
                                 {
-                                    navView.SelectedItem = clearSelection ? null : nextItem;
-                                }
-                            };
+                                    invokedItems.Add(args.InvokedItemContainer);
+                                    events.Add("ItemInvoked");
+                                    if (invokedItems.Count == 1)
+                                    {
+                                        navView.SelectedItem = clearSelection ? null : nextItem;
+                                    }
+                                };
 
-                            // The peer implements Invoke even though it does not expose the UIA Invoke pattern.
-                            // Call it directly to exercise the shared invocation path without reselecting the item.
-                            var provider = FrameworkElementAutomationPeer.CreatePeerForElement(targetItem) as IInvokeProvider;
-                            Verify.IsNotNull(provider);
-                            provider.Invoke();
+                                // The peer implements Invoke even though it does not expose the UIA Invoke pattern.
+                                // Call it directly to exercise the shared invocation path without reselecting the item.
+                                var provider = FrameworkElementAutomationPeer.CreatePeerForElement(targetItem) as IInvokeProvider;
+                                Verify.IsNotNull(provider);
+                                provider.Invoke();
 
-                            Verify.AreEqual(1, invokedItems.Count, "Selection changes inside ItemInvoked must not invoke another item.");
-                            Verify.AreEqual(targetItem, invokedItems[0]);
-                            Verify.AreEqual(clearSelection ? null : nextItem, navView.SelectedItem);
-                            Verify.IsFalse(previousItem.IsSelected);
-                            Verify.IsFalse(targetItem.IsSelected);
-                            Verify.AreEqual(!clearSelection, nextItem.IsSelected);
-                        });
+                                Verify.AreEqual(1, invokedItems.Count, "Selection changes inside ItemInvoked must not invoke another item.");
+                                Verify.AreEqual(targetItem, invokedItems[0]);
+                                Verify.AreEqual(clearSelection ? null : nextItem, navView.SelectedItem);
+                                Verify.IsFalse(previousItem.IsSelected);
+                                Verify.IsFalse(targetItem.IsSelected);
+                                Verify.AreEqual(!clearSelection, nextItem.IsSelected);
+                            });
 
-                        Verify.IsTrue(selectionChangedEvent.WaitOne(TimeSpan.FromSeconds(5)), "SelectionChanged should be raised for the handler's selection change.");
-                        IdleSynchronizer.Wait();
-                        RunOnUIThread.Execute(() =>
+                            Verify.IsTrue(selectionChangedEvent.WaitOne(TimeSpan.FromSeconds(5)), "SelectionChanged should be raised for the handler's selection change.");
+                            IdleSynchronizer.Wait();
+                            RunOnUIThread.Execute(() =>
+                            {
+                                Verify.AreEqual("ItemInvoked,SelectionChanged", string.Join(",", events));
+                            });
+                        }
+                        finally
                         {
-                            Verify.AreEqual("ItemInvoked,SelectionChanged", string.Join(",", events));
-                        });
+                            RunOnUIThread.Execute(() => navView.SelectionChanged -= selectionChangedHandler);
+                        }
                     }
                 }
             }
@@ -5651,41 +5922,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyHeaderPaddingUpdatesWhenCompactModeThresholdWidthChangesDisplayMode()
         {
-            RunOnUIThread.Execute(() =>
+            const double minimalThreshold = 641.0;
+            const double compactThreshold = 300.0;
+
+            foreach (bool isPaneToggleButtonVisible in new[] { true, false })
             {
-                const double minimalThreshold = 641.0;
-                const double compactThreshold = 300.0;
+                Log.Comment($"Verify CompactModeThresholdWidth changes with IsPaneToggleButtonVisible={isPaneToggleButtonVisible}");
 
-                foreach (bool isPaneToggleButtonVisible in new[] { true, false })
+                Func<double, NavigationView> createNavView = (threshold) => new NavigationView()
                 {
-                    Log.Comment($"Verify CompactModeThresholdWidth changes with IsPaneToggleButtonVisible={isPaneToggleButtonVisible}");
+                    Header = "HEADER",
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Auto,
+                    CompactModeThresholdWidth = threshold,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    IsPaneToggleButtonVisible = isPaneToggleButtonVisible,
+                    IsPaneOpen = false,
+                    Width = 400.0,
+                    Height = 280.0
+                };
 
-                    Func<double, NavigationView> createNavView = (threshold) => new NavigationView()
+                Func<double, NavigationViewDisplayMode, double> getFreshPadding = (threshold, expectedDisplayMode) =>
+                {
+                    double paddingWidth = 0.0;
+                    RunOnUIThread.Execute(() =>
                     {
-                        Header = "HEADER",
-                        PaneDisplayMode = NavigationViewPaneDisplayMode.Auto,
-                        CompactModeThresholdWidth = threshold,
-                        IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
-                        IsPaneToggleButtonVisible = isPaneToggleButtonVisible,
-                        IsPaneOpen = false,
-                        Width = 400.0,
-                        Height = 280.0
-                    };
-
-                    Func<NavigationView, NavigationViewDisplayMode, double> getFreshPadding = (freshNavView, expectedDisplayMode) =>
-                    {
+                        var freshNavView = createNavView(threshold);
                         Content = freshNavView;
                         Content.UpdateLayout();
                         Verify.AreEqual(expectedDisplayMode, freshNavView.DisplayMode);
                         var freshPadding = VisualTreeUtils.FindVisualChildByName(freshNavView, "ContentLeftPadding") as FrameworkElement;
                         Verify.IsNotNull(freshPadding);
-                        return freshPadding.ActualWidth;
-                    };
+                        paddingWidth = freshPadding.ActualWidth;
+                    });
+                    IdleSynchronizer.Wait();
+                    return paddingWidth;
+                };
 
-                    double freshMinimalPadding = getFreshPadding(createNavView(minimalThreshold), NavigationViewDisplayMode.Minimal);
-                    double freshCompactPadding = getFreshPadding(createNavView(compactThreshold), NavigationViewDisplayMode.Compact);
-                    Verify.IsGreaterThan(freshMinimalPadding, 0.0, "Minimal should reserve the header button slot");
+                double freshMinimalPadding = getFreshPadding(minimalThreshold, NavigationViewDisplayMode.Minimal);
+                double freshCompactPadding = getFreshPadding(compactThreshold, NavigationViewDisplayMode.Compact);
+                Verify.IsGreaterThan(freshMinimalPadding, 0.0, "Minimal should reserve the header button slot");
 
+                RunOnUIThread.Execute(() =>
+                {
                     var navView = createNavView(minimalThreshold);
                     Content = navView;
                     Content.UpdateLayout();
@@ -5706,8 +5984,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.AreEqual(NavigationViewDisplayMode.Minimal, navView.DisplayMode);
                         Verify.AreEqual(freshMinimalPadding, padding.ActualWidth, "Minimal should match a fresh Minimal NavigationView");
                     }
-                }
-            });
+                });
+                IdleSynchronizer.Wait();
+            }
         }
 
         [TestMethod]
