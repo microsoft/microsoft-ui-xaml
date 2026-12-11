@@ -2463,6 +2463,9 @@ DXamlCore::OnRenderingEvent(_In_ IInspectable* pArgs)
 {
     HRESULT hr = S_OK;
 
+    // App handlers can pump messages (e.g. a contended lock waiting in CoWaitForMultipleHandles on an STA).
+    // Suspend new XAML dispatch until the handlers return so a nested tick can't reenter the protected frame.
+    PauseNewDispatch deferReentrancy(this->GetHandle());
     CEventSource<wf::IEventHandler<IInspectable*>, IInspectable, IInspectable>* pEventSource = NULL;
     IFC(GetRenderingEventSource(&pEventSource));
     IFC(pEventSource->Raise(NULL, pArgs));

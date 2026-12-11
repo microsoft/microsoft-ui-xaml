@@ -8,6 +8,8 @@
 #include "FileLoader.h"
 #include <TestCleanupWrapper.h>
 #include <SafeEventRegistration.h>
+#include <Microsoft.UI.Dispatching.h>
+#include <RuntimeEnabledFeatureOverride.h>
 
 using namespace ::Windows::Foundation;
 using namespace ::Windows::UI;
@@ -647,6 +649,91 @@ void CompositionTargetTests::RenderingDoesNotStarveInput()
     ih->Tap(clickGrid);
 
     pointerPressedEvent->WaitForDefault();
+}
+
+void CompositionTargetTests::NestedTimerDispatchDuringRendering()
+{
+    const auto& wh = TestServices::WindowHelper;
+    RuntimeEnabledFeatureOverride reentrancyChecks(
+        RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableReentrancyChecks, false);
+    RuntimeEnabledFeatureOverride reentrancyChecksAllowPaused(
+        RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableReentrancyChecksAllowPaused, false);
+    ::Windows::Foundation::EventRegistrationToken renderingEventToken = {};
+    auto renderingCompleted = std::make_shared<Event>();
+
+    TestCleanupWrapper cleanup([&]()
+    {
+        RunOnUIThread([&]()
+        {
+            if (renderingEventToken.Value != 0)
+            {
+                CompositionTarget::Rendering::remove(renderingEventToken);
+            }
+        });
+        wh->ResetWindowContentAndWaitForIdle();
+    });
+
+    RunOnUIThread([&]()
+    {
+        wh->WindowContent = ref new Canvas();
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        renderingEventToken = CompositionTarget::Rendering::add(
+            ref new ::Windows::Foundation::EventHandler<Platform::Object^>([&](Platform::Object^, Platform::Object^)
+        {
+            CompositionTarget::Rendering::remove(renderingEventToken);
+            renderingEventToken = {};
+
+            // Queue protected work after this tick was dequeued, so its hasMoreWork may still be false.
+            wh->RequestExecuteImageTaskDispatcher();
+
+            auto timer = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread()->CreateTimer();
+            timer->IsRepeating = false;
+            ::Windows::Foundation::TimeSpan interval = {};
+            interval.Duration = 100 * 10000; // 100 ms
+            timer->Interval = interval;
+
+            bool timerFired = false;
+            auto timerToken = timer->Tick += ref new ::Windows::Foundation::TypedEventHandler<
+                Microsoft::UI::Dispatching::DispatcherQueueTimer^, Platform::Object^>(
+                [&](Microsoft::UI::Dispatching::DispatcherQueueTimer^, Platform::Object^)
+            {
+                timerFired = true;
+            });
+            TestCleanupWrapper timerCleanup([&]()
+            {
+                timer->Stop();
+                timer->Tick -= timerToken;
+            });
+            timer->Start();
+
+            // Exercise the same nested CoreMessaging dispatch that an STA COM wait can enter.
+            const auto start = ::GetTickCount64();
+            while (!timerFired && ::GetTickCount64() - start < 5000)
+            {
+                MSG message = {};
+                if (::PeekMessage(&message, nullptr, 0, 0, PM_REMOVE))
+                {
+                    ::TranslateMessage(&message);
+                    ::DispatchMessage(&message);
+                }
+                else
+                {
+                    ::Sleep(1);
+                }
+            }
+            VERIFY_IS_TRUE(timerFired);
+            renderingCompleted->Set();
+        }));
+    });
+
+    renderingCompleted->WaitForDefault();
+
+    // This also verifies that the consumed single-shot timer was restarted instead of stranding its queue.
+    wh->WaitForIdle();
 }
 
 void CompositionTargetTests::RenderingNeedsVisibleWindowAndDisplayOn()
