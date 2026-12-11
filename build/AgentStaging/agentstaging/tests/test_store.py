@@ -1,0 +1,100 @@
+import json
+from pathlib import Path
+import sys
+import tempfile
+import threading
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from agentstaging.store import ConflictError, FileStore, open_store  # noqa: E402
+from agentstaging.models import Incident, PipelineState  # noqa: E402
+
+
+class FileStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = FileStore(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_create_then_get(self):
+        self.store.create("state", "pipeline", {"a": 1})
+        self.assertEqual(self.store.get("state", "pipeline").value, {"a": 1})
+
+    def test_create_twice_conflicts(self):
+        self.store.create("state", "pipeline", {"a": 1})
+        with self.assertRaises(ConflictError):
+            self.store.create("state", "pipeline", {"a": 2})
+
+    def test_replace_with_stale_etag_conflicts(self):
+        self.store.create("state", "k", {"a": 1})
+        stale = self.store.get("state", "k").etag
+        self.store.replace("state", "k", {"a": 2}, stale)
+        with self.assertRaises(ConflictError):
+            self.store.replace("state", "k", {"a": 3}, stale)
+        self.assertEqual(self.store.get("state", "k").value, {"a": 2})
+
+    def test_update_retries_and_creates_default(self):
+        value = self.store.update("state", "pipeline", lambda v: dict(v, n=v["n"] + 1), default={"n": 0})
+        self.assertEqual(value, {"n": 1})
+
+    def test_concurrent_updates_do_not_lose_writes(self):
+        self.store.create("state", "counter", {"n": 0})
+
+        def bump():
+            for _ in range(10):
+                self.store.update("state", "counter", lambda v: dict(v, n=v["n"] + 1), retries=100)
+
+        threads = [threading.Thread(target=bump) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(self.store.get("state", "counter").value["n"], 40)
+
+    def test_list_filters_by_prefix_and_sorts(self):
+        self.store.create("lkg", "20261211-0900", {"x": 1})
+        self.store.create("lkg", "20261211-0800", {"x": 2})
+        self.store.create("lkg", "other", {"x": 3})
+        self.assertEqual([k for k, _ in self.store.list("lkg", "2026")], ["20261211-0800", "20261211-0900"])
+
+    def test_append_keys_are_unique_and_ordered(self):
+        k1 = self.store.append("audit", {"i": 1}, "2026-12-11T10:00:00Z")
+        k2 = self.store.append("audit", {"i": 2}, "2026-12-11T10:00:01Z")
+        self.assertLess(k1, k2)
+        self.assertEqual(len(self.store.list("audit")), 2)
+
+    def test_keys_with_slashes_are_safe(self):
+        self.store.create("lkg", "staging-lkg/20261211-0900", {"x": 1})
+        self.assertIsNotNone(self.store.get("lkg", "staging-lkg/20261211-0900"))
+
+
+class OpenStoreTests(unittest.TestCase):
+    def test_file_spec(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsInstance(open_store(f"file:{tmp}"), FileStore)
+
+    def test_azuretable_requires_token(self):
+        with self.assertRaises(ValueError):
+            open_store("azuretable:acct/tbl")
+
+    def test_unknown_spec(self):
+        with self.assertRaises(ValueError):
+            open_store("s3:bucket")
+
+
+class ModelRoundTripTests(unittest.TestCase):
+    def test_round_trip_ignores_unknown_keys(self):
+        state = PipelineState(consecutiveFailures=2, frozen=True)
+        data = dict(state.to_dict(), futureField=1)
+        self.assertEqual(PipelineState.from_dict(data), state)
+
+    def test_incident_json_serializable(self):
+        incident = Incident(id="INC-1", kind="staging-break", state="open", openedAt="2026-12-11T10:00:00Z")
+        self.assertEqual(Incident.from_dict(json.loads(json.dumps(incident.to_dict()))), incident)
+
+
+if __name__ == "__main__":
+    unittest.main()
