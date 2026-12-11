@@ -247,6 +247,29 @@ void GestureEventArgsPositionIntegrationTests::HoldingEventArgsGetPositionIsRela
     VerifyPositions(results);
 }
 
+void GestureEventArgsPositionIntegrationTests::RightTappedEventArgsGetPositionIsRelativeToTheRequestedElement()
+{
+    TestCleanupWrapper cleanup;
+
+    Elements elements;
+    RightTappedRoutedEventArgs^ args = nullptr;
+    PositionResults results;
+    RunOnUIThread([&]()
+    {
+        CreateElements(elements);
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        args = ref new RightTappedRoutedEventArgs();
+        results = CollectPositions(args, elements);
+        args = nullptr;
+        elements = Elements();
+    });
+    VerifyPositions(results);
+}
+
 void GestureEventArgsPositionIntegrationTests::GestureEventArgsGetPositionWritesPublicApiCallEvents()
 {
     TestCleanupWrapper cleanup;
@@ -254,6 +277,7 @@ void GestureEventArgsPositionIntegrationTests::GestureEventArgsGetPositionWrites
     TappedRoutedEventArgs^ tapped = nullptr;
     DoubleTappedRoutedEventArgs^ doubleTapped = nullptr;
     HoldingRoutedEventArgs^ holding = nullptr;
+    RightTappedRoutedEventArgs^ rightTapped = nullptr;
     auto releaseOnUIThread = wil::scope_exit([&]()
     {
         try
@@ -263,6 +287,7 @@ void GestureEventArgsPositionIntegrationTests::GestureEventArgsGetPositionWrites
                 tapped = nullptr;
                 doubleTapped = nullptr;
                 holding = nullptr;
+                rightTapped = nullptr;
             });
         }
         catch (...)
@@ -274,6 +299,7 @@ void GestureEventArgsPositionIntegrationTests::GestureEventArgsGetPositionWrites
         tapped = ref new TappedRoutedEventArgs();
         doubleTapped = ref new DoubleTappedRoutedEventArgs();
         holding = ref new HoldingRoutedEventArgs();
+        rightTapped = ref new RightTappedRoutedEventArgs();
     });
 
     // Each generated GetPosition writes a PublicApiCall start event (HR 0) when it is entered and a stop event with its
@@ -291,6 +317,7 @@ void GestureEventArgsPositionIntegrationTests::GestureEventArgsGetPositionWrites
     HRESULT tappedHr = E_PENDING;
     HRESULT doubleTappedHr = E_PENDING;
     HRESULT holdingHr = E_PENDING;
+    HRESULT rightTappedHr = E_PENDING;
     expectApiCallEvents(L"TappedRoutedEventArgs.GetPosition", L"TappedRoutedEventArgs_GetPosition", S_OK, [&]()
     {
         RunOnUIThread([&]()
@@ -312,11 +339,19 @@ void GestureEventArgsPositionIntegrationTests::GestureEventArgsGetPositionWrites
             try { holding->GetPosition(nullptr); holdingHr = S_OK; } catch (Platform::Exception^ e) { holdingHr = e->HResult; }
         });
     });
+    expectApiCallEvents(L"RightTappedRoutedEventArgs.GetPosition", L"RightTappedRoutedEventArgs_GetPosition", S_OK, [&]()
+    {
+        RunOnUIThread([&]()
+        {
+            try { rightTapped->GetPosition(nullptr); rightTappedHr = S_OK; } catch (Platform::Exception^ e) { rightTappedHr = e->HResult; }
+        });
+    });
 
     // From a thread without XAML each call fails with RPC_E_WRONG_THREAD, and its stop event carries that HRESULT.
     HRESULT tappedOffThreadHr = S_OK;
     HRESULT doubleTappedOffThreadHr = S_OK;
     HRESULT holdingOffThreadHr = S_OK;
+    HRESULT rightTappedOffThreadHr = S_OK;
     expectApiCallEvents(L"TappedRoutedEventArgs.GetPosition (off the UI thread)", L"TappedRoutedEventArgs_GetPosition", RPC_E_WRONG_THREAD, [&]()
     {
         try { tapped->GetPosition(nullptr); } catch (Platform::Exception^ e) { tappedOffThreadHr = e->HResult; }
@@ -329,15 +364,21 @@ void GestureEventArgsPositionIntegrationTests::GestureEventArgsGetPositionWrites
     {
         try { holding->GetPosition(nullptr); } catch (Platform::Exception^ e) { holdingOffThreadHr = e->HResult; }
     });
+    expectApiCallEvents(L"RightTappedRoutedEventArgs.GetPosition (off the UI thread)", L"RightTappedRoutedEventArgs_GetPosition", RPC_E_WRONG_THREAD, [&]()
+    {
+        try { rightTapped->GetPosition(nullptr); } catch (Platform::Exception^ e) { rightTappedOffThreadHr = e->HResult; }
+    });
 
     traceSession.Stop();
 
     VERIFY_ARE_EQUAL(S_OK, tappedHr);
     VERIFY_ARE_EQUAL(S_OK, doubleTappedHr);
     VERIFY_ARE_EQUAL(S_OK, holdingHr);
+    VERIFY_ARE_EQUAL(S_OK, rightTappedHr);
     VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, tappedOffThreadHr);
     VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, doubleTappedOffThreadHr);
     VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, holdingOffThreadHr);
+    VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, rightTappedOffThreadHr);
 
     for (const auto& observation : observations)
     {

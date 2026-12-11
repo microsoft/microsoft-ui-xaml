@@ -7,6 +7,7 @@
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <RuntimeEnabledFeaturesEnum.h>
+#include <FocusTestHelper.h>
 #include <memory>
 #include <string>
 #include <vector>
@@ -82,6 +83,79 @@ namespace
         });
         LOG_OUTPUT(L"FontIcon: %u visual child(ren), first is %s", result.childCount, result.firstChildType.c_str());
         return result;
+    }
+
+    // Builds a scene with a focused source button at (100, 0, 100 x 50) and two focusable candidates below and to the right
+    // of it, neither in its horizontal shadow, and returns the Name of the element directional focus picks going Down:
+    //   "nearer":  10 px below the source, 30 px to the side;
+    //   "aligned": 50 px below the source, 5 px to the side.
+    // The default primary axis distance weight (15) prefers "nearer"; a weight of 0 leaves only the sideways distance, which
+    // prefers "aligned".
+    std::wstring FindDownCandidateFromFocusedSource()
+    {
+        const auto& wh = TestServices::WindowHelper;
+        wh->SetWindowSizeOverride(wf::Size(400, 300));
+
+        Canvas^ root = nullptr;
+        Button^ source = nullptr;
+        RunOnUIThread([&]()
+        {
+            root = ref new Canvas();
+            root->Width = 400;
+            root->Height = 300;
+            root->HorizontalAlignment = HorizontalAlignment::Left;
+            root->VerticalAlignment = VerticalAlignment::Top;
+            const auto addButton = [&root](Platform::String^ name, double left, double top, double width, double height)
+            {
+                auto button = ref new Button();
+                button->Name = name;
+                button->Width = width;
+                button->Height = height;
+                Canvas::SetLeft(button, left);
+                Canvas::SetTop(button, top);
+                root->Children->Append(button);
+                return button;
+            };
+            source = addButton(L"source", 100, 0, 100, 50);
+            addButton(L"aligned", 205, 100, 40, 40);
+            addButton(L"nearer", 230, 60, 40, 40);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+        FocusTestHelper::EnsureFocus(source, FocusState::Keyboard);
+
+        std::wstring found = L"(not run)";
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                auto options = ref new Microsoft::UI::Xaml::Input::FindNextElementOptions();
+                options->SearchRoot = root;
+                // The projection strategy is the one that ranks candidates with the focus manager's distance weights.
+                options->XYFocusNavigationStrategyOverride = Microsoft::UI::Xaml::Input::XYFocusNavigationStrategyOverride::Projection;
+                auto element = dynamic_cast<FrameworkElement^>(
+                    Microsoft::UI::Xaml::Input::FocusManager::FindNextElement(Microsoft::UI::Xaml::Input::FocusNavigationDirection::Down, options));
+                found = element != nullptr ? std::wstring(element->Name->Data()) : std::wstring(L"(none)");
+            }
+            catch (Platform::Exception^ e)
+            {
+                found = L"(error)";
+                LOG_OUTPUT(L"FindNextElement failed with 0x%08X", static_cast<unsigned int>(e->HResult));
+            }
+            source = nullptr;
+            root->Children->Clear();
+            root = nullptr;
+            wh->WindowContent = nullptr;
+        });
+        wh->WaitForIdle();
+        return found;
+    }
+
+    // Recreates the Xaml core, which creates a new content root with its own focus manager.
+    void RecreateContentRoot()
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+        TestServices::WindowHelper->InitializeXaml();
     }
 }
 
@@ -294,6 +368,44 @@ void PlatformServicesCoverageIntegrationTests::DecodedImageKeepsItsPixelsAcrossS
         wh->WindowContent = nullptr;
     });
     wh->WaitForIdle();
+}
+
+void PlatformServicesCoverageIntegrationTests::AutoFocusDistanceOverrideRanksDirectionalCandidatesOfNewContentRoots()
+{
+    TestCleanupWrapper cleanup;
+    using Feature = RuntimeFeatureBehavior::RuntimeEnabledFeature;
+
+    // Overrides are process-wide: clear them whatever happens below.
+    FeatureOverridesCleanup clearOverrides;
+    TestServices::Utilities->ClearAllRuntimeEnabledFeatureOverrides();
+
+    // The weight comes from the machine's Xaml feature configuration; the expectations below hold for an unconfigured weight.
+    DWORD configuredWeight = 0;
+    DWORD configuredWeightSize = sizeof(configuredWeight);
+    if (::RegGetValueW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\WinUI\\Xaml", L"AutoFocus_Distance", RRF_RT_REG_DWORD, nullptr,
+        &configuredWeight, &configuredWeightSize) == ERROR_SUCCESS)
+    {
+        LOG_OUTPUT(L"This machine configures AutoFocus_Distance (%u); the test expects the unconfigured value.", static_cast<unsigned int>(configuredWeight));
+        WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped);
+        return;
+    }
+
+    const std::wstring byDefault = FindDownCandidateFromFocusedSource();
+
+    // A focus manager applies the auto-focus distance weight when it is created while the overrides are on; the weight
+    // then comes from the feature value (0 unless the machine configures it), which is read once and cached.
+    SetFeatureOverride(Feature::EnableAutoFocusOverride, true);
+    SetFeatureOverride(Feature::AutoFocus_Distance, true);
+    RecreateContentRoot();
+    const std::wstring firstNewRootWithOverrides = FindDownCandidateFromFocusedSource();
+    RecreateContentRoot();
+    const std::wstring secondNewRootWithOverrides = FindDownCandidateFromFocusedSource();
+
+    LOG_OUTPUT(L"Default: %s; new content roots with the overrides: %s, %s",
+        byDefault.c_str(), firstNewRootWithOverrides.c_str(), secondNewRootWithOverrides.c_str());
+    VERIFY_ARE_EQUAL(std::wstring(L"nearer"), byDefault, L"With the default weights the nearer candidate wins");
+    VERIFY_ARE_EQUAL(std::wstring(L"aligned"), firstNewRootWithOverrides, L"A content root created with the overrides ignores the primary axis distance");
+    VERIFY_ARE_EQUAL(std::wstring(L"aligned"), secondNewRootWithOverrides, L"A second content root created with the overrides (cached feature value) does the same");
 }
 
 } } } } } }

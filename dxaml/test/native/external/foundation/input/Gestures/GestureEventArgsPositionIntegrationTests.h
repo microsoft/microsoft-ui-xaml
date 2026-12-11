@@ -32,8 +32,12 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"GetPosition on a HoldingRoutedEventArgs that carries no pointer reports the window origin in the coordinate space of the element it is given: the window itself for null, minus the element's offset for a plain element, scaled for an element with a render transform, and zero for an element that is not in the tree.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(RightTappedEventArgsGetPositionIsRelativeToTheRequestedElement)
+        TEST_METHOD_PROPERTY(L"Description", L"GetPosition on a RightTappedRoutedEventArgs that carries no pointer reports the window origin in the coordinate space of the element it is given: the window itself for null, minus the element's offset for a plain element, scaled for an element with a render transform, and zero for an element that is not in the tree.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(GestureEventArgsGetPositionWritesPublicApiCallEvents)
-        TEST_METHOD_PROPERTY(L"Description", L"GetPosition on tapped, double-tapped and holding event args writes a PublicApiCall start event (HR 0) and a stop event with the call's HRESULT, also the RPC_E_WRONG_THREAD failure of a call from a thread without Xaml, while the Xaml provider is enabled.")
+        TEST_METHOD_PROPERTY(L"Description", L"GetPosition on tapped, double-tapped, holding and right-tapped event args writes a PublicApiCall start event (HR 0) and a stop event with the call's HRESULT, also the RPC_E_WRONG_THREAD failure of a call from a thread without Xaml, while the Xaml provider is enabled.")
     END_TEST_METHOD()
 };
 

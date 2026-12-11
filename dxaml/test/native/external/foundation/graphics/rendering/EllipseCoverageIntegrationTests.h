@@ -26,6 +26,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"An Ellipse with Stretch=UniformToFill is zero sized with unbounded space, square with the smaller bound when one axis is unbounded, and sized by the larger bound (then clipped to the available size) when both are bounded.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(UniformToFillEllipseMeasuredOutsideTheTreeWithOneUnboundedSideIsASquare)
+        TEST_METHOD_PROPERTY(L"Description", L"A UniformToFill Ellipse in a StackPanel that is not in the tree, measured by the panel with one side unbounded, measures without an error to a square of the bounded side, for an unbounded width (horizontal panel) and for an unbounded height (vertical panel).")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(EllipseGeometryBoundsFollowScaleTranslateAndRotateTransforms)
         TEST_METHOD_PROPERTY(L"Description", L"EllipseGeometry.Bounds is the ellipse extent, mapped through scale and translate transforms directly and through the general path for rotations, regardless of the sign of the radii.")
     END_TEST_METHOD()
@@ -40,6 +44,10 @@ public:
 
     BEGIN_TEST_METHOD(EllipseGeometryFillHitTestingHonorsRadiiAndTransforms)
         TEST_METHOD_PROPERTY(L"Description", L"A filled Path with an EllipseGeometry is hit only inside the ellipse; a zero radius, or a non-invertible geometry transform, is never hit; translated and scaled geometry transforms move and stretch the hit area.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(StrokedEllipseGeometryWithoutFillAreaIsHitOnlyOnItsStroke)
+        TEST_METHOD_PROPERTY(L"Description", L"A filled and stroked Path whose EllipseGeometry has no fill area (a zero RadiusX, or a geometry transform that collapses the x axis) is hit on the stroke around the collapsed outline and not where the fill of the ellipse would be.")
     END_TEST_METHOD()
 };
 

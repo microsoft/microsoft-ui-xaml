@@ -6,6 +6,7 @@
 #include "../GraphicsCoverageTestHelpers.h"
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
+#include <DisableErrorReportingScopeGuard.h>
 #include <cmath>
 #include <vector>
 
@@ -221,6 +222,61 @@ void EllipseCoverageIntegrationTests::UniformToFillEllipseMeasuresAgainstEveryAv
         wh->WindowContent = nullptr;
     });
     wh->WaitForIdle();
+}
+
+void EllipseCoverageIntegrationTests::UniformToFillEllipseMeasuredOutsideTheTreeWithOneUnboundedSideIsASquare()
+{
+    TestCleanupWrapper cleanup;
+    DisableErrorReportingScopeGuard disableErrorReporting;
+
+    struct MeasureResult
+    {
+        HRESULT hr = E_PENDING;
+        wf::Size desired = { 0.0f, 0.0f };
+    };
+    MeasureResult unboundedWidth;
+    MeasureResult unboundedHeight;
+
+    RunOnUIThread([&]()
+    {
+        const auto measure = [](Orientation orientation, MeasureResult& result)
+        {
+            // A detached stack panel measures its child without a bound along its orientation; the panel's fixed size bounds
+            // the other side (20 high for a horizontal panel, 40 wide for a vertical one). A fresh element per measurement.
+            try
+            {
+                auto panel = ref new StackPanel();
+                panel->Orientation = orientation;
+                if (orientation == Orientation::Horizontal)
+                {
+                    panel->Height = 20;
+                }
+                else
+                {
+                    panel->Width = 40;
+                }
+                auto ellipse = ref new xaml_shapes::Ellipse();
+                ellipse->Stretch = Stretch::UniformToFill;
+                panel->Children->Append(ellipse);
+                panel->Measure(wf::Size(400.0f, 300.0f));
+                result.desired = ellipse->DesiredSize;
+                result.hr = S_OK;
+            }
+            catch (Platform::Exception^ e)
+            {
+                result.hr = e->HResult;
+            }
+        };
+        measure(Orientation::Horizontal, unboundedWidth);
+        measure(Orientation::Vertical, unboundedHeight);
+    });
+
+    LOG_OUTPUT(L"Unbounded width: hr 0x%08X; unbounded height: hr 0x%08X.",
+        static_cast<unsigned int>(unboundedWidth.hr), static_cast<unsigned int>(unboundedHeight.hr));
+    VERIFY_ARE_EQUAL(S_OK, unboundedWidth.hr);
+    VERIFY_ARE_EQUAL(S_OK, unboundedHeight.hr);
+    VerifySize(unboundedWidth.desired, 20, 20);
+    VerifySize(unboundedHeight.desired, 40, 40);
 }
 
 void EllipseCoverageIntegrationTests::EllipseGeometryBoundsFollowScaleTranslateAndRotateTransforms()
@@ -559,6 +615,85 @@ void EllipseCoverageIntegrationTests::EllipseGeometryFillHitTestingHonorsRadiiAn
     for (const auto& c : cases)
     {
         LOG_OUTPUT(L"%s: expected %d", c.name, c.expected ? 1 : 0);
+        VERIFY_ARE_EQUAL(c.expected, c.actual, c.name);
+    }
+}
+
+void EllipseCoverageIntegrationTests::StrokedEllipseGeometryWithoutFillAreaIsHitOnlyOnItsStroke()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    Canvas^ root = nullptr;
+    xaml_shapes::Path^ zeroRadius = nullptr;
+    xaml_shapes::Path^ singular = nullptr;
+
+    RunOnUIThread([&]()
+    {
+        root = ref new Canvas();
+        root->Width = 400;
+        root->Height = 300;
+        root->HorizontalAlignment = HorizontalAlignment::Left;
+        root->VerticalAlignment = VerticalAlignment::Top;
+
+        const auto addStrokedPath = [&root](Geometry^ geometry, double left)
+        {
+            auto path = AddFilledPath(root, geometry);
+            path->Stroke = ref new SolidColorBrush(Microsoft::UI::Colors::Black);
+            path->StrokeThickness = 10;
+            Canvas::SetLeft(path, left);
+            return path;
+        };
+
+        // A zero RadiusX collapses the ellipse to a vertical line from (50, 30) to (50, 50); its stroke gives the path an
+        // area, so the hit test reaches the fill of the geometry.
+        zeroRadius = addStrokedPath(MakeEllipseGeometry(50, 40, 0, 10, nullptr), 0);
+
+        // A geometry transform with ScaleX 0 collapses the ellipse onto x = 0, from (0, 30) to (0, 50).
+        auto flatten = ref new ScaleTransform();
+        flatten->ScaleX = 0;
+        singular = addStrokedPath(MakeEllipseGeometry(50, 40, 30, 10, flatten), 200);
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    struct HitCase
+    {
+        const wchar_t* name;
+        bool expected;
+        bool actual;
+    };
+
+    std::vector<HitCase> cases;
+    RunOnUIThread([&]()
+    {
+        auto probe = [&](const wchar_t* name, xaml_shapes::Path^ path, float x, float y, bool expected)
+        {
+            cases.push_back({ name, expected, IsPointHit(root, path, x, y) });
+        };
+
+        // The stroke around the collapsed outline is hit; where the fill of a 30 x 10 ellipse would be, nothing is.
+        probe(L"zero radius, on the line", zeroRadius, 50, 40, true);
+        probe(L"zero radius, inside the stroke", zeroRadius, 53, 40, true);
+        probe(L"zero radius, beside the stroke", zeroRadius, 70, 40, false);
+        probe(L"flattened, on the line", singular, 0, 40, true);
+        probe(L"flattened, beside the stroke", singular, 30, 40, false);
+
+        zeroRadius = nullptr;
+        singular = nullptr;
+        root->Children->Clear();
+        root = nullptr;
+        wh->WindowContent = nullptr;
+    });
+    wh->WaitForIdle();
+
+    VERIFY_ARE_EQUAL(5u, static_cast<unsigned int>(cases.size()));
+    for (const auto& c : cases)
+    {
+        LOG_OUTPUT(L"%s: expected %d, actual %d", c.name, c.expected ? 1 : 0, c.actual ? 1 : 0);
+    }
+    for (const auto& c : cases)
+    {
         VERIFY_ARE_EQUAL(c.expected, c.actual, c.name);
     }
 }
