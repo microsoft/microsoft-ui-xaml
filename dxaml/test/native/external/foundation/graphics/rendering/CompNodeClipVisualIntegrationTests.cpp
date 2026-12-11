@@ -248,16 +248,20 @@ void CompNodeClipVisualIntegrationTests::ScrollViewerScrollsStrictContentAfterIt
     VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
     {
         viewportHeight = viewer->ViewportHeight;
-        content->Fill = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Green);
+        content->Fill = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Lime);
     }));
     TestServices::WindowHelper->WaitForIdle();
     LOG_OUTPUT(L"Collapsed viewport height %.1f", viewportHeight);
     VERIFY_ARE_EQUAL(0.0, viewportHeight);
 
-    LOG_OUTPUT(L"Restore the viewport: the content scrolls again.");
+    LOG_OUTPUT(L"Restore the viewport: the content scrolls again and shows the fill set while the viewport was collapsed.");
     VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { viewer->Height = 200; }));
     TestServices::WindowHelper->WaitForIdle();
     scrollTo(100);
+    auto captured = CaptureElementWhen(viewer, 200, 100, 100, [](uint32_t pixel) { return IsNearColor(pixel, c_green); });
+    captured->VerifyColor(100, 100, c_green);
+    captured->VerifyColor(10, 10, c_green);
+    captured->VerifyColor(190, 190, c_green);
 }
 
 } } } } } }

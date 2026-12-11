@@ -31,7 +31,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(ScrollViewerScrollsStrictContentAfterItsViewportCollapsedAndReturned)
-        TEST_METHOD_PROPERTY(L"Description", L"A ScrollViewer scrolls its strict-mode content (Rotation facade) with ChangeView; after its viewport is collapsed to a height of 0 (the content stops being manipulatable but keeps rendering outside the bounds) and the content's fill changes, restoring the viewport makes the content scrollable again and ChangeView reaches the new offset.")
+        TEST_METHOD_PROPERTY(L"Description", L"A ScrollViewer scrolls its strict-mode content (Rotation facade) with ChangeView; after its viewport is collapsed to a height of 0 (the content stops being manipulatable but keeps rendering outside the bounds) and the content's fill changes, restoring the viewport makes the content scrollable again: ChangeView reaches the new offset and the viewport shows the new fill.")
     END_TEST_METHOD()
 };
 

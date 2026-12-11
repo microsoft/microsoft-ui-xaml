@@ -887,21 +887,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"Removing the host: %Iu event(s), %Iu WucVisualChildRemoved for its child visual 0x%I64x", events.size(), childRemoved, childVisualId);
             VERIFY_IS_GREATER_THAN_OR_EQUAL(childRemoved, static_cast<size_t>(1));
         }
+
         void GraphicsResourceCountersIntegrationTests::ProfilerTracesCompNodeOfClosingPopupTransition()
         {
             TestCleanupWrapper cleanup;
 
+            // Two identical popups; only the first one's child plays a PopupThemeTransition.
             Canvas^ root = nullptr;
-            Primitives::Popup^ popup = nullptr;
+            Primitives::Popup^ popups[2] = {};
             auto releaseScene = wil::scope_exit([&]()
             {
                 ReleaseOnUIThreadNoThrow([&]()
                 {
-                    if (popup != nullptr)
+                    for (auto& popup : popups)
                     {
-                        popup->IsOpen = false;
+                        if (popup != nullptr)
+                        {
+                            popup->IsOpen = false;
+                        }
+                        popup = nullptr;
                     }
-                    popup = nullptr;
                     root = nullptr;
                 });
             });
@@ -910,26 +915,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 root = ref new Canvas();
                 root->Width = 300;
                 root->Height = 200;
-                popup = ref new Primitives::Popup();
-                popup->ShouldConstrainToRootBounds = true;
-                auto transitions = ref new Media::Animation::TransitionCollection();
-                transitions->Append(ref new Media::Animation::PopupThemeTransition());
-                popup->ChildTransitions = transitions;
-                auto child = ref new Border();
-                child->Width = 60;
-                child->Height = 40;
-                child->Background = ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 0, 128, 0 });
-                popup->Child = child;
-                Canvas::SetLeft(popup, 40);
-                Canvas::SetTop(popup, 40);
-                root->Children->Append(popup);
+                for (int i = 0; i < 2; ++i)
+                {
+                    auto popup = ref new Primitives::Popup();
+                    popup->ShouldConstrainToRootBounds = true;
+                    if (i == 0)
+                    {
+                        auto transitions = ref new Media::Animation::TransitionCollection();
+                        transitions->Append(ref new Media::Animation::PopupThemeTransition());
+                        popup->ChildTransitions = transitions;
+                    }
+                    auto child = ref new Border();
+                    child->Width = 60;
+                    child->Height = 40;
+                    child->Background = ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 0, 128, 0 });
+                    popup->Child = child;
+                    Canvas::SetLeft(popup, 40 + 120 * i);
+                    Canvas::SetTop(popup, 40);
+                    root->Children->Append(popup);
+                    popups[i] = popup;
+                }
                 TestServices::WindowHelper->WindowContent = root;
             }));
             TestServices::WindowHelper->WaitForIdle();
-            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { popup->IsOpen = true; }));
+            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { popups[0]->IsOpen = true; popups[1]->IsOpen = true; }));
             TestServices::WindowHelper->WaitForIdle();
-            // Whether the popup is among the open popups of its XamlRoot.
-            auto isListedOpen = [&]()
+
+            // Whether a popup is among the open popups of its XamlRoot.
+            auto isListedOpen = [&](Primitives::Popup^ popup)
             {
                 bool listed = false;
                 VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
@@ -946,24 +959,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 }));
                 return listed;
             };
-            VERIFY_IS_TRUE(isListedOpen(), L"Precondition: the open popup is listed.");
+            VERIFY_IS_TRUE(isListedOpen(popups[0]), L"Precondition: the open popup with the transition is listed.");
+            VERIFY_IS_TRUE(isListedOpen(popups[1]), L"Precondition: the open popup without a transition is listed.");
 
-            std::vector<ProfilerEvent> events;
-            bool listedOpen = true;
+            // Closes one popup while the profiler is enabled; returns the comp node insertions it caused.
+            auto closeAndCountInsertions = [&](Primitives::Popup^ popup, const wchar_t* label)
             {
-                XamlProfilerTraceSession session(L"");
-                session.Start();
-                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { popup->IsOpen = false; }));
-                // WaitForIdle also waits for the closing transition to finish.
-                TestServices::WindowHelper->WaitForIdle();
-                listedOpen = isListedOpen();
-                events = session.StopAndCollect();
-            }
-
-            const size_t compNodeInserted = CountEvents(events, L"CompNodeChildInserted");
-            LOG_OUTPUT(L"Closing the popup: %Iu event(s), %Iu CompNodeChildInserted", events.size(), compNodeInserted);
-            VERIFY_IS_FALSE(listedOpen);
-            VERIFY_IS_GREATER_THAN_OR_EQUAL(compNodeInserted, static_cast<size_t>(1));
+                std::vector<ProfilerEvent> events;
+                bool listedOpen = true;
+                {
+                    XamlProfilerTraceSession session(L"");
+                    session.Start();
+                    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { popup->IsOpen = false; }));
+                    // WaitForIdle also waits for a closing transition to finish.
+                    TestServices::WindowHelper->WaitForIdle();
+                    listedOpen = isListedOpen(popup);
+                    events = session.StopAndCollect();
+                }
+                const size_t inserted = CountEvents(events, L"CompNodeChildInserted");
+                LOG_OUTPUT(L"Closing the popup %s: %Iu event(s), %Iu CompNodeChildInserted", label, events.size(), inserted);
+                VERIFY_IS_FALSE(listedOpen);
+                return inserted;
+            };
+            const size_t withoutTransition = closeAndCountInsertions(popups[1], L"without a transition");
+            const size_t withTransition = closeAndCountInsertions(popups[0], L"with a transition");
+            // The closing transition of the popup's child needs a comp node of its own to be positioned.
+            VERIFY_IS_GREATER_THAN(withTransition, withoutTransition);
         }
     }
 } } } } }

@@ -88,11 +88,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     L"While the XAML profiler provider is enabled, removing an element that hosts an app child visual "
                     L"(ElementCompositionPreview.SetElementChildVisual) writes a WucVisualChildRemoved event for that visual.")
             END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(ProfilerTracesCompNodeOfClosingPopupTransition)
                 TEST_METHOD_PROPERTY(L"Description",
-                    L"While the XAML profiler provider is enabled, closing a Popup whose child plays a PopupThemeTransition while "
-                    L"the popup closes inserts a comp node that positions the transition (CompNodeChildInserted), and the popup "
-                    L"is no longer listed among the open popups of its XamlRoot.")
+                    L"While the XAML profiler provider is enabled, closing a Popup whose child plays a PopupThemeTransition inserts "
+                    L"more comp nodes (CompNodeChildInserted) than closing an identical Popup without the transition, because the "
+                    L"closing transition is positioned through a comp node; both popups are no longer listed among the open popups "
+                    L"of their XamlRoot after closing.")
             END_TEST_METHOD()
         };
     }
