@@ -169,6 +169,17 @@ def validate_bvt_manifest(manifest):
     tests = manifest.get("tests")
     if not isinstance(tests, list) or not tests:
         return errors + ["tests must be a non-empty list"]
+    known = {t.get("name") for t in tests if isinstance(t, dict)}
+    quarantined = set()
+    for index, entry in enumerate(manifest.get("quarantine") or []):
+        if not isinstance(entry, dict) or entry.get("name") not in known:
+            errors.append(f"quarantine[{index}] must name a test in the manifest")
+        elif not entry.get("reason") or not entry.get("since"):
+            errors.append(f"quarantine[{index}] needs reason and since")
+        elif entry["name"] in quarantined:
+            errors.append(f"quarantine[{index}] duplicates {entry['name']}")
+        else:
+            quarantined.add(entry["name"])
     if len(tests) > MAX_BVT_TESTS:
         errors.append(f"BVT has {len(tests)} tests; the limit is {MAX_BVT_TESTS}")
     seen = set()

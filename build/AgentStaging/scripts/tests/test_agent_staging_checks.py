@@ -85,6 +85,15 @@ class BvtManifestTests(unittest.TestCase):
         m["architectures"] = ["x64fre", "x86fre"]
         self.assertTrue(any("x86fre" in e for e in checks.validate_bvt_manifest(m)))
 
+    def test_quarantine_must_name_a_manifest_test_with_reason(self):
+        m = copy.deepcopy(MANIFEST)
+        m["quarantine"] = [{"name": m["tests"][0]["name"], "reason": "flaky", "since": "2026-12-11"}]
+        self.assertEqual(checks.validate_bvt_manifest(m), [])
+        m["quarantine"].append({"name": "Not.A.Test", "reason": "x", "since": "2026-12-11"})
+        self.assertTrue(any("quarantine[1]" in e for e in checks.validate_bvt_manifest(m)))
+        m["quarantine"] = [{"name": m["tests"][0]["name"]}]
+        self.assertTrue(any("reason" in e for e in checks.validate_bvt_manifest(m)))
+
     def test_rejects_bad_priority(self):
         m = copy.deepcopy(MANIFEST)
         m["tests"][0]["priority"] = "P9"

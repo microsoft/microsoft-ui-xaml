@@ -18,6 +18,7 @@ Sets output variables (use a step named `plan` in job PlanJob):
   changeTests      true when there is at least one selector
   changeTestsQuery the TAEF query for the change-specific tests
   selectorCount    number of selectors
+  bvtQuery         TAEF query for the BVT (@BVT='True' minus quarantined tests from test/bvt/bvt-manifest.json)
 #>
 [CmdletBinding()]
 param(
@@ -49,6 +50,7 @@ function ConvertTo-TaefQuery([string[]]$list)
 }
 
 $run = $true
+$bvtQuery = "@BVT='True'"
 $reason = ''
 $list = @()
 if ($PlanFile)
@@ -56,6 +58,7 @@ if ($PlanFile)
     $plan = Get-Content -LiteralPath $PlanFile -Raw | ConvertFrom-Json
     $run = [bool]$plan.run
     if ($plan.PSObject.Properties['reason']) { $reason = [string]$plan.reason }
+    if ($plan.PSObject.Properties['bvtQuery'] -and $plan.bvtQuery) { $bvtQuery = [string]$plan.bvtQuery }
     if ($plan.PSObject.Properties['selectors'] -and $null -ne $plan.selectors) { $list = @($plan.selectors) }
     elseif ($plan.PSObject.Properties['window'])
     {
@@ -79,5 +82,6 @@ if (-not $NoOutput)
     Write-Host "##vso[task.setvariable variable=changeTests;isOutput=true]$changeTests"
     Write-Host "##vso[task.setvariable variable=changeTestsQuery;isOutput=true]$query"
     Write-Host "##vso[task.setvariable variable=selectorCount;isOutput=true]$count"
+    Write-Host "##vso[task.setvariable variable=bvtQuery;isOutput=true]$bvtQuery"
 }
-[pscustomobject]@{ run = $run; changeTests = $changeTests; changeTestsQuery = $query; selectorCount = $count }
+[pscustomobject]@{ run = $run; changeTests = $changeTests; changeTestsQuery = $query; selectorCount = $count; bvtQuery = $bvtQuery }
