@@ -2999,6 +2999,12 @@ _Check_return_ HRESULT CTextBlock::ResolveTextMode()
 
     BOOL canUseDWriteLayout = false;
 
+    // CharacterSpacing is inherited, so a value from a parent Control never reaches UpdateFastPathOptOutConditions.
+    // The DWrite layout doesn't apply spacing: take it from the effective formatting here.
+    const TextFormatting* pTextFormatting = nullptr;
+    IFC_RETURN(GetTextFormatting(&pTextFormatting));
+    SetFastPathOptOutConditions(FastPathOptOutConditions::CharacterSpacing_Not_Default, pTextFormatting->m_nCharacterSpacing != 0);
+
     if (m_fFastPathOptOutConditions == 0)
     {
         // If all the above tests passed, we also need to make sure the language does not need number substitution,

@@ -1488,6 +1488,185 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestServices::WindowHelper->WaitForIdle();
         }
 
+        //------------------------------------------------------------------------
+        // Test case: verify that a CharacterSpacing inherited from a Control is
+        // drawn for plain Text and string content, as for a Run.
+        //------------------------------------------------------------------------
+        void TextBlockTests::InheritedCharacterSpacingAppliesToText()
+        {
+            TestCleanupWrapper cleanup;
+
+            const double tolerance = 0.5;
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                rootPanel = safe_cast<StackPanel^>(XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' HorizontalAlignment='Left'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='UseLayoutRounding' Value='False'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='plainText' HorizontalAlignment='Left' Text='Save'/>"
+                    L"  <TextBlock x:Name='localText' HorizontalAlignment='Left' CharacterSpacing='200' Text='Save'/>"
+                    L"  <ContentControl CharacterSpacing='200'><TextBlock x:Name='inheritedText' HorizontalAlignment='Left' Text='Save'/></ContentControl>"
+                    L"  <ContentControl CharacterSpacing='200'><TextBlock x:Name='inheritedRun' HorizontalAlignment='Left'><Run Text='Save'/></TextBlock></ContentControl>"
+                    L"  <ContentControl x:Name='changedLater'><TextBlock x:Name='changedLaterText' HorizontalAlignment='Left' Text='Save'/></ContentControl>"
+                    L"  <ContentControl x:Name='plainString' HorizontalAlignment='Left' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False' Content='Save'/>"
+                    L"  <ContentControl x:Name='spacedString' HorizontalAlignment='Left' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False' CharacterSpacing='200' Content='Save'/>"
+                    L"  <TextBox x:Name='plainTextBox' Width='300' HorizontalAlignment='Left' Header='Save' PlaceholderText='Save'/>"
+                    L"  <TextBox x:Name='spacedTextBox' Width='300' HorizontalAlignment='Left' Header='Save' PlaceholderText='Save' CharacterSpacing='200'/>"
+                    L"  <Pivot x:Name='pivot' Width='400' Title='Pivot title'><PivotItem Header='Settings'/><PivotItem Header='Accounts'/></Pivot>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            auto width = [&](const wchar_t* name)
+            {
+                return safe_cast<FrameworkElement^>(rootPanel->FindName(ref new Platform::String(name)))->ActualWidth;
+            };
+
+            // The TextBlocks below an element, depth first.
+            auto textBlocksBelow = [&](DependencyObject^ root)
+            {
+                std::vector<TextBlock^> found;
+                std::vector<DependencyObject^> pending{ root };
+                while (!pending.empty())
+                {
+                    DependencyObject^ element = pending.back();
+                    pending.pop_back();
+                    if (auto textBlock = dynamic_cast<TextBlock^>(element))
+                    {
+                        found.push_back(textBlock);
+                    }
+                    const int count = VisualTreeHelper::GetChildrenCount(element);
+                    for (int i = 0; i < count; i++)
+                    {
+                        pending.push_back(VisualTreeHelper::GetChild(element, i));
+                    }
+                }
+                return found;
+            };
+
+            // The desired width of a copy of a TextBlock's text and font, not in the tree, with the given local spacing.
+            auto copyWidth = [&](TextBlock^ source, Platform::String^ fontFamily, int characterSpacing)
+            {
+                auto copy = ref new TextBlock();
+                copy->Text = source->Text;
+                copy->FontFamily = fontFamily != nullptr ? ref new FontFamily(fontFamily) : source->FontFamily;
+                copy->FontSize = source->FontSize;
+                copy->FontWeight = source->FontWeight;
+                copy->FontStyle = source->FontStyle;
+                copy->FontStretch = source->FontStretch;
+                copy->OpticalMarginAlignment = source->OpticalMarginAlignment;
+                copy->UseLayoutRounding = false;
+                copy->CharacterSpacing = characterSpacing;
+                copy->Measure(wf::Size(std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity()));
+                return copy->DesiredSize.Width;
+            };
+
+            // Every value is read, and every change made, before the checks at the end, so each one is logged.
+            double plainText = 0, localText = 0, inheritedText = 0, inheritedRun = 0, plainString = 0, spacedString = 0;
+            double changedTo200 = 0, changedTo0 = 0, changedBackTo200 = 0;
+            std::vector<std::pair<double, double>> pivotHeaders; // the header text's width, and its text's width unspaced
+            double plainPlaceholder = 0, spacedPlaceholder = 0, plainHeader = 0, spacedHeader = 0; // desired widths
+
+            RunOnUIThread([&]()
+            {
+                plainText = width(L"plainText");
+                localText = width(L"localText");
+                inheritedText = width(L"inheritedText");
+                inheritedRun = width(L"inheritedRun");
+                plainString = width(L"plainString");
+                spacedString = width(L"spacedString");
+                LOG_OUTPUT(L"Width: plain Text %f, local spacing %f, inherited Text %f, inherited Run %f, string %f, spaced string %f",
+                    plainText, localText, inheritedText, inheritedRun, plainString, spacedString);
+
+                // A TextBox's own text already takes its CharacterSpacing; its placeholder and header are TextBlocks of its template.
+                for (const wchar_t* boxName : { L"plainTextBox", L"spacedTextBox" })
+                {
+                    for (TextBlock^ textBlock : textBlocksBelow(safe_cast<DependencyObject^>(rootPanel->FindName(ref new Platform::String(boxName)))))
+                    {
+                        if (Platform::String::CompareOrdinal(textBlock->Text, L"Save") == 0)
+                        {
+                            const bool placeholder = Platform::String::CompareOrdinal(textBlock->Name, L"PlaceholderTextContentPresenter") == 0;
+                            const bool spaced = std::wstring(boxName) == L"spacedTextBox";
+                            double& part = placeholder ? (spaced ? spacedPlaceholder : plainPlaceholder) : (spaced ? spacedHeader : plainHeader);
+                            part = textBlock->DesiredSize.Width;
+                            LOG_OUTPUT(L"%s %s TextBlock '%s': desired width %f, CharacterSpacing %d",
+                                boxName, placeholder ? L"placeholder" : L"header", textBlock->Name->Data(), textBlock->DesiredSize.Width, textBlock->CharacterSpacing);
+                        }
+                    }
+                }
+
+                // The Pivot's header and title text: the width, the effective spacing and font, and copies of the text with the
+                // same font and OpticalMarginAlignment, unspaced and with a local -25. The PivotHeaderItem style sets
+                // CharacterSpacing; nothing sets one for the title.
+                WIN32_FILE_ATTRIBUTE_DATA variableFont = {};
+                LOG_OUTPUT(L"Segoe UI Variable (SegUIVar.ttf) installed: %d",
+                    GetFileAttributesExW(L"C:\\Windows\\Fonts\\SegUIVar.ttf", GetFileExInfoStandard, &variableFont) ? 1 : 0);
+                for (TextBlock^ textBlock : textBlocksBelow(safe_cast<DependencyObject^>(rootPanel->FindName(L"pivot"))))
+                {
+                    if (textBlock->Text->Length() == 0)
+                    {
+                        continue;
+                    }
+                    const double unspaced = copyWidth(textBlock, nullptr, 0);
+                    LOG_OUTPUT(L"Pivot TextBlock '%s': width %f, CharacterSpacing %d, font '%s' %f weight %d, OpticalMarginAlignment %d",
+                        textBlock->Text->Data(), textBlock->ActualWidth, textBlock->CharacterSpacing, textBlock->FontFamily->Source->Data(),
+                        textBlock->FontSize, textBlock->FontWeight.Weight, static_cast<int>(textBlock->OpticalMarginAlignment));
+                    LOG_OUTPUT(L"    copies: unspaced %f, local -25 %f; unspaced in 'Segoe UI' %f, in 'Segoe UI Variable' %f",
+                        unspaced, copyWidth(textBlock, nullptr, -25), copyWidth(textBlock, L"Segoe UI", 0), copyWidth(textBlock, L"Segoe UI Variable", 0));
+                    if (textBlock->CharacterSpacing != 0)
+                    {
+                        pivotHeaders.push_back(std::make_pair(textBlock->ActualWidth, unspaced));
+                    }
+                }
+
+                safe_cast<ContentControl^>(rootPanel->FindName(L"changedLater"))->CharacterSpacing = 200;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // The parent's spacing set after the first layout, then cleared, then set again.
+            RunOnUIThread([&]()
+            {
+                changedTo200 = width(L"changedLaterText");
+                safe_cast<ContentControl^>(rootPanel->FindName(L"changedLater"))->CharacterSpacing = 0;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                changedTo0 = width(L"changedLaterText");
+                safe_cast<ContentControl^>(rootPanel->FindName(L"changedLater"))->CharacterSpacing = 200;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                changedBackTo200 = width(L"changedLaterText");
+                LOG_OUTPUT(L"Width as the parent's spacing is set from code: 200 %f, then 0 %f, then 200 %f", changedTo200, changedTo0, changedBackTo200);
+
+                VERIFY_IS_GREATER_THAN(localText, plainText + 5.0, L"A local spacing is drawn");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(inheritedRun - localText), tolerance, L"An inherited spacing is drawn for a Run");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(inheritedText - inheritedRun), tolerance, L"An inherited spacing is drawn for Text as for a Run");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs((spacedString - plainString) - (localText - plainText)), 1.5, L"A Control's spacing is drawn for its string content");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(changedTo200 - inheritedRun), tolerance, L"A spacing set later on the parent is drawn");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(changedTo0 - plainText), tolerance, L"A spacing cleared on the parent is no longer drawn");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(changedBackTo200 - inheritedRun), tolerance, L"A spacing set again on the parent is drawn again");
+                VERIFY_IS_GREATER_THAN(spacedPlaceholder, plainPlaceholder + 5.0, L"A TextBox's spacing is drawn for its placeholder");
+                VERIFY_IS_GREATER_THAN(spacedHeader, plainHeader + 5.0, L"A TextBox's spacing is drawn for its string header");
+                VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(pivotHeaders.size()), L"Both Pivot headers have a spacing");
+                for (const auto& header : pivotHeaders)
+                {
+                    VERIFY_IS_LESS_THAN(header.first, header.second - 3.0, L"A Pivot header draws the spacing of its style");
+                }
+            });
+        }
+
         void TextBlockTests::StartEndHorizontalTextAlignment()
         {
             TestCleanupWrapper cleanup;
