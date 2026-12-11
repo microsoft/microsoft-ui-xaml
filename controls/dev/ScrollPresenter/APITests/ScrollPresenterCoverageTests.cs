@@ -2846,11 +2846,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 Verify.AreEqual(ScrollPresenterViewChangeResult.Interrupted, recorder[velocityId], "The velocity request is interrupted by the absolute request.");
                 Verify.AreEqual(ScrollPresenterViewChangeResult.Completed, recorder[absoluteId]);
-                RunOnUIThread.Execute(() =>
-                {
-                    VerifyView(scrollPresenter, 100.0, 0.0, 1.0f, "The absolute request wins");
-                    Verify.AreEqual(ScrollingInteractionState.Idle, scrollPresenter.State);
-                });
+                RunOnUIThread.Execute(() => { VerifyView(scrollPresenter, 100.0, 0.0, 1.0f, "The absolute request wins"); });
+                WaitForIdleState(scrollPresenter, "Waiting for the Idle state after the ScrollTo request.");
+                RunOnUIThread.Execute(() => { Verify.AreEqual(ScrollingInteractionState.Idle, scrollPresenter.State); });
 
                 int zoomVelocityId = -1;
                 int zoomId = -1;
@@ -2879,11 +2877,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 Verify.AreEqual(ScrollPresenterViewChangeResult.Interrupted, recorder[zoomVelocityId], "The zoom velocity request is interrupted by the absolute zoom request.");
                 Verify.AreEqual(ScrollPresenterViewChangeResult.Completed, recorder[zoomId]);
-                RunOnUIThread.Execute(() =>
-                {
-                    VerifyAreClose(1.5, scrollPresenter.ZoomFactor, 0.0001, "The absolute zoom request wins");
-                    Verify.AreEqual(ScrollingInteractionState.Idle, scrollPresenter.State);
-                });
+                RunOnUIThread.Execute(() => { VerifyAreClose(1.5, scrollPresenter.ZoomFactor, 0.0001, "The absolute zoom request wins"); });
+                WaitForIdleState(scrollPresenter, "Waiting for the Idle state after the ZoomTo request.");
+                RunOnUIThread.Execute(() => { Verify.AreEqual(ScrollingInteractionState.Idle, scrollPresenter.State); });
             }
         }
 
@@ -3286,6 +3282,42 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             if (!waitHandle.WaitOne(c_maxWaitMs))
             {
                 FailAndThrow("Timed out after " + c_maxWaitMs + "ms: " + description);
+            }
+        }
+
+        // A non-animated request that interrupts inertia completes in ScrollPresenter::ValuesChanged, while State only becomes
+        // Idle in ScrollPresenter::IdleStateEntered. On Windows 10 1809 the InteractionTracker raises IdleStateEntered in a later
+        // callback batch than that ValuesChanged, so the Idle state is awaited instead of being expected on completion.
+        private static void WaitForIdleState(ScrollPresenter scrollPresenter, string description)
+        {
+            using (AutoResetEvent idleEvent = new AutoResetEvent(false))
+            {
+                TypedEventHandler<ScrollPresenter, object> stateChangedHandler = (ScrollPresenter sender, object args) =>
+                {
+                    if (sender.State == ScrollingInteractionState.Idle)
+                    {
+                        idleEvent.Set();
+                    }
+                };
+                bool isIdle = false;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    scrollPresenter.StateChanged += stateChangedHandler;
+                    isIdle = scrollPresenter.State == ScrollingInteractionState.Idle;
+                });
+
+                try
+                {
+                    if (!isIdle)
+                    {
+                        WaitForEvent(description, idleEvent);
+                    }
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => { scrollPresenter.StateChanged -= stateChangedHandler; });
+                }
             }
         }
 
