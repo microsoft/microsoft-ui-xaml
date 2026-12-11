@@ -239,6 +239,7 @@
     <ClInclude Include="scrollviewer\ScrollViewerAutomationCoverageIntegrationTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerGamepadRtlIntegrationTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerHeaderReassignmentIntegrationTests.h" />
+    <ClInclude Include="richtextblock\RichTextBlockOverflowApiIntegrationTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerInFlipViewTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerInGridViewTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerInListBoxTests.h" />
@@ -427,6 +428,7 @@
     <ClCompile Include="scrollviewer\ScrollViewerAutomationCoverageIntegrationTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerGamepadRtlIntegrationTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerHeaderReassignmentIntegrationTests.cpp" />
+    <ClCompile Include="richtextblock\RichTextBlockOverflowApiIntegrationTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerIntegrationTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerInFlipViewTests.cpp" />
     <ClCompile Include="scrollviewer\ScrollViewerInGridViewTests.cpp" />

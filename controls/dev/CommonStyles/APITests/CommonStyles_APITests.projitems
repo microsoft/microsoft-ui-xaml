@@ -12,6 +12,8 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)BaselineResources2dot5stable.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)CommonStylesTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Perf2026VisualStateSetterTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)CalendarViewTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)RadioMenuFlyoutItemCoverageTests.cs" />
   </ItemGroup>
 </Project>
