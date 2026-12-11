@@ -59,6 +59,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(SwapChainBackgroundPanelMustBeChildOfPage)
+            TEST_METHOD_PROPERTY(L"Description", L"Appending a SwapChainBackgroundPanel to a Grid fails with E_FAIL and leaves the Grid empty and the panel without a parent; setting it as the Content of a parentless Page succeeds and the Page reports it as its Content.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
     private:
         void ValidateRectanglePlacement(xaml_controls::Page^ rootPage);
         void ValidateToolTipPlacement(xaml_controls::Page^ rootPage);

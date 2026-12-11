@@ -79,6 +79,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"Description", L"Check that the default ControlTemplate TargetType is Control.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(TemplateBindingInItemsPanelTemplateLoadsItemsHost)
+            TEST_METHOD_PROPERTY(L"Description", L"An ItemsControl whose ItemsPanelTemplate's StackPanel has a TemplateBinding loads; its ItemsPanelRoot is that StackPanel and hosts all three items.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
     private:
     };
 } } } } } }

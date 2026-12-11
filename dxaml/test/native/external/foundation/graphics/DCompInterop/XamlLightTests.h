@@ -29,6 +29,11 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Puts a test light in the tree. Should not crash.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(LightsCollectionIsCreatedOnFirstRead)
+        TEST_METHOD_PROPERTY(L"Description", L"Reading UIElement.Lights on a new Border returns an empty collection; reading it again returns the same collection, and another Border gets a different one.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(BasicTest)
         TEST_METHOD_PROPERTY(L"Description", L"Puts a test light in the tree with a child element that wants to be targeted.")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

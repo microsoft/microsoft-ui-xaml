@@ -8,6 +8,7 @@
 #include <DisableErrorReportingScopeGuard.h>
 #include <RuntimeEnabledFeatureOverride.h>
 #include "ControlTemplateIntegrationTests.h"
+#include "..\..\FrameworkTestHelpers.h"
 #include <CustomControl.h>
 #include <ChildControl.h>
 #include <XDeferCustomControl.h>
@@ -467,6 +468,57 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_ARE_EQUAL(innerRectangle->Width, 200);
             VERIFY_ARE_EQUAL(innerRectangle->Height, 300);
         });
+    }
+
+    void ControlTemplateIntegrationTests::TemplateBindingInItemsPanelTemplateLoadsItemsHost()
+    {
+        TestCleanupWrapper cleanup;
+
+        Platform::String^ panelName = nullptr;
+        int panelChildCount = -1;
+        int itemCount = -1;
+
+        HRESULT loadResult = E_FAIL;
+        RunOnUIThread([&]()
+        {
+            // The panel created from an ItemsPanelTemplate gets the ItemsPresenter, which is not a Control, as its templated parent.
+            ItemsControl^ itemsControl = nullptr;
+            loadResult = Framework::Helpers::CaptureHResult([&]()
+            {
+                itemsControl = safe_cast<ItemsControl^>(XamlReader::Load(
+                    L"<ItemsControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <ItemsControl.ItemsPanel>"
+                    L"    <ItemsPanelTemplate>"
+                    L"      <StackPanel x:Name='panel' Orientation='Horizontal' Margin='{TemplateBinding FrameworkElement.Margin}'/>"
+                    L"    </ItemsPanelTemplate>"
+                    L"  </ItemsControl.ItemsPanel>"
+                    L"  <Border Width='10' Height='10'/>"
+                    L"  <Border Width='10' Height='10'/>"
+                    L"  <Border Width='10' Height='10'/>"
+                    L"</ItemsControl>"));
+            });
+            TestServices::WindowHelper->WindowContent = itemsControl;
+        });
+        VERIFY_ARE_EQUAL(S_OK, loadResult);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto itemsControl = safe_cast<ItemsControl^>(TestServices::WindowHelper->WindowContent);
+            auto panel = dynamic_cast<StackPanel^>(itemsControl->ItemsPanelRoot);
+            if (panel)
+            {
+                panelName = panel->Name;
+                panelChildCount = static_cast<int>(panel->Children->Size);
+                LOG_OUTPUT(L"Items panel margin: %f,%f,%f,%f", panel->Margin.Left, panel->Margin.Top, panel->Margin.Right, panel->Margin.Bottom);
+            }
+            itemCount = static_cast<int>(itemsControl->Items->Size);
+            TestServices::WindowHelper->WindowContent = nullptr;
+        });
+
+        VERIFY_ARE_EQUAL(Platform::StringReference(L"panel"), panelName);
+        VERIFY_ARE_EQUAL(3, itemCount);
+        VERIFY_ARE_EQUAL(3, panelChildCount);
     }
 
 } } } } } }

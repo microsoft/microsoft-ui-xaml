@@ -14,6 +14,7 @@
 
 #include "FileLoader.h"
 #include "WUCRenderingScopeGuard.h"
+#include "..\..\framework\FrameworkTestHelpers.h"
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Media;
@@ -380,6 +381,46 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         toolTipClosedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void PageIntegrationTests::SwapChainBackgroundPanelMustBeChildOfPage()
+    {
+        TestCleanupWrapper cleanup;
+
+        HRESULT gridAppendResult = S_OK;
+        unsigned int gridChildCount = 0;
+        bool rejectedPanelHasParent = true;
+        HRESULT pageContentResult = E_FAIL;
+        bool pageHasPanelContent = false;
+
+        RunOnUIThread([&]()
+        {
+            auto grid = ref new xaml_controls::Grid();
+            auto rejectedPanel = ref new xaml_controls::SwapChainBackgroundPanel();
+            gridAppendResult = Framework::Helpers::CaptureHResult([&]()
+            {
+                grid->Children->Append(rejectedPanel);
+            });
+            gridChildCount = grid->Children->Size;
+            rejectedPanelHasParent = rejectedPanel->Parent != nullptr;
+
+            auto page = ref new xaml_controls::Page();
+            auto acceptedPanel = ref new xaml_controls::SwapChainBackgroundPanel();
+            pageContentResult = Framework::Helpers::CaptureHResult([&]()
+            {
+                page->Content = acceptedPanel;
+            });
+            pageHasPanelContent = Framework::Helpers::AreSameObject(page->Content, acceptedPanel);
+        });
+
+        LOG_OUTPUT(L"A SwapChainBackgroundPanel can't be a child of a Grid: the append fails and leaves the panel without a parent.");
+        VERIFY_ARE_EQUAL(E_FAIL, gridAppendResult);
+        VERIFY_ARE_EQUAL(0u, gridChildCount);
+        VERIFY_IS_FALSE(rejectedPanelHasParent);
+
+        LOG_OUTPUT(L"It can be the content of a parentless Page.");
+        VERIFY_ARE_EQUAL(S_OK, pageContentResult);
+        VERIFY_IS_TRUE(pageHasPanelContent);
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Page

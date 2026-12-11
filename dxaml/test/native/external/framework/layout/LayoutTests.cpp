@@ -7,6 +7,7 @@
 
 #include <XamlTailored.h>
 #include <WUCRenderingScopeGuard.h>
+#include "..\FrameworkTestHelpers.h"
 
 using namespace test_infra;
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -287,6 +288,47 @@ void LayoutTests::ScrollBarMarginRoundingNoLayoutCycle()
     TestServices::WindowHelper->WaitForIdle();
 
     // If we made it here without crashing, success!
+}
+
+void LayoutTests::ElementInResourceDictionaryArrangesLeftToRight()
+{
+    TestCleanupWrapper cleanup;
+
+    bool storedInDictionary = false;
+    double actualWidth = 0;
+    double actualHeight = 0;
+    wf::Rect layoutSlot = {};
+    FlowDirection flowDirection = FlowDirection::RightToLeft;
+
+    RunOnUIThread([&]()
+    {
+        // The dictionary is the border's only parent; it is not a UIElement and has no parent itself.
+        auto dictionary = ref new ResourceDictionary();
+        auto border = ref new Border();
+        border->Width = 50;
+        border->Height = 20;
+        border->HorizontalAlignment = HorizontalAlignment::Left;
+        border->VerticalAlignment = VerticalAlignment::Top;
+        dictionary->Insert(L"border", border);
+        storedInDictionary = Framework::Helpers::AreSameObject(dictionary->Lookup(L"border"), border);
+
+        border->Measure(wf::Size(50, 20));
+        border->Arrange(wf::Rect(0, 0, 50, 20));
+
+        actualWidth = border->ActualWidth;
+        actualHeight = border->ActualHeight;
+        layoutSlot = Microsoft::UI::Xaml::Controls::Primitives::LayoutInformation::GetLayoutSlot(border);
+        flowDirection = border->FlowDirection;
+    });
+
+    VERIFY_IS_TRUE(storedInDictionary);
+    VERIFY_ARE_EQUAL(50.0, actualWidth);
+    VERIFY_ARE_EQUAL(20.0, actualHeight);
+    VERIFY_ARE_EQUAL(0.0f, layoutSlot.X);
+    VERIFY_ARE_EQUAL(0.0f, layoutSlot.Y);
+    VERIFY_ARE_EQUAL(50.0f, layoutSlot.Width);
+    VERIFY_ARE_EQUAL(20.0f, layoutSlot.Height);
+    VERIFY_ARE_EQUAL(FlowDirection::LeftToRight, flowDirection);
 }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Framework::Layout

@@ -6230,6 +6230,14 @@ void UIElementFacadeTests::StrictModePromotionAndInUseDetection()
         });
         VERIFY_ARE_EQUAL(0.0f, storyboardTarget->Rotation);
 
+        LOG_OUTPUT(L"Clearing the animated legacy property's base value doesn't stop the Storyboard, so it still keeps the element out of strict mode.");
+        storyboardTarget->ClearValue(UIElement::RenderTransformOriginProperty);
+        ExpectEAccessDenied([&]()
+        {
+            storyboardTarget->Rotation = 45;
+        });
+        VERIFY_ARE_EQUAL(0.0f, storyboardTarget->Rotation);
+
         LOG_OUTPUT(L"A running facade animation keeps the element in strict mode.");
         ExpectEAccessDenied([&]()
         {

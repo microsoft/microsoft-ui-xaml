@@ -22,6 +22,7 @@
 #include <DataStructureHolder.h>
 #include <CustomTypeMetadataProvider.h>
 #include <Converter.h>
+#include "..\..\FrameworkTestHelpers.h"
 
 using namespace Platform;
 using namespace ::Windows::Foundation;
@@ -7582,6 +7583,83 @@ namespace Framework { namespace DataBinding {
             root = nullptr;
             target = nullptr;
         });
+    }
+
+    // Sets the binding target's Tag the first time it converts a value, while the binding is being attached.
+    ref class TagSettingConverter sealed : public IValueConverter
+    {
+    public:
+        TagSettingConverter(FrameworkElement^ target, Object^ valueToSet)
+            : m_target(target)
+            , m_valueToSet(valueToSet)
+        {
+        }
+
+        property int ConvertCount
+        {
+            int get() { return m_convertCount; }
+        }
+
+        property bool TargetTagWasSet
+        {
+            bool get() { return m_targetTagWasSet; }
+        }
+
+        virtual Object^ Convert(Object^ value, wxaml_interop::TypeName, Object^, String^)
+        {
+            ++m_convertCount;
+            auto target = m_target.Resolve<FrameworkElement>();
+            if (m_convertCount == 1 && target)
+            {
+                target->Tag = m_valueToSet;
+                m_targetTagWasSet = Helpers::AreSameObject(target->Tag, m_valueToSet);
+            }
+            return value;
+        }
+
+        virtual Object^ ConvertBack(Object^ value, wxaml_interop::TypeName, Object^, String^)
+        {
+            return value;
+        }
+
+    private:
+        Platform::WeakReference m_target;
+        Object^ m_valueToSet;
+        int m_convertCount = 0;
+        bool m_targetTagWasSet = false;
+    };
+
+    void BindingIntegrationTests::LocalValueSetWhileAttachingBindingIsReplacedByBindingValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        int convertCount = 0;
+        bool targetTagWasSet = false;
+        bool tagIsBindingValue = false;
+        bool hasBindingExpression = false;
+
+        RunOnUIThread([&]()
+        {
+            auto target = ref new Border();
+            auto bindingValue = ref new Border();
+            auto converter = ref new TagSettingConverter(target, ref new Border());
+
+            auto binding = ref new Binding();
+            binding->Source = bindingValue;
+            binding->Converter = converter;
+            target->SetBinding(FrameworkElement::TagProperty, binding);
+
+            convertCount = converter->ConvertCount;
+            targetTagWasSet = converter->TargetTagWasSet;
+            tagIsBindingValue = Helpers::AreSameObject(target->Tag, bindingValue);
+            hasBindingExpression = target->GetBindingExpression(FrameworkElement::TagProperty) != nullptr;
+        });
+
+        LOG_OUTPUT(L"Convert was called %d time(s) while the binding was set.", convertCount);
+        VERIFY_ARE_EQUAL(1, convertCount);
+        VERIFY_IS_TRUE(targetTagWasSet);
+        VERIFY_IS_TRUE(tagIsBindingValue);
+        VERIFY_IS_TRUE(hasBindingExpression);
     }
 
 } } } } } }
