@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using Common;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
@@ -54,6 +55,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
             });
             Verify.IsNull(failure, "NavigationView fixture action failed on the UI thread: " + failure);
+        }
+
+        private static bool WaitForChildSelectionScan()
+        {
+            var drained = new TaskCompletionSource<bool>();
+            bool queued = false;
+            RunFixtureAction(() =>
+            {
+                var dispatcher = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                queued = dispatcher.TryEnqueue(
+                    global::Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => drained.TrySetResult(true));
+            });
+            Verify.IsTrue(queued, "Queue the check after the preselection scan.");
+            if (!queued)
+            {
+                return false;
+            }
+            bool completed = drained.Task.Wait(TimeSpan.FromSeconds(5));
+            Verify.IsTrue(completed, "The low-priority dispatcher work must finish.");
+            IdleSynchronizer.Wait();
+            return completed;
         }
 
         private static NavigationViewItem Item(string title) => new NavigationViewItem { Content = title };

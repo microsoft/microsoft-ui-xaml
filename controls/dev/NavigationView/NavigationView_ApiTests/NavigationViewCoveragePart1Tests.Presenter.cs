@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Common;
@@ -98,6 +99,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             ItemsRepeater primary = null;
             ItemsRepeater overflow = null;
             NavigationView topNav = null;
+            var badgeHosts = new Dictionary<NavigationViewItem, (InfoBadge Badge, ContentPresenter Host)>();
             RunFixtureAction(() =>
             {
                 var item = CreatePresenterRootItem("Left menu item");
@@ -136,12 +138,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         {
                             return;
                         }
-                        oldHost.Content = item.InfoBadge;
+                        var badge = item.InfoBadge;
+                        oldHost.Content = badge;
+                        badgeHosts.Add(item, (badge, oldHost));
                     }
                     topNav.UpdateLayout();
-                    foreach (var item in source)
+                    foreach (var (badge, host) in badgeHosts.Values)
                     {
-                        Verify.IsNotNull(VisualTreeHelper.GetParent(item.InfoBadge), "The original template must display the real badge before narrowing.");
+                        Verify.AreSame(host, VisualTreeHelper.GetParent(badge), "The original template must host the real badge before narrowing.");
                     }
                     topNav.Width = 360;
                     topNav.UpdateLayout();
@@ -191,10 +195,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             VerifyPresenterPlacement(overflowItem, 0.875, "Top Overflow");
                             var newHost = overflowItem.FindVisualChildByName("OverflowBadgeHost") as ContentPresenter;
                             Verify.IsNotNull(newHost, "Overflow uses the app's distinct badge template.");
-                            if (newHost != null)
+                            bool hadBadge = badgeHosts.TryGetValue(overflowItem, out var original);
+                            Verify.IsTrue(hadBadge, "The realized overflow item must come from the original wide menu.");
+                            if (newHost != null && hadBadge)
                             {
-                                Verify.AreSame(overflowItem.InfoBadge, newHost.Content, "The same app-owned badge must appear after moving to overflow.");
-                                Verify.IsNotNull(VisualTreeHelper.GetParent(overflowItem.InfoBadge), "The overflow template must host the real badge.");
+                                Verify.IsFalse(ReferenceEquals(original.Host, newHost), "The app's overflow template replaces the primary badge host.");
+                                Verify.AreSame(original.Badge, overflowItem.InfoBadge, "The item still owns the original badge.");
+                                Verify.AreSame(original.Badge, newHost.Content, "The original badge must appear in overflow.");
+                                Verify.AreSame(newHost, VisualTreeHelper.GetParent(original.Badge), "The overflow host must own the badge in the visual tree.");
                             }
                         }
                     }

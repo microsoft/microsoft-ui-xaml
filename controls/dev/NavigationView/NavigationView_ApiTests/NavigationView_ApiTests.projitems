@@ -15,6 +15,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1Tests.Fixtures.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1Tests.Hierarchy.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1Tests.Presenter.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1Tests.Recovery.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewTests.cs" />
   </ItemGroup>
 </Project>

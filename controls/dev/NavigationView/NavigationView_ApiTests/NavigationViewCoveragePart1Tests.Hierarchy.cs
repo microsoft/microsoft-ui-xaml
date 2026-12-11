@@ -4,7 +4,6 @@
 using System.Collections.ObjectModel;
 using System.Linq;
 using System;
-using System.Threading.Tasks;
 using Common;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation;
@@ -136,11 +135,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void ReplacingChildSourceViewAdoptsPreselectedChild()
         {
-            var drained = new TaskCompletionSource<bool>();
             NavigationView nav = null;
             NavigationViewItem parent = null;
             NavigationViewItem child = null;
-            bool queued = false;
             RunFixtureAction(() =>
             {
                 nav = CreateNavigationView();
@@ -148,26 +145,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 parent.MenuItemsSource = new[] { Item("Original child") };
                 nav.MenuItems.Add(parent);
                 Show(nav);
+            });
+            if (!WaitForChildSelectionScan())
+            {
+                return;
+            }
+            RunFixtureAction(() =>
+            {
                 Verify.IsNull(nav.SelectedItem, "The original source has no preselection.");
 
                 child = new NavigationViewItem { Content = "Preselected replacement", IsSelected = true };
                 var source = new ItemsSourceView(new ObservableCollection<NavigationViewItem> { child });
                 parent.MenuItemsSource = source;
-                queued = nav.DispatcherQueue.TryEnqueue(
-                    global::Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => drained.TrySetResult(true));
             });
-            Verify.IsTrue(queued, "Queue the check after the preselection scan.");
-            if (!queued)
+            if (!WaitForChildSelectionScan())
             {
                 return;
             }
-            bool completed = drained.Task.Wait(TimeSpan.FromSeconds(5));
-            Verify.IsTrue(completed, "The low-priority dispatcher work must finish.");
-            if (!completed)
-            {
-                return;
-            }
-            IdleSynchronizer.Wait();
             RunFixtureAction(() =>
             {
                 Verify.AreSame(child, nav.SelectedItem, "The preselected child from the new view becomes the navigation selection.");
