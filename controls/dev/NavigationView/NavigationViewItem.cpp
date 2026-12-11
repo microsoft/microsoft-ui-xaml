@@ -150,7 +150,7 @@ void NavigationViewItem::OnApplyTemplate()
     }
 
     auto visual = winrt::ElementCompositionPreview::GetElementVisual(*this);
-    NavigationView::CreateAndAttachHeaderAnimation(visual);
+    NavigationView::CreateAndAttachHeaderAnimation(visual, GetNavigationView());
 }
 
 void NavigationViewItem::LoadElementsForDisplayingChildren()

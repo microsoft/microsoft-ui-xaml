@@ -63,7 +63,7 @@ public:
 
     winrt::UIElement FindSelectionIndicator(const winrt::IInspectable& item);
 
-    static void CreateAndAttachHeaderAnimation(const winrt::Visual& visual);
+    static void CreateAndAttachHeaderAnimation(const winrt::Visual& visual, const winrt::NavigationView& navigationView);
 
     void OnPreviewKeyDown(winrt::KeyRoutedEventArgs const& args);
     void OnKeyDown(winrt::KeyRoutedEventArgs const& args);
@@ -496,6 +496,8 @@ private:
 
     winrt::ItemsSourceView m_menuItemsSource{ nullptr };
     winrt::ItemsSourceView m_footerItemsSource{ nullptr };
+
+    winrt::CubicBezierEasingFunction m_headerOffsetEasing{ nullptr };
 
     bool m_isSelectionChangedPending{ false };
     winrt::IInspectable m_pendingSelectionChangedItem{ nullptr };
