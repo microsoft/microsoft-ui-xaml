@@ -219,7 +219,15 @@ class Executor:
                                                                          **{key: (v.get("reruns") or {}).get(key, 0) + 1})))
 
     def _merge(self, action):
-        self.github.merge_pr(action["pr"], action.get("sha") or action["expectedHeadSha"], action.get("method", "merge"))
+        # The merge is bound to the head SHA that was validated; GitHub rejects it if the head moved (WI-53).
+        method = action.get("method", "merge")
+        self.github.merge_pr(action["pr"], action.get("sha") or action["expectedHeadSha"], method)
+        if self.store is not None and method == "squash":
+            self.store.append("merges", {"pr": action["pr"], "sha": action.get("sha"), "at": utc_iso(self.now)},
+                              utc_iso(self.now))
+
+    def _update_branch(self, action):
+        self.github.update_branch(action["pr"], action["sha"])
 
     def _add_label(self, action):
         self.github.add_labels(action["pr"], [action["label"]] if "label" in action else action["labels"])

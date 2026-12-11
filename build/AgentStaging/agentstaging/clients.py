@@ -121,6 +121,13 @@ class GitHub:
         return self.http.request("POST", f"{self.base}/pulls",
                                  {"title": title, "head": head, "base": base, "body": body, "draft": draft})
 
+    def update_branch(self, number, expected_head_sha):
+        return self.http.request("PUT", f"{self.base}/pulls/{number}/update-branch",
+                                 {"expected_head_sha": expected_head_sha})
+
+    def list_open_prs(self, base):
+        return self._paged(f"{self.base}/pulls?state=open&base={quote(base, safe='')}")
+
     def merge_pr(self, number, sha, method="squash"):
         return self.http.request("PUT", f"{self.base}/pulls/{number}/merge", {"sha": sha, "merge_method": method})
 
