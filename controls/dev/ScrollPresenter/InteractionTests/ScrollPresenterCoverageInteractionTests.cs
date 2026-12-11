@@ -142,9 +142,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private static void SendCtrlWheel(UIObject target, int wheelDelta)
         {
-            KeyboardHelper.PressDownModifierKey(ModifierKey.Control);
             try
             {
+                // Inside the try: PressDownModifierKey sends Control down before it waits for idle, so a failed wait must still release it.
+                KeyboardHelper.PressDownModifierKey(ModifierKey.Control);
                 InputHelper.RotateWheel(target, wheelDelta);
             }
             finally

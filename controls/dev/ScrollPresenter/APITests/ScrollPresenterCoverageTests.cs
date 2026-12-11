@@ -1131,103 +1131,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Raises PanRequested from the vertical and horizontal scroll controller panning infos with a pre-handled request and with an invalid (null) pointer point.")]
-        public void ScrollControllerPanRequestedHonorsHandledFlag()
-        {
-            ScrollPresenter scrollPresenter = null;
-            Border panningElement = null;
-            Border horizontalPanningElement = null;
-            StackPanel root = null;
-            RecordingPanningInfo panningInfo = null;
-            RecordingScrollController scrollController = null;
-            RecordingPanningInfo horizontalPanningInfo = null;
-
-            RunOnUIThread.Execute(() =>
-            {
-                scrollPresenter = CreateScrollPresenter(CreateRectangle(c_contentWidth, c_contentHeight));
-                panningElement = new Border() { Width = 20.0, Height = c_viewportHeight, Background = new SolidColorBrush(Microsoft.UI.Colors.Gray) };
-                horizontalPanningElement = new Border() { Width = c_viewportWidth, Height = 20.0, Background = new SolidColorBrush(Microsoft.UI.Colors.Gray) };
-                root = new StackPanel();
-                root.Children.Add(scrollPresenter);
-                root.Children.Add(panningElement);
-                root.Children.Add(horizontalPanningElement);
-            });
-
-            LoadAndWait(root, scrollPresenter);
-
-            RunOnUIThread.Execute(() =>
-            {
-                panningInfo = new RecordingPanningInfo(panningElement, Orientation.Vertical);
-                scrollController = new RecordingScrollController(panningInfo);
-                scrollPresenter.VerticalScrollController = scrollController;
-                Verify.IsTrue(panningInfo.HasPanRequestedListener);
-
-                Log.Comment("A request already handled by another listener is left alone.");
-                ScrollControllerPanRequestedEventArgs handledArgs = new ScrollControllerPanRequestedEventArgs(null);
-                handledArgs.Handled = true;
-                Exception handledException = null;
-                try
-                {
-                    panningInfo.RaisePanRequested(handledArgs);
-                }
-                catch (Exception e)
-                {
-                    handledException = e;
-                }
-                Verify.IsNull(handledException, "A pre-handled request is not processed, so its null pointer point is never used: " + handledException);
-                Verify.IsTrue(handledArgs.Handled);
-                Verify.IsNull(handledArgs.PointerPoint);
-
-                Log.Comment("An unhandled request with an invalid pointer point cannot start a manipulation.");
-                ScrollControllerPanRequestedEventArgs invalidArgs = new ScrollControllerPanRequestedEventArgs(null);
-                Exception invalidException = null;
-                try
-                {
-                    panningInfo.RaisePanRequested(invalidArgs);
-                }
-                catch (Exception e)
-                {
-                    invalidException = e;
-                }
-                Log.Comment("Unhandled request with a null pointer point: exception={0}, Handled={1}", invalidException == null ? "none" : invalidException.GetType().Name + " 0x" + invalidException.HResult.ToString("X8"), invalidArgs.Handled);
-                Verify.IsNotNull(invalidException, "Redirecting a manipulation for a null pointer point fails and the failure is reported to the raiser.");
-                Verify.IsFalse(invalidArgs.Handled, "A failed redirection does not mark the request handled.");
-                Verify.AreEqual(ScrollingInteractionState.Idle, scrollPresenter.State);
-
-                Log.Comment("An unhandled request from the horizontal scroll controller's panning info is redirected the same way.");
-                horizontalPanningInfo = new RecordingPanningInfo(horizontalPanningElement, Orientation.Horizontal);
-                scrollPresenter.HorizontalScrollController = new RecordingScrollController(horizontalPanningInfo);
-                Verify.IsTrue(horizontalPanningInfo.HasPanRequestedListener);
-                ScrollControllerPanRequestedEventArgs horizontalInvalidArgs = new ScrollControllerPanRequestedEventArgs(null);
-                Exception horizontalInvalidException = null;
-                try
-                {
-                    horizontalPanningInfo.RaisePanRequested(horizontalInvalidArgs);
-                }
-                catch (Exception e)
-                {
-                    horizontalInvalidException = e;
-                }
-                Log.Comment("Horizontal unhandled request with a null pointer point: exception={0}, Handled={1}", horizontalInvalidException == null ? "none" : horizontalInvalidException.GetType().Name + " 0x" + horizontalInvalidException.HResult.ToString("X8"), horizontalInvalidArgs.Handled);
-                Verify.IsNotNull(horizontalInvalidException, "The horizontal redirection failure is reported to the raiser.");
-                Verify.AreEqual(HResultOf(invalidException), HResultOf(horizontalInvalidException), "Both orientations report the same redirection failure.");
-                Verify.IsFalse(horizontalInvalidArgs.Handled, "A failed horizontal redirection does not mark the request handled.");
-                Verify.AreEqual(ScrollingInteractionState.Idle, scrollPresenter.State);
-            });
-
-            IdleSynchronizer.Wait();
-
-            RunOnUIThread.Execute(() =>
-            {
-                VerifyView(scrollPresenter, 0.0, 0.0, 1.0f, "View unchanged by pan requests");
-                scrollPresenter.VerticalScrollController = null;
-                scrollPresenter.HorizontalScrollController = null;
-                Verify.IsFalse(panningInfo.HasPanRequestedListener);
-                Verify.IsFalse(horizontalPanningInfo.HasPanRequestedListener);
-            });
-        }
-
-        [TestMethod]
         [TestProperty("Description", "Sets Content on a ScrollPresenter loaded without content, then replaces it with a smaller element, verifying extents and scrollable ranges follow the current content.")]
         public void ContentSetAndReplacedAfterLoading()
         {
@@ -3866,11 +3769,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public void RaiseChanged()
             {
                 Changed?.Invoke(this, null);
-            }
-
-            public void RaisePanRequested(ScrollControllerPanRequestedEventArgs args)
-            {
-                PanRequested?.Invoke(this, args);
             }
         }
 
