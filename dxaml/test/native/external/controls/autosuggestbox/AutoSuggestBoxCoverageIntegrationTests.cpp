@@ -1636,8 +1636,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::ListView^ suggestionsList = nullptr;
         Platform::Collections::Vector<Platform::Object^>^ suggestions = nullptr;
         wfc::IVector<Platform::Object^>^ heldView = nullptr;
+        // A suggestion change handler registered before the list subscribes to the reversed view; once armed, it makes the
+        // list show another collection while the suggestion change is still being delivered.
+        struct DetachState
+        {
+            bool armed = false;
+            bool detached = false;
+            Platform::WeakReference list;
+        };
+        auto detachState = std::make_shared<DetachState>();
+        ::Windows::Foundation::EventRegistrationToken itemsChangedToken{};
         AsbHarness h;
-        auto releaseLists = RunOnUIThreadOnExit([&]() { heldView = nullptr; suggestionsList = nullptr; suggestions = nullptr; popup = nullptr; autoSuggestBox = nullptr; });
+        auto releaseLists = RunOnUIThreadOnExit([&]()
+        {
+            if (autoSuggestBox && itemsChangedToken.Value != 0)
+            {
+                autoSuggestBox->Items->VectorChanged -= itemsChangedToken;
+            }
+            heldView = nullptr; suggestionsList = nullptr; suggestions = nullptr; popup = nullptr; autoSuggestBox = nullptr;
+        });
 
         RunOnUIThread([&]()
         {
@@ -1648,6 +1665,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             autoSuggestBox = LoadAutoSuggestBoxAbove(suggestions);
             h.Attach(autoSuggestBox);
+            itemsChangedToken = autoSuggestBox->Items->VectorChanged += ref new wfc::VectorChangedEventHandler<Platform::Object^>(
+                [detachState](wfc::IObservableVector<Platform::Object^>^, wfc::IVectorChangedEventArgs^)
+                {
+                    if (detachState->armed)
+                    {
+                        detachState->armed = false;
+                        auto list = detachState->list.Resolve<xaml_controls::ListView>();
+                        if (list)
+                        {
+                            try
+                            {
+                                list->ItemsSource = ref new Platform::Collections::Vector<Platform::Object^>();
+                                detachState->detached = true;
+                            }
+                            catch (Platform::Exception^)
+                            {
+                            }
+                        }
+                    }
+                });
         });
         TestServices::WindowHelper->WaitForIdle();
         auto closeSuggestionList = CloseSuggestionListOnExit(autoSuggestBox);
@@ -1792,18 +1829,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
         VERIFY_IS_TRUE(suggestionsAfter == L"z,b,c");
 
-        LOG_OUTPUT(L"Once the list no longer shows the view, the view still mirrors later suggestion changes.");
+        LOG_OUTPUT(L"A list that stops showing the view while a suggestion change is delivered leaves a view that still mirrors the suggestions.");
         std::wstring detachedViewItems;
         RunOnUIThread([&]()
         {
             if (suggestionsList && heldView)
             {
-                suggestionsList->ItemsSource = nullptr;
+                detachState->list = Platform::WeakReference(suggestionsList);
+                detachState->armed = true;
                 suggestions->Append(ref new Platform::String(L"w"));
                 detachedViewItems = JoinItems(heldView);
             }
         });
-        LOG_OUTPUT(L"Detached view: '%s'", detachedViewItems.c_str());
+        LOG_OUTPUT(L"Detached during the change: %d, view: '%s'", detachState->detached, detachedViewItems.c_str());
+        VERIFY_IS_TRUE(detachState->detached);
         VERIFY_IS_TRUE(detachedViewItems == L"w,c,b,z");
 
         h.SetListOpen(autoSuggestBox, false);
