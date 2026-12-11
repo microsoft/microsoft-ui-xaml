@@ -1,0 +1,174 @@
+# Agentic staging pipelines
+
+All staging pipelines are new YAML files under `build/AgentStaging/`. They are registered as new Azure DevOps
+pipelines in the `\AgentStaging` folder of microsoft/WinUI (WI-35, a human step). No existing pipeline, template, Helix
+script, workflow or variable is changed (spec section 31): the staging copies live in `build/AgentStaging/Templates/` and
+`build/AgentStaging/Helix/`, and unchanged leaf templates are used from `build/AzurePipelinesTemplates/` by absolute
+path (`/build/AzurePipelinesTemplates/...`).
+
+## Pipelines
+
+| Pipeline (file) | Trigger | Purpose |
+| --- | --- | --- |
+| `WinUI-Staging-Validation` | Hourly cron on `staging/agentic_signoff`, `always: false` | Plan, Build (x64fre, arm64fre), BVT, change-specific tests, Finish (WI-34) |
+| `WinUI-Staging-ShadowBvt` | `0 2,10,18 * * *` on `staging/agentic_signoff` | Phase-0 shadow BVT on both architectures, no state writes (WI-39) |
+| `WinUI-Staging-SyncMain` | `30 21 * * *` (03:00 IST) on `staging/agentic_signoff` | `agentstaging sync-main`: merge `main` into staging; skips when `main` is unchanged (WI-40) |
+| `WinUI-Staging-Promotion` | `30 2 * * *` (08:00 IST) on `staging/agentic_signoff` | `agentstaging promotion-cut` from the newest promotable LKG (WI-49) |
+| `WinUI-Staging-PromotionMonitor` | `*/10 * * * *` on `staging/agentic_signoff` | `agentstaging process-requests` (approved operator commands), then `promotion-monitor` (WI-52b) |
+| `WinUI-Staging-Culprit` | Queued by agentstaging | Cortex culprit ranking, `probe-plan`, queues probe runs (WI-44) |
+| `WinUI-Staging-Probe` | Queued by the culprit pipeline, on the probe commit | Builds one commit on the failing architecture, runs the failing tests, `probe-record` (WI-44) |
+| `WinUI-Staging-Revert` | Queued by agentstaging | `agentstaging revert-execute` for an incident, pushing as the Gatekeeper App (WI-47) |
+
+`WinUI-Staging-AgentReview.yml` is documented with the review work items.
+
+### WinUI-Staging-Validation
+
+Stages:
+
+1. **Plan** (`PlanJob`): `python -m agentstaging --store <store> [--dry-run] validation-plan --head $(Build.SourceVersion) --out plan.json [--force]`,
+   then `scripts/Set-PlanOutputs.ps1` sets output variables `plan.run`, `plan.changeTests`, `plan.changeTestsQuery`.
+   When `run` is false every later stage is skipped. `plan.json` is uploaded as artifact `plan`.
+2. **Build**: `Templates/WinUI-Staging-BuildWinUI-Stage.yml` with `pipelineKind: Staging` builds `Release_x64` and
+   `Release_arm64` with `/p:PGOBuildMode=Off` and scenario apps (spec section 16: no x86, no chk). The same stage runs
+   `Templates/WinUI-Staging-RepoChecks-Jobs.yml` on x64: **RegenCheck** (WI-37: `dxaml\xcp\runcodegen.cmd`, then
+   `git diff --exit-code`) and **NonTaefTests** (WI-29: XamlCompiler unit tests, which include the codegen master
+   comparisons, issue-triage Python tests, agentstaging unit tests, WinUIProfiler tests).
+3. **Bvt**: `Templates/WinUI-Staging-RunTests-Stage.yml` with `CustomTaefQuery` `@BVT='True'` on Win11-25H2 for
+   x64fre and arm64fre: DevTestSuite payloads plus the scenario BVT subset (only the scenario apps that the scenario
+   tests in `test/bvt/bvt-manifest.json` need, `scripts/Select-ScenarioBvtPayload.ps1`).
+4. **ChangeTests** (scheduled mode only, when the plan has selectors): the same stage template with the query from
+   `plan.changeTestsQuery`, both architectures, test jobs capped at 30 minutes. It runs in parallel with Bvt.
+5. **Finish** (`always()`, when the plan ran): merges all leg results into `results/<arch>/leg.json` and
+   `results/summary.json`, runs `python -m agentstaging --store <store> [--dry-run] validation-finish --plan plan.json
+   --results <dir> --run-id $(Build.BuildId) --url <build url>`, and fails the run unless every leg passed (binary
+   result, spec section 19).
+
+Parameters:
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `mode` | `scheduled` | `verify-branch`: queued on a revert branch; Build + BVT only, `--dry-run` state writes and `--force`, no LKG, posts GitHub commit status `staging-verify-branch` with the Gatekeeper token |
+| `force` | `false` | Passes `--force` to `validation-plan` |
+| `validationIntervalHours` | `1` | 1 to 4. Exported as `AGENT_STAGING_VALIDATION_INTERVAL_HOURS`. The cron is hourly; for 2-4 hours edit the cron hours field (for example `0 */2 * * *`). The controller also honors the interval stored in the state |
+| `arm64TestsEnabled` | `true` | Set to `false` until the Win11-25H2 arm64 image exists (WI-36). arm64 is then build-only and no LKG can be produced |
+| `arm64Win11_25H2Image` | `Win11-25H2-pro-arm64` | `ImageOverride` demand for the arm64 test jobs in `WinDevPool-Arm64` (placeholder name until WI-36) |
+| `runRepoChecks` | `true` | Run RegenCheck and NonTaefTests |
+
+Concurrency: `lockBehavior: runLatest` plus an **Exclusive Lock** check on variable group
+`AgentStaging-ValidationLock`, which only the Plan job references in scheduled mode. A newer run waiting for the lock
+cancels older waiting runs, so runs coalesce instead of queueing. ADO holds the lock per stage, so the authoritative
+one-run-at-a-time guard is the store lock taken by `validation-plan` (it returns `run: false` while another run holds
+it) and released by `validation-finish`.
+
+Plan contract read by `Set-PlanOutputs.ps1`:
+`{ "run": bool, "reason": str, "head": sha, "lkgSha": sha, "selectors": [str], "window": [StagingCommit] }`.
+When `selectors` is missing, the union of `window[*].tests` is used. A selector starting with `@`, `(` or `NOT` is a
+TAEF expression; anything else is a test name (`@Name='<name>'`).
+
+### Test runs, retries and flaky tests (WI-32, WI-32a, WI-33)
+
+- `Templates/WinUI-Staging-CreateTestPayload-Job.yml` adds `staging_x64fre` / `staging_arm64fre` legs for
+  DevTestSuite and ScenarioTestSuite on Win11-25H2 (today DevTestSuite payloads are x86chk only). The static
+  `RunTestsInHelix-UnitTests.proj` work item is not used because it ignores the TAEF query.
+- `Templates/WinUI-Staging-RunTestPassOnPipeline-Job.yml` passes `buildPlatform`/`buildConfiguration` per arch,
+  uses `WinDevPool-Test` (x64, `Win11-25H2`) and `WinDevPool-Arm64` (`arm64Win11_25H2Image`), and sets
+  `rerunPassesRequiredToAvoidFailure: 1` and `WINUI_STAGING_TEST_ATTEMPTS: 3`.
+- `Helix/GenerateHelixWorkItems-Staging.ps1` wraps the unchanged `Helix/GenerateHelixWorkItems.ps1` and points each
+  work item at `RunHelixWorkItem-Staging.cmd`, which runs `Helix/RunHelixWorkItem-Staging.ps1`: a copy of
+  `Helix/common/test/RunHelixWorkItem.ps1` with 3 attempts in total (run, one rerun, `/Loop:1`) instead of 1 + 1 + 9,
+  any pass passes the test, and tests that passed only on a retry get a `Flaky=true` trait in `testResults.xml` and an
+  entry in `flaky_tests.json` (spec section 20).
+
+### leg.json
+
+Every build, test, payload and check job writes a fragment with `scripts/Write-LegResult.ps1` (always, even when the
+job failed or was canceled) and uploads it as build artifact `leg_<kind>_<arch>_<jobId>_<attempt>`. Finish merges them
+(latest attempt per job) into one file per architecture:
+
+```json
+{ "arch": "x64fre", "build": "pass|fail|skipped", "bvt": "pass|fail|skipped", "changeTests": "pass|fail|none",
+  "failures": [{ "test": "", "arch": "", "signature": "", "attempts": 3, "passes": 0, "message": "" }],
+  "buildErrors": [{ "arch": "", "file": "", "line": 0, "message": "" }],
+  "infraReason": "", "flaky": [{ "test": "", "arch": "", "attempts": 2, "passes": 1 }] }
+```
+
+`flaky` is an optional extension. Build errors come from the job's timeline error issues. RegenCheck reports into
+`build` and NonTaefTests into `bvt` (x64fre). A missing expected result, a canceled job, a failed payload job or a
+BVT/change-test stage that selected no tests sets `infraReason`. Any failure fails the run.
+
+### Other pipelines
+
+| Pipeline | Parameters | Notes |
+| --- | --- | --- |
+| ShadowBvt | `arm64TestsEnabled`, `arm64Win11_25H2Image`, `taefQuery` (`@BVT='True'`) | Publishes `shadow-results` (leg.json per arch) and runs `agentstaging --dry-run validation-finish` with a synthetic plan |
+| Probe | `incidentId`, `sha`, `tests` (selectors separated by `;`), `archs` (`x64fre`, `arm64fre`, `x64fre,arm64fre`), `includeScenarioTests` | Queue on the probe commit; the Plan stage fails on a mismatch. arm64 probes also build x64fre (its TAEF tools generate the work items). Result: build failure = `unbuildable`, test failure = `fail`, otherwise `pass`; infra problems are not recorded. Then `agentstaging --store <store> probe-record --incident <id> --sha <sha> --result <r>` |
+| Culprit | `incidentId`, `lkgSha`, `runId`, `promotionPr`, `maxProbes` (3) | Runs `$(CortexCulpritCommand)`, which must write `CORTEX_RANKED_FILE` (`ranked.json`); then `probe-plan --incident <id> --out probe.json` and `scripts/Start-StagingProbes.ps1` queues probe runs through the Pipelines REST API with `System.AccessToken`. probe.json: `{ "probes": [{ "sha", "tests", "archs", "includeScenarioTests" }] }` |
+| Revert | `incidentId` | `revert-execute`; the Gatekeeper token is put in the `origin` URL inside the step and removed afterwards |
+| SyncMain, Promotion, PromotionMonitor | none | `checkout` with `fetchDepth: 0` and `fetchTags: true` where history is needed (validation-plan, sync-main, promotion-cut, culprit, revert) |
+
+## Python steps
+
+`Templates/WinUI-Staging-AgentStagingCli-Steps.yml`: `UsePythonVersion` 3.12, `pip install -r
+build/AgentStaging/requirements.txt`, an `AzureCLI@2` step on service connection `AgentStaging-Azure` that gets the
+state store token (`az account get-access-token --resource https://storage.azure.com/`), and
+`pwsh build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId ... -PrivateKeyPem ... -SetPipelineVariable` (sets
+secret `GATEKEEPER_TOKEN`; PowerShell 7). Global CLI flags go before the subcommand:
+`python -m agentstaging [--store S] [--dry-run] <command> ...`. Each python step gets:
+
+| Env | Source |
+| --- | --- |
+| `PYTHONPATH` | `build/AgentStaging` |
+| `GATEKEEPER_TOKEN` | Get-GatekeeperToken.ps1 |
+| `SYSTEM_ACCESSTOKEN` | `$(System.AccessToken)` |
+| `AGENT_STAGING_STORE`, `AGENT_STAGING_STORE_TOKEN` | `$(AgentStagingStore)`, AzureCLI step |
+| `TEAMS_WEBHOOK_URL` | variable group |
+| `STAGING_VALIDATION_PIPELINE_ID`, `STAGING_SYNC_PIPELINE_ID`, `STAGING_PROMOTION_PIPELINE_ID`, `STAGING_CULPRIT_PIPELINE_ID`, `STAGING_REVERT_PIPELINE_ID` | variable group; ADO definition ids, set after registration |
+| `ADO_DEFAULT_ASSIGNEE` | variable group; corporate identity that ADO tasks fall back to |
+
+## Variables and secrets
+
+New variable group **`AgentStaging-Secrets`** (the existing `WinUITeamKeyVault-Secrets` group is not used):
+
+| Variable | Secret | Purpose |
+| --- | --- | --- |
+| `GATEKEEPER_APP_ID` | no | Gatekeeper GitHub App id |
+| `GATEKEEPER_PRIVATE_KEY` | yes | Gatekeeper App private key (PEM) |
+| `AgentStagingStore` | yes | State store (Azure Table Storage endpoint) |
+| `TEAMS_WEBHOOK_URL` | yes | Teams notifications |
+| `STAGING_*_PIPELINE_ID` (5) | no | Definition ids of Validation, SyncMain, Promotion, Culprit, Revert |
+| `ADO_DEFAULT_ASSIGNEE` | no | Default ADO task assignee |
+| `CortexCulpritCommand` | no | Command line that runs the Cortex/Agency culprit ranking and writes `$env:CORTEX_RANKED_FILE` |
+
+Variable group **`AgentStaging-ValidationLock`**: empty, with an Exclusive Lock check. Build pipelines also use the
+existing `WinUI-Variable-Library` and `WinUI-InternalFeed` groups read-only, as the PR pipelines do.
+
+Service connection **`AgentStaging-Azure`** (Azure Resource Manager, workload identity) with Storage Table Data
+Contributor on the staging storage account (WI-10).
+
+## Registration (WI-35, human step)
+
+1. Create variable groups `AgentStaging-Secrets` and `AgentStaging-ValidationLock` (add the Exclusive Lock check to
+   the latter) and service connection `AgentStaging-Azure`. Authorize them only for the `\AgentStaging` pipelines.
+2. Create each pipeline in folder `\AgentStaging` from the GitHub repo microsoft/microsoft-ui-xaml, YAML path
+   `build/AgentStaging/<file>.yml`, default branch `staging/agentic_signoff`. Name it as the file without `.yml`.
+3. All schedules are on `staging/agentic_signoff` because ADO reads a schedule from the YAML on the scheduled
+   branch; SyncMain still merges `origin/main`, and ShadowBvt runs on staging, which matches `main` until agent PRs land.
+4. Set the five `STAGING_*_PIPELINE_ID` values from the new definition ids.
+5. Grant the project build service identity: Queue builds on `\AgentStaging` pipelines (Culprit queues Probe;
+   process-requests queues Validation, SyncMain, Promotion, Culprit and Revert) and on `WinUI-GitHub-PR` (195405,
+   PromotionMonitor reruns failed jobs); Edit work items in the staging area paths (ADO tasks).
+6. Run ShadowBvt manually once and check that `shadow-results` contains both architectures.
+
+## Blockers and risks
+
+- **WI-36**: no Win11-25H2 arm64 image in `WinDevPool-Arm64` yet. Until it exists run with `arm64TestsEnabled: false`
+  (arm64 build-only, no LKG) and set `arm64Win11_25H2Image` to the real image name.
+- **WI-10**: service connection `AgentStaging-Azure`, variable groups and the Gatekeeper App must exist before the
+  python steps can run.
+- Not run in ADO yet (sandbox testing is epic E12). To verify there: OneBranch container support for `UsePythonVersion`,
+  `AzureCLI@2` and PowerShell 7; TAEF work-item discovery of arm64 DevTestSuite binaries with the x64 `te.exe`; the
+  scenario app package names kept by `Select-ScenarioBvtPayload.ps1`; `runcodegen.cmd` in the OneBranch container.
+- `@BVT='True'` needs the BVT test property; until it is set the BVT selects no tests and the run fails with an infra
+  reason (by design, a BVT that runs nothing is not green).
+- A failure in RegenCheck or NonTaefTests fails the Build stage and therefore skips BVT and change tests.
+- The staging copies drift from their originals; the weekly drift job (spec section 31) updates only the copies.

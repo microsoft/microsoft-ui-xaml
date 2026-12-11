@@ -1,0 +1,41 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# WinUI-Staging-SyncMain (WI-40): merges main into staging/agentic_signoff once a day at 03:00 IST (21:30 UTC the
+# previous day) as a true merge by the Gatekeeper App. The command skips when main has no new commits.
+
+trigger: none
+pr: none
+
+schedules:
+- cron: '30 21 * * *'
+  displayName: Daily 03:00 IST
+  branches:
+    include:
+    - staging/agentic_signoff
+  always: true
+
+name: WinUI-Staging-SyncMain_$(Date:yyyyMMdd)$(Rev:.r)
+
+variables:
+- group: AgentStaging-Secrets
+
+jobs:
+- job: Run
+  displayName: agentstaging sync-main
+  timeoutInMinutes: 30
+  pool:
+    vmImage: 'windows-2022'
+  steps:
+  - checkout: self
+    fetchDepth: 0
+    fetchTags: true
+    persistCredentials: false
+
+  - template: Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+    parameters:
+      scripts:
+      - displayName: 'agentstaging sync-main'
+        script: |
+          python -m agentstaging --store "$(AgentStagingStore)" sync-main
+          exit $LASTEXITCODE

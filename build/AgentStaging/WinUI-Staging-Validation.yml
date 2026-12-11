@@ -1,0 +1,315 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# WinUI-Staging-Validation (WI-34): scheduled validation of staging/agentic_signoff over LKG..head.
+# Plan -> Build (x64fre, arm64fre, PGO off; regen check and non-TAEF tests on x64) -> BVT and change-specific tests
+# on Win11-25H2 for both architectures -> Finish (records the binary result). See docs\agent-staging\pipelines.md.
+# mode verify-branch (queued on a revert branch): build + BVT only, --dry-run state writes, no LKG, and a GitHub commit
+# status 'staging-verify-branch' with the result.
+
+trigger: none
+pr: none
+
+schedules:
+# Hourly (validationIntervalHours = 1). For 2-4 hours change the hours field, for example '0 */2 * * *'.
+# The controller also skips runs inside the interval stored in the state (dashboard setting).
+- cron: '0 * * * *'
+  displayName: Staging validation
+  branches:
+    include:
+    - staging/agentic_signoff
+  always: false
+
+# Runs coalesce: a newer run waiting for the AgentStaging-ValidationLock exclusive lock cancels older waiting runs.
+lockBehavior: runLatest
+
+name: WinUI-Staging-Validation_$(Date:yyyyMMdd)$(Rev:.r)
+
+parameters:
+- name: mode
+  displayName: 'Mode'
+  type: string
+  default: scheduled
+  values:
+  - scheduled
+  - verify-branch
+- name: force
+  displayName: 'Run even if the plan would skip (validation-plan --force)'
+  type: boolean
+  default: false
+- name: validationIntervalHours
+  displayName: 'Validation interval in hours (1-4; the cron above must match)'
+  type: number
+  default: 1
+  values: [1, 2, 3, 4]
+- name: arm64TestsEnabled
+  displayName: 'Run arm64 tests (false until the Win11-25H2 arm64 image exists, WI-36)'
+  type: boolean
+  default: true
+- name: arm64Win11_25H2Image
+  displayName: 'WinDevPool-Arm64 ImageOverride for Win11-25H2'
+  type: string
+  default: 'Win11-25H2-pro-arm64'
+- name: runRepoChecks
+  displayName: 'Run the regen check and non-TAEF tests'
+  type: boolean
+  default: true
+
+variables:
+- template: AzurePipelinesTemplates\WindowsAppSDK-Versions.yml@WindowsAppSDKVersionConfig
+- template: /build/AzurePipelinesTemplates/WinUI-BuildVariables.yml
+- group: WinUI-Variable-Library
+- name: WindowsContainerImage
+  value: 'onebranch.azurecr.io/windows/ltsc2022/vse2022:latest'
+- name: AGENT_STAGING_VALIDATION_INTERVAL_HOURS
+  value: ${{ parameters.validationIntervalHours }}
+- ${{ if eq(parameters.mode, 'verify-branch') }}:
+  - name: agentStagingGlobalFlags
+    value: '--dry-run'
+  - name: agentStagingPlanFlags
+    value: '--force'
+- ${{ else }}:
+  - name: agentStagingGlobalFlags
+    value: ''
+  - ${{ if eq(parameters.force, true) }}:
+    - name: agentStagingPlanFlags
+      value: '--force'
+  - ${{ else }}:
+    - name: agentStagingPlanFlags
+      value: ''
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: OneBranch.Pipelines/GovernedTemplates
+      ref: refs/heads/main
+    - repository: WindowsAppSDKConfig
+      type: git
+      name: ProjectReunion/WindowsAppSDKConfig
+      ref: refs/heads/main
+    - repository: WindowsAppSDKVersionConfig
+      type: git
+      name: ProjectReunion/WindowsAppSDKConfig
+      ref: refs/heads/main
+
+extends:
+  template: v2/Microsoft.NonOfficial.yml@templates
+  parameters:
+    featureFlags:
+      EnableCDPxPAT: false
+      WindowsHostVersion:
+        Version: 2022
+        Network: KS3
+    platform:
+      name: 'windows_undocked'
+    git:
+      submodules: recursive
+    globalsdl:
+      tsa:
+        enabled: false
+      enableXFGCheck: false
+      codeql:
+        tsandjs:
+          enabled: false
+        python:
+          enabled: false
+        psscriptanalyzer:
+          enable: true
+      prefast:
+        enabled: false
+        break: true
+      apiscan:
+        enabled: false
+        break: false
+      binskim:
+        enabled: true
+        analyzeTargetGlob: $(BinskimExclusion)
+        break: true
+
+    stages:
+    - stage: Plan
+      displayName: Plan
+      jobs:
+      - job: PlanJob
+        displayName: Plan the validation run
+        pool:
+          type: windows
+        variables:
+        - group: AgentStaging-Secrets
+        - ${{ if eq(parameters.mode, 'scheduled') }}:
+          - group: AgentStaging-ValidationLock
+        - name: ob_outputDirectory
+          value: '$(Build.SourcesDirectory)\out'
+        steps:
+        - checkout: self
+          fetchDepth: 0
+          fetchTags: true
+          submodules: false
+
+        - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+          parameters:
+            scripts:
+            - displayName: 'agentstaging validation-plan'
+              script: |
+                python -m agentstaging --store "$(AgentStagingStore)" $(agentStagingGlobalFlags) validation-plan --head $(Build.SourceVersion) --out "$(Build.ArtifactStagingDirectory)/plan.json" $(agentStagingPlanFlags)
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                Get-Content "$(Build.ArtifactStagingDirectory)/plan.json"
+
+        - task: PowerShell@2
+          name: plan
+          displayName: Set plan outputs
+          inputs:
+            targetType: filePath
+            filePath: build\AgentStaging\scripts\Set-PlanOutputs.ps1
+            arguments: -PlanFile "$(Build.ArtifactStagingDirectory)\plan.json"
+
+        - pwsh: Write-Host "##vso[artifact.upload containerfolder=plan;artifactname=plan]$(Build.ArtifactStagingDirectory)\plan.json"
+          displayName: Upload plan.json
+
+    - template: /build/AgentStaging/Templates/WinUI-Staging-BuildWinUI-Stage.yml
+      parameters:
+        stageName: Build
+        pipelineKind: Staging
+        stagingArchs: [x64fre, arm64fre]
+        buildScenarioApps: true
+        MUXFinalRelease: false
+        runStaticAnalysis: false
+        pgoBuildModeMSBuildArg: '/p:PGOBuildMode=Off'
+        buildProductOnly: false
+        dependsOn: Plan
+        condition: and(succeeded(), eq(dependencies.Plan.outputs['PlanJob.plan.run'], 'true'))
+        ${{ if eq(parameters.runRepoChecks, true) }}:
+          additionalJobs:
+          - template: /build/AgentStaging/Templates/WinUI-Staging-RepoChecks-Jobs.yml
+
+    - template: /build/AgentStaging/Templates/WinUI-Staging-RunTests-Stage.yml
+      parameters:
+        stageName: Bvt
+        displayName: BVT
+        dependsOn: [Plan, Build]
+        condition: and(succeeded(), eq(dependencies.Plan.outputs['PlanJob.plan.run'], 'true'))
+        legKind: bvt
+        stagingArchs: [x64fre, arm64fre]
+        arm64TestsEnabled: ${{ parameters.arm64TestsEnabled }}
+        arm64Win11_25H2Image: ${{ parameters.arm64Win11_25H2Image }}
+        taefQuery: "@BVT='True'"
+        includeScenarioTests: true
+        scenarioBvtManifest: 'test\bvt\bvt-manifest.json'
+        timeoutInMinutes: 60
+
+    - ${{ if eq(parameters.mode, 'scheduled') }}:
+      - template: /build/AgentStaging/Templates/WinUI-Staging-RunTests-Stage.yml
+        parameters:
+          stageName: ChangeTests
+          displayName: Change-specific tests
+          dependsOn: [Plan, Build]
+          condition: and(succeeded(), eq(dependencies.Plan.outputs['PlanJob.plan.run'], 'true'), eq(dependencies.Plan.outputs['PlanJob.plan.changeTests'], 'true'))
+          legKind: changeTests
+          stagingArchs: [x64fre, arm64fre]
+          arm64TestsEnabled: ${{ parameters.arm64TestsEnabled }}
+          arm64Win11_25H2Image: ${{ parameters.arm64Win11_25H2Image }}
+          taefQueryFromPlanOutput: changeTestsQuery
+          includeScenarioTests: false
+          timeoutInMinutes: 30
+
+    - stage: Finish
+      displayName: Finish
+      ${{ if eq(parameters.mode, 'scheduled') }}:
+        dependsOn: [Plan, Build, Bvt, ChangeTests]
+      ${{ else }}:
+        dependsOn: [Plan, Build, Bvt]
+      condition: and(always(), eq(dependencies.Plan.result, 'Succeeded'), eq(dependencies.Plan.outputs['PlanJob.plan.run'], 'true'))
+      jobs:
+      - job: FinishJob
+        displayName: Record the run result
+        pool:
+          type: windows
+        variables:
+        - group: AgentStaging-Secrets
+        - name: ob_outputDirectory
+          value: '$(Build.SourcesDirectory)\out'
+        - name: planChangeTests
+          value: $[ stageDependencies.Plan.PlanJob.outputs['plan.changeTests'] ]
+        - name: stagingArtifactsDir
+          value: '$(Pipeline.Workspace)\staging'
+        - name: stagingResultsDir
+          value: '$(Build.ArtifactStagingDirectory)\results'
+        - ${{ if eq(parameters.arm64TestsEnabled, true) }}:
+          - name: stagingTestArchs
+            value: 'x64fre,arm64fre'
+        - ${{ else }}:
+          - name: stagingTestArchs
+            value: 'x64fre'
+        steps:
+        - checkout: self
+          fetchDepth: 1
+          submodules: false
+
+        - task: DownloadBuildArtifacts@1
+          displayName: Download plan and leg results
+          inputs:
+            buildType: current
+            downloadType: specific
+            itemPattern: |
+              plan/**
+              leg_*/**
+            downloadPath: $(stagingArtifactsDir)
+
+        - task: PowerShell@2
+          displayName: Merge leg results
+          inputs:
+            targetType: inline
+            pwsh: false
+            script: |
+              $testArchs = '$(stagingTestArchs)'
+              $expectChangeTests = '${{ parameters.mode }}' -eq 'scheduled' -and '$(planChangeTests)' -eq 'true'
+              & build\AgentStaging\scripts\Write-LegResult.ps1 -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs 'x64fre,arm64fre' -TestArchs $testArchs -ExpectChangeTests:$expectChangeTests
+              Write-Host "##vso[artifact.upload containerfolder=staging-results;artifactname=staging-results]$(stagingResultsDir)"
+
+        - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+          parameters:
+            condition: always()
+            scripts:
+            - displayName: 'agentstaging validation-finish'
+              script: |
+                $plan = Get-ChildItem -Path "$(stagingArtifactsDir)" -Recurse -Filter plan.json | Select-Object -First 1
+                if (-not $plan) { throw 'plan.json was not found in the run artifacts.' }
+                $url = "$(System.CollectionUri)$(System.TeamProject)/_build/results?buildId=$(Build.BuildId)"
+                python -m agentstaging --store "$(AgentStagingStore)" $(agentStagingGlobalFlags) validation-finish --plan "$($plan.FullName)" --results "$(stagingResultsDir)" --run-id $(Build.BuildId) --url $url
+                exit $LASTEXITCODE
+
+        - pwsh: |
+            $summary = Get-Content "$(stagingResultsDir)\summary.json" -Raw | ConvertFrom-Json
+            if ($summary.result -ne 'pass') {
+              Write-Host "##vso[task.logissue type=error]Staging validation failed (any build, test or infra failure fails the run)."
+              exit 1
+            }
+            Write-Host 'Staging validation passed.'
+          displayName: Binary run result
+          condition: always()
+
+        - ${{ if eq(parameters.mode, 'verify-branch') }}:
+          - pwsh: |
+              $summaryPath = "$(stagingResultsDir)\summary.json"
+              $state = 'failure'
+              if (Test-Path $summaryPath) {
+                if ((Get-Content $summaryPath -Raw | ConvertFrom-Json).result -eq 'pass') { $state = 'success' }
+              }
+              $body = @{
+                state = $state
+                context = 'staging-verify-branch'
+                description = "Staging build + BVT (x64fre, arm64fre): $state"
+                target_url = "$(System.CollectionUri)$(System.TeamProject)/_build/results?buildId=$(Build.BuildId)"
+              } | ConvertTo-Json -Compress
+              $bodyFile = Join-Path $env:AGENT_TEMPDIRECTORY 'status.json'
+              Set-Content -Path $bodyFile -Value $body -Encoding utf8NoBOM
+              curl.exe --fail --silent --show-error -X POST "https://api.github.com/repos/microsoft/microsoft-ui-xaml/statuses/$(Build.SourceVersion)" `
+                -H "Authorization: Bearer $env:GATEKEEPER_TOKEN" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' `
+                --data-binary "@$bodyFile" | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw "Posting the commit status failed ($LASTEXITCODE)." }
+              Write-Host "Posted staging-verify-branch=$state for $(Build.SourceVersion)."
+            displayName: Post staging-verify-branch commit status
+            condition: always()
+            env:
+              GATEKEEPER_TOKEN: $(GATEKEEPER_TOKEN)

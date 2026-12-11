@@ -1,0 +1,48 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# WinUI-Staging-PromotionMonitor (WI-52b): every 10 minutes, first executes approved operator commands
+# (`process-requests`: approve-revert, rollback, run-now, sync, lkg invalidate, eject/reject, review overrides), then
+# watches the open promotion PR: reruns failed WinUI-GitHub-PR
+# test jobs (up to 2 times), classifies failures, notifies, reminds reviewers and asks the App to merge when green.
+# Needs 'Queue builds' on WinUI-GitHub-PR (195405) for this pipeline's build service identity (System.AccessToken).
+
+trigger: none
+pr: none
+
+schedules:
+- cron: '*/10 * * * *'
+  displayName: Every 10 minutes
+  branches:
+    include:
+    - staging/agentic_signoff
+  always: true
+
+name: WinUI-Staging-PromotionMonitor_$(Date:yyyyMMdd)$(Rev:.r)
+
+variables:
+- group: AgentStaging-Secrets
+
+jobs:
+- job: Run
+  displayName: agentstaging process-requests and promotion-monitor
+  timeoutInMinutes: 30
+  pool:
+    vmImage: 'windows-2022'
+  steps:
+  - checkout: self
+    fetchDepth: 1
+
+  - template: Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+    parameters:
+      scripts:
+      - displayName: 'agentstaging process-requests, promotion-monitor'
+        script: |
+          python -m agentstaging --store "$(AgentStagingStore)" process-requests
+          $requestsExit = $LASTEXITCODE
+          if ($requestsExit -ne 0) { Write-Host "##vso[task.logissue type=error]process-requests failed ($requestsExit)." }
+          python -m agentstaging --store "$(AgentStagingStore)" promotion-monitor
+          $monitorExit = $LASTEXITCODE
+          if ($monitorExit -ne 0) { Write-Host "##vso[task.logissue type=error]promotion-monitor failed ($monitorExit)." }
+          if ($requestsExit -ne 0) { exit $requestsExit }
+          exit $monitorExit

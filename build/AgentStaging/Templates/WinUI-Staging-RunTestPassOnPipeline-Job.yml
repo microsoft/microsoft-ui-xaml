@@ -1,0 +1,292 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+# Agentic staging copy of build\AzurePipelinesTemplates\WinUI-RunTestPassOnPipeline-Job.yml. Adds staging retries
+# (testAttempts total, any pass passes: spec section 20), the Win11-25H2 arm64 image, a job timeout and leg.json results.
+parameters:
+  runTestStageName: RunTestsStage
+  runTestJobName: RunTestsJob
+  dependsOn: ''
+  buildPlatform: x86
+  buildConfiguration: chk
+  testOS: 'Win11-25H2'
+  testSuite: 'DevTestSuite' # Can be: DevTestSuite, ScenarioTestSuite
+  rerunPassesRequiredToAvoidFailure: 1
+  # Total attempts for a failing test (1 run + reruns), read by RunHelixWorkItem-Staging.ps1.
+  testAttempts: 3
+  timeoutInMinutes: 300
+  # ImageOverride of the Win11-25H2 arm64 test image in WinDevPool-Arm64 (WI-36: the image must exist first).
+  arm64Win11_25H2Image: 'Win11-25H2-pro-arm64'
+  # bvt or changeTests: writes this job's leg.json. Empty = none.
+  legKind: ''
+  condition: succeeded()
+  testPayloadArtifactName: 'TestPayload'
+  imageOverride: ''
+  parallelJobs: 0
+  workItemsProjNameFilter: 'RunTestsInHelix-*.proj'
+  preTestSteps: []
+  compositionEngineLafToken: ''
+  # Collect VS static coverage around this job's te.exe runs. The product DLL(s) in the payload
+  # must already be instrumented (see Instrument-CoveragePayload.ps1); each instrumented module
+  # gets its own independent collector/session, auto-discovered from the payload's
+  # _coverage-session-id-*.txt files. Default false so every existing consumer (Nightly,
+  # Official, ScenarioTests) is unaffected.
+  collectCodeCoverage: false
+# We run the bulk of our tests in Helix. But this Job runs tests directly on the Pipeline agents.
+# These Pipeline agents are running on a ni_release build of Windows which is not available in Helix.
+# This approach allows us to run tests on prerelease builds of Windows.
+
+jobs:
+- job: ${{ parameters.runTestJobName }} #${{ parameters.testOS }}${{ parameters.buildPlatform }}${{ parameters.buildConfiguration }}
+  dependsOn: ${{ parameters.dependsOn }}
+  # succeeded() rather than not(failed()): if CreateTestPayload is canceled/skipped it publishes no payload,
+  # and not(failed()) would still run this job, failing later with a cryptic PathNotFound.
+  condition: ${{ parameters.condition }}
+  pool:
+    type: windows
+    isCustom: true
+    ${{ if or(eq( parameters.buildPlatform, 'arm64' ), eq( parameters.buildPlatform, 'arm64ec' )) }}:
+      name: WinDevPool-Arm64
+    ${{ else }}:
+      name: WinDevPool-Test
+    ${{ if ne(parameters.imageOverride, '') }}:
+      demands: ImageOverride -equals ${{ parameters.imageOverride }}
+    ${{ elseif and(or(eq( parameters.buildPlatform, 'arm64' ), eq( parameters.buildPlatform, 'arm64ec' )), eq( parameters.testOS, 'Win11-23H2' )) }}:
+      demands: ImageOverride -equals Win11-23h2-pro-arm64
+    ${{ elseif and(or(eq( parameters.buildPlatform, 'arm64' ), eq( parameters.buildPlatform, 'arm64ec' )), eq( parameters.testOS, 'Win11-25H2' )) }}:
+      demands: ImageOverride -equals ${{ parameters.arm64Win11_25H2Image }}
+    ${{ elseif and(not(or(eq( parameters.buildPlatform, 'arm64' ), eq( parameters.buildPlatform, 'arm64ec' ))), eq( parameters.testOS, 'Win10-RS5' )) }}:
+      demands: ImageOverride -equals Win10-2019-LTSC
+    ${{ elseif and(not(or(eq( parameters.buildPlatform, 'arm64' ), eq( parameters.buildPlatform, 'arm64ec' ))), eq( parameters.testOS, 'Win10-22H2' )) }}:
+      demands: ImageOverride -equals Win10-22H2-2
+    ${{ elseif and(not(or(eq( parameters.buildPlatform, 'arm64' ), eq( parameters.buildPlatform, 'arm64ec' ))), eq( parameters.testOS, 'Win11-25H2' )) }}:
+      demands: ImageOverride -equals Win11-25H2
+    ${{ elseif and(not(or(eq( parameters.buildPlatform, 'arm64' ), eq( parameters.buildPlatform, 'arm64ec' ))), eq( parameters.testOS, 'Win11-23H2' )) }}:
+      demands: ImageOverride -equals Win11-23H2
+  timeoutInMinutes: ${{ parameters.timeoutInMinutes }}
+  strategy:
+    ${{ if ne(parameters.parallelJobs, 0) }}:
+      parallel: ${{ parameters.parallelJobs }}
+    ${{ if and(eq(parameters.parallelJobs, 0), eq( parameters.testSuite, 'DevTestSuite')) }}:
+      parallel: 20
+    ${{ if and(eq(parameters.parallelJobs, 0), eq( parameters.testSuite, 'ScenarioTestSuite')) }}:
+      parallel: 5
+
+  variables:
+    # CreateTestPayload publishes as <testPayloadArtifactName>_<testOS>_<buildOutput>,
+    # where buildOutput matches buildPlatform except that x64 maps to amd64. Resolving
+    # it here lets the download request exactly the one artifact this job needs; leaving
+    # artifactName empty makes the task enumerate every artifact in the build and pull
+    # all 8 test payloads (~10.6 GB) instead of ~2.4 GB.
+    ${{ if eq(parameters.buildPlatform, 'x64') }}:
+      testPayloadArtifactFullName: '${{ parameters.testPayloadArtifactName }}_${{ parameters.testOS }}_amd64'
+    ${{ else }}:
+      testPayloadArtifactFullName: '${{ parameters.testPayloadArtifactName }}_${{ parameters.testOS }}_${{ parameters.buildPlatform }}'
+    useBuildOutputFromBuildId: $(Build.BuildId)
+    buildPlatform: ${{ parameters.buildPlatform }}
+    buildConfiguration: ${{ parameters.buildConfiguration }}
+    buildFlavor: '${{ parameters.buildPlatform }}${{ parameters.buildConfiguration }}'
+    testPayloadDir: $(Build.SourcesDirectory)\TestPayload\$(buildFlavor)
+    testOS: ${{ parameters.testOS }}
+    uploadRoot: c:\uploadroot
+    uploadRootInner: $(uploadRoot)\$(testOS)\$(buildFlavor)
+    testRunTitlePrefix: ${{ parameters.testSuite }}$(testOS)$(buildFlavor)
+    testRunTitle: '$(testRunTitlePrefix)$(System.JobPositionInPhase)'
+    workItemsProjDir: $(Build.SourcesDirectory)\helixworkitems\${{ parameters.testSuite }}\$(buildFlavor)\$(testOS)
+    workItemsProjNameFilter: '${{ parameters.workItemsProjNameFilter }}'
+    artifactStatus: 'Succeeded'
+    
+    # This should reduce concurrent memory allocations and allow us to make better use of our buffer pool which will help with the failures on arm64 machines to download artifacts
+    AZURE_PIPELINES_DEDUP_PARALLELISM: 16
+    WINUI_STAGING_TEST_ATTEMPTS: ${{ parameters.testAttempts }}
+
+    ob_outputDirectory: '$(uploadRoot)'
+    ob_artifactBaseName: '${{ parameters.runTestStageName }}_${{ parameters.runTestJobName }}_$(System.JobPositionInPhase)_$(artifactStatus)'
+
+    ${{ if eq( parameters.buildPlatform, 'arm64') }}:
+      skipComponentGovernanceDetection: true # dotnet install currently fails on arm64 with "Unsupported OS/platform configuration detected, not downloading .NET..."
+
+    # Code coverage: append the switch to the slice runner only when coverage is on. When off
+    # this resolves to an empty string, leaving the existing command line unchanged. No session
+    # id is passed - RunTestPassSliceOnBuildAgent.ps1 auto-discovers one collector session per
+    # instrumented module from the payload's _coverage-session-id-*.txt files.
+    ${{ if eq(parameters.collectCodeCoverage, true) }}:
+      coverageArg: '-CollectCodeCoverage'
+    ${{ else }}:
+      coverageArg: ''
+
+  steps:
+  - task: PowerShell@2
+    displayName: 'Display OS version info'
+    inputs:
+      targetType: 'inline'
+      script: |
+        Get-Item -Path 'HKLM:\Software\Microsoft\Windows NT\CurrentVersion'
+
+  - template: /build/AzurePipelinesTemplates/WinUI-DownloadPipelineArtifacts-Steps.yml
+    parameters:
+      artifactName: $(testPayloadArtifactFullName)
+      itemPattern: '**/@(helixworkitems|TestPayload)/**'
+      targetPath: '$(Build.ArtifactStagingDirectory)\$(testPayloadArtifactFullName)'
+      # The payload normally downloads in under 2 minutes. Bound it so a hung download fails this
+      # step instead of running into the 300-minute job timeout. The retries cover ordinary download
+      # failures; a step that times out is not retried.
+      timeoutInMinutes: 20
+      retryCountOnTaskFailure: 2
+
+  # Keeping this commented out for reference
+  # - script: cmd /c dir /s /b $(Build.ArtifactStagingDirectory)
+  #   displayName: Dump artifact staging directory
+
+  - task: PowerShell@2
+    displayName: Copy Files
+    inputs:
+      targetType: 'inline'
+      script: |
+        Copy-Item -Path "$(Build.ArtifactStagingDirectory)\${{ parameters.testPayloadArtifactName }}_*\*" -Destination "$(Build.SourcesDirectory)" -Recurse -Force
+
+  - ${{ each step in parameters.preTestSteps }}:
+    - ${{ step }}
+
+  - ${{ if ne(parameters.compositionEngineLafToken, '') }}:
+    - task: PowerShell@2
+      displayName: 'Prepare machine for protected test launch'
+      inputs:
+        targetType: filePath
+        pwsh: false
+        filePath: $(testPayloadDir)\RunSetupIfNeeded.ps1
+        workingDirectory: $(testPayloadDir)
+        errorActionPreference: stop
+      env:
+        HELIX_CORRELATION_PAYLOAD: $(testPayloadDir)
+        HELIX_DUMP_FOLDER: C:\dumps
+
+  - task: powershell@2
+    displayName: Run Tests
+    inputs:
+      targetType: filePath
+      # The secured launch-request path uses Windows-only memory-mapping ACL APIs.
+      pwsh: false
+      filePath: Helix\common\pipeline\RunTestPassSliceOnBuildAgent.ps1
+      arguments: -WorkItemProjFileNameFilter "$(workItemsProjNameFilter)" -WorkItemProjDir $(workItemsProjDir) -TestPayloadDir $(testPayloadDir) -UploadRoot $(uploadRootInner) -JobPositionInPhase $(System.JobPositionInPhase) -TotalJobsInPhase $(System.TotalJobsInPhase) -RerunPassesRequiredToAvoidFailure ${{ parameters.rerunPassesRequiredToAvoidFailure }} $(coverageArg)
+      errorActionPreference: stop
+      workingDirectory: $(Build.SourcesDirectory)\build\PipelineScripts
+    env:
+      ${{ if ne(parameters.compositionEngineLafToken, '') }}:
+        COMPOSITION_ENGINE_LAF_TOKEN: ${{ parameters.compositionEngineLafToken }}
+
+  # Total this shard's native lifetime crash/warning signals. Non-gating; reports 0 when no lifetime work
+  # items ran. See Helix\common\pipeline\Report-LifetimeNativeCrashTotals.ps1.
+  - task: powershell@2
+    displayName: 'PostTestRun: Total lifetime native crashes/warnings'
+    condition: always()
+    inputs:
+      targetType: filePath
+      filePath: Helix\common\pipeline\Report-LifetimeNativeCrashTotals.ps1
+      arguments: -SearchRoot "$(uploadRootInner)"
+      errorActionPreference: continue
+      workingDirectory: $(Build.SourcesDirectory)
+
+  - ${{ if eq(parameters.collectCodeCoverage, true) }}:
+    # Move the raw coverage data into a CodeCoverage\Attempt<N>\ folder under the job's upload root
+    # so it rides along in this job's existing test-output artifact (published below by the
+    # already-existing PublishPipelineArtifact@1 step) - no separate artifact needed. The attempt
+    # folder lets MergeCodeCoverage keep only the latest attempt of a re-run slice whose status
+    # changed (both status-named artifacts then exist). The collector logs are kept alongside so
+    # an empty or missing .coverage can be diagnosed.
+    - task: PowerShell@2
+      displayName: Stage code coverage output
+      condition: always()
+      inputs:
+        targetType: 'inline'
+        script: |
+          $coverageStageDir = "$(uploadRootInner)\CodeCoverage\Attempt$(System.JobAttempt)"
+          New-Item -ItemType Directory -Force -Path $coverageStageDir | Out-Null
+          $files = @(Get-ChildItem -Path "$(uploadRootInner)" -Filter 'coverage-*.coverage' -ErrorAction SilentlyContinue) +
+                   @(Get-ChildItem -Path "$(uploadRootInner)" -Filter '_coverage-collector-*.log*' -ErrorAction SilentlyContinue)
+          if ($files.Count -eq 0) {
+            Write-Host "##vso[task.logissue type=warning]No code coverage output found in $(uploadRootInner)."
+          }
+          foreach ($f in $files) {
+            $sizeMB = [math]::Round($f.Length / 1MB, 2)
+            Write-Host "Staging $f - $sizeMB MB"
+            Move-Item -Path $f.FullName -Destination $coverageStageDir -Force
+          }
+
+  - task: PublishTestResults@2
+    condition: and(always(), eq(variables['TestSliceHasWork'], 'true'))
+    inputs:
+      testResultsFormat: xUnit
+      testResultsFiles: testResults-*.xml
+      searchFolder: $(Build.SourcesDirectory)\build\PipelineScripts
+      mergeTestResults: true
+      failTaskOnFailedTests: true
+      testRunTitle: '$(testRunTitle)'
+      buildPlatform: $(buildPlatform)
+      buildConfiguration: $(buildConfiguration)
+
+  - task: powershell@2
+    displayName: 'UpdateUnreliableTests.ps1'
+    condition: and(always(), eq(variables['TestSliceHasWork'], 'true'))
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+    inputs:
+      targetType: filePath
+      filePath: Helix\common\pipeline\UpdateUnreliableTests-Pipeline.ps1
+      arguments: -RerunPassesRequiredToAvoidFailure ${{ parameters.rerunPassesRequiredToAvoidFailure }} -TestRunTitle $(testRunTitle) -SubResultsDirPath $(uploadRootInner)
+
+  - ${{ if ne(parameters.legKind, '') }}:
+    - template: WinUI-Staging-PublishLegResult-Steps.yml
+      parameters:
+        kind: ${{ parameters.legKind }}
+        arch: $(buildFlavor)
+        resultsDir: $(Build.SourcesDirectory)\build\PipelineScripts
+        subResultsDir: $(uploadRootInner)
+
+  - task: PowerShell@2
+    displayName: Edit the artifactStatus variable
+    condition: always()
+    inputs:
+      targetType: 'inline'
+      script: |
+        $status = '$(Agent.JobStatus)'
+        if ($status -eq 'SucceededWithIssues') {
+          $status = 'Succeeded'
+        }
+        Write-Host "##vso[task.setvariable variable=artifactStatus]$status"
+
+  # When a job is cancelled by the job-level timeout after PublishPipelineArtifact has already succeeded
+  # (e.g. timeout fires during an auto-injected post-publish step like Component Detection),
+  # The pipeline system auto-retries the cancelled job. The retried attempt re-runs all steps, and the publish
+  # step then fails with 'Artifact ... already exists for build ...' which keeps the job cancelled/failed
+  # and triggers further retries — a retry storm that cannot self-heal.
+  #
+  # Probe whether the artifact already exists for this build; if so, skip the explicit publish so the
+  # retry can complete cleanly. The check is intentionally fail-open: any error querying the API
+  # leaves skipPublish=false so the publish task itself surfaces real problems unchanged.
+  - task: PowerShell@2
+    displayName: Check whether test-output artifact already exists (retry-safety probe)
+    condition: always()
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+    inputs:
+      targetType: 'inline'
+      script: |
+        $name = '${{ parameters.runTestStageName }}_${{ parameters.runTestJobName }}_$(System.JobPositionInPhase)_$(artifactStatus)'
+        $uri  = "$env:SYSTEM_COLLECTIONURI$env:SYSTEM_TEAMPROJECT/_apis/build/builds/$env:BUILD_BUILDID/artifacts?artifactName=$name&api-version=7.1"
+        $headers = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
+        $exists = $false
+        try {
+          $null = Invoke-RestMethod -Uri $uri -Headers $headers -ErrorAction Stop
+          $exists = $true
+          Write-Host "Artifact '$name' already exists for build $env:BUILD_BUILDID (produced by a prior attempt of this job). Skipping the explicit publish to avoid 'already exists' collision."
+        } catch {
+          Write-Host "Artifact '$name' does not yet exist for build $env:BUILD_BUILDID. Proceeding with publish."
+        }
+        Write-Host "##vso[task.setvariable variable=skipPublish]$exists"
+
+  - task: PublishPipelineArtifact@1
+    condition: and(always(), ne(variables['skipPublish'], 'true'))
+    inputs:
+      targetPath: $(uploadRoot)
+      artifact: '${{ parameters.runTestStageName }}_${{ parameters.runTestJobName }}_$(System.JobPositionInPhase)_$(artifactStatus)'
+      Parallel: true

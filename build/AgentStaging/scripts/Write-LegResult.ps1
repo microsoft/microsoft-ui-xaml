@@ -1,0 +1,367 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+<#
+.SYNOPSIS
+Writes the agentic staging leg.json for one pipeline job, or merges job results into one leg.json per architecture.
+
+.DESCRIPTION
+leg.json schema (consumed by `python -m agentstaging validation-finish`):
+  { arch, build: pass|fail|skipped, bvt: pass|fail|skipped, changeTests: pass|fail|none,
+    failures: [{test, arch, signature, attempts, passes, message}],
+    buildErrors: [{arch, file, line, message}], infraReason: "", flaky: [{test, arch, attempts, passes}] }
+
+Job mode (-Kind build|bvt|changeTests|payload|check) writes a per-job fragment that also carries a `_meta` object
+(kind, job id, attempt, tests run) and optionally uploads it as a build artifact. Merge mode (-Kind merge) reads all
+fragments under -InputDir, keeps the latest attempt of each job and writes <OutDir>\<arch>\leg.json plus
+<OutDir>\summary.json. Any failure, missing expected result or infra problem makes the summary result 'fail'.
+Windows PowerShell 5.1 compatible.
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('build', 'bvt', 'changeTests', 'payload', 'check', 'merge')]
+    [string]$Kind,
+
+    [string]$Arch = '',
+    [string]$JobStatus = $env:AGENT_JOBSTATUS,
+    [string]$JobName = $env:SYSTEM_JOBDISPLAYNAME,
+    [string]$ResultsDir = '',
+    [string]$SubResultsDir = '',
+    [string]$OutFile = '',
+    [string]$ArtifactName = '',
+    [switch]$Publish,
+
+    # payload: which test stage the payload was for. check: which leg field the check reports into.
+    [ValidateSet('build', 'bvt', 'changeTests')]
+    [string]$Field = 'build',
+    [string]$CheckName = '',
+
+    # merge mode
+    [string]$InputDir = '',
+    [string]$OutDir = '',
+    [string[]]$Archs = @('x64fre', 'arm64fre'),
+    [string[]]$TestArchs = @('x64fre', 'arm64fre'),
+    [switch]$ExpectChangeTests,
+    [switch]$FailOnFailure
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 2.0
+
+function Split-List([string[]]$values)
+{
+    # Pipeline arguments arrive as one comma-separated string.
+    @($values | ForEach-Object { $_ -split '[,;\s]+' } | Where-Object { $_ })
+}
+
+function Get-FailureSignature([string]$message)
+{
+    $text = ($message -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 3) -join ' '
+    $text = $text -replace '0x[0-9a-fA-F]+', '0x#' -replace '[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}', '<guid>'
+    $text = $text -replace '[A-Za-z]:\\[^\s:]*', '<path>' -replace '\d+', '#' -replace '\s+', ' '
+    $text = $text.Trim()
+    if ($text.Length -gt 300) { $text = $text.Substring(0, 300) }
+    $sha = [Security.Cryptography.SHA1]::Create()
+    $hash = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))
+    (-join ($hash | ForEach-Object { $_.ToString('x2') })).Substring(0, 12)
+}
+
+function Limit-Text([string]$text, [int]$max = 2000)
+{
+    if ($null -eq $text) { return '' }
+    $text = $text.Trim()
+    if ($text.Length -gt $max) { return $text.Substring(0, $max) + '...' }
+    $text
+}
+
+function New-Leg([string]$arch)
+{
+    [ordered]@{
+        arch        = $arch
+        build       = 'skipped'
+        bvt         = 'skipped'
+        changeTests = 'none'
+        failures    = @()
+        buildErrors = @()
+        infraReason = ''
+        flaky       = @()
+    }
+}
+
+function Get-SubResults([string]$fileName)
+{
+    if (-not $SubResultsDir -or -not (Test-Path -LiteralPath $SubResultsDir)) { return $null }
+    $file = Get-ChildItem -LiteralPath $SubResultsDir -Recurse -Filter $fileName -File -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $file) { return $null }
+    try { Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json } catch { $null }
+}
+
+function Read-TestResults([string]$arch)
+{
+    $result = @{ failures = @(); flaky = @(); testsRun = 0 }
+    if (-not $ResultsDir -or -not (Test-Path -LiteralPath $ResultsDir)) { return $result }
+    foreach ($file in @(Get-ChildItem -LiteralPath $ResultsDir -Recurse -Filter 'testResults*.xml' -File -ErrorAction SilentlyContinue))
+    {
+        try { [xml]$doc = Get-Content -LiteralPath $file.FullName -Raw } catch { continue }
+        foreach ($test in @($doc.SelectNodes('//test')))
+        {
+            $result.testsRun++
+            $name = $test.GetAttribute('name')
+            $outcome = $test.GetAttribute('result')
+            $failureNode = $test.SelectSingleNode('failure/message')
+            $reasonNode = $test.SelectSingleNode('reason')
+            if ($outcome -eq 'Fail')
+            {
+                $message = if ($failureNode) { $failureNode.InnerText } else { '' }
+                $attempts = 1
+                $passes = 0
+                if ($message.Trim() -match '^\S+_subresults\.json$')
+                {
+                    $sub = Get-SubResults $message.Trim()
+                    if ($sub)
+                    {
+                        $attempts = @($sub.results).Count
+                        $passes = @($sub.results | Where-Object { $_.outcome -eq 'Passed' }).Count
+                        $message = (@($sub.errors) | Where-Object { $_ } | Select-Object -First 1)
+                    }
+                }
+                $message = Limit-Text $message
+                $result.failures += [ordered]@{
+                    test      = $name
+                    arch      = $arch
+                    signature = Get-FailureSignature $message
+                    attempts  = $attempts
+                    passes    = $passes
+                    message   = $message
+                }
+            }
+            elseif ($outcome -eq 'Skip' -and $reasonNode -and $reasonNode.InnerText.Trim() -match '_subresults\.json$')
+            {
+                $sub = Get-SubResults $reasonNode.InnerText.Trim()
+                $attempts = 0
+                $passes = 0
+                if ($sub)
+                {
+                    $attempts = @($sub.results).Count
+                    $passes = @($sub.results | Where-Object { $_.outcome -eq 'Passed' }).Count
+                }
+                $result.flaky += [ordered]@{ test = $name; arch = $arch; attempts = $attempts; passes = $passes }
+            }
+        }
+    }
+    $result
+}
+
+function Get-JobErrors([string]$arch)
+{
+    # Error issues logged by this job's tasks, from the build timeline (needs SYSTEM_ACCESSTOKEN).
+    $errors = @()
+    if (-not $env:SYSTEM_ACCESSTOKEN -or -not $env:SYSTEM_COLLECTIONURI -or -not $env:BUILD_BUILDID -or -not $env:SYSTEM_JOBID)
+    {
+        return $errors
+    }
+    try
+    {
+        $uri = "$($env:SYSTEM_COLLECTIONURI)$($env:SYSTEM_TEAMPROJECTID)/_apis/build/builds/$($env:BUILD_BUILDID)/timeline?api-version=7.1"
+        $timeline = Invoke-RestMethod -Uri $uri -Headers @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
+        foreach ($record in @($timeline.records | Where-Object { $_.parentId -eq $env:SYSTEM_JOBID -and $_.issues }))
+        {
+            foreach ($issue in @($record.issues | Where-Object { $_.type -eq 'error' }))
+            {
+                $file = ''
+                $line = 0
+                if ($issue.data)
+                {
+                    if ($issue.data.PSObject.Properties['sourcepath']) { $file = [string]$issue.data.sourcepath }
+                    if ($issue.data.PSObject.Properties['linenumber']) { [void][int]::TryParse([string]$issue.data.linenumber, [ref]$line) }
+                }
+                $errors += [ordered]@{ arch = $arch; file = $file; line = $line; message = Limit-Text $issue.message 1000 }
+                if ($errors.Count -ge 50) { return $errors }
+            }
+        }
+    }
+    catch
+    {
+        Write-Host "##vso[task.logissue type=warning]Could not read build errors from the timeline: $($_.Exception.Message)"
+    }
+    $errors
+}
+
+function Write-Json($object, [string]$path)
+{
+    $dir = Split-Path -Parent $path
+    if ($dir) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    $json = ConvertTo-Json -InputObject $object -Depth 8
+    [IO.File]::WriteAllText($path, $json, (New-Object Text.UTF8Encoding($false)))
+}
+
+function Invoke-JobMode
+{
+    if (-not $Arch) { throw '-Arch is required' }
+    if (-not $OutFile) { throw '-OutFile is required' }
+    $leg = New-Leg $Arch
+    $failed = $JobStatus -eq 'Failed'
+    $canceled = $JobStatus -eq 'Canceled'
+    $testsRun = 0
+
+    switch ($Kind)
+    {
+        'build'
+        {
+            if ($failed -or $canceled)
+            {
+                $leg.build = 'fail'
+                $leg.buildErrors = @(Get-JobErrors $Arch)
+                if ($canceled) { $leg.infraReason = "build job '$JobName' was canceled or timed out" }
+                elseif ($leg.buildErrors.Count -eq 0)
+                {
+                    $leg.buildErrors = @([ordered]@{ arch = $Arch; file = ''; line = 0; message = "build job '$JobName' failed (see the job log)" })
+                }
+            }
+            else { $leg.build = 'pass' }
+        }
+        { $_ -in 'bvt', 'changeTests' }
+        {
+            $tests = Read-TestResults $Arch
+            $testsRun = $tests.testsRun
+            $leg.failures = @($tests.failures)
+            $leg.flaky = @($tests.flaky)
+            if ($leg.failures.Count -gt 0) { $leg[$Kind] = 'fail' }
+            elseif ($failed -or $canceled)
+            {
+                $leg[$Kind] = 'fail'
+                $leg.infraReason = "$Kind job '$JobName' ended '$JobStatus' without test failures"
+            }
+            else { $leg[$Kind] = 'pass' }
+        }
+        'payload'
+        {
+            if (-not ($failed -or $canceled))
+            {
+                Write-Host 'Test payload job succeeded; no leg result to write.'
+                return
+            }
+            $leg[$Field] = 'fail'
+            $leg.infraReason = "test payload job '$JobName' for $Field ended '$JobStatus'"
+        }
+        'check'
+        {
+            $name = if ($CheckName) { $CheckName } else { $JobName }
+            if ($failed -or $canceled)
+            {
+                $leg[$Field] = 'fail'
+                if ($canceled) { $leg.infraReason = "check '$name' was canceled or timed out" }
+                elseif ($Field -eq 'build')
+                {
+                    $leg.buildErrors = @(Get-JobErrors $Arch)
+                    if ($leg.buildErrors.Count -eq 0)
+                    {
+                        $leg.buildErrors = @([ordered]@{ arch = $Arch; file = ''; line = 0; message = "$name failed (see the job log)" })
+                    }
+                }
+                else
+                {
+                    $message = "$name failed (see the job log)"
+                    $leg.failures = @([ordered]@{ test = $name; arch = $Arch; signature = Get-FailureSignature $message; attempts = 1; passes = 0; message = $message })
+                }
+            }
+            else { $leg[$Field] = 'pass' }
+        }
+    }
+
+    $leg['_meta'] = [ordered]@{
+        kind     = $Kind
+        field    = $(if ($Kind -in 'payload', 'check') { $Field } else { $Kind })
+        job      = $JobName
+        jobId    = $(if ($env:SYSTEM_JOBID) { $env:SYSTEM_JOBID } else { $JobName })
+        attempt  = $(if ($env:SYSTEM_JOBATTEMPT) { [int]$env:SYSTEM_JOBATTEMPT } else { 1 })
+        testsRun = $testsRun
+        status   = $JobStatus
+    }
+    Write-Json $leg $OutFile
+    Write-Host "Wrote $OutFile ($Kind, $Arch, status '$JobStatus')"
+    if ($Publish)
+    {
+        $name = if ($ArtifactName) { $ArtifactName } else { "leg_$($Kind)_$($Arch)_$($leg['_meta'].jobId)_$($leg['_meta'].attempt)" }
+        Write-Host "##vso[artifact.upload containerfolder=$name;artifactname=$name]$OutFile"
+    }
+}
+
+function Merge-Status([string[]]$values, [string]$empty)
+{
+    if ($values -contains 'fail') { return 'fail' }
+    if ($values -contains 'pass') { return 'pass' }
+    $empty
+}
+
+function Invoke-MergeMode
+{
+    if (-not $InputDir -or -not $OutDir) { throw '-InputDir and -OutDir are required for merge' }
+    $allArchs = Split-List $Archs
+    $testArchs = Split-List $TestArchs
+    $fragments = @()
+    if (Test-Path -LiteralPath $InputDir)
+    {
+        foreach ($file in @(Get-ChildItem -LiteralPath $InputDir -Recurse -Filter 'leg.json' -File))
+        {
+            try { $fragments += (Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json) }
+            catch { Write-Host "##vso[task.logissue type=warning]Ignoring unreadable $($file.FullName)" }
+        }
+    }
+
+    # A rerun job uploads a new fragment; keep only the latest attempt of each job.
+    $latest = @{}
+    foreach ($fragment in $fragments)
+    {
+        $key = "$($fragment._meta.jobId)|$($fragment.arch)|$($fragment._meta.kind)"
+        if (-not $latest.ContainsKey($key) -or [int]$fragment._meta.attempt -gt [int]$latest[$key]._meta.attempt)
+        {
+            $latest[$key] = $fragment
+        }
+    }
+    $fragments = @($latest.Values)
+
+    $summary = [ordered]@{ result = 'pass'; legs = [ordered]@{} }
+    foreach ($arch in $allArchs)
+    {
+        $mine = @($fragments | Where-Object { $_.arch -eq $arch })
+        $leg = New-Leg $arch
+        $leg.build = Merge-Status @($mine | ForEach-Object { $_.build }) 'skipped'
+        $leg.bvt = Merge-Status @($mine | ForEach-Object { $_.bvt }) 'skipped'
+        $leg.changeTests = Merge-Status @($mine | ForEach-Object { $_.changeTests }) 'none'
+        $leg.failures = @($mine | ForEach-Object { @($_.failures) } | Where-Object { $_ })
+        $leg.buildErrors = @($mine | ForEach-Object { @($_.buildErrors) } | Where-Object { $_ })
+        $leg.flaky = @($mine | ForEach-Object { if ($_.PSObject.Properties['flaky']) { @($_.flaky) } } | Where-Object { $_ })
+        $reasons = @($mine | ForEach-Object { $_.infraReason } | Where-Object { $_ })
+
+        $kinds = @($mine | ForEach-Object { $_._meta.kind })
+        if ($kinds -notcontains 'build') { $reasons += "no build result for $arch" }
+        if ($leg.build -eq 'pass' -and $testArchs -contains $arch)
+        {
+            $expected = @('bvt')
+            if ($ExpectChangeTests) { $expected += 'changeTests' }
+            foreach ($stage in $expected)
+            {
+                $stageFragments = @($mine | Where-Object { $_._meta.field -eq $stage -and $_._meta.kind -ne 'check' })
+                if ($stageFragments.Count -eq 0) { $reasons += "no $stage result for $arch"; continue }
+                $ran = 0
+                foreach ($f in $stageFragments) { $ran += [int]$f._meta.testsRun }
+                $stageFailed = @($stageFragments | Where-Object { $_.$stage -eq 'fail' }).Count -gt 0
+                if ($ran -eq 0 -and -not $stageFailed) { $reasons += "$stage selected no tests on $arch" }
+            }
+        }
+        $leg.infraReason = (@($reasons | Select-Object -Unique) -join '; ')
+
+        Write-Json $leg (Join-Path $OutDir "$arch\leg.json")
+        $summary.legs[$arch] = $leg
+        $archFailed = $leg.build -ne 'pass' -or $leg.infraReason -or $leg.failures.Count -gt 0 -or $leg.buildErrors.Count -gt 0 -or
+            $leg.changeTests -eq 'fail' -or ($testArchs -contains $arch -and $leg.bvt -ne 'pass')
+        if ($archFailed) { $summary.result = 'fail' }
+        Write-Host "$arch : build=$($leg.build) bvt=$($leg.bvt) changeTests=$($leg.changeTests) failures=$($leg.failures.Count) infra='$($leg.infraReason)'"
+    }
+    Write-Json $summary (Join-Path $OutDir 'summary.json')
+    Write-Host "Staging run result: $($summary.result)"
+    if ($FailOnFailure -and $summary.result -ne 'pass') { exit 1 }
+}
+
+if ($Kind -eq 'merge') { Invoke-MergeMode } else { Invoke-JobMode }

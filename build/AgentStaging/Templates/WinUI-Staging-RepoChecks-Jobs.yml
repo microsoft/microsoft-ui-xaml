@@ -1,0 +1,126 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+# Agentic staging x64-only repository checks that run in the Build stage:
+# - RegenCheck (WI-37): regenerates checked-in code (dxaml\xcp\runcodegen.cmd) and fails on `git diff --exit-code`.
+# - NonTaefTests (WI-29): XamlCompiler unit tests (includes the codegen master comparisons), the issue-triage Python
+#   tests, the agentstaging unit tests and the WinUIProfiler tests.
+# Both write leg.json for x64fre: RegenCheck reports into `build`, NonTaefTests into `bvt`.
+parameters:
+  dependsOn: []
+  includeRegenCheck: true
+  includeNonTaefTests: true
+
+jobs:
+- ${{ if eq(parameters.includeRegenCheck, true) }}:
+  - job: RegenCheck
+    displayName: 'Regenerate and diff (x64fre)'
+    dependsOn: ${{ parameters.dependsOn }}
+    timeoutInMinutes: 120
+    pool:
+      type: windows
+    variables:
+      ob_outputDirectory: '$(Build.SourcesDirectory)\out'
+      buildPlatform: x64
+      buildOutput: amd64
+      normalizedConfiguration: fre
+    steps:
+    - task: NuGetAuthenticate@1
+    - template: /build/AzurePipelinesTemplates/WinUI-InitializeMachineState-Steps.yml
+    - template: /build/AzurePipelinesTemplates/WinUI-InstallDependencies-Steps.yml
+    - script: |
+        call $(Build.SourcesDirectory)\init.cmd /pipeline x64fre
+        if errorlevel 1 exit /b 1
+        call $(Build.SourcesDirectory)\dxaml\xcp\runcodegen.cmd
+      displayName: 'Run dxaml\xcp\runcodegen.cmd'
+      workingDirectory: $(Build.SourcesDirectory)
+    - pwsh: |
+        git add --intent-to-add -- dxaml 2>$null
+        git --no-pager diff --stat
+        git --no-pager diff --exit-code
+        if ($LASTEXITCODE -ne 0) {
+          Write-Host "##vso[task.logissue type=error]Generated files are out of date. Run dxaml\xcp\runcodegen.cmd and commit the result."
+          exit 1
+        }
+        Write-Host 'Generated files are up to date.'
+      displayName: 'Fail if generated files changed'
+      workingDirectory: $(Build.SourcesDirectory)
+    - template: WinUI-Staging-PublishLegResult-Steps.yml
+      parameters:
+        kind: check
+        field: build
+        arch: x64fre
+        checkName: 'Regenerated code is up to date'
+
+- ${{ if eq(parameters.includeNonTaefTests, true) }}:
+  - job: NonTaefTests
+    displayName: 'Non-TAEF tests (x64fre)'
+    dependsOn: ${{ parameters.dependsOn }}
+    timeoutInMinutes: 120
+    pool:
+      type: windows
+    variables:
+      ob_outputDirectory: '$(Build.SourcesDirectory)\out'
+      buildPlatform: x64
+      buildOutput: amd64
+      normalizedConfiguration: fre
+    steps:
+    - task: NuGetAuthenticate@1
+    - template: /build/AzurePipelinesTemplates/WinUI-InitializeMachineState-Steps.yml
+    - template: /build/AzurePipelinesTemplates/WinUI-InstallDependencies-Steps.yml
+
+    - script: |
+        call $(Build.SourcesDirectory)\init.cmd /pipeline x64fre
+        if errorlevel 1 exit /b 1
+        msbuild src\XamlCompiler\XamlCompiler.sln /restore /m /p:PGOBuildMode=Off
+        if errorlevel 1 exit /b 1
+        msbuild src\XamlCompiler\XamlCompilerTests.sln /restore /m /p:PGOBuildMode=Off
+        if errorlevel 1 exit /b 1
+        call src\XamlCompiler\runtests.cmd "/Logger:trx;LogFileName=XamlCompilerTests.trx" /ResultsDirectory:$(Agent.TempDirectory)\TestResults
+      displayName: 'XamlCompiler unit tests'
+      workingDirectory: $(Build.SourcesDirectory)
+
+    - task: UsePythonVersion@0
+      displayName: 'Use Python 3.12'
+      condition: succeededOrFailed()
+      inputs:
+        versionSpec: '3.12'
+    - pwsh: |
+        python -m pip install --disable-pip-version-check -r build/AgentStaging/requirements.txt
+        python -m unittest discover -s .github/scripts/issue-triage/tests -v
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        python -m unittest discover -s build/AgentStaging/agentstaging/tests -t build/AgentStaging -v
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        python -m unittest discover -s build/AgentStaging/scripts/tests -v
+      displayName: 'Python tests (issue triage, agentstaging)'
+      condition: succeededOrFailed()
+      workingDirectory: $(Build.SourcesDirectory)
+
+    - task: UseDotNet@2
+      displayName: 'Use .NET SDK from tools\WinUIProfiler\global.json'
+      condition: succeededOrFailed()
+      inputs:
+        packageType: sdk
+        useGlobalJson: true
+        workingDirectory: $(Build.SourcesDirectory)\tools\WinUIProfiler
+    - pwsh: |
+        dotnet run --project tools\WinUIProfiler\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj
+      displayName: 'WinUIProfiler tests'
+      condition: succeededOrFailed()
+      workingDirectory: $(Build.SourcesDirectory)
+
+    - task: PublishTestResults@2
+      displayName: 'Publish XamlCompiler test results'
+      condition: succeededOrFailed()
+      inputs:
+        testResultsFormat: VSTest
+        testResultsFiles: '**/*.trx'
+        searchFolder: $(Agent.TempDirectory)\TestResults
+        testRunTitle: 'Staging non-TAEF x64fre'
+        failTaskOnFailedTests: false
+
+    - template: WinUI-Staging-PublishLegResult-Steps.yml
+      parameters:
+        kind: check
+        field: bvt
+        arch: x64fre
+        checkName: 'Non-TAEF tests (XamlCompiler, Python, WinUIProfiler)'

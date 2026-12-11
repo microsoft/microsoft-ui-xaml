@@ -1,0 +1,102 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# WinUI-Staging-Culprit (WI-44, WI-43): culprit search for a staging (or promotion) incident. Ranks the suspects with the
+# deterministic Cortex winui-staging-culprit ranking (gim-home/winui-cortex), plans the probes (`agentstaging probe-plan
+# --ranked`) and queues WinUI-Staging-Probe runs for the first probe targets. The ranking only orders the probes; a
+# culprit is confirmed only by reproducing at its commit and not at its parent.
+
+trigger: none
+pr: none
+
+name: WinUI-Staging-Culprit_$(Date:yyyyMMdd)$(Rev:.r)
+
+parameters:
+- name: incidentId
+  displayName: 'Incident id'
+  type: string
+- name: lkgSha
+  displayName: 'LKG commit (start of the window)'
+  type: string
+- name: runId
+  displayName: 'Failed validation run id'
+  type: string
+- name: promotionPr
+  displayName: 'Promotion PR number (promotion failures only)'
+  type: string
+  default: ''
+- name: maxProbes
+  displayName: 'Probe runs to queue now'
+  type: number
+  default: 3
+
+resources:
+  repositories:
+  - repository: cortex
+    type: github
+    name: gim-home/winui-cortex
+    endpoint: AgentStaging-Cortex
+    ref: refs/heads/main
+
+variables:
+- group: AgentStaging-Secrets
+- name: validationFile
+  value: '$(Build.ArtifactStagingDirectory)\validation.json'
+- name: rankedFile
+  value: '$(Build.ArtifactStagingDirectory)\ranked.json'
+- name: probeFile
+  value: '$(Build.ArtifactStagingDirectory)\probe.json'
+
+jobs:
+- job: Run
+  displayName: Rank suspects and queue probes
+  timeoutInMinutes: 90
+  pool:
+    vmImage: 'windows-2022'
+  steps:
+  - checkout: self
+    path: s
+    fetchDepth: 0
+    fetchTags: true
+    persistCredentials: false
+
+  - checkout: cortex
+    path: cortex
+    fetchDepth: 1
+    persistCredentials: false
+
+  - template: Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+    parameters:
+      extraEnv:
+        CORTEX_RANKED_FILE: $(rankedFile)
+        STAGING_INCIDENT_ID: ${{ parameters.incidentId }}
+        STAGING_LKG_SHA: ${{ parameters.lkgSha }}
+        STAGING_FAILED_RUN_ID: ${{ parameters.runId }}
+        STAGING_PROMOTION_PR: ${{ parameters.promotionPr }}
+      scripts:
+      - displayName: 'Cortex culprit ranking'
+        script: |
+          python -m agentstaging --store "$(AgentStagingStore)" culprit-input --incident "${{ parameters.incidentId }}" --out "$(validationFile)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $request = @{ validation_file = "$(validationFile)" } | ConvertTo-Json -Compress
+          $request | python -B "$(Pipeline.Workspace)/cortex/harness/orchestrator/workflows/staging-culprit/culprit.py" rank |
+            Set-Content -Path $env:CORTEX_RANKED_FILE -Encoding utf8
+          if ($LASTEXITCODE -ne 0) {
+            # An incomplete ranking never blocks probing; probe-plan falls back to window order.
+            Write-Host "##vso[task.logissue type=warning]Cortex culprit ranking incomplete: $(Get-Content $env:CORTEX_RANKED_FILE -Raw)"
+          }
+          Get-Content $env:CORTEX_RANKED_FILE
+      - displayName: 'agentstaging probe-plan'
+        script: |
+          python -m agentstaging --store "$(AgentStagingStore)" probe-plan --incident "${{ parameters.incidentId }}" --ranked "$(rankedFile)" --out "$(probeFile)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content "$(probeFile)"
+      - displayName: 'Queue WinUI-Staging-Probe runs'
+        script: |
+          & build/AgentStaging/scripts/Start-StagingProbes.ps1 -ProbeFile "$(probeFile)" -IncidentId "${{ parameters.incidentId }}" -MaxProbes ${{ parameters.maxProbes }}
+
+  - pwsh: |
+      Write-Host "##vso[artifact.upload containerfolder=culprit;artifactname=culprit]$(rankedFile)"
+      if (Test-Path "$(probeFile)") { Write-Host "##vso[artifact.upload containerfolder=culprit;artifactname=culprit]$(probeFile)" }
+    displayName: Upload ranked.json and probe.json
+    condition: always()

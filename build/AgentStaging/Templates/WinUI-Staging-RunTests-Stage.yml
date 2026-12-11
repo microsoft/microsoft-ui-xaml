@@ -1,0 +1,108 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+# Agentic staging test stage, derived from build\AzurePipelinesTemplates\WinUI-RunTests-Stage.yml and
+# WinUI-RunScenarioTests-Stage.yml. Runs a TAEF query on Win11-25H2 for x64fre and arm64fre (spec section 16): DevTestSuite
+# payloads plus, optionally, the scenario BVT subset. buildPlatform/buildConfiguration are passed through per arch.
+# Used for the BVT stage (legKind bvt) and the change-specific tests stage (legKind changeTests).
+parameters:
+  stageName: 'Bvt'
+  displayName: 'Staging tests'
+  dependsOn: []
+  condition: succeeded()
+  legKind: 'bvt'                # bvt | changeTests
+  stagingArchs:
+  - x64fre
+  - arm64fre
+  # WI-36: false until the Win11-25H2 arm64 image exists in WinDevPool-Arm64; arm64 is then build-only.
+  arm64TestsEnabled: true
+  arm64Win11_25H2Image: 'Win11-25H2-pro-arm64'
+  testOS: 'Win11-25H2'
+  taefQuery: ''
+  # Name of a Plan stage output variable (job PlanJob, step plan) that holds the TAEF query at run time.
+  taefQueryFromPlanOutput: ''
+  includeScenarioTests: false
+  scenarioBvtManifest: ''
+  devParallelJobs: 4
+  scenarioParallelJobs: 1
+  timeoutInMinutes: 120
+  testAttempts: 3
+  rerunPassesRequiredToAvoidFailure: 1
+
+stages:
+- stage: ${{ parameters.stageName }}
+  displayName: ${{ parameters.displayName }}
+  dependsOn: ${{ parameters.dependsOn }}
+  condition: ${{ parameters.condition }}
+  jobs:
+  - template: WinUI-Staging-CreateTestPayload-Job.yml
+    parameters:
+      runTestJobName: CreateTestPayload
+      pipelineKind: Staging
+      testSuite: 'DevTestSuite'
+      testPayloadArtifactName: '${{ parameters.stageName }}DevPayload'
+      stagingTestOS: ${{ parameters.testOS }}
+      ${{ if eq(parameters.arm64TestsEnabled, true) }}:
+        stagingArchs: ${{ parameters.stagingArchs }}
+      ${{ else }}:
+        stagingArchs:
+        - x64fre
+      taefQuery: ${{ parameters.taefQuery }}
+      taefQueryFromPlanOutput: ${{ parameters.taefQueryFromPlanOutput }}
+      includeStaticWorkItems: false
+      legField: ${{ parameters.legKind }}
+
+  - ${{ if eq(parameters.includeScenarioTests, true) }}:
+    - template: WinUI-Staging-CreateTestPayload-Job.yml
+      parameters:
+        runTestJobName: CreateAppTestPayload
+        pipelineKind: Staging
+        testSuite: 'ScenarioTestSuite'
+        testPayloadArtifactName: '${{ parameters.stageName }}ScenarioPayload'
+        includeWinUIGallery: false
+        stagingTestOS: ${{ parameters.testOS }}
+        ${{ if eq(parameters.arm64TestsEnabled, true) }}:
+          stagingArchs: ${{ parameters.stagingArchs }}
+        ${{ else }}:
+          stagingArchs:
+          - x64fre
+        taefQuery: ${{ parameters.taefQuery }}
+        taefQueryFromPlanOutput: ${{ parameters.taefQueryFromPlanOutput }}
+        scenarioBvtManifest: ${{ parameters.scenarioBvtManifest }}
+        legField: ${{ parameters.legKind }}
+
+  - ${{ each arch in parameters.stagingArchs }}:
+    - ${{ if or(eq(arch, 'x64fre'), and(eq(arch, 'arm64fre'), eq(parameters.arm64TestsEnabled, true))) }}:
+      - template: WinUI-Staging-RunTestPassOnPipeline-Job.yml
+        parameters:
+          runTestStageName: ${{ parameters.stageName }}
+          runTestJobName: RunDev_${{ arch }}
+          dependsOn: CreateTestPayload
+          testSuite: DevTestSuite
+          buildPlatform: ${{ replace(arch, 'fre', '') }}
+          buildConfiguration: fre
+          testOS: ${{ parameters.testOS }}
+          testPayloadArtifactName: '${{ parameters.stageName }}DevPayload'
+          parallelJobs: ${{ parameters.devParallelJobs }}
+          timeoutInMinutes: ${{ parameters.timeoutInMinutes }}
+          testAttempts: ${{ parameters.testAttempts }}
+          rerunPassesRequiredToAvoidFailure: ${{ parameters.rerunPassesRequiredToAvoidFailure }}
+          arm64Win11_25H2Image: ${{ parameters.arm64Win11_25H2Image }}
+          legKind: ${{ parameters.legKind }}
+
+      - ${{ if eq(parameters.includeScenarioTests, true) }}:
+        - template: WinUI-Staging-RunTestPassOnPipeline-Job.yml
+          parameters:
+            runTestStageName: ${{ parameters.stageName }}
+            runTestJobName: RunScenario_${{ arch }}
+            dependsOn: CreateAppTestPayload
+            testSuite: ScenarioTestSuite
+            buildPlatform: ${{ replace(arch, 'fre', '') }}
+            buildConfiguration: fre
+            testOS: ${{ parameters.testOS }}
+            testPayloadArtifactName: '${{ parameters.stageName }}ScenarioPayload'
+            parallelJobs: ${{ parameters.scenarioParallelJobs }}
+            timeoutInMinutes: ${{ parameters.timeoutInMinutes }}
+            testAttempts: ${{ parameters.testAttempts }}
+            rerunPassesRequiredToAvoidFailure: ${{ parameters.rerunPassesRequiredToAvoidFailure }}
+            arm64Win11_25H2Image: ${{ parameters.arm64Win11_25H2Image }}
+            legKind: ${{ parameters.legKind }}
