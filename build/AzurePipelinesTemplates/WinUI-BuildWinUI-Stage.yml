@@ -24,6 +24,12 @@ parameters:
   # Optional OneBranch host SKU for the BuildMUX jobs (e.g. D64). Empty = inherit the
   # pipeline-level WindowsHostVersion, which currently draws an 8-vCPU host.
   buildHostSku: ''
+  # Optional caps on MSBuild project-level concurrency (/m:<N>) and per-project cl.exe /MP
+  # worker count (/p:CL_MPCount=<M>). Empty (default) preserves bare /m and uncapped /MP on
+  # standard 8-vCPU hosts. On high-core hosts (e.g. D64, 64 vCPUs / 256 GB), bounding both
+  # prevents /m x /MP from exhausting the OS commit limit during traced builds.
+  msbuildMaxCpuCount: ''
+  clMPCount: ''
   # Optional extra files to exclude from OneBranch CodeSign Validation in the BuildMUX jobs, as
   # Guardian globs relative to ob_outputDirectory (e.g. '**\Foo.dll'). Appended to the jobs' default
   # exclusions. Only for dependency binaries the pipeline redistributes but does not sign itself.
@@ -185,6 +191,10 @@ stages:
         coverageLinkMSBuildArg: '/p:EnableCodeCoverageLinkOptions=true'
       ${{ else }}:
         coverageLinkMSBuildArg: ''
+      ${{ if ne(parameters.clMPCount, '') }}:
+        clMPCountMSBuildArg: '/p:CL_MPCount=${{ parameters.clMPCount }}'
+      ${{ else }}:
+        clMPCountMSBuildArg: ''
       ${{ if eq(parameters.runStaticAnalysis, 'true') }}:
         ob_sdl_apiscan_enabled: true
         ob_sdl_apiscan_softwareFolder: '$(Build.SourcesDirectory)\BuildOutput\APIScanTarget'
@@ -217,7 +227,9 @@ stages:
 
     - template: WinUI-BuildMUXProject-Steps.yml
       parameters:
-        additionalMSBuildOptions: '/p:ProductMajorVersion="$(transportPackageMajorVersion)" /p:ProductMinorVersion="$(transportPackageMinorVersion)" /p:ProductBuildVersion="$(versionDate_YYMM)" /p:ProductPatchVersion="$(transportPackagePatchVersion)" $(prereleaseTagMSBuildOption) $(coverageLinkMSBuildArg)'
+        additionalMSBuildOptions: '/p:ProductMajorVersion="$(transportPackageMajorVersion)" /p:ProductMinorVersion="$(transportPackageMinorVersion)" /p:ProductBuildVersion="$(versionDate_YYMM)" /p:ProductPatchVersion="$(transportPackagePatchVersion)" $(prereleaseTagMSBuildOption) $(coverageLinkMSBuildArg) $(clMPCountMSBuildArg)'
+        ${{ if ne(parameters.msbuildMaxCpuCount, '') }}:
+          msbuildMaxCpuArg: '/m:${{ parameters.msbuildMaxCpuCount }}'
         pipelineKind: ${{ parameters.pipelineKind }}
         buildScenarioApps: ${{ parameters.buildScenarioApps }}
         signOutput: ${{ parameters.signOutput }}
