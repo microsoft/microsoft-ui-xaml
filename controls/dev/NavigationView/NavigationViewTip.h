@@ -64,6 +64,10 @@ namespace NavigationViewTip
         PaneRun(const winrt::IInspectable& owner, winrt::NavigationViewPaneDisplayMode paneDisplayMode,
             winrt::NavigationViewDisplayMode displayMode, bool isOpening, PaneTipTrigger trigger) noexcept;
         ~PaneRun();
+
+        // The display mode can change after the run starts (UpdateAdaptiveLayout closes the pane before it sets the new
+        // DisplayMode), so NavigationView refreshes the modes before it completes the run.
+        void SetModes(winrt::NavigationViewPaneDisplayMode paneDisplayMode, winrt::NavigationViewDisplayMode displayMode) noexcept;
     };
 
     // Labels the IsPaneOpen changes made while it is in scope with a trigger. An outer label wins, so a toggle button

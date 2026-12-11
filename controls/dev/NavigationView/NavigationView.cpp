@@ -1980,6 +1980,8 @@ void NavigationView::StartPaneTipRun()
     const bool isOpening = IsPaneOpen();
     const auto splitView = m_rootSplitView.get();
     auto trigger = m_paneTipTrigger;
+    // Each label covers one change, so a change an app handler makes during PaneOpening or PaneClosing is labelled app.
+    m_paneTipTrigger = NavigationViewTip::PaneTipTrigger::app;
     // A change NavigationView did not ask for, that the SplitView already has, came from the SplitView (light dismiss).
     if (trigger == NavigationViewTip::PaneTipTrigger::app && splitView && splitView.IsPaneOpen() == isOpening)
     {
@@ -2028,6 +2030,7 @@ void NavigationView::CompletePaneTipRun(uint32_t changeCount)
     NavigationViewTip::PaneTipReason reason;
     try
     {
+        m_paneTipRun->SetModes(PaneDisplayMode(), DisplayMode());
         reason = CheckPaneForTip();
     }
     catch (...)
@@ -4895,7 +4898,16 @@ void NavigationView::OnPropertyChanged(const winrt::DependencyPropertyChangedEve
     if (property == s_IsPaneOpenProperty)
     {
         ++m_isPaneOpenChangeCount;
-        StartPaneTipRun();
+        // Runs first so it reads the trigger and the SplitView before PaneOpening/PaneClosing handlers can change them.
+        // A failure here must not affect the pane.
+        try
+        {
+            StartPaneTipRun();
+        }
+        catch (...)
+        {
+            IgnorePendingPaneTipRun(NavigationViewTip::PaneTipReason::unwound_by_exception);
+        }
         OnIsPaneOpenChanged();
         UpdateVisualStateForDisplayModeGroup(DisplayMode());
     }

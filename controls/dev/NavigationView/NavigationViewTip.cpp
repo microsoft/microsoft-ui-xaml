@@ -178,4 +178,11 @@ namespace NavigationViewTip
     {
         Ignore(PaneTipReason::not_checked);
     }
+
+    void PaneRun::SetModes(winrt::NavigationViewPaneDisplayMode paneDisplayMode, winrt::NavigationViewDisplayMode displayMode) noexcept
+    {
+        auto data = Test().data();
+        data->paneDisplayMode = static_cast<uint32_t>(paneDisplayMode);
+        data->displayMode = static_cast<uint32_t>(displayMode);
+    }
 }
