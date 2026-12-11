@@ -240,6 +240,12 @@
     <ClInclude Include="text\TextControlsRenderingTests.h" />
     <ClInclude Include="text\TextControlsSizingTests.h" />
     <ClInclude Include="text\TextFontFallBack.h" />
+    <ClInclude Include="text\FontCollectionIntegrationTests.h" />
+    <ClInclude Include="text\TextCaretNavigationIntegrationTests.h" />
+    <ClInclude Include="text\TextGripperDataIntegrationTests.h" />
+    <ClInclude Include="text\TextGripperTestHooks.h" />
+    <ClInclude Include="text\TextLayoutCallbacksIntegrationTests.h" />
+    <ClInclude Include="text\TextLayoutTestHelpers.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="graphics\animation\AnimationTimingCoverageIntegrationTests.cpp" />
@@ -414,6 +420,10 @@
     <ClCompile Include="text\TextElementCoverageIntegrationTests.cpp" />
     <ClCompile Include="text\CaretBrowsingDialogIntegrationTests.cpp" />
     <ClCompile Include="text\TextBidiTests.cpp" />
+    <ClCompile Include="text\FontCollectionIntegrationTests.cpp" />
+    <ClCompile Include="text\TextCaretNavigationIntegrationTests.cpp" />
+    <ClCompile Include="text\TextGripperDataIntegrationTests.cpp" />
+    <ClCompile Include="text\TextLayoutCallbacksIntegrationTests.cpp" />
     <ClCompile Include="text\TextboxSelectionTests.cpp" />
     <ClCompile Include="text\TextBoxKeyInput.cpp" />
     <ClCompile Include="text\RichEditBoxTOMTests.cpp" />
