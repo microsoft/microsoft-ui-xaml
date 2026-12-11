@@ -1469,8 +1469,14 @@ void TableViewRow::RefreshDensityFocusVisualMargin()
         auto const property = winrt::FrameworkElement::FocusVisualMarginProperty();
         auto const style = ownerImpl->GetContainerStyle(*this, winrt::TypeName{
             winrt::hstring_name_of<winrt::TableViewRow>(), winrt::TypeKind::Metadata });
+        if (!m_densityStyleInspected || style != m_densityStyle.get())
+        {
+            m_styleSetsFocusVisualMargin = TableView::StyleSetsProperty(style, property);
+            m_densityStyle.set(style);
+            m_densityStyleInspected = !style || style.IsSealed();
+        }
         TableView::ApplyDensityMetric(*this, property, ownerImpl->GetDensityRowFocusVisualMargin(*this),
-            m_densityFocusVisualMarginBinding, TableView::StyleSetsProperty(style, property));
+            m_densityFocusVisualMarginBinding, m_styleSetsFocusVisualMargin);
     }
 }
 

@@ -4637,7 +4637,133 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        public void VerifyDensityFocusMarginRespectsRuntimeGroupHeaderStyle()
+        public void VerifyDensityFocusMarginsRespectTemplateScopeAfterCacheWarmup()
+        {
+            TableView tableView = null;
+            var tableMargin = new Thickness(0, -3, 0, -2);
+            var templateMargin = new Thickness(0, -5, 0, -4);
+            var localMargin = new Thickness(0, -7, 0, -6);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                tableView.Resources["TableViewRowFocusVisualMarginSmall"] = tableMargin;
+                tableView.Resources["TableViewGroupHeaderFocusVisualMarginSmall"] = tableMargin;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = GetRealizedRows(tableView);
+                var row = rows[0];
+                var sibling = rows[1];
+                var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                Verify.AreEqual(tableMargin, row.FocusVisualMargin);
+                Verify.AreEqual(tableMargin, section.FocusVisualMargin);
+                var templateResources = new ResourceDictionary
+                {
+                    ["TableViewRowFocusVisualMarginSmall"] = templateMargin,
+                    ["TableViewGroupHeaderFocusVisualMarginSmall"] = templateMargin,
+                };
+                var repeater = GetRowsRepeater(tableView);
+                repeater.Resources.MergedDictionaries.Add(templateResources);
+                row.Resources["TableViewRowFocusVisualMarginSmall"] = localMargin;
+                Action refresh = () =>
+                {
+                    row.Style = new Style(typeof(TableViewRow));
+                    sibling.Style = new Style(typeof(TableViewRow));
+                    section.Style = new Style(typeof(TableViewGroupHeader));
+                };
+                refresh();
+                Verify.AreEqual(localMargin, row.FocusVisualMargin);
+                Verify.AreEqual(localMargin, GetRowCell(row, 0).FocusVisualMargin);
+                Verify.AreEqual(templateMargin, sibling.FocusVisualMargin,
+                    "A template-ancestor override must take precedence over a warm table cache.");
+                Verify.AreEqual(templateMargin, section.FocusVisualMargin);
+
+                row.Resources.Remove("TableViewRowFocusVisualMarginSmall");
+                templateResources["TableViewRowFocusVisualMarginSmall"] = localMargin;
+                templateResources["TableViewGroupHeaderFocusVisualMarginSmall"] = localMargin;
+                refresh();
+                Verify.AreEqual(localMargin, row.FocusVisualMargin);
+                Verify.AreEqual(localMargin, sibling.FocusVisualMargin);
+                Verify.AreEqual(localMargin, section.FocusVisualMargin,
+                    "Container and template scopes must still be re-read on refresh.");
+
+                repeater.Resources.MergedDictionaries.Remove(templateResources);
+                refresh();
+                Verify.AreEqual(tableMargin, row.FocusVisualMargin);
+                Verify.AreEqual(tableMargin, sibling.FocusVisualMargin);
+                Verify.AreEqual(tableMargin, section.FocusVisualMargin,
+                    "Removing an override must restore the shared table result.");
+
+                tableView.Resources["TableViewRowFocusVisualMarginSmall"] = templateMargin;
+                tableView.Resources["TableViewGroupHeaderFocusVisualMarginSmall"] = templateMargin;
+                tableView.Density = TableViewDensity.Standard;
+                tableView.Density = TableViewDensity.Compact;
+                Verify.AreEqual(templateMargin, row.FocusVisualMargin);
+                Verify.AreEqual(templateMargin, section.FocusVisualMargin,
+                    "Density changes must invalidate the shared focus-margin cache.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginsSelectOwnerDictionariesForContainerTheme()
+        {
+            TableView tableView = null;
+            TableViewRow row = null;
+            TableViewRow sibling = null;
+            TableViewGroupHeader section = null;
+            var lightMargin = new Thickness(0, -3, 0, -2);
+            var darkMargin = new Thickness(0, -7, 0, -6);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                tableView.RequestedTheme = ElementTheme.Light;
+                foreach (var theme in new[] { "Light", "Dark" })
+                {
+                    var margin = theme == "Light" ? lightMargin : darkMargin;
+                    tableView.Resources.ThemeDictionaries[theme] = new ResourceDictionary
+                    {
+                        ["TableViewRowFocusVisualMarginSmall"] = margin,
+                        ["TableViewGroupHeaderFocusVisualMarginSmall"] = margin,
+                    };
+                }
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = GetRealizedRows(tableView);
+                row = rows[0];
+                sibling = rows[1];
+                section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                Verify.AreEqual(lightMargin, row.FocusVisualMargin);
+                Verify.AreEqual(lightMargin, section.FocusVisualMargin);
+            });
+            foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Default, ElementTheme.Dark })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    row.RequestedTheme = theme;
+                    section.RequestedTheme = theme;
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    var expected = theme == ElementTheme.Dark ? darkMargin : lightMargin;
+                    Verify.AreEqual(expected, row.FocusVisualMargin,
+                        "A differently themed container must not reuse the owner's cached theme selection.");
+                    Verify.AreEqual(expected, GetRowCell(row, 0).FocusVisualMargin);
+                    Verify.AreEqual(expected, section.FocusVisualMargin);
+                    Verify.AreEqual(lightMargin, sibling.FocusVisualMargin);
+                });
+            }
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginRespectsRuntimeContainerStyle()
         {
             TableView tableView = null;
             RunOnUIThread.Execute(() =>
@@ -4649,22 +4775,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
+                var row = GetRealizedRows(tableView).First();
                 var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
-                var densityMargin = section.FocusVisualMargin;
-                var styleMargin = new Thickness(0, -6, 0, -5);
-                var baseStyle = new Style(typeof(TableViewGroupHeader));
-                baseStyle.Setters.Add(new Setter(FrameworkElement.FocusVisualMarginProperty, styleMargin));
-                var style = new Style(typeof(TableViewGroupHeader)) { BasedOn = baseStyle };
-                section.Style = style;
-                Verify.AreEqual(styleMargin, section.FocusVisualMargin,
-                    "A focus-only section style must apply without forcing layout or changing density.");
-                section.Style = null;
-                Verify.AreEqual(densityMargin, section.FocusVisualMargin);
+                foreach (var container in new FrameworkElement[] { row, section })
+                {
+                    var type = container is TableViewRow ? typeof(TableViewRow) : typeof(TableViewGroupHeader);
+                    var densityMargin = container.FocusVisualMargin;
+                    var styleMargin = new Thickness(0, -6, 0, -5);
+                    var baseStyle = new Style(type);
+                    baseStyle.Setters.Add(new Setter(FrameworkElement.FocusVisualMarginProperty, styleMargin));
+                    var style = new Style(type) { BasedOn = baseStyle };
+                    container.Style = style;
+                    Verify.AreEqual(styleMargin, container.FocusVisualMargin,
+                        "A focus-only container style must apply without forcing layout or changing density.");
+                    container.Style = null;
+                    Verify.AreEqual(densityMargin, container.FocusVisualMargin);
 
-                section.FocusVisualMargin = densityMargin;
-                section.Style = style;
-                Verify.AreEqual(densityMargin, section.FocusVisualMargin,
-                    "The style callback must preserve a same-valued app-local override.");
+                    container.FocusVisualMargin = densityMargin;
+                    container.Style = style;
+                    Verify.AreEqual(densityMargin, container.FocusVisualMargin,
+                        "The style callback must preserve a same-valued app-local override.");
+                }
             });
         }
 
@@ -4822,6 +4953,87 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     "The existing template must be reused, not reapplied to clear the cache.");
                 Verify.AreEqual(21.0, RequireFirstCellTextBlock(tableView).Padding.Left,
                     "Reattaching the table must not reuse density metrics from its old theme.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginsFollowExplicitThemeInHighContrast()
+        {
+            bool highContrast = false;
+            RunOnUIThread.Execute(() => highContrast = new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast);
+            if (!highContrast)
+            {
+                Log.Comment("Run under a Windows contrast theme to exercise explicit HC variant selection.");
+                return;
+            }
+            TableView tableView = null;
+            Border probe = null;
+            TableViewRow row = null;
+            TableViewRow sibling = null;
+            TableViewGroupHeader section = null;
+            Thickness inheritedMargin = default;
+            StackPanel host = null;
+            var explicitMargin = new Thickness(0, -8, 0, -8);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                probe = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load(@"
+                    <Border xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation""
+                        Margin=""{ThemeResource TableViewRowFocusVisualMarginSmall}"" />");
+                host = new StackPanel();
+                int offset = 3;
+                foreach (var theme in new[] { "HighContrast", "HighContrastWhite", "HighContrastBlack", "HighContrastCustom" })
+                {
+                    var margin = new Thickness(0, -offset, 0, -offset);
+                    offset++;
+                    host.Resources.ThemeDictionaries[theme] = new ResourceDictionary
+                    {
+                        ["TableViewRowFocusVisualMarginSmall"] = margin,
+                        ["TableViewGroupHeaderFocusVisualMarginSmall"] = margin,
+                    };
+                }
+                host.Children.Add(tableView);
+                host.Children.Add(probe);
+                LoadContent(host);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = GetRealizedRows(tableView);
+                row = rows[0];
+                sibling = rows[1];
+                section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                inheritedMargin = row.FocusVisualMargin;
+                var variant = (ResourceDictionary)host.Resources.ThemeDictionaries[
+                    tableView.ActualTheme == ElementTheme.Light ? "HighContrastWhite" : "HighContrastBlack"];
+                // Leave the inherited cache warm so accidental reuse is observable.
+                variant["TableViewRowFocusVisualMarginSmall"] = explicitMargin;
+                variant["TableViewGroupHeaderFocusVisualMarginSmall"] = explicitMargin;
+                probe.RequestedTheme = tableView.ActualTheme == ElementTheme.Light ? ElementTheme.Dark : ElementTheme.Light;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                probe.RequestedTheme = tableView.ActualTheme;
+                row.RequestedTheme = tableView.ActualTheme;
+                section.RequestedTheme = tableView.ActualTheme;
+                row.Style = new Style(typeof(TableViewRow));
+                section.Style = new Style(typeof(TableViewGroupHeader));
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(tableView.ActualTheme, row.ActualTheme);
+                Verify.AreNotEqual(inheritedMargin, explicitMargin);
+                Verify.AreEqual(explicitMargin, probe.Margin,
+                    "The reference ThemeResource must resolve the updated explicit HC variant.");
+                Verify.AreEqual(probe.Margin, row.FocusVisualMargin,
+                    "The scoped lookup must agree with ThemeResource even when ActualTheme matches the owner.");
+                Verify.AreEqual(probe.Margin, GetRowCell(row, 0).FocusVisualMargin);
+                Verify.AreEqual(probe.Margin, section.FocusVisualMargin);
+                Verify.AreEqual(inheritedMargin, sibling.FocusVisualMargin,
+                    "An explicit subtree request must not replace the inherited table result.");
             });
         }
 

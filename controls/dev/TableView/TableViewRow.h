@@ -210,6 +210,9 @@ private:
     tracker_ref<winrt::FrameworkElement> m_rowChrome{ this };
     tracker_ref<winrt::FrameworkElement> m_selectionIndicator{ this };
     tracker_ref<winrt::Binding> m_densityFocusVisualMarginBinding{ this };
+    tracker_ref<winrt::Style> m_densityStyle{ this };
+    bool m_densityStyleInspected{ false };
+    bool m_styleSetsFocusVisualMargin{ false };
     // Transparent cell wrapper fill, created on first use and shared by this row's cells.
     winrt::Brush m_cellWrapperBackground{ nullptr };
     // Use auto_revoke for self-event subscriptions instead of manual token cleanup.

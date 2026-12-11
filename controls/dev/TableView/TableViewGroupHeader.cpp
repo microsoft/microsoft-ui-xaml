@@ -363,7 +363,7 @@ void TableViewGroupHeader::RefreshDensity()
             m_styleSetsFontSize = TableView::StyleSetsProperty(style, winrt::Control::FontSizeProperty());
             m_styleSetsFocusVisualMargin = TableView::StyleSetsProperty(style, winrt::FrameworkElement::FocusVisualMarginProperty());
             m_densityStyle.set(style);
-            m_densityStyleInspected = true;
+            m_densityStyleInspected = !style || style.IsSealed();
         }
         TableView::ApplyDensityMetric(*this, winrt::FrameworkElement::MinHeightProperty(),
             ownerImpl->GetDensityGroupHeaderMinHeight(), m_densityMinHeightBinding, m_styleSetsMinHeight);

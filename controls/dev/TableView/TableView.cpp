@@ -360,7 +360,8 @@ namespace
     // Application.Resources, then global theme resources, with theme dictionaries selected as
     // EnsureActiveThemeDictionary does (see ThemeDictionaryKeys).
     winrt::IInspectable LookupElementResource(winrt::FrameworkElement const& start, winrt::IInspectable const& boxedKey,
-        bool highContrast, bool includeGlobal = true)
+        bool highContrast, bool includeGlobal = true,
+        winrt::FrameworkElement const& cacheBoundary = nullptr, bool* reachedCacheBoundary = nullptr)
     {
         const auto getParent = [](winrt::FrameworkElement const& element)
         {
@@ -379,14 +380,22 @@ namespace
         // Theme-scoped resources must resolve against the element's ActualTheme.
         // High Contrast is orthogonal to ActualTheme; callers pass cached HC state for hot-path brush lookups.
         const auto theme = start ? start.ActualTheme() : winrt::ElementTheme::Default;
+        bool canUseCacheBoundary = reachedCacheBoundary && cacheBoundary && theme == cacheBoundary.ActualTheme();
         std::wstring_view elementHighContrastVariant = systemHighContrastVariant;
         if (highContrast)
         {
+            bool beforeCacheBoundary = true;
             // A subtree that requested a theme selects the matching HC variant, not the system's.
             for (auto requester = start; requester; requester = getParent(requester))
             {
+                if (requester == cacheBoundary)
+                {
+                    beforeCacheBoundary = false;
+                }
                 if (requester.RequestedTheme() != winrt::ElementTheme::Default)
                 {
+                    // Matching ActualTheme alone does not guarantee the same HC variant.
+                    canUseCacheBoundary = canUseCacheBoundary && !beforeCacheBoundary;
                     elementHighContrastVariant = theme == winrt::ElementTheme::Light ? s_highContrastWhiteKey : s_highContrastBlackKey;
                     break;
                 }
@@ -405,6 +414,11 @@ namespace
         winrt::FrameworkElement walker = start;
         while (walker)
         {
+            if (canUseCacheBoundary && walker == cacheBoundary)
+            {
+                *reachedCacheBoundary = true;
+                return nullptr;
+            }
             if (auto found = LookupInDictionaryScope(walker.Resources(), query))
             {
                 return found;
@@ -2608,8 +2622,15 @@ static T GetDensityResource(
     {
         std::wstring key{ baseKey };
         key += suffixOverride.value_or(DensitySuffix(owner.Density()));
-        auto resolved = winrt::unbox_value_or<T>(
-            LookupElementResource(context ? context : owner, key, owner.IsHighContrast()), fallback);
+        bool useOwnerCache = false;
+        auto const resource = LookupElementResource(context ? context : owner, winrt::box_value(winrt::hstring{ key }),
+            owner.IsHighContrast(), true, owner, context ? &useOwnerCache : nullptr);
+        if (useOwnerCache)
+        {
+            // Container/template overrides were checked; the remaining scope is shared with the table.
+            return GetDensityResource(owner, baseKey, hasValue, value, fallback, allowNegative, suffixOverride);
+        }
+        auto resolved = winrt::unbox_value_or<T>(resource, fallback);
         if constexpr (std::is_same_v<T, winrt::Thickness>)
         {
             if (!std::isfinite(resolved.Left) || !std::isfinite(resolved.Top) ||
@@ -2621,7 +2642,6 @@ static T GetDensityResource(
                 resolved = fallback;
             }
         }
-        // A table-wide cache cannot represent independently themed container resource scopes.
         if (context)
         {
             return resolved;
