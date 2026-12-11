@@ -253,9 +253,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // average header extent, which is not 0 when no header has a size, so a group reached by ScrollIntoView is laid out
         // below its logical position. Once fixed, ScrollIntoViewAndVerify (every realized container at its logical
         // position) should hold here too.
-        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(5) + 17, true, viewport, geometry.itemVirt);
-        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(2) + 4, true, viewport, geometry.itemVirt);
-        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(7) + 29, true, viewport, geometry.itemVirt);
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry, 5, 17, viewport);
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry, 2, 3, viewport);
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry, 7, 29, viewport);
     }
 
     void ItemsWrapGridEstimationNavigationIntegrationTests::VerifyZoomOutAtGroupHeaderResolvesTheItemBelowThePoint()

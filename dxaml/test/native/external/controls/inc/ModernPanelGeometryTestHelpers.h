@@ -401,8 +401,11 @@ namespace ModernPanelGeometry
 
     // Brings the item into view with ScrollIntoView and verifies that its container is realized and fully inside the
     // viewport (where the container actually is, not where the logical geometry puts it).
-    inline void ScrollIntoViewAndVerifyFullyVisible(const Scene& scene, int globalIndex, bool vertical, double viewportExtent, double itemExtent)
+    inline void ScrollIntoViewAndVerifyFullyVisible(const Scene& scene, const GroupedGeometry& geometry, int group, int indexInGroup, double viewportExtent)
     {
+        const int globalIndex = geometry.FirstItemIndex(group) + indexInGroup;
+        const bool vertical = geometry.scrollsVertically;
+        const double itemExtent = geometry.itemVirt;
         ScrollIntoViewAndWait(scene, globalIndex);
 
         bool realized = false;
@@ -432,6 +435,7 @@ namespace ModernPanelGeometry
         VERIFY_IS_GREATER_THAN_OR_EQUAL(itemStart, offset - 0.5);
         VERIFY_IS_LESS_THAN_OR_EQUAL(itemStart + itemExtent, offset + viewportExtent + 0.5);
     }
+
     struct ZoomScene
     {
         Scene scene;                              // the zoomed-in view

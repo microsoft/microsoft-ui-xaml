@@ -30,22 +30,122 @@ namespace
         return button;
     }
 
-    // Must run on the UI thread. Appends a Button parent (with a peer) whose content is a StackPanel of Button children
-    // to the root, and returns that StackPanel.
-    xaml_controls::StackPanel^ AppendParentWithChildren(xaml_controls::StackPanel^ root, const wchar_t* parentId, std::initializer_list<const wchar_t*> childIds)
+    struct ParentWithChildren
     {
-        auto parent = MakeStructureTestButton(parentId);
-        auto panel = ref new xaml_controls::StackPanel();
+        xaml_controls::Button^ parent = nullptr;
+        xaml_controls::StackPanel^ panel = nullptr;
+    };
+
+    // Must run on the UI thread. A Button parent (with a peer) whose content is a StackPanel of Button children.
+    ParentWithChildren MakeParentWithChildren(const wchar_t* parentId, std::initializer_list<const wchar_t*> childIds)
+    {
+        ParentWithChildren result;
+        result.parent = MakeStructureTestButton(parentId);
+        result.parent->Width = 200;
+        result.parent->Height = 120;
+        result.panel = ref new xaml_controls::StackPanel();
         for (auto childId : childIds)
         {
-            panel->Children->Append(MakeStructureTestButton(childId));
+            result.panel->Children->Append(MakeStructureTestButton(childId));
         }
-        parent->Content = panel;
-        parent->Width = 200;
-        parent->Height = 120;
-        root->Children->Append(parent);
-        return panel;
+        result.parent->Content = result.panel;
+        return result;
     }
+
+    // Must run on the UI thread. Appends such a parent to the root and returns its StackPanel.
+    xaml_controls::StackPanel^ AppendParentWithChildren(xaml_controls::StackPanel^ root, const wchar_t* parentId, std::initializer_list<const wchar_t*> childIds)
+    {
+        auto parentWithChildren = MakeParentWithChildren(parentId, childIds);
+        root->Children->Append(parentWithChildren.parent);
+        return parentWithChildren.panel;
+    }
+
+    // An in-process UIA client that records the StructureChanged events of the whole XAML window. Its handlers are removed
+    // when it is destroyed, also when the test fails.
+    class StructureChangedListener
+    {
+    public:
+        StructureChangedListener() : m_handler(UiaCoverage::RecordingUiaEventHandler::Create()) {}
+
+        ~StructureChangedListener()
+        {
+            try
+            {
+                UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+                {
+                    if (m_automation)
+                    {
+                        m_automation->RemoveAllEventHandlers();
+                    }
+                    m_automation = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Removing the UIA event handlers failed.");
+            }
+        }
+
+        StructureChangedListener(const StructureChangedListener&) = delete;
+        StructureChangedListener& operator=(const StructureChangedListener&) = delete;
+
+        // Lets mock UIA clients listen, walks the client to every element with the given automation ids (which creates their
+        // peers and records their parents) and subscribes to the StructureChanged events of the window. Verifies on the test
+        // thread that every element was found and the subscription succeeded.
+        void Start(std::initializer_list<const wchar_t*> automationIds)
+        {
+            RunOnUIThread([&]()
+            {
+                Platform::Object^ uiaWindow = nullptr;
+                TestServices::WindowHelper->GetUIAWindow(&uiaWindow);
+                TestServices::Utilities->SetMockUIAClientsListening();
+            });
+
+            std::vector<std::wstring> missing(automationIds.begin(), automationIds.end());
+            HRESULT subscribed = E_PENDING;
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                m_automation = UiaCoverage::CreateUiaClient();
+                auto host = UiaCoverage::GetHostElement(m_automation.Get());
+                missing.clear();
+                for (auto automationId : automationIds)
+                {
+                    if (UiaCoverage::FindByAutomationId(m_automation.Get(), host.Get(), automationId).Get() == nullptr)
+                    {
+                        missing.push_back(automationId);
+                    }
+                }
+
+                auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(m_automation.Get());
+                subscribed = m_automation->AddStructureChangedEventHandler(host.Get(), TreeScope_Subtree, cacheRequest.Get(), m_handler.Get());
+            });
+            for (const auto& automationId : missing)
+            {
+                LOG_OUTPUT(L"The UIA client did not find '%s'.", automationId.c_str());
+            }
+            VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(missing.size()));
+            VERIFY_SUCCEEDED(subscribed);
+            TestServices::WindowHelper->WaitForIdle();
+            m_handler->Clear();
+        }
+
+        UiaCoverage::RecordingUiaEventHandler* Handler() { return m_handler.Get(); }
+
+        void LogStructureChanges()
+        {
+            for (const auto& record : m_handler->Snapshot())
+            {
+                if (record.kind == UiaCoverage::UiaEventKind::StructureChanged)
+                {
+                    LOG_OUTPUT(L"  StructureChanged type %d from '%s'", record.changeType, record.senderAutomationId.c_str());
+                }
+            }
+        }
+
+    private:
+        wrl::ComPtr<IUIAutomation> m_automation;
+        wrl::ComPtr<UiaCoverage::RecordingUiaEventHandler> m_handler;
+    };
 }
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Automation { namespace Events {
@@ -552,18 +652,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::StackPanel^ panelB = nullptr;
         xaml_controls::Button^ childA1 = nullptr;
         xaml_controls::Button^ childA2 = nullptr;
-        wrl::ComPtr<IUIAutomation> automation;
-        auto handler = UiaCoverage::RecordingUiaEventHandler::Create();
         auto releaseObjects = wil::scope_exit([&]()
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                if (automation)
-                {
-                    automation->RemoveAllEventHandlers();
-                }
-                automation = nullptr;
-            });
             RunOnUIThread([&]()
             {
                 panelA = nullptr;
@@ -572,6 +662,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 childA2 = nullptr;
             });
         });
+        StructureChangedListener listener;
+        auto handler = listener.Handler();
 
         RunOnUIThread([&]()
         {
@@ -585,28 +677,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        RunOnUIThread([&]()
-        {
-            Platform::Object^ uiaWindow = nullptr;
-            TestServices::WindowHelper->GetUIAWindow(&uiaWindow);
-            TestServices::Utilities->SetMockUIAClientsListening();
-        });
-
         LOG_OUTPUT(L"A UIA client walks to every element, which creates the peers and records their parents, then listens for StructureChanged events.");
-        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-        {
-            automation = UiaCoverage::CreateUiaClient();
-            auto host = UiaCoverage::GetHostElement(automation.Get());
-            for (auto automationId : { L"ParentA", L"ChildA1", L"ChildA2", L"ParentB", L"ChildB1", L"ChildB2" })
-            {
-                VERIFY_IS_NOT_NULL(UiaCoverage::FindByAutomationId(automation.Get(), host.Get(), automationId).Get());
-            }
-
-            auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation.Get());
-            VERIFY_SUCCEEDED(automation->AddStructureChangedEventHandler(host.Get(), TreeScope_Subtree, cacheRequest.Get(), handler.Get()));
-        });
-        TestServices::WindowHelper->WaitForIdle();
-        handler->Clear();
+        listener.Start({ L"ParentA", L"ChildA1", L"ChildA2", L"ParentB", L"ChildB1", L"ChildB2" });
 
         LOG_OUTPUT(L"One turn: remove ChildA1 and insert it again at the same index (under test), and remove ChildB1 (positive control).");
         RunOnUIThread([&]()
@@ -671,18 +743,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::StackPanel^ panelB = nullptr;
         xaml_controls::StackPanel^ panelC = nullptr;
         xaml_controls::StackPanel^ panelNew = nullptr;
-        wrl::ComPtr<IUIAutomation> automation;
-        auto handler = UiaCoverage::RecordingUiaEventHandler::Create();
         auto releaseObjects = wil::scope_exit([&]()
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                if (automation)
-                {
-                    automation->RemoveAllEventHandlers();
-                }
-                automation = nullptr;
-            });
             RunOnUIThread([&]()
             {
                 root = nullptr;
@@ -692,6 +754,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 panelNew = nullptr;
             });
         });
+        StructureChangedListener listener;
+        auto handler = listener.Handler();
+        const std::chrono::milliseconds timeout(15000);
 
         // Three Button parents with Button children; a fourth parent is added later.
         RunOnUIThread([&]()
@@ -704,39 +769,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        RunOnUIThread([&]()
-        {
-            Platform::Object^ uiaWindow = nullptr;
-            TestServices::WindowHelper->GetUIAWindow(&uiaWindow);
-            TestServices::Utilities->SetMockUIAClientsListening();
-        });
-
-        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-        {
-            automation = UiaCoverage::CreateUiaClient();
-            auto host = UiaCoverage::GetHostElement(automation.Get());
-            for (auto automationId : { L"ParentA", L"ChildA1", L"ParentB", L"ChildB1", L"ChildB2", L"ParentC", L"ChildC1" })
-            {
-                VERIFY_IS_NOT_NULL(UiaCoverage::FindByAutomationId(automation.Get(), host.Get(), automationId).Get());
-            }
-
-            auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation.Get());
-            VERIFY_SUCCEEDED(automation->AddStructureChangedEventHandler(host.Get(), TreeScope_Subtree, cacheRequest.Get(), handler.Get()));
-        });
-        TestServices::WindowHelper->WaitForIdle();
-        handler->Clear();
-
-        const std::chrono::milliseconds timeout(15000);
-        auto logRecords = [&handler]()
-        {
-            for (const auto& record : handler->Snapshot())
-            {
-                if (record.kind == UiaCoverage::UiaEventKind::StructureChanged)
-                {
-                    LOG_OUTPUT(L"  StructureChanged type %d from '%s'", record.changeType, record.senderAutomationId.c_str());
-                }
-            }
-        };
+        listener.Start({ L"ParentA", L"ChildA1", L"ParentB", L"ChildB1", L"ChildB2", L"ParentC", L"ChildC1" });
 
         LOG_OUTPUT(L"Removing a child of ParentB reports ChildRemoved from ParentB.");
         RunOnUIThread([&]()
@@ -748,18 +781,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             return UiaCoverage::HasStructureChange(records, StructureChangeType_ChildRemoved, L"ParentB");
         }, timeout);
-        logRecords();
+        listener.LogStructureChanges();
         VERIFY_IS_TRUE(firstRemovalReceived);
         handler->Clear();
 
-        LOG_OUTPUT(L"One turn inserts a new parent with a child before the others and adds a child to each of the three parents: every new child of a parent reports ChildAdded.");
+        LOG_OUTPUT(L"One turn inserts a new parent before the others, adds a child to it and a child to each of the three parents: every new child reports ChildAdded.");
         RunOnUIThread([&]()
         {
-            auto newRoot = ref new xaml_controls::StackPanel();
-            panelNew = AppendParentWithChildren(newRoot, L"ParentNew", { L"ChildNew1" });
-            auto parentNew = newRoot->Children->GetAt(0);
-            newRoot->Children->Clear();
-            root->Children->InsertAt(0, parentNew);
+            auto parentNew = MakeParentWithChildren(L"ParentNew", {});
+            panelNew = parentNew.panel;
+            root->Children->InsertAt(0, parentNew.parent);
+            panelNew->Children->Append(MakeStructureTestButton(L"ChildNew1"));
             panelA->Children->Append(MakeStructureTestButton(L"ExtraA"));
             panelB->Children->Append(MakeStructureTestButton(L"ExtraB"));
             panelC->Children->Append(MakeStructureTestButton(L"ExtraC"));
@@ -776,7 +808,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             return true;
         }, timeout);
-        logRecords();
+        listener.LogStructureChanges();
         VERIFY_IS_TRUE(addedReceived);
         handler->Clear();
 
@@ -792,7 +824,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return UiaCoverage::HasStructureChange(records, StructureChangeType_ChildRemoved, L"ParentNew") &&
                 UiaCoverage::HasStructureChange(records, StructureChangeType_ChildRemoved, L"ParentB");
         }, timeout);
-        logRecords();
+        listener.LogStructureChanges();
         VERIFY_IS_TRUE(removedReceived);
     }
 

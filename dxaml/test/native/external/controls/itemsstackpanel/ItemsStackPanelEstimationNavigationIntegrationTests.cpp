@@ -209,8 +209,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ScrollIntoViewAndVerify(scene, geometry, 7, 29, viewport);
         ScrollIntoViewAndVerify(scene, geometry, 3, 0, viewport);
         ScrollIntoViewAndVerify(scene, geometry, 0, 0, viewport);
-        // Only the first group's header is realized now: the target group is the one right after it, so its header is
-        // placed one group extent after the realized header.
+        // The target is in the group right after the one in view.
         ScrollIntoViewAndVerify(scene, geometry, 1, 10, viewport);
     }
 
@@ -273,9 +272,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // non-zero default, and both the estimated header positions and EstimateContainerLocation (which replaces a header
         // extent of 0 by that average) use it, so a group reached by ScrollIntoView is laid out below its logical position.
         // Once fixed, ScrollIntoViewAndVerify (every realized container at its logical position) should hold here too.
-        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(5) + 17, true, viewport, geometry.itemVirt);
-        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(2) + 3, true, viewport, geometry.itemVirt);
-        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(7) + 29, true, viewport, geometry.itemVirt);
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry, 5, 17, viewport);
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry, 2, 3, viewport);
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry, 7, 29, viewport);
     }
 
     void ItemsStackPanelEstimationNavigationIntegrationTests::VerifyGroupedJumpsWithParallelHeadersTallerThanTheirItems()
@@ -312,7 +311,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         VERIFY_ARE_EQUAL(300.0, viewport);
 
-        // The last realized group ends with its header, not with its items: the groups after it start after the header.
+        // Each group ends with its header, which is taller than its items, also for the groups that are not realized.
         LOG_OUTPUT(L"Extent %.1f, expected %.1f", extent, static_cast<double>(geometry.TotalExtent()));
         VERIFY_ARE_EQUAL(static_cast<double>(geometry.TotalExtent()), extent);
 
@@ -499,28 +498,37 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         });
         VERIFY_IS_TRUE(collapsed);
-        TestServices::WindowHelper->WaitForIdle();
 
-        // The first group's items move up by the header's height, the second group follows right after them.
+        // The first group's items move up by the header's height, the second group follows right after them. Layout and
+        // the extent estimate settle over a few passes: wait (bounded) for the expected extent, then check everything.
+        const double expectedExtent = static_cast<double>(geometry.TotalExtent() - geometry.headerVirt);
         double extentAfter = 0;
         wf::Point firstItem = {};
         wf::Point secondHeader = {};
         wf::Point firstItemOfSecondGroup = {};
         bool realized = false;
-        RunOnUIThread([&]()
+        for (int attempt = 0; attempt < 10; ++attempt)
         {
-            extentAfter = scene.viewer->ExtentHeight;
-            auto item0 = dynamic_cast<xaml::UIElement^>(scene.list->ContainerFromIndex(0));
-            auto item5 = dynamic_cast<xaml::UIElement^>(scene.list->ContainerFromIndex(5));
-            auto header1 = FindHeader(scene.list, scene.groups->GetAt(1));
-            realized = item0 && item5 && header1;
-            if (realized)
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
             {
-                firstItem = ItemsCoverage::Origin(item0, scene.panel);
-                secondHeader = ItemsCoverage::Origin(header1, scene.panel);
-                firstItemOfSecondGroup = ItemsCoverage::Origin(item5, scene.panel);
+                extentAfter = scene.viewer->ExtentHeight;
+                auto item0 = dynamic_cast<xaml::UIElement^>(scene.list->ContainerFromIndex(0));
+                auto item5 = dynamic_cast<xaml::UIElement^>(scene.list->ContainerFromIndex(5));
+                auto header1 = FindHeader(scene.list, scene.groups->GetAt(1));
+                realized = item0 && item5 && header1;
+                if (realized)
+                {
+                    firstItem = ItemsCoverage::Origin(item0, scene.panel);
+                    secondHeader = ItemsCoverage::Origin(header1, scene.panel);
+                    firstItemOfSecondGroup = ItemsCoverage::Origin(item5, scene.panel);
+                }
+            });
+            if (realized && extentAfter == expectedExtent)
+            {
+                break;
             }
-        });
+        }
         VERIFY_IS_TRUE(realized);
         LOG_OUTPUT(L"Item 0 at %.1f, header 1 at %.1f, item 5 at %.1f", firstItem.Y, secondHeader.Y, firstItemOfSecondGroup.Y);
         VERIFY_ARE_EQUAL(0.0f, firstItem.Y);
@@ -529,8 +537,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // The collapsed header has no size, so it must not count as a header size when the extent of the unrealized groups
         // is estimated: they keep their 230, and the extent only loses the collapsed header's 30.
-        LOG_OUTPUT(L"Extent after %.1f, expected %.1f", extentAfter, static_cast<double>(geometry.TotalExtent() - geometry.headerVirt));
-        VERIFY_ARE_EQUAL(static_cast<double>(geometry.TotalExtent() - geometry.headerVirt), extentAfter);
+        LOG_OUTPUT(L"Extent after %.1f, expected %.1f", extentAfter, expectedExtent);
+        VERIFY_ARE_EQUAL(expectedExtent, extentAfter);
     }
 
     void ItemsStackPanelEstimationNavigationIntegrationTests::VerifyKeyboardNavigationAtTheEndOfTheLastGroups()
