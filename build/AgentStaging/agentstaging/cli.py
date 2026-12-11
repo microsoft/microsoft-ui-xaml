@@ -253,8 +253,11 @@ def cmd_validation_plan(args):
         for commit in commits:
             selectors.update(area_tests.selectors_for_files(commit.files, area_owners, tests_map))
             selectors.update(commit.tests)
+    from .bvt_admission import bvt_query
+
     plan = {"run": run, "reason": reason, "headSha": args.head, "lkgSha": state.lkgSha,
-            "window": [c.to_dict() for c in commits], "selectors": sorted(selectors)}
+            "window": [c.to_dict() for c in commits], "selectors": sorted(selectors),
+            "bvtQuery": bvt_query(config.load_bvt_manifest())}
     _write_json(args.out, plan)
     print(f"##vso[task.setvariable variable=StagingRun;isOutput=true]{'true' if run else 'false'}")
     print(f"plan: run={run} reason={reason} window={len(commits)} selectors={len(selectors)}")
@@ -893,6 +896,26 @@ def cmd_bvt_admission(args):
     return 0
 
 
+def cmd_bvt_quarantine(args):
+    """Remove flaky tests from the BVT (manifest only) or bring them back. Edits test/bvt/bvt-manifest.json."""
+    from . import bvt_admission
+
+    path = config.REPO_ROOT / config.BVT_MANIFEST_PATH
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if args.release:
+        manifest, changed = bvt_admission.release(manifest, args.test)
+    else:
+        names = list(args.test)
+        if args.from_admission:
+            names += [d["test"] if isinstance(d, dict) else d for d in _read_json(args.from_admission).get("demote", [])]
+        manifest, changed = bvt_admission.quarantine(manifest, names, args.reason or "flaky (BVT admission)",
+                                                     now_utc().strftime("%Y-%m-%d"))
+    path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(("released: " if args.release else "quarantined: ") + (", ".join(changed) or "none"))
+    print(f"BVT query: {bvt_admission.bvt_query(manifest)}")
+    return 0
+
+
 def cmd_audit_export(args):
     from . import audit
     from .models import parse_iso
@@ -950,6 +973,10 @@ def build_parser():
     p.set_defaults(func=cmd_culprit_input)
     p = sub.add_parser("bvt-admission"); p.add_argument("--stats", required=True); p.add_argument("--frozen")
     p.add_argument("--out", required=True); p.set_defaults(func=cmd_bvt_admission)
+    p = sub.add_parser("bvt-quarantine"); p.add_argument("--test", action="append", default=[])
+    p.add_argument("--from-admission", help="bvt-admission output; its demote list is quarantined")
+    p.add_argument("--reason", default=""); p.add_argument("--release", action="store_true")
+    p.set_defaults(func=cmd_bvt_quarantine)
     p = sub.add_parser("audit-export"); p.add_argument("--since", required=True); p.add_argument("--until", required=True)
     p.add_argument("--out", required=True); p.set_defaults(func=cmd_audit_export)
     for subparser in sub.choices.values():
