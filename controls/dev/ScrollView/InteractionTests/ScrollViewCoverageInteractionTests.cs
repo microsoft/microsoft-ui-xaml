@@ -101,8 +101,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 try
                 {
                     Log.Comment("Left mouse button down over the horizontal ScrollBar thumb");
-                    InputHelper.LeftMouseButtonDown(scrollPresenter51, thumb.PressOffsetX, thumb.PressOffsetY);
+                    // Armed before the call: LeftMouseButtonDown injects the press before its idle wait, which can throw.
                     buttonDown = true;
+                    InputHelper.LeftMouseButtonDown(scrollPresenter51, thumb.PressOffsetX, thumb.PressOffsetY);
 
                     Log.Comment("Dragging the thumb to the right with the button held");
                     InputHelper.MoveMouse(scrollPresenter51, thumb.PressOffsetX + dragDistance, thumb.PressOffsetY);
@@ -264,12 +265,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestProperty("Description", "Turns OS animations off (SPI_SETCLIENTAREAANIMATION), verifies the test app sees it, then scrolls a ScrollView with arrow keys: each key is one immediate, exact, non-animated view change. Restores the OS setting.")]
         public void ScrollWithArrowKeysWithOsAnimationsDisabled()
         {
-            bool originalClientAreaAnimation = ScrollViewCoverageAnimationSettings.GetClientAreaAnimation();
-            Log.Comment($"Original SPI_GETCLIENTAREAANIMATION: {originalClientAreaAnimation}");
+            bool? originalClientAreaAnimation = null;
 
             try
             {
-                ScrollViewCoverageAnimationSettings.TurnOffClientAreaAnimation(originalClientAreaAnimation);
+                originalClientAreaAnimation = ScrollViewCoverageAnimationSettings.TurnOffClientAreaAnimation();
                 Verify.IsFalse(ScrollViewCoverageAnimationSettings.GetClientAreaAnimation(), "SPI_GETCLIENTAREAANIMATION reports animations off");
 
                 using (var setup = new TestSetupHelper(new[] { "ScrollView Tests", "navigateToSimpleContents" }))
@@ -334,7 +334,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             finally
             {
                 ScrollViewCoverageAnimationSettings.RestoreClientAreaAnimationIfNeeded();
-                Verify.AreEqual(originalClientAreaAnimation, ScrollViewCoverageAnimationSettings.GetClientAreaAnimation(), "OS animations setting restored");
+                if (originalClientAreaAnimation.HasValue)
+                {
+                    Verify.AreEqual(originalClientAreaAnimation.Value, ScrollViewCoverageAnimationSettings.GetClientAreaAnimation(), "OS animations setting restored");
+                }
             }
         }
 
@@ -389,8 +392,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             try
             {
                 Log.Comment($"Dragging the {(thumb.IsHorizontal ? "horizontal" : "vertical")} thumb from ({startX},{startY}) to ({endX},{endY})");
-                InputHelper.LeftMouseButtonDown(scrollPresenter, startX, startY);
+                // Armed before the call: LeftMouseButtonDown injects the press before its idle wait, which can throw.
                 buttonDown = true;
+                InputHelper.LeftMouseButtonDown(scrollPresenter, startX, startY);
                 InputHelper.MoveMouse(scrollPresenter, (startX + endX) / 2, (startY + endY) / 2);
                 InputHelper.LeftMouseButtonUp(scrollPresenter, endX, endY);
                 buttonDown = false;

@@ -23,7 +23,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ScrollViewShared
     // from TestCleanup (ScrollViewCoverageTests derives from ApiTestBase, which already owns the [TestCleanup] fixture).
     // ClassInitialize of either class restores it from the marker if a test host was killed before those ran. The saved
     // value and the marker are cleared only after a successful restore, so a failed SystemParametersInfo call is retried
-    // by the next restore point.
+    // by the next restore point, and TurnOffClientAreaAnimation refuses to toggle again (and to capture the still-off
+    // setting as a new "original") while such a recovery is pending. The marker is written atomically and only "0"/"1"
+    // are accepted when it is read back.
     // Residual risk: if the host dies and neither class runs again in that session, the setting stays off until the next
     // run of these classes (or a manual reset); tests that skip when animations are off would then skip.
     internal static class ScrollViewCoverageAnimationSettings
@@ -50,10 +52,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ScrollViewShared
             return value != 0;
         }
 
-        public static void TurnOffClientAreaAnimation(bool originalClientAreaAnimation)
+        // Captures the original setting, persists it in the recovery marker and turns OS animations off. Returns the
+        // original value. A pending recovery (a previous restore that failed, or a marker left by an interrupted run) is
+        // completed first: capturing the still-off setting as the "original" would overwrite the real original value.
+        public static bool TurnOffClientAreaAnimation()
         {
+            RestoreClientAreaAnimationIfNeeded();
+            if (s_clientAreaAnimationToRestore.HasValue || global::System.IO.File.Exists(s_recoveryMarkerPath))
+            {
+                ThrowFailure($"An earlier OS animations change could not be restored yet (recovery marker {s_recoveryMarkerPath}); not turning OS animations off again.");
+            }
+
+            bool originalClientAreaAnimation = GetClientAreaAnimation();
+            Log.Comment($"Original SPI_GETCLIENTAREAANIMATION: {originalClientAreaAnimation}");
+
             Log.Comment($"Writing recovery marker {s_recoveryMarkerPath} before turning OS animations off.");
-            global::System.IO.File.WriteAllText(s_recoveryMarkerPath, originalClientAreaAnimation ? "1" : "0");
+            WriteRecoveryMarker(originalClientAreaAnimation);
             s_clientAreaAnimationToRestore = originalClientAreaAnimation;
 
             Log.Comment("SystemParametersInfo(SPI_SETCLIENTAREAANIMATION, False)");
@@ -61,11 +75,41 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ScrollViewShared
             {
                 ThrowSystemParametersInfoFailure("SPI_SETCLIENTAREAANIMATION");
             }
+
+            return originalClientAreaAnimation;
+        }
+
+        // Writes the marker through a temporary file so an interrupted write never leaves a partial marker behind. The move
+        // never overwrites: a marker that appeared since the pending-recovery check belongs to another test process.
+        private static void WriteRecoveryMarker(bool originalClientAreaAnimation)
+        {
+            string tempPath = s_recoveryMarkerPath + ".tmp";
+            global::System.IO.File.WriteAllText(tempPath, originalClientAreaAnimation ? "1" : "0");
+            try
+            {
+                global::System.IO.File.Move(tempPath, s_recoveryMarkerPath);
+            }
+            catch (Exception e)
+            {
+                try
+                {
+                    global::System.IO.File.Delete(tempPath);
+                }
+                catch (Exception deleteError)
+                {
+                    Log.Warning("Could not delete the temporary OS animations recovery marker: " + deleteError.Message);
+                }
+                ThrowFailure($"Could not write the OS animations recovery marker {s_recoveryMarkerPath}: {e.Message}");
+            }
         }
 
         private static void ThrowSystemParametersInfoFailure(string action)
         {
-            string message = $"SystemParametersInfo({action}) failed: {Marshal.GetLastWin32Error()}";
+            ThrowFailure($"SystemParametersInfo({action}) failed: {Marshal.GetLastWin32Error()}");
+        }
+
+        private static void ThrowFailure(string message)
+        {
             Verify.Fail(message);
             throw new InvalidOperationException(message);
         }
@@ -94,7 +138,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ScrollViewShared
             {
                 if (global::System.IO.File.Exists(s_recoveryMarkerPath))
                 {
-                    bool original = global::System.IO.File.ReadAllText(s_recoveryMarkerPath).Trim() != "0";
+                    string markerContent = global::System.IO.File.ReadAllText(s_recoveryMarkerPath).Trim();
+                    if (markerContent != "0" && markerContent != "1")
+                    {
+                        // Only "0" and "1" are ever written; anything else holds no original value to restore, so the
+                        // setting is left untouched rather than guessed.
+                        Log.Warning($"OS animations recovery marker has unexpected content '{markerContent}'; leaving SPI_SETCLIENTAREAANIMATION unchanged and deleting the marker.");
+                        DeleteRecoveryMarker();
+                        return;
+                    }
+
+                    bool original = markerContent == "1";
                     Log.Warning($"Found OS animations recovery marker from an interrupted run; restoring SPI_SETCLIENTAREAANIMATION to {original}.");
                     if (TryRestoreClientAreaAnimation(original))
                     {
