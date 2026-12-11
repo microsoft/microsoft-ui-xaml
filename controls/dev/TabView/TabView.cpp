@@ -306,30 +306,30 @@ void TabView::UpdateTabBottomBorderLineVisualStates()
 
     for (int i = 0; i < numItems; i++)
     {
-        auto state = L"NormalBottomBorderLine";
+        auto state = L"NormalBottomBorderLine"sv;
         if (m_isItemBeingDragged)
         {
-            state = L"NoBottomBorderLine";
+            state = L"NoBottomBorderLine"sv;
         }
         else if (selectedIndex != -1)
         {
             if (i == selectedIndex)
             {
-                state = L"NoBottomBorderLine";
+                state = L"NoBottomBorderLine"sv;
             }
             else if (i == selectedIndex - 1)
             {
-                state = L"LeftOfSelectedTab";
+                state = L"LeftOfSelectedTab"sv;
             }
             else if (i == selectedIndex + 1)
             {
-                state = L"RightOfSelectedTab";
+                state = L"RightOfSelectedTab"sv;
             }
         }
 
-        if (const auto tvi = ContainerFromIndex(i).try_as<winrt::Control>())
+        if (const auto control = ContainerFromIndex(i).try_as<winrt::Control>())
         {
-            winrt::VisualStateManager::GoToState(tvi, state, false /*useTransitions*/);
+            winrt::VisualStateManager::GoToState(control, state, false /*useTransitions*/);
         }
     }
 }
