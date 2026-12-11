@@ -41,6 +41,7 @@ namespace MUXControlsTestApp
             navigateToBiDirectionalScrollController.Click += delegate { Frame.NavigateWithoutAnimation(typeof(ScrollPresenterWithBiDirectionalScrollControllerPage), 0); };
             navigateToLeakDetection.Click += delegate { Frame.NavigateWithoutAnimation(typeof(ScrollPresenterLeakDetectionPage), 0); };
             navigateToMousePanning.Click += delegate { Frame.NavigateWithoutAnimation(typeof(ScrollPresenterMousePanningPage), 0); };
+            navigateToPanRequestedEventArgs.Click += delegate { Frame.NavigateWithoutAnimation(typeof(ScrollPresenterPanRequestedEventArgsPage), 0); };
 
             try
             {

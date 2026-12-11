@@ -56,6 +56,7 @@
       <AdditionalDependencies>
         %(AdditionalDependencies);
         $(WindowsUmLibPath)\windowscodecs.lib;
+        $(WindowsUmLibPath)\tdh.lib;
       </AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
@@ -81,21 +82,27 @@
     <ClInclude Include="diag\MultipleWindowTests.h" />
     <ClInclude Include="diag\ReplaceResourceTests.h" />
     <ClInclude Include="diag\ResolveResourceTests.h" />
+    <ClInclude Include="diag\ResourceSnapshotDiagnosticsIntegrationTests.h" />
     <ClInclude Include="diag\SourceInfoTests.h" />
     <ClInclude Include="diag\StyleTests.h" />
     <ClInclude Include="diag\TrackerCollectionDiagnosticsIntegrationTests.h" />
     <ClInclude Include="diag\Win32InteropTests.h" />
+    <ClInclude Include="diag\XamlDiagnosticsConnectionRecoveryIntegrationTests.h" />
     <ClInclude Include="diag\XamlDiagnosticsTestBase.h" />
     <ClInclude Include="diag\XamlDiagnosticsTestHelpers.h" />
     <ClInclude Include="diag\XamlDiagnosticsTests.h" />
     <ClInclude Include="ETW\InputEvents\AppBarTests.h" />
     <ClInclude Include="ETW\InputEvents\DragInputTests.h" />
     <ClInclude Include="ETW\InputEvents\KeyboardInputTests.h" />
+    <ClInclude Include="ETW\InputEvents\EventManagerCoverageInputTraceTests.h" />
     <ClInclude Include="ETW\InputEvents\ManipulationInputTests.h" />
     <ClInclude Include="ETW\InputEvents\PointerInputTests.h" />
     <ClInclude Include="ETW\InputEvents\TouchInputTests.h" />
     <ClInclude Include="ETW\LayoutCausality\BindingEvents.h" />
     <ClInclude Include="ETW\LayoutCausality\PropertyChangedEvents.h" />
+    <ClInclude Include="ETW\Profiler\XamlProfilerStoryboardActivityIntegrationTests.h" />
+    <ClInclude Include="ETW\Profiler\XamlProfilerTraceSession.h" />
+    <ClInclude Include="ETW\Profiler\XamlProfilerVisualTreeEventsIntegrationTests.h" />
     <ClInclude Include="xamlCompiler\compiledBindings\CompileBindingTests.h" />
   </ItemGroup>
   <ItemGroup>
@@ -117,6 +124,8 @@
     <ClCompile Include="diag\MultipleWindowTests.cpp" />
     <ClCompile Include="diag\CompositionGraphicsDevice.cpp" />
     <ClCompile Include="diag\ResolveResourceTests.cpp" />
+    <ClCompile Include="diag\ResourceSnapshotDiagnosticsIntegrationTests.cpp" />
+    <ClCompile Include="diag\XamlDiagnosticsConnectionRecoveryIntegrationTests.cpp" />
     <ClCompile Include="diag\AddRemoveDictionaryItems.cpp" />
     <ClCompile Include="diag\XamlDiagnosticsTestHelpers.cpp" />
     <ClCompile Include="diag\ElementStateChangedTests.cpp" />
@@ -129,9 +138,12 @@
     <ClCompile Include="ETW\InputEvents\DragInputTests.cpp" />
     <ClCompile Include="ETW\InputEvents\ManipulationInputTests.cpp" />
     <ClCompile Include="ETW\InputEvents\KeyboardInputTests.cpp" />
+    <ClCompile Include="ETW\InputEvents\EventManagerCoverageInputTraceTests.cpp" />
     <ClCompile Include="ETW\InputEvents\AppBarTests.cpp" />
     <ClCompile Include="ETW\LayoutCausality\PropertyChangedEvents.cpp" />
     <ClCompile Include="ETW\LayoutCausality\BindingEvents.cpp" />
+    <ClCompile Include="ETW\Profiler\XamlProfilerStoryboardActivityIntegrationTests.cpp" />
+    <ClCompile Include="ETW\Profiler\XamlProfilerVisualTreeEventsIntegrationTests.cpp" />
     <ClCompile Include="xamlCompiler\compiledBindings\CompileBindingTests.cpp" />
     <ClCompile Include="customTypes.App.g.cpp" />
     <ClCompile Include="customTypes.UserControl.cpp" />

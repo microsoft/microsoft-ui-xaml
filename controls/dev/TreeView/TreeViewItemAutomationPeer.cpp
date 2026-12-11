@@ -10,6 +10,33 @@
 
 #include "TreeViewItemAutomationPeer.properties.cpp"
 
+namespace
+{
+    // Invoke pattern for a TreeViewItem: runs the ListView item invoke (ItemInvoked, and selection in Single mode),
+    // then gives the invoked item a visible keyboard focus. Kept internal so TreeViewItemAutomationPeer's public
+    // interfaces don't change.
+    struct TreeViewItemInvokeProvider : winrt::implements<TreeViewItemInvokeProvider, winrt::IInvokeProvider>
+    {
+        TreeViewItemInvokeProvider(winrt::IInvokeProvider const& listViewItemInvoke, winrt::UIElement const& item) :
+            m_listViewItemInvoke(listViewItemInvoke), m_item(item)
+        {
+        }
+
+        void Invoke()
+        {
+            m_listViewItemInvoke.Invoke();
+            if (const auto item = m_item.get())
+            {
+                TreeViewItemAutomationPeer::ShowKeyboardFocusAfterAutomation(item);
+            }
+        }
+
+    private:
+        winrt::IInvokeProvider m_listViewItemInvoke;
+        winrt::weak_ref<winrt::UIElement> m_item;
+    };
+}
+
 TreeViewItemAutomationPeer::TreeViewItemAutomationPeer(winrt::TreeViewItem const& owner) :
     ReferenceTracker(owner)
 {
@@ -70,7 +97,36 @@ winrt::IInspectable TreeViewItemAutomationPeer::GetPatternCore(winrt::PatternInt
         }
     }
 
+    if (patternInterface == winrt::PatternInterface::Invoke)
+    {
+        if (const auto listViewItemInvoke = __super::GetPatternCore(patternInterface).try_as<winrt::IInvokeProvider>())
+        {
+            return winrt::make<TreeViewItemInvokeProvider>(listViewItemInvoke, Owner());
+        }
+    }
+
     return __super::GetPatternCore(patternInterface);
+}
+
+void TreeViewItemAutomationPeer::SetFocusCore()
+{
+    __super::SetFocusCore();
+    ShowKeyboardFocusAfterAutomation(Owner());
+}
+
+// The ListView item invoke (ListViewBase::AutomationItemClick) focuses the item with FocusState::Pointer, and UIA SetFocus
+// uses FocusState::Programmatic, which XAML coerces to Pointer unless the last real input was a keyboard. A Pointer-focused
+// item draws no focus rectangle, so a speech or switch user who moves focus with UIA can't see which item a following
+// Space or arrow key will act on. Re-focus with Keyboard if the item still has focus (the app may have moved focus during
+// ItemInvoked). FocusNoActivate only updates the focus state: if the handler moved focus outside the XAML island, the
+// island keeps XAML focus on the item, and Focus() would take Win32 focus back.
+void TreeViewItemAutomationPeer::ShowKeyboardFocusAfterAutomation(winrt::UIElement const& item)
+{
+    const auto focusState = item.FocusState();
+    if (focusState == winrt::FocusState::Pointer || focusState == winrt::FocusState::Programmatic)
+    {
+        item.as<winrt::IUIElementPrivate>().FocusNoActivate(winrt::FocusState::Keyboard);
+    }
 }
 
 

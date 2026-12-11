@@ -25,7 +25,7 @@ missed slots without overlapping captures. Metric polling and UI updates are
 independent. Connection-state, heartbeat and
 new-sample notifications schedule coalesced updates on the UI dispatcher; there
 is no periodic UI refresh timer. State-only notifications do not redraw unchanged
-metric histories. Each series retains at most 481 points and two minutes.
+metric histories. Each live series retains at most 481 points and two minutes.
 Charts start at the left and fill toward the right, then scroll over the latest
 two minutes. Time labels show seconds since the first acquisition. The combined
 CPU/GPU axis is `min(100, 10 * highest available utilization in the visible data)`;
@@ -34,6 +34,56 @@ scale. Disconnect freezes the final history and does not terminate the
 target. Reconnecting starts a new metric scope. Closing the profiler cancels
 connection work, joins polling and disconnects the TAP without killing the target.
 Unavailable and warm-up measurements remain labelled gaps, never invented zeros.
+
+When a live session has a recording, every acquired five-metric reading is queued
+to that process's existing session writer, independently of the display ring.
+The event database retains raw acquisition QPCs, the recorded QPC frequency,
+PID/creation time/instance identity, percent and MiB units, sources, zero values
+and explicit unavailable reasons. These readings share the session's existing
+size limit; oldest readings can be trimmed with the other recorded data.
+There is no decimation. Metric polling is joined before the recording closes.
+
+Opening a saved recording shows its latest retained **Process metrics** charts.
+**Earlier**, **Later** and **Latest** navigate retained windows. Each read and
+chart is bounded to two minutes and 481 acquisitions; keyset paging also exposes
+earlier readings when more than 481 share a time window. Labels remain seconds
+since the original first acquisition, and the panel identifies budget trimming.
+If an actively written recording trims a displayed page before navigation,
+charts reopen the latest retained window instead of reporting an empty history.
+Older recordings and imported ETL traces explicitly report metrics **not recorded**,
+not invented zeros. Changing recordings or starting another target clears the
+previous charts, including pending saved-file reads.
+Metric charts follow the same selected session source as the other tabs: a new
+live recording replaces a file opened during connection setup, while explicitly
+opening a file during an active recording keeps that file selected. Saved loading,
+read-error and empty states do not display the live TAP-authentication prompt.
+
+`ProcessMetricReadings.Payload` is a versioned JSON object. Payload version 1
+defines the stable names `Cpu`, `Gpu`, `WorkingSet`, `PrivateWorkingSet` and
+`PrivateCommit` rather than serializing runtime enum ordinals. Its five-value
+contract is fixed; changing the recorded metric set requires an explicit payload
+version. Readers also accept the initial preview's unversioned arrays using their
+original 0–4 mapping. Unknown payload versions report an error instead of being
+silently reinterpreted. The session schema version is unchanged.
+
+The focused writer-to-reader and shared chart-presentation regressions run with:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- --metric-tests
+```
+
+For a real capture/close/reopen smoke, on an unlocked Windows desktop with the
+built connection payloads and an unpackaged WinUI target:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- `
+    --metric-integration C:\Apps\Sample.exe C:\Profiler\ConnectionPayloads C:\Evidence\MetricCapture
+```
+
+This explicitly launches the target, connects the TAP, samples for 123 seconds,
+disconnects, and reopens the saved charts through `SessionSource`, including an
+earlier retained window. It closes only its own target and preserves its recording
+and JSON evidence. It does not automate UI input or verify chart pixels.
 
 The chart visuals, legends and searchable target-selection dialog are declared
 in XAML. Executable and trace file browsing use
@@ -853,10 +903,17 @@ unsigned JSON numbers too. When querying a handle, use JSON's `->` operator
 to retain its exact JSON text; `json_extract`/`->>` can round integers above
 SQLite's signed 64-bit range.
 
-A recording has a shared 500 MB limit across its event and CPU databases. Before a batch would
+A recording has a shared 500 MB limit across its event and CPU databases, including live process
+readings in `ProcessMetricInfo` and `ProcessMetricReadings` in the event database. Before a batch would
 take it past the limit, the oldest data is deleted: the oldest events, with the
 CPU samples from before the first event left, or else, when samples are older
-than every event, the oldest samples. The call stacks and code addresses no
+than every event, the oldest samples. Process readings participate by acquisition
+QPC; event trimming also removes readings before the committed event boundary.
+`ProcessMetricInfo.Trimmed` records metric loss without changing event-only coverage.
+Process metric batches commit main-database retention and insertion together; a
+rejected insert leaves previously saved history intact. CPU cleanup is staged in
+its own transaction and commits only after the main batch's retention is visible.
+The call stacks and code addresses no
 sample has any more go with them. `SessionInfo.CompleteFromSeq` records the
 first event still stored, the connection panel says from when the file is
 complete, and `CpuSampling.Note` says when samples were deleted. Closed
@@ -1581,6 +1638,61 @@ returns `status: "unavailable"` and a null object ID, not an invented match.
 `snapshot list` validates top-level JSON files, retaining malformed entries
 with their errors and returning exit code 3 when any cannot be read. Its file
 timestamp is the last-write UTC time, not an inferred capture UTC time.
+
+## Compare repeated runs
+
+`compare-runs` reads existing **saved profiler SQLite recordings** directly,
+read-only. No runner, manifest, app instrumentation or copied measurement values
+are required. First list the profiler's recognized regions and UI-thread ticks,
+then explicitly select corresponding action boundaries in each recording:
+
+```powershell
+& $cli compare-runs C:\Captures\before.sqlite --list
+& $cli compare-runs C:\Captures\after.sqlite --list --json
+& $cli compare-runs C:\Captures\before.sqlite C:\Captures\after.sqlite `
+    --before-region 12,39 --after-region 8,25 --json
+# To compare ticks instead, use --before-tick and --after-tick.
+```
+
+IDs are local to each file, not cross-recording identities or object pointers.
+Regions use `InterestingRows` boundaries and their thread's recorded events,
+as in the app. A region ends at the next tick's stop; it need not cover an entire
+user action or end at presentation. Ticks use `Ticks`, including its attribution
+of events between ticks to the next tick. Do not mix tick and region selections.
+Inspect `interesting` and `events` when choosing boundaries; matching triggers
+alone do not establish equivalent actions.
+
+For repeated captures, repeat `--before` and `--after`, placing each file's
+selector before the next file on that side. Each file can have different IDs:
+
+```powershell
+& $cli compare-runs `
+    --before C:\Captures\before1.sqlite --before-region 12,39 `
+    --before C:\Captures\before2.sqlite --before-region 18,47 `
+    --after C:\Captures\after1.sqlite --after-region 8,25 `
+    --after C:\Captures\after2.sqlite --after-region 14,33 --json
+```
+
+Output retains every selected observation, source path, saved session identity
+and capture health. Each recording has count, median, min/max and nearest-rank
+P95 for elapsed milliseconds and recorded event counts, with per-observation
+XAML/Composition/Other buckets. Overall differences compare **run medians**, not
+pooled repetitions. One file per side is supported but cannot show between-run
+variation. Selecting the same saved session twice, including a copied file, is
+an error.
+
+Missing IDs, empty selections, incomplete ticks and selected boundaries affected
+by trimming are errors, never zero-duration successes. Listed regions come from
+the existing region view; selected regions are also checked for partially
+trimmed ticks that could extend a region past its original end.
+Capture loss, unknown loss and size-limit trimming remain explicit;
+retained scopes can still show observed differences, not complete-work claims.
+The optional sampled-CPU sidecar is not needed or read by this command.
+
+The files do not establish matching inputs, starting state, builds, machines or
+provider settings. Keep these conditions consistent yourself. Differences are
+observations, not statistical significance or proof that a fix helped. Counts
+are recorded events, not inferred control rebuilds, allocations or leaks.
 
 ## Launch timeline
 

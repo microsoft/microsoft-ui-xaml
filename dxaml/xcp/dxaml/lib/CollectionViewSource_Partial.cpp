@@ -5,6 +5,8 @@
 #include "CollectionViewSource.g.h"
 #include "PropertyPath.g.h"
 #include "CollectionViewManager.h"
+#include "VectorCollectionView.g.h"
+#include "CollectionViewLiveShapingProperties.h"
 
 using namespace DirectUI;
 using namespace xaml_data;
@@ -17,6 +19,15 @@ DirectUI::CollectionViewSource::CollectionViewSource():
 DirectUI::CollectionViewSource::~CollectionViewSource()
 {
     ctl::release_interface(m_pCVSViewChangedEventSource);
+
+    // The reference tracker walk reads the live property lists.
+    ctl::ComPtr<wfc::IObservableVector<HSTRING>> spLiveProperties[3];
+    {
+        AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
+        spLiveProperties[0] = std::move(m_spLiveSortingProperties);
+        spLiveProperties[1] = std::move(m_spLiveFilteringProperties);
+        spLiveProperties[2] = std::move(m_spLiveGroupingProperties);
+    }
 }
 
 _Check_return_ HRESULT DirectUI::CollectionViewSource::GetValue(_In_ const CDependencyProperty* pProperty, _Out_ IInspectable** ppValue)
@@ -66,6 +77,16 @@ DirectUI::CollectionViewSource::OnPropertyChanged2(
 
     case KnownPropertyIndex::CollectionViewSource_ItemsPath:
         IFC(OnItemsPathChanged());
+        break;
+
+    case KnownPropertyIndex::CollectionViewSource_IsLiveSortingRequested:
+    case KnownPropertyIndex::CollectionViewSource_IsLiveFilteringRequested:
+    case KnownPropertyIndex::CollectionViewSource_IsLiveGroupingRequested:
+        IFC(ApplyLiveShapingToView());
+        break;
+
+    case KnownPropertyIndex::CollectionViewSource_Culture:
+        IFC(OnCultureChanged(args));
         break;
     }
 
@@ -154,20 +175,87 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
     HRESULT hr = S_OK;
     ICollectionView *pView = NULL;
     BOOLEAN valid = false;
+    bool isShapingRequested = false;
+    bool isShapeable = false;
+    bool isPublished = false;
+    bool isFactorySource = false;
+    // App code run here (a Filter or CurrentChanging handler) may re-enter EnsureView; the newest call publishes.
+    const UINT generation = ++m_viewGeneration;
+    auto isSuperseded = [&]() { return generation != m_viewGeneration; };
+
+    // Under DeferRefresh, View stays as it is until the last deferral closes (EndDeferRefresh).
+    if (m_deferRefreshLevel > 0)
+    {
+        m_isViewPending = true;
+        goto Cleanup;
+    }
+
+    IFC(DetachShapingView());
+    if (isSuperseded())
+    {
+        goto Cleanup;
+    }
 
     // Only try to create a collection view if we have a source
     // otherwise we will just set the value to NULL
     if (pNewSource != NULL)
     {
-        IFC(CollectionViewManager::GetViewRecord(pNewSource, this, &pView));
+#ifdef MUX_PRERELEASE
+        // A factory's view is checked once it exists.
+        isFactorySource = ctl::is<ICollectionViewFactory>(pNewSource);
+        if (!isFactorySource)
+        {
+            IFC(CheckShapingSupported(pNewSource));
+            IFC(IsShapingRequested(pNewSource, &isShapingRequested));
+        }
+#endif
+        IFC(CollectionViewManager::GetViewRecord(pNewSource, this, isShapingRequested, &pView, &isShapeable));
+
+        // A factory's CreateView can set Source, whose view is published already.
+        if (isSuperseded())
+        {
+            goto Cleanup;
+        }
 
         // A view should have been created by now, or we would have failed
         // if the source is not supported
         IFCEXPECT(pView);
 
+#ifdef MUX_PRERELEASE
+        if (isShapeable)
+        {
+            static_cast<VectorCollectionView*>(static_cast<CollectionView*>(pView))->SetSourceCollection(pNewSource);
+            IFC(ApplyPropertiesToView(pView, ShapingTargetKind::Framework));
+            if (isSuperseded())
+            {
+                goto Cleanup;
+            }
+        }
+        else if (isFactorySource)
+        {
+            // As in GetViewRecord, IsSourceGrouped does not apply to a factory's view.
+            if (ctl::is<ICollectionViewShaping>(pView))
+            {
+                IFC(ApplyPropertiesToView(pView, ShapingTargetKind::App));
+                if (isSuperseded())
+                {
+                    goto Cleanup;
+                }
+            }
+            else
+            {
+                IFC(CheckShapingSupported(pNewSource));
+            }
+        }
+#endif
+
         // Move the item to the first position on the newly created collection
         // if we have one
         IFC(pView->MoveCurrentToFirst(&valid));
+        if (isSuperseded())
+        {
+            goto Cleanup;
+        }
     }
 
     // Set the read only property
@@ -178,6 +266,7 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
         MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::CollectionViewSource_View),
         pView,
         TRUE /*fAllowReadOnly*/));
+    isPublished = true;
 
     // Notify of the changes
     if (m_pCVSViewChangedEventSource != NULL)
@@ -186,6 +275,15 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
     }
 
 Cleanup:
+    if (!isSuperseded())
+    {
+        // A view that is not published must not be shaped through this.
+        if (FAILED(hr) && !isPublished && pView && m_tpShapingView.Get() == pView)
+        {
+            IGNOREHR(DetachShapingView());
+        }
+        m_isFactoryViewPending = !isPublished && isFactorySource;
+    }
     ReleaseInterface(pView);
     RRETURN(hr);
 }
@@ -227,6 +325,19 @@ DirectUI::CollectionViewSource::OnReferenceTrackerWalk(INT walkType )
 {
     if( m_pCVSViewChangedEventSource )
         m_pCVSViewChangedEventSource->ReferenceTrackerWalk(static_cast<EReferenceTrackerWalkType>(walkType));
+
+    if (m_spFilterEventSource)
+    {
+        m_spFilterEventSource->ReferenceTrackerWalk(static_cast<EReferenceTrackerWalkType>(walkType));
+    }
+
+    for (auto* pProperties : { m_spLiveSortingProperties.Get(), m_spLiveFilteringProperties.Get(), m_spLiveGroupingProperties.Get() })
+    {
+        if (pProperties)
+        {
+            static_cast<LiveShapingPropertyCollection*>(pProperties)->ReferenceTrackerWalk(static_cast<EReferenceTrackerWalkType>(walkType));
+        }
+    }
 
     CollectionViewSourceGenerated::OnReferenceTrackerWalk( walkType );
 

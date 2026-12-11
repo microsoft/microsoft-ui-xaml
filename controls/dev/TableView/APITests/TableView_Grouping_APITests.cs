@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
@@ -29,25 +30,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     // Category 9 of the TableView test plan: grouping and group headers.
     //
     // SUBJECT. What the CONTROL does with a grouped source: the TableViewGroupInfo projection the
-    // headers bind to, header content templating, the expand/collapse verbs, ToggleRequested, and
+    // headers bind to, header content templating, the expand/collapse verbs, GroupExpanding/GroupCollapsed, and
     // the header's visual states.
     //
-    // NOT THE SUBJECT. §8 already owns the grouping algebra on TableViewSource (one header per key,
-    // group order, ClearGroupBy, add-creates-group, key changes), and §12 owns the group header's
+    // NOT THE SUBJECT. The grouping algebra belongs to CollectionViewSource (one header per key,
+    // group order, add-creates-group, key changes), and §12 owns the group header's
     // automation peer (ExpandCollapse, GridItem spanning, name, control type). Plan section 9.0
     // writes the split up.
     //
     // FIXTURE. Six people over three roles, deliberately uneven: Designer x2, Engineer x3 and a
     // single-member Architect group, so group-boundary handling is exercised at both ends. Group
-    // order follows first appearance, which §8 already pinned: Designer, Engineer, Architect.
+    // order follows first appearance: Designer, Engineer, Architect.
     [TestClass]
     public class TableViewGroupingTests : TableViewApiTestBase
     {
         #region 9.1 TableViewGroupInfo
 
         [TestMethod]
-        [TestProperty("Description", "Verifies TableViewGroupInfo reports the group's key, member count and nesting level.")]
-        public void VerifyGroupInfoReportsKeyItemCountAndLevel()
+        [TestProperty("Description", "Verifies TableViewGroupInfo reports the group's key and member count.")]
+        public void VerifyGroupInfoReportsKeyAndItemCount()
         {
             TableView tableView = null;
 
@@ -78,7 +79,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     Verify.AreEqual(expected[i].Key, info.Key as string, $"Group {i} must carry its own key.");
                     Verify.AreEqual(expected[i].Count, info.ItemCount, $"Group {i} ('{expected[i].Key}') must report its member count.");
-                    Verify.AreEqual(0, info.Level, "Level is 0 for single-level grouping (TableView.idl:337).");
                 }
             });
         }
@@ -171,7 +171,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 info.PropertyChanged += (sender, args) => raised.Add(args.PropertyName);
 
-                GetGroupHeader(tableView, 0).IsExpanded = false;
+                tableView.CollapseGroup(info.Key);
             });
 
             SettleLayout(tableView);
@@ -194,7 +194,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyGroupInfoItemCountUpdatesInPlaceWithNotification()
         {
             TableView tableView = null;
-            TableViewSource source = null;
+            CollectionViewSource source = null;
             ObservableCollection<ShapedPerson> items = null;
             TableViewGroupInfo captured = null;
             var raised = new List<string>();
@@ -202,10 +202,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 items = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
-                source = TableViewSource.From(items);
-                source.GroupBy(o => Person(o).Role);
+                source = MakeShapingView(items, "Role");
 
-                tableView = CreateGroupedTable(source);
+                tableView = CreateGroupedTable(source.View);
                 LoadContent(tableView);
             });
 
@@ -249,6 +248,42 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("Designer", current.Key as string, "The first group is still the Designer group.");
                 Verify.AreEqual(3, current.ItemCount,
                     "The group the header is bound to must report the new count (TableView.idl:329-330).");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies with two GroupDescriptions TableViewGroupInfo.Level is 0 for top-level group headers and 1 for nested ones, also through ICustomPropertyProvider.")]
+        public void VerifyGroupInfoReportsNestingLevel()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var cvs = MakeShapingView(MakeShapedPeople(), "DepartmentName");
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                tableView = CreateShapedTable(cvs.View);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Header ordinals: Studio 0, Designer 1, Platform 2, Engineer 3.
+                var expected = new[] { ("Studio", 0), ("Designer", 1), ("Platform", 0), ("Engineer", 1) };
+                for (var i = 0; i < expected.Length; i++)
+                {
+                    var (key, level) = expected[i];
+                    var info = GetGroupInfo(tableView, i);
+                    if (info == null)
+                    {
+                        return;
+                    }
+
+                    Verify.AreEqual(key, info.Key as string, $"Precondition: header {i} is the {key} group.");
+                    Verify.AreEqual(level, info.Level, $"Header {i} ('{key}') must report its 0-based nesting depth.");
+                    Verify.AreEqual(level, ((ICustomPropertyProvider)(object)info).GetCustomProperty("Level")?.GetValue(info), $"Header {i} ('{key}'): {{Binding Level}} reads the same depth.");
+                }
             });
         }
 
@@ -309,9 +344,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(info?.IsExpandable == true && info?.IsExpanded == false, "Precondition: the group must be expandable but collapsed, so the two getters differ.");
                 VerifyCustomProperties(info, "collapsed group");
 
-                var source = TableViewSource.From(MakeShapedPeople());
-                source.GroupBy(o => Person(o).Name.Length);
-                tableView = CreateGroupedTable(source);
+                tableView = CreateGroupedTable(MakeShapingView(MakeShapedPeople(), "NameLength").View);
                 LoadContent(tableView);
             });
 
@@ -348,7 +381,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 ("KeyText", typeof(string), info.KeyText),
                 ("ItemCount", typeof(int), info.ItemCount),
                 ("ItemCountText", typeof(string), info.ItemCountText),
-                ("Level", typeof(int), info.Level),
                 ("IsExpandable", typeof(bool), info.IsExpandable),
                 ("IsExpanded", typeof(bool), info.IsExpanded),
             };
@@ -379,9 +411,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 items = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
-                var source = TableViewSource.From(items);
-                source.GroupBy(o => Person(o).Role);
-                tableView = CreateGroupedTable(source);
+                var source = MakeShapingView(items, "Role");
+                tableView = CreateGroupedTable(source.View);
                 LoadContent(tableView);
             });
 
@@ -431,9 +462,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                        </DataTemplate>");
 
                 items = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
-                var source = TableViewSource.From(items);
-                source.GroupBy(o => Person(o).Role);
-                tableView = CreateGroupedTable(source);
+                var source = MakeShapingView(items, "Role");
+                tableView = CreateGroupedTable(source.View);
                 tableView.GroupHeaderTemplate = template;
                 LoadContent(tableView);
             });
@@ -741,11 +771,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(untouched.IsExpanded, "Per-group state must be per group, not global.");
             });
         }
-        // DROPPED FROM THE API PLAN. TableViewGroupHeader raises ToggleRequested only from its own
-        // gesture handlers - OnKeyDown (Enter/Space) and OnPointerReleased - while the automation
-        // peer's Expand/Collapse takes the separate RequestExpansion route by design. There is no
-        // input-free way to reach the event, so "ToggleRequested carries the activated group's key"
-        // moves to the interaction tests rather than being weakened into a no-op here.
 
         [TestMethod]
         [TestProperty("Description", "Verifies a collapsed group stays collapsed across an unrelated source update.")]
@@ -757,10 +782,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 items = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
-                var source = TableViewSource.From(items);
-                source.GroupBy(o => Person(o).Role);
+                var source = MakeShapingView(items, "Role");
 
-                tableView = CreateGroupedTable(source);
+                tableView = CreateGroupedTable(source.View);
                 LoadContent(tableView);
             });
 
@@ -834,15 +858,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyGroupCollapseDropsSelectionOfHiddenRow()
         {
             TableView tableView = null;
-            TableViewSource source = null;
+            CollectionViewSource source = null;
             var changes = 0;
 
             RunOnUIThread.Execute(() =>
             {
-                source = TableViewSource.From(MakeShapedPeople());
-                source.GroupBy(o => Person(o).Role);
+                source = MakeShapingView(MakeShapedPeople(), "Role");
 
-                tableView = CreateGroupedTable(source);
+                tableView = CreateGroupedTable(source.View);
                 LoadContent(tableView);
             });
 
@@ -875,7 +898,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(tableView);
 
             // A Reset-driven reshape must not resurrect the selection the collapse cleared.
-            RunOnUIThread.Execute(() => source.Sort(o => Person(o).Name, SortDirection.Ascending));
+            RunOnUIThread.Execute(() => source.SortDescriptions.Add(new SortDescription("Name", CollectionViewSortDirection.Ascending)));
 
             SettleLayout(tableView);
 
@@ -905,9 +928,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                 }
 
-                var source = TableViewSource.From(people);
-                source.GroupBy(o => Person(o).Role);
-                tableView = CreateTableView(source, headers: new[] { "Name", "Role" }, width: 600, height: 300);
+                tableView = CreateTableView(MakeShapingView(people, "Role").View, headers: new[] { "Name", "Role" }, width: 600, height: 300);
                 LoadContent(tableView);
             });
 
@@ -1023,9 +1044,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                 }
 
-                var source = TableViewSource.From(people);
-                source.GroupBy(o => Person(o).Role);
-                tableView = CreateTableView(source, headers: new[] { "Name", "Role" }, width: 600, height: 300);
+                tableView = CreateTableView(MakeShapingView(people, "Role").View, headers: new[] { "Name", "Role" }, width: 600, height: 300);
                 tableView.GotFocus += (s, e) =>
                 {
                     if (!toggling)
@@ -1243,15 +1262,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a group marked non-expandable ignores a collapse request.")]
-        public void VerifyNonExpandableGroupIgnoresToggle()
+        [TestProperty("Description", "Verifies external SetValue on the read-only IsExpanded and IsExpandable DPs is reverted and changes nothing.")]
+        public void VerifyReadOnlyDependencyPropertiesRejectExternalWrites()
         {
             TableView tableView = null;
             List<string> before = null;
+            var events = 0;
 
             RunOnUIThread.Execute(() =>
             {
                 tableView = CreateGroupedTable();
+                tableView.GroupExpanding += (s, e) => events++;
+                tableView.GroupCollapsed += (s, e) => events++;
                 LoadContent(tableView);
             });
 
@@ -1260,18 +1282,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 before = GetProjectedLabels(tableView, includeCount: false);
-                GetGroupHeader(tableView, 0).IsExpandable = false;
+                var header = GetGroupHeader(tableView, 0);
+                header.SetValue(TableViewGroupHeader.IsExpandedProperty, false);
+                header.SetValue(TableViewGroupHeader.IsExpandableProperty, false);
+
+                Verify.IsTrue(header.IsExpanded, "An external IsExpanded write must be reverted.");
+                Verify.IsTrue(header.IsExpandable, "An external IsExpandable write must be reverted.");
             });
 
             SettleLayout(tableView);
 
-            RunOnUIThread.Execute(() => GetExpandCollapseProvider(tableView, 0).Collapse());
-
-            SettleLayout(tableView);
-
             RunOnUIThread.Execute(() =>
-                VerifySequence(before, GetProjectedLabels(tableView, includeCount: false),
-                    "a group that declares itself non-expandable must not collapse"));
+            {
+                VerifySequence(before, GetProjectedLabels(tableView, includeCount: false), "rejected writes must not reshape");
+                Verify.AreEqual(0, events, "Rejected writes must raise no group events.");
+                Verify.AreEqual(ExpandCollapseState.Expanded, GetExpandCollapseProvider(tableView, 0).ExpandCollapseState,
+                    "The peer must still report the real state.");
+            });
         }
 
         [TestMethod]
@@ -1284,10 +1311,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 items = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
-                var source = TableViewSource.From(items);
-                source.GroupBy(o => Person(o).Role);
+                var source = MakeShapingView(items, "Role");
 
-                tableView = CreateGroupedTable(source);
+                tableView = CreateGroupedTable(source.View);
                 LoadContent(tableView);
             });
 
@@ -1327,7 +1353,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("Expanded", GetCurrentVisualState(GetGroupHeader(tableView, 0), "ExpansionStates"),
                     "An expanded group must be in the Expanded state (TableView.idl:372)."));
 
-            RunOnUIThread.Execute(() => GetGroupHeader(tableView, 0).IsExpanded = false);
+            RunOnUIThread.Execute(() => tableView.CollapseGroup(GetGroupInfo(tableView, 0).Key));
 
             SettleLayout(tableView);
 
@@ -1337,7 +1363,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies the group header's ExpandabilityStates follow IsExpandable.")]
+        [TestProperty("Description", "Verifies a group with members stays in the Expandable state whether expanded or collapsed.")]
         public void VerifyGroupHeaderExpandabilityVisualStates()
         {
             TableView tableView = null;
@@ -1354,13 +1380,609 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("Expandable", GetCurrentVisualState(GetGroupHeader(tableView, 0), "ExpandabilityStates"),
                     "A group with members must be in the Expandable state (TableView.idl:373)."));
 
-            RunOnUIThread.Execute(() => GetGroupHeader(tableView, 0).IsExpandable = false);
+            RunOnUIThread.Execute(() => tableView.CollapseGroup(GetGroupInfo(tableView, 0).Key));
 
             SettleLayout(tableView);
 
             RunOnUIThread.Execute(() =>
-                Verify.AreEqual("NotExpandable", GetCurrentVisualState(GetGroupHeader(tableView, 0), "ExpandabilityStates"),
-                    "A group that cannot expand must not advertise an expander."));
+                Verify.AreEqual("Expandable", GetCurrentVisualState(GetGroupHeader(tableView, 0), "ExpandabilityStates"),
+                    "Collapsing a group with members must not change its expandability state."));
+        }
+
+        #endregion
+
+        #region ExpandGroup, CollapseGroup and the group events
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies CollapseGroup/ExpandGroup change only the named group and raise GroupCollapsed/GroupExpanding once each, with no event for a no-op or an unknown key.")]
+        public void VerifyExpandAndCollapseGroupRaiseGroupEvents()
+        {
+            TableView tableView = null;
+            var events = new List<string>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                tableView.GroupExpanding += (s, e) => events.Add("E:" + e.GroupKey);
+                tableView.GroupCollapsed += (s, e) => events.Add("C:" + e.GroupKey);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.CollapseGroup("Engineer");
+                tableView.CollapseGroup("Engineer");
+                tableView.CollapseGroup("NoSuchGroup");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Designer", "Asha", "Ines", "#Engineer", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "only Engineer collapses");
+                Verify.AreEqual("C:Engineer", string.Join(",", events), "One GroupCollapsed for the one change; none for the no-op or unknown key.");
+                events.Clear();
+                tableView.ExpandGroup("Engineer");
+                tableView.ExpandGroup("Designer");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Designer", "Asha", "Ines", "#Engineer", "Diego", "Rafa", "Owen", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "Engineer expands again");
+                Verify.AreEqual("E:Engineer", string.Join(",", events), "One GroupExpanding for Engineer; none for the already-expanded Designer.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies GroupExpanding is raised before the group expands.")]
+        public void VerifyGroupExpandingIsRaisedBeforeTheStateChanges()
+        {
+            TableView tableView = null;
+            bool? expandedInHandler = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var info = GetGroupInfoByKey(tableView, "Designer");
+                tableView.GroupExpanding += (s, e) => expandedInHandler = info.IsExpanded;
+                tableView.ExpandGroup("Designer");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(false, expandedInHandler, "GroupExpanding must be raised while the group is still collapsed.");
+                Verify.IsTrue(GetGroupInfoByKey(tableView, "Designer").IsExpanded, "The group must then expand.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies CollapseAllGroups and ExpandAllGroups raise one event per group whose state changes, and none for groups already in that state.")]
+        public void VerifyBulkExpandCollapseRaisesOneEventPerChangedGroup()
+        {
+            TableView tableView = null;
+            var events = new List<string>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.GroupExpanding += (s, e) => events.Add("E:" + e.GroupKey);
+                tableView.GroupCollapsed += (s, e) => events.Add("C:" + e.GroupKey);
+                tableView.CollapseAllGroups();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("C:Architect,C:Engineer", string.Join(",", events.OrderBy(e => e, StringComparer.Ordinal)),
+                    "CollapseAllGroups must raise GroupCollapsed once for each group it changed.");
+                events.Clear();
+                tableView.ExpandAllGroups();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("E:Architect,E:Designer,E:Engineer", string.Join(",", events.OrderBy(e => e, StringComparer.Ordinal)),
+                    "ExpandAllGroups must raise GroupExpanding once for each group it changed.");
+                events.Clear();
+                tableView.ExpandAllGroups();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => Verify.AreEqual(0, events.Count, "A bulk call that changes nothing must raise nothing."));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a GroupExpanding handler that lazily adds members to the group still ends with the group expanded and showing them.")]
+        public void VerifyGroupExpandingHandlerCanLazyLoadItems()
+        {
+            TableView tableView = null;
+            ObservableCollection<ShapedPerson> items = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                items = new ObservableCollection<ShapedPerson>(MakeShapedPeople());
+                tableView = CreateGroupedTable(MakeShapingView(items, "Role").View);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.GroupExpanding += (s, e) => items.Add(new ShapedPerson("Zoe", "Designer", "Studio"));
+                tableView.ExpandGroup("Designer");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Designer", "Asha", "Ines", "Zoe", "#Engineer", "Diego", "Rafa", "Owen", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "the group must expand and show the lazily added member");
+                Verify.IsTrue(GetGroupInfoByKey(tableView, "Designer").IsExpanded, "The group must report expanded.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a throwing GroupExpanding handler's exception reaches ExpandGroup's caller, as Sorting's does: raised once, the group does not expand, and focus stays in the table; a throwing GroupCollapsed handler's exception reaches the caller after the group collapsed. (The automation peer's Expand posts the expansion to the DispatcherQueue, where a handler's exception fails fast, so it has no throwing row.)")]
+        public void VerifyThrowingGroupHandlerPropagates()
+        {
+            TableView tableView = null;
+            Exception escaped = null;
+            var raised = 0;
+            var throwing = true;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetGroupHeader(tableView, 0).Focus(FocusState.Keyboard), "Precondition: the header takes focus.");
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    raised++;
+                    if (throwing)
+                    {
+                        throw new InvalidOperationException("GroupExpanding handler fault");
+                    }
+                };
+                try
+                {
+                    tableView.ExpandGroup("Designer");
+                }
+                catch (Exception e)
+                {
+                    escaped = e;
+                }
+
+                Verify.AreEqual(1, raised, "ExpandGroup must raise GroupExpanding synchronously.");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNotNull(escaped, "The handler's exception reaches the expand request's caller.");
+                Verify.IsTrue(escaped?.Message.Contains("GroupExpanding handler fault") == true, $"It is the handler's exception: {escaped?.Message}");
+                Verify.AreEqual(1, raised, "GroupExpanding must be raised exactly once.");
+                var info = GetGroupInfoByKey(tableView, "Designer");
+                Verify.IsNotNull(info, "The Designer header is realized.");
+                Verify.IsFalse(info?.IsExpanded ?? true, "A throwing GroupExpanding stops the expansion.");
+                var focused = FocusManager.GetFocusedElement(tableView.XamlRoot) as DependencyObject;
+                var inTable = false;
+                for (var current = focused; current != null; current = VisualTreeHelper.GetParent(current))
+                {
+                    inTable |= ReferenceEquals(current, tableView);
+                }
+                Verify.IsTrue(inTable, "Focus must stay inside the table.");
+
+                throwing = false;
+                tableView.ExpandAllGroups();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                escaped = null;
+                tableView.GroupCollapsed += (s, e) => throw new InvalidOperationException("GroupCollapsed handler fault");
+                try
+                {
+                    tableView.CollapseGroup("Designer");
+                }
+                catch (Exception e)
+                {
+                    escaped = e;
+                }
+                Verify.IsNotNull(escaped, "The GroupCollapsed handler's exception reaches the caller.");
+            });
+
+            // The rows were rebuilt for the collapse; read the header once they are realized again.
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var info = GetGroupInfoByKey(tableView, "Designer");
+                Verify.IsNotNull(info, "The Designer header is realized after the collapse.");
+                Verify.IsFalse(info?.IsExpanded ?? true, "The group collapsed before GroupCollapsed was raised.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a GroupExpanding handler that calls ExpandGroup on the same group is a no-op: one event, the group expanded, no recursion.")]
+        [TestProperty("data:Route", "{Peer, ExpandGroup}")]
+        public void VerifyGroupExpandingHandlerReexpandingSameGroupIsNoOp()
+        {
+            var route = ((string)TestContext.DataRow["Route"]).Trim();
+            TableView tableView = null;
+            var raised = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    // Bounded so a broken guard fails the test instead of overflowing the stack.
+                    if (++raised < 5)
+                    {
+                        tableView.ExpandGroup(e.GroupKey);
+                    }
+                };
+                if (route == "Peer")
+                {
+                    GetExpandCollapseProvider(tableView, 0).Expand();
+                }
+                else
+                {
+                    tableView.ExpandGroup("Designer");
+                }
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, raised, $"{route}: GroupExpanding must be raised once.");
+                Verify.IsTrue(GetGroupInfoByKey(tableView, "Designer").IsExpanded, $"{route}: the group must be expanded.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a GroupExpanding handler that calls CollapseGroup on the same group cannot reverse the pinned direction: state and events stay consistent.")]
+        public void VerifyGroupExpandingHandlerCollapsingSameGroupKeepsStateConsistent()
+        {
+            TableView tableView = null;
+            var events = new List<string>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.GroupCollapsed += (s, e) => events.Add("C:" + e.GroupKey);
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    events.Add("E:" + e.GroupKey);
+                    tableView.CollapseGroup(e.GroupKey);
+                };
+                GetExpandCollapseProvider(tableView, 0).Expand();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, events.Count(e => e.StartsWith("E:", StringComparison.Ordinal)), "GroupExpanding must be raised once.");
+                var expanded = GetGroupInfoByKey(tableView, "Designer").IsExpanded;
+                var lastWasCollapse = events.Last().StartsWith("C:", StringComparison.Ordinal);
+                Verify.AreEqual(!lastWasCollapse, expanded, $"The final state must match the last event; events [{string.Join(", ", events)}].");
+                Verify.AreEqual(expanded, GetProjectedLabels(tableView, includeCount: false).Contains("Asha"), "The projection must match the reported state.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a GroupExpanding handler that swaps ItemsSource to a source with the same keys does not apply the expansion to the new source's groups.")]
+        public void VerifyGroupExpandingHandlerSwappingItemsSourceLeavesNewGroupsAlone()
+        {
+            TableView tableView = null;
+            var events = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var swapped = false;
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    events++;
+                    if (!swapped)
+                    {
+                        swapped = true;
+                        tableView.ItemsSource = MakeShapingView(MakeShapedPeople(), "Role").View;
+                    }
+                };
+                tableView.GroupCollapsed += (s, e) => events++;
+                tableView.ExpandGroup("Designer");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, events, "Only the original GroupExpanding may be raised.");
+                VerifySequence(new[] { "#Designer", "Asha", "Ines", "#Engineer", "Diego", "Rafa", "Owen", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "the new source's groups must be in their default state");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a GroupCollapsed handler that swaps ItemsSource and focuses a column header keeps that focus: the collapsed header's focus restore, armed before the event, does not move focus to the same-key header of the new source.")]
+        public void VerifyGroupCollapsedHandlerSwappingItemsSourceKeepsItsFocus()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            var headerFocused = false;
+            RunOnUIThread.Execute(() =>
+            {
+                var swapped = false;
+                tableView.GroupCollapsed += (s, e) =>
+                {
+                    if (swapped)
+                    {
+                        return;
+                    }
+                    swapped = true;
+                    tableView.ItemsSource = MakeShapingView(MakeShapedPeople(), "Role").View;
+                    headerFocused = ((Control)GetHeaderCell(tableView, 0)).Focus(FocusState.Keyboard);
+                };
+                Verify.IsTrue(GetGroupHeader(tableView, 0).Focus(FocusState.Keyboard), "Precondition: the group header takes keyboard focus.");
+                GetExpandCollapseProvider(tableView, 0).Collapse();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(headerFocused, "Precondition: the handler focused a column header.");
+                var headerCell = GetHeaderCell(tableView, 0);
+                var node = FocusManager.GetFocusedElement(tableView.XamlRoot) as DependencyObject;
+                while (node != null && !(node is TableViewGroupHeader) && node != headerCell)
+                {
+                    node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
+                }
+                Verify.AreSame(headerCell, node, $"Focus stays on the column header the handler focused (now in {node?.GetType().Name ?? "(none)"}).");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a GroupExpanding handler that swaps ItemsSource and focuses a row of the new source keeps that focus: the superseded expansion's focus restore does not move it to the same-key header.")]
+        public void VerifyGroupExpandingHandlerSwappingItemsSourceKeepsItsFocus()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            var rowFocused = false;
+            RunOnUIThread.Execute(() =>
+            {
+                var swapped = false;
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    if (swapped)
+                    {
+                        return;
+                    }
+                    swapped = true;
+                    tableView.ItemsSource = MakeShapingView(MakeShapedPeople(), "Role").View;
+                    tableView.UpdateLayout();
+                    var index = GetProjectedLabels(tableView, includeCount: false).IndexOf("Diego");
+                    rowFocused = GetRowsRepeater(tableView).TryGetElement(index) is TableViewRow row && row.Focus(FocusState.Programmatic);
+                };
+                Verify.IsTrue(GetGroupHeader(tableView, 0).Focus(FocusState.Keyboard), "Precondition: the header takes keyboard focus.");
+                GetExpandCollapseProvider(tableView, 0).Expand();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(rowFocused, "Precondition: the handler focused a row of the new source.");
+                var node = FocusManager.GetFocusedElement(tableView.XamlRoot) as DependencyObject;
+                while (node != null && !(node is TableViewRow) && !(node is TableViewGroupHeader))
+                {
+                    node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
+                }
+                Verify.IsTrue(node is TableViewRow, $"Focus stays on the row the handler focused (now on {node?.GetType().Name ?? "(none)"}).");
+                Verify.AreEqual("Diego", Person(((TableViewRow)node).DataContext).Name);
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a GroupExpanding handler that swaps ItemsSource and then collapses and expands the same key on the new source leaves the new group expanded.")]
+        public void VerifyExpandGroupOnSwappedSourceFromGroupExpandingHandler()
+        {
+            TableView tableView = null;
+            var events = new List<string>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var swapped = false;
+                tableView.GroupCollapsed += (s, e) => events.Add("C:" + e.GroupKey);
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    events.Add("E:" + e.GroupKey);
+                    if (swapped)
+                    {
+                        return;
+                    }
+
+                    swapped = true;
+                    tableView.ItemsSource = MakeShapingView(MakeShapedPeople(), "Role").View;
+                    tableView.UpdateLayout();
+                    // Same identity, new source: the re-entrancy guard for the old source must not drop these.
+                    tableView.CollapseGroup("Designer");
+                    tableView.ExpandGroup("Designer");
+                };
+                tableView.ExpandGroup("Designer");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("E:Designer,C:Designer,E:Designer", string.Join(",", events),
+                    "The new source's group must raise its own collapse and expand.");
+                VerifySequence(new[] { "#Designer", "Asha", "Ines", "#Engineer", "Diego", "Rafa", "Owen", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "the new source's group must end expanded");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandAllGroups with a GroupExpanding handler that regroups raises no event for groups whose state never changes.")]
+        public void VerifyBulkExpandWithRegroupingHandlerRaisesOnlyForChangedGroups()
+        {
+            TableView tableView = null;
+            CollectionViewSource source = null;
+            var events = new List<string>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = MakeShapingView(MakeShapedPeople(), "Role");
+                tableView = CreateGroupedTable(source.View);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.CollapseGroup("Designer"));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    events.Add("E:" + e.GroupKey);
+                    source.Refresh();
+                };
+                tableView.GroupCollapsed += (s, e) => events.Add("C:" + e.GroupKey);
+                tableView.ExpandAllGroups();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("E:Designer", string.Join(",", events), "Only the collapsed group may raise an event, exactly once.");
+                Verify.IsTrue(GetProjectedLabels(tableView, includeCount: false).Contains("Asha"), "Every group must end expanded.");
+            });
         }
 
         #endregion
@@ -1372,7 +1994,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifySelectionSurvivesRegroupWhenKeyChanges()
         {
             TableView tableView = null;
-            TableViewSource source = null;
+            CollectionViewSource source = null;
             ShapedPerson ines = null;
             var changes = 0;
 
@@ -1380,10 +2002,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var people = MakeShapedPeople();
                 ines = people.First(person => person.Name == "Ines");
-                source = TableViewSource.From(people);
-                source.GroupBy(o => Person(o).Role);
+                source = MakeShapingView(people, "Role");
 
-                tableView = CreateGroupedTable(source);
+                tableView = CreateGroupedTable(source.View);
                 LoadContent(tableView);
             });
 
@@ -1403,8 +2024,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 tableView.SelectionChanged += (s, e) => changes++;
-                // GroupBy takes a delegate, so the app re-declares it after a key change.
-                source.GroupBy(o => Person(o).Role);
+                // A property edit is not a collection change; the app refreshes the view.
+                source.Refresh();
             });
 
             SettleLayout(tableView);
@@ -1423,15 +2044,467 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         #endregion
+
+        #region Group objects: TableViewGroupInfo.Group, the group events' Group, ExpandGroup(group)
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies TableViewGroupInfo.Group is the view's ICollectionViewGroup for the header, also through ICustomPropertyProvider, and GroupCollapsed reports the same object.")]
+        public void VerifyGroupInfoGroupIsTheViewsGroup()
+        {
+            TableView tableView = null;
+            ICollectionView view = null;
+            var collapsed = new List<object>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                view = MakeShapingView(MakeShapedPeople(), "Role").View;
+                tableView = CreateGroupedTable(view);
+                tableView.GroupCollapsed += (s, e) => collapsed.Add(e.Group);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(3, view.CollectionGroups.Count, "Precondition: three groups.");
+                for (var i = 0; i < view.CollectionGroups.Count; i++)
+                {
+                    var info = GetGroupInfo(tableView, i);
+                    Verify.IsTrue(view.CollectionGroups[i] is ICollectionViewGroup, $"Precondition: group {i} is an ICollectionViewGroup.");
+                    Verify.AreSame(view.CollectionGroups[i], info.Group, $"Header {i} ('{info.Key}') must expose the view's group object.");
+                    Verify.AreSame(info.Group, ((ICustomPropertyProvider)(object)info).GetCustomProperty("Group")?.GetValue(info), $"Header {i}: {{Binding Group}} reads the same object.");
+                }
+
+                tableView.CollapseGroup("Engineer");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, collapsed.Count, "One GroupCollapsed.");
+                Verify.AreSame(view.CollectionGroups[1], collapsed.FirstOrDefault(), "GroupCollapsed.Group must be the Engineer group object.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandGroup and CollapseGroup given a group object (TableViewGroupInfo.Group, or the TableViewGroupInfo itself) change exactly that subgroup when another subgroup has the same key, and the group events report it.")]
+        public void VerifyExpandAndCollapseGroupByObjectTargetOneOfTwoSubgroupsWithOneKey()
+        {
+            TableView tableView = null;
+            var events = new List<(string Kind, object Key, object Group)>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople();
+                people.Add(new ShapedPerson("Zoe", "Designer", "Platform"));
+                var cvs = MakeShapingView(people, "DepartmentName");
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                tableView = CreateShapedTable(cvs.View);
+                tableView.GroupExpanding += (s, e) => events.Add(("E", e.GroupKey, e.Group));
+                tableView.GroupCollapsed += (s, e) => events.Add(("C", e.GroupKey, e.Group));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            TableViewGroupInfo studioDesigner = null;
+            TableViewGroupInfo platformDesigner = null;
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Studio", "#Designer", "Asha", "Ines", "#Platform", "#Engineer", "Diego", "Rafa", "Owen", "#Designer", "Zoe", "#Research", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "precondition: Designer is a subgroup of Studio and of Platform");
+                studioDesigner = GetGroupInfo(tableView, 1);
+                platformDesigner = GetGroupInfo(tableView, 4);
+                Verify.IsNotNull(platformDesigner.Group, "A subgroup header exposes its group object.");
+                Verify.AreNotSame(studioDesigner.Group, platformDesigner.Group, "Precondition: two distinct Designer subgroups.");
+                Verify.AreEqual(1, platformDesigner.Level, "Precondition: a subgroup.");
+
+                tableView.CollapseGroup(platformDesigner.Group);
+            });
+
+            SettleLayout(tableView);
+
+            object platformDesignerGroup = null;
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Studio", "#Designer", "Asha", "Ines", "#Platform", "#Engineer", "Diego", "Rafa", "Owen", "#Designer", "#Research", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "only Platform's Designer subgroup collapses");
+                Verify.AreEqual(1, events.Count, "One event.");
+                Verify.AreEqual("C", events[0].Kind, "GroupCollapsed.");
+                Verify.AreEqual("Designer", events[0].Key as string, "GroupCollapsed.GroupKey.");
+                Verify.AreSame(platformDesigner.Group, events[0].Group, "GroupCollapsed.Group is the subgroup that collapsed.");
+                platformDesignerGroup = platformDesigner.Group;
+                events.Clear();
+
+                // The projection itself names its group too.
+                tableView.ExpandGroup(GetGroupInfo(tableView, 4));
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetProjectedLabels(tableView, includeCount: false).Contains("Zoe"), "Platform's Designer subgroup expands again.");
+                Verify.AreEqual(1, events.Count, "One event.");
+                Verify.AreEqual("E", events[0].Kind, "GroupExpanding.");
+                Verify.AreSame(platformDesignerGroup, events[0].Group, "GroupExpanding.Group is the subgroup that expands.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies CollapseGroup given a subgroup's group object collapses that subgroup when a top-level group has the same key, which CollapseGroup(key) would collapse instead.")]
+        public void VerifyCollapseGroupBySubgroupObjectWhenATopLevelGroupHasItsKey()
+        {
+            TableView tableView = null;
+            var collapsed = new List<object>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = new List<ShapedPerson>
+                {
+                    new ShapedPerson("Asha", "Designer", "Studio"),
+                    new ShapedPerson("Ines", "Designer", "Studio"),
+                    new ShapedPerson("Kai", "Engineer", "Designer"),
+                };
+                var cvs = MakeShapingView(people, "DepartmentName");
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                tableView = CreateShapedTable(cvs.View);
+                tableView.GroupCollapsed += (s, e) => collapsed.Add(e.Group);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            object subgroup = null;
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Studio", "#Designer", "Asha", "Ines", "#Designer", "#Engineer", "Kai" },
+                    GetProjectedLabels(tableView, includeCount: false), "precondition: a Designer subgroup and a Designer department");
+                Verify.AreEqual(1, GetGroupInfo(tableView, 1).Level, "Precondition: header 1 is the subgroup.");
+                subgroup = GetGroupInfo(tableView, 1).Group;
+                tableView.CollapseGroup(subgroup);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Studio", "#Designer", "#Designer", "#Engineer", "Kai" },
+                    GetProjectedLabels(tableView, includeCount: false), "the subgroup collapses, not the top-level group with its key");
+                Verify.AreEqual(1, collapsed.Count, "One GroupCollapsed.");
+                Verify.AreSame(subgroup, collapsed.FirstOrDefault(), "GroupCollapsed.Group is the subgroup.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandGroup and CollapseGroup given a group object the view replaced (Refresh) do nothing and raise no event.")]
+        public void VerifyStaleGroupObjectIsNoOp()
+        {
+            TableView tableView = null;
+            ICollectionView view = null;
+            var events = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                view = MakeShapingView(MakeShapedPeople(), "Role").View;
+                tableView = CreateGroupedTable(view);
+                tableView.GroupExpanding += (s, e) => events++;
+                tableView.GroupCollapsed += (s, e) => events++;
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            object stale = null;
+            RunOnUIThread.Execute(() =>
+            {
+                stale = GetGroupInfo(tableView, 0).Group;
+                ((ICollectionViewShaping)view).Refresh();
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNotNull(stale, "Precondition: the header exposed its group.");
+                Verify.AreNotSame(stale, view.CollectionGroups[0], "Precondition: Refresh replaced the group objects.");
+                Verify.AreSame(view.CollectionGroups[0], GetGroupInfo(tableView, 0).Group, "The header now exposes the new group object.");
+                tableView.CollapseGroup(stale);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, events, "A stale group object changes nothing.");
+                VerifySequence(new[] { "#Designer", "Asha", "Ines", "#Engineer", "Diego", "Rafa", "Owen", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "every group stays expanded");
+            });
+        }
+
+        #endregion
+
+        #region StartBringItemIntoView(Object)
+
+        // Short, so a row near the end needs a scroll: Department, then Role.
+        private static TableView CreateShortNestedTable(List<ShapedPerson> people)
+        {
+            var cvs = MakeShapingView(people, "DepartmentName");
+            cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+            return CreateTableView(cvs.View, headers: new[] { "Name", "Role" }, width: 500, height: 150);
+        }
+
+        private static bool IsRowInViewport(TableView tableView, object item)
+        {
+            var index = tableView.IndexOf(item);
+            var row = index < 0 ? null : GetRowsRepeater(tableView).TryGetElement(index) as FrameworkElement;
+            if (row == null)
+            {
+                return false;
+            }
+
+            var scroller = GetBodyScroller(tableView);
+            var top = row.TransformToVisual(scroller).TransformPoint(new global::Windows.Foundation.Point(0.0, 0.0)).Y;
+            return top >= -0.5 && top + row.ActualHeight <= scroller.ViewportHeight + 0.5;
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView(item) for an item inside a collapsed subgroup of a collapsed group expands both, outermost first, raising GroupExpanding for each, and brings the item's row into view.")]
+        public void VerifyStartBringItemIntoViewExpandsCollapsedAncestors()
+        {
+            TableView tableView = null;
+            List<ShapedPerson> people = null;
+            var events = new List<string>();
+            var groups = new List<object>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople();
+                tableView = CreateShortNestedTable(people);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            object platform = null;
+            object engineer = null;
+            RunOnUIThread.Execute(() =>
+            {
+                // Groups: Studio, Platform, Research. A top-level group's Group is the group of its subgroups.
+                var view = (ICollectionView)tableView.ItemsSource;
+                platform = view.CollectionGroups[1];
+                engineer = ((ICollectionViewGroup)((ICollectionViewGroup)platform).Group).GroupItems[0];
+                tableView.CollapseGroup("Engineer");
+                tableView.CollapseGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            var rafa = people.First(p => p.Name == "Rafa");
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(-1, tableView.IndexOf(rafa), "Precondition: Rafa is hidden under collapsed groups.");
+                tableView.GroupExpanding += (s, e) => { events.Add("E:" + e.GroupKey); groups.Add(e.Group); };
+                tableView.GroupCollapsed += (s, e) => events.Add("C:" + e.GroupKey);
+                tableView.StartBringItemIntoView(rafa, null);
+                Verify.AreEqual("E:Platform,E:Engineer", string.Join(",", events), "The collapsed groups expand outermost first, synchronously.");
+            });
+
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, groups.Count, "Two GroupExpanding.");
+                Verify.AreSame(platform, groups.FirstOrDefault(), "The first GroupExpanding is Platform's.");
+                Verify.AreSame(engineer, groups.LastOrDefault(), "The second is Platform's Engineer subgroup.");
+                Verify.IsTrue(tableView.IndexOf(rafa) > 0, "Rafa is displayed.");
+                Verify.IsTrue(GetBodyScroller(tableView).VerticalOffset > 0, "Precondition: the row needed a scroll.");
+                Verify.IsTrue(IsRowInViewport(tableView, rafa), "Rafa's row is realized and in view.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView(item) for an item the view does not show (filtered out, or never in the source) or null does nothing: no group expands, no event, no scroll.")]
+        public void VerifyStartBringItemIntoViewForItemNotInViewIsNoOp()
+        {
+            TableView tableView = null;
+            List<ShapedPerson> people = null;
+            var events = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople();
+                var cvs = MakeShapingView(people, "DepartmentName");
+                cvs.GroupDescriptions.Add(new PropertyGroupDescription("Role"));
+                ((ICollectionViewShaping)cvs.View).Filter = item => ((ShapedPerson)item).Name != "Owen";
+                tableView = CreateTableView(cvs.View, headers: new[] { "Name", "Role" }, width: 500, height: 150);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.CollapseAllGroups();
+                tableView.GroupExpanding += (s, e) => events++;
+                tableView.GroupCollapsed += (s, e) => events++;
+                tableView.StartBringItemIntoView(people.First(p => p.Name == "Owen"), null);
+                tableView.StartBringItemIntoView(new ShapedPerson("Nobody", "Engineer", "Platform"), null);
+                tableView.StartBringItemIntoView(null, null);
+            });
+
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, events, "No group expands for an item the view does not show.");
+                Verify.AreEqual(3, GetProjectedCount(tableView), "Every group stays collapsed: three headers.");
+                Verify.AreEqual(0.0, GetBodyScroller(tableView).VerticalOffset, "Nothing scrolls.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a GroupExpanding handler that replaces ItemsSource during StartBringItemIntoView(item) stops the request: no crash, the remaining groups are not expanded in the new source, and the new rows are not scrolled to the item.")]
+        public void VerifyStartBringItemIntoViewStopsWhenGroupExpandingHandlerSwapsItemsSource()
+        {
+            TableView tableView = null;
+            List<ShapedPerson> people = null;
+            var events = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople();
+                tableView = CreateShortNestedTable(people);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.CollapseGroup("Engineer");
+                tableView.CollapseGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    if (events++ == 0)
+                    {
+                        // The same people, so a stale request would still find the item in the new rows.
+                        tableView.ItemsSource = MakeShapingView(people, "Role").View;
+                    }
+                };
+                tableView.StartBringItemIntoView(people.First(p => p.Name == "Owen"), null);
+            });
+
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, events, "Only the first GroupExpanding is raised; the request stops with the swap.");
+                Verify.AreEqual(9, GetProjectedCount(tableView), "The new source shows its own default state: three expanded groups over six rows.");
+                Verify.AreEqual(0.0, GetBodyScroller(tableView).VerticalOffset, "The new rows are not scrolled to the item.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a later StartBringItemIntoView(item) that is a no-op (null, or an item the view does not show) still supersedes a pending request: nothing scrolls.")]
+        public void VerifyNoOpStartBringItemIntoViewSupersedesAPendingRequest()
+        {
+            TableView tableView = null;
+            List<ShapedPerson> people = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople();
+                tableView = CreateShortNestedTable(people);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.StartBringItemIntoView(people.First(p => p.Name == "Mei"), null);
+                tableView.StartBringItemIntoView(null, null);
+            });
+
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+                Verify.AreEqual(0.0, GetBodyScroller(tableView).VerticalOffset, "The superseded request must not scroll."));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView(item) called from the GroupExpanding handler of the item's outer group expands the inner group only after the outer one, and brings the item into view.")]
+        public void VerifyStartBringItemIntoViewFromGroupExpandingHandlerExpandsOutermostFirst()
+        {
+            TableView tableView = null;
+            List<ShapedPerson> people = null;
+            var events = new List<string>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople();
+                tableView = CreateShortNestedTable(people);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.CollapseGroup("Engineer");
+                tableView.CollapseGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            var rafa = people.First(p => p.Name == "Rafa");
+            RunOnUIThread.Execute(() =>
+            {
+                var inPlatformHandler = false;
+                tableView.GroupExpanding += (s, e) =>
+                {
+                    events.Add((inPlatformHandler ? "nested " : "") + e.GroupKey);
+                    if ((string)e.GroupKey == "Platform")
+                    {
+                        inPlatformHandler = true;
+                        tableView.StartBringItemIntoView(rafa, null);
+                        inPlatformHandler = false;
+                    }
+                };
+                tableView.ExpandGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("Platform,Engineer", string.Join(",", events), "Engineer expands after Platform, not inside Platform's handler.");
+                Verify.IsTrue(IsRowInViewport(tableView, rafa), "Rafa's row is realized and in view.");
+            });
+        }
+
+        #endregion
     }
 
     internal static class TableViewGroupingTestHelpers
     {
         internal static TableView CreateGroupedTable()
         {
-            var source = TableViewSource.From(MakeShapedPeople());
-            source.GroupBy(o => Person(o).Role);
-            return CreateGroupedTable(source);
+            return CreateGroupedTable(MakeShapingView(MakeShapedPeople(), "Role").View);
         }
 
         // Tall enough that every header and row in these fixtures realizes, so TryGetElement never

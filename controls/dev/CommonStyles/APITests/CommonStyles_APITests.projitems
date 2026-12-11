@@ -12,9 +12,11 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)BaselineResources2dot5stable.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)CommonStylesTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Perf2026VisualStateSetterTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)CalendarViewTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)CornerRadiusToThicknessConverterTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GeneratedPropertyAccessorCoverageTests.cs" Condition="$(SolutionName) != 'MUXControlsInnerLoop'" />
     <Compile Include="$(MSBuildThisFileDirectory)XamlMetadataCoverageTests.cs" Condition="$(SolutionName) != 'MUXControlsInnerLoop'" />
+    <Compile Include="$(MSBuildThisFileDirectory)RadioMenuFlyoutItemCoverageTests.cs" />
   </ItemGroup>
 </Project>
