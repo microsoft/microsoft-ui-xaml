@@ -161,11 +161,15 @@
     <ClInclude Include="input\DManip\ScrollContentPresenterPublicApiTests.h" />
     <ClInclude Include="input\DManip\ScrollViewerHeaders.h" />
     <ClInclude Include="input\DManip\ScrollViewerDManipInputCoverageIntegrationTests.h" />
+    <ClInclude Include="input\DManip\ListViewAutoScrollInputCoverageIntegrationTests.h" />
+    <ClInclude Include="input\DManip\ScrollViewerDManipInterruptInputCoverageIntegrationTests.h" />
+    <ClInclude Include="input\DManip\ScrollViewerViewportLifecycleInputCoverageIntegrationTests.h" />
     <ClInclude Include="input\DManip\SetContact.h" />
     <ClInclude Include="input\DManip\StickyHeaders.h" />
     <ClInclude Include="input\DManip\Sync.h" />
     <ClInclude Include="input\DManip\TextBox.h" />
     <ClInclude Include="input\DragDrop\BasicDragDropTests.h" />
+    <ClInclude Include="input\DragDrop\DragDropInputCoverageIntegrationTests.h" />
     <ClInclude Include="input\ElementSoundPlayer\ElementSoundPlayerTests.h" />
     <ClInclude Include="input\Engagement\BasicEngagementTests.h" />
     <ClInclude Include="input\Focus\AllowFocusOnInteractionTests.h" />
@@ -188,6 +192,7 @@
     <ClInclude Include="input\Keyboard\BasicKeyboardTests.h" />
     <ClInclude Include="input\Keyboard\WindowMessageInputCoverageIntegrationTests.h" />
     <ClInclude Include="input\Pointer\BasicPointerTests.h" />
+    <ClInclude Include="input\Pointer\PointerGestureInputCoverageIntegrationTests.h" />
     <ClInclude Include="input\Pointer\CoreWindowInteropTests.h" />
     <ClInclude Include="input\Pointer\PointerRegressionTests.h" />
     <ClInclude Include="input\Pointer\ReplayPointerUpdateTests.h" />
@@ -312,6 +317,9 @@
     <ClCompile Include="input\DManip\ScrollContentPresenterPublicApiTests.cpp" />
     <ClCompile Include="input\DManip\ScrollViewerHeaders.cpp" />
     <ClCompile Include="input\DManip\ScrollViewerDManipInputCoverageIntegrationTests.cpp" />
+    <ClCompile Include="input\DManip\ListViewAutoScrollInputCoverageIntegrationTests.cpp" />
+    <ClCompile Include="input\DManip\ScrollViewerDManipInterruptInputCoverageIntegrationTests.cpp" />
+    <ClCompile Include="input\DManip\ScrollViewerViewportLifecycleInputCoverageIntegrationTests.cpp" />
     <ClCompile Include="input\DManip\Redirection.cpp" />
     <ClCompile Include="input\DManip\StickyHeaders.cpp" />
     <ClCompile Include="input\DManip\ListBox.cpp" />
@@ -324,6 +332,7 @@
     <ClCompile Include="input\DManip\SetContact.cpp" />
     <ClCompile Include="input\DManip\Sync.cpp" />
     <ClCompile Include="input\DragDrop\BasicDragDropTests.cpp" />
+    <ClCompile Include="input\DragDrop\DragDropInputCoverageIntegrationTests.cpp" />
     <ClCompile Include="input\ElementSoundPlayer\ElementSoundPlayerTests.cpp" />
     <ClCompile Include="input\Engagement\BasicEngagementTests.cpp" />
     <ClCompile Include="input\Focus\BasicFocusTests.cpp" />
@@ -346,6 +355,7 @@
     <ClCompile Include="input\Keyboard\BasicKeyboardTests.cpp" />
     <ClCompile Include="input\Keyboard\WindowMessageInputCoverageIntegrationTests.cpp" />
     <ClCompile Include="input\Pointer\BasicPointerTests.cpp" />
+    <ClCompile Include="input\Pointer\PointerGestureInputCoverageIntegrationTests.cpp" />
     <ClCompile Include="input\Pointer\ReplayPointerUpdateTests.cpp" />
     <ClCompile Include="input\Pointer\PointerReentrancyTests.cpp" />
     <ClCompile Include="input\Pointer\PointerRegressionTests.cpp" />

@@ -32,6 +32,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that a WM_CONTEXTMENU window message (what a keyboard context menu request produces) raises one RightTapped on the focused element, positioned at its center, and is reported as handled by XAML whether or not the app handles the RightTapped event.")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(InputLanguageChangeMessageSetsEmptyTextBoxDirection)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that XAML reports WM_INPUTLANGCHANGE as handled with a Button or a TextBox focused, that a digit typed into a focused, emptied TextBox with DetectFromContent alignment starts in the right half after switching to a right-to-left input language and in the left half after switching back, and that a language change leaves existing text, selection and focus unchanged.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
         };
 
     } } }

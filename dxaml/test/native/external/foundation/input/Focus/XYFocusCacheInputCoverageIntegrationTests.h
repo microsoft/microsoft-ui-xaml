@@ -25,6 +25,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(RepeatedDirectionalSearchWithoutCandidateInOneTick)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that repeating a directional search that has no candidate within one UI tick keeps returning no element in all four directions, and that a candidate added later is found after the next tick.")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(AutoFocusWeightOverridesApplyToContentRootsCreatedAfterwards)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that with the auto-focus weight overrides enabled and no weights configured, a XAML island created while they are enabled finds no directional candidate and keeps focus, whereas an island created before the overrides finds the element below and moves focus to it.")
+                // The weights a content root applies are shared by every content root in the process and are not reset when the overrides are removed, so the test runs in its own process.
+                TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
         };
 
     } } }

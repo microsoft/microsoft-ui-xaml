@@ -10,7 +10,9 @@
 #include <SafeEventRegistration.h>
 #include <FocusTestHelper.h>
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -275,6 +277,181 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         VERIFY_ARE_EQUAL(2, observation->count);
         VERIFY_IS_TRUE(observation->sourceIsButton);
         VERIFY_IS_TRUE(observation->handled);
+    }
+
+    void WindowMessageInputCoverageIntegrationTests::InputLanguageChangeMessageSetsEmptyTextBoxDirection()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        RunOnUIThread([&]()
+        {
+            root = ref new xaml_controls::StackPanel();
+            root->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            button = ref new xaml_controls::Button();
+            button->Content = L"Button";
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Width = 300;
+            textBox->TextAlignment = xaml::TextAlignment::DetectFromContent;
+            root->Children->Append(button);
+            root->Children->Append(textBox);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The test uses two known keyboard layouts on the UI thread, US English (left-to-right) and Hebrew
+        // (right-to-left), starting from US English, and restores the ambient layout afterwards. Layouts that were not
+        // loaded before the test are unloaded again.
+        struct KeyboardLayouts
+        {
+            HKL ambient = nullptr;
+            HKL english = nullptr;
+            HKL hebrew = nullptr;
+            bool englishWasLoaded = false;
+            bool hebrewWasLoaded = false;
+        };
+        auto layouts = std::make_shared<KeyboardLayouts>();
+        RunOnUIThread([layouts]()
+        {
+            layouts->ambient = ::GetKeyboardLayout(0);
+            const int count = ::GetKeyboardLayoutList(0, nullptr);
+            std::vector<HKL> loaded(count > 0 ? count : 0);
+            if (count > 0)
+            {
+                ::GetKeyboardLayoutList(count, loaded.data());
+            }
+            layouts->hebrew = ::LoadKeyboardLayoutW(L"0000040D", 0);
+            layouts->hebrewWasLoaded = std::find(loaded.begin(), loaded.end(), layouts->hebrew) != loaded.end();
+            layouts->english = ::LoadKeyboardLayoutW(L"00000409", KLF_ACTIVATE);
+            layouts->englishWasLoaded = std::find(loaded.begin(), loaded.end(), layouts->english) != loaded.end();
+        });
+        auto restoreLayout = wil::scope_exit([layouts]()
+        {
+            try
+            {
+                RunOnUIThread([layouts]()
+                {
+                    if (layouts->ambient)
+                    {
+                        ::ActivateKeyboardLayout(layouts->ambient, 0);
+                    }
+                    if (layouts->hebrew && !layouts->hebrewWasLoaded && layouts->hebrew != layouts->ambient)
+                    {
+                        ::UnloadKeyboardLayout(layouts->hebrew);
+                    }
+                    if (layouts->english && !layouts->englishWasLoaded && layouts->english != layouts->ambient)
+                    {
+                        ::UnloadKeyboardLayout(layouts->english);
+                    }
+                });
+            }
+            catch (...)
+            {
+            }
+        });
+        LOG_OUTPUT(L"Ambient layout 0x%p; US English layout 0x%p (already loaded=%d); Hebrew layout 0x%p (already loaded=%d)",
+            layouts->ambient, layouts->english, layouts->englishWasLoaded, layouts->hebrew, layouts->hebrewWasLoaded);
+        VERIFY_IS_NOT_NULL(layouts->english);
+        VERIFY_IS_NOT_NULL(layouts->hebrew);
+        VERIFY_ARE_EQUAL(0x0409, static_cast<int>(LOWORD(reinterpret_cast<uintptr_t>(layouts->english))));
+        VERIFY_ARE_EQUAL(0x040D, static_cast<int>(LOWORD(reinterpret_cast<uintptr_t>(layouts->hebrew))));
+
+        // WM_INPUTLANGCHANGE carries the new input locale (the layout handle) in lParam.
+        const UINT englishLocale = static_cast<UINT>(reinterpret_cast<uintptr_t>(layouts->english));
+        const UINT hebrewLocale = static_cast<UINT>(reinterpret_cast<uintptr_t>(layouts->hebrew));
+
+        xaml::XamlRoot^ xamlRoot = nullptr;
+        RunOnUIThread([&]()
+        {
+            xamlRoot = root->XamlRoot;
+        });
+
+        LOG_OUTPUT(L"With a Button focused, XAML handles the input language change.");
+        FocusTestHelper::EnsureFocus(button, xaml::FocusState::Keyboard);
+        VERIFY_IS_TRUE(TestServices::WindowHelper->InjectWindowMessageAndGetHandled(WM_INPUTLANGCHANGE, 0, englishLocale, xamlRoot));
+        VERIFY_IS_TRUE(TestServices::WindowHelper->InjectWindowMessageAndGetHandled(WM_INPUTLANGCHANGE, 0, hebrewLocale, xamlRoot));
+        VERIFY_IS_TRUE(TestServices::WindowHelper->InjectWindowMessageAndGetHandled(WM_INPUTLANGCHANGE, 0, englishLocale, xamlRoot));
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(IsSameObject(button, xaml_input::FocusManager::GetFocusedElement(xamlRoot)));
+        });
+
+        LOG_OUTPUT(L"Focus the TextBox; empty it, switch the input language and type a digit, for English, Hebrew and English again.");
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+
+        const auto changeLanguageAndTypeDigit = [&](UINT locale, const wchar_t* name)
+        {
+            RunOnUIThread([&]()
+            {
+                textBox->Text = L"";
+                ::ActivateKeyboardLayout(reinterpret_cast<HKL>(static_cast<uintptr_t>(locale)), 0);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            const bool handled = TestServices::WindowHelper->InjectWindowMessageAndGetHandled(WM_INPUTLANGCHANGE, 0, locale, xamlRoot);
+            TestServices::WindowHelper->WaitForIdle();
+            // A digit has no direction of its own, so it is placed by the direction of its paragraph.
+            TestServices::KeyboardHelper->PressKeySequence(L"1");
+            TestServices::WindowHelper->WaitForIdle();
+
+            Platform::String^ text = nullptr;
+            float digitX = -1.0f;
+            RunOnUIThread([&]()
+            {
+                text = textBox->Text;
+                if (text != nullptr && text->Length() == 1)
+                {
+                    digitX = textBox->GetRectFromCharacterIndex(0, false).X;
+                }
+            });
+            LOG_OUTPUT(L"%s (0x%08X): handled=%d, text='%s', digit X=%f", name, locale, handled, text ? text->Data() : L"<null>", digitX);
+            VERIFY_IS_TRUE(handled);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"1"), text);
+            return digitX;
+        };
+
+        const float englishDigitX = changeLanguageAndTypeDigit(englishLocale, L"US English");
+        const float hebrewDigitX = changeLanguageAndTypeDigit(hebrewLocale, L"Hebrew");
+        const float englishAgainDigitX = changeLanguageAndTypeDigit(englishLocale, L"US English again");
+
+        double textBoxWidth = 0.0;
+        bool textBoxFocused = false;
+        RunOnUIThread([&]()
+        {
+            textBoxWidth = textBox->ActualWidth;
+            textBoxFocused = IsSameObject(textBox, xaml_input::FocusManager::GetFocusedElement(xamlRoot));
+        });
+        LOG_OUTPUT(L"TextBox width %f", textBoxWidth);
+        VERIFY_IS_TRUE(textBoxFocused);
+
+        // In an empty TextBox that detects its alignment from the content, the paragraph takes the direction of the
+        // input language: text typed after switching to English starts in the left half, after switching to Hebrew
+        // in the right half.
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(englishDigitX, 0.0f);
+        VERIFY_IS_LESS_THAN(englishDigitX, static_cast<float>(textBoxWidth / 2));
+        VERIFY_IS_GREATER_THAN(hebrewDigitX, static_cast<float>(textBoxWidth / 2));
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(englishAgainDigitX, 0.0f);
+        VERIFY_IS_LESS_THAN(englishAgainDigitX, static_cast<float>(textBoxWidth / 2));
+
+        LOG_OUTPUT(L"With text, the input language change leaves the text and the selection alone.");
+        RunOnUIThread([&]()
+        {
+            textBox->Text = L"abc";
+            textBox->Select(1, 1);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_TRUE(TestServices::WindowHelper->InjectWindowMessageAndGetHandled(WM_INPUTLANGCHANGE, 0, hebrewLocale, xamlRoot));
+        VERIFY_IS_TRUE(TestServices::WindowHelper->InjectWindowMessageAndGetHandled(WM_INPUTLANGCHANGE, 0, englishLocale, xamlRoot));
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"abc"), textBox->Text);
+            VERIFY_ARE_EQUAL(1, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(1, textBox->SelectionLength);
+            VERIFY_IS_TRUE(IsSameObject(textBox, xaml_input::FocusManager::GetFocusedElement(xamlRoot)));
+        });
     }
 
     } } }
