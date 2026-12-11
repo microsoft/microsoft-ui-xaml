@@ -195,6 +195,21 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertTrue(json.loads(other.read_text())["run"])
 
 
+class PromotionReviewerTests(unittest.TestCase):
+    def test_tier1_reviewers_first_and_deduplicated(self):
+        from agentstaging.models import StagingCommit
+
+        area_owners = {"areas": [
+            {"id": "C4", "tier": "Tier 2 - WinUI Controls", "reviewers": ["navdev", "shared"],
+             "paths": ["controls/dev/NavigationView/**"]},
+            {"id": "P1", "tier": "Tier 1 - Platform", "reviewers": ["coredev", "Shared"],
+             "paths": ["dxaml/xcp/core/core/**"]}]}
+        commits = [StagingCommit(sha="1", pr=1, files=["controls/dev/NavigationView/a.cpp"]),
+                   StagingCommit(sha="2", pr=2, files=["dxaml/xcp/core/core/b.cpp"])]
+        self.assertEqual(cli.promotion_reviewers(commits, area_owners, exclude={"coredev"}),
+                         ["Shared", "navdev"])
+
+
 class ReviewPrepareTests(unittest.TestCase):
     def test_request_matches_cortex_contract(self):
         from agentstaging import config

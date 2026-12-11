@@ -387,6 +387,33 @@ def cmd_sync_main(args):
     return 1
 
 
+MAX_PROMOTION_REVIEWERS = 15
+
+
+def promotion_reviewers(commits, area_owners, exclude=()):
+    """Area experts for a promotion PR (WI-51): reviewers of every area the batch touches, Tier 1 areas first."""
+    from . import area_tests
+
+    files = sorted({f for c in commits for f in c.files})
+    touched = set(area_tests.areas_for_files(files, area_owners))
+    areas = sorted((a for a in area_owners.get("areas", []) if a["id"] in touched),
+                   key=lambda a: (not str(a.get("tier", "")).startswith("Tier 1"), a["id"]))
+    excluded = {e.lower() for e in exclude if e}
+    out = []
+    for area in areas:
+        for login in area.get("reviewers", []):
+            if login.lower() not in excluded and login.lower() not in {o.lower() for o in out}:
+                out.append(login)
+    return out[:MAX_PROMOTION_REVIEWERS]
+
+
+def github_login(github):
+    try:
+        return (github.http.request("GET", f"{github.api}/user") or {}).get("login", "")
+    except Exception:  # App installation tokens cannot read /user
+        return ""
+
+
 def cmd_promotion_cut(args):
     from . import lkg, promotion
 
@@ -425,6 +452,9 @@ def cmd_promotion_cut(args):
     record["expectedHeadSha"] = latest.sha
     store.create("promotions", manifest["branch"], record)
     github.add_labels(pr["number"], ["promotion"])
+    reviewers = promotion_reviewers(commits, config.load_area_owners(), exclude={github_login(github)})
+    if reviewers:
+        github.request_reviewers(pr["number"], reviewers)
     for key in recut_keys:
         store.update("promotions", key, lambda v: dict(v, recutDone=True))
     return 0
