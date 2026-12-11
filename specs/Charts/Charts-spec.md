@@ -124,8 +124,8 @@ Use dimensions of equal length. When a category x dimension is bound, y values p
 are not plotted. Otherwise the chart uses the longest bound dimension and treats absent entries in
 shorter numeric dimensions as missing values. `LineSeries` and `BarSeries` do not plot a point
 whose required numeric value is missing. `AreaSeries` plots a missing y/value entry as zero, except
-when the category x dimension contains a missing or non-finite value, in which case missing y values
-leave gaps. A missing or non-finite x/category entry plots no point and keeps an unlabelled
+when the category x dimension contains a missing or non-finite value or when a sibling series on the
+shared axis has more categories, in which case missing y values leave gaps. A missing or non-finite x/category entry plots no point and keeps an unlabelled
 category.
 
 ```csharp
