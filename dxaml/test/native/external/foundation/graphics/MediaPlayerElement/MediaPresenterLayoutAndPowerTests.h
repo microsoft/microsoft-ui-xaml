@@ -39,6 +39,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(FullWindowPowerRequestIsHeldThroughBufferingStall)
                 TEST_METHOD_PROPERTY(L"Description", L"A full-window MediaPlayerPresenter that plays local video keeps the display and system required (flags another process already holds are not observed) while playback stalls in the buffering state because the source holds back a sample, and after BufferingEnded when playback continues; pausing releases it.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+                TEST_METHOD_PROPERTY(L"TestPass:MinOSVer", WINDOWS_OS_VERSION_24H2) // Before 24H2 a MediaStreamSource with BufferTime 0 does not enter buffering when the app holds back a sample (ReportSampleProgress)
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(FullWindowPowerRequestIsHeldWhileSampleIsWithheld)
+                TEST_METHOD_PROPERTY(L"Description", L"A full-window MediaPlayerPresenter that plays local video from a source that buffers by itself (nonzero BufferTime) keeps the display and system required (flags another process already holds are not observed) while the source holds back a sample (the playback session reports Playing or Buffering, depending on the OS) and after BufferingEnded when playback continues past it; pausing releases it.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
         };
 

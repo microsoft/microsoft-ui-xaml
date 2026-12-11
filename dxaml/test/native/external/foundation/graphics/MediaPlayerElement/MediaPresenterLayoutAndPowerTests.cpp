@@ -134,8 +134,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             }
 
             // A looping 128x64 video in a standalone MediaPlayerPresenter (top-left aligned, no explicit size), opened and
-            // paused. With a 'stall', the video holds back one sample (see SampleStall).
-            void CreateStandalonePresenter(PresenterScene& scene, std::shared_ptr<SampleStall> stall = nullptr)
+            // paused. With a 'stall', the video holds back one sample (see SampleStall); bufferTimeHns is the source's
+            // BufferTime (see CreateNv12Source).
+            void CreateStandalonePresenter(PresenterScene& scene, std::shared_ptr<SampleStall> stall = nullptr, INT64 bufferTimeHns = 0)
             {
                 TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
                 RunOnUIThread([&]()
@@ -152,7 +153,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     TestServices::WindowHelper->WindowContent = scene.root;
                 });
                 TestServices::WindowHelper->WaitForIdle();
-                OpenAndWait(scene.player, [&]() { scene.player->Source = CreateNv12Item(c_videoWidth, c_videoHeight, 10 * c_hnsPerSecond, stall); });
+                OpenAndWait(scene.player, [&]() { scene.player->Source = CreateNv12Item(c_videoWidth, c_videoHeight, 10 * c_hnsPerSecond, stall, bufferTimeHns); });
                 RunOnUIThread([&]()
                 {
                     VERIFY_ARE_EQUAL(c_videoWidth, scene.player->PlaybackSession->NaturalVideoWidth, L"Precondition: natural video width");
@@ -551,5 +552,100 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VerifyPowerFlags(observedFlags, false, L"Paused in full window");
         }
 
+        //------------------------------------------------------------------------
+        // Test case: full-window power request while the source withholds a sample and buffers (all OS versions)
+        //------------------------------------------------------------------------
+        void MediaPresenterLayoutAndPowerTests::FullWindowPowerRequestIsHeldWhileSampleIsWithheld()
+        {
+            TestCleanupWrapper cleanup;
+
+            const ULONG observedFlags = GetObservablePowerFlags();
+            if (observedFlags == 0)
+            {
+                WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"Other processes already hold both the display and the system required flags; the presenter's request cannot be observed.");
+                return;
+            }
+
+            // The source holds back the sample at 1 s until the test releases it. A nonzero BufferTime makes the source
+            // buffer by itself on every OS version: Windows 11 24H2 and later buffer when the held sample starves the
+            // stream, earlier versions rebuffer when it is provided. Either way the playback session raises
+            // BufferingStarted and BufferingEnded around the withheld sample.
+            const INT64 stallAtMs = 1000;
+            const INT64 bufferTimeMs = 500;
+            auto stall = std::make_shared<SampleStall>(stallAtMs * c_hnsPerMs);
+            struct BufferingEvents
+            {
+                std::atomic<int> started{ 0 };
+                std::atomic<int> ended{ 0 };
+            };
+            auto buffering = std::make_shared<BufferingEvents>();
+            PresenterScene scene;
+            auto bufferingStarted = CreateSafeEventRegistration(wmpb::MediaPlaybackSession, BufferingStarted);
+            auto bufferingEnded = CreateSafeEventRegistration(wmpb::MediaPlaybackSession, BufferingEnded);
+            // Declared after the scene and the registrations, so it runs first: the player is never released while the
+            // source still holds a sample request.
+            auto releaseStall = wil::scope_exit([stall]()
+            {
+                try
+                {
+                    stall->Release();
+                }
+                catch (...)
+                {
+                    WEX::Logging::Log::Warning(L"Failed to release the held sample");
+                }
+            });
+            CreateStandalonePresenter(scene, stall, bufferTimeMs * c_hnsPerMs);
+
+            RunOnUIThread([&]()
+            {
+                scene.presenter->IsFullWindow = true;
+                bufferingStarted.Attach(
+                    scene.player->PlaybackSession,
+                    ref new wf::TypedEventHandler<wmpb::MediaPlaybackSession^, Platform::Object^>([buffering](wmpb::MediaPlaybackSession^, Platform::Object^)
+                {
+                    ++buffering->started;
+                }));
+                bufferingEnded.Attach(
+                    scene.player->PlaybackSession,
+                    ref new wf::TypedEventHandler<wmpb::MediaPlaybackSession^, Platform::Object^>([buffering](wmpb::MediaPlaybackSession^, Platform::Object^)
+                {
+                    ++buffering->ended;
+                }));
+            });
+
+            DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Playing, [&]() { scene.player->Play(); });
+            VerifyPowerFlags(observedFlags, true, L"Playing in full window");
+
+            LOG_OUTPUT(L"The source holds back the sample at %lld ms.", stallAtMs);
+            VERIFY_IS_TRUE(stall->held.WaitForNoThrow(c_mediaTimeout), L"Precondition: the player requested the held-back sample");
+            SettleBeforeUnchangedPowerCheck();
+            // Windows 11 24H2 and later report Buffering while the sample is withheld; earlier versions keep reporting
+            // Playing. The presenter keeps its request in both states.
+            wmpb::MediaPlaybackState stateWhileWithheld = wmpb::MediaPlaybackState::None;
+            RunOnUIThread([&]() { stateWhileWithheld = scene.player->PlaybackSession->PlaybackState; });
+            LOG_OUTPUT(L"While the sample is withheld: playback state %d, BufferingStarted %d, BufferingEnded %d",
+                static_cast<int>(stateWhileWithheld), buffering->started.load(), buffering->ended.load());
+            VERIFY_IS_TRUE(stateWhileWithheld == wmpb::MediaPlaybackState::Playing || stateWhileWithheld == wmpb::MediaPlaybackState::Buffering,
+                L"Precondition: the playback session is playing or buffering while the sample is withheld");
+            VerifyPowerFlags(observedFlags, true, L"Sample withheld in full window");
+            const int endedBeforeRelease = buffering->ended.load();
+
+            LOG_OUTPUT(L"Provide the sample: the source finishes buffering and playback continues past it.");
+            stall->Release();
+            VERIFY_IS_TRUE(WaitForCondition([&]() { return buffering->ended.load() > endedBeforeRelease; }, c_mediaTimeout),
+                L"The playback session raised BufferingEnded after the sample was provided");
+            VERIFY_IS_TRUE(WaitForUICondition([&]()
+            {
+                return scene.player->PlaybackSession->PlaybackState == wmpb::MediaPlaybackState::Playing &&
+                    scene.player->PlaybackSession->Position.Duration > (stallAtMs + 200) * c_hnsPerMs;
+            }, c_mediaTimeout), L"Playback continues past the withheld sample");
+            LOG_OUTPUT(L"After the withheld sample: BufferingStarted %d, BufferingEnded %d", buffering->started.load(), buffering->ended.load());
+            SettleBeforeUnchangedPowerCheck();
+            VerifyPowerFlags(observedFlags, true, L"Playing in full window after buffering ended");
+
+            DoAndWaitForPlaybackState(scene.player, wmpb::MediaPlaybackState::Paused, [&]() { scene.player->Pause(); });
+            VerifyPowerFlags(observedFlags, false, L"Paused in full window");
+        }
     } } }
 } } } }

@@ -86,9 +86,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         };
 
         // Holds back one sample of a CreateNv12Source stream: the first requested sample at or after 'atHns' is kept
-        // pending with a deferral and reported through MediaStreamSourceSampleRequest.ReportSampleProgress, which puts
-        // the playback session into buffering until Release provides the sample. Release is idempotent; call it on
-        // failure paths too, before the player is released.
+        // pending with a deferral and reported through MediaStreamSourceSampleRequest.ReportSampleProgress, which (with a
+        // BufferTime of 0, from Windows 11 24H2) puts the playback session into buffering until Release provides the
+        // sample. Release is idempotent; call it on failure paths too, before the player is released.
         struct SampleStall
         {
             explicit SampleStall(INT64 stallAtHns) : atHns(stallAtHns) {}
@@ -146,7 +146,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         // In-memory, seekable, video-only MediaStreamSource: uncompressed NV12 frames of width x height at 10 frames
         // per second (all bytes zero), durationHns long. With a 'stall', one sample is held back (see SampleStall).
-        inline wmcore::MediaStreamSource^ CreateNv12Source(unsigned int width, unsigned int height, INT64 durationHns, std::shared_ptr<SampleStall> stall = nullptr)
+        // BufferTime is bufferTimeHns: 0 (the default) leaves buffering to the app (ReportSampleProgress, honored from
+        // Windows 11 24H2), a nonzero value makes the source buffer by itself (preroll, and rebuffering when it runs out
+        // of samples) on every OS version.
+        inline wmcore::MediaStreamSource^ CreateNv12Source(unsigned int width, unsigned int height, INT64 durationHns, std::shared_ptr<SampleStall> stall = nullptr, INT64 bufferTimeHns = 0)
         {
             const INT64 frameDuration = c_hnsPerSecond / 10;
             auto state = std::make_shared<SyntheticVideoState>();
@@ -162,9 +165,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             duration.Duration = durationHns;
             source->Duration = duration;
             source->CanSeek = true;
-            wf::TimeSpan noBuffering;
-            noBuffering.Duration = 0;
-            source->BufferTime = noBuffering;
+            wf::TimeSpan bufferTime;
+            bufferTime.Duration = bufferTimeHns;
+            source->BufferTime = bufferTime;
 
             source->Starting += ref new wf::TypedEventHandler<wmcore::MediaStreamSource^, wmcore::MediaStreamSourceStartingEventArgs^>(
                 [state](wmcore::MediaStreamSource^, wmcore::MediaStreamSourceStartingEventArgs^ args)
@@ -209,9 +212,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             return source;
         }
 
-        inline wmpb::MediaPlaybackItem^ CreateNv12Item(unsigned int width, unsigned int height, INT64 durationHns, std::shared_ptr<SampleStall> stall = nullptr)
+        inline wmpb::MediaPlaybackItem^ CreateNv12Item(unsigned int width, unsigned int height, INT64 durationHns, std::shared_ptr<SampleStall> stall = nullptr, INT64 bufferTimeHns = 0)
         {
-            return ref new wmpb::MediaPlaybackItem(wmcore::MediaSource::CreateFromMediaStreamSource(CreateNv12Source(width, height, durationHns, stall)));
+            return ref new wmpb::MediaPlaybackItem(wmcore::MediaSource::CreateFromMediaStreamSource(CreateNv12Source(width, height, durationHns, stall, bufferTimeHns)));
         }
 
         // Runs assignSource on the UI thread (it must give 'player' a source) and waits until the player opened it.
