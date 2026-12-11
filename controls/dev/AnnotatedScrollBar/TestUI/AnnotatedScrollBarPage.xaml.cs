@@ -22,6 +22,7 @@ namespace MUXControlsTestApp
             navigateToSummary.Click += delegate { Frame.NavigateWithoutAnimation(typeof(AnnotatedScrollBarSummaryPage), 0); };
             navigateToIScrollController.Click += delegate { Frame.NavigateWithoutAnimation(typeof(AnnotatedScrollBarIScrollControllerPage), 0); };
             navigateToRangeBase.Click += delegate { Frame.NavigateWithoutAnimation(typeof(AnnotatedScrollBarRangeBasePage), 0); };
+            navigateToCoverage.Click += delegate { Frame.NavigateWithoutAnimation(typeof(AnnotatedScrollBarCoveragePage), 0); };
         }
 
         private void CmbAnnotatedScrollBarOutputDebugStringLevel_SelectionChanged(object sender, SelectionChangedEventArgs e)
