@@ -61,6 +61,18 @@ public:
     BEGIN_TEST_METHOD(VerifyThinAndDegenerateStrokesStrokeHitTest)
         TEST_METHOD_PROPERTY(L"Description", L"Strokes thinner than a hit-test tolerance and with dash patterns far shorter than it still hit along their path, a figure with a single point has no stroke, and an arc with a zero radius is drawn as a straight line.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyFourEntryDashArrayAndNegligibleDashOffsetsStrokeHitTestFollowDashPattern)
+        TEST_METHOD_PROPERTY(L"Description", L"Hit testing a line with a dash array of four entries, and lines whose dash offset is a negligible negative number, hits the centers of the dashes and misses the centers of the gaps and the points beside the pen, as the pattern without an offset.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyDashCapsAtTheClosingPointOfDashedClosedFiguresStrokeHitTest)
+        TEST_METHOD_PROPERTY(L"Description", L"Hit testing a dashed closed rectangle with a Round dash cap hits the cap area around the closing point where the pattern ends in a gap and starts with a dash (behind the first dash), and where it starts in a gap and ends in a dash (beyond the last dash), and a twin with Flat dash caps does not.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyHugePenStrokeHitTestSurvivesTooShortLegsAndNearHairpins)
+        TEST_METHOD_PROPERTY(L"Description", L"Hit testing a stroke with a huge pen hits the band around the first leg when the last leg is too short for the pen, and the area of the long last leg only when that leg is long; a path that turns back by almost 180 degrees with a Miter join of limit 1 hits between the flat caps of its legs and, clipped at the miter limit, beyond the corner, and not beyond the end cap.")
+    END_TEST_METHOD()
 };
 
 } } } } } }

@@ -10,8 +10,13 @@
 #include <DisableErrorReportingScopeGuard.h>
 #include <GuardedUIThreadHelpers.h>
 #include <collection.h>
+#include <wrl.h>
+#include <windows.foundation.h>
 #include <string>
 #include <vector>
+
+#undef GetCurrentTime
+#include <Microsoft.UI.Xaml.h>
 
 using namespace Platform;
 using namespace Microsoft::UI::Xaml;
@@ -231,6 +236,139 @@ public:
 
     virtual bool IndexOf(Object^, unsigned int*) { throw ref new Platform::NotImplementedException(); }
     virtual bindable::IBindableIterator^ First() { throw ref new Platform::NotImplementedException(); }
+
+private:
+    std::vector<Object^> m_items;
+};
+
+namespace
+{
+    namespace abiwf = ::ABI::Windows::Foundation;
+    namespace abidata = ::ABI::Microsoft::UI::Xaml::Data;
+
+    // An ICollectionView whose runtime class is not an IVector, IVectorView or IBindableVector: it answers only for
+    // ICollectionView. Its current item is whatever the test sets, and CurrentChanged is raised on request.
+    class IntIndexerNonVectorCollectionView final : public ::Microsoft::WRL::RuntimeClass<abidata::ICollectionView>
+    {
+        InspectableClass(L"IntIndexerCoverage.NonVectorCollectionView", BaseTrust);
+    public:
+        void SetCurrentItem(::IInspectable* item) { m_currentItem = item; }
+
+        void RaiseCurrentChanged()
+        {
+            ::IInspectable* sender = static_cast<abidata::ICollectionView*>(this);
+            m_currentChanged.InvokeAll(sender, static_cast<::IInspectable*>(nullptr));
+        }
+
+        IFACEMETHODIMP get_CurrentItem(::IInspectable** value) override
+        {
+            return m_currentItem.CopyTo(value);
+        }
+        IFACEMETHODIMP get_CurrentPosition(INT32* value) override { *value = 0; return S_OK; }
+        IFACEMETHODIMP get_IsCurrentAfterLast(boolean* value) override { *value = false; return S_OK; }
+        IFACEMETHODIMP get_IsCurrentBeforeFirst(boolean* value) override { *value = false; return S_OK; }
+        IFACEMETHODIMP get_CollectionGroups(abiwf::Collections::IObservableVector<::IInspectable*>** value) override { *value = nullptr; return S_OK; }
+        IFACEMETHODIMP get_HasMoreItems(boolean* value) override { *value = false; return S_OK; }
+        IFACEMETHODIMP add_CurrentChanged(abiwf::IEventHandler<::IInspectable*>* handler, EventRegistrationToken* token) override
+        {
+            return m_currentChanged.Add(handler, token);
+        }
+        IFACEMETHODIMP remove_CurrentChanged(EventRegistrationToken token) override { return m_currentChanged.Remove(token); }
+        IFACEMETHODIMP add_CurrentChanging(abidata::ICurrentChangingEventHandler*, EventRegistrationToken* token) override { *token = {}; return S_OK; }
+        IFACEMETHODIMP remove_CurrentChanging(EventRegistrationToken) override { return S_OK; }
+        IFACEMETHODIMP MoveCurrentTo(::IInspectable*, boolean*) override { return E_NOTIMPL; }
+        IFACEMETHODIMP MoveCurrentToPosition(INT32, boolean*) override { return E_NOTIMPL; }
+        IFACEMETHODIMP MoveCurrentToFirst(boolean*) override { return E_NOTIMPL; }
+        IFACEMETHODIMP MoveCurrentToLast(boolean*) override { return E_NOTIMPL; }
+        IFACEMETHODIMP MoveCurrentToNext(boolean*) override { return E_NOTIMPL; }
+        IFACEMETHODIMP MoveCurrentToPrevious(boolean*) override { return E_NOTIMPL; }
+        IFACEMETHODIMP LoadMoreItemsAsync(UINT32, abiwf::IAsyncOperation<abidata::LoadMoreItemsResult>**) override { return E_NOTIMPL; }
+
+    private:
+        ::Microsoft::WRL::ComPtr<::IInspectable> m_currentItem;
+        ::Microsoft::WRL::EventSource<abiwf::IEventHandler<::IInspectable*>> m_currentChanged;
+    };
+
+    // The handle holds its own reference to the view.
+    Object^ AsObject(const ::Microsoft::WRL::ComPtr<IntIndexerNonVectorCollectionView>& view)
+    {
+        ::IInspectable* inspectable = static_cast<abidata::ICollectionView*>(view.Get());
+        return reinterpret_cast<Object^>(inspectable);
+    }
+
+    ::IInspectable* AsInspectable(Object^ object)
+    {
+        return reinterpret_cast<::IInspectable*>(object);
+    }
+
+    // Compares the identities of two runtime objects through IUnknown.
+    bool SameIdentity(Object^ first, Object^ second)
+    {
+        ::Microsoft::WRL::ComPtr<::IUnknown> firstIdentity;
+        ::Microsoft::WRL::ComPtr<::IUnknown> secondIdentity;
+        if (first == nullptr || second == nullptr
+            || FAILED(reinterpret_cast<::IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)))
+            || FAILED(reinterpret_cast<::IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity))))
+        {
+            return false;
+        }
+        return firstIdentity.Get() == secondIdentity.Get();
+    }
+}
+
+// Value converter that keeps the last value it converted.
+ref class IntIndexerRecordingConverter sealed : IValueConverter
+{
+public:
+    property Object^ Seen;
+
+    virtual Object^ Convert(Object^ value, InteropTypeName, Object^, String^)
+    {
+        Seen = value;
+        return BoxString(L"converted");
+    }
+
+    virtual Object^ ConvertBack(Object^, InteropTypeName, Object^, String^)
+    {
+        throw ref new Platform::NotImplementedException();
+    }
+};
+
+// Observable vector whose subscription to VectorChanged fails with E_FAIL.
+ref class IntIndexerFailingObservableVector sealed : wfc::IObservableVector<Object^>
+{
+internal:
+    IntIndexerFailingObservableVector(std::vector<Object^> items) : m_items(std::move(items)) {}
+
+public:
+    event wfc::VectorChangedEventHandler<Object^>^ VectorChanged
+    {
+        virtual wf::EventRegistrationToken add(wfc::VectorChangedEventHandler<Object^>^) { throw ref new Platform::FailureException(); }
+        virtual void remove(wf::EventRegistrationToken) {}
+    }
+
+    virtual Object^ GetAt(unsigned int index)
+    {
+        if (index >= m_items.size()) { throw ref new Platform::OutOfBoundsException(); }
+        return m_items[index];
+    }
+
+    property unsigned int Size
+    {
+        virtual unsigned int get() { return static_cast<unsigned int>(m_items.size()); }
+    }
+
+    virtual wfc::IVectorView<Object^>^ GetView() { throw ref new Platform::NotImplementedException(); }
+    virtual bool IndexOf(Object^, unsigned int*) { throw ref new Platform::NotImplementedException(); }
+    virtual void SetAt(unsigned int, Object^) { throw ref new Platform::NotImplementedException(); }
+    virtual void InsertAt(unsigned int, Object^) { throw ref new Platform::NotImplementedException(); }
+    virtual void RemoveAt(unsigned int) { throw ref new Platform::NotImplementedException(); }
+    virtual void Append(Object^) { throw ref new Platform::NotImplementedException(); }
+    virtual void RemoveAtEnd() { throw ref new Platform::NotImplementedException(); }
+    virtual void Clear() { throw ref new Platform::NotImplementedException(); }
+    virtual unsigned int GetMany(unsigned int, Platform::WriteOnlyArray<Object^>^) { throw ref new Platform::NotImplementedException(); }
+    virtual void ReplaceAll(const Platform::Array<Object^>^) { throw ref new Platform::NotImplementedException(); }
+    virtual wfc::IIterator<Object^>^ First() { throw ref new Platform::NotImplementedException(); }
 
 private:
     std::vector<Object^> m_items;
@@ -526,6 +664,125 @@ void IntIndexerPathStepCoverageIntegrationTests::VerifyIntegerIndexerOfCustomPro
     VERIFY_IS_GREATER_THAN_OR_EQUAL(indexOccurrences, 2u, L"Failure names the index in addition to the binding path");
     VERIFY_IS_GREATER_THAN_OR_EQUAL(typeOccurrences, 2u, L"Failure names the source type in addition to the data item");
     VERIFY_IS_FALSE(recoveredNotificationSurfacedFailure);
+}
+
+void IntIndexerPathStepCoverageIntegrationTests::VerifyIntegerIndexerFollowsCurrentItemOfCollectionViewThatIsNotAVector()
+{
+    TestCleanupWrapper cleanup;
+    DisableErrorReportingScopeGuard disableErrors;
+
+    TextObservations observed;
+    RunOnUIThread([&]()
+    {
+        auto view = ::Microsoft::WRL::Make<IntIndexerNonVectorCollectionView>();
+        Object^ viewObject = AsObject(view);
+
+        auto vectorA = ref new Platform::Collections::Vector<Object^>(StringItems({ L"a0", L"a1", L"a2" }));
+        auto vectorB = ref new Platform::Collections::Vector<Object^>(StringItems({ L"b0", L"b1", L"b2" }));
+        auto shortVector = ref new Platform::Collections::Vector<Object^>(StringItems({ L"s0" }));
+        view->SetCurrentItem(AsInspectable(vectorA));
+
+        // The index applies to the vector that is the current item of the collection view.
+        auto first = BindText(L"[1]", viewObject, L"fb");
+        auto beyond = BindText(L"[5]", viewObject, L"fb");
+        observed.Expect(first, L"a1", L"Collection view: item at the index of the current item");
+        observed.Expect(beyond, L"fb", L"Collection view: an index beyond the end uses FallbackValue");
+
+        vectorA->SetAt(1, BoxString(L"A1"));
+        observed.Expect(first, L"A1", L"Collection view: a change of the current vector is followed");
+
+        // A new current item replaces the vector the binding reads.
+        view->SetCurrentItem(AsInspectable(vectorB));
+        view->RaiseCurrentChanged();
+        observed.Expect(first, L"b1", L"Collection view: the binding follows a new current item");
+        observed.Expect(beyond, L"fb", L"Collection view: still beyond the end of the new current item");
+        vectorA->SetAt(1, BoxString(L"A1 again"));
+        observed.Expect(first, L"b1", L"Collection view: the previous current vector is no longer followed");
+        vectorB->SetAt(1, BoxString(L"B1"));
+        observed.Expect(first, L"B1", L"Collection view: the new current vector is followed");
+
+        view->SetCurrentItem(AsInspectable(shortVector));
+        view->RaiseCurrentChanged();
+        observed.Expect(first, L"fb", L"Collection view: a current item without an item at the index uses FallbackValue");
+        view->SetCurrentItem(AsInspectable(vectorA));
+        view->RaiseCurrentChanged();
+        observed.Expect(first, L"A1 again", L"Collection view: back to the first current item");
+
+        // A binding that is given the collection view later reads the current item, and lets go of it when the source is cleared.
+        auto moving = ref new TextBlock();
+        moving->SetBinding(TextBlock::TextProperty, MakeBinding(L"[0]", nullptr, L"fb"));
+        observed.Expect(moving, L"fb", L"Collection view: no data context");
+        moving->DataContext = viewObject;
+        observed.Expect(moving, L"a0", L"Collection view: data context set to the view");
+        moving->DataContext = nullptr;
+        observed.Expect(moving, L"fb", L"Collection view: data context cleared");
+        view->SetCurrentItem(AsInspectable(vectorB));
+        view->RaiseCurrentChanged();
+        observed.Expect(moving, L"fb", L"Collection view: a view the binding left is no longer followed");
+        moving->DataContext = viewObject;
+        observed.Expect(moving, L"b0", L"Collection view: data context set to the view again");
+    });
+    observed.Verify();
+}
+
+void IntIndexerPathStepCoverageIntegrationTests::VerifyIntegerIndexerReportsFailedVectorChangedSubscriptionAndRecovers()
+{
+    TestCleanupWrapper cleanup;
+    DisableErrorReportingScopeGuard disableErrors;
+
+    unsigned int failingBindHResult = S_OK;
+    TextObservations observed;
+    RunOnUIThread([&]()
+    {
+        // The source reports E_FAIL when the binding subscribes to its VectorChanged event.
+        auto failing = ref new IntIndexerFailingObservableVector(StringItems({ L"x0", L"x1" }));
+        auto block = ref new TextBlock();
+        try
+        {
+            block->SetBinding(TextBlock::TextProperty, MakeBinding(L"[1]", failing, L"fb"));
+        }
+        catch (Platform::Exception^ e)
+        {
+            failingBindHResult = static_cast<unsigned int>(e->HResult);
+        }
+
+        // The text block is still usable: a binding to a healthy source works.
+        auto healthy = ref new IntIndexerPlainGenericVector(StringItems({ L"h0", L"h1" }));
+        block->SetBinding(TextBlock::TextProperty, MakeBinding(L"[1]", healthy, L"fb"));
+        observed.Expect(block, L"h1", L"A binding to a healthy source after the failed one");
+    });
+    VERIFY_ARE_EQUAL(static_cast<unsigned int>(E_FAIL), failingBindHResult, L"The failure of the subscription is reported to the caller of SetBinding");
+    observed.Verify();
+}
+
+void IntIndexerPathStepCoverageIntegrationTests::VerifyIntegerIndexerOfEmptyValidationErrorsUsesFallbackValue()
+{
+    TestCleanupWrapper cleanup;
+    DisableErrorReportingScopeGuard disableErrors;
+
+    TextObservations observed;
+    unsigned int errorCount = 1;
+    bool converterSawTheErrorsCollection = false;
+    RunOnUIThread([&]()
+    {
+        auto textBox = ref new TextBox();
+        auto validation = safe_cast<IInputValidationControl^>(textBox);
+        errorCount = validation->ValidationErrors->Size;
+
+        // The path step in front of the index delivers the collection of the control as the source of the index.
+        auto converter = ref new IntIndexerRecordingConverter();
+        auto binding = MakeBinding(L"ValidationErrors", textBox, nullptr);
+        binding->Converter = converter;
+        auto collectionBlock = ref new TextBlock();
+        collectionBlock->SetBinding(TextBlock::TextProperty, binding);
+        converterSawTheErrorsCollection = converter->Seen != nullptr && SameIdentity(converter->Seen, validation->ValidationErrors);
+
+        observed.Expect(BindText(L"ValidationErrors[0].ErrorMessage", textBox, L"fb"), L"fb", L"Empty ValidationErrors: no error at index 0");
+        observed.Expect(BindText(L"ValidationErrors[3]", textBox, L"fb"), L"fb", L"Empty ValidationErrors: no error at index 3");
+    });
+    VERIFY_ARE_EQUAL(0u, errorCount);
+    VERIFY_IS_TRUE(converterSawTheErrorsCollection);
+    observed.Verify();
 }
 
 } } } } } }

@@ -963,4 +963,79 @@ void TransformAnimationTargetCoverageIntegrationTests::VerifyBrushColorAnimation
     });
 }
 
+void TransformAnimationTargetCoverageIntegrationTests::VerifyDoubleAnimationWithoutFromTakesOverFromAnObjectAnimationOfADoubleProperty()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+    ProgressBar^ bar = nullptr;
+    Storyboard^ hold = nullptr;
+    Storyboard^ takeOver = nullptr;
+    auto release = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            if (takeOver != nullptr) { takeOver->Stop(); }
+            if (hold != nullptr) { hold->Stop(); }
+            takeOver = nullptr;
+            hold = nullptr;
+            bar = nullptr;
+        });
+    });
+
+    RunOnUIThread([&]()
+    {
+        bar = ref new ProgressBar();
+        bar->Minimum = 0;
+        bar->Maximum = 100;
+        bar->Value = 10;
+        bar->Width = 200;
+        wh->WindowContent = bar;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_NOT_NULL(bar);
+
+    LOG_OUTPUT(L"An object animation holds the double value 30 for a minute.");
+    RunOnUIThread([&]()
+    {
+        auto discrete = ref new ObjectAnimationUsingKeyFrames();
+        discrete->Duration = DurationHelper::FromTimeSpan(Ticks(600 * c_oneSecond));
+        auto frame = ref new DiscreteObjectKeyFrame();
+        frame->KeyTime = KeyTimeHelper::FromTimeSpan(Ticks(0));
+        frame->Value = 30.0;
+        discrete->KeyFrames->Append(frame);
+        Storyboard::SetTarget(discrete, bar);
+        Storyboard::SetTargetProperty(discrete, L"Value");
+        hold = MakeStoryboard({ discrete });
+        hold->Begin();
+    });
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return bar->Value == 30.0; }, 600));
+
+    LOG_OUTPUT(L"A double animation without From takes over from that value and runs to its To.");
+    RunOnUIThread([&]()
+    {
+        auto animation = MakeDoubleAnimation(bar, L"Value", 2 * c_oneSecond);
+        animation->To = 80.0;
+        animation->EnableDependentAnimation = true;
+        takeOver = MakeStoryboard({ animation });
+        takeOver->Begin();
+    });
+    double midway = 0;
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { midway = bar->Value; return midway > 40.0; }, 600));
+    LOG_OUTPUT(L"Value on the way: %.2f", midway);
+    VERIFY_IS_TRUE(midway > 40.0 && midway < 80.0);
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return bar->Value == 80.0; }, 600));
+
+    LOG_OUTPUT(L"Stopping the animations gives the property back its own value.");
+    RunOnUIThread([&]()
+    {
+        takeOver->Stop();
+        hold->Stop();
+    });
+    double restored = 0;
+    RunOnUIThread([&]() { restored = bar->Value; });
+    VERIFY_ARE_EQUAL(10.0, restored);
+}
+
 } } } } } }

@@ -8,9 +8,11 @@
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <GuardedUIThreadHelpers.h>
+#include <WUCRenderingScopeGuard.h>
 #include <Microsoft.UI.Xaml.media.dxinterop.h>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 #undef GetCurrentTime
@@ -573,6 +575,219 @@ void ShapeLayoutCoverageIntegrationTests::VerifyShapeFillImageBrushVirtualSurfac
         content->Children->Append(filled);
         content->Children->Append(stroked);
     });
+}
+
+void ShapeLayoutCoverageIntegrationTests::VerifyRectangleGeometryTransformsMoveTheStrokeAndFillHitTestAreas()
+{
+    TestCleanupWrapper cleanup;
+
+    // The stroke of a Path whose RectangleGeometry has a Transform is drawn around the transformed rectangle with the
+    // pen width unchanged by the transform. A transform that collapses the rectangle to a line leaves no area to hit.
+    Scene scene(L"<Canvas {NS} Width='800' Height='600'>"
+        L"<Path x:Name='translated' Stroke='Blue' StrokeThickness='4'><Path.Data><RectangleGeometry Rect='0,0,50,30'>"
+        L"<RectangleGeometry.Transform><TranslateTransform X='20' Y='10'/></RectangleGeometry.Transform></RectangleGeometry></Path.Data></Path>"
+        L"<Path x:Name='scaled' Stroke='Blue' StrokeThickness='4' Canvas.Top='100'><Path.Data><RectangleGeometry Rect='0,0,50,30'>"
+        L"<RectangleGeometry.Transform><ScaleTransform ScaleX='2' ScaleY='1'/></RectangleGeometry.Transform></RectangleGeometry></Path.Data></Path>"
+        L"<Path x:Name='collapsed' Fill='Red' Canvas.Top='200'><Path.Data><RectangleGeometry Rect='10,10,20,20'>"
+        L"<RectangleGeometry.Transform><MatrixTransform Matrix='1,1,1,1,0,0'/></RectangleGeometry.Transform></RectangleGeometry></Path.Data></Path>"
+        L"<Path x:Name='plain' Fill='Red' Canvas.Top='300'><Path.Data><RectangleGeometry Rect='10,10,20,20'/></Path.Data></Path>"
+        L"</Canvas>");
+
+    HitChecker checker;
+    RunOnUIThread([&]()
+    {
+        auto translated = scene.Find<UIElement>(L"translated");
+        auto scaled = scene.Find<UIElement>(L"scaled");
+        auto collapsed = scene.Find<UIElement>(L"collapsed");
+        auto plain = scene.Find<UIElement>(L"plain");
+        auto expect = [&](UIElement^ shape, float x, float y, bool expected, const wchar_t* what)
+        {
+            checker.Expect(IsPointHit(scene.Root(), shape, x, y), expected, DescribePoint(what, x, y));
+        };
+
+        // The translated rectangle is [20, 70] x [10, 40]; the stroke reaches 2 beyond and inside its edges.
+        expect(translated, 18.5f, 25, true, L"translated, outside the left edge");
+        expect(translated, 21.5f, 25, true, L"translated, inside the left edge");
+        expect(translated, 68.5f, 25, true, L"translated, inside the right edge");
+        expect(translated, 45, 8.5f, true, L"translated, outside the top edge");
+        expect(translated, 45, 11.5f, true, L"translated, inside the top edge");
+        expect(translated, 45, 25, false, L"translated, in the middle (no fill)");
+        expect(translated, 1.5f, 25, false, L"translated, at the edge before the translation");
+        expect(translated, 72.5f, 25, false, L"translated, beyond the stroke at the right edge");
+        expect(translated, 45, 6, false, L"translated, beyond the stroke at the top edge");
+
+        // The scaled rectangle is [0, 100] x [0, 30]; the pen stays 4 wide.
+        expect(scaled, 101.5f, 15, true, L"scaled, outside the right edge");
+        expect(scaled, 98.5f, 15, true, L"scaled, inside the right edge");
+        expect(scaled, 103, 15, false, L"scaled, beyond the stroke at the right edge");
+        expect(scaled, 95, 15, false, L"scaled, in the middle (no fill)");
+        expect(scaled, 50, 1.5f, true, L"scaled, inside the top edge");
+        expect(scaled, 50, 33, false, L"scaled, beyond the stroke at the bottom edge");
+
+        // The plain rectangle [10, 30] x [10, 30] is filled; the same rectangle collapsed onto a diagonal line has no area.
+        expect(plain, 20, 20, true, L"plain, filled");
+        for (float x : { 25.0f, 40.0f, 55.0f })
+        {
+            expect(collapsed, x, x, false, L"collapsed, on the line it collapsed to");
+            expect(collapsed, x - 5, x + 5, false, L"collapsed, next to the line it collapsed to");
+        }
+    });
+    checker.Verify(22);
+}
+
+void ShapeLayoutCoverageIntegrationTests::VerifyRectangleMinimumSizesDecideTheLayoutSizeWhenUnbounded()
+{
+    TestCleanupWrapper cleanup;
+
+    // A Canvas measures its children with no bound at all. A Rectangle without an explicit size asks for nothing then, so
+    // its minimum size is its size, also when that is infinite.
+    {
+        Scene scene(L"<Canvas {NS} Width='800' Height='600'>"
+            L"<Rectangle x:Name='shape' Fill='Red' Stretch='UniformToFill' MinWidth='30' MinHeight='20'/>"
+            L"</Canvas>");
+        VerifySize(L"UniformToFill with a minimum size in a canvas", scene.ActualSizeOf(L"shape"), { 30, 20 });
+    }
+    {
+        Scene scene(L"<Canvas {NS} Width='800' Height='600'>"
+            L"<Rectangle x:Name='shape' Fill='Red' Width='100' MinHeight='Infinity'/>"
+            L"</Canvas>");
+        const wf::Size size = scene.ActualSizeOf(L"shape");
+        LOG_OUTPUT(L"Infinite minimum height: actual %f x %f", size.Width, size.Height);
+        VERIFY_ARE_EQUAL(100.0f, size.Width);
+        VERIFY_IS_TRUE(std::isinf(size.Height) && size.Height > 0);
+    }
+    {
+        Scene scene(L"<Canvas {NS} Width='800' Height='600'>"
+            L"<Rectangle x:Name='shape' Fill='Red' Height='100' MinWidth='Infinity'/>"
+            L"</Canvas>");
+        const wf::Size size = scene.ActualSizeOf(L"shape");
+        LOG_OUTPUT(L"Infinite minimum width: actual %f x %f", size.Width, size.Height);
+        VERIFY_ARE_EQUAL(100.0f, size.Height);
+        VERIFY_IS_TRUE(std::isinf(size.Width) && size.Width > 0);
+    }
+}
+
+void ShapeLayoutCoverageIntegrationTests::VerifyRectangleGeometryBoundsFollowRoundedCornersAndTransforms()
+{
+    TestCleanupWrapper cleanup;
+
+    // The rectangle 0,0,60,40 with rounded corners of radius 10 is the rectangle 10,10,40,20 grown by 10 on every side, so its
+    // bounds are those of the rotated inner rectangle grown by 10: x from -6.34 - 10 to 38.30 + 10, y from 13.66 - 10 to 50.98 + 10.
+    // The plain rectangle rotated by 30 degrees has its corners at (0,0), (51.96,30), (-20,34.64) and (31.96,64.64).
+    Scene scene(L"<Canvas {NS} Width='800' Height='600'>"
+        L"<Path x:Name='rounded' Fill='Red'><Path.Data><RectangleGeometry Rect='0,0,60,40' RadiusX='10' RadiusY='10'/></Path.Data></Path>"
+        L"<Path x:Name='roundedTranslated' Fill='Red'><Path.Data><RectangleGeometry Rect='0,0,60,40' RadiusX='10' RadiusY='10'>"
+        L"<RectangleGeometry.Transform><TranslateTransform X='20' Y='10'/></RectangleGeometry.Transform></RectangleGeometry></Path.Data></Path>"
+        L"<Path x:Name='roundedScaled' Fill='Red'><Path.Data><RectangleGeometry Rect='0,0,60,40' RadiusX='10' RadiusY='10'>"
+        L"<RectangleGeometry.Transform><ScaleTransform ScaleX='2' ScaleY='1'/></RectangleGeometry.Transform></RectangleGeometry></Path.Data></Path>"
+        L"<Path x:Name='roundedRotated' Fill='Red'><Path.Data><RectangleGeometry Rect='0,0,60,40' RadiusX='10' RadiusY='10'>"
+        L"<RectangleGeometry.Transform><RotateTransform Angle='30'/></RectangleGeometry.Transform></RectangleGeometry></Path.Data></Path>"
+        L"<Path x:Name='plainRotated' Fill='Red'><Path.Data><RectangleGeometry Rect='0,0,60,40'>"
+        L"<RectangleGeometry.Transform><RotateTransform Angle='30'/></RectangleGeometry.Transform></RectangleGeometry></Path.Data></Path>"
+        L"</Canvas>");
+
+    struct Expected
+    {
+        const wchar_t* name;
+        wf::Rect bounds;
+    };
+    const Expected expected[] = {
+        { L"rounded", { 0, 0, 60, 40 } },
+        { L"roundedTranslated", { 20, 10, 60, 40 } },
+        { L"roundedScaled", { 0, 0, 120, 40 } },
+        { L"roundedRotated", { -16.34f, 3.66f, 64.64f, 57.32f } },
+        { L"plainRotated", { -20.0f, 0.0f, 71.96f, 64.64f } },
+    };
+    std::vector<wf::Rect> actual;
+    RunOnUIThread([&]()
+    {
+        for (const Expected& e : expected)
+        {
+            actual.push_back(scene.Find<Path>(e.name)->Data->Bounds);
+        }
+    });
+    VERIFY_ARE_EQUAL(ARRAYSIZE(expected), actual.size());
+    for (size_t i = 0; i < actual.size() && i < ARRAYSIZE(expected); ++i)
+    {
+        const wf::Rect& a = actual[i];
+        const wf::Rect& e = expected[i].bounds;
+        LOG_OUTPUT(L"%s: bounds (%.2f, %.2f, %.2f, %.2f), expected (%.2f, %.2f, %.2f, %.2f)", expected[i].name, a.X, a.Y, a.Width, a.Height, e.X, e.Y, e.Width, e.Height);
+        VERIFY_IS_TRUE(std::fabs(a.X - e.X) < 0.5f);
+        VERIFY_IS_TRUE(std::fabs(a.Y - e.Y) < 0.5f);
+        VERIFY_IS_TRUE(std::fabs(a.Width - e.Width) < 0.5f);
+        VERIFY_IS_TRUE(std::fabs(a.Height - e.Height) < 0.5f);
+    }
+}
+
+void ShapeLayoutCoverageIntegrationTests::VerifyPolylinesRenderedAsCompositionShapesHitTestByTheirLineJoin()
+{
+    TestCleanupWrapper cleanup;
+    // Polylines are drawn as Composition shapes in this mode, with the line join of the shape; hit testing does not depend
+    // on it and follows the join. (The Composition tree is a mock here, which no test API reads back.)
+    WUCRenderingScopeGuard guard(DCompRendering::WUCShapesSynchronousCompTree);
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(800, 600), 1.0f);
+
+    struct Case
+    {
+        const wchar_t* name;
+        PenLineJoin join;
+        bool hitsNearTheVertex;   // 2 beyond the vertex, within the pen radius of 5
+        bool hitsFurtherOut;      // 10 beyond the vertex, beyond the pen radius
+        xaml_shapes::Polyline^ shape;
+    };
+    std::vector<Case> cases = {
+        { L"Miter", PenLineJoin::Miter, true, true, nullptr },
+        { L"Bevel", PenLineJoin::Bevel, false, false, nullptr },
+        { L"Round", PenLineJoin::Round, true, false, nullptr },
+    };
+
+    Canvas^ root = nullptr;
+    auto release = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            for (auto& c : cases) { c.shape = nullptr; }
+            root = nullptr;
+            wh->WindowContent = nullptr;
+        });
+    });
+    RunOnUIThread([&]()
+    {
+        root = ref new Canvas();
+        int row = 0;
+        for (auto& c : cases)
+        {
+            c.shape = ref new xaml_shapes::Polyline();
+            c.shape->StrokeThickness = 10;
+            c.shape->Stroke = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+            c.shape->StrokeLineJoin = c.join;
+            auto points = ref new PointCollection();
+            points->Append(wf::Point(20, 20));
+            points->Append(wf::Point(220, 45));
+            points->Append(wf::Point(20, 70));
+            c.shape->Points = points;
+            Canvas::SetTop(c.shape, 100.0 * row++);
+            root->Children->Append(c.shape);
+        }
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    // The vertex (220, 45) of a 14 degree corner: the outer offset points of the two legs are at x = 220.6, so a Bevel stops
+    // there, a Round join reaches 5 beyond the vertex and a Miter join reaches 40 beyond it (within the miter limit of 10).
+    HitChecker checker;
+    RunOnUIThread([&]()
+    {
+        for (const auto& c : cases)
+        {
+            checker.Expect(IsPointHit(root, c.shape, 150, 36.5f), true, DescribePoint((std::wstring(c.name) + L", on the first leg").c_str(), 150, 36.5));
+            checker.Expect(IsPointHit(root, c.shape, 222, 45), c.hitsNearTheVertex, DescribePoint((std::wstring(c.name) + L", just beyond the vertex").c_str(), 222, 45));
+            checker.Expect(IsPointHit(root, c.shape, 230, 45), c.hitsFurtherOut, DescribePoint((std::wstring(c.name) + L", further beyond the vertex").c_str(), 230, 45));
+            checker.Expect(IsPointHit(root, c.shape, 150, 45), false, DescribePoint((std::wstring(c.name) + L", between the legs").c_str(), 150, 45));
+        }
+    });
+    checker.Verify(12);
 }
 
 } } } } } }

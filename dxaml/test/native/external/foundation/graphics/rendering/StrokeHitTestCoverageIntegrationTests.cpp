@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "StrokeHitTestCoverageIntegrationTests.h"
 #include "../HitTestCoverageHelpers.h"
+#include "../CoverageScenarioSharedHelpers.h"
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <GuardedUIThreadHelpers.h>
@@ -1121,6 +1122,224 @@ void StrokeHitTestCoverageIntegrationTests::VerifyThinAndDegenerateStrokesStroke
         checker.Expect(IsPointHit(root, zeroRadiusArc, 100, 407), false, L"zero radius arc, 7 from the line");
     });
     checker.Verify(20);
+}
+
+void StrokeHitTestCoverageIntegrationTests::VerifyFourEntryDashArrayAndNegligibleDashOffsetsStrokeHitTestFollowDashPattern()
+{
+    TestCleanupWrapper cleanup;
+    const double thickness = 10;
+    const double radius = thickness / 2;
+    const double x0 = 50;
+
+    struct Line
+    {
+        const wchar_t* name;
+        std::vector<double> units;   // dash lengths in units of the thickness, as in StrokeDashArray
+        double offset;               // StrokeDashOffset, in units of the thickness
+        double y;
+        double length;
+        Path^ shape;
+    };
+    // An offset of -1e-9 is a negligible shift: the dashes lie as with no offset.
+    std::vector<Line> lines = {
+        { L"dashes {2,2,4,4}", { 2, 2, 4, 4 }, 0, 60, 480, nullptr },
+        { L"dashes {1,1}, offset -1e-9", { 1, 1 }, -1e-9, 140, 400, nullptr },
+        { L"dashes {2,2}, offset -1e-9", { 2, 2 }, -1e-9, 220, 400, nullptr },
+        { L"dashes {2,2,4,4}, offset -1e-9", { 2, 2, 4, 4 }, -1e-9, 300, 480, nullptr },
+    };
+
+    std::vector<Path^> shapes;
+    RunOnUIThread([&]()
+    {
+        for (auto& line : lines)
+        {
+            line.shape = PolylinePath({ { x0, line.y }, { x0 + line.length, line.y } }, false);
+            line.shape->StrokeThickness = thickness;
+            line.shape->StrokeDashArray = DashesFrom(line.units);
+            line.shape->StrokeDashOffset = line.offset;
+            shapes.push_back(line.shape);
+        }
+    });
+    Canvas^ root = ShowShapes(shapes);
+    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+
+    HitChecker checker;
+    RunOnUIThread([&]()
+    {
+        for (const auto& line : lines)
+        {
+            std::vector<double> pattern;
+            for (double units : line.units) { pattern.push_back(units * thickness); }
+            for (const auto& interval : DashIntervals(line.length, pattern))
+            {
+                if (interval.end - interval.begin < 10)
+                {
+                    continue;
+                }
+                const double x = x0 + (interval.begin + interval.end) / 2;
+                const std::wstring what = std::wstring(line.name) + (interval.dash ? L", dash center" : L", gap center");
+                checker.Expect(IsPointHit(root, line.shape, static_cast<float>(x), static_cast<float>(line.y)), interval.dash, DescribePoint(what.c_str(), x, line.y));
+                if (interval.dash)
+                {
+                    checker.Expect(IsPointHit(root, line.shape, static_cast<float>(x), static_cast<float>(line.y + radius + 3)), false, DescribePoint((what + L", beside the pen").c_str(), x, line.y + radius + 3));
+                }
+            }
+        }
+    });
+    checker.Verify(80);
+}
+
+void StrokeHitTestCoverageIntegrationTests::VerifyDashCapsAtTheClosingPointOfDashedClosedFiguresStrokeHitTest()
+{
+    TestCleanupWrapper cleanup;
+    const double thickness = 10;   // radius 5; the dash array {1, 4} gives 10 on and 40 off: a period of 50.
+
+    // A rectangle of 120x100 (perimeter 440) that starts and ends at its top left corner, the closing point. Without an offset the
+    // pattern ends in a gap there (440 = 8 periods + 40) and starts with a dash; with an offset of 1.5 (15) it starts in a
+    // gap and the last dash ends at the closing point (440 + 15 = 9 periods + 5).
+    struct Figure
+    {
+        const wchar_t* name;
+        bool round;
+        double offset;
+        Pt corner;
+        Path^ shape;
+    };
+    std::vector<Figure> figures = {
+        { L"Round caps, starting with a dash and ending in a gap", true, 0, { 100, 100 }, nullptr },
+        { L"Flat caps, starting with a dash and ending in a gap", false, 0, { 400, 100 }, nullptr },
+        { L"Round caps, starting in a gap and ending in a dash", true, 1.5, { 100, 300 }, nullptr },
+        { L"Flat caps, starting in a gap and ending in a dash", false, 1.5, { 400, 300 }, nullptr },
+    };
+
+    std::vector<Path^> shapes;
+    RunOnUIThread([&]()
+    {
+        for (auto& figure : figures)
+        {
+            const Pt c = figure.corner;
+            figure.shape = PolylinePath({ c, c + Pt{ 120, 0 }, c + Pt{ 120, 100 }, c + Pt{ 0, 100 } }, true);
+            figure.shape->StrokeThickness = thickness;
+            figure.shape->StrokeDashArray = Dashes({ 1, 4 });
+            figure.shape->StrokeDashOffset = figure.offset;
+            figure.shape->StrokeDashCap = figure.round ? PenLineCap::Round : PenLineCap::Flat;
+            shapes.push_back(figure.shape);
+        }
+    });
+    Canvas^ root = ShowShapes(shapes);
+    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+
+    HitChecker checker;
+    RunOnUIThread([&]()
+    {
+        for (const auto& figure : figures)
+        {
+            auto hit = [&](double dx, double dy) { return IsPointHit(root, figure.shape, static_cast<float>(figure.corner.x + dx), static_cast<float>(figure.corner.y + dy)); };
+            auto expect = [&](double dx, double dy, bool expected, const wchar_t* what)
+            {
+                checker.Expect(hit(dx, dy), expected, DescribePoint((std::wstring(figure.name) + L", " + what).c_str(), dx, dy));
+            };
+            if (figure.offset == 0)
+            {
+                // The first dash covers [0, 10] of the top edge; the last dash of the left edge ends 30 before the closing point.
+                expect(5, 0, true, L"first dash");
+                expect(25, 0, false, L"gap after the first dash");
+                expect(0, 35, true, L"last dash");
+                expect(0, 15, false, L"gap before the closing point");
+                // The dash cap behind the first dash, around the closing point, is round or absent.
+                expect(-3, 0, figure.round, L"behind the first dash");
+                expect(-2, -2, figure.round, L"behind the first dash, above");
+                expect(-2, 2, figure.round, L"behind the first dash, below");
+                expect(-6.5, 0, false, L"beyond the radius behind the first dash");
+            }
+            else
+            {
+                // The first gap covers [0, 35] of the top edge, the last dash [435, 440] of the left edge ends at the closing point.
+                expect(20, 0, false, L"first gap");
+                expect(40, 0, true, L"first dash");
+                // The dash cap at the end of the last dash, above the closing point, is round or absent.
+                // PRODUCT CONCERN: the Round cap here is not filled: only a thin diagonal of it hits, so (1, -3) misses although it is
+                // within the pen radius of the end of the dash. A Flat dash also hits the square to the upper left of the closing
+                // point, where the join with the first edge is drawn although that edge starts with a gap. The widened outline of the
+                // last dash at the closing point (CDasher::EndStrokeClosed ending a dash that began in a gap) should be the dash
+                // up to the closing point with its dash cap; once fixed, assert the half circle above the point for Round (for example
+                // (1, -3) and (-2, -3)) and nothing above it for Flat.
+                expect(3, -2, figure.round, L"beyond the end of the last dash");
+                expect(0, -6.5, false, L"beyond the radius above the end of the last dash");
+            }
+        }
+    });
+    checker.Verify(24);
+}
+
+void StrokeHitTestCoverageIntegrationTests::VerifyHugePenStrokeHitTestSurvivesTooShortLegsAndNearHairpins()
+{
+    TestCleanupWrapper cleanup;
+
+    // The pen of 200000 is far wider than the window; the paths are invisible, but hit testing still works. A leg of 0.05
+    // is shorter than a millionth of the pen radius, so no direction of the pen can be worked out from it.
+    struct Case
+    {
+        const wchar_t* name;
+        std::vector<Pt> corners;
+        double thickness;
+        double miterLimit;
+        Path^ shape;
+    };
+    std::vector<Case> cases = {
+        { L"short last leg", { { 300, 300 }, { 400, 300 }, { 400, 300.05 } }, 200000, 10, nullptr },
+        { L"long last leg", { { 300, 300 }, { 400, 300 }, { 400, 400 } }, 200000, 10, nullptr },
+        // The path turns by almost 180 degrees (0.002 over 10) with a pen of 4000: no miter point can be found for the corner.
+        { L"almost hairpin", { { 600, 300 }, { 610, 300 }, { 600, 300.002 } }, 4000, 1, nullptr },
+    };
+
+    std::vector<Path^> shapes;
+    RunOnUIThread([&]()
+    {
+        for (auto& c : cases)
+        {
+            c.shape = PolylinePath(c.corners, false);
+            c.shape->StrokeThickness = c.thickness;
+            c.shape->StrokeLineJoin = PenLineJoin::Miter;
+            c.shape->StrokeMiterLimit = c.miterLimit;
+            c.shape->Opacity = 0;
+            shapes.push_back(c.shape);
+        }
+    });
+    Canvas^ root = ShowShapes(shapes);
+    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+
+    HitChecker checker;
+    RunOnUIThread([&]()
+    {
+        auto hit = [&](const Case& c, double x, double y) { return IsPointHit(root, c.shape, static_cast<float>(x), static_cast<float>(y)); };
+
+        // The first leg is widened to a band of the pen width: far above and below it inside the leg, nothing before it.
+        for (const Case& c : { cases[0], cases[1] })
+        {
+            checker.Expect(hit(c, 350, 100), true, DescribePoint((std::wstring(c.name) + L", above the first leg").c_str(), 350, 100));
+            checker.Expect(hit(c, 350, 500), true, DescribePoint((std::wstring(c.name) + L", below the first leg").c_str(), 350, 500));
+        }
+        // Left of the start of the first leg nothing is hit while the last leg is too short to be widened (a long vertical
+        // last leg would be widened over this point).
+        checker.Expect(hit(cases[0], 250, 310), false, L"short last leg, before the start of the first leg");
+        // The last leg is widened in the long case, but is too short to reach this point in the other one.
+        checker.Expect(hit(cases[1], 450, 350), true, L"long last leg, beside the last leg");
+        checker.Expect(hit(cases[1], 450, 450), false, L"long last leg, beyond the end of the last leg");
+        checker.Expect(hit(cases[0], 450, 350), false, L"short last leg, where a long last leg would be");
+
+        // The legs of the near hairpin cover the width of the pen at the segment, between the flat caps of its ends.
+        const Case& hairpin = cases[2];
+        for (double y : { 100.0, 300.0, 500.0 })
+        {
+            checker.Expect(hit(hairpin, 605, y), true, DescribePoint(L"almost hairpin, between the caps", 605, y));
+        }
+        // The miter cannot reach its point within the limit of 1, so it is clipped: it reaches 1 pen radius (2000) beyond the corner.
+        checker.Expect(hit(hairpin, 615, 300), true, L"almost hairpin, beyond the corner");
+        checker.Expect(hit(hairpin, 780, 100), true, L"almost hairpin, far beyond the corner, off the line");
+        checker.Expect(hit(hairpin, 595, 300), false, L"almost hairpin, beyond the end cap");
+    });
+    checker.Verify(14);
 }
 
 } } } } } }

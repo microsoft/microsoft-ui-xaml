@@ -219,18 +219,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"The item has a container with the named element, so the animation starts during the call.");
         StartedOperation started;
         OperationSnapshot snapshot;
+        bool noHandlerBeforeSet = false;
         RunOnUIThread([&]()
         {
             started = StartOperation(scene, L"CompletesAtOnce", c_realizedItem, L"SourceText");
             if (started.operation != nullptr)
             {
                 snapshot = Observe(started.operation);
+                noHandlerBeforeSet = (started.operation->Completed == nullptr);
 
                 // A handler set on a completed operation is invoked right away.
                 SetCompletedHandler(started.operation, state);
             }
         });
         VERIFY_IS_TRUE(started.prepared);
+        VERIFY_IS_TRUE(noHandlerBeforeSet, L"No Completed handler is set before the app sets one.");
         VERIFY_IS_NOT_NULL(started.operation);
         VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Completed), started.initialStatus);
         VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Completed), snapshot.status);

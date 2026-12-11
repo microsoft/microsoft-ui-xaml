@@ -9,6 +9,9 @@
 #include <TestCleanupWrapper.h>
 #include <DisableErrorReportingScopeGuard.h>
 #include <GuardedUIThreadHelpers.h>
+#include <roapi.h>
+#include <wrl.h>
+#include <wrl\wrappers\corewrappers.h>
 #include <functional>
 #include <atomic>
 #include <memory>
@@ -444,6 +447,132 @@ void StoryboardLifecycleCoverageIntegrationTests::VerifyDispatcherTimerKeepsTick
         wh->SynchronouslyTickUIThread(1);
     }
     VERIFY_ARE_EQUAL(ticksAfterStop, ticks->load());
+}
+
+void StoryboardLifecycleCoverageIntegrationTests::VerifyFinishedStoryboardCanBePausedAndResumedAndStillBeStopped()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    xaml_shapes::Rectangle^ rect = nullptr;
+    Storyboard^ storyboard = nullptr;
+    auto release = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            if (storyboard != nullptr)
+            {
+                storyboard->Stop();
+            }
+            storyboard = nullptr;
+            rect = nullptr;
+        });
+    });
+
+    auto completedCount = std::make_shared<std::atomic<int>>(0);
+    RunOnUIThread([&]()
+    {
+        rect = MakeRectangle();
+        storyboard = MakeWidthStoryboard(rect, 2000000);   // 0.2 s
+        storyboard->Completed += ref new wf::EventHandler<Platform::Object^>([completedCount](Platform::Object^, Platform::Object^) { ++*completedCount; });
+        wh->WindowContent = rect;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_NOT_NULL(storyboard);
+
+    RunOnUIThread([&]() { storyboard->Begin(); });
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return completedCount->load() >= 1; }, c_longPollTicks));
+    wh->SynchronouslyTickUIThread(5);
+    StoryboardSnapshot snapshot = Snapshot(storyboard, rect);
+    VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Filling), static_cast<int>(snapshot.state));
+    VERIFY_ARE_EQUAL(c_endWidth, snapshot.width);
+
+    LOG_OUTPUT(L"The storyboard has finished and holds its end value. Pausing and resuming it succeeds and changes nothing.");
+    HRESULT pauseResult = E_FAIL;
+    HRESULT resumeResult = E_FAIL;
+    RunOnUIThread([&]() { pauseResult = HResultOf([&]() { storyboard->Pause(); }); });
+    wh->SynchronouslyTickUIThread(3);
+    RunOnUIThread([&]() { resumeResult = HResultOf([&]() { storyboard->Resume(); }); });
+    wh->SynchronouslyTickUIThread(5);
+    VERIFY_ARE_EQUAL(S_OK, pauseResult);
+    VERIFY_ARE_EQUAL(S_OK, resumeResult);
+    snapshot = Snapshot(storyboard, rect);
+    LOG_OUTPUT(L"After Resume: state %d, width %.1f, Completed raised %d times", static_cast<int>(snapshot.state), snapshot.width, completedCount->load());
+    VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Filling), static_cast<int>(snapshot.state));
+    VERIFY_ARE_EQUAL(c_endWidth, snapshot.width);
+    VERIFY_ARE_EQUAL(1, completedCount->load());
+
+    LOG_OUTPUT(L"Stopping it still undoes the animation.");
+    RunOnUIThread([&]() { storyboard->Stop(); });
+    snapshot = Snapshot(storyboard, rect);
+    VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Stopped), static_cast<int>(snapshot.state));
+    VERIFY_ARE_EQUAL(c_startWidth, snapshot.width);
+
+    LOG_OUTPUT(L"It can be begun again and runs to its end value once more.");
+    RunOnUIThread([&]() { storyboard->Begin(); });
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return completedCount->load() >= 2; }, c_longPollTicks));
+    snapshot = Snapshot(storyboard, rect);
+    VERIFY_ARE_EQUAL(c_endWidth, snapshot.width);
+    VERIFY_ARE_EQUAL(2, completedCount->load());
+}
+
+void StoryboardLifecycleCoverageIntegrationTests::VerifyBareThemeAnimationBaseFromMarkupHasNoTimelinesToBegin()
+{
+    TestCleanupWrapper cleanup;
+    const wchar_t* const c_className = L"Microsoft.UI.Xaml.Media.Animation.ThemeAnimationBase";
+
+    // Counts the interfaces an object lists with GetIids that it fails to return from QueryInterface (0 if all work).
+    auto countUnsupportedListedInterfaces = [](IInspectable* object, ULONG* listed)
+    {
+        ULONG count = 0;
+        IID* iids = nullptr;
+        VERIFY_SUCCEEDED(object->GetIids(&count, &iids));
+        int unsupported = 0;
+        for (ULONG i = 0; i < count; ++i)
+        {
+            Microsoft::WRL::ComPtr<IUnknown> unknown;
+            if (FAILED(object->QueryInterface(iids[i], &unknown)))
+            {
+                ++unsupported;
+            }
+        }
+        CoTaskMemFree(iids);
+        *listed = count;
+        return unsupported;
+    };
+
+    ULONG factoryInterfaces = 0;
+    int factoryUnsupported = -1;
+    ULONG instanceInterfaces = 0;
+    int instanceUnsupported = -1;
+    std::wstring instanceClassName;
+    HRESULT beginResult = S_OK;
+    ClockState state = ClockState::Active;
+    RunOnUIThread([&]()
+    {
+        Microsoft::WRL::ComPtr<IInspectable> factory;
+        VERIFY_SUCCEEDED(RoGetActivationFactory(Microsoft::WRL::Wrappers::HStringReference(c_className).Get(), IID_PPV_ARGS(&factory)));
+        factoryUnsupported = countUnsupportedListedInterfaces(factory.Get(), &factoryInterfaces);
+
+        auto storyboard = safe_cast<Storyboard^>(xaml_markup::XamlReader::Load(ref new Platform::String(
+            L"<Storyboard xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><ThemeAnimationBase/></Storyboard>")));
+        VERIFY_ARE_EQUAL(1u, storyboard->Children->Size);
+        auto animation = storyboard->Children->GetAt(0);
+        instanceClassName = animation->GetType()->FullName->Data();
+        instanceUnsupported = countUnsupportedListedInterfaces(reinterpret_cast<IInspectable*>(animation), &instanceInterfaces);
+
+        beginResult = HResultOf([&]() { storyboard->Begin(); });
+        state = storyboard->GetCurrentState();
+        storyboard->Stop();
+    });
+    LOG_OUTPUT(L"Factory lists %d interfaces, instance %d, Begin returned 0x%08X", static_cast<int>(factoryInterfaces), static_cast<int>(instanceInterfaces), beginResult);
+    VERIFY_IS_TRUE(factoryInterfaces > 0);
+    VERIFY_ARE_EQUAL(0, factoryUnsupported);
+    VERIFY_IS_TRUE(instanceInterfaces > 0);
+    VERIFY_ARE_EQUAL(0, instanceUnsupported);
+    VERIFY_ARE_EQUAL(std::wstring(c_className), instanceClassName);
+    VERIFY_ARE_EQUAL(E_NOTIMPL, beginResult);
+    VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Stopped), static_cast<int>(state));
 }
 
 } } } } } }

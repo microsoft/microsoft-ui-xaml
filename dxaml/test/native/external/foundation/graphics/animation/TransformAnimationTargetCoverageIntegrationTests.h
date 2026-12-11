@@ -47,6 +47,10 @@ public:
     BEGIN_TEST_METHOD(VerifyBrushColorAnimationWithResourceParentAndOwnForegroundDescendant)
         TEST_METHOD_PROPERTY(L"Description", L"A ColorAnimation of a brush that is also stored in a ResourceDictionary, and of a Foreground brush whose descendant uses its own Foreground brush, reaches its end color on the animated brush and leaves the descendant's brush unchanged.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyDoubleAnimationWithoutFromTakesOverFromAnObjectAnimationOfADoubleProperty)
+        TEST_METHOD_PROPERTY(L"Description", L"A DoubleAnimation without From that starts while an object animation holds a double value on ProgressBar.Value continues from that value to its To; stopping both animations gives the property back its own value.")
+    END_TEST_METHOD()
 };
 
 } } } } } }

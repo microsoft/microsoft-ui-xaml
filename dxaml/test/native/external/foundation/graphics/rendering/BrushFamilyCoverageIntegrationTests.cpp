@@ -6,6 +6,7 @@
 #include "../GraphicsCoverageTestHelpers.h"
 #include "../CoverageScenarioSharedHelpers.h"
 #include "CustomBrushes.h"
+#include "FileLoader.h"
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <DisableErrorReportingScopeGuard.h>
@@ -16,12 +17,14 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <vector>
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
 using namespace Microsoft::UI::Xaml::Media;
 using namespace Microsoft::UI::Xaml::Media::Animation;
+using namespace Microsoft::UI::Xaml::Media::Media3D;
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 
@@ -744,6 +747,131 @@ void BrushFamilyCoverageIntegrationTests::VerifyVirtualSurfaceImageBrushInResour
         content->Resources->Insert(L"VsisBrush", brushes[0]);
         content->Background = brushes[0];
     });
+}
+
+void BrushFamilyCoverageIntegrationTests::VerifyImageBrushWithNanTransformStillLoadsAndRendersAfterItsTransformIsReset()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+    auto state = std::make_shared<ImageLoadState>();
+    ImageBrush^ brush = nullptr;
+    Border^ border = nullptr;
+    auto release = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            brush = nullptr;
+            border = nullptr;
+            wh->WindowContent = nullptr;
+        });
+    });
+
+    // The scale of a matrix with NaN factors is taken as zero when the decode size of the image for the brush is worked out.
+    RunOnUIThread([&]()
+    {
+        auto bitmap = CreateObservedBitmapImage(state);
+        bitmap->UriSource = ref new wf::Uri(GetPackageFolder() + L"resources\\native\\external\\foundation\\graphics\\image\\80x80Checker.png");
+        brush = ref new ImageBrush();
+        brush->ImageSource = bitmap;
+        brush->Stretch = Stretch::Fill;
+        Matrix nan = {};
+        nan.M11 = std::numeric_limits<double>::quiet_NaN();
+        nan.M22 = std::numeric_limits<double>::quiet_NaN();
+        auto transform = ref new MatrixTransform();
+        transform->Matrix = nan;
+        brush->Transform = transform;
+        border = MakeBorder(brush, 100);
+        wh->WindowContent = border;
+    });
+    VERIFY_IS_TRUE(WaitForImageOpened(state));
+    wh->WaitForIdle();
+    wf::Size size;
+    RunOnUIThread([&]() { size = wf::Size(static_cast<float>(border->ActualWidth), static_cast<float>(border->ActualHeight)); });
+    VERIFY_ARE_EQUAL(100.0f, size.Width);
+    VERIFY_ARE_EQUAL(100.0f, size.Height);
+
+    RunOnUIThread([&]() { brush->Transform = ref new MatrixTransform(); });
+    wh->WaitForIdle();
+    auto capture = CaptureElement(border, 1.0);
+    VERIFY_ARE_EQUAL(100, capture->width);
+    VERIFY_ARE_EQUAL(100, capture->height);
+    for (int y : { 25, 75 })
+    {
+        for (int x : { 25, 75 })
+        {
+            const uint32_t pixel = capture->pixels[static_cast<size_t>(y) * capture->width + x];
+            LOG_OUTPUT(L"Pixel (%d, %d) = %08x", x, y, pixel);
+            VERIFY_IS_TRUE((pixel >> 24) == 0xFF);
+        }
+    }
+}
+
+void BrushFamilyCoverageIntegrationTests::VerifyElementWithTransform3DKeepsRenderingAfterADeviceReset()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+    xaml_shapes::Rectangle^ rect = nullptr;
+    CompositeTransform3D^ transform3D = nullptr;
+    auto release = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            transform3D = nullptr;
+            rect = nullptr;
+            wh->WindowContent = nullptr;
+        });
+    });
+
+    RunOnUIThread([&]()
+    {
+        rect = ref new xaml_shapes::Rectangle();
+        rect->Width = 100;
+        rect->Height = 50;
+        rect->Fill = MakeSolidBrush(0xFF, 0, 0);
+        transform3D = ref new CompositeTransform3D();
+        transform3D->TranslateX = 30;
+        transform3D->RotationZ = 10;
+        rect->Transform3D = transform3D;
+        wh->WindowContent = rect;
+    });
+    wh->WaitForIdle();
+    wh->SynchronouslyTickUIThread(3);
+
+    LOG_OUTPUT(L"Resetting the composition device and its visuals.");
+    RunOnUIThread([&]() { wh->ResetDeviceAndVisualsWithoutUIThreadTick(); });
+    wh->SynchronouslyTickUIThread(3);
+    RunOnUIThread([&]() { transform3D->TranslateX = 60; });
+    wh->SynchronouslyTickUIThread(3);
+    wh->WaitForIdle();
+
+    wf::Size size;
+    double translateX = 0;
+    RunOnUIThread([&]()
+    {
+        size = wf::Size(static_cast<float>(rect->ActualWidth), static_cast<float>(rect->ActualHeight));
+        translateX = transform3D->TranslateX;
+    });
+    VERIFY_ARE_EQUAL(100.0f, size.Width);
+    VERIFY_ARE_EQUAL(50.0f, size.Height);
+    VERIFY_ARE_EQUAL(60.0, translateX);
+
+    // A capture of the element includes its 3D transform; with the transform reset the element fills the capture.
+    RunOnUIThread([&]()
+    {
+        transform3D->TranslateX = 0;
+        transform3D->RotationZ = 0;
+    });
+    wh->WaitForIdle();
+    auto capture = CaptureElement(rect, 1.0);
+    VERIFY_ARE_EQUAL(100, capture->width);
+    VERIFY_ARE_EQUAL(50, capture->height);
+    const uint32_t center = capture->pixels[static_cast<size_t>(25) * capture->width + 50];
+    LOG_OUTPUT(L"Center pixel %08x", center);
+    VERIFY_IS_TRUE(IsNearColor(center, c_argbRed));
 }
 
 } } } } } }

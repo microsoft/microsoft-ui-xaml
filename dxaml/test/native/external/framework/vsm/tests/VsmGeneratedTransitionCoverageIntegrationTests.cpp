@@ -642,4 +642,136 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
     }
 
+    void VsmGeneratedTransitionCoverageIntegrationTests::VerifyGeneratedTransitionKeepsStateThemeAnimationBesideDifferentTransitionStoryboard()
+    {
+        TestCleanupWrapper cleanup;
+        Harness h;
+        auto release = wil::scope_exit([&]() { Release(h, L"Base"); });
+
+        // The transition's own storyboard animates the brush color; the destination state fades the target out with a theme animation.
+        const std::wstring transitions =
+            L"<VisualTransition To='Faded' GeneratedDuration='0:0:1'>"
+            L"  <Storyboard>"
+            L"    <ColorAnimation Storyboard.TargetName='brush' Storyboard.TargetProperty='Color' To='#FF0000FF' Duration='0:0:1'/>"
+            L"  </Storyboard>"
+            L"</VisualTransition>";
+        const std::wstring fadedState =
+            L"<VisualState x:Name='Faded'>"
+            L"  <Storyboard><FadeOutThemeAnimation TargetName='target'/></Storyboard>"
+            L"</VisualState>";
+        Load(h, BuildMarkup(transitions, std::wstring(c_baseState) + fadedState));
+        GoToState(h, L"Base", false);
+
+        GoToState(h, L"Faded", true);
+        std::wstring duringTransition;
+        RunOnUIThread([&]() { duringTransition = CurrentStateName(h); });
+        VERIFY_ARE_EQUAL(std::wstring(L"Base"), duringTransition);
+
+        LOG_OUTPUT(L"The color animation of the transition storyboard runs toward blue.");
+        Sample toward;
+        const bool towardBlue = WaitForConditionOnUIThread([&]()
+        {
+            toward = Read(h);
+            return toward.color.R < 0x70 && toward.color.B > 0x90;
+        });
+        LogSample(L"Toward blue", toward);
+        VERIFY_IS_TRUE(towardBlue);
+        VERIFY_ARE_EQUAL(50.0, toward.width);
+
+        LOG_OUTPUT(L"The transition completes into the state.");
+        const bool reachedState = WaitForConditionOnUIThread([&]() { return CurrentStateName(h) == L"Faded"; }, c_longPollTicks);
+        VERIFY_IS_TRUE(reachedState);
+    }
+
+    void VsmGeneratedTransitionCoverageIntegrationTests::VerifyGeneratedTransitionIgnoresStateDoubleAnimationWithoutValues()
+    {
+        TestCleanupWrapper cleanup;
+        Harness h;
+        auto release = wil::scope_exit([&]() { Release(h, L"Base"); });
+
+        const std::wstring noValuesState =
+            L"<VisualState x:Name='NoValues'>"
+            L"  <Storyboard>"
+            L"    <DoubleAnimation Storyboard.TargetName='target' Storyboard.TargetProperty='Opacity' Duration='0:0:1'/>"
+            L"    <ColorAnimation Storyboard.TargetName='brush' Storyboard.TargetProperty='Color' To='#FFFF0000' Duration='0:0:1'/>"
+            L"  </Storyboard>"
+            L"</VisualState>";
+        Load(h, BuildMarkup(L"<VisualTransition GeneratedDuration='0:0:2'/>", std::wstring(c_baseState) + noValuesState));
+        GoToState(h, L"Base", false);
+
+        GoToState(h, L"NoValues", true);
+
+        LOG_OUTPUT(L"The color animation with a To value moves toward red; the animation without values changes nothing.");
+        std::vector<Sample> samples;
+        Sample toward;
+        const bool towardRed = WaitForConditionOnUIThread([&]()
+        {
+            toward = Read(h);
+            samples.push_back(toward);
+            return toward.color.R > 0xA0;
+        });
+        LogSample(L"Toward red", toward);
+        VERIFY_IS_TRUE(towardRed);
+        VERIFY_IS_TRUE(toward.color.G < 0x80 && toward.color.B < 0x80);
+        VERIFY_IS_TRUE(samples.size() > 1);
+        for (const Sample& s : samples)
+        {
+            VERIFY_ARE_EQUAL(1.0, s.opacity);
+            VERIFY_ARE_EQUAL(50.0, s.width);
+        }
+        std::wstring duringTransition;
+        RunOnUIThread([&]() { duringTransition = CurrentStateName(h); });
+        VERIFY_ARE_EQUAL(std::wstring(L"Base"), duringTransition);
+
+        LOG_OUTPUT(L"The transition completes into the state; the color animation of the state reaches red and the opacity is unchanged.");
+        const bool reachedState = WaitForConditionOnUIThread([&]() { return CurrentStateName(h) == L"NoValues"; }, c_longPollTicks);
+        VERIFY_IS_TRUE(reachedState);
+        Sample last;
+        const bool reachedRed = WaitForConditionOnUIThread([&]()
+        {
+            last = Read(h);
+            return IsColor(last.color, 0xFF, 0x00, 0x00);
+        }, c_longPollTicks);
+        LogSample(L"State storyboard end", last);
+        VERIFY_IS_TRUE(reachedRed);
+        VERIFY_ARE_EQUAL(1.0, last.opacity);
+    }
+
+    void VsmGeneratedTransitionCoverageIntegrationTests::VerifyGeneratedTransitionLeavingCompletedPointSetterStateRestoresBaseValue()
+    {
+        TestCleanupWrapper cleanup;
+        Harness h;
+        auto release = wil::scope_exit([&]() { Release(h, L"Base"); });
+
+        Load(h, BuildMarkup(L"<VisualTransition GeneratedDuration='0:0:1'/>", std::wstring(c_baseState) + c_pointSetterState));
+
+        GoToState(h, L"PointSetter", true);
+        LOG_OUTPUT(L"Wait until the transition into the setter state has completed, so its setter is the active one.");
+        const bool entered = WaitForConditionOnUIThread([&]() { return CurrentStateName(h) == L"PointSetter"; }, c_longPollTicks);
+        VERIFY_IS_TRUE(entered);
+        auto inState = ReadOnUIThread(h);
+        LogSample(L"In the setter state", inState);
+        VERIFY_ARE_EQUAL(1.0, inState.originX);
+        VERIFY_ARE_EQUAL(0.5, inState.originY);
+
+        GoToState(h, L"Base", true);
+        std::wstring duringTransition;
+        RunOnUIThread([&]() { duringTransition = CurrentStateName(h); });
+        VERIFY_ARE_EQUAL(std::wstring(L"PointSetter"), duringTransition);
+
+        LOG_OUTPUT(L"The point returns to its base value.");
+        const bool restored = WaitForConditionOnUIThread([&]()
+        {
+            auto s = Read(h);
+            return s.originX == 0.0 && s.originY == 0.0;
+        });
+        VERIFY_IS_TRUE(restored);
+
+        const bool reachedBase = WaitForConditionOnUIThread([&]() { return CurrentStateName(h) == L"Base"; }, c_longPollTicks);
+        VERIFY_IS_TRUE(reachedBase);
+        auto last = ReadOnUIThread(h);
+        VERIFY_ARE_EQUAL(0.0, last.originX);
+        VERIFY_ARE_EQUAL(0.0, last.originY);
+    }
+
 } } } } } }

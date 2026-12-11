@@ -37,6 +37,14 @@ public:
     BEGIN_TEST_METHOD(VerifyDispatcherTimerKeepsTickingAcrossSuspendAndResumeOfAnimations)
         TEST_METHOD_PROPERTY(L"Description", L"A running DispatcherTimer, which the time manager keeps beside the animations, is not paused or stopped by suspending and resuming the animations: it keeps raising Tick before, between and after the suspend and resume.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyFinishedStoryboardCanBePausedAndResumedAndStillBeStopped)
+        TEST_METHOD_PROPERTY(L"Description", L"Pausing and resuming a storyboard that has finished and holds its end value succeed and leave it filling at the end value without completing again; stopping it then restores the start value, and it can be begun again.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyBareThemeAnimationBaseFromMarkupHasNoTimelinesToBegin)
+        TEST_METHOD_PROPERTY(L"Description", L"A ThemeAnimationBase created by its activation factory or from markup reports every interface it lists and its runtime class name, and a storyboard that contains one cannot begin because the base class creates no timelines (E_NOTIMPL); the storyboard stays stopped.")
+    END_TEST_METHOD()
 };
 
 } } } } } }

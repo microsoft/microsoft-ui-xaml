@@ -21,7 +21,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(VerifyTryStartConnectedAnimationAsyncCompletesAtOnceForRealizedItem)
-            TEST_METHOD_PROPERTY(L"Description", L"ListViewBase.TryStartConnectedAnimationAsync for an item that already has a container with the named element returns an operation that has completed with the result of starting the animation, and a Completed handler set afterwards is invoked once.")
+            TEST_METHOD_PROPERTY(L"Description", L"ListViewBase.TryStartConnectedAnimationAsync for an item that already has a container with the named element returns an operation that has completed with the result of starting the animation; its Completed property is null until the app sets a handler, and a handler set afterwards is invoked once.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyTryStartConnectedAnimationAsyncWaitsForElementAndCanBeCanceled)

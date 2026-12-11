@@ -53,6 +53,22 @@ public:
     BEGIN_TEST_METHOD(VerifyShapeFillImageBrushVirtualSurfaceReportsVisibleBounds)
         TEST_METHOD_PROPERTY(L"Description", L"A VirtualSurfaceImageSource painted by a Rectangle's Fill ImageBrush is told the part of the rectangle that is visible in the scroll viewer, which follows the scroll offset.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyRectangleGeometryTransformsMoveTheStrokeAndFillHitTestAreas)
+        TEST_METHOD_PROPERTY(L"Description", L"A Path whose RectangleGeometry has a translation or scale transform hits its stroke around the transformed edges with an unchanged pen width and not around the untransformed ones, and a filled RectangleGeometry whose transform collapses it onto a line has no area to hit.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyRectangleMinimumSizesDecideTheLayoutSizeWhenUnbounded)
+        TEST_METHOD_PROPERTY(L"Description", L"A Rectangle without an explicit size, measured without any bound by a Canvas, is as large as its minimum size (also with Stretch=UniformToFill), and as large as infinity in the dimension whose minimum size is infinite.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyRectangleGeometryBoundsFollowRoundedCornersAndTransforms)
+        TEST_METHOD_PROPERTY(L"Description", L"The Bounds of a RectangleGeometry follow its translation, scale and rotation transforms, and its rounded corners when it is rotated: a rotated rounded rectangle has the bounds of the rotated inner rectangle grown by the corner radius.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyPolylinesRenderedAsCompositionShapesHitTestByTheirLineJoin)
+        TEST_METHOD_PROPERTY(L"Description", L"Polylines with Miter, Bevel and Round line joins rendered as Composition shapes hit test along their legs and beyond a sharp corner as far as the join reaches (the miter tip, the vertex or the pen radius around it), and not between the legs.")
+    END_TEST_METHOD()
 };
 
 } } } } } }

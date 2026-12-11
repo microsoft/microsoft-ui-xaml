@@ -57,6 +57,14 @@ public:
     BEGIN_TEST_METHOD(VerifyVirtualSurfaceImageBrushInResourceDictionaryReportsVisibleBounds)
         TEST_METHOD_PROPERTY(L"Description", L"A VirtualSurfaceImageSource painted through an ImageBrush that is also stored in a ResourceDictionary still reports the part of the surface visible through the element that uses the brush, and the visible part follows the scroll offset.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyImageBrushWithNanTransformStillLoadsAndRendersAfterItsTransformIsReset)
+        TEST_METHOD_PROPERTY(L"Description", L"An ImageBrush whose Transform is a MatrixTransform with NaN scale factors still opens its image and keeps its element's layout size, and once the transform is replaced by an identity transform the element renders the image.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyElementWithTransform3DKeepsRenderingAfterADeviceReset)
+        TEST_METHOD_PROPERTY(L"Description", L"An element with a CompositeTransform3D keeps its layout size, accepts changes of the transform and still renders after the composition device is reset.")
+    END_TEST_METHOD()
 };
 
 } } } } } }
