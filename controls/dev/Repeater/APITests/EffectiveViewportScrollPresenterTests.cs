@@ -30,6 +30,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
     public class EffectiveViewportScrollPresenterTests : ApiTestBase
     {
         [TestMethod]
+        [TestProperty("BVT", "True")]
         public void ValidateOneScrollPresenterScenario()
         {
             var realizationRects = new List<Rect>();

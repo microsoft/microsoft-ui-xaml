@@ -2,6 +2,7 @@ import copy
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
@@ -88,6 +89,120 @@ class BvtManifestTests(unittest.TestCase):
         m = copy.deepcopy(MANIFEST)
         m["tests"][0]["priority"] = "P9"
         self.assertTrue(any("priority" in e for e in checks.validate_bvt_manifest(m)))
+
+    def test_accepts_null_source(self):
+        m = copy.deepcopy(MANIFEST)
+        m["tests"][0]["source"] = None
+        self.assertEqual(checks.validate_bvt_manifest(m), [])
+
+    def test_rejects_non_repo_relative_source(self):
+        for bad in ("", "C:/repo/a.h", "dxaml\\test\\a.h", "../a.h", 5):
+            m = copy.deepcopy(MANIFEST)
+            m["tests"][0]["source"] = bad
+            self.assertTrue(any("source" in e for e in checks.validate_bvt_manifest(m)), bad)
+
+
+NATIVE_HEADER = """
+        BEGIN_TEST_METHOD(Tagged)
+            TEST_METHOD_PROPERTY(L"Description", L"d")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(Untagged)
+        END_TEST_METHOD()
+"""
+
+MANAGED_TESTS = """
+        [TestMethod]
+        [TestProperty("BVT", "True")]
+        [Description("d")]
+        public void Tagged()
+        {
+        }
+
+        [TestMethod]
+        public void Untagged()
+        {
+        }
+"""
+
+
+class BvtSourceCrossCheckTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.write("dxaml/test/native/FooTests.h", NATIVE_HEADER)
+        self.write("controls/dev/Foo/APITests/FooTests.cs", MANAGED_TESTS)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, rel, text):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def manifest(self, *tests):
+        return {"tests": [{"name": name, "source": source} for name, source in tests]}
+
+    def valid_manifest(self):
+        return self.manifest(
+            ("WPF.Microsoft::UI::Xaml::Tests::FooTests::Tagged", "dxaml/test/native/FooTests.h"),
+            ("Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.FooTests.Tagged", "controls/dev/Foo/APITests/FooTests.cs"),
+        )
+
+    def test_matching_manifest_and_sources_pass(self):
+        self.assertEqual(checks.check_bvt_sources(self.valid_manifest(), self.root), [])
+
+    def test_missing_source_file_is_reported(self):
+        m = self.valid_manifest()
+        m["tests"][0]["source"] = "dxaml/test/native/Missing.h"
+        errors = checks.check_bvt_sources(m, self.root)
+        self.assertTrue(any("does not exist" in e for e in errors))
+
+    def test_untagged_manifest_method_is_reported(self):
+        m = self.valid_manifest()
+        m["tests"].append({"name": "WPF.Microsoft::UI::Xaml::Tests::FooTests::Untagged",
+                           "source": "dxaml/test/native/FooTests.h"})
+        errors = checks.check_bvt_sources(m, self.root)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("no BVT=True property on method Untagged", errors[0])
+
+    def test_tagged_method_missing_from_manifest_is_reported(self):
+        m = self.valid_manifest()
+        del m["tests"][1]
+        errors = checks.check_bvt_sources(m, self.root)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("controls/dev/Foo/APITests/FooTests.cs: method Tagged has BVT=True but is not in", errors[0])
+
+    def test_null_source_is_skipped_but_its_tag_is_unlisted(self):
+        m = self.valid_manifest()
+        m["tests"][0]["source"] = None
+        errors = checks.check_bvt_sources(m, self.root)
+        self.assertEqual(errors, [
+            f"dxaml/test/native/FooTests.h: method Tagged has BVT=True but is not in {checks.MANIFEST_PATH}"])
+
+    def test_same_method_name_in_two_classes_of_one_file_needs_two_tags(self):
+        self.write("controls/test/ScenarioTests.cs", MANAGED_TESTS + MANAGED_TESTS.replace('        [TestProperty("BVT", "True")]\n', ""))
+        m = self.valid_manifest()
+        m["tests"] += [{"name": "A.ClassOne.Tagged", "source": "controls/test/ScenarioTests.cs"},
+                       {"name": "A.ClassTwo.Tagged", "source": "controls/test/ScenarioTests.cs"}]
+        errors = checks.check_bvt_sources(m, self.root)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("no BVT=True property on method Tagged", errors[0])
+
+    def test_property_outside_a_test_method_is_reported(self):
+        self.write("test/Stray.h", 'TEST_METHOD_PROPERTY(L"BVT", L"True")\n')
+        errors = checks.check_bvt_sources(self.valid_manifest(), self.root)
+        self.assertEqual(errors, ["test/Stray.h: BVT=True property is not attached to a test method"])
+
+    def test_files_outside_scan_roots_and_extensions_are_ignored(self):
+        self.write("build/Other.h", NATIVE_HEADER)
+        self.write("dxaml/test/native/notes.txt", NATIVE_HEADER)
+        self.assertEqual(checks.check_bvt_sources(self.valid_manifest(), self.root), [])
+
+    def test_checked_in_manifest_matches_repo_sources(self):
+        self.assertEqual(checks.check_bvt_sources(MANIFEST, REPO), [])
 
 
 class UntouchedPipelinesGuardTests(unittest.TestCase):
