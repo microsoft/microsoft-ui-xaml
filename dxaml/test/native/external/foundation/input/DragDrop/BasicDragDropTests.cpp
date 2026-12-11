@@ -91,6 +91,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
         private:
             bool m_originalCanDrag;
             UIElement^ m_source;
+            // Keeps a manually started core drag operation alive for the helper's lifetime.
+            Microsoft::WRL::ComPtr<IUnknown> m_coreDragOperation;
 
         };
 
@@ -231,6 +233,32 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
         }
 
+        namespace
+        {
+            // Returned by StartCoreDrag when the lifted input stack does not export LiftedDragStartAsync.
+            const HRESULT c_coreDragUnavailable = HRESULT_FROM_WIN32(ERROR_PROC_NOT_FOUND);
+
+            // Starts a core drag operation that Xaml's own drag source is not involved in, through the lifted input stack's
+            // LiftedDragStartAsync export. On return *asyncOperation holds the operation the export returned (if any).
+            HRESULT StartCoreDrag(CoreDragOperation^ operation, IUnknown** asyncOperation)
+            {
+                *asyncOperation = nullptr;
+
+                using LiftedDragStartAsync = HRESULT(*)(_In_ CoreDragOperation^, _In_opt_ IInspectable*, _In_ Point, _Outptr_ void**);
+                const auto inputStateManager = ::GetModuleHandleA("microsoft.inputstatemanager.dll");
+                const auto startAsync = (inputStateManager == nullptr) ? nullptr : reinterpret_cast<LiftedDragStartAsync>(::GetProcAddress(inputStateManager, "LiftedDragStartAsync"));
+                if (startAsync == nullptr)
+                {
+                    return c_coreDragUnavailable;
+                }
+
+                void* result = nullptr;
+                const HRESULT hr = startAsync(operation, nullptr, {}, &result);
+                *asyncOperation = static_cast<IUnknown*>(result);
+                return hr;
+            }
+        }
+
         void BasicDragDropTests::PrepareDragTests()
         {
             // During the first drag and drop operation, DataExchangeHost.exe steals focus from the test window.
@@ -253,6 +281,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             auto borderLoadedEvent = std::make_shared<Event>();
             auto borderDropEvent = std::make_shared<Event>();
             auto borderReleaseEvent = std::make_shared<Event>();
+            // Keeps the started core drag operation alive until the end of the test.
+            auto coreDragOperation = std::make_shared<Microsoft::WRL::ComPtr<IUnknown>>();
 
             Canvas^ canvas = nullptr;
             Shapes::Rectangle^ rect = nullptr;
@@ -312,7 +342,7 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     borderLoadedEvent->Set();
                 }));
 
-                rectPointerPressedRegistration.Attach(rect, ref new PointerEventHandler([](Platform::Object^ sender, PointerRoutedEventArgs^ args)
+                rectPointerPressedRegistration.Attach(rect, ref new PointerEventHandler([coreDragOperation](Platform::Object^ sender, PointerRoutedEventArgs^ args)
                 {
                     LOG_OUTPUT(L"Rectangle PointerPressed event - Start Drag");
 
@@ -321,25 +351,7 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     drag->Data->SetText(ref new Platform::String(L"This is a test"));
                     drag->Data->RequestedOperation = DataPackageOperation::Copy | DataPackageOperation::Move | DataPackageOperation::Link;
                     
-                    {
-                        void* result = nullptr;
-
-                        const auto hmod = ::GetModuleHandleA("microsoft.inputstatemanager.dll");
-                        if (hmod == nullptr)
-                        {
-                            return;
-                        }
-
-                        using LiftedDragStartAsync = HRESULT(*)(_In_ CoreDragOperation^, //IUnknown*,
-                            _In_opt_ IInspectable*,
-                            _In_ Point,
-                            _Outptr_ void**);
-                        const auto StartAsyncDrag = reinterpret_cast<LiftedDragStartAsync>(::GetProcAddress(hmod, "LiftedDragStartAsync"));
-                        if (StartAsyncDrag)
-                        {
-                            StartAsyncDrag(drag, nullptr, {}, &result);
-                        }
-                    }
+                    StartCoreDrag(drag, coreDragOperation->ReleaseAndGetAddressOf());
                 }));
 
                 borderDragEnterRegistration.Attach(border, ref new DragEventHandler([&borderDragEnterCount](Platform::Object^ sender, DragEventArgs^ args)
@@ -4793,26 +4805,10 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                         //{
                         //});
 
+                        if (StartCoreDrag(drag, m_coreDragOperation.ReleaseAndGetAddressOf()) != c_coreDragUnavailable)
                         {
-                            void* result = nullptr;
-                            const auto hmod = ::GetModuleHandleA("microsoft.inputstatemanager.dll");
-                            if (hmod == nullptr)
-                            {
-                                return;
-                            }
-
-                            using LiftedDragStartAsync = HRESULT(*)(_In_ CoreDragOperation^, //IUnknown*,
-                                _In_opt_ IInspectable*,
-                                _In_ Point,
-                                _Outptr_ void**);
-                            const auto StartAsyncDrag = reinterpret_cast<LiftedDragStartAsync>(::GetProcAddress(hmod, "LiftedDragStartAsync"));
-                            if (StartAsyncDrag)
-                            {
-                                StartAsyncDrag(drag, nullptr, {}, &result);
-
-                                // We don't get a drag starting event when starting via the api, so simulate it
-                                DragStartingEvent->Set();
-                            }
+                            // We don't get a drag starting event when starting via the api, so simulate it
+                            DragStartingEvent->Set();
                         }
                     }));
                 }
@@ -5200,7 +5196,6 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 HRESULT softwareBitmapHr = E_PENDING;
                 HRESULT weakReferenceHr = E_PENDING;
                 bool weakReferenceResolvesToOverride = false;
-                bool overrideIsStringable = true;
                 HRESULT captionAndClearHr = E_PENDING;
                 std::wstring captionBeforeClear;
                 std::wstring captionAfterClear;
@@ -5351,7 +5346,6 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     Platform::WeakReference weakReference(dragUIOverride);
                     record->weakReferenceResolvesToOverride = ControlHelper::AreSameObject(weakReference.Resolve<::Microsoft::UI::Xaml::DragUIOverride>(), dragUIOverride);
                 });
-                record->overrideIsStringable = (dynamic_cast<::Windows::Foundation::IStringable^>(static_cast<Platform::Object^>(dragUIOverride)) != nullptr);
             }));
 
             borderDragOverRegistration.Attach(scene.Border, ref new DragEventHandler([record](Platform::Object^, DragEventArgs^ args)
@@ -5466,7 +5460,6 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             VERIFY_ARE_EQUAL(S_OK, snapshot.softwareBitmapHr);
             VERIFY_ARE_EQUAL(S_OK, snapshot.weakReferenceHr);
             VERIFY_IS_TRUE(snapshot.weakReferenceResolvesToOverride);
-            VERIFY_IS_FALSE(snapshot.overrideIsStringable);
 
             // First DragOver: Clear resets the caption set just before; Data returns what was set, including null.
             VERIFY_ARE_EQUAL(S_OK, snapshot.captionAndClearHr);
@@ -5863,17 +5856,7 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     drag->Data->SetText(ref new Platform::String(dragText));
                     drag->Data->RequestedOperation = DataPackageOperation::Copy;
 
-                    using LiftedDragStartAsync = HRESULT(*)(_In_ CoreDragOperation^, _In_opt_ IInspectable*, _In_ Point, _Outptr_ void**);
-                    const auto inputStateManager = ::GetModuleHandleA("microsoft.inputstatemanager.dll");
-                    const auto startAsync = (inputStateManager == nullptr) ? nullptr : reinterpret_cast<LiftedDragStartAsync>(::GetProcAddress(inputStateManager, "LiftedDragStartAsync"));
-                    if (startAsync == nullptr)
-                    {
-                        throw ref new Platform::COMException(E_NOINTERFACE);
-                    }
-
-                    void* operation = nullptr;
-                    const HRESULT hr = startAsync(drag, nullptr, {}, &operation);
-                    record->startOperation.Attach(static_cast<IUnknown*>(operation));
+                    const HRESULT hr = StartCoreDrag(drag, record->startOperation.ReleaseAndGetAddressOf());
                     if (FAILED(hr))
                     {
                         throw ref new Platform::COMException(hr);

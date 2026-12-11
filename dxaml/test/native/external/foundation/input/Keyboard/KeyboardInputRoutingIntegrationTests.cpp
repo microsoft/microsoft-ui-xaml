@@ -66,27 +66,13 @@ void KeyboardInputRoutingIntegrationTests::UnmodifiedKeyDismissesTransientTextCo
 
     auto hideFlyout = wil::scope_exit([&]()
     {
-        try
+        RunCleanupStepOnUIThread([&]()
         {
-            RunOnUIThread([&]()
+            if (flyout)
             {
-                const HRESULT hr = CallAndGetHResult([&]()
-                {
-                    if (flyout)
-                    {
-                        flyout->Hide();
-                    }
-                });
-                if (FAILED(hr))
-                {
-                    LOG_OUTPUT(L"Hiding the flyout failed: 0x%08X", hr);
-                }
-            });
-        }
-        catch (...)
-        {
-            LOG_OUTPUT(L"Hiding the flyout during cleanup failed.");
-        }
+                flyout->Hide();
+            }
+        });
     });
 
     RunOnUIThread([&]()

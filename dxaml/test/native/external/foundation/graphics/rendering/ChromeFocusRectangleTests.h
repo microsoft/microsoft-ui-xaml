@@ -246,7 +246,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(RevealFocusColorChangeKeepsGlowSurface)
-                TEST_METHOD_PROPERTY(L"Description", L"Moving reveal focus between buttons of the same primary thickness but different FocusVisualPrimaryBrush (red, then blue) draws the focus border in the new color and gives the single reveal glow visual a new effect brush that keeps the previous glow nine-grid and surface brush; moving to a button of the same color but another thickness keeps the effect brush and builds a new glow surface brush")
+                TEST_METHOD_PROPERTY(L"Description", L"Moving reveal keyboard focus from a red to a blue FocusVisualPrimaryBrush button of the same primary thickness, and then to a blue button with another primary thickness, draws each focused button's focus border in its own color (and not the previous one) with exactly one reveal glow visual; which reveal brushes are rebuilt or reused is only logged")
             END_TEST_METHOD()
 
             struct NudgeInsideArgs

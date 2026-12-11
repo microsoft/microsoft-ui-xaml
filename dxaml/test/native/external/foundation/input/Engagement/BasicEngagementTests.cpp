@@ -13,6 +13,7 @@
 
 #include <FocusTestHelper.h>
 #include <ControlHelper.h>
+#include <HostingCoverageTestHelpers.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Input;
@@ -2292,31 +2293,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             auto restore = wil::scope_exit([&]()
             {
-                const auto step = [](const std::function<void()>& action)
-                {
-                    try
-                    {
-                        RunOnUIThread([&]()
-                        {
-                            try
-                            {
-                                action();
-                            }
-                            catch (Platform::Exception^ e)
-                            {
-                                LOG_OUTPUT(L"A cleanup step failed: 0x%08X", e->HResult);
-                            }
-                        });
-                    }
-                    catch (...)
-                    {
-                        LOG_OUTPUT(L"A cleanup step could not run on the UI thread.");
-                    }
-                };
-                step([&]() { if (engagedRegistration.IsAttached()) { engagedRegistration.Detach(); } });
-                step([&]() { if (disengagedRegistration.IsAttached()) { disengagedRegistration.Detach(); } });
-                step([&]() { if (engageButton && engageButton->IsFocusEngaged) { engageButton->IsFocusEngaged = false; } });
-                step([&]()
+                using HostingCoverage::RunCleanupStepOnUIThread;
+                RunCleanupStepOnUIThread([&]() { if (engagedRegistration.IsAttached()) { engagedRegistration.Detach(); } });
+                RunCleanupStepOnUIThread([&]() { if (disengagedRegistration.IsAttached()) { disengagedRegistration.Detach(); } });
+                RunCleanupStepOnUIThread([&]() { if (engageButton && engageButton->IsFocusEngaged) { engageButton->IsFocusEngaged = false; } });
+                RunCleanupStepOnUIThread([&]()
                 {
                     for (auto popup : { firstPopup, secondPopup })
                     {

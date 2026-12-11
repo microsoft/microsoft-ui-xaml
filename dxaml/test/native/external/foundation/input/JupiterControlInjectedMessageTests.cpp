@@ -795,6 +795,12 @@ void JupiterControlInjectedMessageTests::RightPressOutsideLightDismissEditableCo
     openDropDown();
 
     unsigned int popupChildCount = 0;
+    xaml::UIElement^ catcherCandidate = nullptr;
+    bool candidateIsCanvas = false;
+    unsigned int candidateChildCount = 0;
+    double candidateWidth = 0.0;
+    double candidateHeight = 0.0;
+    ::Windows::Foundation::Size rootSize{};
     RunOnUIThread([&]()
     {
         // The ComboBox puts its full-size outside-press catcher first in the Panel it makes the Popup's child.
@@ -803,12 +809,30 @@ void JupiterControlInjectedMessageTests::RightPressOutsideLightDismissEditableCo
             popupChildCount = popupChild->Children->Size;
             if (popupChildCount > 1)
             {
-                outsidePressCatcher = popupChild->Children->GetAt(0);
-                outsidePressCatcher->IsHitTestVisible = false;
+                catcherCandidate = popupChild->Children->GetAt(0);
+                if (auto canvas = dynamic_cast<xaml_controls::Canvas^>(catcherCandidate))
+                {
+                    candidateIsCanvas = true;
+                    candidateChildCount = canvas->Children->Size;
+                    candidateWidth = canvas->Width;
+                    candidateHeight = canvas->Height;
+                }
             }
         }
+        rootSize = comboBox->XamlRoot->Size;
     });
+    LOG_OUTPUT(L"Popup child count %u; first child: Canvas %d with %u children, %.1fx%.1f; XamlRoot %.1fx%.1f.",
+        popupChildCount, candidateIsCanvas, candidateChildCount, candidateWidth, candidateHeight, rootSize.Width, rootSize.Height);
     VERIFY_IS_GREATER_THAN(popupChildCount, 1u);
+    VERIFY_IS_TRUE(candidateIsCanvas, L"The first child of the drop-down Popup's child is the ComboBox's light-dismiss Canvas.");
+    VERIFY_ARE_EQUAL(0u, candidateChildCount, L"The light-dismiss Canvas does not hold the drop-down content.");
+    VERIFY_IS_GREATER_THAN_OR_EQUAL(candidateWidth, static_cast<double>(rootSize.Width), L"The light-dismiss Canvas covers the XamlRoot.");
+    VERIFY_IS_GREATER_THAN_OR_EQUAL(candidateHeight, static_cast<double>(rootSize.Height), L"The light-dismiss Canvas covers the XamlRoot.");
+    RunOnUIThread([&]()
+    {
+        outsidePressCatcher = catcherCandidate;
+        outsidePressCatcher->IsHitTestVisible = false;
+    });
     TestServices::WindowHelper->WaitForIdle();
 
     log->targetRightPressed->Reset();
