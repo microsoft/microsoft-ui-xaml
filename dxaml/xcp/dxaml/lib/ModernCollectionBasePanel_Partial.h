@@ -1461,11 +1461,28 @@ namespace DirectUI
         // partly visible index.
         // fromLowerIndex - direction the search starts from. I.E., with a horizontal orientation,
         // fromLowerIndex = TRUE means the rightmost visible container.
+        // pWindowLimit - when set, only the part of the visible window inside this rect (along the
+        // virtualization direction) is searched.
         _Check_return_ HRESULT GetLastVisibleContainer(
                 _In_ BOOLEAN fromLowerIndex,
                 _In_ BOOLEAN searchForItems,
                 _Out_ UINT* pLastVisibleContainerIndex,
-                _Out_opt_ BOOLEAN* pFound);
+                _Out_opt_ BOOLEAN* pFound,
+                _In_opt_ const wf::Rect* pWindowLimit = nullptr);
+
+        // The part of the visible window that the scrollers above our ScrollViewer leave on screen, along the
+        // virtualization direction. isClipped is false (and pageWindow the visible window) when they show all of it.
+        _Check_return_ HRESULT GetPageWindowClippedByOuterScrollers(
+                _Out_ wf::Rect* pageWindow,
+                _Out_ bool* isClipped);
+
+        // GetTargetIndexFromNavigationActionByPage for a visible window that outer scrollers clip to pageWindow:
+        // a page is pageWindow, not our ScrollViewer's viewport.
+        _Check_return_ HRESULT GetTargetIndexFromNavigationActionByClippedPage(
+                _In_ UINT sourceIndex,
+                _In_ BOOLEAN isPageDown,
+                _In_ const wf::Rect& pageWindow,
+                _Out_ UINT* pComputedTargetIndex);
 
         // Scroll by one visible viewport length,
         // forcing virtualization to run.
