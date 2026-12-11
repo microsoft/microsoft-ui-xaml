@@ -28,7 +28,7 @@ Describe "MSBuild compatibility with the .NET 10 SDK" {
         Download-MSBuild (Join-Path $TestDrive "vs_installer.exe")
 
         Assert-MockCalled Invoke-WebRequest -ModuleName MSBuildFunctions -Times 1 -Exactly -ParameterFilter {
-            $Uri -eq "https://aka.ms/vs/18/release/vs_community.exe"
+            $Uri -eq "https://aka.ms/vs/stable/vs_community.exe"
         }
     }
 }

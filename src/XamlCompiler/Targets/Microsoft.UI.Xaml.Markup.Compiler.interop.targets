@@ -207,6 +207,12 @@ Licensed under the MIT License. See LICENSE in the project root for license info
     <UsingTask TaskName="Microsoft.UI.Xaml.Markup.Compiler.IO.InputSerializer"       AssemblyFile="$(XamlCompilerJsonTaskPath)" />
     <UsingTask TaskName="Microsoft.UI.Xaml.Markup.Compiler.IO.OutputDeserializer"       AssemblyFile="$(XamlCompilerJsonTaskPath)" />
 
+    <Target Name="_ValidateXamlCompilerHost"
+            BeforeTargets="GetXamlCppIncludeDirectories;DesignTimeMarkupCompilationCT;MarkupCompilePass1;MarkupCompilePass2;_OnXamlPreCompileError;Prep_ComputeProcessXamlFiles"
+            Condition="'$(MSBuildRuntimeType)' == 'Core' And '$(UseXamlCompilerExecutable)' != 'true' And '$(MSBuildVersion)' &lt; '18.0'">
+        <Error Text="In-process XAML compilation requires .NET 10 SDK / MSBuild 18 or later. Upgrade the SDK or set UseXamlCompilerExecutable=true." />
+    </Target>
+
     <PropertyGroup>
         <!--If the path to the sign tool is not set, assume the SDK path -->
         <SignToolPath Condition="'$(SignToolPath)' == ''">$(FrameworkSDKRoot)bin</SignToolPath>

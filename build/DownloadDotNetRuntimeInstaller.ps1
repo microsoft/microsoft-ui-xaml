@@ -32,9 +32,15 @@ if (([string]::IsNullOrEmpty($downloadurlx86)) -or ([string]::IsNullOrEmpty($dow
     {
         "net10.0"
         {
-            $downloadurlx86 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.15/windowsdesktop-runtime-10.0.15-win-x86.exe"
-            $downloadurlx64 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.15/windowsdesktop-runtime-10.0.15-win-x64.exe"
-            $downloadurlarm64 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.15/windowsdesktop-runtime-10.0.15-win-arm64.exe"
+            [xml]$versions = Get-Content -LiteralPath (Join-Path $reporoot "eng\Versions.props") -Raw -ErrorAction Stop
+            $runtimeVersion = $versions.SelectSingleNode("/Project/PropertyGroup/Net10TargetingPackVersion").InnerText
+            if ($runtimeVersion -notmatch '^10\.0\.\d+$')
+            {
+                throw "eng\Versions.props must declare a valid Net10TargetingPackVersion."
+            }
+            $downloadurlx86 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$runtimeVersion/windowsdesktop-runtime-$runtimeVersion-win-x86.exe"
+            $downloadurlx64 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$runtimeVersion/windowsdesktop-runtime-$runtimeVersion-win-x64.exe"
+            $downloadurlarm64 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$runtimeVersion/windowsdesktop-runtime-$runtimeVersion-win-arm64.exe"
         }
         "net8.0"
         {

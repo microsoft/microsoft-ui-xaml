@@ -40,7 +40,7 @@ else
     "$repoRoot\.vsconfig"
 }
 
-$MSBuildInstallParams = "--norestart --quiet --force --installPath ""{0}"" {1} --config $vsconfigPath"
+$MSBuildInstallParams = "--norestart --quiet --force --installPath ""{0}"" {1} --config ""{2}"""
 $MSBuildUninstallParams = "uninstall --norestart --quiet --force --installPath ""{0}"" {1}"
 
 function Download-MSBuild([string]$OutFile)
@@ -78,7 +78,7 @@ function Install-MSBuild([string]$installDir, [string]$vs_installer, [string]$lo
 {
     New-Item -Path $installDir -Force -ItemType 'Directory' | Out-Null
     if ($add_wait){ $wait = "--wait" }
-    $installed = LaunchSetupAndWait $vs_installer -ArgumentList "$([string]::Format($MSBuildInstallParams, $installDir, $wait))"
+    $installed = LaunchSetupAndWait $vs_installer -ArgumentList "$([string]::Format($MSBuildInstallParams, $installDir, $wait, $vsconfigPath))"
     if (!$installed)
     {
         Write-InstallError $logsDir
@@ -88,10 +88,25 @@ function Install-MSBuild([string]$installDir, [string]$vs_installer, [string]$lo
     Write-InstallError $logsDir
 }
 
-function Modify-MSBuild([string]$installDir, [string]$vs_installer, [string]$logsDir, [bool]$add_wait = $True)
+function Modify-MSBuild(
+    [string]$installDir,
+    [string]$vs_installer,
+    [string]$logsDir,
+    [bool]$add_wait = $True,
+    [Parameter(Mandatory = $true)]
+    [ValidateSet("Microsoft.VisualStudio.Product.BuildTools", "Microsoft.VisualStudio.Product.Community", "Microsoft.VisualStudio.Product.Professional", "Microsoft.VisualStudio.Product.Enterprise")]
+    [string]$productId)
 {
+    $configPath = if ($productId -eq "Microsoft.VisualStudio.Product.BuildTools")
+    {
+        "$repoRoot\.vsconfig_buildtools"
+    }
+    else
+    {
+        "$repoRoot\.vsconfig"
+    }
     if ($add_wait){ $wait = "--wait" }
-    $modified = LaunchSetupAndWait $vs_installer -ArgumentList "modify $([string]::Format($MSBuildInstallParams, $installDir, $wait))"
+    $modified = LaunchSetupAndWait $vs_installer -ArgumentList "modify $([string]::Format($MSBuildInstallParams, $installDir, $wait, $configPath))"
     if (!$modified)
     {
         Write-InstallError $logsDir
