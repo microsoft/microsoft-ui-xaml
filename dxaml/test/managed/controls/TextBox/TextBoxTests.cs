@@ -39,6 +39,178 @@ namespace Microsoft.UI.Xaml.Tests.Controls
         }
 
         [TestMethod]
+        [TestProperty("Description", "Double-clicking unused space after text selects the final word.")]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void DoubleClickAfterTextSelectsWord()
+        {
+            VerifyMouseDoubleClickSelection("Hello world", "world", 6, true);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void DoubleClickOnTextSelectsWord()
+        {
+            VerifyMouseDoubleClickSelection("Hello world", "world", 6, false);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void DoubleClickAfterEmptyTextDoesNotSelect()
+        {
+            VerifyMouseDoubleClickSelection("", "", 0, true);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void DoubleClickAfterRightToLeftTextSelectsWord()
+        {
+            VerifyMouseDoubleClickSelection(
+                "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd",
+                "\u05e2\u05d5\u05dc\u05dd", 5, true, FlowDirection.RightToLeft);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void DoubleClickAfterFirstLineTextSelectsWord()
+        {
+            VerifyMouseDoubleClickSelection("Hello world\rNext line", "world", 6, true, lastCharacterIndex: 10);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void DoubleClickAfterMultilineTextSelectsWord()
+        {
+            VerifyMouseDoubleClickSelection("Hello world\rNext line", "line", 17, true);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void DoubleClickOnSecondLineTextSelectsWord()
+        {
+            VerifyMouseDoubleClickSelection("Hello world\rNext line", "line", 17, false);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void DoubleClickOnEmptyLineDoesNotSelectPreviousWord()
+        {
+            VerifyMouseDoubleClickSelection("Hello world\r\rNext line", "\r", 12, true, lastCharacterIndex: 12);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void DoubleClickAfterTrailingWhitespaceDoesNotSelectWord()
+        {
+            VerifyMouseDoubleClickSelection("Hello world ", "", 12, true);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void DoubleClickOnMixedDirectionTextSelectsWord()
+        {
+            VerifyMouseDoubleClickSelection("\u05e9\u05dc\u05d5\u05dd world", "world", 5, false, FlowDirection.RightToLeft);
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void ClickAfterTextPlacesCaretAtEnd()
+        {
+            VerifyMouseDoubleClickSelection("Hello world", "", 11, true, doubleClick: false);
+        }
+
+        private void VerifyMouseDoubleClickSelection(
+            string text,
+            string expectedSelection,
+            int expectedStart,
+            bool afterText,
+            FlowDirection flowDirection = FlowDirection.LeftToRight,
+            int? lastCharacterIndex = null,
+            bool doubleClick = true)
+        {
+            Grid root = null;
+            TextBox textBox = null;
+            Point clickPoint = new Point();
+            bool mouseDoubleTapped = false;
+
+            UIExecutor.Execute(() =>
+            {
+                root = new Grid();
+                textBox = new TextBox
+                {
+                    AcceptsReturn = text.Contains("\r"),
+                    Text = text,
+                    FlowDirection = flowDirection,
+                    Width = 400,
+                    Padding = new Thickness(0),
+                    BorderThickness = new Thickness(0),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                textBox.AddHandler(UIElement.DoubleTappedEvent,
+                    new DoubleTappedEventHandler((sender, args) =>
+                    {
+                        mouseDoubleTapped = args.PointerDeviceType == global::Microsoft.UI.Input.PointerDeviceType.Mouse;
+                    }), true);
+                root.Children.Add(textBox);
+                TestServices.WindowHelper.WindowContent = root;
+            });
+
+            TestServices.WindowHelper.WaitForIdle();
+            FocusHelper.EnsureFocus(textBox, FocusState.Keyboard);
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.AreEqual(text, textBox.Text);
+                double x = textBox.ActualWidth / 2;
+                double y = textBox.ActualHeight / 2;
+                if (text.Length > 0)
+                {
+                    int characterIndex = lastCharacterIndex ?? text.Length - 1;
+                    if (afterText)
+                    {
+                        Rect lastCharacter = textBox.GetRectFromCharacterIndex(characterIndex, true);
+                        x = lastCharacter.X + (flowDirection == FlowDirection.LeftToRight ? 40 : -40);
+                    }
+                    else
+                    {
+                        Rect leading = textBox.GetRectFromCharacterIndex(text.Length - 2, false);
+                        Rect trailing = textBox.GetRectFromCharacterIndex(text.Length - 2, true);
+                        x = (leading.X + trailing.X) / 2;
+                    }
+                    if (textBox.AcceptsReturn)
+                    {
+                        Rect character = textBox.GetRectFromCharacterIndex(characterIndex, false);
+                        y = character.Y + character.Height / 2;
+                    }
+                }
+                Point localPoint = new Point(x, y);
+                Log.Comment($"Mouse input point: {localPoint}");
+                Verify.IsTrue(localPoint.X > textBox.Padding.Left + textBox.BorderThickness.Left);
+                Verify.IsTrue(localPoint.X < textBox.ActualWidth - textBox.Padding.Right - textBox.BorderThickness.Right);
+                clickPoint = textBox.TransformToVisual(root).TransformPoint(localPoint);
+            });
+
+            if (doubleClick)
+            {
+                TestServices.InputHelper.LeftMouseDoubleClick(clickPoint);
+            }
+            else
+            {
+                TestServices.InputHelper.ClickMouseButton(MouseButton.Left, clickPoint);
+            }
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Log.Comment($"SelectedText='{textBox.SelectedText}', SelectionStart={textBox.SelectionStart}, SelectionLength={textBox.SelectionLength}");
+                Verify.AreEqual(doubleClick, mouseDoubleTapped, "The injected input must match the requested mouse click count.");
+                Verify.AreEqual(expectedSelection, textBox.SelectedText);
+                Verify.AreEqual(expectedStart, textBox.SelectionStart);
+                Verify.AreEqual(expectedSelection.Length, textBox.SelectionLength);
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Validates that text input is canceled when setting Cancel to true in BeforeTextChanging")]
         public void CanCancelInputtingText()
         {
