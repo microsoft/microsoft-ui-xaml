@@ -119,9 +119,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             xaml_controls::Grid^ root = nullptr;
             xaml_controls::Image^ image = nullptr;
             Microsoft::WRL::ComPtr<ICastingController> controller;
+            xaml_controls::Image^ otherImage = nullptr;
+            Microsoft::WRL::ComPtr<ICastingController> otherController;
             auto counter = Microsoft::WRL::Make<CastingNotificationCounter>();
             DWORD cookie = 0;
             HRESULT getControllerHr = E_FAIL;
+            HRESULT getOtherControllerHr = E_FAIL;
             HRESULT adviseHr = E_FAIL;
             ControllerCalls calls;
 
@@ -130,6 +133,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 root = ref new xaml_controls::Grid();
                 TestServices::WindowHelper->WindowContent = root;
                 getControllerHr = AddImageAndGetCastingController(root, image, controller);
+                // A second Image with its own casting controller, connected once; it is released while the first one is
+                // still in use.
+                getOtherControllerHr = AddImageAndGetCastingController(root, otherImage, otherController);
+                if (SUCCEEDED(getOtherControllerHr))
+                {
+                    calls.Record(otherController->Connect());
+                }
                 if (SUCCEEDED(getControllerHr))
                 {
                     adviseHr = controller->Advise(counter.Get(), &cookie);
@@ -141,9 +151,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
             VERIFY_SUCCEEDED(getControllerHr);
             VERIFY_IS_NOT_NULL(controller.Get());
+            VERIFY_SUCCEEDED(getOtherControllerHr);
+            VERIFY_IS_NOT_NULL(otherController.Get());
             VERIFY_SUCCEEDED(adviseHr);
             VERIFY_ARE_NOT_EQUAL(0u, static_cast<unsigned int>(cookie), L"Cookies are never 0");
-            calls.VerifyAllSucceeded(2);
+            calls.VerifyAllSucceeded(3);
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Releasing the second Image (and its controller) leaves the first one's controller working below.
+            RunOnUIThread([&]()
+            {
+                otherController.Reset();
+                root->Children->RemoveAt(1);
+                otherImage = nullptr;
+            });
             TestServices::WindowHelper->WaitForIdle();
 
             double actualWidth = 0;

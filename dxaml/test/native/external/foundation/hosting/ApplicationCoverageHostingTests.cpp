@@ -966,6 +966,11 @@ void ApplicationCoverageHostingTests::DerivedApplicationFirstLaunchReceivesPlain
         VERIFY_IS_TRUE(reportsActivated, L"GetIids lists IActivatedEventArgs");
         VERIFY_IS_TRUE(reportsLaunched, L"GetIids lists ILaunchActivatedEventArgs");
 
+        // IInspectable::GetRuntimeClassName must succeed on the args (the name itself is not part of any contract).
+        wrl::Wrappers::HString runtimeClassName;
+        VERIFY_SUCCEEDED(inspectable->GetRuntimeClassName(runtimeClassName.GetAddressOf()));
+        LOG_OUTPUT(L"Runtime class name of the launch args: '%s'", runtimeClassName.GetRawBuffer(nullptr));
+
         ::Microsoft::WRL::ComPtr<IUnknown> unrelated;
         VERIFY_ARE_EQUAL(E_NOINTERFACE, inspectable->QueryInterface(__uuidof(abi_activation::IFileActivatedEventArgs), &unrelated),
             L"The plain launch args are not file activation args.");

@@ -20,7 +20,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_CLEANUP(TestCleanup)
 
             BEGIN_TEST_METHOD(ConnectAndDisconnectSucceedRepeatedlyWithoutNotifyingHandlers)
-                TEST_METHOD_PROPERTY(L"Description", L"Connecting and disconnecting the casting controller of an Image succeeds, also repeatedly and back to back, leaves the Image unchanged, and notifies no casting handler because no remote renderer is attached.")
+                TEST_METHOD_PROPERTY(L"Description", L"Connecting and disconnecting the casting controller of an Image succeeds, also repeatedly and back to back and after another Image with its own connected casting controller was released, leaves the Image unchanged, and notifies no casting handler because no remote renderer is attached.")
             END_TEST_METHOD()
         };
 

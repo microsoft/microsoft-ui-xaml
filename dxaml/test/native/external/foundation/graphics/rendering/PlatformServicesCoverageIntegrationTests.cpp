@@ -408,4 +408,67 @@ void PlatformServicesCoverageIntegrationTests::AutoFocusDistanceOverrideRanksDir
     VERIFY_ARE_EQUAL(std::wstring(L"aligned"), secondNewRootWithOverrides, L"A second content root created with the overrides (cached feature value) does the same");
 }
 
+void PlatformServicesCoverageIntegrationTests::EnumTypedCustomPropertyKeepsADependencyObjectValueAsIs()
+{
+    TestCleanupWrapper cleanup;
+
+    bool sameFromGetValue = false;
+    bool sameFromReadLocalValue = false;
+    HRESULT setObjectHr = E_PENDING;
+    HRESULT setEnumHr = E_PENDING;
+    bool enumValueStored = false;
+    RunOnUIThread([&]()
+    {
+        auto property = DependencyProperty::RegisterAttached(
+            L"PlatformServicesCoverageIntegrationTests_EnumTyped", Visibility::typeid, Border::typeid, nullptr);
+        auto holder = ref new Border();
+        auto button = ref new Button();
+
+        // For a custom property, a dependency object that is not an instance of the property's type is kept as is.
+        try
+        {
+            holder->SetValue(property, button);
+            setObjectHr = S_OK;
+            Microsoft::WRL::ComPtr<IUnknown> expected;
+            Microsoft::WRL::ComPtr<IUnknown> fromGetValue;
+            Microsoft::WRL::ComPtr<IUnknown> fromReadLocalValue;
+            reinterpret_cast<IInspectable*>(button)->QueryInterface(IID_PPV_ARGS(&expected));
+            Platform::Object^ value = holder->GetValue(property);
+            Platform::Object^ localValue = holder->ReadLocalValue(property);
+            if (value != nullptr)
+            {
+                reinterpret_cast<IInspectable*>(value)->QueryInterface(IID_PPV_ARGS(&fromGetValue));
+            }
+            if (localValue != nullptr)
+            {
+                reinterpret_cast<IInspectable*>(localValue)->QueryInterface(IID_PPV_ARGS(&fromReadLocalValue));
+            }
+            sameFromGetValue = expected != nullptr && expected.Get() == fromGetValue.Get();
+            sameFromReadLocalValue = expected != nullptr && expected.Get() == fromReadLocalValue.Get();
+        }
+        catch (Platform::Exception^ e)
+        {
+            setObjectHr = e->HResult;
+        }
+
+        // A value of the property's own type is still stored as that value.
+        try
+        {
+            holder->SetValue(property, Visibility::Collapsed);
+            setEnumHr = S_OK;
+            enumValueStored = safe_cast<Visibility>(holder->GetValue(property)) == Visibility::Collapsed;
+        }
+        catch (Platform::Exception^ e)
+        {
+            setEnumHr = e->HResult;
+        }
+    });
+
+    VERIFY_ARE_EQUAL(S_OK, setObjectHr, L"A Button can be set on the Visibility-typed custom property");
+    VERIFY_IS_TRUE(sameFromGetValue, L"GetValue returns the same Button");
+    VERIFY_IS_TRUE(sameFromReadLocalValue, L"ReadLocalValue returns the same Button");
+    VERIFY_ARE_EQUAL(S_OK, setEnumHr);
+    VERIFY_IS_TRUE(enumValueStored, L"An enum value replaces the Button");
+}
+
 } } } } } }
