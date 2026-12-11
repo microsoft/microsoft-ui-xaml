@@ -324,8 +324,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_GREATER_THAN(ReadStoryboardTime(storyboard), t0);
 
         LOG_OUTPUT(L"> Display off: nothing renders, but animations keep ticking at first.");
-        const int framesAtOff = frames.Count();
         wh->SimulateDisplayStatusChanged(false);
+        // Baseline after the synchronous UI-thread transition, so frames the running storyboard raised before it are excluded.
+        const int framesAtOff = frames.Count();
         const ULONGLONG offAt = ::GetTickCount64();
         const INT64 a0 = ReadStoryboardTime(storyboard);
         wh->SynchronouslyTickUIThread(1);
