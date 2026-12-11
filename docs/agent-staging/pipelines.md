@@ -11,8 +11,8 @@ path (`/build/AzurePipelinesTemplates/...`).
 | Pipeline (file) | Trigger | Purpose |
 | --- | --- | --- |
 | `WinUI-Staging-Validation` | Hourly cron on `staging/agentic_signoff`, `always: false` | Plan, Build (x64fre, arm64fre), BVT, change-specific tests, Finish (WI-34) |
-| `WinUI-Staging-ShadowBvt` | `0 2,10,18 * * *` on `main` | Phase-0 shadow BVT on both architectures, no state writes (WI-39) |
-| `WinUI-Staging-SyncMain` | `30 21 * * *` (03:00 IST) on `main` | `agentstaging sync-main`: merge `main` into staging; skips when `main` is unchanged (WI-40) |
+| `WinUI-Staging-ShadowBvt` | `0 2,10,18 * * *` on `staging/agentic_signoff` | Phase-0 shadow BVT on both architectures, no state writes (WI-39) |
+| `WinUI-Staging-SyncMain` | `30 21 * * *` (03:00 IST) on `staging/agentic_signoff` | `agentstaging sync-main`: merge `main` into staging; skips when `main` is unchanged (WI-40) |
 | `WinUI-Staging-Promotion` | `30 2 * * *` (08:00 IST) on `staging/agentic_signoff` | `agentstaging promotion-cut` from the newest promotable LKG (WI-49) |
 | `WinUI-Staging-PromotionMonitor` | `*/10 * * * *` on `staging/agentic_signoff` | `agentstaging process-requests` (approved operator commands), then `promotion-monitor` (WI-52b) |
 | `WinUI-Staging-Culprit` | Queued by agentstaging | Cortex culprit ranking, `probe-plan`, queues probe runs (WI-44) |
@@ -151,8 +151,8 @@ Contributor on the staging storage account (WI-10).
    the latter) and service connection `AgentStaging-Azure`. Authorize them only for the `\AgentStaging` pipelines.
 2. Create each pipeline in folder `\AgentStaging` from the GitHub repo microsoft/microsoft-ui-xaml, YAML path
    `build/AgentStaging/<file>.yml`, default branch `staging/agentic_signoff`. Name it as the file without `.yml`.
-3. Until the files reach `main` through promotion, `main` schedules (SyncMain, ShadowBvt) do not fire; queue them
-   manually on `main` with the YAML from staging or keep them disabled.
+3. All schedules are on `staging/agentic_signoff` because ADO reads a schedule from the YAML on the scheduled
+   branch; SyncMain still merges `origin/main`, and ShadowBvt runs on staging, which matches `main` until agent PRs land.
 4. Set the five `STAGING_*_PIPELINE_ID` values from the new definition ids.
 5. Grant the project build service identity: Queue builds on `\AgentStaging` pipelines (Culprit queues Probe;
    process-requests queues Validation, SyncMain, Promotion, Culprit and Revert) and on `WinUI-GitHub-PR` (195405,

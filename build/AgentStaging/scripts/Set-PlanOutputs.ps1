@@ -6,7 +6,7 @@ Turns a staging validation plan (or a selector list) into pipeline output variab
 
 .DESCRIPTION
 Plan contract (written by `python -m agentstaging validation-plan`):
-  { "run": true|false, "reason": "...", "head": "<sha>", "lkgSha": "<sha>",
+  { "run": true|false, "reason": "...", "headSha": "<sha>", "lkgSha": "<sha>",
     "selectors": ["<TAEF selector>", ...], "window": [StagingCommit, ...] }
 When `selectors` is absent, the union of window[*].tests is used.
 

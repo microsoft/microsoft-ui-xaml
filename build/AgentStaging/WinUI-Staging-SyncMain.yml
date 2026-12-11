@@ -12,7 +12,7 @@ schedules:
   displayName: Daily 03:00 IST
   branches:
     include:
-    - main
+    - staging/agentic_signoff
   always: true
 
 name: WinUI-Staging-SyncMain_$(Date:yyyyMMdd)$(Rev:.r)

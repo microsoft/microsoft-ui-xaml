@@ -54,4 +54,4 @@ python build/AgentStaging/scripts/agent_staging_checks.py guard --base origin/ma
 
 See also [security-policy.md](security-policy.md) and [pipeline-owner-runbook.md](pipeline-owner-runbook.md).
 
-More: [architecture.md](architecture.md), [runbooks.md](runbooks.md), Control Center: `build/AgentStaging/dashboard/README.md`.
+More: [architecture.md](architecture.md), [runbooks.md](runbooks.md), [pipelines.md](pipelines.md), Control Center: `build/AgentStaging/dashboard/README.md`.

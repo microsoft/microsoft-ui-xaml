@@ -1,8 +1,8 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
-# WinUI-Staging-ShadowBvt (WI-39): Phase-0 shadow run of the BVT on x64fre and arm64fre (Win11-25H2) against main,
-# 3 times a day, to build per-architecture history. No state writes: validation-finish runs with --dry-run.
+# WinUI-Staging-ShadowBvt (WI-39): Phase-0 shadow run of the BVT on x64fre and arm64fre (Win11-25H2), 3 times a day,
+# scheduled on staging/agentic_signoff (identical to main until agent PRs land; ADO reads schedules from the scheduled branch), to build per-architecture history. No state writes: validation-finish runs with --dry-run.
 # The leg.json results are published as artifact shadow-results for measurement.
 
 trigger: none
@@ -13,7 +13,7 @@ schedules:
   displayName: Shadow BVT (3x/day)
   branches:
     include:
-    - main
+    - staging/agentic_signoff
   always: true
 
 name: WinUI-Staging-ShadowBvt_$(Date:yyyyMMdd)$(Rev:.r)
