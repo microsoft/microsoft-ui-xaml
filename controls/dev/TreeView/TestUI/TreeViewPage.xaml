@@ -30,6 +30,7 @@
                     <Button x:Name="GetSelected" AutomationProperties.Name="GetSelected" Content="GetSelected" HorizontalAlignment="Stretch" Margin="1" Click="GetSelected_Click"/>
                     <Button x:Name="GetFocusedItemState" AutomationProperties.Name="GetFocusedItemState" Content="GetFocusedItemState" IsTabStop="False" HorizontalAlignment="Stretch" Margin="1" Click="GetFocusedItemState_Click"/>
                     <Button x:Name="DisableClickToExpand" AutomationProperties.Name="DisableClickToExpand" Content="DisableClickToExpand" HorizontalAlignment="Stretch" Margin="1" Click="DisableClickToExpand_Click"/>
+                    <Button x:Name="MoveFocusOutsideIslandOnInvoke" AutomationProperties.Name="MoveFocusOutsideIslandOnInvoke" Content="MoveFocusOutsideIslandOnInvoke" HorizontalAlignment="Stretch" Margin="1" Click="MoveFocusOutsideIslandOnInvoke_Click"/>
                     <Button x:Name="ChangeFlowDirection" AutomationProperties.Name="ChangeFlowDirection" Content="ChangeFlowDirection" HorizontalAlignment="Stretch" Margin="1" Click="ChangeFlowDirection_Click"/>
                     <Button x:Name="MoveNodesToNewTreeView" AutomationProperties.Name="MoveNodesToNewTreeView" Content="MoveNodesToNewTreeView" HorizontalAlignment="Stretch" Margin="1" Click="MoveNodesToNewTreeView_Click"/>
                     <Button x:Name="SetUpExpandingNodeEvent" AutomationProperties.Name="SetUpExpandingNodeEvent" Content="SetUpExpandingNodeEvent" HorizontalAlignment="Stretch" Margin="1" Click="SetupExpandingNodeEvent_Click"/>
