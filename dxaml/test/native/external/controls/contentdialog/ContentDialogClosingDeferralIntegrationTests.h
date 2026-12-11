@@ -24,6 +24,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyClosingDeferralsHoldCloseUntilAllComplete)
             TEST_METHOD_PROPERTY(L"Description", L"A dialog whose Closing handler takes two deferrals stays open until both are completed and then closes with the Closing result; the Closing event args report their runtime class and interfaces.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyCancelSetBeforeDeferralCompletesKeepsDialogOpen)

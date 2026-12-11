@@ -34,6 +34,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(CheckTextBoxTextChanging)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates textbox control TextChanging event")
                 TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+                TEST_METHOD_PROPERTY(L"BVT", L"True")
             END_TEST_METHOD()
     
             BEGIN_TEST_METHOD(TextBoxTextChangingReentrancyCheck)

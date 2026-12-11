@@ -31,6 +31,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(WindowChromeFactoryCreatesDetachedChromeForWindow)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the private WindowChrome factory rejects a null or off-thread call, and creates a new, non-focusable, inactive WindowChrome per call that is not attached to the Window and leaves the Window's own chrome and content unchanged.")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
     };
 

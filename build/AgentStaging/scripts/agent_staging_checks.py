@@ -23,6 +23,14 @@ PRIORITIES = {"P0", "P1", "P2"}
 MAX_BVT_TESTS = 50
 TIME_RE = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
 
+BVT_SCAN_ROOTS = ("controls", "dxaml/test", "test", "src")
+BVT_SCAN_EXTENSIONS = (".cs", ".cpp", ".h")
+NATIVE_BVT_RE = re.compile(r'TEST_METHOD_PROPERTY\(\s*L"BVT"\s*,\s*L"True"\s*\)', re.IGNORECASE)
+MANAGED_BVT_RE = re.compile(r'\[\s*TestProperty\(\s*"BVT"\s*,\s*"True"\s*\)\s*\]', re.IGNORECASE)
+NATIVE_METHOD_RE = re.compile(r"\bBEGIN_TEST_METHOD\s*\(\s*(\w+)\s*\)")
+NATIVE_END_RE = re.compile(r"\bEND_TEST_METHOD\s*\(")
+MANAGED_METHOD_RE = re.compile(r"\bvoid\s+(\w+)\s*\(")
+
 
 def glob_to_regex(pattern):
     """Translate a repo-relative glob ('*' within a segment, '**' across segments)."""
@@ -166,6 +174,93 @@ def validate_bvt_manifest(manifest):
             errors.append(f"tests[{index}].priority must be one of {sorted(PRIORITIES)}")
         if not isinstance(test.get("scenario"), str) or not test.get("scenario"):
             errors.append(f"tests[{index}].scenario must be set")
+        source = test.get("source")
+        if source is not None and (
+            not isinstance(source, str) or not source or "\\" in source
+            or source.startswith("/") or ":" in source or ".." in source.split("/")
+        ):
+            errors.append(f"tests[{index}].source must be null or a repo-relative path using '/'")
+    return errors
+
+
+def bvt_method_name(name):
+    """Return the method name: the last segment of a '.' or '::' qualified test name."""
+    return re.split(r"::|\.", name)[-1]
+
+
+def find_bvt_methods(text, path):
+    """Return the method name for each BVT=True property in a test source file (one entry per property)."""
+    methods = []
+    if path.endswith(".cs"):
+        for match in MANAGED_BVT_RE.finditer(text):
+            method = MANAGED_METHOD_RE.search(text, match.end())
+            methods.append(method.group(1) if method else None)
+    else:
+        for match in NATIVE_BVT_RE.finditer(text):
+            before = text[:match.start()]
+            begins = list(NATIVE_METHOD_RE.finditer(before))
+            if begins and not NATIVE_END_RE.search(before, begins[-1].end()):
+                methods.append(begins[-1].group(1))
+            else:
+                methods.append(None)
+    return methods
+
+
+def _scan_bvt_files(repo_root):
+    """Yield (repo-relative path, text) for every scanned source file that mentions BVT."""
+    root = Path(repo_root)
+    for scan_root in BVT_SCAN_ROOTS:
+        base = root / scan_root
+        if not base.is_dir():
+            continue
+        for path in base.rglob("*"):
+            if path.suffix.lower() not in BVT_SCAN_EXTENSIONS or not path.is_file():
+                continue
+            try:
+                text = path.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            if "BVT" in text:
+                yield path.relative_to(root).as_posix(), text
+
+
+def check_bvt_sources(manifest, repo_root):
+    """Cross-check the BVT manifest against the BVT=True properties in test sources."""
+    errors = []
+    expected = {}
+    for index, test in enumerate(manifest.get("tests") or []):
+        if not isinstance(test, dict) or not isinstance(test.get("name"), str):
+            continue
+        source = test.get("source")
+        if not isinstance(source, str):
+            continue
+        key = (source, bvt_method_name(test["name"]))
+        expected.setdefault(key, []).append(test["name"])
+
+    tagged = {}
+    for rel, text in _scan_bvt_files(repo_root):
+        for method in find_bvt_methods(text, rel):
+            tagged[(rel, method)] = tagged.get((rel, method), 0) + 1
+
+    for (source, method), names in sorted(expected.items()):
+        path = Path(repo_root) / source
+        if not path.is_file():
+            errors.append(f"{names[0]}: source file {source} does not exist")
+            continue
+        if (source, method) not in tagged:
+            # The file may lie outside the scanned roots; check it directly.
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            count = find_bvt_methods(text, source).count(method)
+        else:
+            count = tagged[(source, method)]
+        if count < len(names):
+            errors.append(f"{names[0]}: {source} has no BVT=True property on method {method}")
+
+    for (rel, method), count in sorted(tagged.items(), key=lambda item: (item[0][0], item[0][1] or "")):
+        if method is None:
+            errors.append(f"{rel}: BVT=True property is not attached to a test method")
+        elif count > len(expected.get((rel, method), [])):
+            errors.append(f"{rel}: method {method} has BVT=True but is not in {MANIFEST_PATH}")
     return errors
 
 
@@ -223,6 +318,15 @@ def cmd_validate():
             print(f"::error file={rel}::{error}")
         failures += len(errors)
         print(f"{rel}: {'OK' if not errors else f'{len(errors)} error(s)'}")
+
+    try:
+        errors = check_bvt_sources(_load(MANIFEST_PATH), REPO)
+    except (OSError, json.JSONDecodeError) as exc:
+        errors = [str(exc)]
+    for error in errors:
+        print(f"::error file={MANIFEST_PATH}::{error}")
+    failures += len(errors)
+    print(f"BVT source cross-check: {'OK' if not errors else f'{len(errors)} error(s)'}")
     return 1 if failures else 0
 
 

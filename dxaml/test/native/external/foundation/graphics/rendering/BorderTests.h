@@ -82,6 +82,7 @@ public:
 
     BEGIN_TEST_METHOD(RasterizationScale)
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
+        TEST_METHOD_PROPERTY(L"BVT", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(NineGridOptimization)
