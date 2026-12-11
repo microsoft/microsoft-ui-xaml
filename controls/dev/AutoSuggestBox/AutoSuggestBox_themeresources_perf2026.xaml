@@ -70,9 +70,9 @@
                               </VisualState.Setters>
                             </VisualState>
                             <VisualState x:Name="Disabled">
-                              <Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="ButtonLayoutGrid" Storyboard.TargetProperty="Opacity" To="0" Duration="0" />
-                              </Storyboard>
+                              <VisualState.Setters>
+                                <Setter Target="ButtonLayoutGrid.Opacity" Value="0" />
+                              </VisualState.Setters>
                             </VisualState>
                           </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
@@ -107,9 +107,9 @@
                               </VisualState.Setters>
                             </VisualState>
                             <VisualState x:Name="Disabled">
-                              <Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="Opacity" To="0" Duration="0" />
-                              </Storyboard>
+                              <VisualState.Setters>
+                                <Setter Target="ContentPresenter.Opacity" Value="0" />
+                              </VisualState.Setters>
                             </VisualState>
                           </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>

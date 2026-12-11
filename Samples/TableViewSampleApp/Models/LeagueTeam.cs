@@ -46,7 +46,7 @@ public sealed class LeagueTeam : INotifyPropertyChanged
         set => Set(ref _team, value);
     }
 
-    /// <summary>Stable row key: Team is editable, so the parent relation keys on this instead.</summary>
+    /// <summary>Stable row key: a team can be renamed, so the parent relation keys on this instead.</summary>
     public int Id { get; set; }
 
     /// <summary>Id of the senior club a reserve (B) or academy (U21) side belongs to; null for a senior club.</summary>
@@ -173,6 +173,15 @@ public sealed class LeagueTeam : INotifyPropertyChanged
 
     /// <summary>Standard football points: <c>3·Wins + 1·Draws</c>.</summary>
     public int Points => (_wins * 3) + _draws;
+
+    /// <summary>Group key for the Standing grouping: the points band.</summary>
+    public string Standing => Data.LeagueData.Band(Points);
+
+    /// <summary>Group key for the Group grouping, e.g. "Group A".</summary>
+    public string GroupLabel => string.IsNullOrWhiteSpace(_group) ? Helpers.SampleShaping.NoneKey : string.Format(CultureInfo.CurrentCulture, "Group {0}", _group);
+
+    /// <summary>Group key for the Seeded grouping.</summary>
+    public string Seeding => _isSeeded ? "Seeded" : "Unseeded";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

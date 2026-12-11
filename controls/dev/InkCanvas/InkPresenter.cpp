@@ -27,13 +27,17 @@ namespace
 
     struct GenericInkCallback : winrt::implements<GenericInkCallback, IInkHostWorkItem>
     {
-        GenericInkCallback(std::function<void()> func)
-            : m_func(std::move(func))
+        // inkThreadId: the host's shared ink thread id, recorded by every work item before it runs (see
+        // InkPresenter::m_inkThreadId).
+        GenericInkCallback(std::shared_ptr<std::atomic<DWORD>> inkThreadId, std::function<void()> func)
+            : m_inkThreadId(std::move(inkThreadId))
+            , m_func(std::move(func))
         {
         }
 
         IFACEMETHODIMP Invoke() try
         {
+            m_inkThreadId->store(::GetCurrentThreadId(), std::memory_order_relaxed);
             m_func();
             return S_OK;
         }
@@ -45,7 +49,35 @@ namespace
         }
 
     private:
+        const std::shared_ptr<std::atomic<DWORD>> m_inkThreadId;
         std::function<void()> m_func;
+    };
+
+    // Completion of a synchronous work item, shared by the waiting caller and the queued work item so neither
+    // side depends on the other's lifetime.
+    struct SyncWorkItemCompletion
+    {
+        winrt::handle done{ ::CreateEventW(nullptr, /* bManualReset */ TRUE, /* bInitialState */ FALSE, nullptr) };
+        std::exception_ptr error;
+    };
+
+    // Owned only by the queued work item. Signals the waiter when the item is released, so a caller is never
+    // left waiting on an item the ink host drops without running it (host shutdown).
+    struct SignalOnRelease
+    {
+        explicit SignalOnRelease(std::shared_ptr<SyncWorkItemCompletion> completion)
+            : m_completion(std::move(completion))
+        {
+        }
+        SignalOnRelease(SignalOnRelease const&) = delete;
+        SignalOnRelease& operator=(SignalOnRelease const&) = delete;
+        ~SignalOnRelease()
+        {
+            ::SetEvent(m_completion->done.get());
+        }
+
+    private:
+        const std::shared_ptr<SyncWorkItemCompletion> m_completion;
     };
 }
 
@@ -403,8 +435,12 @@ void InkInputConfiguration::IsEraserInputEnabled(bool value)
 // InkPresenter
 // ---------------------------------------------------------------------------
 
-InkPresenter::InkPresenter(winrt::com_ptr<IInkDesktopHost> const& inkHost, winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher)
+InkPresenter::InkPresenter(
+    winrt::com_ptr<IInkDesktopHost> const& inkHost,
+    std::shared_ptr<std::atomic<DWORD>> const& inkThreadId,
+    winrt::Microsoft::UI::Dispatching::DispatcherQueue const& uiDispatcher)
     : m_inkHost(inkHost)
+    , m_inkThreadId(inkThreadId)
     , m_uiDispatcher(uiDispatcher)
 {
     // A default InkDrawingAttributes is agile, so it is safe to cache here on the UI
@@ -432,7 +468,71 @@ void InkPresenter::QueueInkPresenterWorkItem(std::function<void(inking::InkPrese
             }
         };
 
-    winrt::check_hresult(m_inkHost->QueueWorkItem(winrt::make<GenericInkCallback>(std::move(workItemWrapper)).get()));
+    winrt::check_hresult(m_inkHost->QueueWorkItem(winrt::make<GenericInkCallback>(m_inkThreadId, std::move(workItemWrapper)).get()));
+}
+
+void InkPresenter::BindRootVisual(
+    winrt::com_ptr<IDCompositionVisual2> const& rootVisual,
+    std::shared_ptr<InkCommitScheduler> const& scheduler,
+    std::function<void(HRESULT)> onBindFailed)
+{
+    auto commitHandler = scheduler->CreateCommitRequestHandler();
+    auto bind = [rootVisual, scheduler, commitHandler](inking::InkPresenter const& presenter)
+        {
+            auto desktopPresenter = presenter.as<IInkPresenterDesktop>();
+
+            // DirectInk QIs the device for IDCompositionDesktopDevicePartner3 (it polls the device's batch ids to
+            // learn when a requested commit has landed) and the visual for IDCompositionVisual2, and fails
+            // otherwise. SetCommitRequestHandler must be called on this (the ink host) thread.
+            winrt::check_hresult(desktopPresenter->SetRootVisual(rootVisual.get(), scheduler->Device()));
+            const HRESULT hr = desktopPresenter->SetCommitRequestHandler(commitHandler.get());
+            if (FAILED(hr))
+            {
+                desktopPresenter->SetRootVisual(nullptr, nullptr);
+                winrt::throw_hresult(hr);
+            }
+
+            // DirectInk parents its visuals under the root and commits its own devices; the root's device still
+            // has to be committed for them to show.
+            scheduler->RequestStructuralCommit();
+        };
+
+    if (!onBindFailed)
+    {
+        QueueInkPresenterWorkItem(std::move(bind));
+        return;
+    }
+
+    // Never wait for the bind here: the shared ink thread may be busy with another canvas's long work item
+    // (SaveAsync, LoadAsync), and a UI thread blocked on it would freeze. Report a failure back on the UI thread.
+    QueueInkPresenterWorkItem(
+        [bind = std::move(bind), onBindFailed = std::move(onBindFailed), uiDispatcher = m_uiDispatcher](inking::InkPresenter const& presenter)
+        {
+            HRESULT hr = S_OK;
+            try
+            {
+                bind(presenter);
+            }
+            catch (...)
+            {
+                hr = winrt::to_hresult();
+            }
+            if (FAILED(hr))
+            {
+                // A false return means the UI thread is shutting down, so there is nothing left to fall back for.
+                static_cast<void>(uiDispatcher.TryEnqueue([onBindFailed, hr]() { onBindFailed(hr); }));
+            }
+        });
+}
+
+void InkPresenter::UnbindRootVisual()
+{
+    QueueInkPresenterWorkItem([](inking::InkPresenter const& presenter)
+        {
+            auto desktopPresenter = presenter.as<IInkPresenterDesktop>();
+            winrt::check_hresult(desktopPresenter->SetCommitRequestHandler(nullptr));
+            winrt::check_hresult(desktopPresenter->SetRootVisual(nullptr, nullptr));
+        });
 }
 
 // Post the work item to the ink thread and block the calling thread until it runs. Used by the
@@ -447,7 +547,7 @@ void InkPresenter::RunInkPresenterWorkItemSync(std::function<void(inking::InkPre
         return;
     }
 
-    if (::GetCurrentThreadId() == m_inkThreadId)
+    if (::GetCurrentThreadId() == m_inkThreadId->load(std::memory_order_relaxed))
     {
         if (m_osPresenter)
         {
@@ -456,14 +556,16 @@ void InkPresenter::RunInkPresenterWorkItemSync(std::function<void(inking::InkPre
         return;
     }
 
-    // Manual-reset event signaled by the ink thread when the work item has finished. Used instead of
-    // std::future so the wait below can be a COM-pumping wait when pumpMessages is set.
-    winrt::handle doneEvent{ ::CreateEventW(nullptr, /* bManualReset */ TRUE, /* bInitialState */ FALSE, nullptr) };
-    winrt::check_bool(static_cast<bool>(doneEvent));
-    std::exception_ptr workError;
-    auto strongThis = get_strong();
+    // Shared with the work item, and signaled when it has run or been dropped unrun. The work item references
+    // workItem (and the caller's locals it captures) only while running, and this function never returns before
+    // completion is signaled, so those references stay valid.
+    auto completion = std::make_shared<SyncWorkItemCompletion>();
+    winrt::check_bool(static_cast<bool>(completion->done));
 
-    auto workItemWrapper = [&workItem, &doneEvent, &workError, strongThis]()
+    // Built inline so the callback (owned by the ink host from here on) holds the only SignalOnRelease reference.
+    winrt::check_hresult(m_inkHost->QueueWorkItem(winrt::make<GenericInkCallback>(
+        m_inkThreadId,
+        [&workItem, strongThis = get_strong(), completion, signal = std::make_shared<SignalOnRelease>(completion)]()
         {
             try
             {
@@ -476,15 +578,13 @@ void InkPresenter::RunInkPresenterWorkItemSync(std::function<void(inking::InkPre
             {
                 // Captured here and rethrown on the calling thread below: the ink thread has no way
                 // to raise it at the caller.
-                workError = std::current_exception();
+                completion->error = std::current_exception();
             }
-            ::SetEvent(doneEvent.get());
-        };
+            ::SetEvent(completion->done.get());
+        }).get()));
 
-    winrt::check_hresult(m_inkHost->QueueWorkItem(winrt::make<GenericInkCallback>(workItemWrapper).get()));
-
-    // Safe to capture workItem/doneEvent/workError by reference: we block here until the ink thread
-    // has finished running workItemWrapper (it signals doneEvent last).
+    HANDLE handle = completion->done.get();
+    bool waited = false;
     if (pumpMessages)
     {
         // Clipboard path: the OS runs the OLE clipboard on the ink thread, which can SendMessage back
@@ -492,15 +592,16 @@ void InkPresenter::RunInkPresenterWorkItemSync(std::function<void(inking::InkPre
         // so pump COM calls - this services the incoming cross-apartment OLE call and lets the
         // ink-thread work finish. COWAIT_DISPATCH_CALLS limits reentrancy to COM (it does not pump
         // arbitrary input / window messages).
-        HANDLE handle = doneEvent.get();
         DWORD signaledIndex = 0;
-        winrt::check_hresult(::CoWaitForMultipleHandles(COWAIT_DISPATCH_CALLS, INFINITE, 1, &handle, &signaledIndex));
+        waited = SUCCEEDED(::CoWaitForMultipleHandles(COWAIT_DISPATCH_CALLS, INFINITE, 1, &handle, &signaledIndex));
     }
-    else
+    if (!waited)
     {
-        ::WaitForSingleObject(doneEvent.get(), INFINITE);
+        // Also the fallback if the pumping wait fails: the work item may still be running, so do not return early.
+        ::WaitForSingleObject(handle, INFINITE);
     }
 
+    std::exception_ptr workError = completion->error;
     if (workError)
     {
         std::rethrow_exception(workError);
@@ -521,7 +622,7 @@ void InkPresenter::Start()
     winrt::get_self<::InkStrokeInput>(m_strokeInput)->SetOwner(weakSelf);
     winrt::get_self<::InkUnprocessedInput>(m_unprocessedInput)->SetOwner(weakSelf);
 
-    auto callback = winrt::make<GenericInkCallback>([weakSelf, inkHost]()
+    auto callback = winrt::make<GenericInkCallback>(m_inkThreadId, [weakSelf, inkHost]()
         {
             auto strong = weakSelf.get();
             if (!strong)
@@ -529,9 +630,6 @@ void InkPresenter::Start()
                 return;
             }
             auto self = winrt::get_self<::InkPresenter>(strong);
-
-            // Record the ink thread id so RunInkPresenterWorkItemSync can detect a same-thread call.
-            self->m_inkThreadId = ::GetCurrentThreadId();
 
             // Create the OS presenter on the ink thread and hand it to the proxy.
             winrt::com_ptr inkPresenterDesktop = winrt::capture<IInkPresenterDesktop>(
@@ -731,6 +829,81 @@ muxc::InkSynchronizer InkPresenter::ActivateCustomDrying()
     return m_customDrySynchronizer;
 }
 
+muxc::CoreWetStrokeUpdateSource InkPresenter::GetWetStrokeUpdateSource()
+{
+    {
+        std::scoped_lock lock(m_wetStrokeUpdateSourceLock);
+        if (m_wetStrokeUpdateSource)
+        {
+            return m_wetStrokeUpdateSource;
+        }
+    }
+
+    // Create and attach on the ink thread, the only thread the OS source accepts handlers on. Create can be called
+    // from any thread (an app can call it inside another wet-stroke callback, which runs on the ink thread), and all
+    // first uses end up in this ink-thread work item, which runs one at a time. Checking the cache again inside it
+    // makes every caller get the one source; none replaces another's.
+    muxc::CoreWetStrokeUpdateSource result{ nullptr };
+    RunInkPresenterWorkItemSync(
+        [&](inking::InkPresenter const& osPresenter)
+        {
+            std::scoped_lock lock(m_wetStrokeUpdateSourceLock);
+            if (!m_wetStrokeUpdateSource)
+            {
+                auto source = winrt::make<::CoreWetStrokeUpdateSource>(winrt::weak_ref<muxc::InkPresenter>{ *this });
+                winrt::get_self<::CoreWetStrokeUpdateSource>(source)->Attach(inking::Core::CoreWetStrokeUpdateSource::Create(osPresenter));
+                m_wetStrokeUpdateSource = source;
+            }
+            result = m_wetStrokeUpdateSource;
+        },
+        /* pumpMessages */ false);
+
+    if (!result)
+    {
+        InkTelemetry::ReportError(
+            InkTelemetry::ErrorCategory::ApiMisuse,
+            InkTelemetry::Operation::CreateWetStrokeUpdateSource,
+            true /* isRecoverable */,
+            E_ILLEGAL_METHOD_CALL);
+        throw winrt::hresult_error(E_ILLEGAL_METHOD_CALL, L"InkPresenter is not ready for wet stroke updates.");
+    }
+    return result;
+}
+
+// -- CoreWetStrokeUpdateSource mirror --------------------------------------------------------------
+
+muxc::CoreWetStrokeUpdateSource CoreWetStrokeUpdateSource::Create(muxc::InkPresenter const& inkPresenter)
+{
+    if (!inkPresenter)
+    {
+        throw winrt::hresult_invalid_argument(L"inkPresenter");
+    }
+    return winrt::get_self<::InkPresenter>(inkPresenter)->GetWetStrokeUpdateSource();
+}
+
+void CoreWetStrokeUpdateSource::Attach(inking::Core::CoreWetStrokeUpdateSource const& osSource)
+{
+    m_osSource = osSource;
+
+    // Runs on the ink thread inside the OS callback, so handlers see and change the live wet stroke.
+    auto forward = [weakSelf = get_weak()](winrt::event<Handler> CoreWetStrokeUpdateSource::* wetStrokeEvent)
+    {
+        return [weakSelf, wetStrokeEvent](inking::Core::CoreWetStrokeUpdateSource const&, inking::Core::CoreWetStrokeUpdateEventArgs const& args)
+        {
+            if (auto self = weakSelf.get())
+            {
+                (self.get()->*wetStrokeEvent)(*self, args);
+            }
+        };
+    };
+
+    m_osSource.WetStrokeStarting(forward(&CoreWetStrokeUpdateSource::m_wetStrokeStarting));
+    m_osSource.WetStrokeContinuing(forward(&CoreWetStrokeUpdateSource::m_wetStrokeContinuing));
+    m_osSource.WetStrokeStopping(forward(&CoreWetStrokeUpdateSource::m_wetStrokeStopping));
+    m_osSource.WetStrokeCompleted(forward(&CoreWetStrokeUpdateSource::m_wetStrokeCompleted));
+    m_osSource.WetStrokeCanceled(forward(&CoreWetStrokeUpdateSource::m_wetStrokeCanceled));
+}
+
 // -- InkSynchronizer mirror -----------------------------------------------------------------------
 // Owns the OS InkSynchronizer (adopted on the ink thread from the presenter's OS ActivateCustomDrying)
 // and marshals its BeginDry/EndDry onto the ink thread through the owning InkPresenter proxy's work
@@ -792,6 +965,179 @@ winrt::event_token InkPresenter::StrokesErased(winrt::Windows::Foundation::Typed
 void InkPresenter::StrokesErased(winrt::event_token const& token)
 {
     m_strokesErasedEvent.remove(token);
+}
+
+// -- Pointer input snapshots -----------------------------------------------------------------------
+
+namespace
+{
+    // The snapshot implements the runtime class's default interface, so its ABI pointer is a valid instance
+    // of the projected runtime class.
+    template <typename TRuntimeClass, typename TInterface>
+    TRuntimeClass AsProjectedRuntimeClass(TInterface const& value)
+    {
+        TRuntimeClass result{ nullptr };
+        winrt::copy_from_abi(result, winrt::get_abi(value));
+        return result;
+    }
+
+    winrt::Windows::UI::Input::PointerPoint SnapshotPointerPoint(winrt::Windows::UI::Input::PointerPoint const& point,
+        winrt::Windows::Devices::Input::PointerDevice const& device,
+        std::vector<winrt::Windows::Devices::Input::PointerDeviceUsage> const& deviceUsages)
+    {
+        return AsProjectedRuntimeClass<winrt::Windows::UI::Input::PointerPoint>(
+            winrt::make<InkPointerPointSnapshot>(point, device, deviceUsages));
+    }
+
+    // Must run on the ink thread while 'point' is live. Null if the device can't be read; the point then falls back
+    // to a lookup by id. 'usages' receives the device's HID usage list, copied once with the device.
+    winrt::Windows::Devices::Input::PointerDevice SnapshotPointerDevice(winrt::Windows::UI::Input::PointerPoint const& point,
+        std::vector<winrt::Windows::Devices::Input::PointerDeviceUsage>& usages)
+    {
+        try
+        {
+            if (auto device = point.PointerDevice())
+            {
+                auto snapshot = winrt::make_self<InkPointerDeviceSnapshot>(device);
+                usages = snapshot->Usages();
+                return AsProjectedRuntimeClass<winrt::Windows::Devices::Input::PointerDevice>(
+                    snapshot.as<winrt::Windows::Devices::Input::IPointerDevice>());
+            }
+        }
+        catch (winrt::hresult_error const&)
+        {
+        }
+        return nullptr;
+    }
+}
+
+InkPointerDeviceSnapshot::InkPointerDeviceSnapshot(winrt::Windows::Devices::Input::PointerDevice const& device) :
+    m_pointerDeviceType(device.PointerDeviceType()),
+    m_isIntegrated(device.IsIntegrated()),
+    m_maxContacts(device.MaxContacts()),
+    m_physicalDeviceRect(device.PhysicalDeviceRect()),
+    m_screenRect(device.ScreenRect()),
+    m_maxPointersWithZDistance(device.MaxPointersWithZDistance())
+{
+    if (auto usages = device.SupportedUsages())
+    {
+        m_supportedUsages.resize(usages.Size());
+        usages.GetMany(0, m_supportedUsages);
+    }
+}
+
+winrt::Windows::Foundation::Collections::IVectorView<winrt::Windows::Devices::Input::PointerDeviceUsage> InkPointerDeviceSnapshot::SupportedUsages() const
+{
+    return winrt::single_threaded_vector<winrt::Windows::Devices::Input::PointerDeviceUsage>(
+        std::vector<winrt::Windows::Devices::Input::PointerDeviceUsage>(m_supportedUsages)).GetView();
+}
+
+InkPointerPointPropertiesSnapshot::InkPointerPointPropertiesSnapshot(winrt::Windows::UI::Input::PointerPointProperties const& properties,
+    std::vector<winrt::Windows::Devices::Input::PointerDeviceUsage> const& deviceUsages) :
+    m_pressure(properties.Pressure()),
+    m_isInverted(properties.IsInverted()),
+    m_isEraser(properties.IsEraser()),
+    m_orientation(properties.Orientation()),
+    m_xTilt(properties.XTilt()),
+    m_yTilt(properties.YTilt()),
+    m_twist(properties.Twist()),
+    m_contactRect(properties.ContactRect()),
+    m_contactRectRaw(properties.ContactRectRaw()),
+    m_touchConfidence(properties.TouchConfidence()),
+    m_isLeftButtonPressed(properties.IsLeftButtonPressed()),
+    m_isRightButtonPressed(properties.IsRightButtonPressed()),
+    m_isMiddleButtonPressed(properties.IsMiddleButtonPressed()),
+    m_mouseWheelDelta(properties.MouseWheelDelta()),
+    m_isHorizontalMouseWheel(properties.IsHorizontalMouseWheel()),
+    m_isPrimary(properties.IsPrimary()),
+    m_isInRange(properties.IsInRange()),
+    m_isCanceled(properties.IsCanceled()),
+    m_isBarrelButtonPressed(properties.IsBarrelButtonPressed()),
+    m_isXButton1Pressed(properties.IsXButton1Pressed()),
+    m_isXButton2Pressed(properties.IsXButton2Pressed()),
+    m_pointerUpdateKind(properties.PointerUpdateKind())
+{
+    // Re-box so the app never receives the OS (non-agile) reference.
+    if (auto zDistance = properties.ZDistance())
+    {
+        m_zDistance = winrt::Windows::Foundation::IReference<float>{ zDistance.Value() };
+    }
+
+    // The device lists its HID usages; copy this point's value for each one it reports.
+    m_usages.reserve(deviceUsages.size());
+    for (auto const& usage : deviceUsages)
+    {
+        if (properties.HasUsage(usage.UsagePage, usage.Usage))
+        {
+            m_usages.push_back({ usage.UsagePage, usage.Usage, properties.GetUsageValue(usage.UsagePage, usage.Usage) });
+        }
+    }
+}
+
+InkPointerPointSnapshot::InkPointerPointSnapshot(winrt::Windows::UI::Input::PointerPoint const& point,
+    winrt::Windows::Devices::Input::PointerDevice const& device,
+    std::vector<winrt::Windows::Devices::Input::PointerDeviceUsage> const& deviceUsages) :
+    m_position(point.Position()),
+    m_rawPosition(point.RawPosition()),
+    m_pointerId(point.PointerId()),
+    m_frameId(point.FrameId()),
+    m_timestamp(point.Timestamp()),
+    m_isInContact(point.IsInContact()),
+    m_properties(AsProjectedRuntimeClass<winrt::Windows::UI::Input::PointerPointProperties>(
+        winrt::make<InkPointerPointPropertiesSnapshot>(point.Properties(), deviceUsages))),
+    m_device(device)
+{
+}
+
+winrt::Windows::Devices::Input::PointerDevice InkPointerPointSnapshot::PointerDevice() const
+{
+    if (m_device)
+    {
+        return m_device;
+    }
+
+    // The lookup fails once the pointer is gone (e.g. a pen lifted before a queued event is handled).
+    try
+    {
+        return winrt::Windows::Devices::Input::PointerDevice::GetPointerDevice(m_pointerId);
+    }
+    catch (winrt::hresult_error const&)
+    {
+        return nullptr;
+    }
+}
+
+InkPointerEventArgsSnapshot::InkPointerEventArgsSnapshot(winrt::Windows::UI::Core::PointerEventArgs const& args) :
+    m_keyModifiers(args.KeyModifiers()),
+    m_handled(args.Handled())
+{
+    // One pointer per event, so the current and intermediate points share one device snapshot and its usage list.
+    auto currentPoint = args.CurrentPoint();
+    std::vector<winrt::Windows::Devices::Input::PointerDeviceUsage> deviceUsages;
+    auto device = SnapshotPointerDevice(currentPoint, deviceUsages);
+    m_currentPoint = SnapshotPointerPoint(currentPoint, device, deviceUsages);
+
+    if (auto intermediatePoints = args.GetIntermediatePoints())
+    {
+        m_intermediatePoints.reserve(intermediatePoints.Size());
+        for (auto const& point : intermediatePoints)
+        {
+            m_intermediatePoints.push_back(SnapshotPointerPoint(point, device, deviceUsages));
+        }
+    }
+}
+
+winrt::Windows::Foundation::Collections::IVector<winrt::Windows::UI::Input::PointerPoint> InkPointerEventArgsSnapshot::GetIntermediatePoints() const
+{
+    // A fresh vector per call, as the OS returns.
+    return winrt::single_threaded_vector<winrt::Windows::UI::Input::PointerPoint>(
+        std::vector<winrt::Windows::UI::Input::PointerPoint>(m_intermediatePoints));
+}
+
+winrt::Windows::UI::Core::PointerEventArgs SnapshotPointerEventArgs(winrt::Windows::UI::Core::PointerEventArgs const& args)
+{
+    return AsProjectedRuntimeClass<winrt::Windows::UI::Core::PointerEventArgs>(
+        winrt::make<InkPointerEventArgsSnapshot>(args));
 }
 
 // Runs on the ink thread as soon as an OS presenter is created: once from Start's work item, and again
@@ -864,57 +1210,67 @@ void InkPresenter::InitializeOsPresenter(inking::InkPresenter const& osPresenter
         });
 
     // Subscribe to the OS presenter's raw pointer-input events (InkStrokeInput / InkUnprocessedInput)
-    // and re-raise them on the UI thread through our mirror proxies. The OS PointerEventArgs is
-    // passed through unchanged. NOTE: because delivery is marshaled to the UI thread, the
-    // args.Handled round-trip back to the OS is best-effort (the OS has already proceeded).
+    // and re-raise them on the UI thread through our mirror proxies. The OS PointerEventArgs can't be
+    // read off the ink thread, so an agile snapshot of it is taken here and raised in its place. NOTE:
+    // because delivery is marshaled to the UI thread, the args.Handled round-trip back to the OS is
+    // best-effort (the OS has already proceeded).
     auto osStrokeInput = osPresenter.StrokeInput();
-    auto marshalStroke = [marshalToUi](void (::InkStrokeInput::* raise)(winrt::Windows::UI::Core::PointerEventArgs const&))
+    auto strokeInput = m_strokeInput;
+    auto marshalStroke = [marshalToUi, strokeInput](
+        void (::InkStrokeInput::* raise)(winrt::Windows::UI::Core::PointerEventArgs const&),
+        bool (::InkStrokeInput::* hasHandler)() const noexcept)
     {
-        return [marshalToUi, raise](inking::InkStrokeInput const&, winrt::Windows::UI::Core::PointerEventArgs const& args)
+        return [marshalToUi, strokeInput, raise, hasHandler](inking::InkStrokeInput const&, winrt::Windows::UI::Core::PointerEventArgs const& args)
         {
-            // PointerEventArgs is not agile; capture an agile reference so the UI-thread read
-            // marshals through a proxy instead of touching the ink-thread object directly (which
-            // would risk RPC_E_WRONG_THREAD or a recycled args).
-            winrt::agile_ref<winrt::Windows::UI::Core::PointerEventArgs> agileArgs{ args };
-            marshalToUi([agileArgs, raise](::InkPresenter* self)
+            // Nothing to copy or deliver when the app has no handler for this event.
+            if (!(winrt::get_self<::InkStrokeInput>(strokeInput)->*hasHandler)())
+            {
+                return;
+            }
+            auto snapshot = SnapshotPointerEventArgs(args);
+            marshalToUi([snapshot, raise](::InkPresenter* self)
                 {
                     if (self->m_strokeInput)
                     {
-                        (winrt::get_self<::InkStrokeInput>(self->m_strokeInput)->*raise)(agileArgs.get());
+                        (winrt::get_self<::InkStrokeInput>(self->m_strokeInput)->*raise)(snapshot);
                     }
                 });
         };
     };
-    osStrokeInput.StrokeStarted(marshalStroke(&::InkStrokeInput::RaiseStrokeStarted));
-    osStrokeInput.StrokeContinued(marshalStroke(&::InkStrokeInput::RaiseStrokeContinued));
-    osStrokeInput.StrokeEnded(marshalStroke(&::InkStrokeInput::RaiseStrokeEnded));
-    osStrokeInput.StrokeCanceled(marshalStroke(&::InkStrokeInput::RaiseStrokeCanceled));
+    osStrokeInput.StrokeStarted(marshalStroke(&::InkStrokeInput::RaiseStrokeStarted, &::InkStrokeInput::HasStrokeStarted));
+    osStrokeInput.StrokeContinued(marshalStroke(&::InkStrokeInput::RaiseStrokeContinued, &::InkStrokeInput::HasStrokeContinued));
+    osStrokeInput.StrokeEnded(marshalStroke(&::InkStrokeInput::RaiseStrokeEnded, &::InkStrokeInput::HasStrokeEnded));
+    osStrokeInput.StrokeCanceled(marshalStroke(&::InkStrokeInput::RaiseStrokeCanceled, &::InkStrokeInput::HasStrokeCanceled));
 
     auto osUnprocessed = osPresenter.UnprocessedInput();
-    auto marshalUnproc = [marshalToUi](void (::InkUnprocessedInput::* raise)(winrt::Windows::UI::Core::PointerEventArgs const&))
+    auto unprocessedInput = m_unprocessedInput;
+    auto marshalUnproc = [marshalToUi, unprocessedInput](
+        void (::InkUnprocessedInput::* raise)(winrt::Windows::UI::Core::PointerEventArgs const&),
+        bool (::InkUnprocessedInput::* hasHandler)() const noexcept)
     {
-        return [marshalToUi, raise](inking::InkUnprocessedInput const&, winrt::Windows::UI::Core::PointerEventArgs const& args)
+        return [marshalToUi, unprocessedInput, raise, hasHandler](inking::InkUnprocessedInput const&, winrt::Windows::UI::Core::PointerEventArgs const& args)
         {
-            // PointerEventArgs is not agile; capture an agile reference so the UI-thread read
-            // marshals through a proxy instead of touching the ink-thread object directly (which
-            // would risk RPC_E_WRONG_THREAD or a recycled args).
-            winrt::agile_ref<winrt::Windows::UI::Core::PointerEventArgs> agileArgs{ args };
-            marshalToUi([agileArgs, raise](::InkPresenter* self)
+            if (!(winrt::get_self<::InkUnprocessedInput>(unprocessedInput)->*hasHandler)())
+            {
+                return;
+            }
+            auto snapshot = SnapshotPointerEventArgs(args);
+            marshalToUi([snapshot, raise](::InkPresenter* self)
                 {
                     if (self->m_unprocessedInput)
                     {
-                        (winrt::get_self<::InkUnprocessedInput>(self->m_unprocessedInput)->*raise)(agileArgs.get());
+                        (winrt::get_self<::InkUnprocessedInput>(self->m_unprocessedInput)->*raise)(snapshot);
                     }
                 });
         };
     };
-    osUnprocessed.PointerEntered(marshalUnproc(&::InkUnprocessedInput::RaisePointerEntered));
-    osUnprocessed.PointerHovered(marshalUnproc(&::InkUnprocessedInput::RaisePointerHovered));
-    osUnprocessed.PointerExited(marshalUnproc(&::InkUnprocessedInput::RaisePointerExited));
-    osUnprocessed.PointerPressed(marshalUnproc(&::InkUnprocessedInput::RaisePointerPressed));
-    osUnprocessed.PointerMoved(marshalUnproc(&::InkUnprocessedInput::RaisePointerMoved));
-    osUnprocessed.PointerReleased(marshalUnproc(&::InkUnprocessedInput::RaisePointerReleased));
-    osUnprocessed.PointerLost(marshalUnproc(&::InkUnprocessedInput::RaisePointerLost));
+    osUnprocessed.PointerEntered(marshalUnproc(&::InkUnprocessedInput::RaisePointerEntered, &::InkUnprocessedInput::HasPointerEntered));
+    osUnprocessed.PointerHovered(marshalUnproc(&::InkUnprocessedInput::RaisePointerHovered, &::InkUnprocessedInput::HasPointerHovered));
+    osUnprocessed.PointerExited(marshalUnproc(&::InkUnprocessedInput::RaisePointerExited, &::InkUnprocessedInput::HasPointerExited));
+    osUnprocessed.PointerPressed(marshalUnproc(&::InkUnprocessedInput::RaisePointerPressed, &::InkUnprocessedInput::HasPointerPressed));
+    osUnprocessed.PointerMoved(marshalUnproc(&::InkUnprocessedInput::RaisePointerMoved, &::InkUnprocessedInput::HasPointerMoved));
+    osUnprocessed.PointerReleased(marshalUnproc(&::InkUnprocessedInput::RaisePointerReleased, &::InkUnprocessedInput::HasPointerReleased));
+    osUnprocessed.PointerLost(marshalUnproc(&::InkUnprocessedInput::RaisePointerLost, &::InkUnprocessedInput::HasPointerLost));
 }
 
 void InkPresenter::RaiseStrokesCollected(winrt::Windows::Foundation::Collections::IVectorView<inking::InkStroke> const& strokes)
@@ -927,9 +1283,9 @@ void InkPresenter::RaiseStrokesErased(winrt::Windows::Foundation::Collections::I
     m_strokesErasedEvent(*this, *winrt::make_self<InkStrokesErasedEventArgs>(strokes));
 }
 
-// Shows/hides the ruler stencil. The InkPresenterRuler is thread-affine to the OS presenter,
-// so it is created on first enable and toggled entirely on the ink thread. m_inkRuler is only
-// ever touched inside these serialized ink-thread work items.
+// Shows/hides the ruler stencil. The InkPresenterRuler is constructed against the OS presenter, so it is
+// created on first enable on the ink thread; m_inkRuler is only assigned inside these serialized
+// ink-thread work items.
 void InkPresenter::SetRulerEnabled(bool enabled)
 {
     // Capture a strong ref to this proxy (rather than raw 'this') so the m_inkRuler member
@@ -948,10 +1304,7 @@ void InkPresenter::SetRulerEnabled(bool enabled)
         });
 }
 
-// Shows/hides the protractor stencil. Mirrors SetRulerEnabled: the InkPresenterProtractor is
-// thread-affine to the OS presenter, so it is created on first enable and toggled entirely on
-// the ink thread. m_inkProtractor is only ever touched inside these serialized ink-thread work
-// items.
+// Shows/hides the protractor stencil. Mirrors SetRulerEnabled.
 void InkPresenter::SetProtractorEnabled(bool enabled)
 {
     QueueInkPresenterWorkItem(
@@ -967,3 +1320,43 @@ void InkPresenter::SetProtractorEnabled(bool enabled)
             }
         });
 }
+
+inking::InkPresenterRuler InkPresenter::EnsureRuler()
+{
+    inking::InkPresenterRuler ruler{ nullptr };
+    RunInkPresenterWorkItemSync(
+        [&ruler, strongThis = get_strong()](inking::InkPresenter const& presenter)
+        {
+            if (!strongThis->m_inkRuler)
+            {
+                strongThis->m_inkRuler = inking::InkPresenterRuler(presenter);
+            }
+            ruler = strongThis->m_inkRuler;
+        },
+        /* pumpMessages */ false);
+    return ruler;
+}
+
+inking::InkPresenterProtractor InkPresenter::EnsureProtractor()
+{
+    inking::InkPresenterProtractor protractor{ nullptr };
+    RunInkPresenterWorkItemSync(
+        [&protractor, strongThis = get_strong()](inking::InkPresenter const& presenter)
+        {
+            if (!strongThis->m_inkProtractor)
+            {
+                strongThis->m_inkProtractor = inking::InkPresenterProtractor(presenter);
+            }
+            protractor = strongThis->m_inkProtractor;
+        },
+        /* pumpMessages */ false);
+    return protractor;
+}
+
+// CoreWetStrokeUpdateSource has a static (Create), so it needs an activation factory.
+namespace winrt::Microsoft::UI::Xaml::Controls
+{
+    CppWinRTActivatableClassWithBasicFactory(CoreWetStrokeUpdateSource)
+}
+
+#include "CoreWetStrokeUpdateSource.g.cpp"

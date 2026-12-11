@@ -7414,30 +7414,18 @@
 
                                 <VisualState x:Name="PointerOver">
 
-                                    <Storyboard>
-                                        <DoubleAnimation Duration="0"
-                        To="1"
-                        Storyboard.TargetProperty="Opacity"
-                        Storyboard.TargetName="BackgroundPointerOver" />
-                                        <DoubleAnimation Duration="0"
-                        To="0"
-                        Storyboard.TargetProperty="Opacity"
-                        Storyboard.TargetName="Background" />
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="BackgroundPointerOver.Opacity" Value="1" />
+                                        <Setter Target="Background.Opacity" Value="0" />
+                                    </VisualState.Setters>
                                 </VisualState>
 
                                 <VisualState x:Name="Pressed">
 
-                                    <Storyboard>
-                                        <DoubleAnimation Duration="0"
-                        To="1"
-                        Storyboard.TargetProperty="Opacity"
-                        Storyboard.TargetName="BackgroundPressed" />
-                                        <DoubleAnimation Duration="0"
-                        To="0"
-                        Storyboard.TargetProperty="Opacity"
-                        Storyboard.TargetName="Background" />
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="BackgroundPressed.Opacity" Value="1" />
+                                        <Setter Target="Background.Opacity" Value="0" />
+                                    </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled" />
 

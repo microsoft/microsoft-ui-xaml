@@ -5,6 +5,7 @@ using Common;
 using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
@@ -254,16 +255,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         [TestMethod]
         public void ValidateDataTemplateWithElementNameBinding()
         {
-            ValidateDataTemplateWithElementNameBinding(useNestedElements: false);
+            ValidateDataTemplateWithElementNameBinding(useNestedElements: false, useDerivedRepeater: false);
         }
 
         [TestMethod]
         public void ValidateDataTemplateWithNestedElementNameBinding()
         {
-            ValidateDataTemplateWithElementNameBinding(useNestedElements: true);
+            ValidateDataTemplateWithElementNameBinding(useNestedElements: true, useDerivedRepeater: false);
         }
 
-        private void ValidateDataTemplateWithElementNameBinding(bool useNestedElements)
+        [TestMethod]
+        public void ValidateDataTemplateWithElementNameBindingInDerivedRepeater()
+        {
+            ValidateDataTemplateWithElementNameBinding(useNestedElements: false, useDerivedRepeater: true);
+        }
+
+        [TestMethod]
+        public void ValidateDataTemplateWithNestedElementNameBindingInDerivedRepeater()
+        {
+            ValidateDataTemplateWithElementNameBinding(useNestedElements: true, useDerivedRepeater: true);
+        }
+
+        private void ValidateDataTemplateWithElementNameBinding(bool useNestedElements, bool useDerivedRepeater)
         {
             const int numItems = 5;
             ItemsRepeater itemsRepeater = null;
@@ -301,13 +314,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Text = "DataSource"
                 };
 
-                itemsRepeater = new ItemsRepeater()
-                {
-                    Name = "itemsRepeater",
-                    ItemsSource = Enumerable.Range(0, numItems).Select(i => i.ToString()),
-                    Layout = new StackLayout(),
-                    ItemTemplate = dataTemplate
-                };
+                itemsRepeater = useDerivedRepeater ? new DerivedItemsRepeater() : new ItemsRepeater();
+                itemsRepeater.Name = "itemsRepeater";
+                itemsRepeater.ItemsSource = Enumerable.Range(0, numItems).Select(i => i.ToString());
+                itemsRepeater.Layout = new StackLayout();
+                itemsRepeater.ItemTemplate = dataTemplate;
 
                 stackPanel.Children.Add(siblingTextBlock);
                 stackPanel.Children.Add(itemsRepeater);
@@ -321,26 +332,279 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual(numItems, VisualTreeHelper.GetChildrenCount(itemsRepeater));
+                Verify.AreEqual(useDerivedRepeater, itemsRepeater is DerivedItemsRepeater);
+                VerifyElementNameBoundItems(itemsRepeater, numItems, firstItem: 0, useNestedElements, expectedTag: "DataSource");
 
-                for (int i = 0; i < numItems; i++)
+                // Sequence: replace the ItemsSource after the first bind. The newly realized items must bind as well.
+                itemsRepeater.ItemsSource = Enumerable.Range(100, numItems).Select(i => i.ToString());
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyElementNameBoundItems(itemsRepeater, numItems, firstItem: 100, useNestedElements, expectedTag: "DataSource");
+
+                // Sequence: change the named source after the bind. The bound items must follow it.
+                var siblingTextBlock = (TextBlock)((StackPanel)Content).Children[0];
+                siblingTextBlock.Text = "DataSourceChanged";
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyElementNameBoundItems(itemsRepeater, numItems, firstItem: 100, useNestedElements, expectedTag: "DataSourceChanged");
+
+                itemsRepeater.ItemsSource = null;
+                Content.UpdateLayout();
+            });
+        }
+
+        private static void VerifyElementNameBoundItems(ItemsRepeater itemsRepeater, int numItems, int firstItem, bool useNestedElements, string expectedTag)
+        {
+            Verify.AreEqual(numItems, VisualTreeHelper.GetChildrenCount(itemsRepeater));
+
+            for (int i = 0; i < numItems; i++)
+            {
+                TextBlock itemTextBlock = null;
+
+                if (useNestedElements)
                 {
-                    TextBlock itemTextBlock = null;
-
-                    if (useNestedElements)
-                    {
-                        Border itemBorder = itemsRepeater.TryGetElement(i) as Border;
-                        itemTextBlock = itemBorder.Child as TextBlock;
-                    }
-                    else
-                    {
-                        itemTextBlock = itemsRepeater.TryGetElement(i) as TextBlock;
-                    }
-
-                    Verify.IsNotNull(itemTextBlock);
-                    Verify.AreEqual(i.ToString(), itemTextBlock.Text);
-                    Verify.AreEqual("DataSource", itemTextBlock.Tag);
+                    Border itemBorder = itemsRepeater.TryGetElement(i) as Border;
+                    itemTextBlock = itemBorder.Child as TextBlock;
                 }
+                else
+                {
+                    itemTextBlock = itemsRepeater.TryGetElement(i) as TextBlock;
+                }
+
+                Verify.IsNotNull(itemTextBlock);
+                Verify.AreEqual((firstItem + i).ToString(), itemTextBlock.Text);
+                Verify.AreEqual(expectedTag, itemTextBlock.Tag, "Tag of item " + i + " (ElementName=siblingTextBlock)");
+            }
+        }
+
+        // ElementName lookup from an inner repeater's ItemTemplate, with nested repeaters. The lookup uses the nearest
+        // repeater ancestor first (its namescope is the outer item's template namescope), then the next repeater
+        // ancestor (the page namescope). This must hold whether each repeater is an ItemsRepeater or a subclass.
+        [TestMethod]
+        public void ValidateNestedRepeatersElementNameBinding()
+        {
+            ValidateNestedRepeatersElementNameBinding(useDerivedOuterRepeater: false, useDerivedInnerRepeater: false);
+        }
+
+        [TestMethod]
+        public void ValidateNestedRepeatersElementNameBindingWithDerivedInnerRepeater()
+        {
+            ValidateNestedRepeatersElementNameBinding(useDerivedOuterRepeater: false, useDerivedInnerRepeater: true);
+        }
+
+        [TestMethod]
+        public void ValidateNestedRepeatersElementNameBindingWithDerivedOuterRepeater()
+        {
+            ValidateNestedRepeatersElementNameBinding(useDerivedOuterRepeater: true, useDerivedInnerRepeater: false);
+        }
+
+        [TestMethod]
+        public void ValidateNestedRepeatersElementNameBindingWithDerivedRepeaters()
+        {
+            ValidateNestedRepeatersElementNameBinding(useDerivedOuterRepeater: true, useDerivedInnerRepeater: true);
+        }
+
+        private void ValidateNestedRepeatersElementNameBinding(bool useDerivedOuterRepeater, bool useDerivedInnerRepeater)
+        {
+            const int numOuterItems = 2;
+            const int numInnerItems = 3;
+            ItemsRepeater outerRepeater = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                // MUXControlsTestApp.Samples.MyItemsRepeater is an app subclass known to the app's XAML metadata.
+                string outerTag = useDerivedOuterRepeater ? "local:MyItemsRepeater" : "controls:ItemsRepeater";
+                string innerTag = useDerivedInnerRepeater ? "local:MyItemsRepeater" : "controls:ItemsRepeater";
+
+                var root = (StackPanel)XamlReader.Load(
+                    @"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                  xmlns:controls='using:Microsoft.UI.Xaml.Controls'
+                                  xmlns:local='using:MUXControlsTestApp.Samples'
+                                  Width='300'>
+                        <TextBlock x:Name='pageTextBlock' Text='PageSource'/>
+                        <TextBlock x:Name='sharedTextBlock' Text='PageShared'/>
+                        <" + outerTag + @" x:Name='outerRepeater'>
+                            <" + outerTag + @".ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock x:Name='outerItemTextBlock' Text='OuterItemSource'/>
+                                        <TextBlock x:Name='sharedTextBlock' Text='OuterItemShared'/>
+                                        <" + innerTag + @" x:Name='innerRepeater' ItemsSource='{Binding}'>
+                                            <" + innerTag + @".ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border>
+                                                        <StackPanel>
+                                                            <TextBlock Text='{Binding}' Tag='{Binding ElementName=pageTextBlock, Path=Text}'/>
+                                                            <TextBlock Tag='{Binding ElementName=outerItemTextBlock, Path=Text}'/>
+                                                            <TextBlock Tag='{Binding ElementName=sharedTextBlock, Path=Text}'/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </" + innerTag + @".ItemTemplate>
+                                        </" + innerTag + @">
+                                    </StackPanel>
+                                </DataTemplate>
+                            </" + outerTag + @".ItemTemplate>
+                        </" + outerTag + @">
+                    </StackPanel>");
+
+                outerRepeater = (ItemsRepeater)root.FindName("outerRepeater");
+                outerRepeater.ItemsSource = Enumerable.Range(0, numOuterItems)
+                    .Select(o => Enumerable.Range(0, numInnerItems).Select(i => o + "." + i).ToList())
+                    .ToList();
+
+                Content = root;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(useDerivedOuterRepeater, outerRepeater is MUXControlsTestApp.Samples.MyItemsRepeater);
+                Verify.AreEqual(numOuterItems, VisualTreeHelper.GetChildrenCount(outerRepeater));
+
+                for (int o = 0; o < numOuterItems; o++)
+                {
+                    var outerItem = (StackPanel)outerRepeater.TryGetElement(o);
+                    Verify.IsNotNull(outerItem);
+                    var innerRepeater = (ItemsRepeater)outerItem.Children[2];
+                    Verify.AreEqual(useDerivedInnerRepeater, innerRepeater is MUXControlsTestApp.Samples.MyItemsRepeater);
+                    Verify.AreEqual(numInnerItems, VisualTreeHelper.GetChildrenCount(innerRepeater));
+
+                    for (int i = 0; i < numInnerItems; i++)
+                    {
+                        var innerItem = (Border)innerRepeater.TryGetElement(i);
+                        Verify.IsNotNull(innerItem);
+                        var innerItemPanel = (StackPanel)innerItem.Child;
+                        var toPage = (TextBlock)innerItemPanel.Children[0];
+                        var toOuterItem = (TextBlock)innerItemPanel.Children[1];
+                        var toShared = (TextBlock)innerItemPanel.Children[2];
+                        string item = o + "." + i;
+
+                        Verify.AreEqual(item, toPage.Text);
+                        Verify.AreEqual("PageSource", toPage.Tag, "Item " + item + ": ElementName=pageTextBlock (page namescope)");
+                        Verify.AreEqual("OuterItemSource", toOuterItem.Tag, "Item " + item + ": ElementName=outerItemTextBlock (outer item namescope)");
+                        // The name exists in the outer item and in the page namescopes. The nearest repeater's namescope wins.
+                        Verify.AreEqual("OuterItemShared", toShared.Tag, "Item " + item + ": ElementName=sharedTextBlock (nearest namescope wins)");
+                    }
+                }
+
+                outerRepeater.ItemsSource = null;
+                Content.UpdateLayout();
+            });
+        }
+
+        // Re-entrancy: the ElementName binding's target property-changed callback mutates the subclass's ItemsSource when
+        // the bound value first arrives. The repeater must realize the new items, their bindings must resolve, and the
+        // TwoWay binding must keep flowing in both directions afterwards.
+        [TestMethod]
+        public void ValidateElementNameBindingInDerivedRepeaterWithReentrantItemsSourceChange()
+        {
+            const int numItems = 3;
+            const int numAddedItems = 2;
+            ItemsRepeater itemsRepeater = null;
+            TextBlock siblingTextBlock = null;
+            var items = new ObservableCollection<string>(Enumerable.Range(0, numItems).Select(i => i.ToString()));
+            int reentrantChangeCount = 0;
+            var hookedElements = new HashSet<UIElement>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var dataTemplate = XamlReader.Load(
+                    @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                        <TextBlock Text='{Binding}' Tag='{Binding ElementName=siblingTextBlock, Path=Text, Mode=TwoWay}'/>
+                    </DataTemplate>") as DataTemplate;
+
+                var stackPanel = new StackPanel() { Width = 200 };
+
+                siblingTextBlock = new TextBlock()
+                {
+                    Name = "siblingTextBlock",
+                    Text = "DataSource"
+                };
+
+                itemsRepeater = new DerivedItemsRepeater()
+                {
+                    ItemsSource = items,
+                    Layout = new StackLayout(),
+                    ItemTemplate = dataTemplate
+                };
+
+                itemsRepeater.ElementPrepared += (sender, args) =>
+                {
+                    var element = (TextBlock)args.Element;
+                    if (!hookedElements.Add(element))
+                    {
+                        return;
+                    }
+
+                    element.RegisterPropertyChangedCallback(FrameworkElement.TagProperty, (d, dp) =>
+                    {
+                        if (((FrameworkElement)d).Tag != null && reentrantChangeCount == 0)
+                        {
+                            reentrantChangeCount++;
+                            for (int i = 0; i < numAddedItems; i++)
+                            {
+                                items.Add("added" + i);
+                            }
+                        }
+                    });
+                };
+
+                stackPanel.Children.Add(siblingTextBlock);
+                stackPanel.Children.Add(itemsRepeater);
+
+                Content = stackPanel;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Let the repeater realize the items added by the callback.
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, reentrantChangeCount, "The bound value reached the item and the callback mutated ItemsSource once");
+                Verify.AreEqual(numItems + numAddedItems, VisualTreeHelper.GetChildrenCount(itemsRepeater));
+
+                for (int i = 0; i < numItems + numAddedItems; i++)
+                {
+                    var itemTextBlock = (TextBlock)itemsRepeater.TryGetElement(i);
+                    Verify.IsNotNull(itemTextBlock);
+                    Verify.AreEqual(items[i], itemTextBlock.Text);
+                    Verify.AreEqual("DataSource", itemTextBlock.Tag, "Tag of item " + i);
+                }
+
+                // Source -> target still flows.
+                siblingTextBlock.Text = "DataSourceChanged";
+                Content.UpdateLayout();
+
+                for (int i = 0; i < numItems + numAddedItems; i++)
+                {
+                    Verify.AreEqual("DataSourceChanged", ((TextBlock)itemsRepeater.TryGetElement(i)).Tag, "Tag of item " + i + " after the source changed");
+                }
+
+                // Target -> source (TwoWay) still flows.
+                ((TextBlock)itemsRepeater.TryGetElement(0)).Tag = "FromItem";
+                Verify.AreEqual("FromItem", siblingTextBlock.Text);
 
                 itemsRepeater.ItemsSource = null;
                 Content.UpdateLayout();
@@ -980,6 +1244,260 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies that GC finalization of RecyclingElementFactory and C#-derived RecyclingElementFactoryDerived instances marshals cleanup to the UI thread without leaking TrackerPtrs (triggers ValidateTrackerPtrs assertion in debug XAML builds without the fix).")]
+        public void VerifyRecyclingElementFactoryFinalizationMarshalsCleanupToUIThread()
+        {
+            var factoryRef = CreateAndUseRecyclingElementFactory(useDerivedFactory: false);
+            var derivedFactoryRef = CreateAndUseRecyclingElementFactory(useDerivedFactory: true);
+
+            for (int gcPass = 0; gcPass < 4; gcPass++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                // Pump the UI thread so queued final releases and PerFrameCallback tracker validation execute.
+                RunOnUIThread.Execute(() => { });
+                IdleSynchronizer.Wait();
+            }
+
+            Verify.IsFalse(factoryRef.IsAlive, "Expected RecyclingElementFactory instance to be collected.");
+            Verify.IsFalse(derivedFactoryRef.IsAlive, "Expected C#-derived RecyclingElementFactory instance to be collected.");
+        }
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        private static extern uint GetCurrentThreadId();
+
+        [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        private static extern IntPtr CreateEventW(IntPtr lpEventAttributes, [MarshalAs(UnmanagedType.Bool)] bool bManualReset, [MarshalAs(UnmanagedType.Bool)] bool bInitialState, string lpName);
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetEvent(IntPtr hEvent);
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        private static extern uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds);
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that resolving a native IWeakReference to ElementFactory before a queued off-thread final_release callback runs keeps the factory alive until the reacquired owner releases it.")]
+        public unsafe void VerifyOffThreadReleaseHonorsReacquiredNativeWeakReference()
+        {
+            IntPtr weakRef = IntPtr.Zero;
+            IntPtr revived = IntPtr.Zero;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    IntPtr inner = IntPtr.Zero;
+                    IntPtr instance = IntPtr.Zero;
+                    IntPtr weakRefSource = IntPtr.Zero;
+                    IntPtr releaseDoneEvent = IntPtr.Zero;
+
+                    try
+                    {
+                        uint uiThreadId = GetCurrentThreadId();
+                        var activationFactory = global::WinRT.ActivationFactory.Get("Microsoft.UI.Xaml.Controls.ElementFactory");
+                        Guid iidElementFactoryFactory = new Guid("D892556F-A875-534F-8D7F-681803342732");
+                        int hr = Marshal.QueryInterface(activationFactory.ThisPtr, ref iidElementFactoryFactory, out IntPtr elementFactoryFactory);
+                        Verify.AreEqual(0, hr, "QI IElementFactoryFactory");
+
+                        try
+                        {
+                            // IElementFactoryFactory::CreateInstance is vtable slot 6.
+                            void** factoryVtbl = *(void***)elementFactoryFactory;
+                            hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, IntPtr*, int>)factoryVtbl[6])(
+                                elementFactoryFactory, IntPtr.Zero, &inner, &instance);
+                            Verify.AreEqual(0, hr, "IElementFactoryFactory::CreateInstance");
+                        }
+                        finally
+                        {
+                            Marshal.Release(elementFactoryFactory);
+                        }
+
+                        if (inner != IntPtr.Zero)
+                        {
+                            Marshal.Release(inner);
+                            inner = IntPtr.Zero;
+                        }
+
+                        Guid iidWeakReferenceSource = new Guid("00000038-0000-0000-C000-000000000046");
+                        hr = Marshal.QueryInterface(instance, ref iidWeakReferenceSource, out weakRefSource);
+                        Verify.AreEqual(0, hr, "QI IWeakReferenceSource");
+
+                        // IWeakReferenceSource::GetWeakReference is vtable slot 3.
+                        IntPtr localWeakRef = IntPtr.Zero;
+                        void** weakSourceVtbl = *(void***)weakRefSource;
+                        hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)weakSourceVtbl[3])(weakRefSource, &localWeakRef);
+                        Verify.AreEqual(0, hr, "IWeakReferenceSource::GetWeakReference");
+                        Verify.AreNotEqual(IntPtr.Zero, localWeakRef, "Expected non-null IWeakReference");
+                        weakRef = localWeakRef;
+
+                        Marshal.Release(weakRefSource);
+                        weakRefSource = IntPtr.Zero;
+
+                        // Release the sole strong reference on a dedicated background thread and wait with raw
+                        // WaitForSingleObject (never Task.Wait/Thread.Join, which can inline onto the UI thread
+                        // or pump STA DispatcherQueue messages before IWeakReference::Resolve runs).
+                        releaseDoneEvent = CreateEventW(IntPtr.Zero, true, false, null);
+                        Verify.AreNotEqual(IntPtr.Zero, releaseDoneEvent, "CreateEventW");
+
+                        IntPtr offThreadPtr = instance;
+                        instance = IntPtr.Zero;
+                        uint releasedThreadId = 0;
+                        var releaseThread = new global::System.Threading.Thread(() =>
+                        {
+                            try
+                            {
+                                releasedThreadId = GetCurrentThreadId();
+                                Marshal.Release(offThreadPtr);
+                            }
+                            finally
+                            {
+                                SetEvent(releaseDoneEvent);
+                            }
+                        });
+                        releaseThread.IsBackground = true;
+                        releaseThread.Start();
+
+                        uint waitResult = WaitForSingleObject(releaseDoneEvent, 10000);
+                        Verify.AreEqual(0u, waitResult, "WaitForSingleObject for off-thread release");
+                        Verify.AreNotEqual(uiThreadId, releasedThreadId, "Expected release to run off the UI thread");
+
+                        // Resolve the projected weak reference before the queued UI-thread callback runs.
+                        Guid iidInspectable = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
+                        IntPtr localRevived = IntPtr.Zero;
+                        void** weakRefVtbl = *(void***)localWeakRef;
+                        hr = ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)weakRefVtbl[3])(
+                            localWeakRef, &iidInspectable, &localRevived);
+                        Verify.AreEqual(0, hr, "IWeakReference::Resolve before queued callback");
+                        Verify.AreNotEqual(IntPtr.Zero, localRevived, "Expected projected weak reference to resolve before queued callback ran");
+                        revived = localRevived;
+                    }
+                    finally
+                    {
+                        if (releaseDoneEvent != IntPtr.Zero)
+                        {
+                            CloseHandle(releaseDoneEvent);
+                        }
+                        if (weakRefSource != IntPtr.Zero)
+                        {
+                            Marshal.Release(weakRefSource);
+                        }
+                        if (inner != IntPtr.Zero)
+                        {
+                            Marshal.Release(inner);
+                        }
+                        if (instance != IntPtr.Zero)
+                        {
+                            Marshal.Release(instance);
+                        }
+                    }
+                });
+
+                if (revived == IntPtr.Zero)
+                {
+                    return;
+                }
+
+                // Pump the UI thread so the queued off-thread final_release callback executes.
+                RunOnUIThread.Execute(() => { });
+                IdleSynchronizer.Wait();
+
+                // The reacquired strong owner must still be alive and valid after the queued callback ran,
+                // and releasing it must tear down the factory and disconnect the weak reference.
+                RunOnUIThread.Execute(() =>
+                {
+                    Guid iidInspectable = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
+                    void** weakRefVtbl = *(void***)weakRef;
+
+                    IntPtr probe = IntPtr.Zero;
+                    int hr = ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)weakRefVtbl[3])(
+                        weakRef, &iidInspectable, &probe);
+                    Verify.AreEqual(0, hr, "IWeakReference::Resolve after queued callback");
+                    Verify.AreNotEqual(IntPtr.Zero, probe, "Expected factory to remain alive while reacquired owner holds a strong reference");
+                    if (probe != IntPtr.Zero)
+                    {
+                        Marshal.Release(probe);
+                    }
+
+                    // Call IInspectable::GetRuntimeClassName (vtable slot 4) directly so no managed RCW AddRef outlives revived.
+                    IntPtr rawClassName = IntPtr.Zero;
+                    try
+                    {
+                        void** inspectableVtbl = *(void***)revived;
+                        hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)inspectableVtbl[4])(revived, &rawClassName);
+                        Verify.AreEqual(0, hr, "IInspectable::GetRuntimeClassName on revived factory");
+                        string className = global::WinRT.MarshalString.FromAbi(rawClassName);
+                        Verify.AreEqual("Microsoft.UI.Xaml.Controls.ElementFactory", className);
+                    }
+                    finally
+                    {
+                        global::WinRT.MarshalString.DisposeAbi(rawClassName);
+                    }
+
+                    int remainingRefs = Marshal.Release(revived);
+                    revived = IntPtr.Zero;
+                    Verify.AreEqual(0, remainingRefs, "Expected releasing the reacquired owner to be the final release");
+
+                    IntPtr afterRelease = IntPtr.Zero;
+                    hr = ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)weakRefVtbl[3])(
+                        weakRef, &iidInspectable, &afterRelease);
+                    if (afterRelease != IntPtr.Zero)
+                    {
+                        Marshal.Release(afterRelease);
+                    }
+                    Verify.AreEqual(0, hr, "IWeakReference::Resolve after final release");
+                    Verify.AreEqual(IntPtr.Zero, afterRelease, "Expected factory to be destroyed once reacquired owner released it");
+                });
+            }
+            finally
+            {
+                if (revived != IntPtr.Zero)
+                {
+                    RunOnUIThread.Execute(() => Marshal.Release(revived));
+                }
+                if (weakRef != IntPtr.Zero)
+                {
+                    Marshal.Release(weakRef);
+                }
+            }
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private WeakReference CreateAndUseRecyclingElementFactory(bool useDerivedFactory)
+        {
+            RecyclingElementFactory factory = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                factory = useDerivedFactory
+                    ? new RecyclingElementFactoryDerived()
+                    : new RecyclingElementFactory();
+
+                factory.RecyclePool = new RecyclePool();
+                factory.Templates["Text"] = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock/></DataTemplate>");
+                factory.Templates["Button"] = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Button/></DataTemplate>");
+                factory.SelectTemplateKey += (sender, args) =>
+                {
+                    args.TemplateKey = "Text";
+                };
+
+                var owner = new StackPanel();
+                var element = factory.GetElement(new ElementFactoryGetArgs() { Data = 1, Parent = owner });
+                Verify.IsTrue(element is TextBlock);
+            });
+
+            IdleSynchronizer.Wait();
+
+            return new WeakReference(factory);
+        }
+
         private partial class ThrowingContainerSelector : DataTemplateSelector
         {
             protected override DataTemplate SelectTemplateCore(object item)
@@ -1049,5 +1567,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             return (((int)item) % 2 == 0) ? TemplateEven : TemplateOdd;
         }
 
+    }
+
+    // An app-style ItemsRepeater subclass created only from code (not referenced from XAML). ElementName lookup
+    // in its ItemTemplate must work as it does for ItemsRepeater.
+    public partial class DerivedItemsRepeater : ItemsRepeater
+    {
     }
 }

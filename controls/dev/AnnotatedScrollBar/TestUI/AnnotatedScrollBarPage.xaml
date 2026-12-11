@@ -27,5 +27,6 @@
         <Button x:Name="navigateToSummary" AutomationProperties.Name="navigateToSummary" Margin="2" HorizontalAlignment="Stretch">Summary test page</Button>
         <Button x:Name="navigateToIScrollController" AutomationProperties.Name="navigateToIScrollController" Margin="2" HorizontalAlignment="Stretch">IScrollController test page</Button>
         <Button x:Name="navigateToRangeBase" AutomationProperties.Name="navigateToRangeBase" Margin="2" HorizontalAlignment="Stretch">RangeBase test page</Button>
+        <Button x:Name="navigateToCoverage" AutomationProperties.Name="navigateToCoverage" Margin="2" HorizontalAlignment="Stretch">Coverage test page</Button>
     </StackPanel>
 </local:TestPage>

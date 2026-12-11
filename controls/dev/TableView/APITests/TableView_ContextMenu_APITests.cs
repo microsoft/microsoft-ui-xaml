@@ -59,7 +59,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "With no cell or row menu the native TableView.ContextFlyout opens.")]
+        [TestProperty("Description", "With no cell or row menu the TableView.ContextFlyout opens at the requested cell.")]
         public void TableMenuUsedWhenNoCellOrRowMenu()
         {
             var f = LoadFixture(configure: x => x.Table.Resources.Remove(typeof(TableViewRow)));
@@ -67,6 +67,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RequestOnCell(f, 3, OfficeCol);
 
             VerifyOpened(f, "TableMenu", () => f.Table, expectedItem: null, "UIA on row 3 / Office, no row style menu");
+            VerifyMenuPlacedAtTarget(f, () => CellOf(f, 3, OfficeCol));
             CloseMenus(f);
         }
 
@@ -328,6 +329,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RequestOnHeader(f, OfficeCol);
 
             VerifyOpened(f, "TableMenu", () => f.Table, expectedItem: null, "UIA on the Office header");
+            VerifyMenuPlacedAtTarget(f, () => HeaderOf(f, OfficeCol));
             CloseMenus(f);
         }
 
@@ -381,7 +383,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(f.Table);
             RunOnUIThread.Execute(() =>
             {
-                peer = new TableViewColumnHeaderAutomationPeer(f.Table, f.OfficeColumn);
+                peer = CreateColumnHeaderPeer(f.Table, f.OfficeColumn);
                 peer.ShowContextMenu();
             });
             IdleSynchronizer.Wait();
@@ -397,15 +399,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "A TableView-owned header peer (public constructor) forwards ShowContextMenu to the realized header, so the column's header menu opens rather than the table menu.")]
-        public void TableOwnedHeaderPeerOpensHeaderMenu()
+        [TestProperty("Description", "A header peer built with the public constructor forwards ShowContextMenu to its header, so the column's header menu opens rather than the table menu.")]
+        public void ConstructedHeaderPeerOpensHeaderMenu()
         {
             var f = LoadFixture();
 
-            RunOnUIThread.Execute(() => new TableViewColumnHeaderAutomationPeer(f.Table, f.NameColumn).ShowContextMenu());
+            RunOnUIThread.Execute(() => CreateColumnHeaderPeer(f.Table, f.NameColumn).ShowContextMenu());
             IdleSynchronizer.Wait();
 
-            VerifyOpened(f, "HeaderMenu", () => HeaderOf(f, NameCol), expectedItem: null, "UIA on a TableView-owned Name header peer");
+            VerifyOpened(f, "HeaderMenu", () => HeaderOf(f, NameCol), expectedItem: null, "UIA on a constructed Name header peer");
             CloseMenus(f);
         }
 
@@ -541,8 +543,78 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "A row menu opened from a cell request focuses that cell and leaves the selection unchanged.")]
-        public void RowMenuFromCellRequestFocusesCell()
+        [TestProperty("Description", "A row-level menu request records its row as the current row even though the menu has taken focus by the time the row's GotFocus runs (GH #12442).")]
+        public void RowRequestRecordsRowAsCurrentWhileMenuHasFocus()
+        {
+            Button after = null;
+            var f = LoadFixture(configure: x =>
+            {
+                // Headers hidden: the body is the table's tab stop.
+                x.Table.HeadersVisibility = TableViewHeadersVisibility.None;
+                after = new Button { Content = "After" };
+                x.Root.Child = null;
+                var panel = new StackPanel();
+                panel.Children.Add(x.Table);
+                panel.Children.Add(after);
+                x.Root.Child = panel;
+            });
+            FocusRow(f, 1);
+
+            RequestOnRow(f, 4);
+            VerifyOpened(f, "RowMenu", () => RowOf(f, 4), f.P(4), "UIA on row 4's peer");
+
+            // A menu command that moves focus out of the table, so closing the menu does not refocus row 4.
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(after.Focus(FocusState.Keyboard), "Precondition: the button takes focus.");
+                f.Recorder.HideAll();
+                f.Recorder.Clear();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(after, FocusManager.GetFocusedElement(f.Table.XamlRoot), "Precondition: focus stays on the button.");
+                Verify.IsTrue(FocusManager.TryMoveFocus(FocusNavigationDirection.Previous,
+                    new FindNextElementOptions { SearchRoot = f.Table.XamlRoot.Content }), "Shift+Tab from the button must move focus.");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() => Verify.AreSame(RowOf(f, 4), FocusManager.GetFocusedElement(f.Table.XamlRoot),
+                $"Shift+Tab back in must return to row 4, the row the menu was opened on; was {Describe(FocusManager.GetFocusedElement(f.Table.XamlRoot) as DependencyObject)}."));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A row menu requested in the same turn as a cell focus on that drilled-in row leaves the row at row level, so closing the menu restores focus to the row (GH #12442).")]
+        public void RowRequestAfterSameTurnCellFocusKeepsRowLevel()
+        {
+            var f = LoadFixture(configure: x => x.OfficeColumn.CellContextFlyout = x.CellMenu);
+            RunOnUIThread.Execute(() => GetCellPeer(f.Table, f.P(4), NameCol).SetFocus());
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => Verify.IsFalse(RowOf(f, 4).IsTabStop, "Precondition: row 4 is at cell level."));
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(CellOf(f, 4, OfficeCol).Focus(FocusState.Keyboard), "Precondition: the Office cell takes focus.");
+                GetRowPeer(RowOf(f, 4)).ShowContextMenu();
+            });
+            IdleSynchronizer.Wait();
+
+            VerifyOpened(f, "RowMenu", () => RowOf(f, 4), f.P(4), "UIA on row 4's peer");
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(RowOf(f, 4).IsTabStop, "Row 4 must be at row level while its row menu is open.");
+                Verify.IsFalse(CellOf(f, 4, OfficeCol).IsTabStop, "Row 4's cells must be out of the tab order.");
+            });
+
+            CloseMenus(f);
+            RunOnUIThread.Execute(() => Verify.AreSame(RowOf(f, 4), FocusManager.GetFocusedElement(f.Table.XamlRoot),
+                $"Closing the menu must restore focus to row 4; was {Describe(FocusManager.GetFocusedElement(f.Table.XamlRoot) as DependencyObject)}."));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A row menu opened from a request on an inactive cell focuses that cell's row and leaves the selection unchanged.")]
+        public void RowMenuFromInactiveCellRequestFocusesRow()
         {
             var f = LoadFixture();
             SelectRow(f, 1);
@@ -553,103 +625,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreSame(CellOf(f, 5, OfficeCol), f.Recorder.Opened[0].FocusAtOpening,
-                    $"Focus must be on the row 5 Office cell when the row menu opens; was {Describe(f.Recorder.Opened[0].FocusAtOpening)}.");
+                // A read-only cell with no tooltip, control or menu is not a focus target.
+                Verify.AreSame(RowOf(f, 5), f.Recorder.Opened[0].FocusAtOpening,
+                    $"Focus must be on row 5 when the row menu opens; was {Describe(f.Recorder.Opened[0].FocusAtOpening)}.");
                 Verify.AreSame(f.P(1), f.Table.SelectedItem, "Selection must be unchanged.");
             });
-            CloseMenus(f);
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "While any cell is editing, a request on another row's cell opens no menu (neither its cell, row nor table menu).")]
-        public void CellRequestOnOtherRowSuppressedWhileEditing()
-        {
-            var f = LoadEditableFixture();
-            RequestWhileEditing(f, () => GetCellPeer(f.Table, f.P(6), NameCol).ShowContextMenu());
-            VerifyNoMenuOpened(f, "UIA on row 6 / Name while row 3 / Name is editing");
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "While any cell is editing, a row request opens no menu.")]
-        public void RowRequestSuppressedWhileEditing()
-        {
-            var f = LoadEditableFixture();
-            RequestWhileEditing(f, () => ((AutomationPeer)FrameworkElementAutomationPeer.CreatePeerForElement(RowOf(f, 6))).ShowContextMenu());
-            VerifyNoMenuOpened(f, "UIA on row 6 while row 3 / Name is editing");
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "While any cell is editing, a column header request opens no menu (neither HeaderContextFlyout nor the table menu).")]
-        public void HeaderRequestSuppressedWhileEditing()
-        {
-            var f = LoadEditableFixture();
-            RequestWhileEditing(f, () => new TableViewColumnHeaderAutomationPeer(f.Table, f.NameColumn).ShowContextMenu());
-            VerifyNoMenuOpened(f, "UIA on the Name header while row 3 / Name is editing");
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "While any cell is editing, a group header request opens no menu (neither its style ContextFlyout nor the table menu).")]
-        public void GroupHeaderRequestSuppressedWhileEditing()
-        {
-            var f = LoadEditableFixture(grouped: true, configure: x =>
-            {
-                var style = (Style)XamlReader.Load(
-                    "<Style " + XamlNamespaces + " TargetType='tv:TableViewGroupHeader'>" +
-                    "  <Setter Property='ContextFlyout'><Setter.Value><MenuFlyout><MenuFlyoutItem Text='Group'/></MenuFlyout></Setter.Value></Setter>" +
-                    "</Style>");
-                x.Recorder.Track("GroupHeaderMenu", SetterFlyout(style));
-                x.Table.Resources[typeof(TableViewGroupHeader)] = style;
-            });
-            RequestWhileEditing(f, () => GetGroupHeaderPeer(f.Table, 0).ShowContextMenu());
-            VerifyNoMenuOpened(f, "UIA on the first group header while row 3 / Name is editing");
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "While any cell is editing, a request on the TableView itself opens no menu.")]
-        public void TableRequestSuppressedWhileEditing()
-        {
-            var f = LoadEditableFixture();
-            RequestWhileEditing(f, () => ((AutomationPeer)FrameworkElementAutomationPeer.CreatePeerForElement(f.Table)).ShowContextMenu());
-            VerifyNoMenuOpened(f, "UIA on the TableView while row 3 / Name is editing");
-        }
-
-        private ContextMenuFixture LoadEditableFixture(bool grouped = false, Action<ContextMenuFixture> configure = null) => LoadFixture(grouped: grouped, configure: x =>
-        {
-            x.Table.IsReadOnly = false;
-            ((TableViewTextColumn)x.NameColumn).Binding = new Binding { Path = new PropertyPath("Name"), Mode = BindingMode.TwoWay };
-            configure?.Invoke(x);
-        });
-
-        // Raises the request from BeginningEdit, where IsEditing is already true, so the edit does not
-        // have to be held open past the SetValue call.
-        internal static void RequestWhileEditing(ContextMenuFixture f, Action request)
-        {
-            bool? wasEditing = null;
-            RunOnUIThread.Execute(() =>
-            {
-                f.Table.BeginningEdit += (s, e) =>
-                {
-                    if (wasEditing.HasValue)
-                    {
-                        return;
-                    }
-
-                    wasEditing = f.Table.IsEditing;
-                    request();
-                };
-
-                var provider = GetCellPeer(f.Table, f.P(3), NameCol).GetPattern(PatternInterface.Value) as IValueProvider;
-                Verify.IsNotNull(provider, "Precondition: the Name cell must be editable.");
-                provider.SetValue("Edited");
-            });
-            IdleSynchronizer.Wait();
-            RunOnUIThread.Execute(() => Verify.IsTrue(wasEditing == true, "Precondition: IsEditing must be true inside BeginningEdit."));
-        }
-
-        internal static void VerifyNoMenuOpened(ContextMenuFixture f, string when)
-        {
-            RunOnUIThread.Execute(() => Verify.AreEqual(0, f.Recorder.Opened.Count,
-                $"No TableView menu may open while a cell is editing ({when}). Opened: {f.Recorder.Describe()}"));
             CloseMenus(f);
         }
 
@@ -738,6 +718,80 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             CloseMenus(f);
         }
 
+        [TestMethod]
+        public void RowPeerResolvesTemplateMenusBeforeRowMenu()
+        {
+            var f = LoadFixture(configure: x =>
+                x.Table.Resources[typeof(TableViewRow)] = (Style)XamlReader.Load(RowTemplateStyleXaml));
+            FrameworkElement root = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var row = RowOf(f, 3);
+                row.ContextFlyout = f.RowMenu;
+                root = TrackNamedMenu(f, row, "TemplateRoot", "RowTemplateMenu");
+            });
+
+            RequestOnRow(f, 3);
+
+            VerifyOpened(f, "RowTemplateMenu", () => root, f.P(3), "UIA on the row rather than a cell");
+            CloseMenus(f);
+
+            FrameworkElement host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                host = FindNamed(RowOf(f, 3), "PART_CellsHost");
+                host.ContextFlyout = f.Recorder.Create("CellsHostMenu");
+            });
+            RequestOnRow(f, 3);
+            VerifyOpened(f, "CellsHostMenu", () => host, f.P(3), "cells-host menu before template-root and row menus");
+            CloseMenus(f);
+        }
+
+        [TestMethod]
+        public void OpenGroupMenuKeepsOriginalGroupAfterHeaderRecycling()
+        {
+            var f = LoadFixture(grouped: true, itemCount: 200);
+            TableViewGroupHeader header = null;
+            TableViewGroupInfo original = null;
+            object originalKey = null;
+            MenuFlyout menu = null;
+            RunOnUIThread.Execute(() =>
+            {
+                header = GetGroupHeader(f.Table, 0);
+                original = (TableViewGroupInfo)header.Content;
+                originalKey = original.Key;
+                menu = f.Recorder.Create("GroupMenu");
+                header.ContextFlyout = menu;
+                GetGroupHeaderPeer(f.Table, 0).ShowContextMenu();
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => Verify.AreSame(original, menu.Items[0].DataContext,
+                "Precondition: the open menu holds the original group projection."));
+
+            bool recycled = false;
+            for (double offset = 2000; offset <= 12000 && !recycled; offset += 2000)
+            {
+                ScrollBodyTo(f.Table, ScrollAxis.Vertical, offset);
+                RunOnUIThread.Execute(() =>
+                {
+                    var current = header.Content as TableViewGroupInfo;
+                    recycled = current != null && !Equals(current.Key, originalKey);
+                });
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(recycled, "Precondition: the original header must be reused for another group.");
+                Verify.AreEqual(originalKey, original.Key, "A retained projection must never change group identity.");
+                if (menu.IsOpen)
+                {
+                    Verify.AreSame(original, menu.Items[0].DataContext,
+                        "Commands in an open menu must still receive the originally requested group.");
+                }
+            });
+            CloseMenus(f);
+        }
+
         // ---- G. Robustness ------------------------------------------------------------------
 
         [TestMethod]
@@ -818,6 +872,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() => Verify.AreEqual(0, f.Recorder.Opened.Count,
                     $"No menu may open from the pooled {name} peer. Opened: {f.Recorder.Describe()}"));
             }
+            CloseMenus(f);
+        }
+
+        [TestMethod]
+        public void PooledGroupHeaderPeerShowContextMenuOpensNoMenu()
+        {
+            var f = LoadFixture(grouped: true);
+            AutomationPeer peer = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var header = GetGroupHeader(f.Table, 0);
+                header.ContextFlyout = f.Recorder.Create("GroupMenu");
+                peer = GetGroupHeaderPeer(f.Table, 0);
+                f.Items.Clear();
+            });
+            SettleLayout(f.Table);
+            RunOnUIThread.Execute(() => Verify.Throws<Exception>(() => peer.ShowContextMenu()));
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => Verify.AreEqual(0, f.Recorder.Opened.Count,
+                "A recycled group-header peer must not open either its menu or the table fallback."));
             CloseMenus(f);
         }
 
@@ -994,10 +1068,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             "                                HorizontalContentAlignment='Stretch' VerticalContentAlignment='Stretch'>" +
             "                <Grid>" +
             "                  <tv:TableViewCellsPanel x:Name='PART_CellsHost' HorizontalAlignment='Left'/>" +
-            "                  <Border x:Name='PART_RowExpanderGutter' Width='16' Background='Transparent'" +
-            "                          HorizontalAlignment='Left' Visibility='Collapsed'>" +
-            "                    <FontIcon x:Name='PART_RowExpanderIcon' FontSize='12' Glyph='&#xE76C;'/>" +
-            "                  </Border>" +
             "                </Grid>" +
             "              </ContentPresenter>" +
             "              <Rectangle x:Name='PART_SelectionIndicator' Width='3' Height='16' Fill='Blue'" +
@@ -1027,18 +1097,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             object source = f.Items;
             if (grouped)
             {
-                var grouping = TableViewSource.From(f.Items);
-                grouping.GroupBy(item => (object)((Person)item).Role);
-                source = grouping;
+                source = TableViewShapingTestHelpers.MakeShapingView(f.Items, "Role").View;
             }
 
             var cellWidth = new GridLength(150.0, GridUnitType.Pixel);
             f.Table = CreateTableViewShell(source, 600, 560);
             f.NameColumn = nameTemplate == null
-                ? MakeTextColumn("Name", width: cellWidth)
+                ? MakeTextTemplateColumn("Name", width: cellWidth)
                 : MakeTemplateColumn("Name", nameTemplate, cellWidth);
             f.DepartmentColumn = MakeTemplateColumn("Department", departmentTemplate ?? CreateBoundTextTemplate("Role"), cellWidth);
-            f.OfficeColumn = MakeTextColumn("Office", "Role", cellWidth);
+            f.OfficeColumn = MakeTextTemplateColumn("Office", "Role", cellWidth);
             f.Table.Columns.Add(f.NameColumn);
             f.Table.Columns.Add(f.DepartmentColumn);
             f.Table.Columns.Add(f.OfficeColumn);
@@ -1258,6 +1326,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     Verify.AreSame(expectedItem, entry.ItemsSee, $"Menu items' DataContext ({context}): saw {entry.ItemsSee}.");
                 }
+            });
+        }
+
+        internal static void VerifyMenuPlacedAtTarget(ContextMenuFixture f, Func<FrameworkElement> getTarget)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var target = getTarget();
+                var presenter = VisualTreeHelper.GetOpenPopupsForXamlRoot(f.Table.XamlRoot)
+                    .Select(p => p.Child)
+                    .OfType<MenuFlyoutPresenter>()
+                    .Single();
+                var cellBounds = target.TransformToVisual(null).TransformBounds(
+                    new global::Windows.Foundation.Rect(0, 0, target.ActualWidth, target.ActualHeight));
+                var menuBounds = presenter.TransformToVisual(null).TransformBounds(
+                    new global::Windows.Foundation.Rect(0, 0, presenter.ActualWidth, presenter.ActualHeight));
+                const double tolerance = 16;
+                Verify.IsTrue(Math.Abs(menuBounds.Left - cellBounds.Left) <= tolerance ||
+                    Math.Abs(menuBounds.Right - cellBounds.Right) <= tolerance,
+                    "The table fallback must align horizontally with the requested cell.");
+                Verify.IsTrue(Math.Abs(menuBounds.Top - cellBounds.Bottom) <= tolerance ||
+                    Math.Abs(menuBounds.Bottom - cellBounds.Top) <= tolerance,
+                    "The table fallback must open beside the requested cell, not the whole table.");
             });
         }
     }

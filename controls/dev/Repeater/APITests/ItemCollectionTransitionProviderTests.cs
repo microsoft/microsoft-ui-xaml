@@ -347,6 +347,231 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             RunOnUIThread.Execute(() => { Content = null; });
         }
 
+        // Scenario: remove an item from an ItemsRepeater whose LinedFlowLayout stretches its lines, so some items stay in
+        //           their line while sliding and growing. A LinedFlowLayoutItemCollectionTransitionProvider subclass inspects
+        //           the item visuals right after the base StartTransitions call.
+        // Expected: when each same-line Move starts, its element shows its old size (a growing element is clipped back to it),
+        //           and each clip is gone when TransitionCompleted is raised for its element.
+        // A failure means: items snap to their new size and overlap their neighbors while sliding, or keep a stale clip.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayoutItemCollectionTransitionProvider clips growing same-line items back to their old size and removes the clip when the transition completes.")]
+        public void VerifyLinedFlowLayoutMoveClipsGrowingItems()
+        {
+            VerifyLinedFlowLayoutMoveClips("<Border Background='Red'/>", expectGrowingItems: true);
+        }
+
+        // Scenario: same as VerifyLinedFlowLayoutMoveClipsGrowingItems, with 40px wide items whose layout slots grow while the
+        //           items themselves keep their size.
+        // Expected: no Move clips its element.
+        // A failure means: the clip is sized from the layout slot and hides part of an item that did not grow.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayoutItemCollectionTransitionProvider does not clip items whose layout slot grows but whose rendered size does not.")]
+        public void VerifyLinedFlowLayoutMoveDoesNotClipFixedWidthItems()
+        {
+            VerifyLinedFlowLayoutMoveClips("<Border Background='Red' Width='40' HorizontalAlignment='Left'/>", expectGrowingItems: false);
+        }
+
+        // Scenario: same as VerifyLinedFlowLayoutMoveClipsGrowingItems, with a 10px margin around every item, so each layout
+        //           slot is 20px wider and taller than its item.
+        // Expected: when each same-line Move starts, its element shows its old size.
+        // A failure means: items with margins snap to their new size while sliding, or are clipped by the wrong amount.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayoutItemCollectionTransitionProvider clips growing same-line items that have margins back to their old size.")]
+        public void VerifyLinedFlowLayoutMoveClipsGrowingItemsWithMargins()
+        {
+            VerifyLinedFlowLayoutMoveClips("<Border Background='Red' Margin='10'/>", expectGrowingItems: true);
+        }
+
+        // Scenario: same as VerifyLinedFlowLayoutMoveClipsGrowingItems, with 100px tall items and a 10px top and bottom margin
+        //           in 100px lines, so every item overflows its line height, which does not change.
+        // Expected: when each same-line Move starts, its element shows its old size; its height is not clipped.
+        // A failure means: the clip crops the height of items that overflow a line whose height did not change.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayoutItemCollectionTransitionProvider does not clip the height of growing same-line items that overflow their unchanged line height.")]
+        public void VerifyLinedFlowLayoutMoveDoesNotClipOverflowingHeight()
+        {
+            VerifyLinedFlowLayoutMoveClips("<Border Background='Red' Height='100' Margin='0,10' VerticalAlignment='Bottom'/>", expectGrowingItems: true);
+        }
+
+        private void VerifyLinedFlowLayoutMoveClips(string itemXaml, bool expectGrowingItems)
+        {
+            ItemsRepeater repeater = null;
+            var aspectRatios = new ObservableCollection<double>(Enumerable.Range(0, 40).Select(i => 0.6 + (i * 37 % 13) / 10.0));
+            var pending = new HashSet<ItemCollectionTransition>();
+            var clippedElements = new HashSet<UIElement>();
+            var oldSizes = new Dictionary<UIElement, Size>();
+            var failures = new List<string>();
+            var completedEvent = new AutoResetEvent(false);
+            bool recording = false;
+            bool animationsEnabled = false;
+            int grownCount = 0;
+            int slotGrownCount = 0;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    animationsEnabled = new global::Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+                    Log.Comment("System animations enabled: " + animationsEnabled);
+
+                    var layout = new LinedFlowLayout() { LineHeight = 100, LineSpacing = 8, MinItemSpacing = 8, ItemsStretch = LinedFlowLayoutItemsStretch.Fill };
+                    layout.ItemsInfoRequested += (sender, args) =>
+                    {
+                        args.ItemsRangeStartIndex = 0;
+                        args.SetDesiredAspectRatios(aspectRatios.ToArray());
+                    };
+
+                    var provider = new LinedFlowLayoutItemCollectionTransitionProviderDerived();
+                    provider.AfterStartTransitions = (transitions) =>
+                    {
+                        if (!recording)
+                        {
+                            return;
+                        }
+
+                        foreach (var transition in transitions.Where(t => t.HasStarted))
+                        {
+                            pending.Add(transition);
+
+                            if (transition.Operation != ItemCollectionTransitionOperation.Move)
+                            {
+                                continue;
+                            }
+
+                            var element = (FrameworkElement)transition.Start().Element;
+                            var clip = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(element).Clip;
+                            var oldBounds = transition.OldBounds;
+                            var newBounds = transition.NewBounds;
+
+                            if (clip != null)
+                            {
+                                clippedElements.Add(element);
+                            }
+
+                            if (Math.Abs(oldBounds.Y - newBounds.Y) >= 0.001)
+                            {
+                                continue;
+                            }
+
+                            if (newBounds.Width - oldBounds.Width > 0.5)
+                            {
+                                slotGrownCount++;
+                            }
+
+                            if (!oldSizes.TryGetValue(element, out var oldSize))
+                            {
+                                failures.Add($"The Move from {oldBounds} to {newBounds} is for an element that was not realized before the change.");
+                                continue;
+                            }
+
+                            if (element.ActualWidth > oldSize.Width + 1)
+                            {
+                                grownCount++;
+                            }
+
+                            // The element is already at its new size; a clip may only hide what it grew by. Layout rounding
+                            // can shift the old size by up to a pixel.
+                            var insetClip = clip as Microsoft.UI.Composition.InsetClip;
+                            double visibleWidth = element.ActualWidth - (insetClip?.RightInset ?? 0.0f);
+                            double visibleHeight = element.ActualHeight - (insetClip?.BottomInset ?? 0.0f);
+
+                            if (Math.Abs(visibleWidth - Math.Min(oldSize.Width, element.ActualWidth)) > 1 ||
+                                Math.Abs(visibleHeight - Math.Min(oldSize.Height, element.ActualHeight)) > 1)
+                            {
+                                failures.Add($"The Move from {oldBounds} to {newBounds} starts at {visibleWidth}x{visibleHeight} instead of its old size {oldSize.Width}x{oldSize.Height} (now {element.ActualWidth}x{element.ActualHeight}).");
+                            }
+                        }
+                    };
+                    provider.TransitionCompleted += (sender, args) =>
+                    {
+                        if (!pending.Remove(args.Transition))
+                        {
+                            return;
+                        }
+
+                        if (clippedElements.Contains(args.Element) &&
+                            Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(args.Element).Clip != null)
+                        {
+                            failures.Add($"The clip is still set when the Move to {args.Transition.NewBounds} completes.");
+                        }
+
+                        if (pending.Count == 0)
+                        {
+                            completedEvent.Set();
+                        }
+                    };
+
+                    repeater = new ItemsRepeater()
+                    {
+                        Layout = layout,
+                        ItemsSource = aspectRatios,
+                        ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" + itemXaml + "</DataTemplate>"),
+                        ItemTransitionProvider = provider,
+                        Width = 1000,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top
+                    };
+                    Content = repeater;
+                    Content.UpdateLayout();
+                });
+
+                IdleSynchronizer.Wait();
+
+                if (!animationsEnabled)
+                {
+                    Log.Warning("System animations are off, so StartTransitions is never called and there is nothing to verify.");
+                    return;
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(repeater); i++)
+                    {
+                        var element = (FrameworkElement)Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(repeater, i);
+                        oldSizes[element] = new Size(element.ActualWidth, element.ActualHeight);
+                    }
+
+                    recording = true;
+                    aspectRatios.RemoveAt(1);
+                });
+
+                Verify.IsTrue(completedEvent.WaitOne(DefaultWaitTimeInMS), "Every started transition completed within " + DefaultWaitTimeInMS + "ms.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment($"Same-line Moves whose slot grew: {slotGrownCount}, whose element grew: {grownCount}, elements clipped: {clippedElements.Count}");
+                    Verify.IsGreaterThan(slotGrownCount, 0, "Removing the item makes at least one layout slot grow within its line.");
+                    Verify.AreEqual(expectGrowingItems, grownCount > 0, "Same-line Moves whose element grew");
+
+                    if (!expectGrowingItems)
+                    {
+                        Verify.AreEqual(0, clippedElements.Count, "No Move clips an element that did not grow.");
+                    }
+
+                    foreach (var failure in failures)
+                    {
+                        Log.Error(failure);
+                    }
+
+                    Verify.AreEqual(0, failures.Count);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (repeater != null)
+                    {
+                        // Stops LinedFlowLayout's measure timer before the next test starts.
+                        repeater.Layout = null;
+                    }
+
+                    Content = null;
+                });
+            }
+        }
+
         struct CallInfo
         {
             public CallInfo(int index, ItemCollectionTransition transition)
@@ -363,5 +588,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 return $"Index: {Index} Operation: {Transition.Operation} Triggers: {Transition.Triggers} OldBounds: {Transition.OldBounds} NewBounds {Transition.NewBounds}";
             }
         };
+    }
+
+    // Calls the built-in LinedFlowLayout transitions, then lets the test inspect the item visuals they changed.
+    internal partial class LinedFlowLayoutItemCollectionTransitionProviderDerived : LinedFlowLayoutItemCollectionTransitionProvider
+    {
+        public Action<IList<ItemCollectionTransition>> AfterStartTransitions { get; set; }
+
+        protected override void StartTransitions(IList<ItemCollectionTransition> transitions)
+        {
+            base.StartTransitions(transitions);
+            AfterStartTransitions?.Invoke(transitions);
+        }
     }
 }

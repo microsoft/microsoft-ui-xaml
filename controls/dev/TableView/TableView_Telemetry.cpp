@@ -4,7 +4,6 @@
 #include "pch.h"
 #include "common.h"
 #include "TableView.h"
-#include "TableViewSource.h"
 
 namespace
 {
@@ -12,8 +11,8 @@ namespace
     {
         uint32_t kinds{};
         if (column.try_as<winrt::TableViewTemplateColumn>()) { kinds |= TableViewTelemetry::ColumnKind::Template; }
-        else if (column.try_as<winrt::TableViewTextColumn>()) { kinds |= TableViewTelemetry::ColumnKind::Text; }
         if (TableViewDetails::IsAppDerivedColumn(column)) { kinds |= TableViewTelemetry::ColumnKind::AppDerived; }
+        if (column.DisplayMemberBinding()) { kinds |= TableViewTelemetry::ColumnKind::DisplayMemberBinding; }
         return kinds;
     }
 }
@@ -30,28 +29,22 @@ void TableView::SampleInstanceTelemetry() noexcept
         sample.rightToLeft = FlowDirection() == winrt::FlowDirection::RightToLeft;
         sample.templateIncomplete = m_templateIncomplete;
         bool anySortable{};
-        bool anyEditable{};
         if (auto const columns = Columns())
         {
             for (auto const& column : columns)
             {
                 if (!column) { continue; }
                 sample.columnKinds |= ColumnKindOf(column);
-                anySortable = anySortable || column.CanSort();
-                anyEditable = anyEditable || !column.IsReadOnly();
+                anySortable = anySortable || column.CanUserSort();
             }
         }
         if (CanUserSortColumns() && anySortable) { sample.enabledFeatures |= TableViewTelemetry::Feature::Sorting; }
-        if (!IsReadOnly() && anyEditable) { sample.enabledFeatures |= TableViewTelemetry::Feature::Editing; }
-        if (auto const source = m_activeSource.get())
+        if (auto const flattener = m_rowFlattener)
         {
-            auto const* const sourceImpl = winrt::get_self<::TableViewSource>(source);
-            if (sourceImpl->HasFilter()) { sample.enabledFeatures |= TableViewTelemetry::Feature::Filtering; }
-            if (sourceImpl->HasGroupBy()) { sample.enabledFeatures |= TableViewTelemetry::Feature::Grouping; }
-            if (sourceImpl->HasParentBy()) { sample.enabledFeatures |= TableViewTelemetry::Feature::Hierarchy; }
-            if (sourceImpl->IsLiveShaping()) { sample.enabledFeatures |= TableViewTelemetry::Feature::LiveShaping; }
-            sample.sourceRows = sourceImpl->SourceRowCount();
-            sample.dataRows = sourceImpl->DataRowCount();
+            if (m_collectionViewShaping && m_collectionViewShaping.get().Filter()) { sample.enabledFeatures |= TableViewTelemetry::Feature::Filtering; }
+            if (flattener->IsGrouped()) { sample.enabledFeatures |= TableViewTelemetry::Feature::Grouping; }
+            sample.sourceRows = flattener->SourceRowCount();
+            sample.dataRows = sample.sourceRows;
             if (sample.dataRows == 0)
             {
                 TableViewTelemetry::NoteContent(m_telemetrySession, TableViewTelemetry::ContentShown::Empty);

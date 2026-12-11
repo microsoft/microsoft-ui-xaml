@@ -11,7 +11,9 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Controls.Tabular;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Data;
 using TableViewSampleApp.Controls;
 using TableViewSampleApp.Data;
 using TableViewSampleApp.Helpers;
@@ -39,6 +41,7 @@ public sealed partial class TextWrapPage : SamplePageBase
     private int _maxLines;
     private int _nextSentence;
     private bool _measureQueued;
+    private Action? _stopScrollToLast;
 
     public TextWrapPage()
     {
@@ -54,7 +57,7 @@ public sealed partial class TextWrapPage : SamplePageBase
         }
 
         // <snippet>
-        Source = TableViewSource.From(People);     // created once; reshaped in place, never rebuilt
+        Source = new CollectionViewSource { Source = People };     // created once; TableView shows its View
         InitializeComponent();
         // </snippet>
 
@@ -72,7 +75,7 @@ public sealed partial class TextWrapPage : SamplePageBase
     // </snippet>
 
     // <snippet>
-    public TableViewSource Source { get; }
+    public CollectionViewSource Source { get; }
     // </snippet>
 
     // ---- Wrapping, max lines and width --------------------------------------------------
@@ -201,18 +204,88 @@ public sealed partial class TextWrapPage : SamplePageBase
     private void OnScrollToLastClick(object sender, RoutedEventArgs e)
     {
         // TableView has no scroll-into-view API in this release, so scroll its body ScrollViewer.
-        if (FindDescendant<ScrollViewer>(PeopleTable, "PART_BodyScroller") is not { } scroller)
+        if (FindDescendant<ScrollViewer>(PeopleTable, "PART_BodyScroller") is not { } scroller ||
+            FindDescendant<ItemsRepeater>(PeopleTable, "PART_RowsRepeater") is not { } repeater)
         {
             SetLastAction("The table body is not realized yet.");
             return;
         }
 
-        scroller.ChangeView(null, scroller.ScrollableHeight, null, disableAnimation: true);
+        // Rows realized near the end change the extent once they are measured, so re-aim after
+        // each layout pass until the last row sits at the bottom of the viewport.
+        _stopScrollToLast?.Invoke();
 
-        // Rows realized near the end can change the extent once they are measured, so scroll a
-        // second time after that layout pass.
-        EnqueueIfLoaded(() => scroller.ChangeView(null, scroller.ScrollableHeight, null, disableAnimation: true), DispatcherQueuePriority.Low);
+        var target = scroller.ScrollableHeight;
+        var settled = false;
+        var retargets = 0;
+        var invocations = 0;
+        EventHandler<object> onLayout = null!;
+        EventHandler<ScrollViewerViewChangedEventArgs> onViewChanged = (_, args) => settled |= !args.IsIntermediate;
+        EventHandler<object> onManipulation = (_, _) => _stopScrollToLast?.Invoke();
+        // Any user scroll input ends the re-aim; layout-driven offset changes do not.
+        var onUserInput = new PointerEventHandler((_, _) => _stopScrollToLast?.Invoke());
+        var onUserKey = new KeyEventHandler((_, _) => _stopScrollToLast?.Invoke());
+        _stopScrollToLast = () =>
+        {
+            scroller.LayoutUpdated -= onLayout;
+            scroller.ViewChanged -= onViewChanged;
+            scroller.DirectManipulationStarted -= onManipulation;
+            scroller.RemoveHandler(PointerWheelChangedEvent, onUserInput);
+            scroller.RemoveHandler(PointerPressedEvent, onUserInput);
+            scroller.RemoveHandler(KeyDownEvent, onUserKey);
+            _stopScrollToLast = null;
+        };
+        onLayout = (_, _) =>
+        {
+            if (++invocations > 30 || retargets >= 8 || !IsLoaded ||
+                scroller.ScrollableHeight <= 0 || IsLastRowAtBottom(scroller, repeater))
+            {
+                _stopScrollToLast?.Invoke();
+            }
+            else if (Math.Abs(scroller.ScrollableHeight - target) >= 0.5 ||
+                (settled && scroller.ScrollableHeight - scroller.VerticalOffset >= 0.5))
+            {
+                target = scroller.ScrollableHeight;
+                settled = false;
+                retargets++;
+                scroller.ChangeView(null, target, null, disableAnimation: true);
+            }
+        };
+        scroller.LayoutUpdated += onLayout;
+        scroller.ViewChanged += onViewChanged;
+        scroller.DirectManipulationStarted += onManipulation;
+        scroller.AddHandler(PointerWheelChangedEvent, onUserInput, handledEventsToo: true);
+        scroller.AddHandler(PointerPressedEvent, onUserInput, handledEventsToo: true);
+        scroller.AddHandler(KeyDownEvent, onUserKey, handledEventsToo: true);
+        if (scroller.ScrollableHeight <= 0)
+        {
+            _stopScrollToLast();
+        }
+        else
+        {
+            scroller.ChangeView(null, target, null, disableAnimation: true);
+        }
         SetLastAction("Scrolled the table body to the last row");
+    }
+
+    private static bool IsLastRowAtBottom(ScrollViewer scroller, ItemsRepeater repeater)
+    {
+        var count = repeater.ItemsSourceView?.Count ?? 0;
+        if (count == 0 || repeater.TryGetElement(count - 1) is not FrameworkElement last || last.ActualHeight <= 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            var bottom = last.TransformToVisual(scroller).TransformPoint(default).Y + last.ActualHeight;
+            return Math.Abs(bottom - scroller.ViewportHeight) <= 0.5 &&
+                scroller.ScrollableHeight - scroller.VerticalOffset <= 0.5;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static string FirstSentence(string text)

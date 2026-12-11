@@ -180,19 +180,40 @@ void InspectingDataSource::ListenToCollectionChanges()
         }
     }();
 
+    auto makeWeakHandler = [this](auto method)
+    {
+        auto weakCppWinRT = this->ItemsSourceView::get_weak();
+        auto weakXaml = winrt::make_weak(static_cast<winrt::ItemsSourceView>(*this));
+        return [weakCppWinRT = std::move(weakCppWinRT),
+                weakXaml = std::move(weakXaml),
+                method](auto const& sender, auto const& args)
+        {
+            // Check C++/WinRT weak_ref first so an off-thread queued delete is never revived
+            // via m_inner, then check XAML's IWeakReference so a GC-unreachable peer stops
+            // handling notifications before DeleteInstanceOnUIThread runs.
+            if (auto const strongCppWinRT = weakCppWinRT.get())
+            {
+                if (auto const strongXaml = weakXaml.get())
+                {
+                    (static_cast<InspectingDataSource*>(strongCppWinRT.get())->*method)(sender, args);
+                }
+            }
+        };
+    };
+
     if(incc)
     {
-        m_eventToken = incc.CollectionChanged({ this, &InspectingDataSource::OnCollectionChanged });
+        m_eventToken = incc.CollectionChanged(makeWeakHandler(&InspectingDataSource::OnCollectionChanged));
         m_notifyCollectionChanged.set(incc);
     }
     else if (const auto bindableObservableVector = m_vector.try_as<winrt::IBindableObservableVector>())
     {
-        m_eventToken = bindableObservableVector.VectorChanged({ this, &InspectingDataSource::OnBindableVectorChanged });
+        m_eventToken = bindableObservableVector.VectorChanged(makeWeakHandler(&InspectingDataSource::OnBindableVectorChanged));
         m_bindableObservableVector.set(bindableObservableVector);
-
     }
-    else if(const auto observableVector = m_vector.try_as<winrt::IObservableVector<winrt::IInspectable>>()){
-        m_eventToken = observableVector.VectorChanged({ this, &InspectingDataSource::OnVectorChanged });
+    else if(const auto observableVector = m_vector.try_as<winrt::IObservableVector<winrt::IInspectable>>())
+    {
+        m_eventToken = observableVector.VectorChanged(makeWeakHandler(&InspectingDataSource::OnVectorChanged));
         m_observableVector.set(observableVector);
     }
 }

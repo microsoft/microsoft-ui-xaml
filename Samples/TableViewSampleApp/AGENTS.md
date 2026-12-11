@@ -130,20 +130,17 @@ A page holds only the TableView behaviour it demonstrates; the generic parts are
   `TrackLifetime`), `EnqueueIfLoaded`, `BeginBulkUpdate`, and the page hooks `OnShapingApplying`,
   `OnShapingApplied`, `OnShapingAction` (Expand all / Collapse all) and `OnLastActionSet`.
 - `Controls\RailSection.cs`, `Controls\ShapingOptions.xaml`, `Controls\StatusPanel.cs` — the rail's
-  section chrome, the Shaping section (Flat, Grouped, Hierarchy and Grouped hierarchy: GroupBy /
-  ClearGroupBy and ParentBy / ClearParentBy on the page's one source, and gating; the control itself
-  keeps the selection across the reshape. A page passes its `ParentRelation` to `Attach`, Person rows
-  default to `ParentRelation.Manager`, and a page whose rows have no parent relation sets
-  `HierarchyUnavailableReason`) and the Status grid with its fixed Rows → Shaping → Last action
+  section chrome, the Shaping section (Flat and Grouped: GroupDescriptions on the page's one
+  CollectionViewSource, and gating; the control itself keeps the selection across the reshape) and the
+  Status grid with its fixed Rows → Shaping → Last action
   tail. Only Last action is a live region (Polite, raised once per new message); a readout that
   must be announced on its own sets `AutomationProperties.LiveSetting` and raises
   `LiveRegionChanged` itself (see Accessibility). `ShapingOptions.TimeCall` lets a page
-  time the GroupBy / ClearGroupBy and Expand / Collapse all calls. `SamplePresenter.TryIt` renders
+  time the grouping changes and Expand / Collapse all calls. `SamplePresenter.TryIt` renders
   the Try it callout. The rail has two tabs (`RailTabs`: `RailOptionsTab`, default, and
   `RailInfoTab`) and scrolls on its own, bounded to the Example row (`Controls\RailHost.cs`).
   Options holds `SamplePresenter.Options`; Info holds `WhatToLookFor`, the page's `InfoExtras` and
-  the shared `Controls\KeyboardReference.cs` (hierarchy keys with a parent relation or
-  `ShowHierarchyKeys`).
+  the shared `Controls\KeyboardReference.cs`.
 - `Pages\<X>Page.Status.cs` — the page's own readouts (`RefreshReadouts`).
 - `Converters\Converters.xaml` — every page converter key, merged in `App.xaml`. Chip and tint
   brushes come from `ChipBrushes.CreateTint` / `CreateDot` (`Converters\CellConverters.cs`): shared
@@ -183,7 +180,7 @@ feature stay outside the regions. A tiny snippet is fine.
 - C#: the data setup and the TableView calls, including the calls the rail's controls make, as
   small handlers. Keep page plumbing (readouts, pickers, button enabling, guards for controls not
   created yet) outside the regions, or mark the line `// snippet:skip`. A non-obvious app
-  requirement gets a one-line comment next to the call, for example on `CommitEdit`:
+  requirement gets a one-line comment next to the call, for example on a button handler:
   `// Buttons that call these need AllowFocusOnInteraction="False", ...`.
 - Comments inside a region: one or two lines on the non-obvious why; no `// ----` banners or
   `///` blocks.
@@ -256,8 +253,8 @@ text. Use `MinWidth`/`MaxWidth` with `TextWrapping`, and let height be `Auto`; l
 200% and 400% text scaling and in a portrait window. `SamplePresenter` already drops the options
 rail below the example under `WideLayoutMinWidth` (900px) — do not add a fixed-width container that
 defeats it. Where text is trimmed, `TextTrimming` must be paired with a `ToolTipService.ToolTip`
-and the full string exposed to UIA, so trimming never destroys information. `TableViewTextColumn`
-always trims; where a cell value can be long (a path, a description), use a
+and the full string exposed to UIA, so trimming never destroys information. A `DisplayMemberBinding` text cell
+(and a template `TextBlock` using `CellTextStyle`) always trims; where a cell value can be long (a path, a description), use a
 `TableViewTemplateColumn` with a wrapping `TextBlock` and a `SortMemberPath`, as `TextWrapPage` and
 `FilePropertiesPage` do. Keep a `TextBox` placeholder short and put the longer hint in `HelpText`
 and a tooltip: placeholders do not wrap.

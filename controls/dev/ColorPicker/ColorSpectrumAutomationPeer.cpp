@@ -101,20 +101,31 @@ void ColorSpectrumAutomationPeer::SetValue(winrt::hstring const& value)
 
 void ColorSpectrumAutomationPeer::RaisePropertyChangedEvent(winrt::Color oldColor, winrt::Color newColor, winrt::float4 oldHsvColor, winrt::float4 newHsvColor)
 {
-    winrt::hstring oldValueString = GetValueString(oldColor, oldHsvColor);
-    winrt::hstring newValueString = GetValueString(newColor, newHsvColor);
+    if (!winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
+    {
+        return;
+    }
+
+    const auto formatString = ResourceAccessor::GetLocalizedStringResource(SR_ValueStringColorSpectrumWithColorName);
+    winrt::hstring oldValueString = GetValueString(oldColor, oldHsvColor, formatString);
+    winrt::hstring newValueString = GetValueString(newColor, newHsvColor, formatString);
 
     __super::RaisePropertyChangedEvent(winrt::ValuePatternIdentifiers::ValueProperty(), box_value(oldValueString), box_value(newValueString));
 }
 
 winrt::hstring ColorSpectrumAutomationPeer::GetValueString(winrt::Color color, winrt::float4 hsvColor)
 {
+    return GetValueString(color, hsvColor, ResourceAccessor::GetLocalizedStringResource(SR_ValueStringColorSpectrumWithColorName));
+}
+
+winrt::hstring ColorSpectrumAutomationPeer::GetValueString(winrt::Color color, winrt::float4 hsvColor, winrt::hstring const& formatString)
+{
     const auto hue = static_cast<unsigned int>(round(hsv::GetHue(hsvColor)));
     const auto saturation = static_cast<unsigned int>(round(hsv::GetSaturation(hsvColor) * 100));
     const auto value = static_cast<unsigned int>(round(hsv::GetValue(hsvColor) * 100));
 
     return StringUtil::FormatString(
-        ResourceAccessor::GetLocalizedStringResource(SR_ValueStringColorSpectrumWithColorName),
+        formatString,
         winrt::ColorDisplayNameHelper::ToDisplayName(color).data(),
         hue, saturation, value);
 }

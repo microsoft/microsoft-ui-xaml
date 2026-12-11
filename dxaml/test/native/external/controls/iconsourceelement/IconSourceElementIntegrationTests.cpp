@@ -298,4 +298,55 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void IconSourceElementIntegrationTests::ValidateIconSourceSetToNullAndBack()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::IconSourceElement^ iconSourceElement = nullptr;
+
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::IconSourceElement, Loaded);
+
+        RunOnUIThread([&]()
+        {
+            iconSourceElement = safe_cast<xaml_controls::IconSourceElement^>(xaml_markup::XamlReader::Load(
+                LR"(<IconSourceElement xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                      <FontIconSource />
+                    </IconSourceElement>)"));
+
+            loadedRegistration.Attach(iconSourceElement, [loadedEvent]() { loadedEvent->Set(); });
+            TestServices::WindowHelper->WindowContent = iconSourceElement;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(TreeHelper::GetVisualChildByType<xaml_controls::FontIcon>(iconSourceElement));
+
+            LOG_OUTPUT(L"Setting IconSource to null...");
+            iconSourceElement->IconSource = nullptr;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(TreeHelper::GetVisualChildByType<xaml_controls::FontIcon>(iconSourceElement));
+
+            LOG_OUTPUT(L"Setting IconSource back to a SymbolIconSource...");
+            iconSourceElement->IconSource = ref new xaml_controls::SymbolIconSource();
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto grid = safe_cast<xaml_controls::Grid^>(xaml_media::VisualTreeHelper::GetChild(iconSourceElement, 0));
+            VERIFY_ARE_EQUAL(1, xaml_media::VisualTreeHelper::GetChildrenCount(grid));
+            VERIFY_IS_NOT_NULL(dynamic_cast<xaml_controls::SymbolIcon^>(xaml_media::VisualTreeHelper::GetChild(grid, 0)));
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::IconSourceElement

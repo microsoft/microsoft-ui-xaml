@@ -43,8 +43,7 @@ namespace TableViewDetails
     // left it Unhandled.
     bool IsOwnRequestSource(winrt::DependencyObject const& source, winrt::DependencyObject const& scope);
 
-    // Hooks ContextRequested on control's template root. The framework shows the control's own
-    // ContextFlyout before the control's handlers run, so suppression must sit below it.
+    // Hooks ContextRequested on control's template root, below the control's own ContextFlyout.
     template <typename Handler>
     winrt::UIElement::ContextRequested_revoker HookTemplateRootContextRequested(
         winrt::DependencyObject const& control,

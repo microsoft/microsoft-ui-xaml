@@ -238,6 +238,8 @@ private:
 
     void TraceSurfaceInit(DXGI_FORMAT format);
 
+    void TraceSurfaceTextureObserved(_In_ IUnknown* updateObject, const POINT& offset) noexcept;
+
     _Check_return_ HRESULT CopySubresource(
         _In_ const XRECT& destRect,
         _In_ SystemMemoryBits *pSource
@@ -278,6 +280,7 @@ private:
     bool m_isVirtual : 1;
     bool m_isHDR : 1;
     bool m_requestAtlas : 1;
+    bool m_graphicsResourceTracked = false;
 
     // DComp, and SurfaceImageSource both allow calling BeginDraw multiple
     // times while an EndDraw is outstanding (for performance reasons).
