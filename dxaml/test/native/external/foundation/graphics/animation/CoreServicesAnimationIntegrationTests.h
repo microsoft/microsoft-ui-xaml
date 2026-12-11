@@ -1,0 +1,36 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#pragma once
+
+#include <Versioning.h>
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Graphics {
+
+    class CoreServicesAnimationIntegrationTests : public WEX::TestClass<CoreServicesAnimationIntegrationTests>
+    {
+    public:
+        BEGIN_TEST_CLASS(CoreServicesAnimationIntegrationTests)
+            TEST_CLASS_PROPERTY(L"BinaryUnderTest", L"Microsoft.UI.Xaml.dll")
+            TEST_CLASS_PROPERTY(L"RunAs", L"UAP")
+            TEST_CLASS_PROPERTY(L"Classification", L"Integration")
+        END_TEST_CLASS()
+
+        TEST_CLASS_SETUP(ClassSetup)
+        TEST_METHOD_SETUP(TestSetup)
+        TEST_METHOD_CLEANUP(TestCleanup)
+
+        BEGIN_TEST_METHOD(MalformedTargetPropertyPathsFailBegin)
+            TEST_METHOD_PROPERTY(L"Description", L"Storyboard.Begin fails and leaves the storyboard Stopped for malformed Storyboard.TargetProperty paths (missing ')' or ']', wrong closing bracket, negative index, indexer on a non-collection, non-'.' separator, trailing characters, unknown or namespace-prefixed property); no target value or tree changes. The error originated for an unknown property names the path and is a different diagnosis than for a known property of an incompatible type. The matching well-formed paths on the same elements animate.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(NullIntermediatePathValuesFailBegin)
+            TEST_METHOD_PROPERTY(L"Description", L"Storyboard.Begin fails for a path whose first, later or indexed intermediate value is null, without creating the missing brush or projection; after the app sets the brushes the same paths animate them.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PausedStoryboardIsInactiveWhilePublicStateStaysActive)
+            TEST_METHOD_PROPERTY(L"Description", L"The IsStoryboardActive test hook reports a running storyboard active, a paused one inactive (GetCurrentState stays Active, GetCurrentTime is frozen), a resumed one active again (time advances), and a completed (Filling, Completed raised, HoldEnd value) or stopped (Stopped, base value) storyboard inactive.")
+        END_TEST_METHOD()
+    };
+
+} } } } } }
