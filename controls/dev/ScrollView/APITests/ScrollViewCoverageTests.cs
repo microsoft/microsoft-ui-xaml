@@ -1484,7 +1484,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a ScrollView's vertical ScrollBarController that outlives its ScrollView keeps honoring IScrollController.SetIsScrollable once the ScrollView was released and collected (no CanScrollChanged subscriber left).")]
+        [TestProperty("Description", "Verifies a ScrollView's vertical ScrollBarController that outlives its ScrollView keeps honoring IScrollController.SetIsScrollable and the SetValues argument validation after the ScrollView was removed from the tree and its managed wrapper was collected.")]
         public void VerifyScrollBarControllerOutlivesScrollView()
         {
             IScrollController controller;
@@ -1492,8 +1492,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            // Several idle + GC cycles: the managed wrapper going away is not enough, the native ScrollView is destroyed
-            // (and unsubscribes from its scroll controllers) only once XAML released its last reference.
+            // Several idle + GC cycles so that the removed ScrollView is released while the test holds its controller.
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 RunOnUIThreadChecked(() =>
@@ -1512,7 +1511,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 try
                 {
-                    Log.Comment("SetIsScrollable(false) on the orphaned controller: the ScrollView unsubscribed when it was destroyed, so no handler runs.");
+                    Log.Comment("SetIsScrollable(false) on the orphaned controller.");
                     controller.SetIsScrollable(false);
                     Verify.IsFalse(controller.CanScroll, "An orphaned ScrollBarController cannot scroll once it is made non-scrollable");
 
