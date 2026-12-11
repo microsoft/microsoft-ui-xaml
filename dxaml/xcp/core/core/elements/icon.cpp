@@ -18,6 +18,11 @@ bool IsFontIconNoGridOptimizationEnabled()
     return OptionalChangeState::IsIconNoGridOptimizationEnabled();
 }
 
+bool IsSymbolIconNoGridOptimizationEnabled()
+{
+    return OptionalChangeState::IsSymbolIconNoGridOptimizationEnabled();
+}
+
 bool IsBitmapIconNoGridOptimizationEnabled()
 {
     return OptionalChangeState::IsIconNoGridOptimizationEnabled();
@@ -327,7 +332,8 @@ _Check_return_ HRESULT CSymbolIcon::ApplyTemplate(_Inout_ bool& fAddedVisuals)
     CDependencyObject* pFontFamily = NULL;
     const xstring_ptr c_strSegoeFluentIcons = XSTRING_PTR_FROM_STORAGE(c_strSegoeFluentIconsStorage);
 
-    if (!GetChildElementNoRef())
+    CUIElement* existingChild = IsSymbolIconNoGridOptimizationEnabled() ? GetFirstChildNoAddRef() : GetChildElementNoRef();
+    if (!existingChild)
     {
         CValue horizontalAlignment;
         CValue verticalAlignment;
@@ -342,7 +348,14 @@ _Check_return_ HRESULT CSymbolIcon::ApplyTemplate(_Inout_ bool& fAddedVisuals)
         // Create a new TextBlock
         CREATEPARAMETERS cp(GetContext());
         IFC(CTextBlock::Create(reinterpret_cast<CDependencyObject**>(&pTextBlock), &cp));
-        IFC(AddChildElement(pTextBlock));
+        if (IsSymbolIconNoGridOptimizationEnabled())
+        {
+            IFC(AddChild(pTextBlock));
+        }
+        else
+        {
+            IFC(AddChildElement(pTextBlock));
+        }
 
         // Set the TextBlock's style to null so an implicit style doesn't affect it.
         style.SetNull();
@@ -426,7 +439,7 @@ _Check_return_
 HRESULT
 CSymbolIcon::UpdateChildTextBlockText()
 {
-    CUIElement* pTextBlock = GetChildElementNoRef();
+    CUIElement* pTextBlock = IsSymbolIconNoGridOptimizationEnabled() ? GetFirstChildNoAddRef() : GetChildElementNoRef();
 
     if (pTextBlock)
     {
