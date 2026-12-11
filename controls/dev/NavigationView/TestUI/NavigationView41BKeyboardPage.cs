@@ -47,12 +47,14 @@ namespace MUXControlsTestApp
             nav.Loaded -= DisableDefaultDirectionalFocus;
             nav.ApplyTemplate();
             var root = VisualTreeUtils.FindVisualChildByName(nav, "RootGrid");
-            if (root != null)
+            var menu = VisualTreeUtils.FindVisualChildByName(nav, "MenuItemsHost") as ItemsRepeater;
+            if (root != null && menu != null)
             {
-                // The applied NavigationView template enables the framework's
-                // fallback walk here. Keep the control's explicit key handler.
+                // Both the template root and the active repeater enable framework directional focus.
                 root.XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Disabled;
-                AutomationProperties.SetHelpText(_middle, "Fixture XY: " + root.XYFocusKeyboardNavigation);
+                menu.XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Disabled;
+                AutomationProperties.SetHelpText(_middle,
+                    $"Fixture XY: RootGrid={root.XYFocusKeyboardNavigation}; MenuItemsHost={menu.XYFocusKeyboardNavigation}");
             }
         }
 

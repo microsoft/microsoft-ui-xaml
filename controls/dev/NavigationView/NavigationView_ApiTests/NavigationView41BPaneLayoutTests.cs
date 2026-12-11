@@ -287,7 +287,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void ContentOnlyTemplateStillClosesAndReopensTheLogicalPane()
         {
             Exception failure = null;
-            (bool NoSplitView, bool InitialOpen, bool MinimalOpen, bool RestoredOpen, bool ContentStaysLoaded) state = default;
+            (bool NoSplitView, bool InitialOpen, bool MinimalOpen, bool RestoredOpen, bool ContentStaysPresented) state = default;
             RunOnUIThread.Execute(() =>
             {
                 try
@@ -300,22 +300,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                 <ContentPresenter Content='{TemplateBinding Content}'/>
                             </ControlTemplate>");
                         var article = new TextBlock { Text = "Current article" };
+                        // The control's Loaded event can still be pending in this synchronous callback.
+                        bool IsArticlePresented() => (nav.Content as TextBlock) == article && article.IsLoaded &&
+                            article.ActualWidth > 0 && article.ActualHeight > 0 && HasVisibleVisualPath(article, nav);
                         nav.Content = article;
                         nav.IsPaneOpen = true;
                         Content = nav;
                         nav.UpdateLayout();
                         bool noSplitView = VisualTreeUtils.FindVisualChildByName(nav, "RootSplitView") == null;
-                        bool initiallyLoaded = article.IsLoaded && article.ActualWidth > 0;
+                        bool initiallyPresented = IsArticlePresented();
                         bool initialOpen = nav.IsPaneOpen;
                         nav.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
                         nav.UpdateLayout();
                         bool minimalOpen = nav.IsPaneOpen;
-                        bool stillLoaded = article.IsLoaded && article.ActualWidth > 0;
+                        bool presentedInMinimal = IsArticlePresented();
                         nav.PaneDisplayMode = NavigationViewPaneDisplayMode.Left;
                         nav.UpdateLayout();
                         state = (noSplitView, initialOpen, minimalOpen, nav.IsPaneOpen,
-                            initiallyLoaded && stillLoaded && (nav.Content as TextBlock) == article &&
-                            article.IsLoaded && article.ActualWidth > 0);
+                            initiallyPresented && presentedInMinimal && IsArticlePresented());
                     }
                     finally
                     {
@@ -333,7 +335,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsTrue(state.InitialOpen, "The fixture must start with the logical pane open.");
             Verify.IsFalse(state.MinimalOpen, "Switching to LeftMinimal must close the logical pane.");
             Verify.IsTrue(state.RestoredOpen, "Switching back to Left must reopen the logical pane.");
-            Verify.IsTrue(state.ContentStaysLoaded, "Pane mode changes must leave the same article visible and arranged.");
+            Verify.IsTrue(state.ContentStaysPresented, "Pane mode changes must leave the same article visible and arranged.");
         }
 
         [TestMethod]
@@ -738,10 +740,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         private static bool IsVisibleDescendant(FrameworkElement element, FrameworkElement ancestor)
         {
-            if (element?.IsLoaded != true || ancestor?.IsLoaded != true)
-            {
-                return false;
-            }
+            return element?.IsLoaded == true && ancestor?.IsLoaded == true && HasVisibleVisualPath(element, ancestor);
+        }
+
+        private static bool HasVisibleVisualPath(FrameworkElement element, FrameworkElement ancestor)
+        {
             for (var current = (DependencyObject)element; current != null; current = VisualTreeHelper.GetParent(current))
             {
                 if (current is UIElement visual && (visual.Visibility != Visibility.Visible || visual.Opacity <= 0))

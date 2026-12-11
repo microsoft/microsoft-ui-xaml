@@ -79,8 +79,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
                 VerifyArranged(middle, "initially selected sibling");
                 Verify.IsGreaterThan(child.BoundingRectangle.Top, parent.BoundingRectangle.Top, "The disabled child must be displayed below its parent.");
                 Verify.IsGreaterThan(middle.BoundingRectangle.Top, child.BoundingRectangle.Top, "The selected sibling must be below the expanded branch.");
-                Verify.AreEqual("Fixture XY: Disabled", middle.GetProperty(UIProperty.Get("HelpText")),
-                    "Disable the template's default directional focus so it cannot mimic the control's Up fallback.");
+                Verify.AreEqual("Fixture XY: RootGrid=Disabled; MenuItemsHost=Disabled", middle.GetProperty(UIProperty.Get("HelpText")),
+                    "Disable directional focus on the template root and active menu repeater so neither mimics the control's Up fallback.");
                 Verify.IsFalse(child.IsEnabled, "The expanded child must be present but unable to accept focus.");
                 middle.SetFocus();
                 Wait.ForIdle();
