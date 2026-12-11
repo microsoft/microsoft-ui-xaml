@@ -63,7 +63,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(VerifyElementWithTransform3DKeepsRenderingAfterADeviceReset)
-        TEST_METHOD_PROPERTY(L"Description", L"An element with a CompositeTransform3D keeps its layout size, accepts changes of the transform and still renders after the composition device is reset.")
+        TEST_METHOD_PROPERTY(L"Description", L"After the composition device is reset, an element with a CompositeTransform3D keeps its layout size, accepts a change of the transform, and renders its fill once the transform is set back to identity.")
     END_TEST_METHOD()
 };
 

@@ -640,30 +640,53 @@ void ShapeLayoutCoverageIntegrationTests::VerifyRectangleMinimumSizesDecideTheLa
     TestCleanupWrapper cleanup;
 
     // A Canvas measures its children with no bound at all. A Rectangle without an explicit size asks for nothing then, so
-    // its minimum size is its size, also when that is infinite.
+    // its minimum size is its size.
     {
         Scene scene(L"<Canvas {NS} Width='800' Height='600'>"
             L"<Rectangle x:Name='shape' Fill='Red' Stretch='UniformToFill' MinWidth='30' MinHeight='20'/>"
             L"</Canvas>");
         VerifySize(L"UniformToFill with a minimum size in a canvas", scene.ActualSizeOf(L"shape"), { 30, 20 });
     }
+
+    // A ScrollViewer that scrolls both ways measures its content without a bound in either direction. A UniformToFill
+    // Rectangle without an explicit size has nothing to fill then and asks for no more than its minimum size.
     {
         Scene scene(L"<Canvas {NS} Width='800' Height='600'>"
-            L"<Rectangle x:Name='shape' Fill='Red' Width='100' MinHeight='Infinity'/>"
+            L"<ScrollViewer Width='200' Height='200' HorizontalScrollBarVisibility='Auto' VerticalScrollBarVisibility='Auto' HorizontalScrollMode='Enabled' VerticalScrollMode='Enabled'>"
+            L"<Rectangle x:Name='shape' Fill='Red' Stretch='UniformToFill' MinWidth='10' MinHeight='10'/>"
+            L"</ScrollViewer>"
             L"</Canvas>");
-        const wf::Size size = scene.ActualSizeOf(L"shape");
-        LOG_OUTPUT(L"Infinite minimum height: actual %f x %f", size.Width, size.Height);
-        VERIFY_ARE_EQUAL(100.0f, size.Width);
-        VERIFY_IS_TRUE(std::isinf(size.Height) && size.Height > 0);
+        wf::Size desired;
+        RunOnUIThread([&]() { desired = scene.Find<UIElement>(L"shape")->DesiredSize; });
+        VerifySize(L"UniformToFill with a minimum size in a ScrollViewer scrolling both ways (desired size)", desired, { 10, 10 });
     }
+
+    // The minimum size wins over the explicit size of the other dimension's layout: an infinite minimum height (or width)
+    // gives an infinite layout size. An outline of infinite extent is treated as empty, so its fill has no area to hit,
+    // while a finite twin is hit at the same place.
+    const wchar_t* const infiniteCases[][2] = {
+        { L"Width='100' MinHeight='Infinity'", L"Width='100' Height='100'" },
+        { L"Height='100' MinWidth='Infinity'", L"Width='100' Height='100'" },
+    };
+    for (const auto& infiniteCase : infiniteCases)
     {
-        Scene scene(L"<Canvas {NS} Width='800' Height='600'>"
-            L"<Rectangle x:Name='shape' Fill='Red' Height='100' MinWidth='Infinity'/>"
-            L"</Canvas>");
+        Scene scene(std::wstring(L"<Canvas {NS} Width='800' Height='600'>")
+            + L"<Rectangle x:Name='shape' Fill='Red' " + infiniteCase[0] + L"/>"
+            + L"<Rectangle x:Name='twin' Fill='Red' Canvas.Left='300' Canvas.Top='300' " + infiniteCase[1] + L"/>"
+            + L"</Canvas>");
         const wf::Size size = scene.ActualSizeOf(L"shape");
-        LOG_OUTPUT(L"Infinite minimum width: actual %f x %f", size.Width, size.Height);
-        VERIFY_ARE_EQUAL(100.0f, size.Height);
-        VERIFY_IS_TRUE(std::isinf(size.Width) && size.Width > 0);
+        LOG_OUTPUT(L"%s: actual %f x %f", infiniteCase[0], size.Width, size.Height);
+        bool shapeHit = true;
+        bool twinHit = false;
+        RunOnUIThread([&]()
+        {
+            shapeHit = IsPointHit(scene.Root(), scene.Find<UIElement>(L"shape"), 50, 50);
+            twinHit = IsPointHit(scene.Root(), scene.Find<UIElement>(L"twin"), 50, 50);
+        });
+        VERIFY_ARE_EQUAL(100.0f, std::isinf(size.Height) ? size.Width : size.Height);
+        VERIFY_IS_TRUE((std::isinf(size.Height) && size.Height > 0) || (std::isinf(size.Width) && size.Width > 0));
+        VERIFY_IS_FALSE(shapeHit, L"The fill of an infinite outline has no area to hit.");
+        VERIFY_IS_TRUE(twinHit, L"The finite twin is hit.");
     }
 }
 
@@ -707,7 +730,7 @@ void ShapeLayoutCoverageIntegrationTests::VerifyRectangleGeometryBoundsFollowRou
         }
     });
     VERIFY_ARE_EQUAL(ARRAYSIZE(expected), actual.size());
-    for (size_t i = 0; i < actual.size() && i < ARRAYSIZE(expected); ++i)
+    for (size_t i = 0; i < actual.size(); ++i)
     {
         const wf::Rect& a = actual[i];
         const wf::Rect& e = expected[i].bounds;

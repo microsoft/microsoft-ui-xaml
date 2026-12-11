@@ -51,6 +51,10 @@ public:
     BEGIN_TEST_METHOD(VerifyDoubleAnimationWithoutFromTakesOverFromAnObjectAnimationOfADoubleProperty)
         TEST_METHOD_PROPERTY(L"Description", L"A DoubleAnimation without From that starts while an object animation holds a double value on ProgressBar.Value continues from that value to its To; stopping both animations gives the property back its own value.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyColorAnimationOfAnotherColorAnimationsToRunsToCompletion)
+        TEST_METHOD_PROPERTY(L"Description", L"A ColorAnimation that animates the To value of another ColorAnimation (one with a local To value and one without) begins and completes, and stopping it gives the animated animation back its own To value (or none).")
+    END_TEST_METHOD()
 };
 
 } } } } } }

@@ -642,7 +642,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
     }
 
-    void VsmGeneratedTransitionCoverageIntegrationTests::VerifyGeneratedTransitionKeepsStateThemeAnimationBesideDifferentTransitionStoryboard()
+    void VsmGeneratedTransitionCoverageIntegrationTests::VerifyGeneratedTransitionRunsTransitionStoryboardIntoStateWithThemeAnimation()
     {
         TestCleanupWrapper cleanup;
         Harness h;

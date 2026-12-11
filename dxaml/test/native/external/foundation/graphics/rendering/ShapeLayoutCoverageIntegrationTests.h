@@ -59,7 +59,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(VerifyRectangleMinimumSizesDecideTheLayoutSizeWhenUnbounded)
-        TEST_METHOD_PROPERTY(L"Description", L"A Rectangle without an explicit size, measured without any bound by a Canvas, is as large as its minimum size (also with Stretch=UniformToFill), and as large as infinity in the dimension whose minimum size is infinite.")
+        TEST_METHOD_PROPERTY(L"Description", L"A Rectangle without an explicit size, measured without any bound by a Canvas, is as large as its minimum size (also with Stretch=UniformToFill); a UniformToFill Rectangle in a ScrollViewer scrolling both ways asks for its minimum size; and a Rectangle whose minimum height or width is infinite gets an infinite layout size whose fill has no area to hit, unlike a finite twin.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(VerifyRectangleGeometryBoundsFollowRoundedCornersAndTransforms)
@@ -67,7 +67,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(VerifyPolylinesRenderedAsCompositionShapesHitTestByTheirLineJoin)
-        TEST_METHOD_PROPERTY(L"Description", L"Polylines with Miter, Bevel and Round line joins rendered as Composition shapes hit test along their legs and beyond a sharp corner as far as the join reaches (the miter tip, the vertex or the pen radius around it), and not between the legs.")
+        TEST_METHOD_PROPERTY(L"Description", L"With the Composition-shapes rendering mode on, polylines with Miter, Bevel and Round line joins hit test along their legs and beyond a sharp corner as far as the join reaches (the miter tip, the vertex or the pen radius around it), and not between the legs.")
     END_TEST_METHOD()
 };
 

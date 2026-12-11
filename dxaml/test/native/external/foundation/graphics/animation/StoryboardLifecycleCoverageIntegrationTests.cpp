@@ -546,6 +546,8 @@ void StoryboardLifecycleCoverageIntegrationTests::VerifyBareThemeAnimationBaseFr
     ULONG instanceInterfaces = 0;
     int instanceUnsupported = -1;
     std::wstring instanceClassName;
+    std::wstring attachedNameReadBack;
+    std::wstring targetNameReadBack;
     HRESULT beginResult = S_OK;
     ClockState state = ClockState::Active;
     RunOnUIThread([&]()
@@ -564,6 +566,12 @@ void StoryboardLifecycleCoverageIntegrationTests::VerifyBareThemeAnimationBaseFr
         beginResult = HResultOf([&]() { storyboard->Begin(); });
         state = storyboard->GetCurrentState();
         storyboard->Stop();
+
+        // Attached properties can be set on the instance like on any other timeline.
+        Automation::AutomationProperties::SetName(animation, L"bare");
+        attachedNameReadBack = Automation::AutomationProperties::GetName(animation)->Data();
+        Storyboard::SetTargetName(animation, L"target");
+        targetNameReadBack = Storyboard::GetTargetName(animation)->Data();
     });
     LOG_OUTPUT(L"Factory lists %d interfaces, instance %d, Begin returned 0x%08X", static_cast<int>(factoryInterfaces), static_cast<int>(instanceInterfaces), beginResult);
     VERIFY_IS_TRUE(factoryInterfaces > 0);
@@ -571,7 +579,9 @@ void StoryboardLifecycleCoverageIntegrationTests::VerifyBareThemeAnimationBaseFr
     VERIFY_IS_TRUE(instanceInterfaces > 0);
     VERIFY_ARE_EQUAL(0, instanceUnsupported);
     VERIFY_ARE_EQUAL(std::wstring(c_className), instanceClassName);
-    VERIFY_ARE_EQUAL(E_NOTIMPL, beginResult);
+    VERIFY_ARE_EQUAL(std::wstring(L"bare"), attachedNameReadBack);
+    VERIFY_ARE_EQUAL(std::wstring(L"target"), targetNameReadBack);
+    VERIFY_IS_TRUE(FAILED(beginResult), L"A storyboard holding only a bare ThemeAnimationBase cannot begin.");
     VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Stopped), static_cast<int>(state));
 }
 

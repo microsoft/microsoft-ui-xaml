@@ -247,7 +247,8 @@ namespace
     namespace abidata = ::ABI::Microsoft::UI::Xaml::Data;
 
     // An ICollectionView whose runtime class is not an IVector, IVectorView or IBindableVector: it answers only for
-    // ICollectionView. Its current item is whatever the test sets, and CurrentChanged is raised on request.
+    // ICollectionView. This deliberately breaks the interface's requirement of IObservableVector/IVector/IIterable, so that the
+    // binding has to treat the object as a collection view and not as a vector. Its current item is whatever the test sets, and CurrentChanged is raised on request.
     class IntIndexerNonVectorCollectionView final : public ::Microsoft::WRL::RuntimeClass<abidata::ICollectionView>
     {
         InspectableClass(L"IntIndexerCoverage.NonVectorCollectionView", BaseTrust);
@@ -334,7 +335,8 @@ public:
     }
 };
 
-// Observable vector whose subscription to VectorChanged fails with E_FAIL.
+// Observable vector whose subscription to VectorChanged fails with E_FAIL. A binding source that rejects the subscription is
+// expected to surface that failure to the caller of SetBinding (the binding cannot track the source).
 ref class IntIndexerFailingObservableVector sealed : wfc::IObservableVector<Object^>
 {
 internal:

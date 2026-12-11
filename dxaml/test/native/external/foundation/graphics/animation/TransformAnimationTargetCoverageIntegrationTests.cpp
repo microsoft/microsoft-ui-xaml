@@ -9,9 +9,11 @@
 #include <TestCleanupWrapper.h>
 #include <GuardedUIThreadHelpers.h>
 #include <algorithm>
+#include <atomic>
 #include <climits>
 #include <cmath>
 #include <functional>
+#include <memory>
 #include <utility>
 #include <vector>
 #undef GetCurrentTime
@@ -1022,9 +1024,17 @@ void TransformAnimationTargetCoverageIntegrationTests::VerifyDoubleAnimationWith
         takeOver->Begin();
     });
     double midway = 0;
-    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { midway = bar->Value; return midway > 40.0; }, 600));
-    LOG_OUTPUT(L"Value on the way: %.2f", midway);
-    VERIFY_IS_TRUE(midway > 40.0 && midway < 80.0);
+    double lowest = 1000;
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]()
+    {
+        midway = bar->Value;
+        lowest = (std::min)(lowest, midway);
+        return midway > 40.0;
+    }, 600));
+    LOG_OUTPUT(L"Value on the way: %.2f, lowest value seen since the takeover began: %.2f", midway, lowest);
+    // The animation continues from the held value 30, never from the property's own value 10.
+    VERIFY_IS_TRUE(lowest >= 30.0);
+    VERIFY_IS_TRUE(midway > 40.0 && midway <= 80.0);
     VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return bar->Value == 80.0; }, 600));
 
     LOG_OUTPUT(L"Stopping the animations gives the property back its own value.");
@@ -1036,6 +1046,88 @@ void TransformAnimationTargetCoverageIntegrationTests::VerifyDoubleAnimationWith
     double restored = 0;
     RunOnUIThread([&]() { restored = bar->Value; });
     VERIFY_ARE_EQUAL(10.0, restored);
+}
+
+void TransformAnimationTargetCoverageIntegrationTests::VerifyColorAnimationOfAnotherColorAnimationsToRunsToCompletion()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    // The To value of a ColorAnimation is itself an animatable Color property. An animation of it (with and without a local
+    // To value) runs to completion, and stopping it gives the animated animation back its own To value.
+    Border^ border = nullptr;
+    ColorAnimation^ withTo = nullptr;
+    ColorAnimation^ withoutTo = nullptr;
+    Storyboard^ animatesWithTo = nullptr;
+    Storyboard^ animatesWithoutTo = nullptr;
+    auto completed = std::make_shared<std::atomic<int>>(0);
+    auto release = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            for (Storyboard^ storyboard : { animatesWithTo, animatesWithoutTo })
+            {
+                if (storyboard != nullptr) { storyboard->Stop(); }
+            }
+            animatesWithTo = nullptr;
+            animatesWithoutTo = nullptr;
+            withTo = nullptr;
+            withoutTo = nullptr;
+            border = nullptr;
+            wh->WindowContent = nullptr;
+        });
+    });
+
+    RunOnUIThread([&]()
+    {
+        auto brush = ref new SolidColorBrush(Argb(0xFF, 0xFF, 0, 0));
+        border = ref new Border();
+        border->Width = 50;
+        border->Height = 50;
+        border->Background = brush;
+        wh->WindowContent = border;
+
+        withTo = MakeColorAnimation(brush, 10 * c_oneSecond);
+        withTo->To = Argb(0xFF, 0, 0x80, 0);
+        withoutTo = MakeColorAnimation(brush, 10 * c_oneSecond);
+
+        for (ColorAnimation^ target : { withTo, withoutTo })
+        {
+            auto animation = ref new ColorAnimation();
+            animation->Duration = DurationHelper::FromTimeSpan(Ticks(c_oneSecond / 4));
+            animation->To = Argb(0xFF, 0, 0, 0xFF);
+            animation->EnableDependentAnimation = true;
+            Storyboard::SetTarget(animation, target);
+            Storyboard::SetTargetProperty(animation, L"To");
+            auto storyboard = MakeStoryboard({ animation });
+            storyboard->Completed += ref new wf::EventHandler<Platform::Object^>([completed](Platform::Object^, Platform::Object^) { ++*completed; });
+            (target == withTo ? animatesWithTo : animatesWithoutTo) = storyboard;
+        }
+    });
+    wh->WaitForIdle();
+
+    HRESULT beginWithTo = E_FAIL;
+    HRESULT beginWithoutTo = E_FAIL;
+    RunOnUIThread([&]()
+    {
+        beginWithTo = HResultOf([&]() { animatesWithTo->Begin(); });
+        beginWithoutTo = HResultOf([&]() { animatesWithoutTo->Begin(); });
+    });
+    VERIFY_ARE_EQUAL(S_OK, beginWithTo);
+    VERIFY_ARE_EQUAL(S_OK, beginWithoutTo);
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return completed->load() >= 2; }, 600), L"Both animations of a To value complete.");
+
+    bool withToRestored = false;
+    bool withoutToRestored = false;
+    RunOnUIThread([&]()
+    {
+        animatesWithTo->Stop();
+        animatesWithoutTo->Stop();
+        withToRestored = withTo->To != nullptr && ColorIs(withTo->To->Value, Argb(0xFF, 0, 0x80, 0));
+        withoutToRestored = withoutTo->To == nullptr;
+    });
+    VERIFY_IS_TRUE(withToRestored, L"Stopping the animation restores the local To value.");
+    VERIFY_IS_TRUE(withoutToRestored, L"Stopping the animation leaves an unset To unset.");
 }
 
 } } } } } }

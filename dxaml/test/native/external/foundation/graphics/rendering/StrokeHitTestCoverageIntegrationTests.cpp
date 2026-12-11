@@ -4,7 +4,6 @@
 #include "pch.h"
 #include "StrokeHitTestCoverageIntegrationTests.h"
 #include "../HitTestCoverageHelpers.h"
-#include "../CoverageScenarioSharedHelpers.h"
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <GuardedUIThreadHelpers.h>
@@ -1161,7 +1160,12 @@ void StrokeHitTestCoverageIntegrationTests::VerifyFourEntryDashArrayAndNegligibl
         }
     });
     Canvas^ root = ShowShapes(shapes);
-    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+    auto release = wil::scope_exit([&]()
+    {
+        // The cases hold handles of the shapes too; the shapes vector keeps them alive until they are released on the UI thread.
+        for (auto& item : lines) { item.shape = nullptr; }
+        ReleaseShapes(root, shapes);
+    });
 
     HitChecker checker;
     RunOnUIThread([&]()
@@ -1186,7 +1190,7 @@ void StrokeHitTestCoverageIntegrationTests::VerifyFourEntryDashArrayAndNegligibl
             }
         }
     });
-    checker.Verify(80);
+    checker.Verify(138);
 }
 
 void StrokeHitTestCoverageIntegrationTests::VerifyDashCapsAtTheClosingPointOfDashedClosedFiguresStrokeHitTest()
@@ -1227,7 +1231,12 @@ void StrokeHitTestCoverageIntegrationTests::VerifyDashCapsAtTheClosingPointOfDas
         }
     });
     Canvas^ root = ShowShapes(shapes);
-    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+    auto release = wil::scope_exit([&]()
+    {
+        // The cases hold handles of the shapes too; the shapes vector keeps them alive until they are released on the UI thread.
+        for (auto& item : figures) { item.shape = nullptr; }
+        ReleaseShapes(root, shapes);
+    });
 
     HitChecker checker;
     RunOnUIThread([&]()
@@ -1307,7 +1316,12 @@ void StrokeHitTestCoverageIntegrationTests::VerifyHugePenStrokeHitTestSurvivesTo
         }
     });
     Canvas^ root = ShowShapes(shapes);
-    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+    auto release = wil::scope_exit([&]()
+    {
+        // The cases hold handles of the shapes too; the shapes vector keeps them alive until they are released on the UI thread.
+        for (auto& item : cases) { item.shape = nullptr; }
+        ReleaseShapes(root, shapes);
+    });
 
     HitChecker checker;
     RunOnUIThread([&]()
@@ -1315,10 +1329,10 @@ void StrokeHitTestCoverageIntegrationTests::VerifyHugePenStrokeHitTestSurvivesTo
         auto hit = [&](const Case& c, double x, double y) { return IsPointHit(root, c.shape, static_cast<float>(x), static_cast<float>(y)); };
 
         // The first leg is widened to a band of the pen width: far above and below it inside the leg, nothing before it.
-        for (const Case& c : { cases[0], cases[1] })
+        for (const Case* c : { &cases[0], &cases[1] })
         {
-            checker.Expect(hit(c, 350, 100), true, DescribePoint((std::wstring(c.name) + L", above the first leg").c_str(), 350, 100));
-            checker.Expect(hit(c, 350, 500), true, DescribePoint((std::wstring(c.name) + L", below the first leg").c_str(), 350, 500));
+            checker.Expect(hit(*c, 350, 100), true, DescribePoint((std::wstring(c->name) + L", above the first leg").c_str(), 350, 100));
+            checker.Expect(hit(*c, 350, 500), true, DescribePoint((std::wstring(c->name) + L", below the first leg").c_str(), 350, 500));
         }
         // Left of the start of the first leg nothing is hit while the last leg is too short to be widened (a long vertical
         // last leg would be widened over this point).

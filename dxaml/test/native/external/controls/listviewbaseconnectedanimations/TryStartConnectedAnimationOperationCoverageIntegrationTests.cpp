@@ -233,8 +233,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         });
         VERIFY_IS_TRUE(started.prepared);
-        VERIFY_IS_TRUE(noHandlerBeforeSet, L"No Completed handler is set before the app sets one.");
         VERIFY_IS_NOT_NULL(started.operation);
+        VERIFY_IS_TRUE(noHandlerBeforeSet, L"No Completed handler is set before the app sets one.");
         VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Completed), started.initialStatus);
         VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Completed), snapshot.status);
         VERIFY_IS_TRUE(snapshot.result);

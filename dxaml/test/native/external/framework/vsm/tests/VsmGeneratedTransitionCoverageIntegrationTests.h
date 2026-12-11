@@ -50,7 +50,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"Description", L"Going to the current state without transitions stops a state storyboard that repeats forever, so the animated property returns to its base value and stays there.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifyGeneratedTransitionKeepsStateThemeAnimationBesideDifferentTransitionStoryboard)
+        BEGIN_TEST_METHOD(VerifyGeneratedTransitionRunsTransitionStoryboardIntoStateWithThemeAnimation)
             TEST_METHOD_PROPERTY(L"Description", L"A generated transition into a state whose storyboard holds a FadeOutThemeAnimation, with a VisualTransition whose own storyboard animates a color, runs the transition's color animation toward its To value and completes into the destination state.")
         END_TEST_METHOD()
 
