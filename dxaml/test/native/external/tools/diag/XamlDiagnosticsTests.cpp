@@ -1628,6 +1628,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(wcscmp(colorProperty.Value, L"Purple") == 0);
         }
 
+        void XamlDiagnosticsTests::TestChangedBasedOnPropertyOfUnusedStyle()
+        {
+            // Re-basing a Style that no element uses succeeds, the Style reports its new BasedOn, and no element changes.
+            TestCleanupWrapper testCleanup;
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(XamlDiagnosticsTestHelpers::stackPanelWithNestedStylesString, callback);
+
+            VisualElement button = callback->GetElementByName(L"button");
+            VisualElement panel = callback->GetElementByName(L"panel");
+            auto style1Handle = GetItemFromElementResources(panel, L"style1");
+            auto unusedStyleHandle = GetItemFromElementResources(panel, L"unusedStyle");
+
+            unsigned int basedOnIndex = 0;
+            VERIFY_SUCCEEDED(m_tap->GetPropertyIndex(unusedStyleHandle, L"Microsoft.UI.Xaml.Style.BasedOn", &basedOnIndex));
+            VERIFY_SUCCEEDED(TrySetPropertyByIndex(unusedStyleHandle, style1Handle, basedOnIndex));
+
+            InstanceHandle basedOnHandle = 0;
+            VERIFY_SUCCEEDED(m_tap->GetProperty(unusedStyleHandle, basedOnIndex, &basedOnHandle));
+            VERIFY_ARE_EQUAL(style1Handle, basedOnHandle, L"The unused Style is now based on style1.");
+
+            // The button uses style3 -> style2 -> style1, so it keeps its values.
+            unsigned int backgroundIndex = 0;
+            VERIFY_SUCCEEDED(m_tap->GetPropertyIndex(button.Handle, L"Microsoft.UI.Xaml.Controls.Control.Background", &backgroundIndex));
+            InstanceHandle backgroundHandle;
+            VERIFY_SUCCEEDED(m_tap->GetProperty(button.Handle, backgroundIndex, &backgroundHandle));
+            wil::unique_propertychainvalue colorProperty = GetPropertyChainValue(backgroundHandle, L"Color", BaseValueSourceLocal);
+            VERIFY_IS_TRUE(wcscmp(colorProperty.Value, L"Red") == 0);
+
+            unsigned int foregroundIndex = 0;
+            VERIFY_SUCCEEDED(m_tap->GetPropertyIndex(button.Handle, L"Microsoft.UI.Xaml.Controls.Control.Foreground", &foregroundIndex));
+            InstanceHandle foregroundHandle;
+            VERIFY_SUCCEEDED(m_tap->GetProperty(button.Handle, foregroundIndex, &foregroundHandle));
+            colorProperty = GetPropertyChainValue(foregroundHandle, L"Color", BaseValueSourceLocal);
+            VERIFY_IS_TRUE(wcscmp(colorProperty.Value, L"White") == 0);
+        }
+
         void XamlDiagnosticsTests::TestClearPropertyBinding()
         {
             wrl::ComPtr<VisualTreeServiceCallback> callback;
