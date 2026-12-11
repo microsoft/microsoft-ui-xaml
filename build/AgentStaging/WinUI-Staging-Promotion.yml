@@ -1,0 +1,41 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# WinUI-Staging-Promotion (WI-49): daily 08:00 IST (02:30 UTC) cut of promote/<ts> from the newest promotable LKG and a
+# promotion PR to main. Skipped while the previous promotion PR is open (decided by the command).
+
+trigger: none
+pr: none
+
+schedules:
+- cron: '30 2 * * *'
+  displayName: Daily 08:00 IST
+  branches:
+    include:
+    - staging/agentic_signoff
+  always: true
+
+name: WinUI-Staging-Promotion_$(Date:yyyyMMdd)$(Rev:.r)
+
+variables:
+- group: AgentStaging-Secrets
+
+jobs:
+- job: Run
+  displayName: agentstaging promotion-cut
+  timeoutInMinutes: 30
+  pool:
+    vmImage: 'windows-2022'
+  steps:
+  - checkout: self
+    fetchDepth: 0
+    fetchTags: true
+    persistCredentials: false
+
+  - template: Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+    parameters:
+      scripts:
+      - displayName: 'agentstaging promotion-cut'
+        script: |
+          python -m agentstaging --store "$(AgentStagingStore)" promotion-cut
+          exit $LASTEXITCODE
