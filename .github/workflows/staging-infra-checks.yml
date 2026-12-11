@@ -1,0 +1,38 @@
+name: Staging infra checks
+
+# Validates the agentic staging configuration and enforces that existing pipelines are not modified.
+on:
+  pull_request:
+    branches:
+      - main
+      - staging/agentic_signoff
+    paths:
+      - ".github/agent-staging/**"
+      - ".github/workflows/staging-*.yml"
+      - "build/AgentStaging/**"
+      - "docs/agent-staging/**"
+      - "test/bvt/**"
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python -m unittest discover -s build/AgentStaging/scripts/tests -v
+      - name: Validate agent-staging config
+        run: python build/AgentStaging/scripts/agent_staging_checks.py validate
+      - name: Existing pipelines are untouched
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python build/AgentStaging/scripts/agent_staging_checks.py guard --base "$BASE_SHA"

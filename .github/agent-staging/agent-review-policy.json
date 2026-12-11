@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "stagingBranch": "staging/agentic_signoff",
+  "review": {
+    "workflow": "gim-home/winui-cortex/harness/orchestrator/workflows/pr-review",
+    "runs": ["primary", "verifier"],
+    "consensus": "both-approve",
+    "blockingSeverities": ["critical", "high"]
+  },
+  "sizeLimits": {
+    "maxChangedLines": 1500,
+    "maxFiles": 40
+  },
+  "intake": {
+    "maxMergesPerDay": 40,
+    "maxConcurrentReviewPairs": 4
+  },
+  "humanRequiredGlobs": [
+    ".github/workflows/**",
+    ".github/agent-staging/**",
+    ".github/CODEOWNERS",
+    ".github/area-owners.yml",
+    "build/**",
+    "Helix/**",
+    "eng/**",
+    "**/*.nuspec",
+    "**/packages.lock.json",
+    "**/Directory.Packages.props"
+  ],
+  "protectedPipelineGlobs": [
+    "build/**",
+    "Helix/**",
+    ".github/workflows/**",
+    ".github/scripts/**",
+    "eng/**",
+    "*.yml"
+  ],
+  "allowedNewPipelineGlobs": [
+    "build/AgentStaging/**",
+    ".github/workflows/staging-*.yml"
+  ],
+  "securitySensitive": {
+    "label": "security-sensitive",
+    "signoffLabel": "security-signoff",
+    "globs": [
+      "**/*Security*",
+      "**/*Crypto*",
+      "**/*Auth*",
+      "dxaml/xcp/components/parser/**",
+      "dxaml/xcp/components/xbf/**"
+    ],
+    "textPatterns": ["CVE-\\d{4}-\\d+", "MSRC", "\\bsecurity\\b", "vulnerab"]
+  }
+}

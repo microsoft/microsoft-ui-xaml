@@ -1,0 +1,31 @@
+# Pipeline owner runbook
+
+Pipeline owners and operators are `@microsoft/tm-winui` members with JIT admin. The named contact and
+accountable owner are listed in `.github/agent-staging/pipeline-owners.json`. All times are IST.
+
+## Daily
+
+| Time | Event | Owner action |
+| --- | --- | --- |
+| 03:00 | `main` is merged into staging | Resolve merge conflicts if the sync PR fails |
+| 08:00 | Promotion PR from LKG to `main` | Check that 2 human reviewers are assigned and the full pipeline is running |
+| Hourly | Build plus BVT over `LKG..head` | Act on failure notifications |
+
+## Failure notifications
+
+| Failure | Automatic action | Owner action |
+| --- | --- | --- |
+| Build or BVT failure | Culprit search, notify PR owner, ADO task | Confirm the culprit; let the revert proceed if no fix lands before the next run |
+| BVT flake | Up to 3 attempts | None if a retry passes |
+| Infra failure (agent pool, Helix, service) | Notify only, no immediate retry | Fix or escalate the infra issue |
+| 3 consecutive failed runs | Pipeline stalls | Investigate, then resume |
+| Promotion PR job failure | Monitor reruns failed jobs (3 tries), then notifies with an ADO task | Investigate as with a normal `main` PR |
+
+## Kill switch
+
+Any `@microsoft/tm-winui` member can turn the kill switch on. It stops intake merges and scheduled
+validation and promotion. Turning it off again needs the accountable owner.
+
+## Weekly
+
+The weekly pipeline owner reviews metrics: PRs merged, validation pass rate, reverts and promotion lead time.

@@ -1,0 +1,55 @@
+# Agentic staging branch
+
+Agent-authored PRs land in `staging/agentic_signoff` with a reduced, scheduled validation instead of the full
+per-PR pipeline. Staging is promoted to `main` daily through the existing, unchanged `WinUI-GitHub-PR` pipeline
+plus two human area experts.
+
+## Flow
+
+1. **Intake (per PR, to `staging/agentic_signoff`)**: existing lightweight `main` checks plus two independent runs
+   of the Cortex `winui-pr-review` workflow (primary and verifier). Both must approve; either can block.
+   Merges are squash-only.
+2. **Scheduled validation (hourly, configurable 1 to 4 hours)**: x64fre and arm64fre build plus the BVT
+   (`test/bvt/bvt-manifest.json`, at most 50 tests) on Win11 25H2 over `LKG..head`. A green run advances LKG.
+3. **Failure handling**: an agent finds the culprit PR, notifies the PR owner and pipeline owners, and opens an
+   ADO task. If no fix lands before the next run, the culprit and dependent PRs are reverted. BVT failures get
+   3 attempts; infra failures only notify; 3 consecutive failed runs stall the pipeline until an operator
+   resumes it.
+4. **Sync (03:00 IST)**: `main` is merged into staging.
+5. **Promotion (08:00 IST)**: a PR from LKG to `main` (true merge, not squash) runs the full `WinUI-GitHub-PR`
+   pipeline, the agent batch review and 2 human reviewers picked from `.github/area-owners.yml`. At most one
+   promotion PR is open at a time.
+
+## Hard requirement
+
+Existing pipelines, templates, Helix scripts, workflows and variables are not modified. Staging infrastructure
+lives only in new files:
+
+| Path | Contents |
+| --- | --- |
+| `.github/agent-staging/` | Review policy and owner configuration |
+| `.github/workflows/staging-*.yml` | Staging-only GitHub workflows |
+| `build/AgentStaging/` | Staging pipeline templates and scripts |
+| `docs/agent-staging/` | This documentation |
+| `test/bvt/` | BVT manifest |
+
+The `Staging infra checks` workflow enforces this with
+`python build/AgentStaging/scripts/agent_staging_checks.py guard --base <base-sha>`.
+
+## Configuration
+
+| File | Purpose |
+| --- | --- |
+| `.github/agent-staging/agent-review-policy.json` | Review runs, size limits, human-required and security-sensitive paths |
+| `.github/agent-staging/pipeline-owners.json` | Roles, schedules (IST) and failure policy |
+| `test/bvt/bvt-manifest.json` | BVT test list and architectures |
+
+Validate locally:
+
+```powershell
+python -m unittest discover -s build/AgentStaging/scripts/tests -v
+python build/AgentStaging/scripts/agent_staging_checks.py validate
+python build/AgentStaging/scripts/agent_staging_checks.py guard --base origin/main
+```
+
+See also [security-policy.md](security-policy.md) and [pipeline-owner-runbook.md](pipeline-owner-runbook.md).
