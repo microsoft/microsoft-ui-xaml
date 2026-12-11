@@ -284,6 +284,81 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void LegacyOverlayPaneTitleLeavesRoomForVisibleBackButton()
+        {
+            var observed = new List<(Visibility BackVisibility, double BackRight, double TitleLeft, double TitleWidth, string Title)>();
+            Exception failure = null;
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    foreach (var backVisibility in new[] { NavigationViewBackButtonVisible.Collapsed, NavigationViewBackButtonVisible.Visible })
+                    {
+                        try
+                        {
+                            var nav = CreateLeftNavigation();
+                            nav.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
+                            nav.IsPaneOpen = false;
+                            nav.IsBackButtonVisible = backVisibility;
+                            nav.PaneTitle = "Destinations";
+                            nav.Template = (ControlTemplate)XamlReader.Load(@"
+                                <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                                 xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                                 TargetType='NavigationView'>
+                                    <SplitView x:Name='RootSplitView'>
+                                        <Grid>
+                                            <Button x:Name='NavigationViewBackButton' Content='Back' Width='40'
+                                                    HorizontalAlignment='Left' VerticalAlignment='Top'/>
+                                            <TextBlock x:Name='PaneTitleTextBlock' Text='{TemplateBinding PaneTitle}'
+                                                       HorizontalAlignment='Left' VerticalAlignment='Top'/>
+                                        </Grid>
+                                    </SplitView>
+                                </ControlTemplate>");
+                            Content = nav;
+                            nav.UpdateLayout();
+                            var split = VisualTreeUtils.FindVisualChildByName(nav, "RootSplitView") as SplitView;
+                            var back = VisualTreeUtils.FindVisualChildByName(nav, "NavigationViewBackButton") as Button;
+                            var title = VisualTreeUtils.FindVisualChildByName(nav, "PaneTitleTextBlock") as TextBlock;
+                            if (split?.DisplayMode != SplitViewDisplayMode.Overlay || back == null || title == null)
+                            {
+                                return;
+                            }
+                            double backRight = back.Visibility == Visibility.Visible
+                                ? back.TransformToVisual(nav).TransformPoint(new Point(back.ActualWidth, 0)).X : 0;
+                            double titleLeft = title.TransformToVisual(nav).TransformPoint(new Point(0, 0)).X;
+                            observed.Add((back.Visibility, backRight, titleLeft, title.ActualWidth, title.Text));
+                        }
+                        finally
+                        {
+                            Content = null;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
+            });
+
+            Verify.IsNull(failure, "Legacy overlay templates must lay out without throwing.");
+            Verify.AreEqual(2, observed.Count, "Both legacy overlay templates must arrange a back button and title.");
+            if (observed.Count != 2)
+            {
+                return;
+            }
+            Verify.AreEqual(Visibility.Collapsed, observed[0].BackVisibility);
+            Verify.AreEqual(Visibility.Visible, observed[1].BackVisibility);
+            foreach (var layout in observed)
+            {
+                Verify.AreEqual("Destinations", layout.Title);
+                Verify.IsGreaterThan(layout.TitleWidth, 0.0, "The title must remain readable in both layouts.");
+            }
+            Verify.IsGreaterThan(observed[1].BackRight, 0.0, "The visible back button must occupy space.");
+            Verify.IsGreaterThan(observed[1].TitleLeft, observed[0].TitleLeft, "The title must make room for the visible back button.");
+            Verify.IsGreaterThanOrEqual(observed[1].TitleLeft, observed[1].BackRight, "The arranged title must not overlap the back button.");
+        }
+
+        [TestMethod]
         public void CustomPaneWithoutMenuRepeaterAllocatesSpaceForContentAndFooter()
         {
             var observed = new List<(double RowHeight, double MenuLimit, double FooterLimit, double FooterRepeaterHeight,

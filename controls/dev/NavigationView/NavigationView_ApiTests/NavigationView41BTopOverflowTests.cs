@@ -210,15 +210,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 RunOnUIThread.Execute(() =>
                 {
-                    if (nav != null && collapsed != null)
+                    try
                     {
-                        nav.Collapsed -= collapsed;
+                        if (nav != null && collapsed != null)
+                        {
+                            nav.Collapsed -= collapsed;
+                        }
+                        if (overflow?.IsOpen == true)
+                        {
+                            overflow.Hide();
+                        }
                     }
-                    if (overflow?.IsOpen == true)
+                    finally
                     {
-                        overflow.Hide();
+                        Content = null;
                     }
-                    Content = null;
                 });
             }
         }
@@ -446,11 +452,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 RunOnUIThread.Execute(() =>
                 {
-                    if (flyout?.IsOpen == true)
+                    try
                     {
-                        flyout.Hide();
+                        if (flyout?.IsOpen == true)
+                        {
+                            flyout.Hide();
+                        }
                     }
-                    Content = null;
+                    finally
+                    {
+                        Content = null;
+                    }
                 });
             }
         }

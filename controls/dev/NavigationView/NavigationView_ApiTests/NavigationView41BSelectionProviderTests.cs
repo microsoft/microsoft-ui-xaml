@@ -6,8 +6,10 @@ using MUXControlsTestApp.Utilities;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.NavigationView41BTestHelpers;
@@ -113,6 +115,83 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             // Comparing the same projected type uses native identity, not wrapper identity.
             return expected != null && (peer?.Owner as NavigationViewItem) == expected;
+        }
+
+        [TestMethod]
+        public void RealizedFooterChildMapsToItsModelAndCanBeSelected()
+        {
+            var childModel = new Category("Footer child", "Child", null, null, true);
+            var parentModel = new Category("Footer parent", "Parent", null, new ObservableCollection<Category> { childModel }, true);
+            NavigationView nav = null;
+            NavigationViewItem parent = null;
+            Exception failure = null;
+            (bool Realized, bool ModelMapped, bool ModelSelected, bool ChildSelected, bool ParentSelected) state = default;
+
+            void RunOnUI(Action action)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    try
+                    {
+                        action();
+                    }
+                    catch (Exception ex)
+                    {
+                        if (failure == null)
+                        {
+                            failure = ex;
+                        }
+                    }
+                });
+            }
+
+            try
+            {
+                RunOnUI(() =>
+                {
+                    nav = CreateLeftNavigation();
+                    nav.MenuItemTemplate = (DataTemplate)XamlReader.Load(@"
+                        <DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <NavigationViewItem Content='{Binding Content}' MenuItemsSource='{Binding Children}'/>
+                        </DataTemplate>");
+                    nav.FooterMenuItemsSource = new[] { parentModel };
+                    Content = nav;
+                    nav.UpdateLayout();
+                    parent = nav.ContainerFromMenuItem(parentModel) as NavigationViewItem;
+                    if (parent != null)
+                    {
+                        nav.Expand(parent);
+                    }
+                });
+                if (failure == null)
+                {
+                    IdleSynchronizer.Wait();
+                    RunOnUI(() =>
+                    {
+                        var child = nav.ContainerFromMenuItem(childModel) as NavigationViewItem;
+                        if (child == null || parent == null || child == parent || !child.IsLoaded ||
+                            child.ActualHeight <= 0 || !parent.IsExpanded)
+                        {
+                            return;
+                        }
+
+                        bool mapsToModel = ReferenceEquals(childModel, nav.MenuItemFromContainer(child));
+                        nav.SelectedItem = childModel;
+                        state = (true, mapsToModel, ReferenceEquals(childModel, nav.SelectedItem), child.IsSelected, parent.IsSelected);
+                    });
+                }
+            }
+            finally
+            {
+                RunOnUI(() => Content = null);
+            }
+
+            Verify.IsNull(failure, "Resolving and selecting the already arranged footer child must not throw.");
+            Verify.IsTrue(state.Realized, "Expand the footer parent and realize its child before selecting anything.");
+            Verify.IsTrue(state.ModelMapped, "The child container must round-trip to its exact footer model.");
+            Verify.IsTrue(state.ModelSelected, "Selecting the model must make it the current item.");
+            Verify.IsTrue(state.ChildSelected, "Its already arranged child container must become selected.");
+            Verify.IsFalse(state.ParentSelected, "Selecting the child must leave its parent unselected.");
         }
     }
 }

@@ -19,7 +19,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void FixedContainerStyleWinsAndSelectorMayDeclineAnItem()
         {
-            var snapshots = new List<(string Styled, string Other, string Fallback, bool HasSelection, int SelectorCalls)>();
+            var snapshots = new List<(object Styled, object Other, object Fallback, bool HasSelection, int SelectorCalls)>();
             ObserveContainerStyles(snapshots);
             Verify.AreEqual(2, snapshots.Count, "Observe the selector and fixed-style paths.");
             if (snapshots.Count != 2)
@@ -38,7 +38,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsFalse(snapshots[1].HasSelection, "Preparing fixed-style containers must not select an item.");
         }
 
-        private void ObserveContainerStyles(List<(string Styled, string Other, string Fallback, bool HasSelection, int SelectorCalls)> snapshots)
+        private void ObserveContainerStyles(List<(object Styled, object Other, object Fallback, bool HasSelection, int SelectorCalls)> snapshots)
         {
             RunOnUIThread.Execute(() =>
             {
@@ -68,7 +68,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         {
                             return;
                         }
-                        snapshots.Add(((string)styled.Tag, (string)other.Tag, (string)fallback.Tag, nav.SelectedItem != null, selector.CallCount));
+                        snapshots.Add((styled.Tag, other.Tag, fallback.Tag, nav.SelectedItem != null, selector.CallCount));
                         Verify.AreEqual("styled", nav.MenuItemFromContainer(styled));
                         Verify.AreEqual("other", nav.MenuItemFromContainer(other));
                         Verify.AreEqual("default", nav.MenuItemFromContainer(fallback));
@@ -92,7 +92,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void FixedMenuTemplateTakesPrecedenceOverSelector()
         {
-            var snapshots = new List<(string FirstMarker, string SecondMarker, string FirstContent, string SecondContent,
+            var snapshots = new List<(object FirstMarker, object SecondMarker, object FirstContent, object SecondContent,
                 bool HasSelection, int SelectorCalls)>();
             ObserveMenuTemplates(snapshots);
             Verify.AreEqual(3, snapshots.Count, "Observe the selector alone and both setter orders.");
@@ -117,7 +117,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        private void ObserveMenuTemplates(List<(string FirstMarker, string SecondMarker, string FirstContent, string SecondContent,
+        private void ObserveMenuTemplates(List<(object FirstMarker, object SecondMarker, object FirstContent, object SecondContent,
             bool HasSelection, int SelectorCalls)> snapshots)
         {
             RunOnUIThread.Execute(() =>
@@ -159,7 +159,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             return;
                         }
                         Verify.IsFalse(first == second);
-                        snapshots.Add(((string)first.Tag, (string)second.Tag, (string)first.Content, (string)second.Content,
+                        snapshots.Add((first.Tag, second.Tag, first.Content, second.Content,
                             nav.SelectedItem != null, selector.CallCount));
                         Verify.AreEqual("A", nav.MenuItemFromContainer(first));
                         Verify.AreEqual("B", nav.MenuItemFromContainer(second));
