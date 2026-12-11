@@ -27,18 +27,6 @@
                 uiautomationcore.lib;
             </AdditionalDependencies>
 
-            <!-- All the other test libs need the goodness from this obj file linked in -->
-            <!-- Linking it twice in the same project produces a warning though         -->
-            <AdditionalDependencies Condition="'$(MSBuildProjectName)'!='Private.Native.External.Infrastructure'">
-                %(AdditionalDependencies);
-                $(TestObjPath)\native\external\infra\modulecleanup.obj;
-                $(TestObjPath)\native\external\infra\screenshothelper.obj;
-                $(TestObjPath)\native\external\infra\XamlFileTestEngine.obj;
-                $(TestObjPath)\native\external\infra\ClipboardHelper.obj;
-            </AdditionalDependencies>
-
-            <AdditionalDependencies Condition="'$(MSBuildProjectName)'!='Windows.UI.Xaml.Tests.Native.BVTs'">%(AdditionalDependencies) $(TestObjPath)\native\external\infra\_Event.obj;</AdditionalDependencies>
-            
             <DelayLoadDLLs>api-ms-win-rtcore-ntuser-private-l1-*.dll;</DelayLoadDLLs>
         </Link>
     </ItemDefinitionGroup>
@@ -58,8 +46,13 @@
         <Link>
             <!-- We need /WHOLEARCHIVE here per the guidelines in this article:
             
-                https://docs.microsoft.com/en-us/cpp/build/reference/wholearchive-include-all-library-object-files?view=vs-2019 -->
+                https://docs.microsoft.com/en-us/cpp/build/reference/wholearchive-include-all-library-object-files?view=vs-2019
+            
+                For Private.Native.External.Infrastructure.lib, /WHOLEARCHIVE is also required so the linker
+                retains unreferenced TAEF module hooks (BEGIN_MODULE, MODULE_SETUP, MODULE_CLEANUP) and
+                static initializers from ModuleCleanup.obj even if /ZW is removed later. -->
             <AdditionalOptions Condition="'$(TargetName)'!='Microsoft.UI.Xaml.Tests.External.Precomp'">%(AdditionalOptions) /WHOLEARCHIVE:Microsoft.UI.Xaml.Tests.External.Precomp.lib</AdditionalOptions>
+            <AdditionalOptions Condition="'$(TargetName)'!='Private.Native.External.Infrastructure'">%(AdditionalOptions) /WHOLEARCHIVE:Private.Native.External.Infrastructure.lib</AdditionalOptions>
         </Link>
     </ItemDefinitionGroup>
 
@@ -72,6 +65,6 @@
 
     <ItemGroup Condition="'$(ConfigurationType)'=='DynamicLibrary' or '$(ConfigurationType)'=='Application'">
         <ProjectReference Condition="'$(ProjectGuid)'!='{c59fc853-80da-4b7e-bcda-3eb94d1351da}'" Include="$(InfraTestPath)\server\Private.Infrastructure.Server.vcxproj" Project="{c59fc853-80da-4b7e-bcda-3eb94d1351da}"/>
-        <ProjectReference Condition="'$(ProjectGuid)'!='{a814c8d3-cf4d-4e7f-a1f6-ba6d2b2e328c}'" Include="$(TestPath)\native\external\infra\Private.Native.External.Infrastructure.vcxproj" Project="{a814c8d3-cf4d-4e7f-a1f6-ba6d2b2e328c}" LinkLibraryDependencies="false"/>
+        <ProjectReference Condition="'$(ProjectGuid)'!='{a814c8d3-cf4d-4e7f-a1f6-ba6d2b2e328c}'" Include="$(TestPath)\native\external\infra\Private.Native.External.Infrastructure.vcxproj" Project="{a814c8d3-cf4d-4e7f-a1f6-ba6d2b2e328c}"/>
     </ItemGroup>
 </Project>
