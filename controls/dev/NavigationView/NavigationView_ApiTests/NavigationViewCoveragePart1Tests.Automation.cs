@@ -20,18 +20,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void PeerReportsHierarchyAndDetachedDefaults()
         {
-            RunOnUIThread.Execute(() =>
+            RunFixtureAction(() =>
             {
                 var nav = CreateNavigationView();
                 var parent = Item("Parent");
                 var child = Item("Child");
                 var grandchild = Item("Grandchild");
                 var sibling = Item("Sibling");
+                var header = new NavigationViewItemHeader { Content = "First group" };
+                var separator = new NavigationViewItemSeparator();
                 parent.MenuItems.Add(child);
                 child.MenuItems.Add(grandchild);
-                nav.MenuItems.Add(new NavigationViewItemHeader { Content = "First group" });
+                nav.MenuItems.Add(header);
                 nav.MenuItems.Add(parent);
-                nav.MenuItems.Add(new NavigationViewItemSeparator());
+                nav.MenuItems.Add(separator);
                 nav.MenuItems.Add(new NavigationViewItem { Content = "Hidden", Visibility = Visibility.Collapsed });
                 nav.MenuItems.Add(sibling);
                 nav.MenuItems.Add(new NavigationViewItemHeader { Content = "Second group" });
@@ -93,6 +95,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsFalse(orphanSelection.IsSelected);
                 }
                 Verify.IsNull(nav.SelectedItem, "Querying a peer must not select an item.");
+                nav.SelectedItem = sibling;
+                header.IsSelected = true;
+                separator.IsSelected = true;
+                Verify.AreSame(sibling, nav.SelectedItem, "Header and separator selection flags must not change the menu selection.");
+                Verify.IsTrue(sibling.IsSelected, "The selectable item retains its selection.");
+                Verify.AreEqual(2, siblingPeer.GetPositionInSet(), "Headers and separators are not selectable members of the set.");
+                Verify.AreEqual(2, siblingPeer.GetSizeOfSet(), "Headers and separators remain outside the set.");
             });
         }
 

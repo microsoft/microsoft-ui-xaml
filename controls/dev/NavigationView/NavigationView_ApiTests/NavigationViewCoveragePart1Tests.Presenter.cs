@@ -98,7 +98,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             ItemsRepeater primary = null;
             ItemsRepeater overflow = null;
             NavigationView topNav = null;
-            RunOnUIThread.Execute(() =>
+            RunFixtureAction(() =>
             {
                 var item = CreatePresenterRootItem("Left menu item");
                 var leftNav = CreateNavigationView();
@@ -120,7 +120,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             try
             {
-                RunOnUIThread.Execute(() =>
+                RunFixtureAction(() =>
                 {
                     var source = new ObservableCollection<NavigationViewItem>();
                     for (int i = 0; i < 6; i++)
@@ -128,6 +128,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         source.Add(CreatePresenterRootItem("Top menu item " + i));
                     }
                     topNav = CreateTopFixture(source);
+                    foreach (var item in source)
+                    {
+                        var oldHost = item.FindVisualChildByName("InfoBadgePresenter") as ContentPresenter;
+                        Verify.IsNotNull(oldHost, "Each wide Top Primary item must have the app template's badge host.");
+                        if (oldHost == null)
+                        {
+                            return;
+                        }
+                        oldHost.Content = item.InfoBadge;
+                    }
+                    topNav.UpdateLayout();
+                    foreach (var item in source)
+                    {
+                        Verify.IsNotNull(VisualTreeHelper.GetParent(item.InfoBadge), "The original template must display the real badge before narrowing.");
+                    }
                     topNav.Width = 360;
                     topNav.UpdateLayout();
                     if (!TryGetTopPartition(topNav, out primary, out overflow, out var overflowButton, out overflowFlyout) ||
@@ -156,7 +171,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     return;
                 }
                 IdleSynchronizer.Wait();
-                RunOnUIThread.Execute(() =>
+                RunFixtureAction(() =>
                 {
                     Verify.IsTrue(overflowFlyout.IsOpen, "Open the real Top Overflow flyout to realize its items.");
                     if (!overflowFlyout.IsOpen || !TryGetPartitionViews(primary, overflow, out var primaryView, out var overflowView))
@@ -174,6 +189,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         if (ReferenceEquals(firstOverflow, overflowItem) && !inPrimary)
                         {
                             VerifyPresenterPlacement(overflowItem, 0.875, "Top Overflow");
+                            var newHost = overflowItem.FindVisualChildByName("OverflowBadgeHost") as ContentPresenter;
+                            Verify.IsNotNull(newHost, "Overflow uses the app's distinct badge template.");
+                            if (newHost != null)
+                            {
+                                Verify.AreSame(overflowItem.InfoBadge, newHost.Content, "The same app-owned badge must appear after moving to overflow.");
+                                Verify.IsNotNull(VisualTreeHelper.GetParent(overflowItem.InfoBadge), "The overflow template must host the real badge.");
+                            }
                         }
                     }
                     Verify.IsNull(topNav.SelectedItem, "Showing the overflow flyout and applying visual states must not select an item.");
@@ -196,11 +218,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             var item = TopItem(title);
             item.Height = 40;
+            item.InfoBadge = new InfoBadge { Value = 7 };
             item.Template = (ControlTemplate)XamlReader.Load(@"
                     <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
                                      xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:p='using:Microsoft.UI.Xaml.Controls.Primitives'
                                      TargetType='NavigationViewItem'>
-                        <p:NavigationViewItemPresenter x:Name='NavigationViewItemPresenter'>
+                        <p:NavigationViewItemPresenter x:Name='NavigationViewItemPresenter' InfoBadge='{TemplateBinding InfoBadge}'>
+                            <p:NavigationViewItemPresenter.Resources>
+                                <ControlTemplate x:Key='OverflowPresenterTemplate' TargetType='p:NavigationViewItemPresenter'>
+                                    <Grid>
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup>
+                                                <VisualState x:Name='OnTopNavigationOverflow'>
+                                                    <VisualState.Setters>
+                                                        <Setter Target='InnerMarker.Text' Value='Inner Overflow placement'/>
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                                <VisualState x:Name='AppInteraction'>
+                                                    <VisualState.Setters>
+                                                        <Setter Target='InnerMarker.Text' Value='Inner interaction'/>
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <StackPanel Orientation='Horizontal'>
+                                            <TextBlock x:Name='InnerMarker' Text='Initial'/>
+                                            <ContentPresenter x:Name='OverflowBadgeHost' Content='{TemplateBinding InfoBadge}'/>
+                                        </StackPanel>
+                                    </Grid>
+                                </ControlTemplate>
+                            </p:NavigationViewItemPresenter.Resources>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup>
                                     <VisualState x:Name='OnTopNavigationPrimary'>
@@ -216,6 +263,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                     <VisualState x:Name='OnTopNavigationOverflow'>
                                         <VisualState.Setters>
                                             <Setter Target='NavigationViewItemPresenter.Opacity' Value='0.875'/>
+                                            <Setter Target='NavigationViewItemPresenter.Template' Value='{StaticResource OverflowPresenterTemplate}'/>
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name='AppInteraction'>
@@ -252,7 +300,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                                 </VisualState>
                                             </VisualStateGroup>
                                         </VisualStateManager.VisualStateGroups>
-                                        <TextBlock x:Name='InnerMarker' Text='Initial'/>
+                                        <StackPanel Orientation='Horizontal'>
+                                            <TextBlock x:Name='InnerMarker' Text='Initial'/>
+                                            <ContentPresenter x:Name='InfoBadgePresenter' Content='{TemplateBinding InfoBadge}'/>
+                                        </StackPanel>
                                     </Grid>
                                 </ControlTemplate>
                             </p:NavigationViewItemPresenter.Template>

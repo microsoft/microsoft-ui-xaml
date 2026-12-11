@@ -4,6 +4,7 @@
 using System.Collections.ObjectModel;
 using System.Linq;
 using System;
+using System.Threading.Tasks;
 using Common;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation;
@@ -133,6 +134,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void ReplacingChildSourceViewAdoptsPreselectedChild()
+        {
+            var drained = new TaskCompletionSource<bool>();
+            NavigationView nav = null;
+            NavigationViewItem parent = null;
+            NavigationViewItem child = null;
+            bool queued = false;
+            RunFixtureAction(() =>
+            {
+                nav = CreateNavigationView();
+                parent = Item("Parent");
+                parent.MenuItemsSource = new[] { Item("Original child") };
+                nav.MenuItems.Add(parent);
+                Show(nav);
+                Verify.IsNull(nav.SelectedItem, "The original source has no preselection.");
+
+                child = new NavigationViewItem { Content = "Preselected replacement", IsSelected = true };
+                var source = new ItemsSourceView(new ObservableCollection<NavigationViewItem> { child });
+                parent.MenuItemsSource = source;
+                queued = nav.DispatcherQueue.TryEnqueue(
+                    global::Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => drained.TrySetResult(true));
+            });
+            Verify.IsTrue(queued, "Queue the check after the preselection scan.");
+            if (!queued)
+            {
+                return;
+            }
+            bool completed = drained.Task.Wait(TimeSpan.FromSeconds(5));
+            Verify.IsTrue(completed, "The low-priority dispatcher work must finish.");
+            if (!completed)
+            {
+                return;
+            }
+            IdleSynchronizer.Wait();
+            RunFixtureAction(() =>
+            {
+                Verify.AreSame(child, nav.SelectedItem, "The preselected child from the new view becomes the navigation selection.");
+                Verify.IsTrue(parent.IsChildSelected, "The collapsed parent reflects the child selection.");
+                Verify.IsFalse(parent.IsExpanded, "Adopting a preselected child must not expand the parent.");
+                Verify.IsNull(VisualTreeHelper.GetParent(child), "The selected child does not have to be realized.");
+            });
+        }
+
+        [TestMethod]
         public void AbortedTopExpansionDoesNotOpenChildFlyout()
         {
             NavigationView nav = null;
@@ -150,7 +195,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 child = Item("Flyout child");
                 child.Name = "CoveragePart1FlyoutChild";
                 selected = Item("Unchanged selection");
-                parent.MenuItems.Add(child);
                 nav.MenuItems.Add(parent);
                 nav.MenuItems.Add(selected);
                 Show(nav);
@@ -172,8 +216,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             try
             {
-                RunOnUIThread.Execute(() =>
+                RunFixtureAction(() =>
                 {
+                    parent.MenuItems.Add(child);
                     childFlyout.Opening += onOpening;
                     openingRegistered = true;
                     nav.Expand(parent);
@@ -199,6 +244,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsTrue(childFlyout.IsOpen, "The independent expansion must open the parent's attached flyout.");
                     Verify.IsTrue(HasOpenPopupFor(child, nav), "An independent subsequent expansion must display the actual child.");
                     Verify.AreSame(child, nav.ContainerFromMenuItem(child));
+                    Verify.AreSame(child, nav.MenuItemFromContainer(child), "The late child must map back to its menu entry.");
                     Verify.AreSame(selected, nav.SelectedItem);
                     Verify.IsTrue(selected.IsSelected);
                 });

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using Common;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
@@ -36,6 +37,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             Content = nav;
             nav.UpdateLayout();
+        }
+
+        private static void RunFixtureAction(Action action)
+        {
+            Exception failure = null;
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception exception)
+                {
+                    failure = exception;
+                }
+            });
+            Verify.IsNull(failure, "NavigationView fixture action failed on the UI thread: " + failure);
         }
 
         private static NavigationViewItem Item(string title) => new NavigationViewItem { Content = title };
