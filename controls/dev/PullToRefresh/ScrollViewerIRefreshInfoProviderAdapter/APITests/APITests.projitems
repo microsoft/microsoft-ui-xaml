@@ -10,7 +10,7 @@
     <Import_RootNamespace>APITests</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)ScrollViewerAdapterTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollViewerAdapterCoverageTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollViewerAdapterTests.cs" />
   </ItemGroup>
 </Project>
