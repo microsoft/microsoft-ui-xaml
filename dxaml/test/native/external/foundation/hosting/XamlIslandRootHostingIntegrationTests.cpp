@@ -290,6 +290,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
 
         xaml_controls::Button^ mainButton = nullptr;
+        auto releaseMainButton = ReleaseOnUIThreadNoThrow([&]() { mainButton = nullptr; });
         LoadMainWindowContent([&]()
         {
             auto root = ref new xaml_controls::Grid();
@@ -311,6 +312,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         xaml_controls::Grid^ islandRoot = nullptr;
         xaml_controls::Button^ islandButton = nullptr;
+        auto releaseIslandContent = ReleaseOnUIThreadNoThrow([&]() { islandButton = nullptr; islandRoot = nullptr; });
         RunOnUIThread([&]()
         {
             islandRoot = ref new xaml_controls::Grid();
@@ -402,6 +404,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::Button^ buttonA = nullptr;
         xaml_controls::Flyout^ flyout = nullptr;
         xaml_controls::TextBlock^ flyoutText = nullptr;
+        auto releaseMainContent = ReleaseOnUIThreadNoThrow([&]() { flyoutText = nullptr; flyout = nullptr; buttonA = nullptr; });
         auto opening = std::make_shared<int>(0);
         auto openedEvent = std::make_shared<Event>();
         auto closedEvent = std::make_shared<Event>();
@@ -438,6 +441,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         xaml_controls::Button^ buttonB = nullptr;
+        auto releaseButtonB = ReleaseOnUIThreadNoThrow([&]() { buttonB = nullptr; });
         RunOnUIThread([&]()
         {
             buttonB = ref new xaml_controls::Button();

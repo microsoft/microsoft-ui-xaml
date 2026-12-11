@@ -808,10 +808,16 @@ namespace
         VERIFY_IS_GREATER_THAN(result.visible.bottom, c_newArea.top);
         // Control: never-drawn desired area is requested, so the callbacks after the scroll were recorded.
         VERIFY_IS_TRUE(Covers(MergeRequests(result.requested), c_neverDrawnArea));
+        // The scenario sizes the areas for 504-px tiles and a 16 MiB off-screen budget (see c_tile); check the tile size first so a
+        // product change of these constants is not reported as an eviction-order failure.
+        for (const auto& rect : result.requested)
+        {
+            VERIFY_IS_TRUE(rect.left % c_tile == 0 && rect.top % c_tile == 0, L"Precondition: update rects are aligned to the assumed 504-px VSIS tile size.");
+        }
         // 18 standby tiles are 2 over the budget and the 2 oldest are OLD_A: both are requested again ...
-        VERIFY_IS_TRUE(Covers(MergeRequests(result.requested), c_oldestArea), L"Over the cache budget the oldest off-screen tiles were discarded");
+        VERIFY_IS_TRUE(Covers(MergeRequests(result.requested), c_oldestArea), L"Over the (assumed 16 MiB) cache budget the oldest off-screen tiles were discarded");
         // ... while the 2 newest off-screen tiles (NEW) were kept and are not requested.
-        VERIFY_IS_FALSE(AnyIntersects(result.requested, c_newArea), L"Over the cache budget the newest off-screen tiles were kept");
+        VERIFY_IS_FALSE(AnyIntersects(result.requested, c_newArea), L"Over the (assumed 16 MiB) cache budget the newest off-screen tiles were kept");
     }
 
     void CoreServicesRenderingIntegrationTests::RevealingUndrawnAreaRequestsHighPriorityUpdates()
