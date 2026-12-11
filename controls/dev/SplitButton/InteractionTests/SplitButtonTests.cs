@@ -278,8 +278,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             Log.Comment("Focused list element after Alt+Down: " + FindElement.ByName<TextBlock>("ListFocusedElementTextBlock").DocumentText);
 
             Verify.AreEqual(selectedIndexBefore, selectedIndexTextBlock.DocumentText, "Alt+Down should not move to another ListView item");
-
-            Verify.AreEqual(selectedIndexBefore, selectedIndexTextBlock.DocumentText, "Alt+Down should not move to another ListView item");            Verify.AreEqual("1", flyoutOpenedCountTextBlock.DocumentText, "Alt+Down should open the flyout of the focused SplitButton");
+            Verify.AreEqual("1", flyoutOpenedCountTextBlock.DocumentText, "Alt+Down should open the flyout of the focused SplitButton");
 
             Log.Comment("Close the flyout");
             KeyboardHelper.PressKey(Key.Escape);
