@@ -64,9 +64,6 @@ def plan_merges(prs, state, policy, merged_numbers, closed_unmerged, merged_toda
         if pr.get("draft") or pr.get("baseRef") != STAGING_BRANCH:
             decisions.append((number, "draft or not targeting staging"))
             continue
-        if AGENT_LABEL not in labels and not labels & FIX_LABELS:
-            decisions.append((number, "human PR: merged by a human"))
-            continue
         if state.frozen and not labels & FIX_LABELS:
             decisions.append((number, "intake frozen: only staging-fix/revert PRs merge"))
             continue

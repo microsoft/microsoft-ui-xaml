@@ -64,9 +64,9 @@ class MergeQueueTests(unittest.TestCase):
         self.assertEqual(actions, [])
         self.assertEqual(decisions[0][1], "daily merge cap reached")
 
-    def test_human_and_draft_prs_are_left_alone(self):
+    def test_human_pr_is_merged_like_agent_pr_and_drafts_are_skipped(self):
         actions, _ = plan([pr(1, labels=()), pr(2, draft=True)])
-        self.assertEqual(actions, [])
+        self.assertEqual([a["pr"] for a in actions], [1])
 
     def test_dependency_cycle_does_not_hang(self):
         actions, decisions = plan([pr(1, "Depends-On: #2"), pr(2, "Depends-On: #1")])
