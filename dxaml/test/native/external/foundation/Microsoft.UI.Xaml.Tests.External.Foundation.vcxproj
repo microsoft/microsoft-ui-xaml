@@ -175,6 +175,7 @@
     <ClInclude Include="input\DManip\AutoScrollBehaviorTests.h" />
     <ClInclude Include="input\DManip\BasicScrollViewerManipulationTests.h" />
     <ClInclude Include="input\DManip\ComboBox.h" />
+    <ClInclude Include="input\DManip\DManipContentSwapIntegrationTests.h" />
     <ClInclude Include="input\DManip\GridView.h" />
     <ClInclude Include="input\DManip\Hub.h" />
     <ClInclude Include="input\DManip\ListBox.h" />
@@ -196,6 +197,7 @@
     <ClInclude Include="input\Focus\AllowFocusWhenDisabledTests.h" />
     <ClInclude Include="input\Focus\BasicFocusTests.h" />
     <ClInclude Include="input\JupiterControlInjectedMessageTests.h" />
+    <ClInclude Include="input\Focus\FocusBringIntoViewIntegrationTests.h" />
     <ClInclude Include="input\Focus\FocusInputActivationTests.h" />
     <ClInclude Include="input\Focus\WindowLoseFocusTest.h" />
     <ClInclude Include="input\Focus\XYFocusTests.h" />
@@ -208,6 +210,7 @@
     <ClInclude Include="input\HitTest\HitTestTransform3D.h" />
     <ClInclude Include="input\HitTest\TouchTargeting.h" />
     <ClInclude Include="input\Keyboard\BasicKeyboardTests.h" />
+    <ClInclude Include="input\Keyboard\KeyboardInputRoutingIntegrationTests.h" />
     <ClInclude Include="input\Keyboard\WindowMessageCoverageIntegrationTests.h" />
     <ClInclude Include="input\Pointer\BasicPointerTests.h" />
     <ClInclude Include="input\Pointer\CoreWindowInteropTests.h" />
@@ -372,6 +375,7 @@
     <ClCompile Include="input\DManip\ListBox.cpp" />
     <ClCompile Include="input\DManip\ListView.cpp" />
     <ClCompile Include="input\DManip\ComboBox.cpp" />
+    <ClCompile Include="input\DManip\DManipContentSwapIntegrationTests.cpp" />
     <ClCompile Include="input\DManip\GridView.cpp" />
     <ClCompile Include="input\DManip\TextBox.cpp" />
     <ClCompile Include="input\DManip\RichEditBox.cpp" />
@@ -383,6 +387,7 @@
     <ClCompile Include="input\Engagement\BasicEngagementTests.cpp" />
     <ClCompile Include="input\Focus\BasicFocusTests.cpp" />
     <ClCompile Include="input\JupiterControlInjectedMessageTests.cpp" />
+    <ClCompile Include="input\Focus\FocusBringIntoViewIntegrationTests.cpp" />
     <ClCompile Include="input\Focus\FocusInputActivationTests.cpp" />
     <ClCompile Include="input\Focus\WindowLoseFocusTest.cpp" />
     <ClCompile Include="input\Focus\AllowFocusOnInteractionTests.cpp" />
@@ -397,6 +402,7 @@
     <ClCompile Include="input\HitTest\TouchTargeting.cpp" />
     <ClCompile Include="input\HitTest\GlobalBoundsTests.cpp" />
     <ClCompile Include="input\Keyboard\BasicKeyboardTests.cpp" />
+    <ClCompile Include="input\Keyboard\KeyboardInputRoutingIntegrationTests.cpp" />
     <ClCompile Include="input\Keyboard\WindowMessageCoverageIntegrationTests.cpp" />
     <ClCompile Include="input\Pointer\BasicPointerTests.cpp" />
     <ClCompile Include="input\Pointer\ReplayPointerUpdateTests.cpp" />
