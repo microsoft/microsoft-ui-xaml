@@ -61,6 +61,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             continue;
                         }
                         Verify.IsTrue(main == nav.ContainerFromMenuItem(main) as NavigationViewItem);
+                        var mainHostName = mode == NavigationViewPaneDisplayMode.Top ? "TopNavMenuItemsHost" : "MenuItemsHost";
+                        var mainHost = VisualTreeUtils.FindVisualChildByName(nav, mainHostName) as ItemsRepeater;
+                        int mainIndex = mainHost?.GetElementIndex(main) ?? -1;
+                        Verify.IsTrue(mainIndex >= 0 && mainIndex < (mainHost?.ItemsSourceView?.Count ?? 0) &&
+                            (mainHost.TryGetElement(mainIndex) as NavigationViewItem) == main,
+                            "The markup item must be realized in the active menu repeater in " + mode + ".");
                         Verify.AreEqual(footerData, nav.MenuItemFromContainer(footer));
                         Verify.IsNull(nav.ContainerFromMenuItem(null), "Null input must not map to a container.");
                         Verify.IsNull(nav.ContainerFromMenuItem("Not in either collection"));

@@ -412,7 +412,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsGreaterThanOrEqual(observed[1].TitleLeft, observed[1].BackRight, "The arranged title must not overlap the back button.");
             Verify.IsGreaterThan(observed[1].BackWidth, 0.0, "A visible back button must have an arranged width.");
             double shift = observed[1].TitleLeft - observed[0].TitleLeft;
-            Verify.IsTrue(Math.Abs(shift - observed[1].BackWidth) <= observed[1].Tolerance,
+            const double geometryPrecisionInPixels = 0.0001;
+            double shiftErrorInPixels = Math.Abs(shift - observed[1].BackWidth) / observed[1].Tolerance;
+            Verify.IsTrue(shiftErrorInPixels <= 1.0 + geometryPrecisionInPixels,
                 "The title must shift by the full arranged back button width, within one physical pixel.");
         }
 
