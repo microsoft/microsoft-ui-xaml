@@ -173,8 +173,39 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(CanSetDragUIContentWithAnchorPoint)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates DragUI.SetContentFromBitmapImage and SetContentFromSoftwareBitmap with an anchor point, their rejection of a null bitmap, SetContentFromDataPackage as final content and the DragUI runtime class name and interface list; every drag drops once as a Copy")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(SetContentFromDataPackageFailsAfterDragStarted)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates DragUI.SetContentFromDataPackage succeeds in DragStarting but fails with ERROR_INVALID_OPERATION once a deferred drag has started, while SetContentFromSoftwareBitmap still succeeds and the drag drops as a Copy")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CanUseDragEventArgsDataAndDragUIOverrideApis)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates DragEventArgs.Data round-trips, DragUIOverride.SetContentFromSoftwareBitmap, Clear, Caption, weak references and runtime class name while over a target, and the local Caption of the DragUIOverride given when the drag leaves the island for a windowed popup")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(DisconnectedDragStartingHandlerIsRemoved)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates a DragStarting handler failing with RPC_E_DISCONNECTED does not break the drag and is not invoked again, while the other handler keeps running")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(DragPassesThroughSplitViewLightDismissLayer)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that a mouse drag from the open pane of an Overlay SplitView reaches an AllowDrop target covered by the SplitView's light-dismiss layer (DragEnter while the pane is open, then a Copy drop) without closing the pane, while a click on the same target is taken by the layer and closes the pane")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(DragFromOpenFlyoutPassesThroughLightDismissLayer)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that a core drag operation (one Xaml did not start) begun from a press inside an open, non-windowed light-dismiss Flyout reaches an AllowDrop target outside it (DragEnter while the flyout's light-dismiss popup is open, then a drop carrying the dragged text, and the core drag operation completes as Copy) with no pointer press reaching the target, while a click on the same target only light-dismisses the flyout")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
         private:
             static void DndTestCleanup();
+            static bool DragOntoTarget(wf::Point sourcePoint, wf::Point targetPoint, const std::function<bool()>& waitForDragStarting, const std::function<bool()>& waitForDragEnter);
             void PerformTouchListReordering(bool useLegacyPanel);
             void SetCustomDragVisualWithBitmapUriSourceHelper(bool smallerDecodeSize = false);
             void EnsureDataExchangeHostStarted();
