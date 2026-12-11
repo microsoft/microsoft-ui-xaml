@@ -186,6 +186,9 @@ public:
     BEGIN_TEST_METHOD(EnsureDwxsEventOrderDuringTabTraversal)
     END_TEST_METHOD()
 
+    TEST_METHOD(DialogHostedIslandAnswersGetDlgCode)
+    TEST_METHOD(DialogTabEntryFocusesFirstOrLastElement)
+
     BEGIN_TEST_METHOD(CommandBarFlyoutTest)
         TEST_METHOD_PROPERTY(L"Ignore", L"TRUE") // Investigate failure
     END_TEST_METHOD()

@@ -35,6 +35,9 @@ namespace DirectUI
         void PrepareToClose() { m_xamlIsland->PrepareToClose(); }
         _Check_return_ HRESULT UpdateContentIsland(bool initialize);
 
+        // Called by DesktopWindowImpl before Initialize(WindowId); a WinUI Window isn't a Win32 dialog host.
+        void SetIsHostedByWindow() { m_isHostedByWindow = true; }
+
     private:
         _Check_return_ HRESULT InitializeImpl(_In_ mu::WindowId parentWnd);
 
@@ -83,11 +86,20 @@ namespace DirectUI
         _Check_return_ HRESULT ReleaseFocusController();
         _Check_return_ HRESULT InitializeFocusController();
 
+        // Lets Win32 dialog navigation (IsDialogMessage) route keyboard input to the island and
+        // Tab/Shift+Tab into and out of it. See microsoft-ui-xaml#9334.
+        void InstallBridgeDialogSupport();
+        void RemoveBridgeDialogSupport();
+        LRESULT GetBridgeDialogCode(_In_opt_ const MSG* msg);
+        _Check_return_ HRESULT OnBridgeEnteredByDialogNavigation(bool reverse);
+        static LRESULT CALLBACK BridgeWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
     private:
 
         bool m_bClosed = false;
         bool m_initializedCalled = false;
         bool m_bridgeClosed {false};
+        bool m_isHostedByWindow {false};
         ctl::ComPtr<xaml_hosting::IXamlIslandRoot> m_spXamlIslandRoot;
         ctl::ComPtr<ixp::IContentSiteBridge> m_contentBridge;
         ctl::ComPtr<ixp::IDesktopChildSiteBridge> m_contentBridgeDW;

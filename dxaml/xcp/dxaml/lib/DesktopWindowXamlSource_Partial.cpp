@@ -27,6 +27,7 @@
 #include <WRLHelper.h>
 #include <NavigateFocusResult.h>
 #include "XamlTelemetry.h"
+#include "XamlSourceFocusNavigationRequest.g.h"
 
 using namespace DirectUI;
 
@@ -383,6 +384,9 @@ IFACEMETHODIMP DesktopWindowXamlSource::Close()
 
     m_bClosed = true;
 
+    // Must run before any early return so the bridge never keeps a pointer to a closed instance.
+    RemoveBridgeDialogSupport();
+
     if (m_initializedCalled)
     {
         InstrumentUsage(true); // true -> removing
@@ -524,7 +528,10 @@ _Check_return_ HRESULT DesktopWindowXamlSource::ConnectToHwndIslandSite(_In_ HWN
 
     ABI::Microsoft::UI::WindowId windowId;
     IFC_RETURN(m_desktopBridge->get_WindowId(&windowId));
+    RemoveBridgeDialogSupport(); // In case a previous bridge is being replaced.
     IFC_RETURN(Windowing_GetWindowFromWindowId(windowId, &m_childHwnd));
+
+    InstallBridgeDialogSupport();
 
     // Show and resize the bridge to fill the main window.
     RECT rcClient;
@@ -583,6 +590,212 @@ _Check_return_ HRESULT DesktopWindowXamlSource::ConnectToHwndIslandSite(_In_ HWN
     }
 
     return S_OK;
+}
+
+namespace
+{
+    constexpr wchar_t c_bridgeOwnerProp[] = L"Microsoft.UI.Xaml.DesktopWindowXamlSource.Owner";
+    constexpr wchar_t c_bridgePrevWndProcProp[] = L"Microsoft.UI.Xaml.DesktopWindowXamlSource.PrevWndProc";
+
+    UINT GetEnteredByDialogNavigationMessage()
+    {
+        static const UINT message = ::RegisterWindowMessageW(L"Microsoft.UI.Xaml.DesktopWindowXamlSource.EnteredByDialogNavigation");
+        return message;
+    }
+
+    bool IsKeyDown(int virtualKey)
+    {
+        return (::GetKeyState(virtualKey) & 0x8000) != 0;
+    }
+
+    // True if the bridge got focus because a dialog manager's Tab/Shift+Tab moved it there from 'previous'.
+    // Checking the dialog's own tab order excludes focus returning from HWNDs hosted inside the island. The
+    // window running IsDialogMessage may be any ancestor (e.g. a CFormView or child dialog), so check each one.
+    bool IsEnteredByDialogNavigation(HWND bridge, HWND previous, bool reverse)
+    {
+        if (!previous || !IsKeyDown(VK_TAB) || previous == bridge || ::IsChild(bridge, previous))
+        {
+            return false;
+        }
+
+        for (HWND dialog = ::GetParent(bridge); dialog; dialog = (::GetWindowLongPtrW(dialog, GWL_STYLE) & WS_CHILD) ? ::GetParent(dialog) : nullptr)
+        {
+            if (::IsChild(dialog, previous) && ::GetNextDlgTabItem(dialog, previous, reverse) == bridge)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
+// Hosts that run IsDialogMessage (e.g. MFC CDialog) ask the focused child for WM_GETDLGCODE before
+// dispatching keyboard input. The bridge HWND doesn't answer, so the dialog consumes WM_CHAR/arrow
+// keys and treats the island as a non-tab-stop. Hook the bridge window so the island participates in
+// dialog keyboard navigation. See microsoft-ui-xaml#9334.
+// Known limitation: Enter/Escape still go to the dialog (default/cancel button).
+// TODO: Remove once DesktopChildSiteBridge (IXP) answers WM_GETDLGCODE itself.
+void DesktopWindowXamlSource::InstallBridgeDialogSupport()
+{
+    // A WinUI Window has no Win32 dialog loop, so its island doesn't need this.
+    if (m_isHostedByWindow || !m_childHwnd || ::GetPropW(m_childHwnd, c_bridgePrevWndProcProp))
+    {
+        return;
+    }
+
+    // Store the properties before swapping the window procedure: BridgeWndProc can't forward to the
+    // bridge's own window procedure without them.
+    const LONG_PTR currentWndProc = ::GetWindowLongPtrW(m_childHwnd, GWLP_WNDPROC);
+    if (!currentWndProc ||
+        !::SetPropW(m_childHwnd, c_bridgePrevWndProcProp, reinterpret_cast<HANDLE>(currentWndProc)))
+    {
+        return;
+    }
+    if (!::SetPropW(m_childHwnd, c_bridgeOwnerProp, static_cast<HANDLE>(this)))
+    {
+        ::RemovePropW(m_childHwnd, c_bridgePrevWndProcProp);
+        return;
+    }
+
+    const LONG_PTR replacedWndProc = ::SetWindowLongPtrW(m_childHwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&DesktopWindowXamlSource::BridgeWndProc));
+    if (replacedWndProc != currentWndProc)
+    {
+        // Failed (0), or the window procedure changed underneath us; undo.
+        if (replacedWndProc)
+        {
+            ::SetWindowLongPtrW(m_childHwnd, GWLP_WNDPROC, replacedWndProc);
+        }
+        ::RemovePropW(m_childHwnd, c_bridgeOwnerProp);
+        ::RemovePropW(m_childHwnd, c_bridgePrevWndProcProp);
+        return;
+    }
+
+    ::SetWindowLongPtrW(m_childHwnd, GWL_STYLE, ::GetWindowLongPtrW(m_childHwnd, GWL_STYLE) | WS_TABSTOP);
+}
+
+void DesktopWindowXamlSource::RemoveBridgeDialogSupport()
+{
+    if (!m_childHwnd || !::IsWindow(m_childHwnd))
+    {
+        return;
+    }
+
+    if (::GetPropW(m_childHwnd, c_bridgeOwnerProp))
+    {
+        ::SetWindowLongPtrW(m_childHwnd, GWL_STYLE, ::GetWindowLongPtrW(m_childHwnd, GWL_STYLE) & ~WS_TABSTOP);
+        ::RemovePropW(m_childHwnd, c_bridgeOwnerProp);
+    }
+
+    // Only unhook if nobody has subclassed the bridge after us. Otherwise BridgeWndProc intentionally
+    // stays in the chain (it lives in this DLL) and just forwards to the previous window procedure.
+    const auto prevWndProc = ::GetPropW(m_childHwnd, c_bridgePrevWndProcProp);
+    if (prevWndProc &&
+        ::GetWindowLongPtrW(m_childHwnd, GWLP_WNDPROC) == reinterpret_cast<LONG_PTR>(&DesktopWindowXamlSource::BridgeWndProc))
+    {
+        ::SetWindowLongPtrW(m_childHwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(prevWndProc));
+        ::RemovePropW(m_childHwnd, c_bridgePrevWndProcProp);
+    }
+}
+
+LRESULT DesktopWindowXamlSource::GetBridgeDialogCode(_In_opt_ const MSG* msg)
+{
+    // Characters and arrow keys belong to the focused Xaml element. Enter and Escape are left to the
+    // dialog (default/cancel buttons), matching a single-line native edit control.
+    LRESULT code = DLGC_WANTCHARS | DLGC_WANTARROWS;
+
+    if (msg && msg->message == WM_KEYDOWN && msg->wParam == VK_TAB && !m_bClosed && m_spXamlIslandRoot)
+    {
+        // Keep Tab inside the island while Xaml would move focus to another element in that
+        // direction; otherwise let the dialog move focus to the next native control. This is the
+        // same query Xaml runs when it processes Tab.
+        CFocusManager* focusManager = VisualTree::GetFocusManagerForElement(m_spXamlIslandRoot.Cast<XamlIslandRoot>()->GetHandle());
+        if (focusManager)
+        {
+            const auto direction = IsKeyDown(VK_SHIFT) ? DirectUI::FocusNavigationDirection::Previous : DirectUI::FocusNavigationDirection::Next;
+            Focus::XYFocusOptions xyFocusOptions;
+            if (focusManager->FindNextFocus(FindFocusOptions(direction, false /* queryOnly */), xyFocusOptions))
+            {
+                code |= DLGC_WANTTAB;
+            }
+        }
+    }
+
+    return code;
+}
+
+_Check_return_ HRESULT DesktopWindowXamlSource::OnBridgeEnteredByDialogNavigation(bool reverse)
+{
+    if (m_bClosed)
+    {
+        return S_OK;
+    }
+
+    // Otherwise Xaml restores the element focused when the island was left, which is already at the
+    // edge, so the next Tab would leave the island immediately.
+    ctl::ComPtr<XamlSourceFocusNavigationRequest> request;
+    IFC_RETURN(ctl::make<XamlSourceFocusNavigationRequest>(
+        reverse ? xaml_hosting::XamlSourceFocusNavigationReason_Last : xaml_hosting::XamlSourceFocusNavigationReason_First,
+        &request));
+
+    ctl::ComPtr<xaml_hosting::IXamlSourceFocusNavigationResult> resultIgnored;
+    IFC_RETURN(NavigateFocusImpl(request.Get(), &resultIgnored));
+
+    return S_OK;
+}
+
+LRESULT CALLBACK DesktopWindowXamlSource::BridgeWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    const auto prevWndProc = reinterpret_cast<WNDPROC>(::GetPropW(hwnd, c_bridgePrevWndProcProp));
+    if (!prevWndProc)
+    {
+        return ::DefWindowProcW(hwnd, msg, wParam, lParam);
+    }
+
+    if (msg == WM_GETDLGCODE)
+    {
+        const LRESULT prevCode = ::CallWindowProcW(prevWndProc, hwnd, msg, wParam, lParam);
+        if (auto owner = static_cast<DesktopWindowXamlSource*>(::GetPropW(hwnd, c_bridgeOwnerProp)))
+        {
+            return prevCode | owner->GetBridgeDialogCode(reinterpret_cast<const MSG*>(lParam));
+        }
+        return prevCode;
+    }
+
+    const UINT enteredByDialogNavigationMessage = GetEnteredByDialogNavigationMessage();
+    if (msg == WM_SETFOCUS && enteredByDialogNavigationMessage && ::GetPropW(hwnd, c_bridgeOwnerProp))
+    {
+        const bool reverse = IsKeyDown(VK_SHIFT);
+        if (IsEnteredByDialogNavigation(hwnd, reinterpret_cast<HWND>(wParam), reverse))
+        {
+            // Let the focus change complete before moving Xaml focus.
+            ::PostMessageW(hwnd, enteredByDialogNavigationMessage, reverse ? 1 : 0, 0);
+        }
+    }
+    else if (enteredByDialogNavigationMessage && msg == enteredByDialogNavigationMessage)
+    {
+        // The host may have moved focus elsewhere since the message was posted.
+        if (::GetFocus() == hwnd)
+        {
+            if (auto owner = static_cast<DesktopWindowXamlSource*>(::GetPropW(hwnd, c_bridgeOwnerProp)))
+            {
+                ctl::ComPtr<DesktopWindowXamlSource> keepAlive(owner);
+                IGNOREHR(keepAlive->OnBridgeEnteredByDialogNavigation(wParam != 0));
+            }
+        }
+        return 0;
+    }
+
+    if (msg == WM_NCDESTROY)
+    {
+        if (::GetWindowLongPtrW(hwnd, GWLP_WNDPROC) == reinterpret_cast<LONG_PTR>(&DesktopWindowXamlSource::BridgeWndProc))
+        {
+            ::SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(prevWndProc));
+        }
+        ::RemovePropW(hwnd, c_bridgeOwnerProp);
+        ::RemovePropW(hwnd, c_bridgePrevWndProcProp);
+    }
+
+    return ::CallWindowProcW(prevWndProc, hwnd, msg, wParam, lParam);
 }
 
 _Check_return_

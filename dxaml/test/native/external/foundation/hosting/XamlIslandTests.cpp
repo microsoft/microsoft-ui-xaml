@@ -3040,6 +3040,258 @@ void XamlIslandTests::EnsureDwxsEventOrderDuringTabTraversal()
     VERIFY_IS_TRUE(areEventLogsSame);
 }
 
+namespace
+{
+    // Sets the calling thread's keyboard state so GetKeyState sees Tab/Shift as down, and restores it on scope exit.
+    struct ScopedFakeKeyState
+    {
+        ScopedFakeKeyState(bool tabDown, bool shiftDown)
+        {
+            VERIFY_IS_TRUE(!!::GetKeyboardState(m_saved));
+            BYTE state[256];
+            memcpy(state, m_saved, sizeof(state));
+            state[VK_TAB] = tabDown ? 0x80 : 0;
+            state[VK_SHIFT] = shiftDown ? 0x80 : 0;
+            state[VK_LSHIFT] = shiftDown ? 0x80 : 0;
+            VERIFY_IS_TRUE(!!::SetKeyboardState(state));
+        }
+
+        ~ScopedFakeKeyState()
+        {
+            ::SetKeyboardState(m_saved);
+        }
+
+        BYTE m_saved[256] {};
+    };
+
+    LRESULT QueryDialogCodeForTab(HWND hwnd)
+    {
+        MSG msg {};
+        msg.hwnd = hwnd;
+        msg.message = WM_KEYDOWN;
+        msg.wParam = VK_TAB;
+        return ::SendMessage(hwnd, WM_GETDLGCODE, VK_TAB, reinterpret_cast<LPARAM>(&msg));
+    }
+}
+
+// Regression test for https://github.com/microsoft/microsoft-ui-xaml/issues/9334: Win32 dialog hosts (IsDialogMessage)
+// ask the island HWND for WM_GETDLGCODE. Without an answer the dialog swallows typed characters and Tab skips the island.
+void XamlIslandTests::DialogHostedIslandAnswersGetDlgCode()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.StartAppOnCurrentThread();
+
+    auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    DesktopWindowXamlSource^ desktopWindowXamlSource;
+    Button^ button1;
+    Button^ button2;
+    HWND bridgeHwnd {};
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        desktopWindowXamlSource = safe_cast<DesktopWindowXamlSource^>(ih1->DesktopWindowXamlSource);
+        auto stackPanel = safe_cast<StackPanel^>(xaml_markup::XamlReader::Load(
+            L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"  <Button x:Name='button1' Width='125' Height='50'>button1</Button>"
+            L"  <Button x:Name='button2' Width='125' Height='50'>button2</Button>"
+            L"</StackPanel>"));
+        button1 = safe_cast<Button^>(stackPanel->FindName("button1"));
+        button2 = safe_cast<Button^>(stackPanel->FindName("button2"));
+        desktopWindowXamlSource->Content = stackPanel;
+
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId {desktopWindowXamlSource->SiteBridge->WindowId.Value},
+            &bridgeHwnd));
+    });
+    LowBudgetWaitForIdle(ih1);
+
+    const LRESULT wantKeys = DLGC_WANTCHARS | DLGC_WANTARROWS;
+
+    auto focusAndVerify = [&](Button^ button, bool shift, bool expectWantTab)
+    {
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::SetFocus(bridgeHwnd);
+            VERIFY_ARE_EQUAL(bridgeHwnd, ::GetFocus());
+            VERIFY_IS_TRUE(button->Focus(Microsoft::UI::Xaml::FocusState::Keyboard));
+        });
+        LowBudgetWaitForIdle(ih1);
+
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_IS_TRUE(static_cast<Platform::Object^>(button) == FocusManager::GetFocusedElement(desktopWindowXamlSource->Content->XamlRoot));
+
+            ScopedFakeKeyState keys(true /* tabDown */, shift);
+            const LRESULT code = QueryDialogCodeForTab(bridgeHwnd);
+            LOG_OUTPUT(L"focused=%s shift=%d -> WM_GETDLGCODE=0x%x", button->Name->Data(), shift, static_cast<int>(code));
+            VERIFY_ARE_EQUAL(wantKeys, code & wantKeys);
+            VERIFY_ARE_EQUAL(expectWantTab, (code & DLGC_WANTTAB) != 0);
+            VERIFY_ARE_EQUAL(0, static_cast<int>(code & (DLGC_WANTALLKEYS | DLGC_WANTMESSAGE)));
+        });
+    };
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        LOG_OUTPUT(L"The island HWND must be a dialog tab stop.");
+        VERIFY_IS_TRUE((::GetWindowLongPtr(bridgeHwnd, GWL_STYLE) & WS_TABSTOP) != 0);
+
+        LOG_OUTPUT(L"Without a Tab message, the island wants characters and arrows but not Tab/Enter/Escape.");
+        const LRESULT code = ::SendMessage(bridgeHwnd, WM_GETDLGCODE, 0, 0);
+        VERIFY_ARE_EQUAL(wantKeys, code & wantKeys);
+        VERIFY_ARE_EQUAL(0, static_cast<int>(code & (DLGC_WANTTAB | DLGC_WANTALLKEYS | DLGC_WANTMESSAGE)));
+    });
+
+    LOG_OUTPUT(L"Tab stays in the island while Xaml has another tab stop, and goes to the dialog at the edge.");
+    focusAndVerify(button1, false /* shift */, true /* expectWantTab */);
+    focusAndVerify(button2, false /* shift */, false /* expectWantTab */);
+    focusAndVerify(button2, true /* shift */, true /* expectWantTab */);
+    focusAndVerify(button1, true /* shift */, false /* expectWantTab */);
+}
+
+// Regression test for https://github.com/microsoft/microsoft-ui-xaml/issues/9334: when the dialog's Tab/Shift+Tab moves
+// Win32 focus into the island, Xaml focus goes to the first/last element instead of the element focused when the island
+// was left (which is at the edge, so the next Tab would leave the island again immediately).
+void XamlIslandTests::DialogTabEntryFocusesFirstOrLastElement()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.StartAppOnCurrentThread();
+
+    auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    DesktopWindowXamlSource^ desktopWindowXamlSource;
+    Button^ button1;
+    Button^ button2;
+    HWND bridgeHwnd {};
+    HWND nativeButtonHwnd {};
+    auto button1GotFocusEvent = std::make_shared<Event>();
+    auto button2GotFocusEvent = std::make_shared<Event>();
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        desktopWindowXamlSource = safe_cast<DesktopWindowXamlSource^>(ih1->DesktopWindowXamlSource);
+        auto stackPanel = safe_cast<StackPanel^>(xaml_markup::XamlReader::Load(
+            L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"  <Button x:Name='button1' Width='125' Height='50'>button1</Button>"
+            L"  <Button x:Name='button2' Width='125' Height='50'>button2</Button>"
+            L"</StackPanel>"));
+        button1 = safe_cast<Button^>(stackPanel->FindName("button1"));
+        button2 = safe_cast<Button^>(stackPanel->FindName("button2"));
+        desktopWindowXamlSource->Content = stackPanel;
+
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId {desktopWindowXamlSource->SiteBridge->WindowId.Value},
+            &bridgeHwnd));
+
+        // A native tab stop next to the island, like an MFC dialog control. With only these two tab stops, the dialog's
+        // Tab and Shift+Tab from the native button both lead to the island.
+        nativeButtonHwnd = ::CreateWindowExW(0, L"BUTTON", L"native", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+            0, 0, 10, 10, ::GetParent(bridgeHwnd), nullptr, nullptr, nullptr);
+        VERIFY_IS_NOT_NULL(nativeButtonHwnd);
+
+        button1->GotFocus += ref new RoutedEventHandler([=](Platform::Object^, RoutedEventArgs^) { button1GotFocusEvent->Set(); });
+        button2->GotFocus += ref new RoutedEventHandler([=](Platform::Object^, RoutedEventArgs^) { button2GotFocusEvent->Set(); });
+    });
+    auto destroyNativeButton = wil::scope_exit([&]()
+    {
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::DestroyWindow(nativeButtonHwnd);
+        });
+    });
+    LowBudgetWaitForIdle(ih1);
+
+    auto gotFocusEventFor = [&](Button^ button)
+    {
+        return button == button1 ? button1GotFocusEvent : button2GotFocusEvent;
+    };
+
+    // Focuses 'leaveFrom' in Xaml, then moves Win32 focus to the native button.
+    auto leaveIslandFrom = [&](Button^ leaveFrom)
+    {
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::SetFocus(bridgeHwnd);
+            VERIFY_ARE_EQUAL(bridgeHwnd, ::GetFocus());
+            VERIFY_IS_TRUE(leaveFrom->Focus(Microsoft::UI::Xaml::FocusState::Keyboard));
+        });
+        LowBudgetWaitForIdle(ih1);
+
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ::SetFocus(nativeButtonHwnd);
+            VERIFY_ARE_EQUAL(nativeButtonHwnd, ::GetFocus());
+        });
+        LowBudgetWaitForIdle(ih1);
+
+        button1GotFocusEvent->Reset();
+        button2GotFocusEvent->Reset();
+    };
+
+    auto verifyXamlFocus = [&](Button^ expectedFocus, Button^ unexpectedFocus)
+    {
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            auto focused = FocusManager::GetFocusedElement(desktopWindowXamlSource->Content->XamlRoot);
+            auto focusedElement = dynamic_cast<Microsoft::UI::Xaml::FrameworkElement^>(focused);
+            LOG_OUTPUT(L"Xaml focus: %s", focusedElement ? focusedElement->Name->Data() : L"<null>");
+            if (expectedFocus)
+            {
+                VERIFY_IS_TRUE(static_cast<Platform::Object^>(expectedFocus) == focused);
+            }
+            if (unexpectedFocus)
+            {
+                VERIFY_IS_FALSE(static_cast<Platform::Object^>(unexpectedFocus) == focused);
+            }
+        });
+    };
+
+    // Moves Win32 focus back to the island the way the dialog manager does (SetFocus while Tab is down).
+    auto enterIslandAndVerify = [&](Button^ leaveFrom, bool tab, bool shift, Button^ expectedFocus, Button^ unexpectedFocus)
+    {
+        leaveIslandFrom(leaveFrom);
+
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            ScopedFakeKeyState keys(tab, shift);
+            ::SetFocus(bridgeHwnd);
+            VERIFY_ARE_EQUAL(bridgeHwnd, ::GetFocus());
+        });
+
+        if (expectedFocus)
+        {
+            gotFocusEventFor(expectedFocus)->WaitForDefault();
+        }
+        LowBudgetWaitForIdle(ih1);
+        verifyXamlFocus(expectedFocus, unexpectedFocus);
+    };
+
+    LOG_OUTPUT(L"Tab into the island focuses the first element.");
+    enterIslandAndVerify(button2, true /* tab */, false /* shift */, button1, nullptr);
+
+    LOG_OUTPUT(L"Shift+Tab into the island focuses the last element.");
+    enterIslandAndVerify(button1, true /* tab */, true /* shift */, button2, nullptr);
+
+    LOG_OUTPUT(L"Focus entering without Tab (e.g. click or activation) doesn't reset Xaml focus to the first element.");
+    enterIslandAndVerify(button2, false /* tab */, false /* shift */, nullptr, button1);
+
+    LOG_OUTPUT(L"End to end through the real dialog manager: IsDialogMessage(Tab) on the native button enters the island.");
+    leaveIslandFrom(button2);
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        ScopedFakeKeyState keys(true /* tabDown */, false /* shiftDown */);
+        MSG msg {};
+        msg.hwnd = nativeButtonHwnd;
+        msg.message = WM_KEYDOWN;
+        msg.wParam = VK_TAB;
+        VERIFY_IS_TRUE(!!::IsDialogMessageW(::GetParent(bridgeHwnd), &msg));
+        VERIFY_ARE_EQUAL(bridgeHwnd, ::GetFocus());
+    });
+    button1GotFocusEvent->WaitForDefault();
+    LowBudgetWaitForIdle(ih1);
+    verifyXamlFocus(button1, nullptr);
+}
+
 void XamlIslandTests::CommandBarFlyoutTest_VerifyCBFOverflowPopup(ContentIsland^ secondaryItemsContentIsland)
 {
     VisualTreeVerifier^ verifier = VisualTreeVerifier::CreateFromVisual(secondaryItemsContentIsland->Root);
