@@ -1,0 +1,60 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.InkCanvasCoveragePage"
+    x:Name="InkCanvasCoverageTestPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Padding="12" RowSpacing="4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Canvases are created in code: custom drying has to be activated before a canvas is first sized, and the
+             release scenarios need the page to hold no other InkCanvas on this thread. -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="4">
+            <Button x:Name="AddCanvasAButton" AutomationProperties.AutomationId="AddCanvasAButton" Content="Add canvas A" Click="OnAddCanvasAClick" />
+            <Button x:Name="AddCanvasBButton" AutomationProperties.AutomationId="AddCanvasBButton" Content="Add canvas B" Click="OnAddCanvasBClick" />
+            <Button x:Name="AddInkCanvasButton" AutomationProperties.AutomationId="AddInkCanvasButton" Content="Add ink canvas" Click="OnAddInkCanvasClick" />
+            <Button x:Name="ReleaseCanvasAButton" AutomationProperties.AutomationId="ReleaseCanvasAButton" Content="Release canvas A" Click="OnReleaseCanvasAClick" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4">
+            <Button x:Name="StallInRenderedButton" AutomationProperties.AutomationId="StallInRenderedButton" Content="Stall in Rendered" Click="OnStallInRenderedClick" />
+            <Button x:Name="SecondDryInRenderingButton" AutomationProperties.AutomationId="SecondDryInRenderingButton" Content="Second dry in Rendering" Click="OnSecondDryInRenderingClick" />
+            <Button x:Name="ReleaseInRenderedButton" AutomationProperties.AutomationId="ReleaseInRenderedButton" Content="Release in Rendered" Click="OnReleaseInRenderedClick" />
+            <Button x:Name="ReleaseInHandlerButton" AutomationProperties.AutomationId="ReleaseInHandlerButton" Content="Release in handler" Click="OnReleaseInHandlerClick" />
+        </StackPanel>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="4">
+            <Button x:Name="ModeInkingButton" AutomationProperties.AutomationId="ModeInkingButton" Content="Inking" Click="OnModeInkingClick" />
+            <Button x:Name="ModeErasingButton" AutomationProperties.AutomationId="ModeErasingButton" Content="Erasing" Click="OnModeErasingClick" />
+            <Button x:Name="CountStrokesButton" AutomationProperties.AutomationId="CountStrokesButton" Content="Count strokes" Click="OnCountStrokesClick" />
+        </StackPanel>
+
+        <!-- State read by the interaction tests through UIA. -->
+        <StackPanel Grid.Row="3" Spacing="2">
+            <TextBlock x:Name="StatusA" AutomationProperties.AutomationId="StatusA" Text="label=A;none" />
+            <TextBlock x:Name="StatusB" AutomationProperties.AutomationId="StatusB" Text="label=B;none" />
+            <TextBlock x:Name="StatusReleased" AutomationProperties.AutomationId="StatusReleased" Text="released=0" />
+            <TextBlock x:Name="StatusInk" AutomationProperties.AutomationId="StatusInk" Text="collected=0;collectedStrokes=0;erased=0;erasedStrokes=0" />
+            <TextBlock x:Name="StatusError" AutomationProperties.AutomationId="StatusError" Text="none" />
+            <TextBlock x:Name="StrokeCountText" AutomationProperties.AutomationId="StrokeCountText" Text="unknown" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="4" Spacing="4" VerticalAlignment="Top">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Border x:Name="HostA" BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}" BorderThickness="1" Width="342" Height="122" />
+                <Border x:Name="HostB" BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}" BorderThickness="1" Width="342" Height="122" />
+            </StackPanel>
+            <!-- Default drying (the presenter dries its own strokes); mouse inking and erasing. -->
+            <Border x:Name="InkHost" BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}" BorderThickness="1" Width="402" Height="142" HorizontalAlignment="Left" />
+        </StackPanel>
+    </Grid>
+</local:TestPage>
