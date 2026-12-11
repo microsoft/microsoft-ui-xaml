@@ -272,6 +272,46 @@ namespace
         }
         return intervals;
     }
+
+    struct CurveCase
+    {
+        const wchar_t* name;
+        double thickness;
+        Spine spine;
+        Path^ shape;
+    };
+
+    // Compares the hit test with the distance from the curve for the points of a grid around it: a point is hit if it is closer
+    // than the pen radius. Points near the boundary of the stroke and points whose closest curve point is at an end, where
+    // the flat cap cuts the stroke, are skipped. Returns the number of points compared. UI thread.
+    int CompareCurveHitTestWithDistance(Canvas^ root, const CurveCase& curve, HitChecker& checker)
+    {
+        const double radius = curve.thickness / 2;
+        double minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+        for (const Pt& p : curve.spine.points)
+        {
+            minX = (std::min)(minX, p.x); maxX = (std::max)(maxX, p.x);
+            minY = (std::min)(minY, p.y); maxY = (std::max)(maxY, p.y);
+        }
+        int compared = 0;
+        for (double y = minY - radius - 6; y <= maxY + radius + 6; y += 12)
+        {
+            for (double x = minX - radius - 6; x <= maxX + radius + 6; x += 12)
+            {
+                size_t nearest = 0;
+                const double distance = curve.spine.DistanceTo({ x, y }, &nearest);
+                const size_t last = curve.spine.points.size() - 1;
+                if (std::fabs(distance - radius) < 1.5 || nearest < last / 50 || nearest > last - last / 50)
+                {
+                    continue;
+                }
+                ++compared;
+                checker.Expect(IsPointHit(root, curve.shape, static_cast<float>(x), static_cast<float>(y)), distance < radius,
+                    DescribePoint(curve.name, x, y));
+            }
+        }
+        return compared;
+    }
 }
 
 bool StrokeHitTestCoverageIntegrationTests::ClassSetup()
@@ -359,6 +399,42 @@ void StrokeHitTestCoverageIntegrationTests::VerifyRoundJoinStrokeHitTestFollowsC
             {
                 checker.Expect(hitAt(1.04), false, name + L", just outside the radius");
                 checker.Expect(hitAt(1.5), false, name + L", well outside the radius");
+
+                // The outside of the join is a circular arc around the vertex between the normals of the two segments: sweep
+                // it, so that the wedge reaches both of its ends and the rail continues from the end of the arc.
+                const double firstAngle = -c_pi / 2;
+                for (int step = 0; step <= 12; ++step)
+                {
+                    const double angle = firstAngle + turn * step / 12.0;
+                    const Pt direction = { std::cos(angle), std::sin(angle) };
+                    auto hitOnArc = [&](double factor)
+                    {
+                        const Pt p = corner.vertex + direction * (factor * radius);
+                        return IsPointHit(root, corner.shape, static_cast<float>(p.x), static_cast<float>(p.y));
+                    };
+                    const std::wstring where = name + L", arc step " + std::to_wstring(step);
+                    checker.Expect(hitOnArc(0.9), true, where + L", inside the arc");
+                    checker.Expect(hitOnArc(1.06), false, where + L", just outside the arc");
+                    checker.Expect(hitOnArc(1.15), false, where + L", outside the arc");
+                }
+
+                // Along the edges next to the join, at the same side as the arc: hit inside the pen radius, miss outside it.
+                const Pt incoming = { 1, 0 };
+                const Pt outgoing = { std::cos(turn), std::sin(turn) };
+                const Pt incomingNormal = { 0, -1 };
+                const Pt outgoingNormal = { std::sin(turn), -std::cos(turn) };
+                for (double along : { 0.0, 3.0, 8.0, 20.0 })
+                {
+                    const Pt afterInside = corner.vertex + outgoing * along + outgoingNormal * (0.96 * radius);
+                    const Pt afterOutside = corner.vertex + outgoing * along + outgoingNormal * (1.06 * radius);
+                    const Pt beforeInside = corner.vertex - incoming * along + incomingNormal * (0.96 * radius);
+                    const Pt beforeOutside = corner.vertex - incoming * along + incomingNormal * (1.06 * radius);
+                    const std::wstring where = name + L", " + std::to_wstring(static_cast<int>(along)) + L" along the edge";
+                    checker.Expect(IsPointHit(root, corner.shape, static_cast<float>(afterInside.x), static_cast<float>(afterInside.y)), true, where + L" after the join, inside");
+                    checker.Expect(IsPointHit(root, corner.shape, static_cast<float>(afterOutside.x), static_cast<float>(afterOutside.y)), false, where + L" after the join, outside");
+                    checker.Expect(IsPointHit(root, corner.shape, static_cast<float>(beforeInside.x), static_cast<float>(beforeInside.y)), true, where + L" before the join, inside");
+                    checker.Expect(IsPointHit(root, corner.shape, static_cast<float>(beforeOutside.x), static_cast<float>(beforeOutside.y)), false, where + L" before the join, outside");
+                }
             }
             else
             {
@@ -537,15 +613,19 @@ void StrokeHitTestCoverageIntegrationTests::VerifyHairpinJoinsStrokeHitTestExten
         const wchar_t* name;
         double y;
         Path^ shape;
+        bool longReturn = false;   // the returning segment runs past the start of the first one
     };
-    std::vector<Hairpin> hairpins = { { PenLineJoin::Bevel, L"Bevel", 80, nullptr }, { PenLineJoin::Round, L"Round", 200, nullptr }, { PenLineJoin::Miter, L"Miter", 320, nullptr } };
+    std::vector<Hairpin> hairpins = { { PenLineJoin::Bevel, L"Bevel", 80, nullptr }, { PenLineJoin::Round, L"Round", 200, nullptr }, { PenLineJoin::Miter, L"Miter", 320, nullptr },
+        { PenLineJoin::Bevel, L"Bevel, long return", 400, nullptr, true }, { PenLineJoin::Round, L"Round, long return", 470, nullptr, true },
+        { PenLineJoin::Miter, L"Miter, long return", 540, nullptr, true } };
 
     std::vector<Path^> shapes;
     RunOnUIThread([&]()
     {
         for (auto& hairpin : hairpins)
         {
-            hairpin.shape = PolylinePath({ { 100, hairpin.y }, { 200, hairpin.y }, { 100, hairpin.y } }, false);
+            hairpin.shape = hairpin.longReturn ? PolylinePath({ { 200, hairpin.y }, { 300, hairpin.y }, { 100, hairpin.y } }, false)
+                                               : PolylinePath({ { 100, hairpin.y }, { 200, hairpin.y }, { 100, hairpin.y } }, false);
             hairpin.shape->StrokeThickness = thickness;
             hairpin.shape->StrokeLineJoin = hairpin.join;
             shapes.push_back(hairpin.shape);
@@ -561,6 +641,22 @@ void StrokeHitTestCoverageIntegrationTests::VerifyHairpinJoinsStrokeHitTestExten
         {
             auto hit = [&](double x, double dy) { return IsPointHit(root, h.shape, static_cast<float>(x), static_cast<float>(h.y + dy)); };
             const std::wstring name = std::wstring(h.name) + L" hairpin";
+            if (h.longReturn)
+            {
+                // The segment returns past the start of the first one, so the part beyond the start is covered by the
+                // returning segment alone: its rails must continue from the right sides after the turn.
+                for (double x : { 120.0, 150.0, 180.0, 250.0 })
+                {
+                    checker.Expect(hit(x, 0), true, name + L", on the line, x " + std::to_wstring(static_cast<int>(x)));
+                    checker.Expect(hit(x, 8), true, name + L", 8 below the line, x " + std::to_wstring(static_cast<int>(x)));
+                    checker.Expect(hit(x, -8), true, name + L", 8 above the line, x " + std::to_wstring(static_cast<int>(x)));
+                    checker.Expect(hit(x, 14), false, name + L", 14 below the line, x " + std::to_wstring(static_cast<int>(x)));
+                    checker.Expect(hit(x, -14), false, name + L", 14 above the line, x " + std::to_wstring(static_cast<int>(x)));
+                }
+                checker.Expect(hit(105, 0), true, name + L", just before the end of the returning segment");
+                checker.Expect(hit(95, 0), false, name + L", beyond the end of the returning segment");
+                continue;
+            }
             checker.Expect(hit(150, 0), true, name + L", body");
             checker.Expect(hit(195, 0), true, name + L", just before the vertex");
             checker.Expect(hit(150, 12), false, name + L", beside the body");
@@ -727,14 +823,7 @@ void StrokeHitTestCoverageIntegrationTests::VerifyCurvedStrokeHitTestMatchesDist
 {
     TestCleanupWrapper cleanup;
 
-    struct Curve
-    {
-        const wchar_t* name;
-        double thickness;
-        Spine spine;
-        Path^ shape;
-    };
-    std::vector<Curve> curves;
+    std::vector<CurveCase> curves;
     // Tight arches turning clockwise and counterclockwise, with a pen radius of 60 on curves whose radius of
     // curvature is smaller than that, and circle arcs of radius 30 under a pen radius of 50.
     curves.push_back({ L"cubic arch, clockwise", 120, CubicSpine({ 100, 250 }, { 100, 100 }, { 200, 100 }, { 200, 250 }), nullptr });
@@ -764,33 +853,7 @@ void StrokeHitTestCoverageIntegrationTests::VerifyCurvedStrokeHitTestMatchesDist
     {
         for (const auto& curve : curves)
         {
-            const double radius = curve.thickness / 2;
-            double minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
-            for (const Pt& p : curve.spine.points)
-            {
-                minX = (std::min)(minX, p.x); maxX = (std::max)(maxX, p.x);
-                minY = (std::min)(minY, p.y); maxY = (std::max)(maxY, p.y);
-            }
-            int compared = 0;
-            for (double y = minY - radius - 6; y <= maxY + radius + 6; y += 12)
-            {
-                for (double x = minX - radius - 6; x <= maxX + radius + 6; x += 12)
-                {
-                    size_t nearest = 0;
-                    const double distance = curve.spine.DistanceTo({ x, y }, &nearest);
-                    // Skip points near the boundary, and points whose closest curve point is at an end, where the
-                    // flat cap cuts the stroke.
-                    const size_t last = curve.spine.points.size() - 1;
-                    if (std::fabs(distance - radius) < 1.5 || nearest < last / 50 || nearest > last - last / 50)
-                    {
-                        continue;
-                    }
-                    ++compared;
-                    checker.Expect(IsPointHit(root, curve.shape, static_cast<float>(x), static_cast<float>(y)), distance < radius,
-                        DescribePoint(curve.name, x, y));
-                }
-            }
-            comparedPerCurve.push_back(compared);
+            comparedPerCurve.push_back(CompareCurveHitTestWithDistance(root, curve, checker));
         }
     });
     VERIFY_ARE_EQUAL(curves.size(), comparedPerCurve.size());
@@ -800,6 +863,126 @@ void StrokeHitTestCoverageIntegrationTests::VerifyCurvedStrokeHitTestMatchesDist
         VERIFY_IS_TRUE(comparedPerCurve[i] > 100);
     }
     checker.Verify(500);
+}
+
+void StrokeHitTestCoverageIntegrationTests::VerifyCuspedLoopedAndSCurvedCubicStrokesHitTestMatchesDistanceFromCurve()
+{
+    TestCleanupWrapper cleanup;
+
+    // Cubics whose tangent reverses at a cusp, loops, bends back and changes its turning direction (an S), so that the
+    // offset rails fold and unfold on either side of the stroke, in both traversal directions.
+    struct Spec
+    {
+        const wchar_t* name;
+        double thickness;
+        Pt origin;
+        Pt p[4];
+    };
+    const Spec specs[] = {
+        { L"cusp", 60, { 40, 100 }, { { 0, 0 }, { 100, 100 }, { 0, 100 }, { 100, 0 } } },
+        { L"cusp, reversed", 60, { 300, 100 }, { { 100, 0 }, { 0, 100 }, { 100, 100 }, { 0, 0 } } },
+        { L"near cusp", 60, { 560, 100 }, { { 0, 0 }, { 100, 100 }, { 0, 110 }, { 100, 0 } } },
+        { L"loop", 60, { 40, 330 }, { { 0, 0 }, { 150, 150 }, { -50, 150 }, { 100, 0 } } },
+        { L"S curve", 80, { 330, 330 }, { { 0, 0 }, { 0, 100 }, { 100, 0 }, { 100, 100 } } },
+        { L"hook", 80, { 560, 330 }, { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 20, 100 } } },
+    };
+    const double scale = 1.5;
+
+    std::vector<CurveCase> curves;
+    for (const Spec& spec : specs)
+    {
+        Pt q[4];
+        for (int i = 0; i < 4; ++i)
+        {
+            q[i] = spec.origin + spec.p[i] * scale;
+        }
+        curves.push_back({ spec.name, spec.thickness, CubicSpine(q[0], q[1], q[2], q[3]), nullptr });
+    }
+
+    std::vector<Path^> shapes;
+    RunOnUIThread([&]()
+    {
+        for (size_t i = 0; i < curves.size(); ++i)
+        {
+            Pt q[4];
+            for (int j = 0; j < 4; ++j)
+            {
+                q[j] = specs[i].origin + specs[i].p[j] * scale;
+            }
+            curves[i].shape = CubicPath(q[0], q[1], q[2], q[3]);
+            curves[i].shape->StrokeThickness = curves[i].thickness;
+            shapes.push_back(curves[i].shape);
+        }
+    });
+    Canvas^ root = ShowShapes(shapes);
+    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+
+    HitChecker checker;
+    std::vector<int> comparedPerCurve;
+    RunOnUIThread([&]()
+    {
+        for (const auto& curve : curves)
+        {
+            comparedPerCurve.push_back(CompareCurveHitTestWithDistance(root, curve, checker));
+        }
+    });
+    VERIFY_ARE_EQUAL(curves.size(), comparedPerCurve.size());
+    for (size_t i = 0; i < comparedPerCurve.size(); ++i)
+    {
+        LOG_OUTPUT(L"%s: %d points compared", curves[i].name, comparedPerCurve[i]);
+        VERIFY_IS_TRUE(comparedPerCurve[i] > 100);
+    }
+    checker.Verify(600);
+}
+
+void StrokeHitTestCoverageIntegrationTests::VerifyTinyDashArrayIsScaledUpAndRendersHalfCovered()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(800, 600), 1.0f);
+
+    // A dash array whose total length (0.002 times the thickness of 20) is below the minimum of 0.1 is scaled up to 0.1,
+    // keeping the proportions: dashes and gaps of 0.05 each, which the rasterizer covers by half. A pattern that
+    // collapsed the dashes would leave the stroke nearly transparent, and one that dropped the gaps fully opaque.
+    Canvas^ root = nullptr;
+    xaml_shapes::Path^ tiny = nullptr;
+    auto release = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            tiny = nullptr;
+            root = nullptr;
+            wh->WindowContent = nullptr;
+        });
+    });
+    RunOnUIThread([&]()
+    {
+        root = safe_cast<Canvas^>(xaml_markup::XamlReader::Load(ref new Platform::String((std::wstring(L"<Canvas ") + c_ns + L" Width='800' Height='600'>"
+            L"  <Path x:Name='tiny' Data='M 10,200 L 310,200' Stroke='Red' StrokeThickness='20' StrokeDashArray='0.001 0.001'/>"
+            L"</Canvas>").c_str())));
+        tiny = safe_cast<Path^>(root->FindName(L"tiny"));
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_NOT_NULL(tiny);
+
+    // The capture is cropped to the stroke: 300 wide and 20 high.
+    auto capture = CaptureElement(tiny, 1.0);
+    VERIFY_ARE_EQUAL(300, capture->width);
+    VERIFY_ARE_EQUAL(20, capture->height);
+    for (int x : { 20, 100, 150, 220, 280 })
+    {
+        for (int y : { 3, 10, 16 })
+        {
+            const uint32_t pixel = capture->pixels[static_cast<size_t>(y) * capture->width + x];
+            const uint32_t alpha = pixel >> 24;
+            const uint32_t red = (pixel >> 16) & 0xFF;
+            LOG_OUTPUT(L"Pixel (%d, %d) = %08x", x, y, pixel);
+            VERIFY_IS_TRUE(alpha >= 0x60 && alpha <= 0xA0);
+            // Premultiplied: the red channel follows the alpha of the red stroke.
+            VERIFY_IS_TRUE(red >= alpha - 4 && red <= alpha + 4);
+        }
+    }
 }
 
 void StrokeHitTestCoverageIntegrationTests::VerifyThinAndDegenerateStrokesStrokeHitTest()

@@ -548,6 +548,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             { L"AutoReverse", L"Duration='0:0:1' AutoReverse='True'", L"", false },
             { L"RepeatForever", L"Duration='0:0:1' RepeatBehavior='Forever'", L"", false },
             { L"RepeatDuration", L"Duration='0:0:1' RepeatBehavior='0:0:2'", L"", false },
+            // A repeat count of zero makes the storyboard last no time at all.
+            { L"RepeatZeroCount", L"Duration='0:0:1' RepeatBehavior='0x'", L"", true },
             // An empty storyboard of unlimited duration may be completed at once; one with an animation is not.
             { L"DurationForever", L"Duration='Forever'",
                 L"<DoubleAnimation Storyboard.TargetName='target' Storyboard.TargetProperty='Opacity' To='0.9' Duration='0:0:1'/>", false },

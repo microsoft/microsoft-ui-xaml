@@ -176,6 +176,41 @@ private:
     event bindable::NotifyCollectionChangedEventHandler^ m_collectionChanged;
 };
 
+// Read-only IVector<Object> that is neither an IBindableVector nor observable: the interfaces of the runtime class are
+// IVector<Object> and IIterable<Object> only.
+ref class IntIndexerPlainGenericVector sealed : wfc::IVector<Object^>
+{
+internal:
+    IntIndexerPlainGenericVector(std::vector<Object^> items) : m_items(std::move(items)) {}
+
+public:
+    virtual Object^ GetAt(unsigned int index)
+    {
+        if (index >= m_items.size()) { throw ref new Platform::OutOfBoundsException(); }
+        return m_items[index];
+    }
+
+    property unsigned int Size
+    {
+        virtual unsigned int get() { return static_cast<unsigned int>(m_items.size()); }
+    }
+
+    virtual wfc::IVectorView<Object^>^ GetView() { throw ref new Platform::NotImplementedException(); }
+    virtual bool IndexOf(Object^, unsigned int*) { throw ref new Platform::NotImplementedException(); }
+    virtual void SetAt(unsigned int, Object^) { throw ref new Platform::NotImplementedException(); }
+    virtual void InsertAt(unsigned int, Object^) { throw ref new Platform::NotImplementedException(); }
+    virtual void RemoveAt(unsigned int) { throw ref new Platform::NotImplementedException(); }
+    virtual void Append(Object^) { throw ref new Platform::NotImplementedException(); }
+    virtual void RemoveAtEnd() { throw ref new Platform::NotImplementedException(); }
+    virtual void Clear() { throw ref new Platform::NotImplementedException(); }
+    virtual unsigned int GetMany(unsigned int, Platform::WriteOnlyArray<Object^>^) { throw ref new Platform::NotImplementedException(); }
+    virtual void ReplaceAll(const Platform::Array<Object^>^) { throw ref new Platform::NotImplementedException(); }
+    virtual wfc::IIterator<Object^>^ First() { throw ref new Platform::NotImplementedException(); }
+
+private:
+    std::vector<Object^> m_items;
+};
+
 // Read-only IBindableVectorView, which is neither an IVector nor an IVectorView<Object>.
 ref class IntIndexerBindableVectorView sealed : bindable::IBindableVectorView
 {
@@ -319,6 +354,12 @@ void IntIndexerPathStepCoverageIntegrationTests::VerifyIntegerIndexerBindsEveryV
         plain->Replace(1, BoxString(L"uno"));
         observed.Expect(plainFirst, L"one", L"Plain vector: a change is not observed");
         observed.Expect(BindText(L"[1]", plain, L"fb"), L"uno", L"Plain vector: a new binding reads the current item");
+
+        // IVector<Object> only, not IBindableVector.
+        auto genericVector = ref new IntIndexerPlainGenericVector(StringItems({ L"g0", L"g1", L"g2" }));
+        observed.Expect(BindText(L"[1]", genericVector, L"fb"), L"g1", L"IVector: item at the index");
+        observed.Expect(BindText(L"[2]", genericVector, L"fb"), L"g2", L"IVector: last item");
+        observed.Expect(BindText(L"[3]", genericVector, L"fb"), L"fb", L"IVector: an index beyond the end uses FallbackValue");
 
         // IVectorView<Object>.
         auto vectorView = ref new Platform::Collections::VectorView<Object^>(StringItems({ L"a", L"b", L"c" }));

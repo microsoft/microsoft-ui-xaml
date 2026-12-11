@@ -46,6 +46,14 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Hit testing thick strokes of tight cubic and arc curves, bending either way and with the pen radius larger than the radius of curvature, hits exactly the points closer to the curve than half the thickness (away from the flat ends).")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(VerifyCuspedLoopedAndSCurvedCubicStrokesHitTestMatchesDistanceFromCurve)
+        TEST_METHOD_PROPERTY(L"Description", L"Hit testing thick strokes of cubics with a cusp, a loop, an S shape and a hook, in both traversal directions, hits exactly the points closer to the curve than half the thickness (away from the flat ends), also where the offset rails fold.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyTinyDashArrayIsScaledUpAndRendersHalfCovered)
+        TEST_METHOD_PROPERTY(L"Description", L"A dash array whose total length is below the minimum is scaled up to it with its proportions, so a pattern of equal dashes and gaps renders at about half coverage along the whole stroke.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(VerifyThinAndDegenerateStrokesStrokeHitTest)
         TEST_METHOD_PROPERTY(L"Description", L"Strokes thinner than a hit-test tolerance and with dash patterns far shorter than it still hit along their path, a figure with a single point has no stroke, and an arc with a zero radius is drawn as a straight line.")
     END_TEST_METHOD()

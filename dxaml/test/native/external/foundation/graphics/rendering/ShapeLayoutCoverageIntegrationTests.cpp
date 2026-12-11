@@ -131,6 +131,40 @@ bool ShapeLayoutCoverageIntegrationTests::TestCleanup()
     return true;
 }
 
+void ShapeLayoutCoverageIntegrationTests::VerifyDashedRectangleStrokeBoundsStopWhereNoDashTouchesTheSide()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(800, 600), 1.0f);
+
+    // Rectangles of 208x12 with a pen of 4 around the outline of 204x8. The dashes of 12 (3 times the pen) are longer than
+    // the 8 high sides, so the stroke may not touch every side: the bounds of the stroke are then worked out from
+    // the dashes, and the right side, which falls into a gap, does not widen them. With dashes of 4 (1 times the pen) a dash
+    // touches every side, and the bounds are the outline widened by the pen like those of the solid stroke.
+    Scene scene(L"<Canvas {NS} Width='800' Height='600'>"
+        L"<Rectangle x:Name='solid' Stroke='Red' StrokeThickness='4' Width='208' Height='12' Canvas.Left='10' Canvas.Top='10'/>"
+        L"<Rectangle x:Name='longDashes' Stroke='Red' StrokeThickness='4' StrokeDashArray='3 3' Width='208' Height='12' Canvas.Left='10' Canvas.Top='60'/>"
+        L"<Rectangle x:Name='shortDashes' Stroke='Red' StrokeThickness='4' StrokeDashArray='1 1' Width='208' Height='12' Canvas.Left='10' Canvas.Top='110'/>"
+        L"</Canvas>");
+
+    struct Expected
+    {
+        const wchar_t* name;
+        int width;
+        int height;
+    };
+    for (const Expected& expected : { Expected{ L"solid", 208, 12 }, Expected{ L"shortDashes", 208, 12 }, Expected{ L"longDashes", 206, 12 } })
+    {
+        UIElement^ element = nullptr;
+        RunOnUIThread([&]() { element = scene.Find<UIElement>(expected.name); });
+        // The capture is cropped to the bounds of what is rendered.
+        auto capture = CaptureElement(element, 1.0);
+        LOG_OUTPUT(L"%s: capture %dx%d, expected %dx%d", expected.name, capture->width, capture->height, expected.width, expected.height);
+        VERIFY_ARE_EQUAL(expected.width, capture->width);
+        VERIFY_ARE_EQUAL(expected.height, capture->height);
+    }
+}
+
 void ShapeLayoutCoverageIntegrationTests::VerifyRectangleAndEllipseStretchModesShapeTheHitTestArea()
 {
     TestCleanupWrapper cleanup;

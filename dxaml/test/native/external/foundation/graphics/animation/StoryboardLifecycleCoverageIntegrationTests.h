@@ -30,6 +30,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Pause and Resume on a storyboard that was never begun succeed without starting it; a later Begin runs the animation to its end value.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(VerifyRunningStoryboardKeepsAdvancingAcrossPauseAndResume)
+        TEST_METHOD_PROPERTY(L"Description", L"Resuming a running storyboard changes nothing, a paused one holds its dependent and independent animated values, and resuming it continues them from where they stopped to the end, where it completes once.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(VerifyDispatcherTimerKeepsTickingAcrossSuspendAndResumeOfAnimations)
         TEST_METHOD_PROPERTY(L"Description", L"A running DispatcherTimer, which the time manager keeps beside the animations, is not paused or stopped by suspending and resuming the animations: it keeps raising Tick before, between and after the suspend and resume.")
     END_TEST_METHOD()

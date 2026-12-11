@@ -22,6 +22,10 @@ public:
     TEST_METHOD_SETUP(TestSetup)
     TEST_METHOD_CLEANUP(TestCleanup)
 
+    BEGIN_TEST_METHOD(VerifyDashedRectangleStrokeBoundsStopWhereNoDashTouchesTheSide)
+        TEST_METHOD_PROPERTY(L"Description", L"The rendered bounds of a dashed rectangle outline are widened by the pen only when a dash touches every side: with dashes longer than a side, the side that falls into a gap does not widen them, while short dashes and a solid pen widen them on every side.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(VerifyRectangleAndEllipseStretchModesShapeTheHitTestArea)
         TEST_METHOD_PROPERTY(L"Description", L"A Rectangle and an Ellipse with an explicit size hit test only inside the area their Stretch mode gives them: the full size for Fill, the largest square (or circle) at the origin for Uniform, a square (or circle) of the larger side for UniformToFill, and nothing for None.")
     END_TEST_METHOD()

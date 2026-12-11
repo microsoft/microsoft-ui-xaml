@@ -22,6 +22,12 @@ public:
     TEST_METHOD_SETUP(TestSetup)
     TEST_METHOD_CLEANUP(TestCleanup)
 
+    BEGIN_TEST_METHOD(VerifyTransformAnimationsRenderMidwayLikeTheStaticMidValue)
+        TEST_METHOD_PROPERTY(L"Description", L"An animation of a transform center, skew angle, rotation center or projection offset that is sought to its middle and paused renders exactly like the same element with the halfway value set statically, and differently from the starting value.")
+    END_TEST_METHOD()
+    BEGIN_TEST_METHOD(VerifyEasingCurvesRenderedInCompositionFollowTheirCurves)
+        TEST_METHOD_PROPERTY(L"Description", L"A scale animation with each easing function in each easing mode, sought to 50% and to 75% and paused, renders at the width the curve gives, as captured from the composition.")
+    END_TEST_METHOD()
     BEGIN_TEST_METHOD(VerifyTransformCenterSkewAndProjectionAnimationsReachFinalState)
         TEST_METHOD_PROPERTY(L"Description", L"Animating the center points of scale, rotate, skew and composite transforms, the skew angles and PlaneProjection.LocalOffsetY ends with the same element bounds as setting the final value directly, and different bounds from the starting value.")
     END_TEST_METHOD()

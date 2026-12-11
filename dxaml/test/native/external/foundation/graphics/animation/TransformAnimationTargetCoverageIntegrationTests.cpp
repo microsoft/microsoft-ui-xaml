@@ -9,8 +9,10 @@
 #include <TestCleanupWrapper.h>
 #include <GuardedUIThreadHelpers.h>
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <functional>
+#include <utility>
 #include <vector>
 #undef GetCurrentTime
 
@@ -162,6 +164,97 @@ namespace
             L"LocalOffsetY", 0, 50, false, {} });
         return cases;
     }
+
+    struct EasingCurve
+    {
+        const wchar_t* name;
+        std::function<EasingFunctionBase^()> make;
+        std::function<double(double)> easeIn;    // The curve in EaseIn mode for t in [0, 1].
+    };
+
+    const EasingMode c_easingModes[] = { EasingMode::EaseIn, EasingMode::EaseOut, EasingMode::EaseInOut };
+
+    std::vector<EasingCurve> MakeEasingCurves()
+    {
+        auto power = [](double n) { return [n](double t) { return std::pow(t, n); }; };
+        return
+        {
+            { L"QuadraticEase", []() { return ref new QuadraticEase(); }, power(2) },
+            { L"QuarticEase", []() { return ref new QuarticEase(); }, power(4) },
+            { L"QuinticEase", []() { return ref new QuinticEase(); }, power(5) },
+            { L"PowerEase(3)", []() { auto e = ref new PowerEase(); e->Power = 3; return e; }, power(3) },
+            { L"SineEase", []() { return ref new SineEase(); }, [](double t) { return 1.0 - std::cos(t * 3.14159265358979323846 / 2.0); } },
+        };
+    }
+
+    double ExpectedEasingProgress(const EasingCurve& curve, EasingMode mode, double t)
+    {
+        switch (mode)
+        {
+        case EasingMode::EaseIn: return curve.easeIn(t);
+        case EasingMode::EaseOut: return 1.0 - curve.easeIn(1.0 - t);
+        default: return t < 0.5 ? curve.easeIn(2.0 * t) / 2.0 : 1.0 - curve.easeIn(2.0 * (1.0 - t)) / 2.0;
+        }
+    }
+
+    // Two small blue squares at the corners of the 300x200 panel keep a capture of it at its full size, whatever the
+    // red rectangle in it does, so that captures of different panels line up pixel by pixel.
+    void AddCornerAnchors(Canvas^ panel)
+    {
+        for (const auto& corner : { std::make_pair(0.0, 0.0), std::make_pair(296.0, 196.0) })
+        {
+            auto anchor = ref new xaml_shapes::Rectangle();
+            anchor->Width = 4;
+            anchor->Height = 4;
+            anchor->Fill = ref new SolidColorBrush(Microsoft::UI::ColorHelper::FromArgb(0xFF, 0, 0, 0xFF));
+            Canvas::SetLeft(anchor, corner.first);
+            Canvas::SetTop(anchor, corner.second);
+            panel->Children->Append(anchor);
+        }
+    }
+
+    // The number of pixels whose channels differ by more than a small amount; the captures must have the same size.
+    int CountDifferentPixels(const CapturedPixels& left, const CapturedPixels& right)
+    {
+        if (left.width != right.width || left.height != right.height || left.pixels.size() != right.pixels.size())
+        {
+            return INT_MAX;
+        }
+        int different = 0;
+        for (size_t i = 0; i < left.pixels.size(); ++i)
+        {
+            for (int shift = 0; shift < 32; shift += 8)
+            {
+                const int a = static_cast<int>((left.pixels[i] >> shift) & 0xFF);
+                const int b = static_cast<int>((right.pixels[i] >> shift) & 0xFF);
+                if (std::abs(a - b) > 24)
+                {
+                    ++different;
+                    break;
+                }
+            }
+        }
+        return different;
+    }
+
+    // The right edge of the red pixels (opaque red) in the given rectangle of a capture, relative to the left of the
+    // rectangle, as a width; 0 if there are none.
+    int RedWidthIn(const CapturedPixels& capture, int left, int top, int width, int height)
+    {
+        int rightmost = -1;
+        for (int y = top; y < top + height && y < capture.height; ++y)
+        {
+            for (int x = left; x < left + width && x < capture.width; ++x)
+            {
+                const uint32_t pixel = capture.pixels[static_cast<size_t>(y) * capture.width + x];
+                if ((pixel >> 24) == 0xFF && ((pixel >> 16) & 0xFF) > 0xC0 && (pixel & 0xFF) < 0x40)
+                {
+                    rightmost = (std::max)(rightmost, x);
+                }
+            }
+        }
+        return rightmost < 0 ? 0 : rightmost - left + 1;
+    }
 }
 
 bool TransformAnimationTargetCoverageIntegrationTests::ClassSetup()
@@ -181,6 +274,210 @@ bool TransformAnimationTargetCoverageIntegrationTests::TestCleanup()
     TestServices::WindowHelper->ShutdownXaml();
     TestServices::WindowHelper->VerifyTestCleanup();
     return true;
+}
+
+void TransformAnimationTargetCoverageIntegrationTests::VerifyTransformAnimationsRenderMidwayLikeTheStaticMidValue()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(1000, 250), 1.0f);
+
+    for (const TransformCase& testCase : MakeTransformCases())
+    {
+        const double mid = (testCase.from + testCase.to) / 2;
+        LOG_OUTPUT(L"Animating %s from %.0f to %.0f, paused at %.1f", testCase.name, testCase.from, testCase.to, mid);
+
+        Canvas^ initialPanel = nullptr;   // Static starting value.
+        Canvas^ midPanel = nullptr;       // Static value halfway.
+        Canvas^ animatedPanel = nullptr;  // Starts like initialPanel; its animation is paused halfway.
+        Storyboard^ storyboard = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            ReleaseOnUIThread([&]()
+            {
+                if (storyboard != nullptr)
+                {
+                    storyboard->Stop();
+                }
+                storyboard = nullptr;
+                initialPanel = midPanel = animatedPanel = nullptr;
+            });
+        });
+
+        DependencyObject^ target = nullptr;
+        RunOnUIThread([&]()
+        {
+            UIElement^ rect = nullptr;
+            initialPanel = MakePanel(&rect);
+            testCase.apply(rect, testCase.from);
+            AddCornerAnchors(initialPanel);
+            midPanel = MakePanel(&rect);
+            testCase.apply(rect, mid);
+            AddCornerAnchors(midPanel);
+            animatedPanel = MakePanel(&rect);
+            target = testCase.apply(rect, testCase.from);
+            AddCornerAnchors(animatedPanel);
+
+            auto root = ref new StackPanel();
+            root->Orientation = Orientation::Horizontal;
+            root->Children->Append(initialPanel);
+            root->Children->Append(midPanel);
+            root->Children->Append(animatedPanel);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+        VERIFY_IS_NOT_NULL(animatedPanel);
+        VERIFY_IS_NOT_NULL(target);
+
+        // A linear animation of four seconds, sought to its middle and paused: it holds the halfway value.
+        RunOnUIThread([&]()
+        {
+            auto animation = MakeDoubleAnimation(target, testCase.property, 4 * c_oneSecond);
+            animation->From = testCase.from;
+            animation->To = testCase.to;
+            storyboard = MakeStoryboard({ animation });
+            storyboard->Begin();
+            storyboard->Pause();
+            storyboard->Seek(Ticks(2 * c_oneSecond));
+        });
+
+        auto initialCapture = CaptureElement(initialPanel, 300);
+        auto midCapture = CaptureElement(midPanel, 300);
+        std::shared_ptr<CapturedPixels> animatedCapture;
+        int differentFromMid = INT_MAX;
+        // The composition catches up with the seek within a few frames.
+        for (int attempt = 0; attempt < 10 && differentFromMid > 60; ++attempt)
+        {
+            wh->SynchronouslyTickUIThread(3);
+            animatedCapture = CaptureElement(animatedPanel, 300);
+            differentFromMid = CountDifferentPixels(*animatedCapture, *midCapture);
+        }
+        const int differentFromInitial = CountDifferentPixels(*animatedCapture, *initialCapture);
+        const int midFromInitial = CountDifferentPixels(*midCapture, *initialCapture);
+        LOG_OUTPUT(L"%s: animated vs static midway: %d different pixels; animated vs initial: %d; static midway vs initial: %d",
+            testCase.name, differentFromMid, differentFromInitial, midFromInitial);
+
+        // The midway value is visibly different from the starting one, and the paused animation shows the midway value.
+        VERIFY_IS_TRUE(midFromInitial > 300);
+        VERIFY_IS_TRUE(differentFromMid <= 60);
+        VERIFY_IS_TRUE(differentFromInitial > 300);
+    }
+}
+
+void TransformAnimationTargetCoverageIntegrationTests::VerifyEasingCurvesRenderedInCompositionFollowTheirCurves()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(700, 300), 1.0f);
+
+    // Rectangles of 30x20 are stretched horizontally from 1 to 6 times their width by animations with every easing
+    // function in every easing mode; each cell is 200x30, so that the widest (180) stays in its cell. The width of what
+    // is rendered, captured from the composition, shows the position of the animation on its curve.
+    const double c_cellWidth = 200;
+    const double c_cellHeight = 30;
+    const double c_baseWidth = 30;
+    const double c_maxScale = 6;
+    const std::vector<EasingCurve> curves = MakeEasingCurves();
+    const size_t modeCount = ARRAYSIZE(c_easingModes);
+
+    Canvas^ panel = nullptr;
+    Storyboard^ storyboard = nullptr;
+    auto release = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            if (storyboard != nullptr)
+            {
+                storyboard->Stop();
+            }
+            storyboard = nullptr;
+            panel = nullptr;
+        });
+    });
+
+    RunOnUIThread([&]()
+    {
+        panel = ref new Canvas();
+        panel->Width = c_cellWidth * modeCount;
+        panel->Height = c_cellHeight * curves.size();
+        storyboard = ref new Storyboard();
+        for (size_t c = 0; c < curves.size(); ++c)
+        {
+            for (size_t m = 0; m < modeCount; ++m)
+            {
+                auto scale = ref new ScaleTransform();
+                auto rect = ref new xaml_shapes::Rectangle();
+                rect->Width = c_baseWidth;
+                rect->Height = 20;
+                rect->Fill = ref new SolidColorBrush(Microsoft::UI::ColorHelper::FromArgb(0xFF, 0xFF, 0, 0));
+                rect->RenderTransform = scale;
+                Canvas::SetLeft(rect, c_cellWidth * m);
+                Canvas::SetTop(rect, c_cellHeight * c);
+                panel->Children->Append(rect);
+
+                auto animation = MakeDoubleAnimation(scale, L"ScaleX", 4 * c_oneSecond);
+                animation->From = 1.0;
+                animation->To = c_maxScale;
+                auto easing = curves[c].make();
+                easing->EasingMode = c_easingModes[m];
+                animation->EasingFunction = easing;
+                storyboard->Children->Append(animation);
+            }
+        }
+        // A blue square in the bottom right corner keeps the capture at the full size of the panel.
+        auto anchor = ref new xaml_shapes::Rectangle();
+        anchor->Width = 4;
+        anchor->Height = 4;
+        anchor->Fill = ref new SolidColorBrush(Microsoft::UI::ColorHelper::FromArgb(0xFF, 0, 0, 0xFF));
+        Canvas::SetLeft(anchor, panel->Width - 4);
+        Canvas::SetTop(anchor, panel->Height - 4);
+        panel->Children->Append(anchor);
+        wh->WindowContent = panel;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_NOT_NULL(storyboard);
+
+    RunOnUIThread([&]()
+    {
+        storyboard->Begin();
+        storyboard->Pause();
+    });
+
+    for (const double progress : { 0.5, 0.75 })
+    {
+        LOG_OUTPUT(L"Seeking to %.2f of the animations", progress);
+        RunOnUIThread([&]() { storyboard->Seek(Ticks(static_cast<int64>(progress * 4 * c_oneSecond))); });
+
+        auto expectedWidth = [&](size_t index)
+        {
+            return c_baseWidth * (1 + (c_maxScale - 1) * ExpectedEasingProgress(curves[index / modeCount], c_easingModes[index % modeCount], progress));
+        };
+        auto renderedWidth = [&](const CapturedPixels& capture, size_t index)
+        {
+            return RedWidthIn(capture, static_cast<int>(c_cellWidth * (index % modeCount)), static_cast<int>(c_cellHeight * (index / modeCount)),
+                static_cast<int>(c_cellWidth), 20);
+        };
+
+        // The composition catches up with the seek within a few frames.
+        std::shared_ptr<CapturedPixels> capture;
+        bool allMatch = false;
+        for (int attempt = 0; attempt < 10 && !allMatch; ++attempt)
+        {
+            wh->SynchronouslyTickUIThread(3);
+            capture = CaptureElement(panel, c_cellWidth * modeCount);
+            allMatch = true;
+            for (size_t i = 0; i < curves.size() * modeCount; ++i)
+            {
+                allMatch = allMatch && std::fabs(renderedWidth(*capture, i) - expectedWidth(i)) <= 1.6;
+            }
+        }
+        for (size_t i = 0; i < curves.size() * modeCount; ++i)
+        {
+            LOG_OUTPUT(L"%s mode %d: rendered width %d, expected %.2f", curves[i / modeCount].name, static_cast<int>(c_easingModes[i % modeCount]),
+                renderedWidth(*capture, i), expectedWidth(i));
+            VERIFY_IS_TRUE(std::fabs(renderedWidth(*capture, i) - expectedWidth(i)) <= 1.6);
+        }
+    }
 }
 
 void TransformAnimationTargetCoverageIntegrationTests::VerifyTransformCenterSkewAndProjectionAnimationsReachFinalState()
@@ -366,34 +663,14 @@ void TransformAnimationTargetCoverageIntegrationTests::VerifyPolynomialPowerAndS
     const double c_distance = 100;
     const double c_cellWidth = 120;
     const double c_cellHeight = 30;
-    const EasingMode modes[] = { EasingMode::EaseIn, EasingMode::EaseOut, EasingMode::EaseInOut };
+    const EasingMode* const modes = c_easingModes;
+    const std::vector<EasingCurve> curves = MakeEasingCurves();
+    const size_t curveCount = curves.size();
+    const size_t modeCount = ARRAYSIZE(c_easingModes);
 
-    struct Curve
+    auto expectedProgress = [](const EasingCurve& curve, EasingMode mode, double t)
     {
-        const wchar_t* name;
-        std::function<EasingFunctionBase^()> make;
-        std::function<double(double)> easeIn;    // The curve in EaseIn mode for t in [0, 1].
-    };
-    auto power = [](double n) { return [n](double t) { return std::pow(t, n); }; };
-    const Curve curves[] =
-    {
-        { L"QuadraticEase", []() { return ref new QuadraticEase(); }, power(2) },
-        { L"QuarticEase", []() { return ref new QuarticEase(); }, power(4) },
-        { L"QuinticEase", []() { return ref new QuinticEase(); }, power(5) },
-        { L"PowerEase(3)", []() { auto e = ref new PowerEase(); e->Power = 3; return e; }, power(3) },
-        { L"SineEase", []() { return ref new SineEase(); }, [](double t) { return 1.0 - std::cos(t * 3.14159265358979323846 / 2.0); } },
-    };
-    const size_t curveCount = ARRAYSIZE(curves);
-    const size_t modeCount = ARRAYSIZE(modes);
-
-    auto expectedProgress = [](const Curve& curve, EasingMode mode, double t)
-    {
-        switch (mode)
-        {
-        case EasingMode::EaseIn: return curve.easeIn(t);
-        case EasingMode::EaseOut: return 1.0 - curve.easeIn(1.0 - t);
-        default: return t < 0.5 ? curve.easeIn(2.0 * t) / 2.0 : 1.0 - curve.easeIn(2.0 * (1.0 - t)) / 2.0;
-        }
+        return ExpectedEasingProgress(curve, mode, t);
     };
 
     Canvas^ panel = nullptr;

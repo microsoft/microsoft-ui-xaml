@@ -205,10 +205,12 @@ void StoryboardLifecycleCoverageIntegrationTests::VerifyStoryboardPausedAndResum
         });
     });
 
+    auto completedCount = std::make_shared<std::atomic<int>>(0);
     RunOnUIThread([&]()
     {
         rect = MakeRectangle();
         storyboard = MakeWidthStoryboard(rect, 3000000);
+        storyboard->Completed += ref new wf::EventHandler<Platform::Object^>([completedCount](Platform::Object^, Platform::Object^) { ++*completedCount; });
         wh->WindowContent = rect;
     });
     wh->WaitForIdle();
@@ -236,9 +238,14 @@ void StoryboardLifecycleCoverageIntegrationTests::VerifyStoryboardPausedAndResum
     {
         VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Stopped), static_cast<int>(state));
     }
-    wh->SynchronouslyTickUIThread(3);
+
+    // Resuming a storyboard that was never begun does not start it: after many frames it is still stopped, has not
+    // changed the target and has not completed.
+    wh->SynchronouslyTickUIThread(30);
     StoryboardSnapshot snapshot = Snapshot(storyboard, rect);
     VERIFY_ARE_EQUAL(c_startWidth, snapshot.width);
+    VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Stopped), static_cast<int>(snapshot.state));
+    VERIFY_ARE_EQUAL(0, completedCount->load());
     RunOnUIThread([&]() { storyboard->Begin(); });
     snapshot = Snapshot(storyboard, rect);
     VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Active), static_cast<int>(snapshot.state));
@@ -247,6 +254,106 @@ void StoryboardLifecycleCoverageIntegrationTests::VerifyStoryboardPausedAndResum
     VERIFY_IS_TRUE(reachedEnd);
     snapshot = Snapshot(storyboard, rect);
     VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Filling), static_cast<int>(snapshot.state));
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return completedCount->load() >= 1; }, c_longPollTicks));
+    VERIFY_ARE_EQUAL(1, completedCount->load());
+}
+
+void StoryboardLifecycleCoverageIntegrationTests::VerifyRunningStoryboardKeepsAdvancingAcrossPauseAndResume()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    xaml_shapes::Rectangle^ rect = nullptr;
+    TranslateTransform^ translate = nullptr;
+    Storyboard^ storyboard = nullptr;
+    auto release = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            if (storyboard != nullptr)
+            {
+                storyboard->Stop();
+            }
+            storyboard = nullptr;
+            translate = nullptr;
+            rect = nullptr;
+        });
+    });
+
+    // One dependent animation (the width) and one independent one (a translation) of three seconds in one storyboard.
+    auto completedCount = std::make_shared<std::atomic<int>>(0);
+    RunOnUIThread([&]()
+    {
+        rect = MakeRectangle();
+        translate = ref new TranslateTransform();
+        rect->RenderTransform = translate;
+        storyboard = MakeWidthStoryboard(rect, 30000000);
+        auto slide = ref new DoubleAnimation();
+        slide->From = 0.0;
+        slide->To = 100.0;
+        slide->Duration = DurationHelper::FromTimeSpan(Ticks(30000000));
+        Storyboard::SetTarget(slide, translate);
+        Storyboard::SetTargetProperty(slide, L"X");
+        storyboard->Children->Append(slide);
+        storyboard->Completed += ref new wf::EventHandler<Platform::Object^>([completedCount](Platform::Object^, Platform::Object^) { ++*completedCount; });
+        wh->WindowContent = rect;
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_NOT_NULL(storyboard);
+
+    struct State
+    {
+        ClockState clock = ClockState::Stopped;
+        double width = 0;
+        double x = 0;
+    };
+    auto observe = [&]()
+    {
+        State state;
+        RunOnUIThread([&]()
+        {
+            state.clock = storyboard->GetCurrentState();
+            state.width = rect->Width;
+            state.x = translate->X;
+        });
+        return state;
+    };
+
+    RunOnUIThread([&]() { storyboard->Begin(); });
+    LOG_OUTPUT(L"The animations are running.");
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return rect->Width > 15 && translate->X > 5; }, c_longPollTicks));
+
+    LOG_OUTPUT(L"Resuming a storyboard that is running, not paused, changes nothing: the animations go on without a jump back.");
+    const State beforeResume = observe();
+    RunOnUIThread([&]() { storyboard->Resume(); });
+    wh->SynchronouslyTickUIThread(3);
+    const State afterResume = observe();
+    VERIFY_IS_TRUE(afterResume.width >= beforeResume.width);
+    VERIFY_IS_TRUE(afterResume.x >= beforeResume.x);
+    VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Active), static_cast<int>(afterResume.clock));
+    VERIFY_ARE_EQUAL(0, completedCount->load());
+
+    LOG_OUTPUT(L"A paused storyboard holds its values.");
+    RunOnUIThread([&]() { storyboard->Pause(); });
+    wh->SynchronouslyTickUIThread(5);
+    const State paused = observe();
+    wh->SynchronouslyTickUIThread(40);
+    const State stillPaused = observe();
+    LOG_OUTPUT(L"Paused: width %.3f, x %.3f; later: width %.3f, x %.3f", paused.width, paused.x, stillPaused.width, stillPaused.x);
+    VERIFY_ARE_EQUAL(paused.width, stillPaused.width);
+    VERIFY_ARE_EQUAL(paused.x, stillPaused.x);
+    VERIFY_IS_TRUE(paused.width >= afterResume.width && paused.width < c_endWidth);
+    VERIFY_ARE_EQUAL(0, completedCount->load());
+
+    LOG_OUTPUT(L"Resumed, it continues from where it stopped, to the end, and completes once.");
+    RunOnUIThread([&]() { storyboard->Resume(); });
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return rect->Width > paused.width + 3 && translate->X > paused.x + 3; }, c_longPollTicks));
+    const bool reachedEnd = WaitForConditionOnUIThread([&]() { return rect->Width == c_endWidth && translate->X == 100.0; }, c_longPollTicks);
+    VERIFY_IS_TRUE(reachedEnd);
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return completedCount->load() >= 1; }, c_longPollTicks));
+    const State finished = observe();
+    VERIFY_ARE_EQUAL(static_cast<int>(ClockState::Filling), static_cast<int>(finished.clock));
+    VERIFY_ARE_EQUAL(1, completedCount->load());
 }
 
 void StoryboardLifecycleCoverageIntegrationTests::VerifyDispatcherTimerKeepsTickingAcrossSuspendAndResumeOfAnimations()
