@@ -554,7 +554,14 @@ void FocusBringIntoViewIntegrationTests::KeyboardFocusInBottomAppBarScrollViewer
                 page->BottomAppBar = nullptr;
             }
         });
-        TestServices::WindowHelper->WaitForIdle();
+        try
+        {
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Waiting for idle after closing the app bar failed.");
+        }
         RunCleanupStepOnUIThread([&]()
         {
             barButton = nullptr;

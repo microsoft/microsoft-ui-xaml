@@ -5715,17 +5715,32 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
         }
 
         //------------------------------------------------------------------------
-        // Drag events from inside an open Flyout pass through its light-dismiss layer, pointer presses do not.
+        // Drag events from a core drag started inside an open Flyout pass through its light-dismiss layer, pointer presses do not.
         //------------------------------------------------------------------------
         void BasicDragDropTests::DragFromOpenFlyoutPassesThroughLightDismissLayer()
         {
             TestCleanupWrapper cleanup([]() { BasicDragDropTests::DndTestCleanup(); });
             EnsureDataExchangeHostStarted();
 
-            auto record = std::make_shared<PassThroughRecord>();
+            // Written on the UI thread.
+            struct CoreDragRecord
+            {
+                unsigned int sourcePressCount = 0;
+                HRESULT startHr = E_PENDING;
+                Microsoft::WRL::ComPtr<IUnknown> startOperation;
+                unsigned int dragEnterCount = 0;
+                bool flyoutOpenAtDragEnter = false;
+                bool lightDismissPopupOpenAtDragEnter = false;
+                unsigned int dropCount = 0;
+                unsigned int targetPointerPressedCount = 0;
+                std::shared_ptr<Event> dragStarted = std::make_shared<Event>();
+                std::shared_ptr<Event> dragEntered = std::make_shared<Event>();
+            };
+            auto record = std::make_shared<CoreDragRecord>();
+            auto dropRecord = std::make_shared<DropRecord>();
             auto flyoutClosed = std::make_shared<Event>();
             auto flyoutOpened = std::make_shared<Event>();
-            static const wchar_t* const dragText = L"Dragged from the flyout";
+            static const wchar_t* const dragText = L"Core drag from the flyout";
 
             Controls::Button^ owner = nullptr;
             Controls::Flyout^ flyout = nullptr;
@@ -5768,11 +5783,13 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 target->Margin = ThicknessHelper::FromUniformLength(10);
                 root->Children->Append(target);
 
+                // Not CanDrag: the drag is a core drag operation started from PointerPressed. A drag started by Xaml
+                // (CanDrag/StartDragAsync) makes the light-dismiss layer transparent to hit testing for its whole
+                // duration, so only a drag Xaml did not start reaches the target through the layer's drag pass-through.
                 source = ref new Controls::Border();
                 source->Width = 80;
                 source->Height = 40;
                 source->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Green);
-                source->CanDrag = true;
                 flyout = ref new Controls::Flyout();
                 flyout->Content = source;
                 flyout->Placement = Primitives::FlyoutPlacementMode::Bottom;
@@ -5796,58 +5813,113 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             const auto sourcePoint = GetCenterPoint(source);
             const auto targetPoint = GetCenterPoint(target);
 
-            DropRecorder recorder(source, target);
-            auto dragStartingRegistration = CreateSafeEventRegistration(UIElement, DragStarting);
+            auto sourcePressedRegistration = CreateSafeEventRegistration(UIElement, PointerPressed);
             auto dragEnterRegistration = CreateSafeEventRegistration(UIElement, DragEnter);
-            auto pointerPressedRegistration = CreateSafeEventRegistrationForHandledEvents(UIElement, PointerPressedEvent);
+            auto dragOverRegistration = CreateSafeEventRegistration(UIElement, DragOver);
+            auto dropRegistration = CreateSafeEventRegistration(UIElement, Drop);
+            auto targetPressedRegistration = CreateSafeEventRegistrationForHandledEvents(UIElement, PointerPressedEvent);
             auto detachHandlers = wil::scope_exit([&]()
             {
-                DetachIfAttached(pointerPressedRegistration);
+                DetachIfAttached(targetPressedRegistration);
+                DetachIfAttached(dropRegistration);
+                DetachIfAttached(dragOverRegistration);
                 DetachIfAttached(dragEnterRegistration);
-                DetachIfAttached(dragStartingRegistration);
-                recorder.Detach();
+                DetachIfAttached(sourcePressedRegistration);
             });
 
-            dragStartingRegistration.Attach(source, ref new wf::TypedEventHandler<UIElement^, DragStartingEventArgs^>([record](UIElement^, DragStartingEventArgs^ args)
+            sourcePressedRegistration.Attach(source, ref new PointerEventHandler([record](Platform::Object^, PointerRoutedEventArgs^ args)
             {
-                record->dragStartingCount++;
-                args->Data->RequestedOperation = DataPackageOperation::Copy;
-                args->Data->SetText(ref new Platform::String(dragText));
+                if (++record->sourcePressCount > 1)
+                {
+                    return;
+                }
+
+                record->startHr = CallAndGetHResult([&]()
+                {
+                    CoreDragOperation^ drag = ref new CoreDragOperation();
+                    drag->SetPointerId(args->Pointer->PointerId);
+                    drag->Data->SetText(ref new Platform::String(dragText));
+                    drag->Data->RequestedOperation = DataPackageOperation::Copy;
+
+                    using LiftedDragStartAsync = HRESULT(*)(_In_ CoreDragOperation^, _In_opt_ IInspectable*, _In_ Point, _Outptr_ void**);
+                    const auto inputStateManager = ::GetModuleHandleA("microsoft.inputstatemanager.dll");
+                    const auto startAsync = (inputStateManager == nullptr) ? nullptr : reinterpret_cast<LiftedDragStartAsync>(::GetProcAddress(inputStateManager, "LiftedDragStartAsync"));
+                    if (startAsync == nullptr)
+                    {
+                        throw ref new Platform::COMException(E_NOINTERFACE);
+                    }
+
+                    void* operation = nullptr;
+                    const HRESULT hr = startAsync(drag, nullptr, {}, &operation);
+                    record->startOperation.Attach(static_cast<IUnknown*>(operation));
+                    if (FAILED(hr))
+                    {
+                        throw ref new Platform::COMException(hr);
+                    }
+                });
                 record->dragStarted->Set();
             }));
-            dragEnterRegistration.Attach(target, ref new DragEventHandler([record, flyout](Platform::Object^, DragEventArgs^)
+            dragEnterRegistration.Attach(target, ref new DragEventHandler([record, flyout](Platform::Object^ sender, DragEventArgs^ args)
             {
+                args->AcceptedOperation = DataPackageOperation::Copy;
                 if (++record->dragEnterCount == 1)
                 {
-                    record->dismissibleOpenAtDragEnter = flyout->IsOpen;
+                    record->flyoutOpenAtDragEnter = flyout->IsOpen;
+                    auto popups = VisualTreeHelper::GetOpenPopupsForXamlRoot(dynamic_cast<UIElement^>(sender)->XamlRoot);
+                    for (unsigned int i = 0; i < popups->Size; ++i)
+                    {
+                        auto popup = popups->GetAt(i);
+                        record->lightDismissPopupOpenAtDragEnter |= (popup->IsLightDismissEnabled && popup->IsConstrainedToRootBounds);
+                    }
                 }
                 record->dragEntered->Set();
             }));
-            pointerPressedRegistration.Attach(target, ref new PointerEventHandler([record](Platform::Object^, PointerRoutedEventArgs^)
+            dragOverRegistration.Attach(target, ref new DragEventHandler([](Platform::Object^, DragEventArgs^ args)
             {
-                record->pointerPressedCount++;
+                args->AcceptedOperation = DataPackageOperation::Copy;
+            }));
+            dropRegistration.Attach(target, ref new DragEventHandler([record, dropRecord](Platform::Object^, DragEventArgs^ args)
+            {
+                record->dropCount++;
+                args->AcceptedOperation = DataPackageOperation::Copy;
+                ReadDroppedText(args, dropRecord);
+            }));
+            targetPressedRegistration.Attach(target, ref new PointerEventHandler([record](Platform::Object^, PointerRoutedEventArgs^)
+            {
+                record->targetPointerPressedCount++;
             }));
 
-            LOG_OUTPUT(L"Dragging from the open flyout onto the target outside it.");
+            LOG_OUTPUT(L"Core drag from the open flyout onto the target outside it.");
             const bool entered = DragOntoTarget(sourcePoint, targetPoint,
                 [record]() { return record->dragStarted->WaitForNoThrow(record->dragStarted->Timeout); },
                 [record]() { return record->dragEntered->WaitForNoThrow(record->dragEntered->Timeout); });
-            VERIFY_IS_TRUE(entered, L"DragEnter was raised on the target outside the flyout");
-            VerifyCopyDrop(recorder.Record, 1u, 1u, dragText);
+            const bool dropped = dropRecord->droppedTextEvent->WaitForNoThrow(dropRecord->droppedTextEvent->Timeout);
+            RestoreForegroundWindowIfAvailable();
+            TestServices::WindowHelper->WaitForIdle();
 
-            PassThroughRecord snapshot;
+            CoreDragRecord snapshot;
+            DropRecord dropSnapshot;
             RunOnUIThread([&]()
             {
                 snapshot = *record;
+                dropSnapshot = *dropRecord;
                 flyoutOpen = flyout->IsOpen;
             });
-            LOG_OUTPUT(L"Target DragEnter count %u, flyout open at DragEnter %d, flyout open after the drop %d.", snapshot.dragEnterCount, snapshot.dismissibleOpenAtDragEnter, flyoutOpen);
-            VERIFY_ARE_EQUAL(1u, snapshot.dragStartingCount);
+            LOG_OUTPUT(L"Core drag start 0x%08X; target DragEnter count %u with the flyout open %d and a non-windowed light-dismiss popup open %d; drops %u; flyout open after the drop %d.",
+                snapshot.startHr, snapshot.dragEnterCount, snapshot.flyoutOpenAtDragEnter, snapshot.lightDismissPopupOpenAtDragEnter, snapshot.dropCount, flyoutOpen);
+            VERIFY_ARE_EQUAL(1u, snapshot.sourcePressCount);
+            VERIFY_ARE_EQUAL(S_OK, snapshot.startHr);
+            VERIFY_IS_TRUE(entered, L"DragEnter was raised on the target outside the flyout");
             VERIFY_ARE_EQUAL(1u, snapshot.dragEnterCount);
-            VERIFY_IS_TRUE(snapshot.dismissibleOpenAtDragEnter, L"The drag reached the target while the flyout's light-dismiss layer was up");
+            VERIFY_IS_TRUE(snapshot.flyoutOpenAtDragEnter);
+            VERIFY_IS_TRUE(snapshot.lightDismissPopupOpenAtDragEnter, L"The drag reached the target while the flyout's light-dismiss layer was up");
+            VERIFY_IS_TRUE(dropped);
+            VERIFY_ARE_EQUAL(1u, snapshot.dropCount);
+            VERIFY_ARE_EQUAL(S_OK, dropSnapshot.droppedTextHr);
+            VERIFY_ARE_EQUAL(std::wstring(dragText), dropSnapshot.droppedText);
             VERIFY_IS_TRUE(flyoutOpen, L"Dragging over the light-dismiss layer does not close the flyout");
             VERIFY_IS_FALSE(flyoutClosed->HasFired());
-            VERIFY_ARE_EQUAL(0u, snapshot.pointerPressedCount);
+            VERIFY_ARE_EQUAL(0u, snapshot.targetPointerPressedCount);
 
             LOG_OUTPUT(L"Control: a click on the target only light-dismisses the flyout.");
             TestServices::InputHelper->LeftMouseClick(target);
@@ -5859,7 +5931,7 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 flyoutOpen = flyout->IsOpen;
             });
             VERIFY_IS_FALSE(flyoutOpen);
-            VERIFY_ARE_EQUAL(0u, snapshot.pointerPressedCount, L"The light-dismissing press does not reach the target");
+            VERIFY_ARE_EQUAL(0u, snapshot.targetPointerPressedCount, L"The light-dismissing press does not reach the target");
         }
 
     } } }

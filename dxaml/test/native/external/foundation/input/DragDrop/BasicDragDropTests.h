@@ -199,7 +199,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(DragFromOpenFlyoutPassesThroughLightDismissLayer)
-                TEST_METHOD_PROPERTY(L"Description", L"Validates that a mouse drag started inside an open Flyout reaches an AllowDrop target outside it (DragEnter while the flyout is open, then a Copy drop) and leaves the flyout open, while a click on the same target only light-dismisses the flyout")
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that a core drag operation (one Xaml did not start) begun from a press inside an open, non-windowed light-dismiss Flyout reaches an AllowDrop target outside it (DragEnter while the flyout's light-dismiss popup is open, then a drop carrying the dragged text) and leaves the flyout open, while a click on the same target only light-dismisses the flyout")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
