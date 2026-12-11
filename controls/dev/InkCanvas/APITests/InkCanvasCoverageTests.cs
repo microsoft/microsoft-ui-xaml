@@ -4,7 +4,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
+using System.Threading.Tasks;
 using Common;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
@@ -14,6 +16,8 @@ using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
 using Windows.Foundation;
 using Windows.Graphics;
+using Windows.Security.Cryptography;
+using Windows.Storage.Streams;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -500,6 +504,391 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // XAML raises Loaded for every element that entered the tree in one batch and keeps raising it for elements that
+        // a Loaded handler adds while it does so, but it raises Unloaded later, asynchronously. An app that moves an
+        // already loaded canvas from another element's Loaded handler therefore sees the canvas loaded in its new place
+        // before the Unloaded for its old place arrives. The canvas must stay attached through that late Unloaded.
+        [TestMethod]
+        public void InkCanvasMovedByAnotherElementsLoadedHandlerStaysAttached()
+        {
+            InkCanvas inkCanvas = null;
+            Grid first = null;
+            Grid second = null;
+            StackPanel root = null;
+            Border trigger = null;
+            Exception moveError = null;
+            var events = new List<string>();
+            var canvasLoaded = new AutoResetEvent(false);
+            var triggerLoaded = new ManualResetEvent(false);
+            RoutedEventHandler onCanvasLoaded = (s, e) => { events.Add("Loaded"); canvasLoaded.Set(); };
+            RoutedEventHandler onCanvasUnloaded = (s, e) => events.Add("Unloaded");
+            RoutedEventHandler onTriggerLoaded = (s, e) =>
+            {
+                try
+                {
+                    events.Add("TriggerLoaded");
+                    first.Children.Remove(inkCanvas);
+                    second.Children.Add(inkCanvas);
+                }
+                catch (Exception ex)
+                {
+                    moveError = ex;
+                }
+                finally
+                {
+                    triggerLoaded.Set();
+                }
+            };
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    inkCanvas = new InkCanvas { Width = 200, Height = 100, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+                    inkCanvas.Loaded += onCanvasLoaded;
+                    inkCanvas.Unloaded += onCanvasUnloaded;
+                    first = new Grid { Width = 300, Height = 150 };
+                    second = new Grid { Width = 300, Height = 150 };
+                    first.Children.Add(inkCanvas);
+                    root = new StackPanel();
+                    root.Children.Add(first);
+                    root.Children.Add(second);
+                    Content = root;
+                    Content.UpdateLayout();
+                });
+                Verify.IsTrue(canvasLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the canvas to load in its first parent.");
+                IdleSynchronizer.Wait();
+
+                Rect firstBounds = default(Rect);
+                double scale = 0;
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(inkCanvas.IsLoaded, "The canvas should be loaded in its first parent.");
+                    VerifyHasChildVisual(inkCanvas, "The loaded canvas should host its ink visual in its first parent.");
+                    firstBounds = FrameworkElementAutomationPeer.CreatePeerForElement(inkCanvas).GetBoundingRectangle();
+                    Verify.IsGreaterThan(firstBounds.Width, 0.0, "The loaded canvas should report bounds.");
+                    scale = firstBounds.Width / 200.0;
+                    inkCanvas.InkPresenter.StrokeContainer.AddStroke(CreateStroke(10, 10, 150, 10));
+                    events.Clear();
+
+                    // The trigger's Loaded handler moves the canvas while XAML raises Loaded events.
+                    trigger = new Border { Width = 10, Height = 10 };
+                    trigger.Loaded += onTriggerLoaded;
+                    root.Children.Add(trigger);
+                });
+                Verify.IsTrue(triggerLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the trigger element to load.");
+                Verify.IsTrue(canvasLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the moved canvas to load in its second parent.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment("Events after the move: " + string.Join(",", events));
+                    Verify.IsNull(moveError, "Moving the canvas from a Loaded handler should not throw: " + moveError);
+                    Verify.IsTrue(inkCanvas.IsLoaded, "The moved canvas should be loaded.");
+                    Verify.AreSame(second, VisualTreeHelper.GetParent(inkCanvas), "The canvas should be a child of the second parent.");
+                    VerifyHasChildVisual(inkCanvas, "The moved canvas should still host its ink visual after every Unloaded/Loaded of the move was delivered.");
+
+                    var moved = FrameworkElementAutomationPeer.CreatePeerForElement(inkCanvas).GetBoundingRectangle();
+                    VerifyNear(firstBounds.Width, moved.Width, 1.0, "The canvas keeps its size when it moves.");
+                    VerifyNear(firstBounds.Y + (150.0 * scale), moved.Y, 1.5, "The canvas should be reported one parent-height further down after the move.");
+
+                    var container = inkCanvas.InkPresenter.StrokeContainer;
+                    Verify.AreEqual(1, container.GetStrokes().Count, "The presenter keeps its stroke across the move.");
+                    container.AddStroke(CreateStroke(10, 30, 150, 30));
+                    Verify.AreEqual(2, container.GetStrokes().Count, "The presenter accepts strokes after the move.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (inkCanvas != null)
+                    {
+                        inkCanvas.Loaded -= onCanvasLoaded;
+                        inkCanvas.Unloaded -= onCanvasUnloaded;
+                    }
+                    if (trigger != null)
+                    {
+                        trigger.Loaded -= onTriggerLoaded;
+                    }
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+
+                // The handlers that signal the events are unsubscribed and the UI thread is idle.
+                canvasLoaded.Dispose();
+                triggerLoaded.Dispose();
+            }
+        }
+
+        // Same late-Unloaded ordering as above, but the Loaded handler moves the canvas into another window on the same
+        // thread, so the canvas has to leave the first window's composition target for the second window's.
+        [TestMethod]
+        public void InkCanvasMovedToAnotherWindowByALoadedHandlerFollowsItsNewHost()
+        {
+            InkCanvas inkCanvas = null;
+            Window window = null;
+            Grid windowRoot = null;
+            StackPanel mainRoot = null;
+            Border trigger = null;
+            Exception moveError = null;
+            var windowLoaded = new ManualResetEvent(false);
+            var canvasLoaded = new AutoResetEvent(false);
+            var triggerLoaded = new ManualResetEvent(false);
+            RoutedEventHandler onWindowRootLoaded = (s, e) => windowLoaded.Set();
+            RoutedEventHandler onCanvasLoaded = (s, e) => canvasLoaded.Set();
+            RoutedEventHandler onTriggerLoaded = (s, e) =>
+            {
+                try
+                {
+                    mainRoot.Children.Remove(inkCanvas);
+                    windowRoot.Children.Add(inkCanvas);
+                }
+                catch (Exception ex)
+                {
+                    moveError = ex;
+                }
+                finally
+                {
+                    triggerLoaded.Set();
+                }
+            };
+
+            try
+            {
+                XamlRoot mainXamlRoot = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    inkCanvas = new InkCanvas { Width = 200, Height = 100 };
+                    inkCanvas.Loaded += onCanvasLoaded;
+                    mainRoot = new StackPanel();
+                    mainRoot.Children.Add(inkCanvas);
+                    Content = mainRoot;
+                    Content.UpdateLayout();
+                });
+                Verify.IsTrue(canvasLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the canvas to load in the main window.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    mainXamlRoot = inkCanvas.XamlRoot;
+                    VerifyHasChildVisual(inkCanvas, "The canvas should host its ink visual in the main window.");
+                    inkCanvas.InkPresenter.StrokeContainer.AddStroke(CreateStroke(10, 10, 150, 10));
+
+                    windowRoot = new Grid();
+                    windowRoot.Loaded += onWindowRootLoaded;
+                    window = new Window { Content = windowRoot };
+                    window.Activate();
+                });
+                Verify.IsTrue(windowLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the second window's content to load.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreNotSame(mainXamlRoot, windowRoot.XamlRoot, "The second window has its own XamlRoot.");
+                    trigger = new Border { Width = 10, Height = 10 };
+                    trigger.Loaded += onTriggerLoaded;
+                    mainRoot.Children.Add(trigger);
+                });
+                Verify.IsTrue(triggerLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the trigger element to load.");
+                Verify.IsTrue(canvasLoaded.WaitOne(DefaultWaitTimeInMS), "Waiting for the canvas to load in the second window.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNull(moveError, "Moving the canvas from a Loaded handler should not throw: " + moveError);
+                    Verify.IsTrue(inkCanvas.IsLoaded, "The canvas should be loaded in the second window.");
+                    Verify.AreSame(windowRoot.XamlRoot, inkCanvas.XamlRoot, "The canvas should belong to the second window's XamlRoot.");
+                    VerifyHasChildVisual(inkCanvas, "The canvas should host its ink visual in the second window.");
+                    Verify.IsGreaterThan(FrameworkElementAutomationPeer.CreatePeerForElement(inkCanvas).GetBoundingRectangle().Width, 0.0, "The canvas should report bounds in the second window.");
+                    var container = inkCanvas.InkPresenter.StrokeContainer;
+                    Verify.AreEqual(1, container.GetStrokes().Count, "The presenter keeps its stroke across the move.");
+                    container.AddStroke(CreateStroke(10, 30, 150, 30));
+                    Verify.AreEqual(2, container.GetStrokes().Count, "The presenter accepts strokes in the second window.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (inkCanvas != null)
+                    {
+                        inkCanvas.Loaded -= onCanvasLoaded;
+                    }
+                    if (trigger != null)
+                    {
+                        trigger.Loaded -= onTriggerLoaded;
+                    }
+                    if (windowRoot != null)
+                    {
+                        windowRoot.Loaded -= onWindowRootLoaded;
+                        windowRoot.Children.Clear();
+                    }
+                    Content = null;
+                    window?.Close();
+                    MUXControlsTestApp.App.CurrentWindow.Activate();
+                });
+                IdleSynchronizer.Wait();
+
+                // The handlers that signal the events are unsubscribed and the UI thread is idle.
+                windowLoaded.Dispose();
+                canvasLoaded.Dispose();
+                triggerLoaded.Dispose();
+            }
+        }
+
+        // The ink thread is shared by the canvases of a UI thread and runs their work in order, so a canvas's attach work
+        // can still be queued behind a long ink operation when the app releases the canvas. Here a load from a stream that
+        // the test holds back keeps the ink thread busy while the canvas loads, unloads and is collected. The presenter the
+        // app kept must finish the load once the stream is released, and the next canvas on the thread must work.
+        [TestMethod]
+        public void InkCanvasReleasedWhileItsInkThreadIsBusyLeavesPresenterAndNextCanvasWorking()
+        {
+            byte[] savedInk = SaveStrokeToBytes(CreateStroke(20, 20, 180, 20));
+            var readStarted = new ManualResetEvent(false);
+            var gate = new ManualResetEvent(false);
+            var stream = new InkCanvasCoverageGatedInputStream(savedInk, readStarted, gate);
+            InkCanvas inkCanvas = null;
+            InkCanvas nextCanvas = null;
+            InkPresenter presenter = null;
+            IAsyncAction load = null;
+            var loadEnded = new ManualResetEvent(false);
+            AsyncStatus loadStatus = AsyncStatus.Started;
+            WeakReference weakCanvas = null;
+            var canvasLoaded = new AutoResetEvent(false);
+            RoutedEventHandler onCanvasLoaded = (s, e) => canvasLoaded.Set();
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    inkCanvas = new InkCanvas { Width = 200, Height = 100 };
+                    presenter = inkCanvas.InkPresenter;
+                    load = presenter.StrokeContainer.LoadAsync(stream);
+                    load.Completed = (operation, status) =>
+                    {
+                        loadStatus = status;
+                        loadEnded.Set();
+                    };
+                });
+                Verify.IsTrue(readStarted.WaitOne(DefaultWaitTimeInMS), "The ink thread should start reading the held-back stream.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    inkCanvas.Loaded += onCanvasLoaded;
+                    Content = inkCanvas;
+                    Content.UpdateLayout();
+                });
+                Verify.IsTrue(canvasLoaded.WaitOne(DefaultWaitTimeInMS), "The canvas should load while its ink thread is busy.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(inkCanvas.IsLoaded, "The canvas should be loaded.");
+                    VerifyHasChildVisual(inkCanvas, "The canvas should host its ink visual while its ink thread is busy.");
+                    Verify.AreEqual(AsyncStatus.Started, load.Status, "The load should still wait for the held-back stream.");
+                    inkCanvas.Loaded -= onCanvasLoaded;
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsFalse(inkCanvas.IsLoaded, "The removed canvas should not be loaded.");
+                    Verify.IsNull(ElementCompositionPreview.GetElementChildVisual(inkCanvas), "The removed canvas should no longer host its ink visual.");
+                    weakCanvas = new WeakReference(inkCanvas);
+                    inkCanvas = null;
+                });
+                for (int i = 0; i < 2; i++)
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        GC.Collect();
+                        GC.WaitForPendingFinalizers();
+                        GC.Collect();
+                    });
+                    IdleSynchronizer.Wait();
+                }
+                Log.Comment("Canvas wrapper collected before the stream was released: " + (!weakCanvas.IsAlive).ToString(CultureInfo.InvariantCulture));
+
+                gate.Set();
+                Verify.IsTrue(loadEnded.WaitOne(DefaultWaitTimeInMS), "The load should end once the stream is released.");
+                Verify.AreEqual(AsyncStatus.Completed, loadStatus, "The load should succeed although its canvas is gone.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(1, presenter.StrokeContainer.GetStrokes().Count, "The presenter the app kept should hold the loaded stroke.");
+
+                    nextCanvas = new InkCanvas { Width = 200, Height = 100 };
+                    nextCanvas.Loaded += onCanvasLoaded;
+                    Content = nextCanvas;
+                    Content.UpdateLayout();
+                });
+                Verify.IsTrue(canvasLoaded.WaitOne(DefaultWaitTimeInMS), "A new canvas should load after the previous one was released.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(nextCanvas.IsLoaded, "The new canvas should be loaded.");
+                    VerifyHasChildVisual(nextCanvas, "The new canvas should host its ink visual.");
+                    var container = nextCanvas.InkPresenter.StrokeContainer;
+                    container.AddStroke(CreateStroke(10, 10, 150, 10));
+                    Verify.AreEqual(1, container.GetStrokes().Count, "The new canvas's presenter should accept a stroke.");
+                    Verify.AreEqual(1, presenter.StrokeContainer.GetStrokes().Count, "The kept presenter is independent of the new canvas.");
+                });
+            }
+            finally
+            {
+                // Never leave the shared ink thread blocked in the load.
+                gate.Set();
+                RunOnUIThread.Execute(() =>
+                {
+                    if (inkCanvas != null)
+                    {
+                        inkCanvas.Loaded -= onCanvasLoaded;
+                    }
+                    if (nextCanvas != null)
+                    {
+                        nextCanvas.Loaded -= onCanvasLoaded;
+                    }
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+                bool released = load == null || loadEnded.WaitOne(DefaultWaitTimeInMS);
+
+                // The handler that signals canvasLoaded is unsubscribed and the UI thread is idle. The load's events are
+                // only released once the load has ended, so no read or completion can still use them.
+                canvasLoaded.Dispose();
+                if (released)
+                {
+                    readStarted.Dispose();
+                    gate.Dispose();
+                    loadEnded.Dispose();
+                }
+                GC.KeepAlive(presenter);
+            }
+        }
+
+        private static byte[] SaveStrokeToBytes(WinInk.InkStroke stroke)
+        {
+            var container = new WinInk.InkStrokeContainer();
+            container.AddStroke(stroke);
+            using (var memory = new InMemoryRandomAccessStream())
+            {
+                Verify.IsTrue(container.SaveAsync(memory).AsTask().Wait(DefaultWaitTimeInMS), "Saving the stroke should complete.");
+                var bytes = new byte[memory.Size];
+                using (var input = memory.GetInputStreamAt(0))
+                using (var reader = new DataReader(input))
+                {
+                    Verify.IsTrue(reader.LoadAsync((uint)bytes.Length).AsTask().Wait(DefaultWaitTimeInMS), "Reading the saved stroke should complete.");
+                    reader.ReadBytes(bytes);
+                }
+                Verify.IsGreaterThan(bytes.Length, 0, "The saved stroke should produce data.");
+                return bytes;
+            }
+        }
+
         private static void VerifyHasChildVisual(UIElement element, string message)
         {
             Verify.IsNotNull(ElementCompositionPreview.GetElementChildVisual(element), message);
@@ -521,6 +910,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 points.Add(new Point(x1 + ((x2 - x1) * i / 10), y1 + ((y2 - y1) * i / 10)));
             }
             return builder.CreateStroke(points);
+        }
+    }
+
+    // An input stream whose reads wait until the test sets the gate, so that an ink-thread load from it stays in
+    // progress for as long as the test needs. The test owns (and disposes) the two events.
+    internal sealed partial class InkCanvasCoverageGatedInputStream : IInputStream
+    {
+        private const int GateTimeoutInMS = 60000;
+        private readonly byte[] _data;
+        private readonly ManualResetEvent _readStarted;
+        private readonly ManualResetEvent _gate;
+        private readonly object _lock = new object();
+        private int _position;
+
+        public InkCanvasCoverageGatedInputStream(byte[] data, ManualResetEvent readStarted, ManualResetEvent gate)
+        {
+            _data = data;
+            _readStarted = readStarted;
+            _gate = gate;
+        }
+
+        // Blocks the reading thread (the ink thread) itself and then returns an already completed read, so that the reader
+        // never has to wait for a completion delivered on another thread.
+        public IAsyncOperationWithProgress<IBuffer, uint> ReadAsync(IBuffer buffer, uint count, InputStreamOptions options)
+        {
+            _readStarted.Set();
+            if (!_gate.WaitOne(GateTimeoutInMS))
+            {
+                throw new TimeoutException("The test never released the stream.");
+            }
+
+            byte[] chunk;
+            lock (_lock)
+            {
+                int length = Math.Min((int)count, _data.Length - _position);
+                chunk = new byte[length];
+                Array.Copy(_data, _position, chunk, 0, length);
+                _position += length;
+            }
+            IBuffer result = CryptographicBuffer.CreateFromByteArray(chunk);
+            return AsyncInfo.Run<IBuffer, uint>((token, progress) => Task.FromResult(result));
+        }
+
+        // The reader may close the stream when it is done; the data stays readable for the test's lifetime.
+        public void Dispose()
+        {
         }
     }
 }
