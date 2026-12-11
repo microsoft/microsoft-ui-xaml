@@ -387,6 +387,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 var emptyItems = SelectionIteratorAbi.ReadAll<object>(new SelectionModel() { Source = source }.SelectedItems, capacity: 3, out int emptyItemsCalls);
                 Verify.AreEqual(0, emptyItems.Count, "An empty selection yields no item.");
+                Verify.AreEqual(1, emptyItemsCalls, "The first GetMany on an empty item selection returns 0.");
             });
         }
 
@@ -408,6 +409,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.AreEqual(0, hr);
                 Verify.AreEqual(expected[0] + "," + expected[1], string.Join(",", batch.Select(describe)));
                 Verify.AreEqual(expected[2], describe(SelectionIteratorAbi.Current<T>(iterator, out hr)), "The iterator advanced past the returned batch.");
+                Verify.AreEqual(0, hr);
 
                 batch.Clear();
                 Verify.AreEqual(expected.Length - 2, SelectionIteratorAbi.GetMany(iterator, 100, batch, out hr), "GetMany(100) returns the remaining entries.");

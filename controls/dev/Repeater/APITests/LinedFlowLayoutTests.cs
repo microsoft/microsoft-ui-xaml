@@ -2783,7 +2783,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 foreach (double offset in new double[] { 25, 75, 1025, 1060, 1100, 775, 400, 130, 60, 0 })
                 {
-                    RunGuarded("Scroll to " + offset, () => { viewChanged.Reset(); Verify.IsTrue(scrollViewer.ChangeView(null, offset, null, disableAnimation: true)); });
+                    RunGuarded("Scroll to " + offset, () =>
+                    {
+                        viewChanged.Reset();
+                        // Scroll anchoring may already have moved the view to this offset; ChangeView then raises no ViewChanged.
+                        if (scrollViewer.VerticalOffset != offset)
+                        {
+                            Verify.IsTrue(scrollViewer.ChangeView(null, offset, null, disableAnimation: true));
+                        }
+                        else
+                        {
+                            viewChanged.Set();
+                        }
+                    });
                     Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged.");
                     SettleLayoutGuarded();
 
