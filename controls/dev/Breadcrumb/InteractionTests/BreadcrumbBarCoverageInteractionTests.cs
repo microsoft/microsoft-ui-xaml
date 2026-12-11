@@ -439,11 +439,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("0", GetText("ClickCountTextBlock"), "Losing the capture should not raise ItemClicked.");
                 VerifyElement.Found("EllipsisFlyout", FindBy.Name);
 
-                // Whether the item leaves PointerOver on a mouse capture loss is not asserted (the mouse is still over it);
-                // the item must not be stuck: moving the mouse within it shows PointerOver.
+                // The item currently leaves PointerOver on any capture loss (BreadcrumbBarItem::OnPointerCaptureLost), even for
+                // the mouse that is still over it; framework controls keep PointerOver for the mouse (PC-8), so neither is
+                // asserted. The item must not be stuck: moving the mouse within it shows PointerOver.
                 InputHelper.MoveMouse(third, 10, 0);
                 string afterMove = GetText("DropDownStatesTextBlock");
-                Verify.IsTrue(afterMove.EndsWith(ThirdAncestor + ":PointerOver;", StringComparison.Ordinal) || afterMove == afterRelease && afterRelease.EndsWith(ThirdAncestor + ":PointerOver;", StringComparison.Ordinal),
+                Verify.IsTrue(afterMove.EndsWith(ThirdAncestor + ":PointerOver;", StringComparison.Ordinal),
                     "After the capture loss, hovering the item should show PointerOver. Log: " + afterMove);
                 Verify.AreEqual("0", GetText("ClickCountTextBlock"), "Moving the mouse should not raise ItemClicked.");
 
