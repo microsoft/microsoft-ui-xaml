@@ -3074,7 +3074,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     var rects = GetItemRects(repeater, itemCount);
                     verifyFrozenAndChanged(rects, "(1) item after the frozen lines");
                     Verify.IsTrue(invalidations.Contains(global::Microsoft.UI.Private.Controls.LinedFlowLayoutInvalidationTrigger.ItemDesiredWidthChange), "The desired width change is reported through LinedFlowLayoutInvalidated.");
-                    Verify.AreEqual(isDebugBuild ? true : false, capture.Count("returns <false, false, true>") > 0, "(1) ItemRangesHaveNewDesiredWidths reports a change after the frozen items only (DBG builds).");
+                    Verify.AreEqual(isDebugBuild, capture.Count("returns <false, false, true>") > 0, "(1) ItemRangesHaveNewDesiredWidths reports a change after the frozen items only (DBG builds).");
                     capture.Clear();
 
                     // (2) Widen the items just before and just after the frozen lines.
@@ -3094,7 +3094,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     var rects = GetItemRects(repeater, itemCount);
                     verifyFrozenAndChanged(rects, "(2) items around the frozen lines");
                     Verify.IsTrue(invalidations.Contains(global::Microsoft.UI.Private.Controls.LinedFlowLayoutInvalidationTrigger.ItemDesiredWidthChange), "The desired width changes are reported through LinedFlowLayoutInvalidated.");
-                    Verify.AreEqual(isDebugBuild ? true : false, capture.Count("returns <true, false, true>") > 0, "(2) ItemRangesHaveNewDesiredWidths reports changes before and after the frozen items (DBG builds).");
+                    Verify.AreEqual(isDebugBuild, capture.Count("returns <true, false, true>") > 0, "(2) ItemRangesHaveNewDesiredWidths reports changes before and after the frozen items (DBG builds).");
                     capture.Clear();
 
                     // (3) Widen the items around the frozen lines and a frozen item.
@@ -3113,7 +3113,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 {
                     try
                     {
-                        Verify.AreEqual(isDebugBuild ? true : false, capture.Count("returns <true, true, true>") > 0, "(3) ItemRangesHaveNewDesiredWidths reports changes before, in and after the frozen items (DBG builds).");
+                        Verify.AreEqual(isDebugBuild, capture.Count("returns <true, true, true>") > 0, "(3) ItemRangesHaveNewDesiredWidths reports changes before, in and after the frozen items (DBG builds).");
                     }
                     finally
                     {
@@ -3268,7 +3268,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     {
                         int switches = measureCapture.Count("MeasureConstrainedLinesRegularPath enabled fast path");
                         Log.Comment("Requests after scrolling back: " + string.Join(" ", requests.Select(r => $"[{r.Item1},{r.Item2}]")) + $"; regular path to fast path switches traced: {switches}");
-                        Verify.AreEqual(isDebugBuild ? true : false, switches > 0, "MeasureOverride reports the regular path enabled the fast path (DBG builds).");
+                        Verify.AreEqual(isDebugBuild, switches > 0, "MeasureOverride reports the regular path enabled the fast path (DBG builds).");
                     }
                     finally
                     {
@@ -3543,7 +3543,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     int lastFrozen = LayoutsTestHooks.GetLinedFlowLayoutLastFrozenItemIndex(gapLayout);
                     Log.Comment($"(D) offset {offset} ({offsetInPitch} into a line pitch), frozen {firstFrozen}..{lastFrozen}, traces without a displayed line {noDisplayedLineTraces} (DBG build: {isDebugBuild})");
                     Verify.IsTrue(offsetInPitch >= c_lineHeight - 0.5 && offsetInPitch + gapViewportHeight <= linePitch + 0.5, $"Precondition: the viewport [{offset}, {offset + gapViewportHeight}] lies inside a line spacing.");
-                    Verify.AreEqual(isDebugBuild ? true : false, noDisplayedLineTraces > 0, "GetFirstAndLastDisplayedLineIndexes reports no displayed line (DBG builds).");
+                    Verify.AreEqual(isDebugBuild, noDisplayedLineTraces > 0, "GetFirstAndLastDisplayedLineIndexes reports no displayed line (DBG builds).");
                     Verify.AreEqual(-1, firstFrozen, "No line is frozen when no line is displayed.");
                     Verify.AreEqual(-1, lastFrozen, "No line is frozen when no line is displayed.");
 
@@ -3933,22 +3933,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         private ItemsRepeater CreateScrollingRepeater(IEnumerable<double> itemWidths, double repeaterWidth, double viewportHeight, global::System.Threading.AutoResetEvent viewChanged, out LinedFlowLayout linedFlowLayout, out ScrollViewer scrollViewer)
         {
             linedFlowLayout = KeepAlive(new LinedFlowLayout() { LineHeight = c_lineHeight });
-            var repeater = new ItemsRepeater() {
-                Layout = linedFlowLayout,
-                ItemsSource = CreateItems(itemWidths),
-                Width = repeaterWidth
-            };
-            _repeaters.Add(repeater);
-            scrollViewer = new ScrollViewer() { Content = repeater, Height = viewportHeight, Width = repeaterWidth + 20.0 };
-            scrollViewer.ViewChanged += (sender, args) =>
-            {
-                if (!args.IsIntermediate)
-                {
-                    viewChanged.Set();
-                }
-            };
-            Content = scrollViewer;
-            return repeater;
+            return CreateScrollingRepeaterWithItems(CreateItems(itemWidths), linedFlowLayout, repeaterWidth, viewportHeight, viewChanged, out scrollViewer);
         }
 
         // The log item index and other DBG-only diagnostics are only implemented in DBG builds.
