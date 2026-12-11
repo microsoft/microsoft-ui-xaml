@@ -9,6 +9,7 @@
 #include <TestEvent.h>
 #include <FocusTestHelper.h>
 #include <HostingCoverageTestHelpers.h>
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <vector>
@@ -512,6 +513,167 @@ void FocusBringIntoViewIntegrationTests::KeyboardFocusInScrollPortCanvasRootRais
 
     LOG_OUTPUT(L"Programmatic focus does not bring the element into view.");
     VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(focusAndCollect(shortButton, xaml::FocusState::Programmatic).size()));
+}
+
+void FocusBringIntoViewIntegrationTests::KeyboardFocusInBottomAppBarScrollViewerRaisesBringIntoView()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(500, 400), 1.0f);
+
+    auto log = std::make_shared<BringIntoViewLog>();
+    auto registration = CreateSafeEventRegistration(xaml::UIElement, BringIntoViewRequested);
+    auto otherRegistration = CreateSafeEventRegistration(xaml::UIElement, BringIntoViewRequested);
+
+    xaml_controls::Canvas^ canvas = nullptr;
+    xaml_controls::Page^ page = nullptr;
+    xaml_controls::AppBar^ appBar = nullptr;
+    xaml_controls::Button^ barButton = nullptr;
+    xaml_controls::Button^ otherBarButton = nullptr;
+    IUnknown* barButtonId = nullptr;
+
+    auto release = wil::scope_exit([&]()
+    {
+        RunCleanupStepOnUIThread([&]()
+        {
+            for (auto* attached : { &registration, &otherRegistration })
+            {
+                if (attached->IsAttached())
+                {
+                    attached->Detach();
+                }
+            }
+        });
+        RunCleanupStepOnUIThread([&]()
+        {
+            if (appBar)
+            {
+                appBar->IsOpen = false;
+            }
+            if (page)
+            {
+                page->BottomAppBar = nullptr;
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunCleanupStepOnUIThread([&]()
+        {
+            barButton = nullptr;
+            otherBarButton = nullptr;
+            appBar = nullptr;
+            page = nullptr;
+            canvas = nullptr;
+        });
+    });
+
+    RunOnUIThread([&]()
+    {
+        // A Canvas window content gets no root ScrollViewer and is not a scroller, so the focused element is classified by
+        // the popup that hosts it; the buttons' own scroller is the ScrollViewer inside the app bar.
+        canvas = ref new xaml_controls::Canvas();
+        canvas->Width = 500;
+        canvas->Height = 400;
+
+        page = ref new xaml_controls::Page();
+        page->Width = 500;
+        page->Height = 400;
+        canvas->Children->Append(page);
+
+        const auto createButton = [](Platform::String^ content)
+        {
+            auto button = ref new xaml_controls::Button();
+            button->Content = content;
+            button->Width = 120;
+            button->Height = 40;
+            return button;
+        };
+        barButton = createButton(L"In bar");
+        otherBarButton = createButton(L"Other");
+        auto buttons = ref new xaml_controls::StackPanel();
+        buttons->Orientation = xaml_controls::Orientation::Horizontal;
+        buttons->Children->Append(otherBarButton);
+        buttons->Children->Append(barButton);
+        auto scrollViewer = ref new xaml_controls::ScrollViewer();
+        scrollViewer->Height = 60;
+        scrollViewer->Content = buttons;
+
+        appBar = ref new xaml_controls::AppBar();
+        appBar->Content = scrollViewer;
+        appBar->IsOpen = true;
+        page->BottomAppBar = appBar;
+
+        TestServices::WindowHelper->WindowContent = canvas;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    bool hasRootScrollViewer = true;
+    bool barIsOpen = false;
+    bool buttonInOpenPopup = false;
+    RunOnUIThread([&]()
+    {
+        hasRootScrollViewer = dynamic_cast<xaml_controls::ScrollContentPresenter^>(xaml_media::VisualTreeHelper::GetParent(canvas)) != nullptr;
+        barIsOpen = appBar->IsOpen;
+
+        // The bottom app bar is hosted in an open popup of this XamlRoot, which contains the button.
+        std::vector<IUnknown*> ancestors;
+        for (xaml::DependencyObject^ current = barButton; current != nullptr; current = xaml_media::VisualTreeHelper::GetParent(current))
+        {
+            ancestors.push_back(IdentityOf(current));
+        }
+        auto openPopups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(canvas->XamlRoot);
+        for (unsigned int i = 0; i < openPopups->Size; ++i)
+        {
+            IUnknown* child = IdentityOf(openPopups->GetAt(i)->Child);
+            buttonInOpenPopup = buttonInOpenPopup || (child != nullptr && std::find(ancestors.begin(), ancestors.end(), child) != ancestors.end());
+        }
+
+        barButtonId = IdentityOf(barButton);
+        AttachRecorder(registration, barButton, log);
+        AttachRecorder(otherRegistration, otherBarButton, log);
+    });
+    VERIFY_IS_FALSE(hasRootScrollViewer, L"A Canvas content must not be wrapped in a root ScrollViewer.");
+    VERIFY_IS_TRUE(barIsOpen);
+    VERIFY_IS_TRUE(buttonInOpenPopup);
+
+    const auto focusAndCollect = [&](xaml_controls::Control^ target, xaml::FocusState state)
+    {
+        RunOnUIThread([&]()
+        {
+            log->requests.clear();
+            log->armed = true;
+        });
+        FocusTestHelper::EnsureFocus(target, state);
+        TestServices::WindowHelper->WaitForIdle();
+        std::vector<RequestRecord> requests;
+        RunOnUIThread([&]()
+        {
+            log->armed = false;
+            requests = log->requests;
+        });
+        return requests;
+    };
+
+    // Opening the app bar may already have focused one of its buttons; start from the other one.
+    FocusTestHelper::EnsureFocus(otherBarButton, xaml::FocusState::Programmatic);
+
+    LOG_OUTPUT(L"Programmatic focus on an app bar button does not bring it into view.");
+    const auto programmaticRequests = focusAndCollect(barButton, xaml::FocusState::Programmatic);
+    bool programmaticFocusMoved = false;
+    RunOnUIThread([&]() { programmaticFocusMoved = IdentityOf(xaml_input::FocusManager::GetFocusedElement(canvas->XamlRoot)) == barButtonId; });
+
+    FocusTestHelper::EnsureFocus(otherBarButton, xaml::FocusState::Programmatic);
+
+    LOG_OUTPUT(L"Keyboard focus on an app bar button brings it into view within the app bar's ScrollViewer.");
+    const auto keyboardRequests = focusAndCollect(barButton, xaml::FocusState::Keyboard);
+    LOG_OUTPUT(L"Requests on the app bar button after keyboard focus: %d", CountRequests(keyboardRequests, barButtonId));
+
+    bool barStillOpen = false;
+    RunOnUIThread([&]() { barStillOpen = appBar->IsOpen; });
+
+    VERIFY_IS_TRUE(programmaticFocusMoved);
+    VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(programmaticRequests.size()));
+    VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(keyboardRequests.size()));
+    VERIFY_ARE_EQUAL(1, CountRequests(keyboardRequests, barButtonId));
+    VERIFY_IS_TRUE(barStillOpen);
 }
 
 }

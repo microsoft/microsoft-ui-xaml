@@ -193,8 +193,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(DragPassesThroughSplitViewLightDismissLayer)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that a mouse drag from the open pane of an Overlay SplitView reaches an AllowDrop target covered by the SplitView's light-dismiss layer (DragEnter while the pane is open, then a Copy drop) without closing the pane, while a click on the same target is taken by the layer and closes the pane")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(DragFromOpenFlyoutPassesThroughLightDismissLayer)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that a mouse drag started inside an open Flyout reaches an AllowDrop target outside it (DragEnter while the flyout is open, then a Copy drop) and leaves the flyout open, while a click on the same target only light-dismisses the flyout")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
         private:
             static void DndTestCleanup();
+            static bool DragOntoTarget(wf::Point sourcePoint, wf::Point targetPoint, const std::function<bool()>& waitForDragStarting, const std::function<bool()>& waitForDragEnter);
             void PerformTouchListReordering(bool useLegacyPanel);
             void SetCustomDragVisualWithBitmapUriSourceHelper(bool smallerDecodeSize = false);
             void EnsureDataExchangeHostStarted();

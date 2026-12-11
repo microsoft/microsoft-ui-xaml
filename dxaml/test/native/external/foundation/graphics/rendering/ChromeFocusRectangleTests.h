@@ -245,6 +245,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"The traveling spotlight runs only when the new element is more than 70 DIPs long in the direction of travel (70 does not, 71 does, vertically and horizontally), and an exactly diagonal move travels vertically")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(RevealFocusColorChangeKeepsGlowSurface)
+                TEST_METHOD_PROPERTY(L"Description", L"Moving reveal focus between buttons of the same primary thickness but different FocusVisualPrimaryBrush (red, then blue) draws the focus border in the new color and gives the single reveal glow visual a new effect brush that keeps the previous glow nine-grid and surface brush; moving to a button of the same color but another thickness keeps the effect brush and builds a new glow surface brush")
+            END_TEST_METHOD()
+
             struct NudgeInsideArgs
             {
                 ::Windows::UI::Color PrimaryColor = Microsoft::UI::Colors::Yellow;

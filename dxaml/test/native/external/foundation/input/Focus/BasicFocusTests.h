@@ -230,6 +230,16 @@ namespace Microsoft::UI::Xaml::Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(OnceModeRootIsSingleTabStopThroughInnerPanel)
+                TEST_METHOD_PROPERTY(L"Description", L"With TabFocusNavigation=Once on the island content and the buttons inside a plain inner StackPanel, FindNextElement(Next) from the first button and FindNextElement(Previous) from the last button with SearchRoot=XamlRoot.Content return that same button, without moving focus; with the default navigation they return the other button.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(LosingFocusHandlerCanMoveFocusDuringWindowDeactivation)
+                TEST_METHOD_PROPERTY(L"Description", L"When the window loses focus, the focused element gets one LosingFocus with no new element and the Unfocused state; if its handler focuses another element, that Focus call succeeds, the deactivation LostFocus is raised on the newly focused element and it stays focused while the original element is unfocused; without the handler change LostFocus is raised on the original element, which stays focused.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
         private:
             Platform::String^ GetPathToFiles() const;
             void CheckFocusStatusForAllControls(

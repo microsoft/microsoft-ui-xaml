@@ -606,4 +606,235 @@ void JupiterControlInjectedMessageTests::InjectedContextMenuWithoutFocusTargetsP
     VerifyRightTapped(log->panel, 1, rootIdentity, rootCenter, rootCenter, Offset(rootOrigin, rootCenter.X, rootCenter.Y));
 }
 
+namespace
+{
+    xaml_primitives::Popup^ FindPopupInTemplate(xaml::DependencyObject^ element)
+    {
+        const int count = xaml_media::VisualTreeHelper::GetChildrenCount(element);
+        for (int i = 0; i < count; ++i)
+        {
+            auto child = xaml_media::VisualTreeHelper::GetChild(element, i);
+            if (auto popup = dynamic_cast<xaml_primitives::Popup^>(child))
+            {
+                return popup;
+            }
+            if (auto popup = FindPopupInTemplate(child))
+            {
+                return popup;
+            }
+        }
+        return nullptr;
+    }
+
+    // Right-button press and release on the center of an element; the button is released even if the press fails part-way.
+    void RightClick(xaml::FrameworkElement^ element)
+    {
+        bool released = false;
+        auto releaseButton = wil::scope_exit([&]()
+        {
+            if (!released)
+            {
+                try
+                {
+                    TestServices::InputHelper->MouseButtonUp(element, 0, 0, MouseButton::Right);
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Releasing the right mouse button failed.");
+                }
+            }
+        });
+        TestServices::InputHelper->MouseButtonDown(element, 0, 0, MouseButton::Right);
+        TestServices::InputHelper->MouseButtonUp(element, 0, 0, MouseButton::Right);
+        released = true;
+    }
+}
+
+void JupiterControlInjectedMessageTests::RightPressOutsideLightDismissEditableComboBoxClosesDropDown()
+{
+    TestCleanupWrapper cleanup;
+
+    struct ComboBoxLog
+    {
+        unsigned int dropDownOpenedCount = 0;
+        unsigned int dropDownClosedCount = 0;
+        unsigned int targetRightPressCount = 0;
+        std::shared_ptr<Event> dropDownOpened = std::make_shared<Event>();
+        std::shared_ptr<Event> dropDownClosed = std::make_shared<Event>();
+        std::shared_ptr<Event> targetRightPressed = std::make_shared<Event>();
+    };
+
+    auto log = std::make_shared<ComboBoxLog>();
+    xaml_controls::ComboBox^ comboBox = nullptr;
+    xaml_controls::Border^ target = nullptr;
+    xaml_primitives::Popup^ dropDownPopup = nullptr;
+    xaml::UIElement^ outsidePressCatcher = nullptr;
+
+    auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownOpened);
+    auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
+    auto targetPressedRegistration = CreateSafeEventRegistrationForHandledEvents(xaml::UIElement, PointerPressedEvent);
+
+    auto restoreState = wil::scope_exit([&]()
+    {
+        try
+        {
+            if (targetPressedRegistration.IsAttached()) { targetPressedRegistration.Detach(); }
+            if (closedRegistration.IsAttached()) { closedRegistration.Detach(); }
+            if (openedRegistration.IsAttached()) { openedRegistration.Detach(); }
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Detaching the ComboBox handlers failed.");
+        }
+
+        RunCleanupStepOnUIThread([&]()
+        {
+            if (comboBox)
+            {
+                comboBox->IsDropDownOpen = false;
+            }
+        });
+        RunCleanupStepOnUIThread([&]()
+        {
+            if (outsidePressCatcher)
+            {
+                outsidePressCatcher->IsHitTestVisible = true;
+            }
+            if (dropDownPopup)
+            {
+                dropDownPopup->IsLightDismissEnabled = false;
+            }
+        });
+    });
+
+    RunOnUIThread([&]()
+    {
+        auto root = ref new xaml_controls::Grid();
+
+        comboBox = ref new xaml_controls::ComboBox();
+        comboBox->IsEditable = true;
+        comboBox->Width = 200;
+        comboBox->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        comboBox->VerticalAlignment = xaml::VerticalAlignment::Top;
+        comboBox->Margin = xaml::ThicknessHelper::FromUniformLength(20);
+        comboBox->Items->Append(ref new Platform::String(L"One"));
+        comboBox->Items->Append(ref new Platform::String(L"Two"));
+        comboBox->Items->Append(ref new Platform::String(L"Three"));
+        root->Children->Append(comboBox);
+
+        // Bottom-right, away from the drop-down that opens below the ComboBox.
+        target = ref new xaml_controls::Border();
+        target->Width = 120;
+        target->Height = 60;
+        target->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+        target->HorizontalAlignment = xaml::HorizontalAlignment::Right;
+        target->VerticalAlignment = xaml::VerticalAlignment::Bottom;
+        target->Margin = xaml::ThicknessHelper::FromUniformLength(20);
+        root->Children->Append(target);
+
+        TestServices::WindowHelper->WindowContent = root;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    bool popupWasLightDismiss = true;
+    RunOnUIThread([&]()
+    {
+        dropDownPopup = FindPopupInTemplate(comboBox);
+        if (dropDownPopup)
+        {
+            popupWasLightDismiss = dropDownPopup->IsLightDismissEnabled;
+        }
+    });
+    VERIFY_IS_NOT_NULL(dropDownPopup);
+    VERIFY_IS_FALSE(popupWasLightDismiss, L"The stock template's Popup is not light-dismiss: ComboBox dismisses its drop-down itself.");
+
+    openedRegistration.Attach(comboBox, [log]() { ++log->dropDownOpenedCount; log->dropDownOpened->Set(); });
+    closedRegistration.Attach(comboBox, [log]() { ++log->dropDownClosedCount; log->dropDownClosed->Set(); });
+    targetPressedRegistration.Attach(target, ref new xaml_input::PointerEventHandler([log](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^ args)
+    {
+        if (args->GetCurrentPoint(dynamic_cast<xaml::UIElement^>(sender))->Properties->IsRightButtonPressed)
+        {
+            ++log->targetRightPressCount;
+            log->targetRightPressed->Set();
+        }
+    }));
+
+    auto openDropDown = [&]()
+    {
+        log->dropDownOpened->Reset();
+        RunOnUIThread([&]() { comboBox->IsDropDownOpen = true; });
+        log->dropDownOpened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+    };
+
+    LOG_OUTPUT(L"Control: stock template, right press on the element outside the open drop-down.");
+    openDropDown();
+    RightClick(target);
+    const bool controlPressReached = log->targetRightPressed->WaitForNoThrow(log->targetRightPressed->Timeout);
+    TestServices::WindowHelper->WaitForIdle();
+    ComboBoxLog controlSnapshot;
+    bool isDropDownOpen = false;
+    RunOnUIThread([&]()
+    {
+        controlSnapshot = *log;
+        isDropDownOpen = comboBox->IsDropDownOpen;
+    });
+    LOG_OUTPUT(L"Control: target right presses %u, drop-down closed count %u, open %d.", controlSnapshot.targetRightPressCount, controlSnapshot.dropDownClosedCount, isDropDownOpen);
+    VERIFY_IS_TRUE(controlPressReached, L"The right press passes through to the element outside the drop-down.");
+    VERIFY_ARE_EQUAL(1u, controlSnapshot.targetRightPressCount);
+    VERIFY_ARE_EQUAL(0u, controlSnapshot.dropDownClosedCount);
+    VERIFY_IS_TRUE(isDropDownOpen, L"With the stock template the right press does not close the drop-down.");
+
+    log->dropDownClosed->Reset();
+    RunOnUIThread([&]() { comboBox->IsDropDownOpen = false; });
+    log->dropDownClosed->WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+
+    LOG_OUTPUT(L"Template-modified: the drop-down Popup is light-dismiss and the ComboBox's outside-press catcher is not hit-testable.");
+    RunOnUIThread([&]() { dropDownPopup->IsLightDismissEnabled = true; });
+    openDropDown();
+
+    unsigned int popupChildCount = 0;
+    RunOnUIThread([&]()
+    {
+        // The ComboBox puts its full-size outside-press catcher first in the Panel it makes the Popup's child.
+        if (auto popupChild = dynamic_cast<xaml_controls::Panel^>(dropDownPopup->Child))
+        {
+            popupChildCount = popupChild->Children->Size;
+            if (popupChildCount > 1)
+            {
+                outsidePressCatcher = popupChild->Children->GetAt(0);
+                outsidePressCatcher->IsHitTestVisible = false;
+            }
+        }
+    });
+    VERIFY_IS_GREATER_THAN(popupChildCount, 1u);
+    TestServices::WindowHelper->WaitForIdle();
+
+    log->targetRightPressed->Reset();
+    log->dropDownClosed->Reset();
+    RightClick(target);
+    const bool pressReached = log->targetRightPressed->WaitForNoThrow(log->targetRightPressed->Timeout);
+    const bool dropDownClosed = log->dropDownClosed->WaitForNoThrow(log->dropDownClosed->Timeout);
+    TestServices::WindowHelper->WaitForIdle();
+
+    ComboBoxLog snapshot;
+    bool popupOpen = true;
+    RunOnUIThread([&]()
+    {
+        snapshot = *log;
+        isDropDownOpen = comboBox->IsDropDownOpen;
+        popupOpen = dropDownPopup->IsOpen;
+    });
+    LOG_OUTPUT(L"Template-modified: target right presses %u, DropDownClosed raised by the press %d, drop-down open %d, popup open %d.",
+        snapshot.targetRightPressCount, dropDownClosed, isDropDownOpen, popupOpen);
+    VERIFY_IS_TRUE(pressReached, L"The right press still passes through to the element outside the drop-down.");
+    VERIFY_ARE_EQUAL(2u, snapshot.targetRightPressCount);
+    VERIFY_IS_TRUE(dropDownClosed, L"The right press outside the light-dismiss Popup closes it.");
+    VERIFY_ARE_EQUAL(2u, snapshot.dropDownClosedCount, L"One programmatic close after the control, one light-dismiss close.");
+    VERIFY_ARE_EQUAL(2u, snapshot.dropDownOpenedCount);
+    VERIFY_IS_FALSE(isDropDownOpen);
+    VERIFY_IS_FALSE(popupOpen);
+}
+
 }

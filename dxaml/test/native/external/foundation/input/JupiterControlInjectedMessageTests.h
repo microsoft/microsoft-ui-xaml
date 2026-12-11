@@ -10,7 +10,8 @@ namespace Microsoft::UI::Xaml::Tests::Foundation::Input {
 //
 // Window messages that a desktop Xaml host delivers to Xaml's main control (key up, focus-cue state, paint, capture
 // change, context menu). Desktop input reaches Xaml through the content island, so these tests deliver the messages with the
-// IXamlTestHooks::InjectWindowMessage test hook, which also reports whether Xaml handled each message.
+// IXamlTestHooks::InjectWindowMessage test hook, which also reports whether Xaml handled each message. A right-button
+// press outside a light-dismiss popup is checked next to the context menu cases with real mouse input.
 //
 class JupiterControlInjectedMessageTests : public WEX::TestClass<JupiterControlInjectedMessageTests>
 {
@@ -40,6 +41,10 @@ public:
 
     BEGIN_TEST_METHOD(InjectedContextMenuWithoutFocusTargetsPublicRoot)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies that WM_CONTEXTMENU without a focused element raises a mouse RightTapped on the window content at its center and is reported handled.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(RightPressOutsideLightDismissEditableComboBoxClosesDropDown)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies that a right-button press on an element outside an open editable ComboBox drop-down reaches that element and leaves the drop-down open with the stock template, and that once the template's Popup is made light-dismiss (with the ComboBox's own outside-press catcher not hit-testable) the same press still reaches the element and closes the drop-down.")
     END_TEST_METHOD()
 };
 

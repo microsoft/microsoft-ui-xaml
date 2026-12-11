@@ -12,6 +12,7 @@
 #include <RuntimeEnabledFeaturesEnum.h>
 
 #include <FocusTestHelper.h>
+#include <ControlHelper.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Input;
@@ -2242,6 +2243,159 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             sliderDisengagedEvent->WaitForDefault();
             VERIFY_IS_TRUE(sliderDisengagedEvent->HasFired());
+        }
+
+        void BasicEngagementTests::ProgrammaticEngagementKeptWhenFocusingPopupsOpenedDuringEngagement()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = nullptr;
+            Button^ engageButton = nullptr;
+            Button^ outsideButton = nullptr;
+            Button^ firstButton = nullptr;
+            Button^ secondButton = nullptr;
+            xaml_controls::Primitives::Popup^ firstPopup = nullptr;
+            xaml_controls::Primitives::Popup^ secondPopup = nullptr;
+
+            // Popups that are not light-dismiss do not take focus when they open, so focus stays on the engaged button.
+            RunOnUIThread([&]()
+            {
+                rootPanel = safe_cast<StackPanel^>(xaml_markup::XamlReader::Load(
+                    LR"(<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                            <Button x:Name="engageButton" Content="Engage" IsFocusEngagementEnabled="True"/>
+                            <Button x:Name="outsideButton" Content="Outside"/>
+                            <Popup x:Name="firstPopup" HorizontalOffset="150" VerticalOffset="100">
+                                <StackPanel><Button x:Name="firstButton" Content="First"/></StackPanel>
+                            </Popup>
+                            <Popup x:Name="secondPopup" HorizontalOffset="300" VerticalOffset="100">
+                                <StackPanel><Button x:Name="secondButton" Content="Second"/></StackPanel>
+                            </Popup>
+                        </StackPanel>)"));
+                engageButton = safe_cast<Button^>(rootPanel->FindName(L"engageButton"));
+                outsideButton = safe_cast<Button^>(rootPanel->FindName(L"outsideButton"));
+                firstButton = safe_cast<Button^>(rootPanel->FindName(L"firstButton"));
+                secondButton = safe_cast<Button^>(rootPanel->FindName(L"secondButton"));
+                firstPopup = safe_cast<xaml_controls::Primitives::Popup^>(rootPanel->FindName(L"firstPopup"));
+                secondPopup = safe_cast<xaml_controls::Primitives::Popup^>(rootPanel->FindName(L"secondPopup"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            struct EngagementCounts
+            {
+                int engaged = 0;
+                int disengaged = 0;
+            };
+            auto counts = std::make_shared<EngagementCounts>();
+            auto engagedRegistration = CreateSafeEventRegistration(xaml_controls::Control, FocusEngaged);
+            auto disengagedRegistration = CreateSafeEventRegistration(xaml_controls::Control, FocusDisengaged);
+
+            auto restore = wil::scope_exit([&]()
+            {
+                const auto step = [](const std::function<void()>& action)
+                {
+                    try
+                    {
+                        RunOnUIThread([&]()
+                        {
+                            try
+                            {
+                                action();
+                            }
+                            catch (Platform::Exception^ e)
+                            {
+                                LOG_OUTPUT(L"A cleanup step failed: 0x%08X", e->HResult);
+                            }
+                        });
+                    }
+                    catch (...)
+                    {
+                        LOG_OUTPUT(L"A cleanup step could not run on the UI thread.");
+                    }
+                };
+                step([&]() { if (engagedRegistration.IsAttached()) { engagedRegistration.Detach(); } });
+                step([&]() { if (disengagedRegistration.IsAttached()) { disengagedRegistration.Detach(); } });
+                step([&]() { if (engageButton && engageButton->IsFocusEngaged) { engageButton->IsFocusEngaged = false; } });
+                step([&]()
+                {
+                    for (auto popup : { firstPopup, secondPopup })
+                    {
+                        if (popup)
+                        {
+                            popup->IsOpen = false;
+                        }
+                    }
+                });
+            });
+
+            FocusTestHelper::EnsureFocus(engageButton, FocusState::Keyboard);
+
+            bool engagedAfterSet = false;
+            RunOnUIThread([&]()
+            {
+                engagedRegistration.Attach(engageButton, [counts]() { ++counts->engaged; });
+                disengagedRegistration.Attach(engageButton, [counts]() { ++counts->disengaged; });
+                engageButton->IsFocusEngaged = true;
+                engagedAfterSet = engageButton->IsFocusEngaged;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Both popups open while the focused button is engaged.
+            RunOnUIThread([&]()
+            {
+                firstPopup->IsOpen = true;
+                secondPopup->IsOpen = true;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            struct Snapshot
+            {
+                bool focused = false;
+                bool engaged = false;
+                int engagedCount = -1;
+                int disengagedCount = -1;
+            };
+            const auto focusAndSnapshot = [&](Button^ target)
+            {
+                FocusTestHelper::EnsureFocus(target, FocusState::Keyboard);
+                TestServices::WindowHelper->WaitForIdle();
+                Snapshot snapshot;
+                RunOnUIThread([&]()
+                {
+                    snapshot.focused = ControlHelper::AreSameObject(FocusManager::GetFocusedElement(rootPanel->XamlRoot), target);
+                    snapshot.engaged = engageButton->IsFocusEngaged;
+                    snapshot.engagedCount = counts->engaged;
+                    snapshot.disengagedCount = counts->disengaged;
+                });
+                LOG_OUTPUT(L"Focused: %d, still engaged: %d, FocusEngaged: %d, FocusDisengaged: %d",
+                    snapshot.focused, snapshot.engaged, snapshot.engagedCount, snapshot.disengagedCount);
+                return snapshot;
+            };
+
+            // Whatever the order of the open popups, one of the two moves first visits the other popup, which does not
+            // contain the new focus, before it finds the popup that does.
+            LOG_OUTPUT(L"Focusing the button in the second popup opened during engagement.");
+            const Snapshot toSecond = focusAndSnapshot(secondButton);
+            LOG_OUTPUT(L"Focusing the button in the first popup opened during engagement.");
+            const Snapshot toFirst = focusAndSnapshot(firstButton);
+            LOG_OUTPUT(L"Focusing the button in the second popup again.");
+            const Snapshot backToSecond = focusAndSnapshot(secondButton);
+
+            // Control: a button outside the engaged control and outside any popup opened during the engagement disengages it.
+            LOG_OUTPUT(L"Focusing a button outside the engaged control and the popups.");
+            const Snapshot toOutside = focusAndSnapshot(outsideButton);
+            VERIFY_IS_TRUE(engagedAfterSet);
+            for (const Snapshot* snapshot : { &toSecond, &toFirst, &backToSecond })
+            {
+                VERIFY_IS_TRUE(snapshot->focused);
+                VERIFY_IS_TRUE(snapshot->engaged);
+                VERIFY_ARE_EQUAL(1, snapshot->engagedCount);
+                VERIFY_ARE_EQUAL(0, snapshot->disengagedCount);
+            }
+            VERIFY_IS_TRUE(toOutside.focused);
+            VERIFY_IS_FALSE(toOutside.engaged);
+            VERIFY_ARE_EQUAL(1, toOutside.engagedCount);
+            VERIFY_ARE_EQUAL(1, toOutside.disengagedCount);
         }
     }
 } } } } } }

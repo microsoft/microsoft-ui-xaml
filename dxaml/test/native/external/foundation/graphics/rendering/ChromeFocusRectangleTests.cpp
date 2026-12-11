@@ -391,6 +391,112 @@ namespace
         TestServices::WindowHelper->WaitForIdle();
         return root;
     }
+
+    namespace Comp = ::Microsoft::UI::Composition;
+
+    // The reveal glow visual is the only sprite whose brush is a CompositionEffectBrush. Its "nineGridBrush" source
+    // parameter is a nine-grid brush whose Source is the surface brush holding the glow image (RevealFocusSource).
+    struct RevealGlowBrushes
+    {
+        HRESULT hr = E_PENDING;
+        unsigned int effectSpriteCount = 0;
+        IUnknown* effectBrush = nullptr;
+        IUnknown* nineGridBrush = nullptr;
+        IUnknown* glowSurfaceBrush = nullptr;
+        // Colors of the solid-color nine-grid borders drawn for the focus visual.
+        std::vector<::Windows::UI::Color> borderColors;
+    };
+
+    IUnknown* CompositionIdentityOf(Platform::Object^ value)
+    {
+        if (value == nullptr)
+        {
+            return nullptr;
+        }
+        Microsoft::WRL::ComPtr<IUnknown> identity;
+        if (FAILED(reinterpret_cast<IUnknown*>(value)->QueryInterface(IID_PPV_ARGS(&identity))))
+        {
+            return nullptr;
+        }
+        return identity.Get();
+    }
+
+    void CollectRevealGlowBrushes(Comp::Visual^ visual, RevealGlowBrushes& result)
+    {
+        if (auto sprite = dynamic_cast<Comp::SpriteVisual^>(visual))
+        {
+            Comp::CompositionBrush^ brush = sprite->Brush;
+            if (auto effectBrush = dynamic_cast<Comp::CompositionEffectBrush^>(brush))
+            {
+                ++result.effectSpriteCount;
+                result.effectBrush = CompositionIdentityOf(effectBrush);
+                auto nineGrid = dynamic_cast<Comp::CompositionNineGridBrush^>(effectBrush->GetSourceParameter(L"nineGridBrush"));
+                result.nineGridBrush = CompositionIdentityOf(nineGrid);
+                result.glowSurfaceBrush = nineGrid ? CompositionIdentityOf(nineGrid->Source) : nullptr;
+            }
+            else if (auto nineGrid = dynamic_cast<Comp::CompositionNineGridBrush^>(brush))
+            {
+                if (auto colorBrush = dynamic_cast<Comp::CompositionColorBrush^>(nineGrid->Source))
+                {
+                    result.borderColors.push_back(colorBrush->Color);
+                }
+            }
+        }
+
+        if (auto container = dynamic_cast<Comp::ContainerVisual^>(visual))
+        {
+            auto iterator = container->Children->First();
+            while (iterator->HasCurrent)
+            {
+                CollectRevealGlowBrushes(iterator->Current, result);
+                iterator->MoveNext();
+            }
+        }
+    }
+
+    // Walks the (mock) composition trees of all XAML roots. Must be called on the test thread.
+    RevealGlowBrushes ReadRevealGlowBrushes()
+    {
+        RevealGlowBrushes result;
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                auto hooks = HostingCoverageXamlTestHooks::GetForCurrentThread();
+                if (hooks == nullptr)
+                {
+                    result.hr = E_POINTER;
+                    return;
+                }
+
+                Microsoft::WRL::ComPtr<HostingCoverageXamlTestHooks::wfc::IVectorView<IInspectable*>> rootVisuals;
+                hooks->GetAllRootVisualsNoRef(rootVisuals.ReleaseAndGetAddressOf());
+                auto roots = reinterpret_cast<::Windows::Foundation::Collections::IVectorView<Platform::Object^>^>(static_cast<IInspectable*>(rootVisuals.Get()));
+                for (unsigned int i = 0; i < roots->Size; ++i)
+                {
+                    CollectRevealGlowBrushes(dynamic_cast<Comp::Visual^>(roots->GetAt(i)), result);
+                }
+                result.hr = S_OK;
+            }
+            catch (Platform::Exception^ e)
+            {
+                result.hr = e->HResult;
+            }
+        });
+        return result;
+    }
+
+    bool HasBorderColor(const RevealGlowBrushes& brushes, ::Windows::UI::Color color)
+    {
+        for (const auto& borderColor : brushes.borderColors)
+        {
+            if (borderColor.A == color.A && borderColor.R == color.R && borderColor.G == color.G && borderColor.B == color.B)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 }
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation {
@@ -2230,6 +2336,65 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"Diagonally up-left onto the 100x100 d1: travels up from 2 * 100 below its bottom edge (100).");
             FocusWithKeyboard(root, L"d1");
             VerifyTravelingSpotlight(L"DiagonalUp", { 50, 300, 50, 50, 100, 100 });
+        }
+
+        void ChromeFocusRectangleTests::RevealFocusColorChangeKeepsGlowSurface()
+        {
+            TestCleanupWrapper cleanup;
+
+            RuntimeEnabledFeatureOverride featureDisableGlobalAnimations(
+                RuntimeFeatureBehavior::RuntimeEnabledFeature::DisableGlobalAnimations, true);
+
+            FocusRectSetupHelper helper(DCompRendering::WUCCompleteSynchronousCompTree, FocusVisualKind::Reveal);
+
+            // Same size and default primary thickness for red and blue; blueThick only changes the primary thickness.
+            auto root = LoadRevealTravelingScene(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' "
+                L"            Margin='40' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <Button x:Name='red' Width='200' Height='60' Margin='0,0,0,20' Content='Red' FocusVisualPrimaryBrush='Red'/>"
+                L"  <Button x:Name='blue' Width='200' Height='60' Margin='0,0,0,20' Content='Blue' FocusVisualPrimaryBrush='Blue'/>"
+                L"  <Button x:Name='blueThick' Width='200' Height='60' Margin='0,0,0,20' Content='Blue thick' FocusVisualPrimaryBrush='Blue' FocusVisualPrimaryThickness='5'/>"
+                L"</StackPanel>");
+
+            const auto focusAndRead = [&](Platform::String^ name)
+            {
+                FocusWithKeyboard(root, name);
+                const RevealGlowBrushes brushes = ReadRevealGlowBrushes();
+                LOG_OUTPUT(L"[%s] hr=0x%08X, reveal glow visuals=%u, effect brush=%p, nine-grid=%p, glow surface brush=%p, border colors=%u",
+                    name->Data(), brushes.hr, brushes.effectSpriteCount, brushes.effectBrush, brushes.nineGridBrush, brushes.glowSurfaceBrush,
+                    static_cast<unsigned int>(brushes.borderColors.size()));
+                return brushes;
+            };
+
+            const RevealGlowBrushes red = focusAndRead(L"red");
+            const RevealGlowBrushes blue = focusAndRead(L"blue");
+            const RevealGlowBrushes blueThick = focusAndRead(L"blueThick");
+
+            for (const RevealGlowBrushes* brushes : { &red, &blue, &blueThick })
+            {
+                VERIFY_ARE_EQUAL(S_OK, brushes->hr);
+                VERIFY_ARE_EQUAL(1u, brushes->effectSpriteCount);
+                VERIFY_IS_NOT_NULL(brushes->effectBrush);
+                VERIFY_IS_NOT_NULL(brushes->nineGridBrush);
+                VERIFY_IS_NOT_NULL(brushes->glowSurfaceBrush);
+            }
+
+            // The focus visual is drawn with the focused element's primary color.
+            VERIFY_IS_TRUE(HasBorderColor(red, Microsoft::UI::Colors::Red));
+            VERIFY_IS_FALSE(HasBorderColor(red, Microsoft::UI::Colors::Blue));
+            VERIFY_IS_TRUE(HasBorderColor(blue, Microsoft::UI::Colors::Blue));
+            VERIFY_IS_FALSE(HasBorderColor(blue, Microsoft::UI::Colors::Red));
+
+            // A new reveal color gets a new color effect brush, but the glow (whose size depends only on the thickness) is
+            // kept: the effect's nine-grid source and its glow surface brush are the ones built for the previous element.
+            LOG_OUTPUT(L"Red -> Blue: new effect brush: %d, same glow surface brush: %d", red.effectBrush != blue.effectBrush, red.glowSurfaceBrush == blue.glowSurfaceBrush);
+            VERIFY_ARE_NOT_EQUAL(red.effectBrush, blue.effectBrush);
+            VERIFY_ARE_EQUAL(red.nineGridBrush, blue.nineGridBrush);
+            VERIFY_ARE_EQUAL(red.glowSurfaceBrush, blue.glowSurfaceBrush);
+
+            // Control: the same color with another thickness keeps the effect brush but builds a new glow surface.
+            VERIFY_ARE_EQUAL(blue.effectBrush, blueThick.effectBrush);
+            VERIFY_ARE_NOT_EQUAL(blue.glowSurfaceBrush, blueThick.glowSurfaceBrush);
         }
     }
 } } } } }

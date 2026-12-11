@@ -5533,6 +5533,335 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             }
         }
 
+        bool BasicDragDropTests::DragOntoTarget(wf::Point sourcePoint, wf::Point targetPoint, const std::function<bool()>& waitForDragStarting, const std::function<bool()>& waitForDragEnter)
+        {
+            TestServices::InputHelper->MouseButtonDown(sourcePoint, MouseButton::Left);
+            bool buttonDown = true;
+            auto releaseButton = wil::scope_exit([&]()
+            {
+                if (buttonDown)
+                {
+                    try
+                    {
+                        TestServices::InputHelper->MouseButtonUp(targetPoint, MouseButton::Left);
+                    }
+                    catch (...)
+                    {
+                        LOG_OUTPUT(L"Ignoring a failure to release the mouse button");
+                    }
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // A short move that stays on the source starts the drag before the pointer leaves the source.
+            const wf::Point startPoint = { sourcePoint.X + 30, sourcePoint.Y };
+            DragBetweenPoints(sourcePoint, startPoint);
+            bool entered = false;
+            if (waitForDragStarting())
+            {
+                DragBetweenPoints(startPoint, targetPoint);
+                entered = waitForDragEnter();
+            }
+            else
+            {
+                LOG_OUTPUT(L"DragStarting was not raised on the source");
+            }
+            TestServices::InputHelper->MouseButtonUp(targetPoint, MouseButton::Left);
+            buttonDown = false;
+            return entered;
+        }
+
+        namespace
+        {
+            // What an AllowDrop target covered by a light-dismiss layer observes; written on the UI thread.
+            struct PassThroughRecord
+            {
+                unsigned int dragStartingCount = 0;
+                unsigned int dragEnterCount = 0;
+                bool dismissibleOpenAtDragEnter = false;
+                unsigned int pointerPressedCount = 0;
+                std::shared_ptr<Event> dragStarted = std::make_shared<Event>();
+                std::shared_ptr<Event> dragEntered = std::make_shared<Event>();
+            };
+        }
+
+        //------------------------------------------------------------------------
+        // Drag events pass through a SplitView's light-dismiss layer, pointer presses do not.
+        //------------------------------------------------------------------------
+        void BasicDragDropTests::DragPassesThroughSplitViewLightDismissLayer()
+        {
+            TestCleanupWrapper cleanup([]() { BasicDragDropTests::DndTestCleanup(); });
+            EnsureDataExchangeHostStarted();
+
+            auto record = std::make_shared<PassThroughRecord>();
+            static const wchar_t* const dragText = L"Dragged from the SplitView pane";
+
+            Controls::SplitView^ splitView = nullptr;
+            Controls::Border^ source = nullptr;
+            Controls::Border^ target = nullptr;
+            RunOnUIThread([&]()
+            {
+                source = ref new Controls::Border();
+                source->Width = 100;
+                source->Height = 60;
+                source->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Green);
+                source->CanDrag = true;
+                auto pane = ref new Controls::Grid();
+                pane->Children->Append(source);
+
+                // Right-aligned, so it is outside the open pane and under the light-dismiss layer.
+                target = ref new Controls::Border();
+                target->Width = 120;
+                target->Height = 100;
+                target->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Navy);
+                target->AllowDrop = true;
+                target->HorizontalAlignment = HorizontalAlignment::Right;
+                target->VerticalAlignment = VerticalAlignment::Center;
+                target->Margin = ThicknessHelper::FromLengths(0, 0, 10, 0);
+                auto content = ref new Controls::Grid();
+                content->Children->Append(target);
+
+                splitView = ref new Controls::SplitView();
+                splitView->DisplayMode = Controls::SplitViewDisplayMode::Overlay;
+                splitView->OpenPaneLength = 150;
+                splitView->Pane = pane;
+                splitView->Content = content;
+                splitView->IsPaneOpen = true;
+                TestServices::WindowHelper->WindowContent = splitView;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            const auto sourcePoint = GetCenterPoint(source);
+            const auto targetPoint = GetCenterPoint(target);
+
+            bool paneOpen = false;
+            bool targetIsTopmost = true;
+            std::wstring topmostName;
+            RunOnUIThread([&]()
+            {
+                paneOpen = splitView->IsPaneOpen;
+                auto hits = VisualTreeHelper::FindElementsInHostCoordinates(targetPoint, splitView)->First();
+                if (hits->HasCurrent)
+                {
+                    targetIsTopmost = ControlHelper::AreSameObject(hits->Current, target);
+                    if (auto topmost = dynamic_cast<FrameworkElement^>(hits->Current))
+                    {
+                        topmostName = ToWString(topmost->Name);
+                    }
+                }
+            });
+            LOG_OUTPUT(L"Topmost element at the target's center: '%s'", topmostName.c_str());
+            VERIFY_IS_TRUE(paneOpen);
+            VERIFY_IS_FALSE(targetIsTopmost, L"The open Overlay pane's light-dismiss layer covers the target");
+
+            DropRecorder recorder(source, target);
+            auto dragStartingRegistration = CreateSafeEventRegistration(UIElement, DragStarting);
+            auto dragEnterRegistration = CreateSafeEventRegistration(UIElement, DragEnter);
+            auto pointerPressedRegistration = CreateSafeEventRegistrationForHandledEvents(UIElement, PointerPressedEvent);
+            auto detachHandlers = wil::scope_exit([&]()
+            {
+                DetachIfAttached(pointerPressedRegistration);
+                DetachIfAttached(dragEnterRegistration);
+                DetachIfAttached(dragStartingRegistration);
+                recorder.Detach();
+            });
+
+            dragStartingRegistration.Attach(source, ref new wf::TypedEventHandler<UIElement^, DragStartingEventArgs^>([record](UIElement^, DragStartingEventArgs^ args)
+            {
+                record->dragStartingCount++;
+                args->Data->RequestedOperation = DataPackageOperation::Copy;
+                args->Data->SetText(ref new Platform::String(dragText));
+                record->dragStarted->Set();
+            }));
+            dragEnterRegistration.Attach(target, ref new DragEventHandler([record, splitView](Platform::Object^, DragEventArgs^)
+            {
+                if (++record->dragEnterCount == 1)
+                {
+                    record->dismissibleOpenAtDragEnter = splitView->IsPaneOpen;
+                }
+                record->dragEntered->Set();
+            }));
+            pointerPressedRegistration.Attach(target, ref new PointerEventHandler([record](Platform::Object^, PointerRoutedEventArgs^)
+            {
+                record->pointerPressedCount++;
+            }));
+
+            LOG_OUTPUT(L"Dragging from the pane onto the target under the light-dismiss layer.");
+            const bool entered = DragOntoTarget(sourcePoint, targetPoint,
+                [record]() { return record->dragStarted->WaitForNoThrow(record->dragStarted->Timeout); },
+                [record]() { return record->dragEntered->WaitForNoThrow(record->dragEntered->Timeout); });
+            VERIFY_IS_TRUE(entered, L"DragEnter was raised on the target under the light-dismiss layer");
+            VerifyCopyDrop(recorder.Record, 1u, 1u, dragText);
+
+            PassThroughRecord snapshot;
+            RunOnUIThread([&]()
+            {
+                snapshot = *record;
+                paneOpen = splitView->IsPaneOpen;
+            });
+            LOG_OUTPUT(L"Target DragEnter count %u, pane open at DragEnter %d, pane open after the drop %d.", snapshot.dragEnterCount, snapshot.dismissibleOpenAtDragEnter, paneOpen);
+            VERIFY_ARE_EQUAL(1u, snapshot.dragStartingCount);
+            VERIFY_ARE_EQUAL(1u, snapshot.dragEnterCount);
+            VERIFY_IS_TRUE(snapshot.dismissibleOpenAtDragEnter, L"The drag reached the target while the light-dismiss layer was up");
+            VERIFY_IS_TRUE(paneOpen, L"Dragging over the light-dismiss layer does not close the pane");
+            VERIFY_ARE_EQUAL(0u, snapshot.pointerPressedCount);
+
+            LOG_OUTPUT(L"Control: a click on the target is taken by the light-dismiss layer.");
+            TestServices::InputHelper->LeftMouseClick(target);
+            const bool paneClosed = HostingCoverage::WaitForUICondition([splitView]() { return !splitView->IsPaneOpen; }, L"the pane to close");
+            RunOnUIThread([&]() { snapshot = *record; });
+            VERIFY_IS_TRUE(paneClosed, L"Clicking the light-dismiss layer closes the pane");
+            VERIFY_ARE_EQUAL(0u, snapshot.pointerPressedCount, L"The press does not reach the covered target");
+        }
+
+        //------------------------------------------------------------------------
+        // Drag events from inside an open Flyout pass through its light-dismiss layer, pointer presses do not.
+        //------------------------------------------------------------------------
+        void BasicDragDropTests::DragFromOpenFlyoutPassesThroughLightDismissLayer()
+        {
+            TestCleanupWrapper cleanup([]() { BasicDragDropTests::DndTestCleanup(); });
+            EnsureDataExchangeHostStarted();
+
+            auto record = std::make_shared<PassThroughRecord>();
+            auto flyoutClosed = std::make_shared<Event>();
+            auto flyoutOpened = std::make_shared<Event>();
+            static const wchar_t* const dragText = L"Dragged from the flyout";
+
+            Controls::Button^ owner = nullptr;
+            Controls::Flyout^ flyout = nullptr;
+            Controls::Border^ source = nullptr;
+            Controls::Border^ target = nullptr;
+            auto openedRegistration = CreateSafeEventRegistration(Primitives::FlyoutBase, Opened);
+            auto closedRegistration = CreateSafeEventRegistration(Primitives::FlyoutBase, Closed);
+            auto hideFlyout = wil::scope_exit([&]()
+            {
+                DetachIfAttached(closedRegistration);
+                DetachIfAttached(openedRegistration);
+                HostingCoverage::RunCleanupStepOnUIThread([&]()
+                {
+                    if (flyout != nullptr)
+                    {
+                        flyout->Hide();
+                    }
+                });
+            });
+
+            RunOnUIThread([&]()
+            {
+                auto root = ref new Controls::Grid();
+
+                owner = ref new Controls::Button();
+                owner->Content = ref new Platform::String(L"Owner");
+                owner->HorizontalAlignment = HorizontalAlignment::Left;
+                owner->VerticalAlignment = VerticalAlignment::Top;
+                owner->Margin = ThicknessHelper::FromUniformLength(10);
+                root->Children->Append(owner);
+
+                // Bottom-right, away from the flyout that opens below the owner.
+                target = ref new Controls::Border();
+                target->Width = 120;
+                target->Height = 80;
+                target->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Navy);
+                target->AllowDrop = true;
+                target->HorizontalAlignment = HorizontalAlignment::Right;
+                target->VerticalAlignment = VerticalAlignment::Bottom;
+                target->Margin = ThicknessHelper::FromUniformLength(10);
+                root->Children->Append(target);
+
+                source = ref new Controls::Border();
+                source->Width = 80;
+                source->Height = 40;
+                source->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Green);
+                source->CanDrag = true;
+                flyout = ref new Controls::Flyout();
+                flyout->Content = source;
+                flyout->Placement = Primitives::FlyoutPlacementMode::Bottom;
+                flyout->ShouldConstrainToRootBounds = true;
+                owner->Flyout = flyout;
+
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            openedRegistration.Attach(flyout, [flyoutOpened]() { flyoutOpened->Set(); });
+            closedRegistration.Attach(flyout, [flyoutClosed]() { flyoutClosed->Set(); });
+            RunOnUIThread([&]() { flyout->ShowAt(owner); });
+            flyoutOpened->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            bool flyoutOpen = false;
+            RunOnUIThread([&]() { flyoutOpen = flyout->IsOpen; });
+            VERIFY_IS_TRUE(flyoutOpen);
+
+            const auto sourcePoint = GetCenterPoint(source);
+            const auto targetPoint = GetCenterPoint(target);
+
+            DropRecorder recorder(source, target);
+            auto dragStartingRegistration = CreateSafeEventRegistration(UIElement, DragStarting);
+            auto dragEnterRegistration = CreateSafeEventRegistration(UIElement, DragEnter);
+            auto pointerPressedRegistration = CreateSafeEventRegistrationForHandledEvents(UIElement, PointerPressedEvent);
+            auto detachHandlers = wil::scope_exit([&]()
+            {
+                DetachIfAttached(pointerPressedRegistration);
+                DetachIfAttached(dragEnterRegistration);
+                DetachIfAttached(dragStartingRegistration);
+                recorder.Detach();
+            });
+
+            dragStartingRegistration.Attach(source, ref new wf::TypedEventHandler<UIElement^, DragStartingEventArgs^>([record](UIElement^, DragStartingEventArgs^ args)
+            {
+                record->dragStartingCount++;
+                args->Data->RequestedOperation = DataPackageOperation::Copy;
+                args->Data->SetText(ref new Platform::String(dragText));
+                record->dragStarted->Set();
+            }));
+            dragEnterRegistration.Attach(target, ref new DragEventHandler([record, flyout](Platform::Object^, DragEventArgs^)
+            {
+                if (++record->dragEnterCount == 1)
+                {
+                    record->dismissibleOpenAtDragEnter = flyout->IsOpen;
+                }
+                record->dragEntered->Set();
+            }));
+            pointerPressedRegistration.Attach(target, ref new PointerEventHandler([record](Platform::Object^, PointerRoutedEventArgs^)
+            {
+                record->pointerPressedCount++;
+            }));
+
+            LOG_OUTPUT(L"Dragging from the open flyout onto the target outside it.");
+            const bool entered = DragOntoTarget(sourcePoint, targetPoint,
+                [record]() { return record->dragStarted->WaitForNoThrow(record->dragStarted->Timeout); },
+                [record]() { return record->dragEntered->WaitForNoThrow(record->dragEntered->Timeout); });
+            VERIFY_IS_TRUE(entered, L"DragEnter was raised on the target outside the flyout");
+            VerifyCopyDrop(recorder.Record, 1u, 1u, dragText);
+
+            PassThroughRecord snapshot;
+            RunOnUIThread([&]()
+            {
+                snapshot = *record;
+                flyoutOpen = flyout->IsOpen;
+            });
+            LOG_OUTPUT(L"Target DragEnter count %u, flyout open at DragEnter %d, flyout open after the drop %d.", snapshot.dragEnterCount, snapshot.dismissibleOpenAtDragEnter, flyoutOpen);
+            VERIFY_ARE_EQUAL(1u, snapshot.dragStartingCount);
+            VERIFY_ARE_EQUAL(1u, snapshot.dragEnterCount);
+            VERIFY_IS_TRUE(snapshot.dismissibleOpenAtDragEnter, L"The drag reached the target while the flyout's light-dismiss layer was up");
+            VERIFY_IS_TRUE(flyoutOpen, L"Dragging over the light-dismiss layer does not close the flyout");
+            VERIFY_IS_FALSE(flyoutClosed->HasFired());
+            VERIFY_ARE_EQUAL(0u, snapshot.pointerPressedCount);
+
+            LOG_OUTPUT(L"Control: a click on the target only light-dismisses the flyout.");
+            TestServices::InputHelper->LeftMouseClick(target);
+            flyoutClosed->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                snapshot = *record;
+                flyoutOpen = flyout->IsOpen;
+            });
+            VERIFY_IS_FALSE(flyoutOpen);
+            VERIFY_ARE_EQUAL(0u, snapshot.pointerPressedCount, L"The light-dismissing press does not reach the target");
+        }
+
     } } }
 } } } }
 
