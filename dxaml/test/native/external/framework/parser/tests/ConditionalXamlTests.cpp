@@ -311,11 +311,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     {
         TestCleanupWrapper cleanup;
 
+        // No whitespace between the inlines: whitespace between Run elements is content and would add Runs.
         const wchar_t markup[] =
             L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Language='en-US'>"
-            L"  <Run xml:lang='fr-FR' Text='direct one'/>"
-            L"  <Span xml:lang='ja-JP'><Run xml:lang='de-DE' Text='nested'/></Span>"
-            L"  <Run xml:lang='es-ES' Text='direct two'/>"
+            L"<Run xml:lang='fr-FR' Text='direct one'/>"
+            L"<Span xml:lang='ja-JP'><Run xml:lang='de-DE' Text='nested'/></Span>"
+            L"<Run xml:lang='es-ES' Text='direct two'/>"
             L"</TextBlock>";
 
         auto textBlocks = LoadXamlHelper<xaml_controls::TextBlock>(markup);

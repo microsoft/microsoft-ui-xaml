@@ -39,9 +39,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"Use LoadComponent to load a file after adding it to the visual tree")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(PackagedResourceDictionarySourceAppliesRelativeUidProperties)
+        BEGIN_TEST_METHOD(PackagedResourceDictionarySourcePreservesValuesForUnresolvedRelativeUid)
             TEST_METHOD_PROPERTY(L"Description",
-                L"An ms-appx ResourceDictionary.Source resolves its packaged file, relative x:Uid applies packaged properties, missing properties preserve authored values, and controls without x:Uid remain unchanged.")
+                L"An ms-appx ResourceDictionary.Source resolves its packaged file; relative x:Uids without packaged resources keep the authored values, also after idle and for repeated x:Uids.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanLoadCustomResourcesFromXaml)

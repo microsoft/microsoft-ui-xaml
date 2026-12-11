@@ -16,6 +16,18 @@ using namespace test_infra;
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Framework { namespace ResourceLoading {
 
+    namespace
+    {
+        bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
+        {
+            Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
+            Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
+            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)));
+            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity)));
+            return firstIdentity.Get() == secondIdentity.Get();
+        }
+    }
+
     bool CustomXamlResourceLoaderDefaultBehaviorTests::ClassSetup()
     {
         CommonTestSetupHelper::CommonTestClassSetup();
@@ -89,34 +101,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         RunOnUIThread([&]()
         {
             auto loader = ref new CustomResourceLoader();
-            auto currentLoader = CustomXamlResourceLoader::Current;
-            if (loader == nullptr || currentLoader == nullptr)
-            {
-                VERIFY_IS_NOT_NULL(loader);
-                VERIFY_IS_NOT_NULL(currentLoader);
-                return;
-            }
+            CustomXamlResourceLoader::Current = loader;
 
-            Microsoft::WRL::ComPtr<IUnknown> loaderIdentity;
-            Microsoft::WRL::ComPtr<IUnknown> currentIdentity;
-            Microsoft::WRL::ComPtr<ABI::Microsoft::UI::Xaml::Resources::ICustomXamlResourceLoader> loaderInterface;
-            Microsoft::WRL::ComPtr<ABI::Microsoft::UI::Xaml::Resources::ICustomXamlResourceLoader> currentInterface;
-            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(loader)->QueryInterface(IID_PPV_ARGS(&loaderIdentity)));
-            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(currentLoader)->QueryInterface(IID_PPV_ARGS(&currentIdentity)));
-            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(loader)->QueryInterface(IID_PPV_ARGS(&loaderInterface)));
-            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(currentLoader)->QueryInterface(IID_PPV_ARGS(&currentInterface)));
-            if (loaderIdentity.Get() == nullptr || currentIdentity.Get() == nullptr ||
-                loaderInterface.Get() == nullptr || currentInterface.Get() == nullptr)
-            {
-                VERIFY_IS_NOT_NULL(loaderIdentity.Get());
-                VERIFY_IS_NOT_NULL(currentIdentity.Get());
-                VERIFY_IS_NOT_NULL(loaderInterface.Get());
-                VERIFY_IS_NOT_NULL(currentInterface.Get());
-                return;
-            }
-            VERIFY_IS_TRUE(loaderIdentity.Get() == currentIdentity.Get());
-            VERIFY_IS_TRUE(loaderIdentity.Get() == reinterpret_cast<IUnknown*>(loaderInterface.Get()));
-            VERIFY_IS_TRUE(currentIdentity.Get() == reinterpret_cast<IUnknown*>(currentInterface.Get()));
+            auto currentLoader = CustomXamlResourceLoader::Current;
+            VERIFY_IS_NOT_NULL(currentLoader);
+            VERIFY_IS_TRUE(AreSameObject(loader, currentLoader));
 
             CustomXamlResourceLoader::Current = nullptr;
             VERIFY_IS_NULL(CustomXamlResourceLoader::Current);
@@ -129,22 +118,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             }
             else
             {
-                if (restoredLoader == nullptr)
-                {
-                    VERIFY_IS_NOT_NULL(restoredLoader);
-                    return;
-                }
-                Microsoft::WRL::ComPtr<IUnknown> originalIdentity;
-                Microsoft::WRL::ComPtr<IUnknown> restoredIdentity;
-                VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(originalLoader)->QueryInterface(IID_PPV_ARGS(&originalIdentity)));
-                VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(restoredLoader)->QueryInterface(IID_PPV_ARGS(&restoredIdentity)));
-                if (originalIdentity.Get() == nullptr || restoredIdentity.Get() == nullptr)
-                {
-                    VERIFY_IS_NOT_NULL(originalIdentity.Get());
-                    VERIFY_IS_NOT_NULL(restoredIdentity.Get());
-                    return;
-                }
-                VERIFY_IS_TRUE(originalIdentity.Get() == restoredIdentity.Get());
+                VERIFY_IS_NOT_NULL(restoredLoader);
+                VERIFY_IS_TRUE(AreSameObject(originalLoader, restoredLoader));
             }
         });
     }

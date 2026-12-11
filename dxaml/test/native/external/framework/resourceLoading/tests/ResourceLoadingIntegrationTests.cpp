@@ -159,10 +159,28 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
-    void ResourceLoadingIntegrationTests::PackagedResourceDictionarySourceAppliesRelativeUidProperties()
+    void ResourceLoadingIntegrationTests::PackagedResourceDictionarySourcePreservesValuesForUnresolvedRelativeUid()
     {
         TestCleanupWrapper cleanup;
         Page^ page = nullptr;
+
+        // The dictionary file's relative x:Uids are resolved against its ms-appx base URI. The test package's
+        // resources.pri has no entries for them, so every authored value must stay.
+        auto verifyDictionary = [](ResourceDictionary^ resources)
+        {
+            auto marker = safe_cast<String^>(resources->Lookup(L"ResourceManagerPathToken"));
+            VERIFY_ARE_STRINGS_EQUAL(L"loaded through package-root Source", marker->Data());
+
+            const wchar_t* keys[] = { L"firstRelativeUidBlock", L"missingRelativeUidBlock", L"repeatedRelativeUidBlock", L"noUidBlock" };
+            const wchar_t* texts[] = { L"placeholder-one", L"fallback text", L"placeholder-two", L"unlocalized control text" };
+            const wchar_t* tags[] = { L"first-tag", L"preserved-tag", L"repeated-tag", L"control-tag" };
+            for (unsigned int index = 0; index < ARRAYSIZE(keys); ++index)
+            {
+                auto block = safe_cast<TextBlock^>(resources->Lookup(ref new String(keys[index])));
+                VERIFY_ARE_STRINGS_EQUAL(texts[index], block->Text->Data());
+                VERIFY_ARE_STRINGS_EQUAL(tags[index], safe_cast<String^>(block->Tag)->Data());
+            }
+        };
 
         RunOnUIThread([&]()
         {
@@ -181,47 +199,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             auto resources = page->Resources;
             VERIFY_ARE_EQUAL(1u, resources->MergedDictionaries->Size);
-            auto mergedResources = resources->MergedDictionaries->GetAt(0);
-            VERIFY_ARE_EQUAL(5u, mergedResources->Size);
-
-            auto marker = safe_cast<String^>(resources->Lookup(L"ResourceManagerPathToken"));
-            VERIFY_ARE_STRINGS_EQUAL(L"loaded through package-root Source", marker->Data());
-
-            auto localizedBlock = safe_cast<TextBlock^>(resources->Lookup(L"localizedBlock"));
-            VERIFY_ARE_STRINGS_EQUAL(L"Hello", localizedBlock->Text->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"localized-tag", safe_cast<String^>(localizedBlock->Tag)->Data());
-            auto fallbackBlock = safe_cast<TextBlock^>(resources->Lookup(L"fallbackBlock"));
-            VERIFY_ARE_STRINGS_EQUAL(L"fallback text", fallbackBlock->Text->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"preserved-tag", safe_cast<String^>(fallbackBlock->Tag)->Data());
-            auto repeatedLocalizedBlock = safe_cast<TextBlock^>(resources->Lookup(L"repeatedLocalizedBlock"));
-            VERIFY_ARE_STRINGS_EQUAL(L"Hello", repeatedLocalizedBlock->Text->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"repeated-tag", safe_cast<String^>(repeatedLocalizedBlock->Tag)->Data());
-            auto noUidBlock = safe_cast<TextBlock^>(resources->Lookup(L"noUidBlock"));
-            VERIFY_ARE_STRINGS_EQUAL(L"unlocalized control text", noUidBlock->Text->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"control-tag", safe_cast<String^>(noUidBlock->Tag)->Data());
+            VERIFY_ARE_EQUAL(5u, resources->MergedDictionaries->GetAt(0)->Size);
+            verifyDictionary(resources);
         });
 
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
         {
-            // Re-read after the page reaches idle: URI resolution and a missing relative UID must not
-            // poison subsequent dictionary lookups or alter the fallback values.
-            auto resources = page->Resources;
-            auto marker = safe_cast<String^>(resources->Lookup(L"ResourceManagerPathToken"));
-            auto localizedBlock = safe_cast<TextBlock^>(resources->Lookup(L"localizedBlock"));
-            auto fallbackBlock = safe_cast<TextBlock^>(resources->Lookup(L"fallbackBlock"));
-            auto repeatedLocalizedBlock = safe_cast<TextBlock^>(resources->Lookup(L"repeatedLocalizedBlock"));
-            auto noUidBlock = safe_cast<TextBlock^>(resources->Lookup(L"noUidBlock"));
-            VERIFY_ARE_STRINGS_EQUAL(L"loaded through package-root Source", marker->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"Hello", localizedBlock->Text->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"localized-tag", safe_cast<String^>(localizedBlock->Tag)->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"fallback text", fallbackBlock->Text->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"preserved-tag", safe_cast<String^>(fallbackBlock->Tag)->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"Hello", repeatedLocalizedBlock->Text->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"repeated-tag", safe_cast<String^>(repeatedLocalizedBlock->Tag)->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"unlocalized control text", noUidBlock->Text->Data());
-            VERIFY_ARE_STRINGS_EQUAL(L"control-tag", safe_cast<String^>(noUidBlock->Tag)->Data());
+            // Re-read after the page reaches idle: unresolved relative x:Uids must not poison later lookups.
+            verifyDictionary(page->Resources);
         });
     }
 

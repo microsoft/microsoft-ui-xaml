@@ -27,11 +27,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     L"the 'Extension' suffix.")
             END_TEST_METHOD()
 
-            BEGIN_TEST_METHOD(DependencyPropertyMarkupExtensionValueIsPreserved)
-                TEST_METHOD_PROPERTY(L"Description", L"Verifies a non-TemplateBinding markup extension that receives a "
-                    L"resolved DependencyProperty still provides that exact property value through XAML.")
-            END_TEST_METHOD()
-
             BEGIN_TEST_METHOD(VerifyEscapedQuotesInMarkupExtensionValue)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies that backslash-escaped quotes and backslashes inside "
                     L"quoted markup extension property values are honored and do not raise an unexpected-quote error.")

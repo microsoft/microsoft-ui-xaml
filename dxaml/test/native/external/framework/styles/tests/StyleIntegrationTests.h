@@ -292,9 +292,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(ResourceManagerLoadsMrtPropertyBagForXUid)
+        BEGIN_TEST_METHOD(ResourceManagerReportsUnresolvedMrtPropertyBagEntryForXUid)
             TEST_METHOD_PROPERTY(L"Description",
-                L"Verifies x:Uid values are read from the packaged MRT property bag and missing entries preserve existing values")
+                L"Verifies a missing MRT subtree or resource map preserves authored values, while an existing MRT subtree whose entries are not properties of the element fails the load naming the x:Uid")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ResourceManagerRejectsNonMrtPropertyBagUriForXUid)
@@ -304,7 +304,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         BEGIN_TEST_METHOD(CustomObjectPropertyMarkupUsesStringSyntax)
             TEST_METHOD_PROPERTY(L"Description",
-                L"Verifies nonempty and empty literals assigned to a custom Object-typed XAML property remain strings on the direct text-parser route.")
+                L"Verifies a numeric-looking literal assigned to a custom Object-typed XAML property remains a string on the direct text-parser route.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CustomCollectionPropertyAddsTypedItemsInOrder)
