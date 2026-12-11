@@ -14,7 +14,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-
+#include "..\..\FrameworkTestHelpers.h"
 using namespace Platform;
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -676,11 +676,7 @@ void BindingPathStepCoverageIntegrationTests::VerifyIntIndexerBindingTracksValid
             LOG_OUTPUT(L"%s", context);
             VERIFY_IS_NOT_NULL(target->Tag);
             VERIFY_IS_NULL(dynamic_cast<String^>(target->Tag));
-            ::Microsoft::WRL::ComPtr<IUnknown> expectedIdentity;
-            ::Microsoft::WRL::ComPtr<IUnknown> actualIdentity;
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(expectedError)->QueryInterface(IID_PPV_ARGS(&expectedIdentity)));
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(target->Tag)->QueryInterface(IID_PPV_ARGS(&actualIdentity)));
-            VERIFY_ARE_EQUAL(expectedIdentity.Get(), actualIdentity.Get());
+            VERIFY_IS_TRUE(Helpers::AreSameObject(expectedError, target->Tag));
         };
         auto verifyFallback = [target](const wchar_t* context)
         {

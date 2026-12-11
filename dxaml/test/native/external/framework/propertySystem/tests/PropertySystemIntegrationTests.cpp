@@ -2381,13 +2381,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         namespace
         {
-            // Runs the action and returns the HRESULT of the Platform::Exception it throws, or S_OK when it does not throw.
-            template <typename TAction>
-            HRESULT GetHResultOfAction(const TAction& action)
-            {
-                return Helpers::CaptureHResult(action);
-            }
-
             using Helpers::AreSameObject;
         }
 
@@ -2580,27 +2573,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 };
 
                 LOG_OUTPUT(L"Values that cannot be converted to the property type fail with E_INVALIDARG.");
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromSingle(brush, SolidColorBrush::ColorProperty, 1.0f); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromSingle(brush, SolidColorBrush::ColorProperty, 1.0f); }));
                 TimeSpan oneTick = { 1 };
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromTimeSpan(brush, SolidColorBrush::ColorProperty, oneTick); }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromInt32(border, FrameworkElement::MarginProperty, 3); }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromBoolean(border, UIElement::OpacityProperty, true); }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromSize(border, UIElement::OpacityProperty, Size(1.0f, 2.0f)); }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromPoint(border, UIElement::OpacityProperty, Point(1.0f, 2.0f)); }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromColor(border, UIElement::OpacityProperty, Colors::Red); }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromRect(border, UIElement::OpacityProperty, Rect(1.0f, 2.0f, 3.0f, 4.0f)); }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromDouble(border, UIElement::IsHitTestVisibleProperty, 1.0); }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromInt64(textBlock, TextBlock::CharacterSpacingProperty, 3LL); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromTimeSpan(brush, SolidColorBrush::ColorProperty, oneTick); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromInt32(border, FrameworkElement::MarginProperty, 3); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromBoolean(border, UIElement::OpacityProperty, true); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromSize(border, UIElement::OpacityProperty, Size(1.0f, 2.0f)); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromPoint(border, UIElement::OpacityProperty, Point(1.0f, 2.0f)); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromColor(border, UIElement::OpacityProperty, Colors::Red); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromRect(border, UIElement::OpacityProperty, Rect(1.0f, 2.0f, 3.0f, 4.0f)); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromDouble(border, UIElement::IsHitTestVisibleProperty, 1.0); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromInt64(textBlock, TextBlock::CharacterSpacingProperty, 3LL); }));
                 verifyUnchanged();
 
                 LOG_OUTPUT(L"A Single or Size boxed as an object is not a Matrix, so setting it on MatrixTransform.Matrix fails with E_FAIL.");
-                VERIFY_ARE_EQUAL(E_FAIL, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromSingle(matrixTransform, MatrixTransform::MatrixProperty, 1.0f); }));
-                VERIFY_ARE_EQUAL(E_FAIL, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromSize(matrixTransform, MatrixTransform::MatrixProperty, Size(1.0f, 2.0f)); }));
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromSingle(matrixTransform, MatrixTransform::MatrixProperty, 1.0f); }));
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromSize(matrixTransform, MatrixTransform::MatrixProperty, Size(1.0f, 2.0f)); }));
                 verifyUnchanged();
 
                 LOG_OUTPUT(L"A property of an unrelated owner type can neither be read nor written (E_UNEXPECTED).");
-                VERIFY_ARE_EQUAL(E_UNEXPECTED, GetHResultOfAction([&]() { border->GetValue(TextBox::TextProperty); }));
-                VERIFY_ARE_EQUAL(E_UNEXPECTED, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromString(border, TextBox::TextProperty, L"x"); }));
+                VERIFY_ARE_EQUAL(E_UNEXPECTED, Helpers::CaptureHResult([&]() { border->GetValue(TextBox::TextProperty); }));
+                VERIFY_ARE_EQUAL(E_UNEXPECTED, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromString(border, TextBox::TextProperty, L"x"); }));
                 verifyUnchanged();
 
                 LOG_OUTPUT(L"The same property works on an instance of its owner type.");
@@ -2783,8 +2776,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_ARE_EQUAL((Thickness{ 5, 5, 5, 5 }), border->Margin);
 
                 LOG_OUTPUT(L"A Double ThemeResource on a String property and a String ThemeResource on a DateTime property fail to load.");
-                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, GetHResultOfAction([&]() { loadGridChild(L"<TextBlock Text='{ThemeResource d}' />"); }));
-                                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, GetHResultOfAction([&]() { loadGridChild(L"<CalendarDatePicker Date='{ThemeResource s}' />"); }));
+                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<TextBlock Text='{ThemeResource d}' />"); }));
+                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<CalendarDatePicker Date='{ThemeResource s}' />"); }));
             });
         }
 
@@ -2834,8 +2827,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
                 auto other = ref new TextBlock();
                 other->Text = L"other";
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { other->SetValue(TextBlock::TextProperty, expression); }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { source->SetValue(FrameworkElement::TagProperty, expression); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { other->SetValue(TextBlock::TextProperty, expression); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { source->SetValue(FrameworkElement::TagProperty, expression); }));
                 VERIFY_ARE_STRINGS_EQUAL(L"other", other->Text->Data());
                 VERIFY_IS_NULL(other->GetBindingExpression(TextBlock::TextProperty));
                 VERIFY_IS_NULL(source->Tag);
@@ -2900,9 +2893,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 LOG_OUTPUT(L"Width/Height reject infinite and negative values; 0 and NaN (Auto) are accepted.");
                 border->Width = 100.0;
                 border->Height = 50.0;
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { border->Width = infinity; }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { border->Width = -1.0; }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { border->Height = -1.0; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->Width = infinity; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->Width = -1.0; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->Height = -1.0; }));
                 VERIFY_ARE_EQUAL(100.0, border->Width);
                 VERIFY_ARE_EQUAL(50.0, border->Height);
                 border->Width = 0.0;
@@ -2913,8 +2906,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 LOG_OUTPUT(L"Min/Max sizes reject negative values and NaN; 0 is accepted.");
                 border->MinWidth = 10.0;
                 border->MaxHeight = 200.0;
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { border->MinWidth = -1.0; }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { border->MaxHeight = nan; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->MinWidth = -1.0; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->MaxHeight = nan; }));
                 VERIFY_ARE_EQUAL(10.0, border->MinWidth);
                 VERIFY_ARE_EQUAL(200.0, border->MaxHeight);
                 border->MinWidth = 0.0;
@@ -2923,10 +2916,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 LOG_OUTPUT(L"FontSize rejects infinite, zero and NaN values; small positive values are accepted.");
                 textBlock->FontSize = 20.0;
                 contentControl->FontSize = 18.0;
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { textBlock->FontSize = infinity; }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { textBlock->FontSize = 0.0; }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { contentControl->FontSize = nan; }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { contentControl->FontSize = -2.0; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { textBlock->FontSize = infinity; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { textBlock->FontSize = 0.0; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { contentControl->FontSize = nan; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { contentControl->FontSize = -2.0; }));
                 VERIFY_ARE_EQUAL(20.0, textBlock->FontSize);
                 VERIFY_ARE_EQUAL(18.0, contentControl->FontSize);
                 textBlock->FontSize = 0.5;
@@ -2935,8 +2928,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 LOG_OUTPUT(L"Grid.Row and Grid.Column reject negative values; 0 is accepted.");
                 Grid::SetRow(border, 2);
                 Grid::SetColumn(border, 3);
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { Grid::SetRow(border, -1); }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { Grid::SetColumn(border, -1); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { Grid::SetRow(border, -1); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { Grid::SetColumn(border, -1); }));
                 VERIFY_ARE_EQUAL(2, Grid::GetRow(border));
                 VERIFY_ARE_EQUAL(3, Grid::GetColumn(border));
                 Grid::SetRow(border, 0);
@@ -2945,8 +2938,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 LOG_OUTPUT(L"Border.BorderThickness and Border.Padding reject a negative side; zero is accepted.");
                 border->BorderThickness = Thickness{ 1, 1, 1, 1 };
                 border->Padding = Thickness{ 2, 2, 2, 2 };
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { border->BorderThickness = Thickness{ -1, 0, 0, 0 }; }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { border->Padding = Thickness{ 0, -2, 0, 0 }; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->BorderThickness = Thickness{ -1, 0, 0, 0 }; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->Padding = Thickness{ 0, -2, 0, 0 }; }));
                 VERIFY_ARE_EQUAL((Thickness{ 1, 1, 1, 1 }), border->BorderThickness);
                 VERIFY_ARE_EQUAL((Thickness{ 2, 2, 2, 2 }), border->Padding);
                 border->BorderThickness = Thickness{ 0, 0, 0, 0 };
@@ -2954,8 +2947,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
                 LOG_OUTPUT(L"Border.CornerRadius rejects negative and infinite radii; zero is accepted.");
                 border->CornerRadius = CornerRadius{ 3, 3, 3, 3 };
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { border->CornerRadius = CornerRadius{ -1, 0, 0, 0 }; }));
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { border->CornerRadius = CornerRadius{ 0, 0, infinity, 0 }; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->CornerRadius = CornerRadius{ -1, 0, 0, 0 }; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->CornerRadius = CornerRadius{ 0, 0, infinity, 0 }; }));
                 VERIFY_ARE_EQUAL(3.0, border->CornerRadius.TopLeft);
                 VERIFY_ARE_EQUAL(3.0, border->CornerRadius.BottomRight);
                 border->CornerRadius = CornerRadius{ 0, 0, 0, 0 };
@@ -2978,8 +2971,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_ARE_NOT_EQUAL(Colors::Red, originalColor);
 
                 LOG_OUTPUT(L"The shared default foreground brush rejects changes with E_ACCESSDENIED and keeps its values.");
-                VERIFY_ARE_EQUAL(E_ACCESSDENIED, GetHResultOfAction([&]() { defaultBrush->Color = Colors::Red; }));
-                VERIFY_ARE_EQUAL(E_ACCESSDENIED, GetHResultOfAction([&]() { defaultBrush->Opacity = 0.5; }));
+                VERIFY_ARE_EQUAL(E_ACCESSDENIED, Helpers::CaptureHResult([&]() { defaultBrush->Color = Colors::Red; }));
+                VERIFY_ARE_EQUAL(E_ACCESSDENIED, Helpers::CaptureHResult([&]() { defaultBrush->Opacity = 0.5; }));
                 VERIFY_ARE_EQUAL(originalColor, defaultBrush->Color);
                 VERIFY_ARE_EQUAL(originalOpacity, defaultBrush->Opacity);
 
@@ -3114,15 +3107,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 auto background = ref new SolidColorBrush(Colors::Red);
                 auto border = ref new Border();
                 border->Background = background;
-                VERIFY_ARE_EQUAL(E_FAIL, GetHResultOfAction([&]() { border->SetValue(Border::BackgroundProperty, ref new RotateTransform()); }));
-                VERIFY_ARE_EQUAL(E_FAIL, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromObject(border, Border::BackgroundProperty, ref new RotateTransform()); }));
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { border->SetValue(Border::BackgroundProperty, ref new RotateTransform()); }));
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromObject(border, Border::BackgroundProperty, ref new RotateTransform()); }));
                 VERIFY_IS_TRUE(AreSameObject(background, border->Background));
 
                 auto scale = ref new ScaleTransform();
                 auto group = ref new TransformGroup();
                 group->Children->Append(scale);
-                VERIFY_ARE_EQUAL(E_FAIL, GetHResultOfAction([&]() { group->SetValue(TransformGroup::ChildrenProperty, ref new RotateTransform()); }));
-                VERIFY_ARE_EQUAL(E_FAIL, GetHResultOfAction([&]() { XamlBindingHelper::SetPropertyFromObject(group, TransformGroup::ChildrenProperty, ref new RotateTransform()); }));
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { group->SetValue(TransformGroup::ChildrenProperty, ref new RotateTransform()); }));
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromObject(group, TransformGroup::ChildrenProperty, ref new RotateTransform()); }));
                 VERIFY_ARE_EQUAL(1u, group->Children->Size);
                 VERIFY_IS_TRUE(AreSameObject(scale, group->Children->GetAt(0)));
 
@@ -3131,7 +3124,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 auto secondParent = ref new Border();
                 auto child = ref new TextBlock();
                 firstParent->Child = child;
-                VERIFY_ARE_EQUAL(E_INVALIDARG, GetHResultOfAction([&]() { secondParent->Child = child; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { secondParent->Child = child; }));
                 VERIFY_IS_TRUE(AreSameObject(child, firstParent->Child));
                 VERIFY_IS_NULL(secondParent->Child);
             });

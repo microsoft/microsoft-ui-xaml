@@ -9,6 +9,7 @@
 #include <SafeEventRegistration.h>
 #include <TestEvent.h>
 #include <wrl.h>
+#include "..\..\FrameworkTestHelpers.h"
 #if defined(MUX_TIP_REAL)
 #define wil_details_GetKernelBaseModuleHandle() GetModuleHandleW(L"kernelbase.dll")
 #include <tip/tip.h>
@@ -341,11 +342,7 @@ void CoreShutdownTests::DisconnectedDependencyObjectHasNoDispatcher()
             hadDispatcherQueue = (queue != nullptr);
             if (queue != nullptr && currentQueue != nullptr)
             {
-                WRL::ComPtr<IUnknown> queueIdentity;
-                WRL::ComPtr<IUnknown> currentIdentity;
-                VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(queue)->QueryInterface(IID_PPV_ARGS(&queueIdentity)));
-                VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(currentQueue)->QueryInterface(IID_PPV_ARGS(&currentIdentity)));
-                isUIThreadQueue = (queueIdentity.Get() == currentIdentity.Get());
+                isUIThreadQueue = Helpers::AreSameObject(queue, currentQueue);
             }
             LOG_OUTPUT(L"Before shutdown: DispatcherQueue %s, Dispatcher %s.",
                 hadDispatcherQueue ? L"set" : L"null", preservedElement->Dispatcher != nullptr ? L"set" : L"null");
