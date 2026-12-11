@@ -18,13 +18,13 @@ public:
         _In_ CCoreServices *pCore,
         _Outptr_result_maybenull_ ModernResourceProvider** ppResourceProvider);
 
-    static _Check_return_ HRESULT Create(
-        _In_opt_ CCoreServices *pCore,
-        _In_opt_ ABI::Microsoft::Windows::ApplicationModel::Resources::IResourceManager* pAppResourceManager,
-        _In_opt_ ABI::Microsoft::Windows::ApplicationModel::Resources::IResourceContext* pAppResourceContext,
-        _In_opt_ ABI::Microsoft::Windows::ApplicationModel::Resources::IResourceManager* pFrameworkPackageResourceManager,
-        _In_opt_ ABI::Microsoft::Windows::ApplicationModel::Resources::IResourceContext* pFrameworkPackageResourceContext,
-        _In_ const xstring_ptr& frameworkPackageResourceMapName,
+    // Test-only factory injecting mock resource managers without initializing
+    // core or qualifier state; intended for TryGetLocalResource and GetPropertyBag tests.
+    static _Check_return_ HRESULT CreateForTesting(
+        _In_opt_ mwar::IResourceManager* pAppResourceManager,
+        _In_opt_ mwar::IResourceContext* pAppResourceContext,
+        _In_opt_ mwar::IResourceManager* pFrameworkPackageResourceManager,
+        _In_opt_ mwar::IResourceContext* pFrameworkPackageResourceContext,
         _Outptr_ ModernResourceProvider** ppResourceProvider);
 
     FORWARD_ADDREF_RELEASE(CReferenceCount);
@@ -73,14 +73,7 @@ private:
         );
 
     static _Check_return_ HRESULT ProbeForAppResourcesPri(_Out_ xstring_ptr* appResourcePriPath);
-    static _Check_return_ HRESULT ProbeForFrameworkPackageResourcesPri(
-        _Out_ xstring_ptr* frameworkPackageResourcePriPath,
-        _Out_ xstring_ptr* frameworkPackageResourceMapName,
-        _Out_ bool& isUsingCbsPackage);
-
-    bool ShouldTryFrameworkPackageResourceManager(
-        const xstring_ptr& resourceMapName,
-        const xstring_ptr& resourcePath) const;
+    static _Check_return_ HRESULT ProbeForFrameworkPackageResourcesPri(_Out_ xstring_ptr* frameworkPackageResourcePriPath, _Out_ bool& isUsingCbsPackage);
 
     _Check_return_ HRESULT InitializeContext();
 
@@ -108,7 +101,6 @@ private:
     // The MRT Resource Manager used for loading the Project Reunion framework package's resources.pri
     wrl::ComPtr<mwar::IResourceManager> m_frameworkPackageResourceManager;
     wrl::ComPtr<mwar::IResourceContext> m_frameworkPackageResourceContext;
-    xstring_ptr m_frameworkPackageResourceMapName;
 
     xref_ptr<CommonResourceProvider> m_pFallbackResourceProvider;
 

@@ -79,60 +79,6 @@ namespace
                 TRUE) == CSTR_EQUAL);
     }
 
-    // CBS packages (e.g. "Microsoft.WindowsAppRuntime.CBS.2") repack the standard
-    // framework package's resources.pri whose root ResourceMap retains the non-CBS
-    // name ("Microsoft.WindowsAppRuntime.2"). Match either the exact package name or
-    // its non-CBS equivalent so explicit named-map URIs resolve on CBS while other
-    // framework versions and unrelated maps remain isolated.
-    bool MatchesFrameworkPackageResourceMapName(
-        const xstring_ptr& resourceMapName,
-        const xstring_ptr& frameworkPackageName)
-    {
-        if (resourceMapName.IsNullOrEmpty() || frameworkPackageName.IsNullOrEmpty())
-        {
-            return false;
-        }
-
-        if (resourceMapName.Equals(frameworkPackageName, xstrCompareCaseInsensitive))
-        {
-            return true;
-        }
-
-        const XUINT32 fwPrefixLength = static_cast<XUINT32>(c_frameworkPackageNamePrefixLength);
-        const XUINT32 cbsPrefixLength = static_cast<XUINT32>(c_cbsPackageNamePrefixLength);
-        const XUINT32 pkgLength = frameworkPackageName.GetCount();
-        const XUINT32 mapLength = resourceMapName.GetCount();
-        const wchar_t* pkgBuffer = frameworkPackageName.GetBuffer();
-        const wchar_t* mapBuffer = resourceMapName.GetBuffer();
-
-        if (pkgLength < cbsPrefixLength ||
-            CompareStringOrdinal(pkgBuffer, cbsPrefixLength, c_cbsPackageNamePrefix, cbsPrefixLength, TRUE) != CSTR_EQUAL)
-        {
-            return false;
-        }
-
-        if (pkgLength == cbsPrefixLength)
-        {
-            const bool mapIsAnotherCbsPackage = mapLength >= cbsPrefixLength &&
-                CompareStringOrdinal(mapBuffer, cbsPrefixLength, c_cbsPackageNamePrefix, cbsPrefixLength, TRUE) == CSTR_EQUAL;
-            return !mapIsAnotherCbsPackage &&
-                mapLength > fwPrefixLength + 1 &&
-                mapBuffer[fwPrefixLength] == L'.' &&
-                CompareStringOrdinal(mapBuffer, fwPrefixLength, c_frameworkPackageNamePrefix, fwPrefixLength, TRUE) == CSTR_EQUAL;
-        }
-
-        if (pkgLength > cbsPrefixLength + 1 && pkgBuffer[cbsPrefixLength] == L'.')
-        {
-            const XUINT32 cbsInfixLength = cbsPrefixLength - fwPrefixLength;
-            const XUINT32 suffixLength = pkgLength - cbsPrefixLength;
-            return mapLength == pkgLength - cbsInfixLength &&
-                CompareStringOrdinal(mapBuffer, fwPrefixLength, c_frameworkPackageNamePrefix, fwPrefixLength, TRUE) == CSTR_EQUAL &&
-                CompareStringOrdinal(mapBuffer + fwPrefixLength, suffixLength, pkgBuffer + cbsPrefixLength, suffixLength, TRUE) == CSTR_EQUAL;
-        }
-
-        return false;
-    }
-
     // Detect resources belonging to WinUI framework package components
     // ("Microsoft.UI.Xaml/..." and split control DLLs under "Microsoft.UI.Xaml.*").
     bool IsProjectReunionFrameworkPackageResource(const xstring_ptr& resourceName)
@@ -150,7 +96,7 @@ namespace
             --length;
         }
 
-        if (length <= static_cast<XUINT32>(c_winuiComponentPrefixLength))
+        if (length <= static_cast<XUINT32>(c_winuiComponentPrefixLength) + 1)
         {
             return false;
         }
@@ -252,17 +198,12 @@ HRESULT ModernResourceProvider::Create(
     }
 
     xstring_ptr frameworkPackageResourcesPriPath;
-    xstring_ptr frameworkPackageResourceMapName;
-    IFC_RETURN(ProbeForFrameworkPackageResourcesPri(
-        &frameworkPackageResourcesPriPath,
-        &frameworkPackageResourceMapName,
-        resourceProvider->m_shouldUseSystemLanguage));
+    IFC_RETURN(ProbeForFrameworkPackageResourcesPri(&frameworkPackageResourcesPriPath, resourceProvider->m_shouldUseSystemLanguage));
     if (!frameworkPackageResourcesPriPath.IsNullOrEmpty())
     {
         IFC_RETURN(resourceManagerFactory->CreateInstance(
             wrl_wrappers::HStringReference(frameworkPackageResourcesPriPath.GetBuffer(), frameworkPackageResourcesPriPath.GetCount()).Get(),
             &(resourceProvider->m_frameworkPackageResourceManager)));
-        resourceProvider->m_frameworkPackageResourceMapName = std::move(frameworkPackageResourceMapName);
     }
 
     IFC_RETURN(resourceProvider->InitializeContext());
@@ -273,24 +214,28 @@ HRESULT ModernResourceProvider::Create(
 }
 
 _Check_return_
-HRESULT ModernResourceProvider::Create(
-    _In_opt_ CCoreServices *pCore,
+HRESULT ModernResourceProvider::CreateForTesting(
     _In_opt_ mwar::IResourceManager* pAppResourceManager,
     _In_opt_ mwar::IResourceContext* pAppResourceContext,
     _In_opt_ mwar::IResourceManager* pFrameworkPackageResourceManager,
     _In_opt_ mwar::IResourceContext* pFrameworkPackageResourceContext,
-    _In_ const xstring_ptr& frameworkPackageResourceMapName,
     _Outptr_ ModernResourceProvider** ppResourceProvider)
 {
+    IFCPTR_RETURN(ppResourceProvider);
     *ppResourceProvider = nullptr;
 
+    if ((pAppResourceManager != nullptr) != (pAppResourceContext != nullptr) ||
+        (pFrameworkPackageResourceManager != nullptr) != (pFrameworkPackageResourceContext != nullptr))
+    {
+        IFC_RETURN(E_INVALIDARG);
+    }
+
     xref_ptr<ModernResourceProvider> resourceProvider;
-    resourceProvider.attach(new ModernResourceProvider(pCore));
+    resourceProvider.attach(new ModernResourceProvider(nullptr));
     resourceProvider->m_appResourceManager = pAppResourceManager;
     resourceProvider->m_appResourceContext = pAppResourceContext;
     resourceProvider->m_frameworkPackageResourceManager = pFrameworkPackageResourceManager;
     resourceProvider->m_frameworkPackageResourceContext = pFrameworkPackageResourceContext;
-    resourceProvider->m_frameworkPackageResourceMapName = frameworkPackageResourceMapName;
 
     *ppResourceProvider = resourceProvider.detach();
 
@@ -381,6 +326,8 @@ HRESULT ModernResourceProvider::NotifyThemeChanged()
 _Check_return_
 HRESULT ModernResourceProvider::UpdateContrastQualifier()
 {
+    IFCPTR_RETURN(m_pCore);
+
     wrl_wrappers::HStringReference newQualifierValueReference(L"");
     auto highContrastTheme = m_pCore->GetFrameworkTheming()->GetHighContrastTheme();
 
@@ -655,6 +602,8 @@ HRESULT ModernResourceProvider::UpdateScaleQualifier(XUINT32 ulScaleFactor)
 _Check_return_
 HRESULT ModernResourceProvider::UpdateThemeQualifier()
 {
+    IFCPTR_RETURN(m_pCore);
+
     wrl_wrappers::HStringReference newQualifierValueReference(L"");
     auto theme = m_pCore->GetFrameworkTheming()->GetBaseTheme();
 
@@ -731,10 +680,19 @@ HRESULT ModernResourceProvider::TryGetResourceCandidate(
         IFC_RETURN(mrtResourceNameBuilder.Append(strResourceName));
     }
 
-    auto tryGetCandidate = [&](mwar::IResourceManager* resourceManager, mwar::IResourceContext* resourceContext) -> HRESULT
+    auto tryGetCandidate = [&](mwar::IResourceManager* resourceManager, mwar::IResourceContext* resourceContext, bool ignoreMapFailure) -> HRESULT
     {
         wrl::ComPtr<mwar::IResourceMap> mainResourceMap;
-        IFC_RETURN(resourceManager->get_MainResourceMap(mainResourceMap.ReleaseAndGetAddressOf()));
+        HRESULT hr = resourceManager->get_MainResourceMap(mainResourceMap.ReleaseAndGetAddressOf());
+        if (FAILED(hr) || !mainResourceMap)
+        {
+            if (ignoreMapFailure)
+            {
+                TRACE_HR_NORETURN(hr);
+                return S_OK;
+            }
+            IFC_RETURN(FAILED(hr) ? hr : E_UNEXPECTED);
+        }
 
         // Try to load the resource directly
         // It's not inherently fatal to fail to resolve a requested resource URI;
@@ -743,7 +701,7 @@ HRESULT ModernResourceProvider::TryGetResourceCandidate(
         // We want to record these failures to provide information during debugging, but
         // otherwise they should be considered non-fatal at this point in the stack.
         resourceCandidate.Reset();
-        HRESULT hr = mainResourceMap->TryGetValueWithContext(
+        hr = mainResourceMap->TryGetValueWithContext(
             wrl_wrappers::HStringReference(mrtResourceNameBuilder.GetBuffer(), mrtResourceNameBuilder.GetCount()).Get(),
             resourceContext,
             resourceCandidate.ReleaseAndGetAddressOf());
@@ -757,14 +715,18 @@ HRESULT ModernResourceProvider::TryGetResourceCandidate(
         return S_OK;
     };
 
-    if (ShouldTryFrameworkPackageResourceManager(strResourceMapName, strResourceName))
+    // Route WinUI component resources to the framework PRI first and fall back to the app PRI
+    // on miss or lookup failure. For named-map URIs ("ms-resource://<map>/..."), MRT itself
+    // matches <map> against the PRI's root ResourceMap and returns null on mismatch, keeping
+    // unrelated maps and other framework versions isolated across standard and CBS packages.
+    if (m_frameworkPackageResourceManager && IsProjectReunionFrameworkPackageResource(strResourceName))
     {
-        IFC_RETURN(tryGetCandidate(m_frameworkPackageResourceManager.Get(), m_frameworkPackageResourceContext.Get()));
+        IFC_RETURN(tryGetCandidate(m_frameworkPackageResourceManager.Get(), m_frameworkPackageResourceContext.Get(), true));
     }
 
     if (!resourceCandidate && m_appResourceManager)
     {
-        IFC_RETURN(tryGetCandidate(m_appResourceManager.Get(), m_appResourceContext.Get()));
+        IFC_RETURN(tryGetCandidate(m_appResourceManager.Get(), m_appResourceContext.Get(), false));
     }
 
     return S_OK;
@@ -833,11 +795,11 @@ HRESULT ModernResourceProvider::GetPropertyBag(
 
     // Get the host+path from the URI so we can use it to retrieve
     // the property bag from MRT
-    xstring_ptr host;
     xstring_ptr path;
     xstring_ptr propertyBagResourcePath;
     {
         DECLARE_CONST_STRING_IN_FUNCTION_SCOPE(MsResourceUriSchema, L"ms-resource://");
+        xstring_ptr host;
         IFC_RETURN(UriXStringGetters::GetHost(pUri, &host));
         IFC_RETURN(UriXStringGetters::GetPath(pUri, &path));
 
@@ -854,13 +816,22 @@ HRESULT ModernResourceProvider::GetPropertyBag(
     wrl::ComPtr<mwar::IResourceMap> elementMap;
     wrl::ComPtr<mwar::IResourceContext> resourceContext;
 
-    auto tryGetSubtree = [&](mwar::IResourceManager* manager, mwar::IResourceContext* context) -> HRESULT
+    auto tryGetSubtree = [&](mwar::IResourceManager* manager, mwar::IResourceContext* context, bool ignoreMapFailure) -> HRESULT
     {
         wrl::ComPtr<mwar::IResourceMap> resourceMap;
-        IFC_RETURN(manager->get_MainResourceMap(resourceMap.ReleaseAndGetAddressOf()));
+        HRESULT hr = manager->get_MainResourceMap(resourceMap.ReleaseAndGetAddressOf());
+        if (FAILED(hr) || !resourceMap)
+        {
+            if (ignoreMapFailure)
+            {
+                TRACE_HR_NORETURN(hr);
+                return S_OK;
+            }
+            IFC_RETURN(FAILED(hr) ? hr : E_UNEXPECTED);
+        }
 
         elementMap.Reset();
-        HRESULT hr = resourceMap->TryGetSubtree(
+        hr = resourceMap->TryGetSubtree(
             wrl_wrappers::HStringReference(propertyBagResourcePath.GetBuffer(), propertyBagResourcePath.GetCount()).Get(),
             elementMap.ReleaseAndGetAddressOf());
         if (FAILED(hr))
@@ -876,14 +847,14 @@ HRESULT ModernResourceProvider::GetPropertyBag(
         return S_OK;
     };
 
-    if (ShouldTryFrameworkPackageResourceManager(host, path))
+    if (m_frameworkPackageResourceManager && IsProjectReunionFrameworkPackageResource(path))
     {
-        IFC_RETURN(tryGetSubtree(m_frameworkPackageResourceManager.Get(), m_frameworkPackageResourceContext.Get()));
+        IFC_RETURN(tryGetSubtree(m_frameworkPackageResourceManager.Get(), m_frameworkPackageResourceContext.Get(), true));
     }
 
     if (!elementMap && m_appResourceManager)
     {
-        IFC_RETURN(tryGetSubtree(m_appResourceManager.Get(), m_appResourceContext.Get()));
+        IFC_RETURN(tryGetSubtree(m_appResourceManager.Get(), m_appResourceContext.Get(), false));
     }
 
     if (elementMap == nullptr)
@@ -969,31 +940,10 @@ HRESULT ModernResourceProvider::PrepareModernResourceName(
     return S_OK;
 }
 
-bool ModernResourceProvider::ShouldTryFrameworkPackageResourceManager(
-    const xstring_ptr& resourceMapName,
-    const xstring_ptr& resourcePath) const
-{
-    if (!m_frameworkPackageResourceManager)
-    {
-        return false;
-    }
-
-    if (resourceMapName.IsNullOrEmpty())
-    {
-        return IsProjectReunionFrameworkPackageResource(resourcePath);
-    }
-
-    return MatchesFrameworkPackageResourceMapName(resourceMapName, m_frameworkPackageResourceMapName);
-}
-
 /* static */ _Check_return_ HRESULT
-ModernResourceProvider::ProbeForFrameworkPackageResourcesPri(
-    _Out_ xstring_ptr* frameworkPackageResourcePriPath,
-    _Out_ xstring_ptr* frameworkPackageResourceMapName,
-    _Out_ bool& isUsingCbsPackage)
+ModernResourceProvider::ProbeForFrameworkPackageResourcesPri(_Out_ xstring_ptr* frameworkPackageResourcePriPath, _Out_ bool& isUsingCbsPackage)
 {
     *frameworkPackageResourcePriPath = xstring_ptr::EmptyString();
-    *frameworkPackageResourceMapName = xstring_ptr::EmptyString();
     isUsingCbsPackage = false;
 
     const UINT32 c_filter{ PACKAGE_FILTER_HEAD | PACKAGE_FILTER_DIRECT | PACKAGE_FILTER_STATIC | PACKAGE_FILTER_DYNAMIC | PACKAGE_INFORMATION_BASIC };
@@ -1036,10 +986,6 @@ ModernResourceProvider::ProbeForFrameworkPackageResourcesPri(
                 else
                 {
                     IFC_RETURN(xstring_ptr::CloneBuffer(candidatePath.get(), frameworkPackageResourcePriPath));
-                    if (packageInfo.packageId.name)
-                    {
-                        IFC_RETURN(xstring_ptr::CloneBuffer(packageInfo.packageId.name, frameworkPackageResourceMapName));
-                    }
                     return S_OK;
                 }
             }

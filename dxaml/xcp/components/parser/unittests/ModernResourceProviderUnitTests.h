@@ -21,7 +21,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(FrameworkPackageMissFallsBackToAppPri)
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(NonFrameworkAndNamedMapResourcesSkipFrameworkPri)
+        BEGIN_TEST_METHOD(NonFrameworkResourcesSkipFrameworkPri)
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SelfContainedUsesAppPriDirectly)
@@ -30,10 +30,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(GetPropertyBagRoutesFrameworkResourcesAndFallsBackToAppPri)
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(NamedFrameworkResourceMapResolvesFromFrameworkPriWhileIsolatingOtherMaps)
+        BEGIN_TEST_METHOD(NamedFrameworkResourceMapResolvesAndIsolatesOtherMaps)
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(CbsFrameworkPackageResolvesNonCbsNamedResourceMapWhileIsolatingOtherMaps)
+        BEGIN_TEST_METHOD(CreateForTestingValidatesArgumentsAndGuardsNullCore)
         END_TEST_METHOD()
     };
 
