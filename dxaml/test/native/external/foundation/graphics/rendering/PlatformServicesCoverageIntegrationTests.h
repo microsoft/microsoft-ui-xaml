@@ -40,7 +40,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(AutoFocusDistanceOverrideRanksDirectionalCandidatesOfNewContentRoots)
-        TEST_METHOD_PROPERTY(L"Description", L"Directional focus (projection strategy) going Down from a focused button prefers the nearer of two candidates outside its shadow with the default weights; content roots created while the auto-focus overrides for the primary axis distance are on take that weight from the (unconfigured, 0) feature value, so the candidate with the smaller sideways offset wins, also for a second content root that reads the cached value.")
+        TEST_METHOD_PROPERTY(L"Description", L"Directional focus (projection strategy) going Down from a focused button prefers the nearer of two candidates outside its shadow with the default weights; content roots created while the auto-focus overrides for the primary axis distance are on take that weight from the (unconfigured, 0) feature value, so the candidate with the smaller sideways offset wins; a second content root created with the overrides reads the cached feature value and ranks the same way.")
         // The distance weights a focus manager applies are kept process-wide and stay after the overrides are cleared, so this
         // method runs in its own process.
         TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")

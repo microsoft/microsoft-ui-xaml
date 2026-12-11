@@ -223,9 +223,10 @@ namespace
         return Trimmed(message);
     }
 
-    // UI thread: appends a Border whose Loaded handler, written against the ABI, fails with 'failure' and sets no error info,
-    // so Xaml reports the bare HRESULT as an unhandled error.
-    Border^ AppendBorderWithFailingLoadedHandler(Panel^ root, HRESULT failure, EventRegistrationToken* token)
+    // UI thread: appends a Border whose Loaded handler, written against the ABI, fails and sets no error info, so Xaml reports
+    // the bare HRESULT as an unhandled error. The handler fails with 'failure', or, when 'apiResult' is given, with the
+    // HRESULT of a Xaml API call it makes itself (an invalid ManipulationMode on the Border), which it records there.
+    Border^ AppendBorderWithFailingLoadedHandler(Panel^ root, HRESULT failure, EventRegistrationToken* token, std::shared_ptr<HRESULT> apiResult = nullptr)
     {
         auto border = ref new Border();
         border->Width = 10;
@@ -233,10 +234,23 @@ namespace
         ::Microsoft::WRL::ComPtr<abi_xaml::IFrameworkElement> element;
         VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(border)->QueryInterface(IID_PPV_ARGS(&element)));
         auto handler = ::Microsoft::WRL::Callback<abi_xaml::IRoutedEventHandler>(
-            [failure](IInspectable*, abi_xaml::IRoutedEventArgs*) -> HRESULT
+            [failure, apiResult](IInspectable* sender, abi_xaml::IRoutedEventArgs*) -> HRESULT
             {
+                HRESULT result = failure;
+                if (apiResult)
+                {
+                    // System cannot be combined with inertia, so Xaml rejects the value and records its own error for it.
+                    ::Microsoft::WRL::ComPtr<abi_xaml::IUIElement> uiElement;
+                    result = sender != nullptr ? sender->QueryInterface(IID_PPV_ARGS(&uiElement)) : E_POINTER;
+                    if (SUCCEEDED(result))
+                    {
+                        result = uiElement->put_ManipulationMode(static_cast<::ABI::Microsoft::UI::Xaml::Input::ManipulationModes>(
+                            ::ABI::Microsoft::UI::Xaml::Input::ManipulationModes_System | ::ABI::Microsoft::UI::Xaml::Input::ManipulationModes_TranslateInertia));
+                    }
+                    *apiResult = result;
+                }
                 ::SetErrorInfo(0, nullptr);
-                return failure;
+                return result;
             });
         VERIFY_SUCCEEDED(element->add_Loaded(handler.Get(), token));
         root->Children->Append(border);
@@ -250,6 +264,45 @@ namespace
         {
             element->remove_Loaded(token);
         }
+    }
+
+    struct WorkerReport
+    {
+        DWORD threadId = 0;
+        HRESULT initializeResult = E_PENDING;
+        HRESULT getErrorInfoResult = E_PENDING;
+        HRESULT reportResult = E_PENDING;
+    };
+
+    // On a new thread that never uses Xaml, originates 'error' with 'message' and reports it with RoReportUnhandledError.
+    WorkerReport ReportUnhandledErrorFromANewThread(HRESULT error, const wchar_t* message)
+    {
+        auto result = std::make_shared<WorkerReport>();
+        const std::wstring text(message);
+        std::thread worker([result, error, text]()
+        {
+            result->threadId = ::GetCurrentThreadId();
+            result->initializeResult = ::RoInitialize(RO_INIT_MULTITHREADED);
+            if (FAILED(result->initializeResult))
+            {
+                return;
+            }
+            ::RoOriginateError(error, ::Microsoft::WRL::Wrappers::HStringReference(text.c_str()).Get());
+            ::Microsoft::WRL::ComPtr<IRestrictedErrorInfo> errorInfo;
+            result->getErrorInfoResult = ::GetRestrictedErrorInfo(&errorInfo);
+            // vccorlib defines its own RoReportUnhandledError, so call the system one from combase.
+            using RoReportUnhandledErrorFunction = HRESULT(WINAPI*)(IRestrictedErrorInfo*);
+            const auto roReportUnhandledError = reinterpret_cast<RoReportUnhandledErrorFunction>(
+                ::GetProcAddress(::GetModuleHandleW(L"combase.dll"), "RoReportUnhandledError"));
+            if (SUCCEEDED(result->getErrorInfoResult) && errorInfo && roReportUnhandledError != nullptr)
+            {
+                result->reportResult = roReportUnhandledError(errorInfo.Get());
+            }
+            errorInfo.Reset();
+            ::RoUninitialize();
+        });
+        worker.join();
+        return *result;
     }
 }
 
@@ -306,7 +359,7 @@ void ErrorHelperCoverageIntegrationTests::FailingLoadedHandlerIsReportedAsUnhand
     wh->WaitForIdle();
 
     // Loads one failing Border and returns the reports it caused.
-    const auto loadFailingBorder = [&](HRESULT failure, bool rejectManipulationModeFirst, HRESULT* manipulationModeHr)
+    const auto loadFailingBorder = [&](HRESULT failure, std::shared_ptr<HRESULT> apiResult)
     {
         size_t before = 0;
         Border^ border = nullptr;
@@ -314,22 +367,7 @@ void ErrorHelperCoverageIntegrationTests::FailingLoadedHandlerIsReportedAsUnhand
         RunOnUIThread([&]()
         {
             before = reports->size();
-            if (rejectManipulationModeFirst)
-            {
-                // System cannot be combined with inertia: Xaml rejects the value and records the error.
-                auto rejecting = ref new Border();
-                try
-                {
-                    rejecting->ManipulationMode = Microsoft::UI::Xaml::Input::ManipulationModes::System |
-                        Microsoft::UI::Xaml::Input::ManipulationModes::TranslateInertia;
-                    *manipulationModeHr = S_OK;
-                }
-                catch (Platform::Exception^ e)
-                {
-                    *manipulationModeHr = e->HResult;
-                }
-            }
-            border = AppendBorderWithFailingLoadedHandler(root, failure, &token);
+            border = AppendBorderWithFailingLoadedHandler(root, failure, &token, apiResult);
         });
         wh->WaitForIdle();
 
@@ -344,18 +382,18 @@ void ErrorHelperCoverageIntegrationTests::FailingLoadedHandlerIsReportedAsUnhand
         wh->WaitForIdle();
         for (const auto& report : caused)
         {
-            LOG_OUTPUT(L"Loaded failure 0x%08X reported as 0x%08X: '%s'", static_cast<unsigned int>(failure),
+            LOG_OUTPUT(L"Loaded failure 0x%08X reported as 0x%08X: '%s'", static_cast<unsigned int>(apiResult ? *apiResult : failure),
                 static_cast<unsigned int>(report.hr), report.message.c_str());
         }
         return caused;
     };
 
-    const auto layoutCycleReports = loadFailingBorder(layoutCycle, false, nullptr);
-    const auto virtualizedReports = loadFailingBorder(elementVirtualized, false, nullptr);
-    const auto outOfRangeReports = loadFailingBorder(getTextOutOfRange, false, nullptr);
-    const auto noTextReports = loadFailingBorder(noSystemText, false, nullptr);
-    HRESULT manipulationModeHr = E_PENDING;
-    const auto afterRejectionReports = loadFailingBorder(E_FAIL, true, &manipulationModeHr);
+    const auto layoutCycleReports = loadFailingBorder(layoutCycle, nullptr);
+    const auto virtualizedReports = loadFailingBorder(elementVirtualized, nullptr);
+    const auto outOfRangeReports = loadFailingBorder(getTextOutOfRange, nullptr);
+    const auto noTextReports = loadFailingBorder(noSystemText, nullptr);
+    auto manipulationModeResult = std::make_shared<HRESULT>(E_PENDING);
+    const auto apiFailureReports = loadFailingBorder(E_PENDING, manipulationModeResult);
 
     VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(layoutCycleReports.size()), L"One report for the layout-cycle failure");
     VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B0014), layoutCycleReports[0].hr, L"AG_E_LAYOUT_CYCLE is reported as E_LAYOUTCYCLE");
@@ -376,12 +414,12 @@ void ErrorHelperCoverageIntegrationTests::FailingLoadedHandlerIsReportedAsUnhand
     VERIFY_ARE_EQUAL(noSystemText, noTextReports[0].hr, L"A non-Xaml HRESULT is reported unchanged");
     VERIFY_ARE_EQUAL(textNotFound, Trimmed(noTextReports[0].message), L"An HRESULT without text gets the 'text not found' message");
 
-    VERIFY_ARE_EQUAL(E_INVALIDARG, manipulationModeHr, L"Xaml rejects System combined with inertia");
-    VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(afterRejectionReports.size()), L"One report for the E_FAIL failure");
-    VERIFY_ARE_EQUAL(E_FAIL, afterRejectionReports[0].hr);
-    VERIFY_IS_FALSE(Trimmed(afterRejectionReports[0].message).empty());
-    VERIFY_ARE_NOT_EQUAL(SystemMessage(E_FAIL), Trimmed(afterRejectionReports[0].message),
-        L"The report carries the message of the error Xaml recorded for the rejected ManipulationMode");
+    VERIFY_ARE_EQUAL(E_INVALIDARG, *manipulationModeResult, L"Xaml rejects System combined with inertia");
+    VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(apiFailureReports.size()), L"One report for the handler's ManipulationMode failure");
+    VERIFY_ARE_EQUAL(E_INVALIDARG, apiFailureReports[0].hr);
+    VERIFY_IS_FALSE(Trimmed(apiFailureReports[0].message).empty());
+    VERIFY_ARE_NOT_EQUAL(SystemMessage(E_INVALIDARG), Trimmed(apiFailureReports[0].message),
+        L"The report carries Xaml's own message for the rejected ManipulationMode, not the system text of E_INVALIDARG");
 }
 
 void ErrorHelperCoverageIntegrationTests::UnhandledErrorReportedOnAThreadWithoutXamlRaisesHandledUnhandledException()
@@ -433,32 +471,11 @@ void ErrorHelperCoverageIntegrationTests::UnhandledErrorReportedOnAThreadWithout
     });
 
     const wchar_t c_message[] = L"Unhandled error reported by a worker thread";
-    DWORD workerThreadId = 0;
-    HRESULT initializeResult = E_PENDING;
-    HRESULT getErrorInfoResult = E_PENDING;
-    HRESULT reportResult = E_PENDING;
-    std::thread worker([&workerThreadId, &initializeResult, &getErrorInfoResult, &reportResult, &c_message]()
-    {
-        workerThreadId = ::GetCurrentThreadId();
-        initializeResult = ::RoInitialize(RO_INIT_MULTITHREADED);
-        if (FAILED(initializeResult))
-        {
-            return;
-        }
-        ::RoOriginateError(E_NOTIMPL, ::Microsoft::WRL::Wrappers::HStringReference(c_message).Get());
-        ::Microsoft::WRL::ComPtr<IRestrictedErrorInfo> errorInfo;
-        getErrorInfoResult = ::GetRestrictedErrorInfo(&errorInfo);
-        // vccorlib defines its own RoReportUnhandledError, so call the system one from combase.
-        using RoReportUnhandledErrorFunction = HRESULT(WINAPI*)(IRestrictedErrorInfo*);
-        const auto roReportUnhandledError = reinterpret_cast<RoReportUnhandledErrorFunction>(
-            ::GetProcAddress(::GetModuleHandleW(L"combase.dll"), "RoReportUnhandledError"));
-        if (SUCCEEDED(getErrorInfoResult) && errorInfo && roReportUnhandledError != nullptr)
-        {
-            reportResult = roReportUnhandledError(errorInfo.Get());
-        }
-        ::RoUninitialize();
-    });
-    worker.join();
+    const WorkerReport worker = ReportUnhandledErrorFromANewThread(E_NOTIMPL, c_message);
+    const DWORD workerThreadId = worker.threadId;
+    const HRESULT initializeResult = worker.initializeResult;
+    const HRESULT getErrorInfoResult = worker.getErrorInfoResult;
+    const HRESULT reportResult = worker.reportResult;
 
     double width = 0;
     RunOnUIThread([&]()
@@ -490,6 +507,117 @@ void ErrorHelperCoverageIntegrationTests::UnhandledErrorReportedOnAThreadWithout
     VERIFY_ARE_EQUAL(E_NOTIMPL, reportedHr);
     VERIFY_ARE_EQUAL(std::wstring(c_message), reportedMessage);
     VERIFY_ARE_EQUAL(workerThreadId, handlerThreadId, L"The event is raised on the reporting thread");
+    VERIFY_ARE_EQUAL(12.0, width, L"Xaml stays usable");
+}
+
+void ErrorHelperCoverageIntegrationTests::FailingUnhandledExceptionHandlerOnAThreadWithoutXamlIsReportedAgain()
+{
+    TestCleanupWrapper cleanup;
+
+    const HRESULT layoutCycle = static_cast<HRESULT>(0x88000000 | 4008);   // AG_E_LAYOUT_CYCLE
+
+    struct Call
+    {
+        HRESULT hr = S_OK;
+        std::wstring message;
+        DWORD threadId = 0;
+    };
+    struct State
+    {
+        std::mutex lock;
+        std::vector<Call> calls;
+    };
+    auto state = std::make_shared<State>();
+
+    ::Microsoft::WRL::ComPtr<abi_xaml::IApplication> application;
+    EventRegistrationToken unhandledToken = {};
+    auto detach = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                if (application)
+                {
+                    application->remove_UnhandledException(unhandledToken);
+                    application.Reset();
+                }
+            });
+        }
+        catch (...)
+        {
+        }
+    });
+
+    HRESULT addHandlerResult = E_PENDING;
+    RunOnUIThread([&]()
+    {
+        if (FAILED(reinterpret_cast<IInspectable*>(Application::Current)->QueryInterface(IID_PPV_ARGS(&application))))
+        {
+            return;
+        }
+        // The first call marks the error handled but fails itself (with no error info on the thread); later calls succeed.
+        auto handler = ::Microsoft::WRL::Callback<::Microsoft::WRL::Implements<
+            ::Microsoft::WRL::RuntimeClassFlags<::Microsoft::WRL::ClassicCom>, abi_xaml::IUnhandledExceptionEventHandler, ::Microsoft::WRL::FtmBase>>(
+            [state, layoutCycle](IInspectable*, abi_xaml::IUnhandledExceptionEventArgs* args) -> HRESULT
+            {
+                Call call;
+                args->get_Exception(&call.hr);
+                HSTRING message = nullptr;
+                if (SUCCEEDED(args->get_Message(&message)) && message != nullptr)
+                {
+                    call.message = ::WindowsGetStringRawBuffer(message, nullptr);
+                    ::WindowsDeleteString(message);
+                }
+                call.threadId = ::GetCurrentThreadId();
+                size_t callNumber = 0;
+                {
+                    std::lock_guard<std::mutex> guard(state->lock);
+                    state->calls.push_back(call);
+                    callNumber = state->calls.size();
+                }
+                args->put_Handled(TRUE);
+                if (callNumber == 1)
+                {
+                    ::SetErrorInfo(0, nullptr);
+                    return layoutCycle;
+                }
+                return S_OK;
+            });
+        addHandlerResult = application->add_UnhandledException(handler.Get(), &unhandledToken);
+    });
+    VERIFY_SUCCEEDED(addHandlerResult);
+
+    const WorkerReport worker = ReportUnhandledErrorFromANewThread(E_NOTIMPL, L"Unhandled error whose handler fails");
+
+    double width = 0;
+    RunOnUIThread([&]()
+    {
+        auto border = ref new Border();
+        border->Width = 12;
+        width = border->Width;
+    });
+
+    std::vector<Call> calls;
+    {
+        std::lock_guard<std::mutex> guard(state->lock);
+        calls = state->calls;
+    }
+    for (const auto& call : calls)
+    {
+        LOG_OUTPUT(L"UnhandledException 0x%08X '%s' on thread %u (worker %u).", static_cast<unsigned int>(call.hr), call.message.c_str(),
+            static_cast<unsigned int>(call.threadId), static_cast<unsigned int>(worker.threadId));
+    }
+
+    VERIFY_SUCCEEDED(worker.initializeResult);
+    VERIFY_SUCCEEDED(worker.getErrorInfoResult);
+    VERIFY_SUCCEEDED(worker.reportResult, L"The handled unhandled error is reported successfully");
+    VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(calls.size()), L"The handler runs for the reported error and again for its own failure");
+    VERIFY_ARE_EQUAL(E_NOTIMPL, calls[0].hr);
+    VERIFY_ARE_EQUAL(worker.threadId, calls[0].threadId);
+    VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B0014), calls[1].hr, L"The handler's AG_E_LAYOUT_CYCLE failure is reported as E_LAYOUTCYCLE");
+    VERIFY_ARE_EQUAL(worker.threadId, calls[1].threadId, L"The handler's failure is reported on the same thread");
+    VERIFY_IS_FALSE(Trimmed(calls[1].message).empty(), L"The report of the handler's failure has a message");
     VERIFY_ARE_EQUAL(12.0, width, L"Xaml stays usable");
 }
 

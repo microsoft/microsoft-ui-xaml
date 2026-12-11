@@ -405,7 +405,7 @@ void PlatformServicesCoverageIntegrationTests::AutoFocusDistanceOverrideRanksDir
         byDefault.c_str(), firstNewRootWithOverrides.c_str(), secondNewRootWithOverrides.c_str());
     VERIFY_ARE_EQUAL(std::wstring(L"nearer"), byDefault, L"With the default weights the nearer candidate wins");
     VERIFY_ARE_EQUAL(std::wstring(L"aligned"), firstNewRootWithOverrides, L"A content root created with the overrides ignores the primary axis distance");
-    VERIFY_ARE_EQUAL(std::wstring(L"aligned"), secondNewRootWithOverrides, L"A second content root created with the overrides (cached feature value) does the same");
+    VERIFY_ARE_EQUAL(std::wstring(L"aligned"), secondNewRootWithOverrides, L"A second content root created with the overrides reads the cached feature value and ranks the same way");
 }
 
 void PlatformServicesCoverageIntegrationTests::EnumTypedCustomPropertyKeepsADependencyObjectValueAsIs()
