@@ -453,14 +453,6 @@ _Check_return_ HRESULT CTextBlock::UpdateFastPathOptOutConditions(_In_ const CDe
 {
     switch (pDP->GetIndex())
     {
-        case KnownPropertyIndex::TextBlock_CharacterSpacing:
-        {
-            const TextFormatting* pTextFormatting = nullptr;
-            IFC_RETURN(GetTextFormatting(&pTextFormatting));
-            SetFastPathOptOutConditions(FastPathOptOutConditions::CharacterSpacing_Not_Default, pTextFormatting->m_nCharacterSpacing != 0);
-            break;
-        }
-
         case KnownPropertyIndex::TextBlock_TextTrimming:
         {
             SetFastPathOptOutConditions(FastPathOptOutConditions::TextTrimming_Is_Clip, m_textTrimming == DirectUI::TextTrimming::Clip);
@@ -2998,6 +2990,12 @@ _Check_return_ HRESULT CTextBlock::ResolveTextMode()
     IFC_RETURN(EnsureInheritedPropertiesForRead());
 
     BOOL canUseDWriteLayout = false;
+
+    // The DWrite layout doesn't apply CharacterSpacing. The property is inherited, so a value from a parent Control
+    // raises no property change here: take it from the effective formatting, for a local value as for an inherited one.
+    const TextFormatting* pTextFormatting = nullptr;
+    IFC_RETURN(GetTextFormatting(&pTextFormatting));
+    SetFastPathOptOutConditions(FastPathOptOutConditions::CharacterSpacing_Not_Default, pTextFormatting->m_nCharacterSpacing != 0);
 
     if (m_fFastPathOptOutConditions == 0)
     {
