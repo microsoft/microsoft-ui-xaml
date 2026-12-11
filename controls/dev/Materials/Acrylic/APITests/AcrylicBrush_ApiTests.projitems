@@ -11,5 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)AcrylicBrushTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)MaterialsCoverageTests.cs" />
   </ItemGroup>
 </Project>
