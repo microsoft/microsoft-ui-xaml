@@ -11,5 +11,13 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BExpansionTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BItemPresentationTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BPaneMetricsTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BSelectionProviderTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BTopOverflowTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BPaneLayoutTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BTestHelpers.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BSelectionPeerResolver.cs" />
   </ItemGroup>
 </Project>
