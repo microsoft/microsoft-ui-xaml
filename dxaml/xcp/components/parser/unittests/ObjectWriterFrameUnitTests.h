@@ -27,6 +27,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD(VerifyValue)
             TEST_METHOD(VerifyWeakRef)
             TEST_METHOD(VerifyAssignedProperties)
+            TEST_METHOD(VerifyAssignedPropertiesAfterInstanceChange)
+#if DBG
+            TEST_METHOD(VerifyAssignedPropertyGrowthAllocations)
+#endif
+            TEST_METHOD(VerifyAssignedPropertiesAcrossCapacity)
             TEST_METHOD(VerifyReplacementPropertyValues)
             TEST_METHOD(VerifyCompressedStack)
         };
