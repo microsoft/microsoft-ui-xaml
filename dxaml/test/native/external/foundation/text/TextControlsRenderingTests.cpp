@@ -13,6 +13,10 @@
 #include <FocusTestHelper.h>
 #include "TraceConsumerSession.h"
 #include "MUX-ETWEvents.h"
+#include "..\graphics\GraphicsCoverageTestHelpers.h"
+#include <TreeHelper.h>
+#include <cmath>
+#include <string>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -175,6 +179,141 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             LOG_OUTPUT(L"Recording DComp tree.");
             TestServices::Utilities->VerifyMockDCompOutput(SurfaceComparison::NoComparison, L"1"); // same dump as step #1
 
+        }
+
+        void TextControlsRenderingTests::ValidateLongTextBoxContentRemainsVisible()
+        {
+            TestCleanupWrapper cleanup;
+            TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 100));
+
+            xaml_controls::Grid^ root = nullptr;
+            xaml_controls::TextBox^ textBox = nullptr;
+            RunOnUIThread([&]()
+            {
+                root = ref new xaml_controls::Grid();
+                root->Width = 400;
+                root->Height = 100;
+                root->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::White);
+                textBox = ref new xaml_controls::TextBox();
+                textBox->Width = 400;
+                textBox->Height = 100;
+                textBox->IsReadOnly = true;
+                textBox->IsSpellCheckEnabled = false;
+                textBox->FontFamily = ref new xaml_media::FontFamily(L"Segoe UI");
+                textBox->FontSize = 20;
+                textBox->Foreground = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+                textBox->SelectionHighlightColor = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Lime);
+                xaml_controls::ScrollViewer::SetHorizontalScrollBarVisibility(textBox, xaml_controls::ScrollBarVisibility::Hidden);
+                root->Children->Append(textBox);
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            struct Scenario
+            {
+                wchar_t character;
+                unsigned int length;
+                xaml::TextWrapping wrapping;
+                bool acceptsReturn;
+                bool hasFinalCharacterSentinel;
+            };
+            const Scenario scenarios[] =
+            {
+                { L'W', 4000, xaml::TextWrapping::NoWrap, false, false },
+                { L'W', 8000, xaml::TextWrapping::NoWrap, false, false },
+                { L'W', 16000, xaml::TextWrapping::NoWrap, false, true },
+                { L'W', 8000, xaml::TextWrapping::NoWrap, true, false },
+                { L'i', 16000, xaml::TextWrapping::NoWrap, false, false },
+                { L'W', 16000, xaml::TextWrapping::Wrap, false, false },
+                { L'W', 100, xaml::TextWrapping::NoWrap, false, false },
+            };
+            for (const auto& scenario : scenarios)
+            {
+                std::wstring text(scenario.length, scenario.character);
+                if (scenario.hasFinalCharacterSentinel)
+                {
+                    text.back() = L'i';
+                }
+                RunOnUIThread([&]()
+                {
+                    textBox->TextWrapping = scenario.wrapping;
+                    textBox->AcceptsReturn = scenario.acceptsReturn;
+                    textBox->Text = ref new Platform::String(text.c_str());
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                xaml_controls::ScrollViewer^ scroller = nullptr;
+                RunOnUIThread([&]()
+                {
+                    VERIFY_ARE_EQUAL(scenario.length, textBox->Text->Length());
+                    VERIFY_ARE_EQUAL(0, wcscmp(text.c_str(), textBox->Text->Data()));
+                    scroller = dynamic_cast<xaml_controls::ScrollViewer^>(
+                        TreeHelper::GetVisualChildByName(textBox, L"ContentElement"));
+                    VERIFY_IS_NOT_NULL(scroller);
+                    if (scenario.wrapping == xaml::TextWrapping::NoWrap)
+                    {
+                        VERIFY_IS_TRUE(scroller->ScrollableWidth > 0);
+                    }
+                });
+
+                for (bool atEnd : { false, true })
+                {
+                    double offset = 0;
+                    RunOnUIThread([&]()
+                    {
+                        offset = atEnd ? scroller->ScrollableWidth : 0;
+                        scroller->ChangeView(offset, 0.0, nullptr, true);
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                    RunOnUIThread([&]()
+                    {
+                        VERIFY_IS_TRUE(std::abs(scroller->HorizontalOffset - offset) < 1.0);
+                    });
+
+                    if (scenario.hasFinalCharacterSentinel && atEnd)
+                    {
+                        RunOnUIThread([&]()
+                        {
+                            VERIFY_IS_TRUE(textBox->Focus(xaml::FocusState::Programmatic));
+                            textBox->Select(scenario.length - 1, 1);
+                        });
+                        TestServices::WindowHelper->WaitForIdle();
+                        RunOnUIThread([&]()
+                        {
+                            VERIFY_ARE_EQUAL(scenario.length - 1, textBox->SelectionStart);
+                            VERIFY_ARE_EQUAL(1, textBox->SelectionLength);
+                            VERIFY_IS_TRUE(std::abs(scroller->HorizontalOffset - offset) < 1.0);
+                        });
+                    }
+
+                    Graphics::RenderCaptureResult capture;
+                    VERIFY_IS_TRUE(Graphics::TryCaptureElement(root, &capture));
+                    VERIFY_SUCCEEDED(capture.hr);
+                    unsigned int glyphPixels = 0;
+                    unsigned int sentinelPixels = 0;
+                    for (size_t pixel = 0; pixel + 3 < capture.bgra.size(); pixel += 4)
+                    {
+                        // Only the glyphs are red; template chrome cannot satisfy the oracle.
+                        if (capture.bgra[pixel + 2] > 180 && capture.bgra[pixel + 1] < 100 && capture.bgra[pixel] < 100)
+                        {
+                            ++glyphPixels;
+                        }
+                            if (capture.bgra[pixel + 1] > 180 &&
+                                capture.bgra[pixel + 1] > capture.bgra[pixel + 2] + 20 &&
+                                capture.bgra[pixel + 1] > capture.bgra[pixel] + 20)
+                            {
+                                ++sentinelPixels;
+                            }
+                    }
+                    LOG_OUTPUT(L"Character=%c length=%u wrapping=%d acceptsReturn=%d atEnd=%d glyphPixels=%u sentinelPixels=%u",
+                            scenario.character, scenario.length, static_cast<int>(scenario.wrapping), scenario.acceptsReturn, atEnd, glyphPixels, sentinelPixels);
+                    VERIFY_IS_TRUE(glyphPixels > 0);
+                    if (scenario.hasFinalCharacterSentinel && atEnd)
+                    {
+                            VERIFY_IS_TRUE(sentinelPixels > 0);
+                    }
+                }
+            }
         }
 
         void TextControlsRenderingTests::ValidateRichEditBoxTOMLargeFontSize()

@@ -24,6 +24,12 @@ using namespace RuntimeFeatureBehavior;
 
 namespace TextBoxView_Internal{
 
+// RichEdit's high-precision layout uses 914400 units per inch, while its signed
+// line coordinate budget is 30 bits. Transition below that approximately 112729
+// DIP limit.
+constexpr XINT32 c_maximumSubpixelLineWidth = 100000;
+constexpr XINT32 c_minimumPixelSnappedLineWidth = 90000;
+
 //---------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -96,9 +102,9 @@ void DPtoHIMETRIC(
 LONG ConstraintToLong(_In_ XFLOAT floatValue)
 {
     LONG value;
-    const XFLOAT maxValue = 100000; // Close to infinity but without overflowing when converting to
-                                    // himetric.  At 96 dpi, this allows more than 86 feet of display
-                                    // before we wrap.
+    const XFLOAT maxValue = c_maximumSubpixelLineWidth; // Close to infinity but without overflowing when converting to
+                                                       // himetric.  At 96 dpi, this allows more than 86 feet of display
+                                                       // before we wrap.
 
     if (floatValue > maxValue)
     {
@@ -147,6 +153,11 @@ CTextBoxView::CTextBoxView(_In_ CCoreServices *pCore)
     memset(&m_scrollData, 0, sizeof(m_scrollData));
 
     m_pixelSnapped = false;
+    m_pixelSnappedForLongText = false;
+    m_remeasureForPixelSnapChange = false;
+    m_pixelSnapMeasureInvalidationPending = false;
+    m_hasPixelSnapNaturalSize = false;
+    m_suppressLongTextResizeTrigger = false;
 
     m_directManipulationOffset.x = 0;
     m_directManipulationOffset.y = 0;
@@ -559,6 +570,10 @@ _Check_return_ HRESULT CTextBoxView::UpdateDefaultCharFormat(
     const TextFormatting* pTextFormatting = NULL;
 
     IFC_RETURN(GetTextFormatting(&pTextFormatting));
+    if (mask & ~CFM_COLOR)
+    {
+        IFC_RETURN(OnTextLayoutGenerationChanged());
+    }
 
     if (m_resetCharFormatingMask == TRUE)
     {
@@ -591,12 +606,9 @@ _Check_return_ HRESULT CTextBoxView::UpdateDefaultCharFormat(
         const INT32 TwipsPerPoint = 20;
         m_charFormat.Height = static_cast<XINT32>(pTextFormatting->GetScaledFontSize(GetContext()->GetFontScale()) * 72 / 96 * TwipsPerPoint);
 
-        // RichEdit only supports subpixel rendering (ideal mode) up to 130 pts, we need to turn on/off subpixel rendering by fliping TXTBIT_D2DPIXELSNAPPED bit on/off
-        m_pixelSnapped = (m_charFormat.Height > 130 * TwipsPerPoint);
-        if (m_pTextControl->GetTextServices() != nullptr)
-        {
-            IFC_RETURN(m_pTextControl->GetTextServices()->OnTxPropertyBitsChange(TXTBIT_D2DPIXELSNAPPED, m_pixelSnapped ? TXTBIT_D2DPIXELSNAPPED : 0));
-        }
+        // RichEdit only supports subpixel rendering (ideal mode) up to 130 pts.
+        bool modeChanged = false;
+        IFC_RETURN(UpdatePixelSnappedMode(&modeChanged));
     }
 
     //
@@ -690,6 +702,10 @@ _Check_return_ HRESULT CTextBoxView::UpdateDefaultParagraphFormat(
     BOOL fUpdateBidiSettingsNeeded = FALSE;
 
     IFC_RETURN(GetTextFormatting(&pTextFormatting));
+    if (mask != 0)
+    {
+        IFC_RETURN(OnTextLayoutGenerationChanged());
+    }
     if (m_resetParaFormatingMask == TRUE)
     {
         m_paragraphFormat.Mask = 0;
@@ -1653,10 +1669,24 @@ _Check_return_ HRESULT CTextBoxView::MeasureOverride(
     bool isAutoGrowing = true;
     CValue highContrastAdjustment;
     bool isInitialLayout = (m_requestedSize.width == 0 && m_requestedSize.height == 0);
+    bool pixelSnappedModeChanged = false;
 
     m_isMeasuring = TRUE;
+    m_pixelSnapMeasureInvalidationPending = false;
 
     IFC_RETURN(EnsureTextFormattingForRead());
+    const bool isEmpty = m_pTextControl->IsEmpty();
+    if (isEmpty)
+    {
+        m_suppressLongTextResizeTrigger = true;
+        m_pixelSnappedForLongText = false;
+        m_hasPixelSnapNaturalSize = false;
+    }
+    IFC_RETURN(UpdatePixelSnappedMode(&pixelSnappedModeChanged));
+    if (m_remeasureForPixelSnapChange)
+    {
+        pixelSnappedModeChanged = true;
+    }
 
     ASSERT(m_pTextControl);
 
@@ -1672,13 +1702,64 @@ _Check_return_ HRESULT CTextBoxView::MeasureOverride(
     // Otherwise, RichEdit will use the emtpy Rectangle provided by TxGetClientRect to incorrectly format text into many lines.
     IFC_RETURN(m_pTextControl->IsAutoGrowing(isAutoGrowing));
     const bool requiresMeasureNaturalSize = isInitialLayout ||
+                           pixelSnappedModeChanged ||
                            (isAutoGrowing && (m_pTextControl->GetTextWrapping() == DirectUI::TextWrapping::Wrap)) ||
                             m_pTextControl->IsEmpty() ||
                             m_pTextControl->m_requestResize.right == m_pTextControl->m_requestResize.left;
 
     if (requiresMeasureNaturalSize)
     {
-        IFC_RETURN(GetTextNaturalSize(availableSize, m_requestedSize));
+        m_hasPixelSnapNaturalSize = false;
+        bool measuredSafeShortText = false;
+
+        for (XUINT32 attempt = 0; attempt < 2; ++attempt)
+        {
+            const bool measuringInLongTextPixelMode =
+                m_pixelSnappedForLongText && m_pixelSnapped;
+            IFC_RETURN(GetTextNaturalSize(availableSize, m_requestedSize));
+            if (m_pixelSnapped &&
+                m_pTextControl->GetTextWrapping() == DirectUI::TextWrapping::NoWrap &&
+                m_requestedSize.width > TextBoxView_Internal::c_maximumSubpixelLineWidth)
+            {
+                m_pixelSnappedForLongText = true;
+            }
+            if (measuringInLongTextPixelMode &&
+                m_requestedSize.width <= TextBoxView_Internal::c_minimumPixelSnappedLineWidth)
+            {
+                m_pixelSnappedForLongText = false;
+                m_suppressLongTextResizeTrigger = true;
+                measuredSafeShortText = true;
+            }
+            IFC_RETURN(UpdatePixelSnappedMode(
+                &pixelSnappedModeChanged,
+                !measuredSafeShortText));
+            if (!pixelSnappedModeChanged)
+            {
+                m_remeasureForPixelSnapChange = false;
+                break;
+            }
+        }
+
+        if (!pixelSnappedModeChanged &&
+            m_pixelSnapped &&
+            m_pTextControl->GetTextWrapping() == DirectUI::TextWrapping::NoWrap &&
+            m_requestedSize.width > TextBoxView_Internal::c_maximumSubpixelLineWidth)
+        {
+            m_hasPixelSnapNaturalSize = true;
+        }
+
+        if (m_remeasureForPixelSnapChange)
+        {
+            IFC_RETURN(RequestMeasureForPixelSnapModeChange());
+        }
+    }
+    else if (m_hasPixelSnapNaturalSize &&
+             m_pixelSnappedForLongText &&
+             m_pixelSnapped)
+    {
+        // Preserve the complete natural line measured in pixel-snapped mode.
+        // RichEdit's subsequent live-view resize can describe only the current
+        // formatted portion and is not a replacement for this XAML layout size.
     }
     else
     {
@@ -1744,6 +1825,123 @@ _Check_return_ HRESULT CTextBoxView::GetTextNaturalSize(_In_ XSIZEF availableSiz
 Cleanup:
     ReleaseDC(NULL, hdc);
     RRETURN(hr);
+}
+
+bool CTextBoxView::ShouldUsePixelSnapped(bool allowLongTextResizeTrigger) const
+{
+    const XINT32 TwipsPerPoint = 20;
+    const bool fontRequiresPixelSnapping = m_charFormat.Height > 130 * TwipsPerPoint;
+    return fontRequiresPixelSnapping ||
+        ShouldUsePixelSnappedForLongText(allowLongTextResizeTrigger);
+}
+
+bool CTextBoxView::ShouldRemeasureForPixelSnapChange() const
+{
+    return ShouldUsePixelSnapped() != m_pixelSnapped ||
+        ShouldUsePixelSnappedForLongText(true) != m_pixelSnappedForLongText;
+}
+
+bool CTextBoxView::ShouldUsePixelSnappedForLongText(bool allowResizeTrigger) const
+{
+    const XINT64 requestedWidth =
+        static_cast<XINT64>(m_pTextControl->m_requestResize.right) -
+        static_cast<XINT64>(m_pTextControl->m_requestResize.left);
+    if (m_suppressLongTextResizeTrigger ||
+        m_pTextControl->GetTextWrapping() != DirectUI::TextWrapping::NoWrap)
+    {
+        return false;
+    }
+
+    // Switching back while RichEdit is still reporting the failed ideal
+    // extent repeatedly toggles the property bit. Once a long line requires
+    // pixel snapping, retain that mode for this text generation.
+    return m_pixelSnappedForLongText ||
+        (allowResizeTrigger &&
+            requestedWidth > TextBoxView_Internal::c_maximumSubpixelLineWidth);
+}
+
+_Check_return_ HRESULT CTextBoxView::UpdatePixelSnappedMode(
+    _Out_ bool* modeChanged,
+    bool allowLongTextResizeTrigger)
+{
+    const bool previousPixelSnappedForLongText = m_pixelSnappedForLongText;
+    const bool previousPixelSnapped = m_pixelSnapped;
+    const bool previousRemeasure = m_remeasureForPixelSnapChange;
+    const bool wasLongTextPixelSnapped = m_pixelSnappedForLongText;
+
+    m_pixelSnappedForLongText =
+        ShouldUsePixelSnappedForLongText(allowLongTextResizeTrigger);
+    if (!wasLongTextPixelSnapped && m_pixelSnappedForLongText)
+    {
+        m_remeasureForPixelSnapChange = true;
+    }
+    const bool shouldUsePixelSnapped =
+        ShouldUsePixelSnapped(allowLongTextResizeTrigger);
+    *modeChanged = shouldUsePixelSnapped != m_pixelSnapped;
+
+    if (*modeChanged)
+    {
+        m_pixelSnapped = shouldUsePixelSnapped;
+        if (m_pTextControl->GetTextServices() != nullptr)
+        {
+            m_remeasureForPixelSnapChange = true;
+            HRESULT result = m_pTextControl->GetTextServices()->OnTxPropertyBitsChange(
+                TXTBIT_D2DPIXELSNAPPED, m_pixelSnapped ? TXTBIT_D2DPIXELSNAPPED : 0);
+            if (FAILED(result))
+            {
+                m_pixelSnappedForLongText = previousPixelSnappedForLongText;
+                m_pixelSnapped = previousPixelSnapped;
+                m_remeasureForPixelSnapChange = previousRemeasure;
+            }
+
+            IFC_RETURN(result);
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CTextBoxView::RequestMeasureForPixelSnapModeChange()
+{
+    const bool previousPixelSnappedForLongText = m_pixelSnappedForLongText;
+    const bool previousRemeasure = m_remeasureForPixelSnapChange;
+    m_pixelSnappedForLongText = ShouldUsePixelSnappedForLongText(true);
+    if (m_pixelSnappedForLongText != previousPixelSnappedForLongText)
+    {
+        m_remeasureForPixelSnapChange = true;
+    }
+
+    if (!m_pixelSnapMeasureInvalidationPending)
+    {
+        m_pixelSnapMeasureInvalidationPending = true;
+        m_remeasureForPixelSnapChange = true;
+
+        CTextCore* pTextCore = nullptr;
+        IFC_RETURN(GetContext()->GetTextCore(&pTextCore));
+        const HRESULT result = pTextCore->GetWinTextCore()->DelayInvalidation(this);
+        if (FAILED(result))
+        {
+            m_pixelSnappedForLongText = previousPixelSnappedForLongText;
+            m_pixelSnapMeasureInvalidationPending = false;
+            m_remeasureForPixelSnapChange = previousRemeasure;
+            return result;
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CTextBoxView::OnTextLayoutGenerationChanged()
+{
+    const bool hasLongTextPixelSnapState =
+        m_hasPixelSnapNaturalSize || m_pixelSnappedForLongText;
+    m_suppressLongTextResizeTrigger = false;
+    m_hasPixelSnapNaturalSize = false;
+    if (hasLongTextPixelSnapState)
+    {
+        m_remeasureForPixelSnapChange = true;
+    }
+    return S_OK;
 }
 
 //------------------------------------------------------------------------
@@ -1821,7 +2019,9 @@ _Check_return_ HRESULT CTextBoxView::ArrangeOverride(
             NormalizeScrollOffset(static_cast<XFLOAT>(m_scrollData.HorizontalOffset), m_scrollData.ViewportWidth, m_scrollData.ExtentWidth),
             NormalizeScrollOffset(static_cast<XFLOAT>(m_scrollData.VerticalOffset), m_scrollData.ViewportHeight, m_scrollData.ExtentHeight)));
 
-        // Tell RichEdit that extent has changed, avoid calling IinvalidateView again from EN_REQUESTRESIZE triggered by OnTxPropertyBitsChange
+        // Tell RichEdit that extent changed. The validated natural size is
+        // retained by MeasureOverride if RichEdit feeds a partial live-view
+        // resize back to the host.
         {
             m_pTextControl->m_updatingExtent = true;
             auto scopeGuard2 = wil::scope_exit([this] {
