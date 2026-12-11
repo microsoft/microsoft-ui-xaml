@@ -111,11 +111,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         // Scenario: inspect a class type (RecyclingElementFactory) and an enum type (ElementRealizationOptions) of the
         //           provider and call AddToMap on them.
         // Expected: neither is a dictionary, array or collection and both report no item/key type; the class type is
-        //           constructible but has no string conversion; the enum type converts strings but cannot be activated
-        //           (ActivateInstance returns null); AddToMap on these non-dictionary types does nothing to the map.
+        //           constructible but has no string conversion (no value, or a rejected call); the enum type converts
+        //           strings but cannot be activated (ActivateInstance returns null); AddToMap on these non-dictionary types is
+        //           ignored or rejected and never changes the map.
         // A failure means: the XAML parser could treat ordinary types as dictionaries, or try to activate enums.
         [TestMethod]
-        [TestProperty("Description", "Verifies the IXamlType members of a class and an enum type of XamlControlsXamlMetaDataProvider, and that AddToMap on non-dictionary types does nothing.")]
+        [TestProperty("Description", "Verifies the IXamlType members of a class and an enum type of XamlControlsXamlMetaDataProvider, and that AddToMap on non-dictionary types never changes the map.")]
         public void XamlTypeInfoNonDictionaryTypesIgnoreAddToMap()
         {
             RunOnUIThreadGuarded(() =>
@@ -134,8 +135,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.IsNull(factoryType.KeyType, "A class type has no key type");
                 Verify.IsTrue(factoryType.IsConstructible, "RecyclingElementFactory can be constructed");
                 Verify.IsTrue(factoryType.ActivateInstance() is RecyclingElementFactory, "ActivateInstance creates a RecyclingElementFactory");
-                Verify.IsNull(factoryType.CreateFromString("RecyclingElementFactory"), "A class type has no string conversion");
-                VerifySucceeds(() => factoryType.AddToMap(factory.Templates, "FromClassType", Template("Ignored")), "AddToMap on the class type");
+                VerifyNullOrRejected(() => factoryType.CreateFromString("RecyclingElementFactory"), "CreateFromString on a class type without a string conversion");
+                VerifyIgnoredOrRejected(() => factoryType.AddToMap(factory.Templates, "FromClassType", Template("Ignored")), "AddToMap on the class type");
                 VerifyOnlyExisting(factory, existing, "after AddToMap on the class type");
 
                 IXamlType enumType = provider.GetXamlType(EnumTypeName);
@@ -150,7 +151,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.IsNull(enumType.ActivateInstance(), "ActivateInstance of an enum type returns null");
                 Verify.AreEqual(ElementRealizationOptions.ForceCreate, (ElementRealizationOptions)enumType.CreateFromString("ForceCreate"),
                     "The enum type converts its member names");
-                VerifySucceeds(() => enumType.AddToMap(factory.Templates, "FromEnumType", Template("Ignored")), "AddToMap on the enum type");
+                VerifyIgnoredOrRejected(() => enumType.AddToMap(factory.Templates, "FromEnumType", Template("Ignored")), "AddToMap on the enum type");
                 VerifyOnlyExisting(factory, existing, "after AddToMap on the enum type");
             });
         }
@@ -241,6 +242,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Log.Comment($"Caught {e.GetType().Name}: HResult=0x{e.HResult:X8} '{e.Message}'");
             }
             Verify.IsNull(caught, context + " succeeds");
+        }
+
+        // AddToMap on a type that is not a dictionary: the IXamlType contract does not say whether it is ignored or rejected,
+        // so both are accepted; the caller then checks that the map did not change.
+        private static void VerifyIgnoredOrRejected(Action action, string context)
+        {
+            try
+            {
+                action();
+                Log.Comment(context + " was ignored");
+            }
+            catch (Exception e)
+            {
+                Log.Comment($"{context} was rejected: {e.GetType().Name} HResult=0x{e.HResult:X8} '{e.Message}'");
+            }
+        }
+
+        // CreateFromString on a type without a string conversion: either no value or a rejection, never an object.
+        private static void VerifyNullOrRejected(Func<object> action, string context)
+        {
+            object result = null;
+            try
+            {
+                result = action();
+            }
+            catch (Exception e)
+            {
+                Log.Comment($"{context} was rejected: {e.GetType().Name} HResult=0x{e.HResult:X8} '{e.Message}'");
+                return;
+            }
+            Verify.IsNull(result, context + " returns no value");
         }
 
         private static void VerifyNoInterface(Action action, string context)

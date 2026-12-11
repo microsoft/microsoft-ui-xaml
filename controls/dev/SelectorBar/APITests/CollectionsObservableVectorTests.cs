@@ -454,7 +454,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         walked.Add(CurrentText(objectIterator));
                         bool moved = NativeCollection.IteratorMoveNext(objectIterator);
                         Verify.AreEqual(walked.Count < 3, moved, "MoveNext reports whether there is another item after " + walked.Last());
-                        Verify.IsTrue(walked.Count <= 3, "The IInspectable iterator stops after the last item");
+                        if (walked.Count > 3)
+                        {
+                            Verify.Fail("The IInspectable iterator stops after the last item");
+                            break;
+                        }
                     }
                     Verify.AreEqual("A,B,C", string.Join(",", walked), "The IInspectable iterator walks the items in order");
                     Verify.AreEqual(E_BOUNDS, NativeCollection.IteratorCurrent(objectIterator, out IntPtr pastEnd), "Current past the end");
@@ -873,6 +877,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             private static IntPtr Slot(IntPtr instance, int slot)
             {
+                // Verify does not throw in this test app, so a failed Query/First/GetView check can leave a null pointer
+                // behind; fail with a managed exception instead of reading a vtable through it.
+                if (instance == IntPtr.Zero)
+                {
+                    throw new InvalidOperationException("Calling vtable slot " + slot + " on a null native pointer");
+                }
                 return (*(IntPtr**)instance)[slot];
             }
         }

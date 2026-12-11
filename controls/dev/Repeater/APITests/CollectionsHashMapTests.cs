@@ -695,6 +695,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             private static IntPtr Slot(IntPtr instance, int slot)
             {
+                // Verify does not throw in this test app, so a failed Query/First/GetView check can leave a null pointer
+                // behind; fail with a managed exception instead of reading a vtable through it.
+                if (instance == IntPtr.Zero)
+                {
+                    throw new InvalidOperationException("Calling vtable slot " + slot + " on a null native pointer");
+                }
                 return (*(IntPtr**)instance)[slot];
             }
         }
