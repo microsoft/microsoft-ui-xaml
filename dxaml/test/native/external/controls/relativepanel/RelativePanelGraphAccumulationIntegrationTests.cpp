@@ -126,6 +126,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ObservedPanel LoadAndObserve(const GraphCase& graphCase, bool vertical)
         {
             xaml_controls::RelativePanel^ panel = nullptr;
+            // Release the panel on the UI thread rather than when this function returns on the test thread.
+            auto releasePanel = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]() { panel = nullptr; });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Releasing the panel on the UI thread failed.");
+                }
+            });
             RunOnUIThread([&]()
             {
                 panel = safe_cast<xaml_controls::RelativePanel^>(xaml_markup::XamlReader::Load(BuildMarkup(graphCase, vertical)));

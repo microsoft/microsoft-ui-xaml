@@ -54,11 +54,13 @@ namespace
             return swapChain;
         }
 
-        HRESULT TryCreate(DXGI_ALPHA_MODE alphaMode, IDXGISwapChain1** swapChain)
+        // A hardware D3D device is an environment precondition: without one the test is skipped, not failed. Returns false
+        // (after logging Skipped) when no device can be created.
+        bool HasDeviceOrSkip()
         {
             if (m_d3dDevice == nullptr)
             {
-                LogThrow_IfFailed(D3D11CreateDevice(
+                const HRESULT hr = D3D11CreateDevice(
                     nullptr,
                     D3D_DRIVER_TYPE_HARDWARE,
                     nullptr,
@@ -68,7 +70,22 @@ namespace
                     D3D11_SDK_VERSION,
                     &m_d3dDevice,
                     nullptr,
-                    nullptr));
+                    nullptr);
+                if (FAILED(hr))
+                {
+                    LOG_OUTPUT(L"No hardware D3D11 device on this machine (0x%08x); skipping.", hr);
+                    WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped);
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        HRESULT TryCreate(DXGI_ALPHA_MODE alphaMode, IDXGISwapChain1** swapChain)
+        {
+            if (!m_d3dDevice)
+            {
+                return E_UNEXPECTED;
             }
 
             Microsoft::WRL::ComPtr<IDXGIDevice> dxgiDevice;
@@ -188,6 +205,10 @@ void SwapChainBackgroundPanelTests::SetSwapChainAttachesReplacesAndClearsSwapCha
 
     Scene scene;
     CompositionSwapChainSource source;
+    if (!source.HasDeviceOrSkip())
+    {
+        return;
+    }
     auto releaseObjects = wil::scope_exit([&]()
     {
         ReleaseOnUIThread([&]() { scene.Release(); });
@@ -233,6 +254,10 @@ void SwapChainBackgroundPanelTests::SetSwapChainRejectsUnsupportedSwapChains()
 
     Scene scene;
     CompositionSwapChainSource source;
+    if (!source.HasDeviceOrSkip())
+    {
+        return;
+    }
     auto releaseObjects = wil::scope_exit([&]()
     {
         ReleaseOnUIThread([&]() { scene.Release(); });
@@ -287,6 +312,10 @@ void SwapChainBackgroundPanelTests::SetSwapChainOffUIThreadFails()
 
     Scene scene;
     CompositionSwapChainSource source;
+    if (!source.HasDeviceOrSkip())
+    {
+        return;
+    }
     auto releaseObjects = wil::scope_exit([&]()
     {
         ReleaseOnUIThread([&]() { scene.Release(); });
@@ -299,20 +328,22 @@ void SwapChainBackgroundPanelTests::SetSwapChainOffUIThreadFails()
     VERIFY_ARE_EQUAL(baseline + 1, ReferenceCount(swapChain.Get()));
 
     // The work item owns everything it touches, so a late worker never references destroyed stack state.
+    // The worker releases its reference to the panel before it signals, so the panel is never released off the UI thread.
     struct OffThreadResult
     {
+        Microsoft::WRL::ComPtr<ISwapChainBackgroundPanelNative> native;
         HRESULT callResult = E_PENDING;
     };
     auto result = std::make_shared<OffThreadResult>();
     auto completed = std::make_shared<Event>();
-    Microsoft::WRL::ComPtr<ISwapChainBackgroundPanelNative> native = scene.native;
-    auto workItem = ref new ::Windows::System::Threading::WorkItemHandler([native, result, completed](::Windows::Foundation::IAsyncAction^)
+    result->native = scene.native;
+    auto workItem = ref new ::Windows::System::Threading::WorkItemHandler([result, completed](::Windows::Foundation::IAsyncAction^)
     {
         // Clearing the swap chain from another thread must be refused.
-        result->callResult = native->SetSwapChain(nullptr);
+        result->callResult = result->native->SetSwapChain(nullptr);
+        result->native.Reset();
         completed->Set();
     });
-    native.Reset();
     ::Windows::System::Threading::ThreadPool::RunAsync(workItem);
     completed->WaitForDefault();
 
@@ -331,6 +362,10 @@ void SwapChainBackgroundPanelTests::AcceptsPageWithoutParentAsParent()
 
     Scene scene;
     CompositionSwapChainSource source;
+    if (!source.HasDeviceOrSkip())
+    {
+        return;
+    }
     xaml_controls::Page^ secondPage;
     auto releaseObjects = wil::scope_exit([&]()
     {

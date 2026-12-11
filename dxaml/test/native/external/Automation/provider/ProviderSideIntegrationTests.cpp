@@ -1663,24 +1663,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         FocusableBaseOnlyPeer^ first = nullptr;
         FocusableBaseOnlyPeer^ second = nullptr;
-        wrl::ComPtr<IUIAutomation> automation;
-        auto focusHandler = UiaCoverage::RecordingUiaEventHandler::Create();
         auto releaseObjects = wil::scope_exit([&]()
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                if (automation)
-                {
-                    automation->RemoveAllEventHandlers();
-                }
-                automation = nullptr;
-            });
             RunOnUIThread([&]()
             {
                 first = nullptr;
                 second = nullptr;
             });
         });
+        UiaCoverage::UiaClientScope client;
 
         RunOnUIThread([&]()
         {
@@ -1703,12 +1694,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Automation focus of a peer that has no element is only tracked while a UIA client listens for focus changes
         // (asserted above and below). The client's handler is not asserted on: only its subscription matters here.
-        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        HRESULT subscribed = E_PENDING;
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement*, UiaCoverage::RecordingUiaEventHandler* handler)
         {
-            automation = UiaCoverage::CreateUiaClient();
-            auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation.Get());
-            VERIFY_SUCCEEDED(automation->AddFocusChangedEventHandler(cacheRequest.Get(), focusHandler.Get()));
+            auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation);
+            subscribed = automation->AddFocusChangedEventHandler(cacheRequest.Get(), handler);
         });
+        VERIFY_SUCCEEDED(subscribed);
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -1740,24 +1732,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         MockPeerHostButton^ host = nullptr;
         StatefulButtonPeer^ peer = nullptr;
-        wrl::ComPtr<IUIAutomation> automation;
-        auto handler = UiaCoverage::RecordingUiaEventHandler::Create();
         auto releaseObjects = wil::scope_exit([&]()
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                if (automation)
-                {
-                    automation->RemoveAllEventHandlers();
-                }
-                automation = nullptr;
-            });
             RunOnUIThread([&]()
             {
                 host = nullptr;
                 peer = nullptr;
             });
         });
+        UiaCoverage::UiaClientScope client;
+        auto handler = client.Handler();
 
         RunOnUIThread([&]()
         {
@@ -1770,17 +1754,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        bool found = false;
+        HRESULT subscribed = E_PENDING;
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement* hostElement, UiaCoverage::RecordingUiaEventHandler* recorder)
         {
-            automation = UiaCoverage::CreateUiaClient();
-            auto hostElement = UiaCoverage::GetHostElement(automation.Get());
-            auto element = UiaCoverage::FindByAutomationId(automation.Get(), hostElement.Get(), L"StateHost");
-            VERIFY_IS_NOT_NULL(element.Get());
-            auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation.Get());
-            std::vector<PROPERTYID> propertyIds = { UIA_NamePropertyId, UIA_ItemStatusPropertyId };
-            VERIFY_SUCCEEDED(automation->AddPropertyChangedEventHandlerNativeArray(
-                element.Get(), TreeScope_Element, cacheRequest.Get(), handler.Get(), propertyIds.data(), static_cast<int>(propertyIds.size())));
+            auto element = UiaCoverage::FindByAutomationId(automation, hostElement, L"StateHost");
+            found = element.Get() != nullptr;
+            if (found)
+            {
+                auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation);
+                std::vector<PROPERTYID> propertyIds = { UIA_NamePropertyId, UIA_ItemStatusPropertyId };
+                subscribed = automation->AddPropertyChangedEventHandlerNativeArray(
+                    element.Get(), TreeScope_Element, cacheRequest.Get(), recorder, propertyIds.data(), static_cast<int>(propertyIds.size()));
+            }
         });
+        VERIFY_IS_TRUE(found);
+        VERIFY_SUCCEEDED(subscribed);
         TestServices::WindowHelper->WaitForIdle();
 
         const std::chrono::milliseconds timeout(15000);
@@ -1816,11 +1805,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"The UIA client reads the same state from the element.");
         std::wstring name;
-        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement* hostElement, UiaCoverage::RecordingUiaEventHandler*)
         {
-            auto hostElement = UiaCoverage::GetHostElement(automation.Get());
-            auto element = UiaCoverage::FindByAutomationId(automation.Get(), hostElement.Get(), L"StateHost");
-            name = UiaCoverage::GetCurrentName(element.Get());
+            auto element = UiaCoverage::FindByAutomationId(automation, hostElement, L"StateHost");
+            if (element.Get() != nullptr)
+            {
+                name = UiaCoverage::GetCurrentName(element.Get());
+            }
         });
         VERIFY_ARE_EQUAL(std::wstring(L"State name 2"), name);
     }
@@ -1830,23 +1821,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
 
         xaml_controls::Button^ button = nullptr;
-        wrl::ComPtr<IUIAutomation> automation;
-        auto handler = UiaCoverage::RecordingUiaEventHandler::Create();
         auto releaseObjects = wil::scope_exit([&]()
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                if (automation)
-                {
-                    automation->RemoveAllEventHandlers();
-                }
-                automation = nullptr;
-            });
             RunOnUIThread([&]()
             {
                 button = nullptr;
             });
         });
+        UiaCoverage::UiaClientScope client;
+        auto handler = client.Handler();
 
         RunOnUIThread([&]()
         {
@@ -1859,17 +1842,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        bool found = false;
+        HRESULT subscribed = E_PENDING;
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement* hostElement, UiaCoverage::RecordingUiaEventHandler* recorder)
         {
-            automation = UiaCoverage::CreateUiaClient();
-            auto hostElement = UiaCoverage::GetHostElement(automation.Get());
-            auto element = UiaCoverage::FindByAutomationId(automation.Get(), hostElement.Get(), L"AutoStatusHost");
-            VERIFY_IS_NOT_NULL(element.Get());
-            auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation.Get());
-            std::vector<PROPERTYID> propertyIds = { UIA_ItemStatusPropertyId };
-            VERIFY_SUCCEEDED(automation->AddPropertyChangedEventHandlerNativeArray(
-                element.Get(), TreeScope_Element, cacheRequest.Get(), handler.Get(), propertyIds.data(), static_cast<int>(propertyIds.size())));
+            auto element = UiaCoverage::FindByAutomationId(automation, hostElement, L"AutoStatusHost");
+            found = element.Get() != nullptr;
+            if (found)
+            {
+                auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation);
+                std::vector<PROPERTYID> propertyIds = { UIA_ItemStatusPropertyId };
+                subscribed = automation->AddPropertyChangedEventHandlerNativeArray(
+                    element.Get(), TreeScope_Element, cacheRequest.Get(), recorder, propertyIds.data(), static_cast<int>(propertyIds.size()));
+            }
         });
+        VERIFY_IS_TRUE(found);
+        VERIFY_SUCCEEDED(subscribed);
         TestServices::WindowHelper->WaitForIdle();
 
         // The automatic property changes are evaluated at the end of a layout pass, so every change also changes the Width.

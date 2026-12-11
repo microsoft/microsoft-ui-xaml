@@ -60,93 +60,54 @@ namespace
         return parentWithChildren.panel;
     }
 
-    // An in-process UIA client that records the StructureChanged events of the whole XAML window. Its handlers are removed
-    // when it is destroyed, also when the test fails.
-    class StructureChangedListener
+    // Lets mock UIA clients listen, walks the client to every element with the given automation ids (which creates their
+    // peers and records their parents) and subscribes the client's handler to the StructureChanged events of the window.
+    // Verifies on the test thread that every element was found and the subscription succeeded.
+    void StartStructureChangedListening(UiaCoverage::UiaClientScope& client, std::initializer_list<const wchar_t*> automationIds)
     {
-    public:
-        StructureChangedListener() : m_handler(UiaCoverage::RecordingUiaEventHandler::Create()) {}
-
-        ~StructureChangedListener()
+        RunOnUIThread([&]()
         {
-            try
-            {
-                UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-                {
-                    if (m_automation)
-                    {
-                        m_automation->RemoveAllEventHandlers();
-                    }
-                    m_automation = nullptr;
-                });
-            }
-            catch (...)
-            {
-                LOG_OUTPUT(L"Removing the UIA event handlers failed.");
-            }
-        }
+            Platform::Object^ uiaWindow = nullptr;
+            TestServices::WindowHelper->GetUIAWindow(&uiaWindow);
+            TestServices::Utilities->SetMockUIAClientsListening();
+        });
 
-        StructureChangedListener(const StructureChangedListener&) = delete;
-        StructureChangedListener& operator=(const StructureChangedListener&) = delete;
-
-        // Lets mock UIA clients listen, walks the client to every element with the given automation ids (which creates their
-        // peers and records their parents) and subscribes to the StructureChanged events of the window. Verifies on the test
-        // thread that every element was found and the subscription succeeded.
-        void Start(std::initializer_list<const wchar_t*> automationIds)
+        std::vector<std::wstring> missing(automationIds.begin(), automationIds.end());
+        HRESULT subscribed = E_PENDING;
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement* host, UiaCoverage::RecordingUiaEventHandler* handler)
         {
-            RunOnUIThread([&]()
+            missing.clear();
+            for (auto automationId : automationIds)
             {
-                Platform::Object^ uiaWindow = nullptr;
-                TestServices::WindowHelper->GetUIAWindow(&uiaWindow);
-                TestServices::Utilities->SetMockUIAClientsListening();
-            });
-
-            std::vector<std::wstring> missing(automationIds.begin(), automationIds.end());
-            HRESULT subscribed = E_PENDING;
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                m_automation = UiaCoverage::CreateUiaClient();
-                auto host = UiaCoverage::GetHostElement(m_automation.Get());
-                missing.clear();
-                for (auto automationId : automationIds)
+                if (UiaCoverage::FindByAutomationId(automation, host, automationId).Get() == nullptr)
                 {
-                    if (UiaCoverage::FindByAutomationId(m_automation.Get(), host.Get(), automationId).Get() == nullptr)
-                    {
-                        missing.push_back(automationId);
-                    }
-                }
-
-                auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(m_automation.Get());
-                subscribed = m_automation->AddStructureChangedEventHandler(host.Get(), TreeScope_Subtree, cacheRequest.Get(), m_handler.Get());
-            });
-            for (const auto& automationId : missing)
-            {
-                LOG_OUTPUT(L"The UIA client did not find '%s'.", automationId.c_str());
-            }
-            VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(missing.size()));
-            VERIFY_SUCCEEDED(subscribed);
-            TestServices::WindowHelper->WaitForIdle();
-            m_handler->Clear();
-        }
-
-        UiaCoverage::RecordingUiaEventHandler* Handler() { return m_handler.Get(); }
-
-        void LogStructureChanges()
-        {
-            for (const auto& record : m_handler->Snapshot())
-            {
-                if (record.kind == UiaCoverage::UiaEventKind::StructureChanged)
-                {
-                    LOG_OUTPUT(L"  StructureChanged type %d from '%s'", record.changeType, record.senderAutomationId.c_str());
+                    missing.push_back(automationId);
                 }
             }
-        }
 
-    private:
-        wrl::ComPtr<IUIAutomation> m_automation;
-        wrl::ComPtr<UiaCoverage::RecordingUiaEventHandler> m_handler;
-    };
-}
+            auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation);
+            subscribed = automation->AddStructureChangedEventHandler(host, TreeScope_Subtree, cacheRequest.Get(), handler);
+        });
+        for (const auto& automationId : missing)
+        {
+            LOG_OUTPUT(L"The UIA client did not find '%s'.", automationId.c_str());
+        }
+        VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(missing.size()));
+        VERIFY_SUCCEEDED(subscribed);
+        TestServices::WindowHelper->WaitForIdle();
+        client.Handler()->Clear();
+    }
+
+    void LogStructureChanges(UiaCoverage::RecordingUiaEventHandler* handler)
+    {
+        for (const auto& record : handler->Snapshot())
+        {
+            if (record.kind == UiaCoverage::UiaEventKind::StructureChanged)
+            {
+                LOG_OUTPUT(L"  StructureChanged type %d from '%s'", record.changeType, record.senderAutomationId.c_str());
+            }
+        }
+    }}
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Automation { namespace Events {
 
@@ -662,8 +623,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 childA2 = nullptr;
             });
         });
-        StructureChangedListener listener;
-        auto handler = listener.Handler();
+        UiaCoverage::UiaClientScope client;
+        auto handler = client.Handler();
 
         RunOnUIThread([&]()
         {
@@ -678,7 +639,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
 
         LOG_OUTPUT(L"A UIA client walks to every element, which creates the peers and records their parents, then listens for StructureChanged events.");
-        listener.Start({ L"ParentA", L"ChildA1", L"ChildA2", L"ParentB", L"ChildB1", L"ChildB2" });
+        StartStructureChangedListening(client, { L"ParentA", L"ChildA1", L"ChildA2", L"ParentB", L"ChildB1", L"ChildB2" });
 
         LOG_OUTPUT(L"One turn: remove ChildA1 and insert it again at the same index (under test), and remove ChildB1 (positive control).");
         RunOnUIThread([&]()
@@ -701,6 +662,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return UiaCoverage::HasStructureChange(records, StructureChangeType_ChildRemoved, L"ParentB");
         }, timeout);
         VERIFY_IS_TRUE(controlReceived);
+
+        // Delivery to the client is asynchronous, so give events of that flush that are still in flight more time: a
+        // later turn adds a sentinel child to ParentB, and the negatives are checked once its ChildAdded has arrived too.
+        RunOnUIThread([&]()
+        {
+            panelB->Children->Append(MakeStructureTestButton(L"SentinelB"));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        const bool sentinelReceived = handler->WaitFor([](const std::vector<UiaCoverage::UiaEventRecord>& records)
+        {
+            return UiaCoverage::HasStructureChange(records, StructureChangeType_ChildAdded, L"SentinelB");
+        }, timeout);
+        VERIFY_IS_TRUE(sentinelReceived);
 
         const auto records = handler->Snapshot();
         LOG_OUTPUT(L"Received %u StructureChanged event(s).", static_cast<unsigned int>(records.size()));
@@ -754,8 +728,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 panelNew = nullptr;
             });
         });
-        StructureChangedListener listener;
-        auto handler = listener.Handler();
+        UiaCoverage::UiaClientScope client;
+        auto handler = client.Handler();
         const std::chrono::milliseconds timeout(15000);
 
         // Three Button parents with Button children; a fourth parent is added later.
@@ -769,7 +743,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        listener.Start({ L"ParentA", L"ChildA1", L"ParentB", L"ChildB1", L"ChildB2", L"ParentC", L"ChildC1" });
+        StartStructureChangedListening(client, { L"ParentA", L"ChildA1", L"ParentB", L"ChildB1", L"ChildB2", L"ParentC", L"ChildC1" });
 
         LOG_OUTPUT(L"Removing a child of ParentB reports ChildRemoved from ParentB.");
         RunOnUIThread([&]()
@@ -781,7 +755,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             return UiaCoverage::HasStructureChange(records, StructureChangeType_ChildRemoved, L"ParentB");
         }, timeout);
-        listener.LogStructureChanges();
+        LogStructureChanges(handler);
         VERIFY_IS_TRUE(firstRemovalReceived);
         handler->Clear();
 
@@ -808,7 +782,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             return true;
         }, timeout);
-        listener.LogStructureChanges();
+        LogStructureChanges(handler);
         VERIFY_IS_TRUE(addedReceived);
         handler->Clear();
 
@@ -824,7 +798,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return UiaCoverage::HasStructureChange(records, StructureChangeType_ChildRemoved, L"ParentNew") &&
                 UiaCoverage::HasStructureChange(records, StructureChangeType_ChildRemoved, L"ParentB");
         }, timeout);
-        listener.LogStructureChanges();
+        LogStructureChanges(handler);
         VERIFY_IS_TRUE(removedReceived);
     }
 

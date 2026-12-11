@@ -59,6 +59,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='300' Height='300'", c_verticalPanel, c_verticalItemSetters, c_verticalHeaderSetters);
 
+        SceneReleaseGuard<Scene> releaseScene(scene);
+
         double viewport = 0;
         RunOnUIThread([&]() { viewport = scene.viewer->ViewportHeight; });
         VERIFY_ARE_EQUAL(300.0, viewport);
@@ -106,6 +108,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"<ItemsStackPanel GroupHeaderPlacement='Left' CacheLength='0'/>",
             c_verticalItemSetters,
             L"<Setter Property='Width' Value='80'/><Setter Property='Height' Value='30'/>");
+
+        SceneReleaseGuard<Scene> releaseScene(scene);
 
         double viewport = 0;
         RunOnUIThread([&]() { viewport = scene.viewer->ViewportHeight; });
@@ -157,6 +161,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"<Setter Property='Width' Value='100'/>",
             L"<Setter Property='Width' Value='60'/><Setter Property='Height' Value='30'/>");
 
+        SceneReleaseGuard<Scene> releaseScene(scene);
+
         double viewport = 0;
         RunOnUIThread([&]() { viewport = scene.viewer->ViewportWidth; });
         LOG_OUTPUT(L"Viewport width %.1f", viewport);
@@ -199,6 +205,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='300' Height='300'", c_verticalPanel, c_verticalItemSetters, c_verticalHeaderSetters);
 
+        SceneReleaseGuard<Scene> releaseScene(scene);
+
         double viewport = 0;
         RunOnUIThread([&]() { viewport = scene.viewer->ViewportHeight; });
         VERIFY_ARE_EQUAL(300.0, viewport);
@@ -234,6 +242,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             c_verticalItemSetters,
             L"<Setter Property='Width' Value='80'/><Setter Property='Height' Value='30'/>");
 
+        SceneReleaseGuard<Scene> releaseScene(scene);
+
         double viewport = 0;
         RunOnUIThread([&]() { viewport = scene.viewer->ViewportHeight; });
         VERIFY_ARE_EQUAL(300.0, viewport);
@@ -262,6 +272,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='300' Height='300'", c_verticalPanel, c_verticalItemSetters,
             L"<Setter Property='Height' Value='0'/>");
+
+        SceneReleaseGuard<Scene> releaseScene(scene);
 
         double viewport = 0;
         RunOnUIThread([&]() { viewport = scene.viewer->ViewportHeight; });
@@ -301,6 +313,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"<ItemsStackPanel GroupHeaderPlacement='Left' CacheLength='0'/>",
             c_verticalItemSetters,
             L"<Setter Property='Width' Value='80'/><Setter Property='Height' Value='100'/>");
+
+        SceneReleaseGuard<Scene> releaseScene(scene);
 
         double viewport = 0;
         double extent = 0;
@@ -343,6 +357,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='300' Height='300'",
             L"<ItemsStackPanel CacheLength='0'/>", c_verticalItemSetters, c_verticalHeaderSetters);
+
+        SceneReleaseGuard<Scene> releaseScene(scene);
 
         // The header of the group that holds the top of the viewport is at the top of the viewport, unless the next group
         // already pushes it up: it never goes above the end of its group.
@@ -395,6 +411,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // view (200, 125) is on the header of group 1, above its first item (item 2).
         auto zoom = LoadGroupedSemanticZoom(MakeNumberedGroups({ 2, 6 }), 400, 250,
             L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False'/>", c_verticalItemSetters, c_verticalHeaderSetters);
+        SceneReleaseGuard<ZoomScene> releaseZoom(zoom);
 
         const std::wstring sourceItem = ZoomOutAtCenterAndGetSourceItem(zoom);
         VERIFY_ARE_EQUAL(std::wstring(L"g1i0"), sourceItem);
@@ -417,6 +434,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         geometry.hidesEmptyGroups = true;
 
         auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='300' Height='300'", c_verticalPanel, c_verticalItemSetters, c_verticalHeaderSetters, true /*hidesIfEmpty*/);
+
+        SceneReleaseGuard<Scene> releaseScene(scene);
 
         double viewport = 0;
         RunOnUIThread([&]() { viewport = scene.viewer->ViewportHeight; });
@@ -474,6 +493,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         geometry.scrollsVertically = true;
 
         auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='300' Height='300'", c_verticalPanel, c_verticalItemSetters, c_verticalHeaderSetters);
+
+        SceneReleaseGuard<Scene> releaseScene(scene);
 
         double viewport = 0;
         double extentBefore = 0;
@@ -548,6 +569,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Items 0-2 are in group 0, items 3-4 in group 1 and group 2 is empty but keeps its header.
         auto scene = LoadGrouped(MakeNumberedGroups({ 3, 2, 0 }), L"Width='300' Height='400'", c_verticalPanel, c_verticalItemSetters, c_verticalHeaderSetters, false);
+        SceneReleaseGuard<Scene> releaseScene(scene);
 
         FocusItem(scene, 4);
         VERIFY_ARE_EQUAL(4, GetFocusedTarget(scene).index);
@@ -557,6 +579,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         PressAndExpectFocus(scene, PressUp, false, 4, L"Up from the empty group's header");
 
         // Without a trailing group there is nowhere to go: focus stays on the last item.
+        ReleaseScene(scene);
         scene = LoadGrouped(MakeNumberedGroups({ 3, 2 }), L"Width='300' Height='400'", c_verticalPanel, c_verticalItemSetters, c_verticalHeaderSetters, false);
         FocusItem(scene, 4);
         VERIFY_ARE_EQUAL(4, GetFocusedTarget(scene).index);

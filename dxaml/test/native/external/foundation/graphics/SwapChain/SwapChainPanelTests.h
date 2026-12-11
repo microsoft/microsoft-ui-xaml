@@ -168,11 +168,11 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(FindElementsInHostCoordinatesPointHitsSwapChainContent)
-        TEST_METHOD_PROPERTY(L"Description", L"Validates point hit testing of a SwapChainPanel with and without a swap chain, with and without includeAllElements.")
+        TEST_METHOD_PROPERTY(L"Description", L"Validates point hit testing of a SwapChainPanel: with includeAllElements for a panel without a swap chain, and without it for a panel with a swap chain and after the swap chain is cleared.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(FindElementsInHostCoordinatesRectHitsSwapChainContent)
-        TEST_METHOD_PROPERTY(L"Description", L"Validates rect (polygon) hit testing of a SwapChainPanel with and without a swap chain, with and without includeAllElements.")
+        TEST_METHOD_PROPERTY(L"Description", L"Validates rect (polygon) hit testing of a SwapChainPanel: with includeAllElements for a panel without a swap chain, and without it for a panel with a swap chain and after the swap chain is cleared.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(SwapChainPanelSurvivesDeviceLostAndReset)

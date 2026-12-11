@@ -64,6 +64,37 @@ namespace ModernPanelGeometry
         return scene;
     }
 
+    // Must run on the test thread. Releases the scene's XAML objects on the UI thread.
+    inline void ReleaseScene(Scene& scene)
+    {
+        RunOnUIThread([&]() { scene = Scene(); });
+    }
+
+    // Releases a scene's XAML objects on the UI thread when the test leaves the scope, also when it fails.
+    template <typename TScene>
+    class SceneReleaseGuard
+    {
+    public:
+        explicit SceneReleaseGuard(TScene& scene) : m_scene(scene) {}
+        ~SceneReleaseGuard()
+        {
+            try
+            {
+                ReleaseScene(m_scene);
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the scene on the UI thread failed.");
+            }
+        }
+
+        SceneReleaseGuard(const SceneReleaseGuard&) = delete;
+        SceneReleaseGuard& operator=(const SceneReleaseGuard&) = delete;
+
+    private:
+        TScene& m_scene;
+    };
+
     // A grouped ListView over a CollectionViewSource (set before the list enters the tree) with fixed-size headers
     // and item containers.
     inline Scene LoadGrouped(
@@ -233,19 +264,13 @@ namespace ModernPanelGeometry
             });
             test_infra::TestServices::WindowHelper->WaitForIdle();
             RunOnUIThread([&]() { reached = Offset(scene.viewer, vertical); });
-            if (std::abs(reached - offset) < 0.5)
+            if (reached == offset)
             {
                 break;
             }
         }
         return reached;
     }
-
-    struct ObservedPlacement
-    {
-        bool realized = false;
-        wf::Point origin = {};
-    };
 
     // Checks, for the current viewport, that every item and header whose cell intersects it is realized and sits at
     // its logical position in the panel. Collects the failures so the caller can VERIFY on the test thread.
@@ -496,6 +521,12 @@ namespace ModernPanelGeometry
         });
         VERIFY_IS_NOT_NULL(zoomViewer);
         return zoom;
+    }
+
+    // Must run on the test thread. Releases the zoom scene's XAML objects on the UI thread.
+    inline void ReleaseScene(ZoomScene& zoom)
+    {
+        RunOnUIThread([&]() { zoom = ZoomScene(); });
     }
 
     // Zooms out with Ctrl + mouse wheel over the center of the SemanticZoom and returns the text of the source item that

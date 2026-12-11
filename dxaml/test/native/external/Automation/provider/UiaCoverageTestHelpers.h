@@ -7,6 +7,7 @@
 // Only native helpers live here; C++/CX ref classes stay in the .cpp files that use them.
 
 #include <UIAutomation.h>
+#include <UIAutomationHelper.h>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -582,4 +583,56 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     // raise each case of a table from its own UIA sender and tie every delivered event to the case that raised it. Must
     // run on the UI thread. Defined in UiaCoverageTestHelpers.cpp.
     std::vector<xaml_controls::Button^> CreateSenderButtons(const std::vector<std::wstring>& automationIds);
+
+    // An in-process UIA client with one recording event handler. Every handler of the client is removed on the UIA client
+    // thread when the scope ends, also when the test fails. Use it from the test thread.
+    class UiaClientScope
+    {
+    public:
+        UiaClientScope() : m_handler(RecordingUiaEventHandler::Create()) {}
+
+        ~UiaClientScope()
+        {
+            try
+            {
+                ::Microsoft::UI::Xaml::Tests::Common::UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+                {
+                    if (m_automation)
+                    {
+                        m_automation->RemoveAllEventHandlers();
+                    }
+                    m_automation = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Removing the UIA event handlers failed.");
+            }
+        }
+
+        UiaClientScope(const UiaClientScope&) = delete;
+        UiaClientScope& operator=(const UiaClientScope&) = delete;
+
+        RecordingUiaEventHandler* Handler() const { return m_handler.Get(); }
+
+        // Runs action(client, XAML host element, handler) on the UIA client thread; the client is created on first use.
+        // A failed VERIFY inside the action only ends the action: return results through captured locals and verify them on
+        // the test thread.
+        void Run(const std::function<void(IUIAutomation*, IUIAutomationElement*, RecordingUiaEventHandler*)>& action)
+        {
+            ::Microsoft::UI::Xaml::Tests::Common::UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                if (!m_automation)
+                {
+                    m_automation = CreateUiaClient();
+                }
+                auto host = GetHostElement(m_automation.Get());
+                action(m_automation.Get(), host.Get(), m_handler.Get());
+            });
+        }
+
+    private:
+        wrl::ComPtr<IUIAutomation> m_automation;
+        wrl::ComPtr<RecordingUiaEventHandler> m_handler;
+    };
 } } } } } }

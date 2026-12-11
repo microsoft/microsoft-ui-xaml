@@ -118,6 +118,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='320' Height='300'", c_verticallyScrolledPanel, c_itemSetters, c_headerSetters);
 
+        SceneReleaseGuard<Scene> releaseScene(scene);
+
         double viewport = 0;
         RunOnUIThread([&]() { viewport = scene.viewer->ViewportHeight; });
         VERIFY_ARE_EQUAL(300.0, viewport);
@@ -167,6 +169,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             c_itemSetters,
             L"<Setter Property='Width' Value='60'/><Setter Property='Height' Value='30'/>");
 
+        SceneReleaseGuard<Scene> releaseScene(scene);
+
         double viewport = 0;
         RunOnUIThread([&]() { viewport = scene.viewer->ViewportWidth; });
         LOG_OUTPUT(L"Viewport width %.1f", viewport);
@@ -214,6 +218,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='320' Height='300'", c_verticallyScrolledPanel, c_itemSetters, c_headerSetters);
 
+        SceneReleaseGuard<Scene> releaseScene(scene);
+
         double viewport = 0;
         RunOnUIThread([&]() { viewport = scene.viewer->ViewportHeight; });
         VERIFY_ARE_EQUAL(300.0, viewport);
@@ -244,6 +250,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='320' Height='300'", c_verticallyScrolledPanel, c_itemSetters,
             L"<Setter Property='Height' Value='0'/>");
 
+        SceneReleaseGuard<Scene> releaseScene(scene);
+
         double viewport = 0;
         RunOnUIThread([&]() { viewport = scene.viewer->ViewportHeight; });
         VERIFY_ARE_EQUAL(300.0, viewport);
@@ -268,6 +276,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto zoom = LoadGroupedSemanticZoom(MakeNumberedGroups({ 7, 7 }), 500, 140,
             L"<ItemsWrapGrid Orientation='Horizontal' ItemWidth='100' ItemHeight='50' MaximumRowsOrColumns='3'/>",
             c_itemSetters, L"<Setter Property='Height' Value='140'/>");
+        SceneReleaseGuard<ZoomScene> releaseZoom(zoom);
 
         const std::wstring sourceItem = ZoomOutAtCenterAndGetSourceItem(zoom);
         VERIFY_ARE_EQUAL(std::wstring(L"g0i2"), sourceItem);
@@ -284,6 +293,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto zoom = LoadGroupedSemanticZoom(MakeNumberedGroups({ 4, 4 }), 500, 210,
             L"<ItemsWrapGrid Orientation='Horizontal' ItemWidth='100' ItemHeight='50' MaximumRowsOrColumns='3'/>",
             c_itemSetters, c_headerSetters);
+        SceneReleaseGuard<ZoomScene> releaseZoom(zoom);
 
         const std::wstring sourceItem = ZoomOutAtCenterAndGetSourceItem(zoom);
         VERIFY_ARE_EQUAL(std::wstring(L"g0i2"), sourceItem);
@@ -299,6 +309,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto zoom = LoadGroupedSemanticZoom(MakeNumberedGroups({ 7, 14 }), 500, 210,
             L"<ItemsWrapGrid Orientation='Horizontal' ItemWidth='100' ItemHeight='50' MaximumRowsOrColumns='3'/>",
             c_itemSetters, c_headerSetters);
+        SceneReleaseGuard<ZoomScene> releaseZoom(zoom);
 
         const double reached = JumpTo(zoom.scene, true /* vertical */, 180);
         LOG_OUTPUT(L"Scrolled to %.1f", reached);
@@ -317,6 +328,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Group 0 holds items 0-4 (rows: 0 1 2 / 3 4) and group 1 holds items 5-8 (rows: 5 6 7 / 8).
         auto scene = LoadGrouped(MakeNumberedGroups({ 5, 4 }), L"Width='320' Height='400'", c_verticallyScrolledPanel, c_itemSetters, c_headerSetters);
+        SceneReleaseGuard<Scene> releaseScene(scene);
 
         FocusItem(scene, 5);
         VERIFY_ARE_EQUAL(5, GetFocusedTarget(scene).index);
@@ -359,6 +371,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto scene = LoadGrouped(MakeNumberedGroups({ 9, 9 }), L"Width='320' Height='500'",
             L"<ItemsWrapGrid Orientation='Horizontal' ItemWidth='100' ItemHeight='100' MaximumRowsOrColumns='3' AreStickyGroupHeadersEnabled='False'/>",
             L"<Setter Property='Width' Value='100'/><Setter Property='Height' Value='100'/>", c_headerSetters);
+        SceneReleaseGuard<Scene> releaseScene(scene);
 
         // Deleting item 0 of group 0 moves item 3 (first cell of the second row) to the end of the first row, i.e. to the
         // cell item 2 occupies now. The transition is created for that item's real container, from its real bounds to the
@@ -447,6 +460,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Items 0-4 are in group 0, items 5-8 in group 1 (last line: item 8) and group 2 is empty but keeps its header.
         auto scene = LoadGrouped(MakeNumberedGroups({ 5, 4, 0 }), L"Width='320' Height='400'", c_verticallyScrolledPanel, c_itemSetters, c_headerSetters, false);
+        SceneReleaseGuard<Scene> releaseScene(scene);
 
         FocusItem(scene, 8);
         VERIFY_ARE_EQUAL(8, GetFocusedTarget(scene).index);
