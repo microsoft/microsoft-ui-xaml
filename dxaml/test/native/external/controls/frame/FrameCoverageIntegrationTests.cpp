@@ -1150,7 +1150,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
-    void FrameCoverageIntegrationTests::PropertyCallbackFailureDuringCommitRestoresFrameState()
+    void FrameCoverageIntegrationTests::VerifyPropertyCallbackFailureDuringCommitRestoresFrameState()
     {
         TestCleanupWrapper cleanup;
         // The callback's failure is reported to NavigationFailed; keep stack printing quiet.
@@ -1264,7 +1264,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(firstName, results.backEntryType);
     }
 
-    void FrameCoverageIntegrationTests::ReducingCacheSizeEvictsLeastRecentlyUsedPages()
+    void FrameCoverageIntegrationTests::VerifyReducingCacheSizeEvictsLeastRecentlyUsedPages()
     {
         TestCleanupWrapper cleanup;
         auto resetPages = ResetTestPagesOnExit();
@@ -1367,7 +1367,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(22, results.thirdCounterAfterReduce);
     }
 
-    void FrameCoverageIntegrationTests::PageStackChangesDuringNavigationAreRejected()
+    void FrameCoverageIntegrationTests::VerifyPageStackChangesDuringNavigationAreRejected()
     {
         TestCleanupWrapper cleanup;
         auto resetPages = ResetTestPagesOnExit();
@@ -1557,7 +1557,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(results.freshState, results.restoredState);
     }
 
-    void FrameCoverageIntegrationTests::SetNavigationStateAcceptsLegacyEntryWithoutTransitionFields()
+    void FrameCoverageIntegrationTests::VerifySetNavigationStateAcceptsLegacyEntryWithoutTransitionFields()
     {
         TestCleanupWrapper cleanup;
         auto pageLog = std::make_shared<PageCallLog>();

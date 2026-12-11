@@ -408,7 +408,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
-    void SliderAutomationIntegrationTests::VerifyOrientationAndClickablePointFromPeer()
+    void SliderAutomationIntegrationTests::VerifyPeerOrientationAndClickablePointOfSlider()
     {
         TestCleanupWrapper cleanup;
 

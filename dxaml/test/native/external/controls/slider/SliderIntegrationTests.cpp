@@ -1046,7 +1046,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VerifyNoOpenToolTips(slider);
     }
 
-    void SliderIntegrationTests::VerifyKeyboardSteppingEdgeCases()
+    void SliderIntegrationTests::VerifyKeyboardSteppingEdgeCasesOfSlider()
     {
         TestCleanupWrapper cleanup;
 
@@ -1171,7 +1171,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(button);
     }
 
-    void SliderIntegrationTests::VerifyPointerInputWithReversedDirectionAndTicks()
+    void SliderIntegrationTests::VerifyPointerInputOnReversedTickedSlider()
     {
         TestCleanupWrapper cleanup;
 
@@ -1274,7 +1274,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
-    void SliderIntegrationTests::VerifyThumbToolTipConverterAndFormatting()
+    void SliderIntegrationTests::VerifyThumbToolTipConverterAndFormattingOfSlider()
     {
         TestCleanupWrapper cleanup;
 

@@ -109,16 +109,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Slider's IsThumbToolTipEnabled is ignored by the narrator")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifyKeyboardSteppingEdgeCases)
+        BEGIN_TEST_METHOD(VerifyKeyboardSteppingEdgeCasesOfSlider)
             TEST_METHOD_PROPERTY(L"Description", L"Validates Slider keyboard stepping edge cases: ClearValue(Maximum) restores 100; an arrow key on a pointer-focused Slider steps, switches FocusState to Keyboard and opens the thumb ToolTip; SnapsTo=Ticks steps by TickFrequency; stepping back from a Maximum that is not a multiple of SmallChange lands on the last multiple; a key that is already handled or reaches a disabled Slider is ignored.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifyPointerInputWithReversedDirectionAndTicks)
+        BEGIN_TEST_METHOD(VerifyPointerInputOnReversedTickedSlider)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a mouse click on the track of a reversed Slider with SnapsTo=Ticks measures from the far end and snaps to the closest tick, and that dragging the thumb of that Slider only produces tick values.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifyThumbToolTipConverterAndFormatting)
+        BEGIN_TEST_METHOD(VerifyThumbToolTipConverterAndFormattingOfSlider)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that setting ThumbToolTipValueConverter after the template is applied replaces the default ToolTips of both thumbs and that the keyboard thumb ToolTip then shows the converter output, and that the default formatting shows as many decimals as StepFrequency (at most 4).")
         END_TEST_METHOD()
 

@@ -42,19 +42,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the Frame dependency property identifiers are distinct and stable and that GetValue through them matches the typed CacheSize, IsNavigationStackEnabled, CanGoBack, CanGoForward and BackStackDepth across navigation.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(PropertyCallbackFailureDuringCommitRestoresFrameState)
+        BEGIN_TEST_METHOD(VerifyPropertyCallbackFailureDuringCommitRestoresFrameState)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that when a CurrentSourcePageType property-changed callback fails while a navigation commits, NavigationFailed reports the target and failure code, the previous page, CanGoBack, CanGoForward, BackStackDepth, SourcePageType and CurrentSourcePageType are restored, and the next navigation commits normally.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(SetNavigationStateAcceptsLegacyEntryWithoutTransitionFields)
+        BEGIN_TEST_METHOD(VerifySetNavigationStateAcceptsLegacyEntryWithoutTransitionFields)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that SetNavigationState accepts a state whose only entry ends after its parameter (no transition fields), navigating to that entry's page (Back) with its parameter and an empty history.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(ReducingCacheSizeEvictsLeastRecentlyUsedPages)
+        BEGIN_TEST_METHOD(VerifyReducingCacheSizeEvictsLeastRecentlyUsedPages)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that going back to a cached page reuses it, that disabling caching on the cached newest page makes the next forward navigation create a new instance, and that reducing CacheSize evicts the least recently used pages first while the most recently used one stays cached.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(PageStackChangesDuringNavigationAreRejected)
+        BEGIN_TEST_METHOD(VerifyPageStackChangesDuringNavigationAreRejected)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that BackStack Append and Clear fail with E_INVALID_OPERATION inside Navigating without changing the stack or stopping the navigation, that an entry owned by another Frame can only be added after its owner removes it, that ForwardStack RemoveAt/Append update CanGoForward and an appended entry is navigable, and that the state of a Frame that never navigated restores an empty history.")
         END_TEST_METHOD()
     };

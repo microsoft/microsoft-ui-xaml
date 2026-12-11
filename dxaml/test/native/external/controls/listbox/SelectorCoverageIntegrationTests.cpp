@@ -1855,7 +1855,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
-    void SelectorCoverageIntegrationTests::VerifyListBoxSelectAll()
+    void SelectorCoverageIntegrationTests::VerifySelectAllInListBox()
     {
         TestCleanupWrapper cleanup;
         auto scene = LoadList<xaml_controls::ListBox>(L"<ListBox x:Name='list' Width='200' Height='300'>"
@@ -1937,7 +1937,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // whose RemovedItems is "c".
     }
 
-    void SelectorCoverageIntegrationTests::VerifyListBoxAnchorFollowsItemsChanges()
+    void SelectorCoverageIntegrationTests::VerifySelectionAnchorFollowsItemsChangesInListBox()
     {
         TestCleanupWrapper cleanup;
         EnsureForegroundWindow();
@@ -2053,7 +2053,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(std::wstring(L"1111"), StatesOf(list));
     }
 
-    void SelectorCoverageIntegrationTests::VerifyListBoxKeyboardSelectionModifiers()
+    void SelectorCoverageIntegrationTests::VerifyKeyboardSelectionModifiersInListBox()
     {
         TestCleanupWrapper cleanup;
         EnsureForegroundWindow();
@@ -2179,7 +2179,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(std::wstring(L"i2"), added);
     }
 
-    void SelectorCoverageIntegrationTests::VerifyListBoxClickOnForeignSelectorItemContainer()
+    void SelectorCoverageIntegrationTests::VerifyClickOnForeignSelectorItemContainerInListBox()
     {
         TestCleanupWrapper cleanup;
         EnsureForegroundWindow();
@@ -2241,7 +2241,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_FALSE(state.isSelected);
     }
 
-    void SelectorCoverageIntegrationTests::VerifyComboBoxItemIgnoresPointerHandledByContent()
+    void SelectorCoverageIntegrationTests::VerifyPointerHandledByItemContentIsIgnoredByComboBox()
     {
         TestCleanupWrapper cleanup;
         EnsureForegroundWindow();
