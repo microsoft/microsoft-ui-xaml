@@ -10,5 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)PipsPagerTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)PipsPagerCoverageTests.cs" />
   </ItemGroup>
 </Project>

@@ -10,5 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)BreadcrumbTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)BreadcrumbBarCoverageTests.cs" />
   </ItemGroup>
 </Project>
