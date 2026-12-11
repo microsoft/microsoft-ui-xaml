@@ -3,6 +3,7 @@
 
 #include "precomp.h"
 #include "ListViewBaseItem.g.h"
+#include "ItemCollection.g.h"
 #include "ListViewBaseItemAutomationPeer.g.h"
 #include "XamlBehaviorMode.h"
 #include "Timeline.g.h"
@@ -1249,21 +1250,306 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT ListViewBaseItem::ScrollIntoViewForKeyboardContextRequest(
+    _In_ xaml_input::IContextRequestedEventArgs* pArgs,
+    _Inout_ ctl::ComPtr<ListViewBaseItem>& spContainer)
+{
+    BOOLEAN handled = FALSE;
+    IFC_RETURN(pArgs->get_Handled(&handled));
+    if (handled)
+    {
+        return S_OK;
+    }
+
+    // Keyboard requests carry no pointer position, so the flyout is placed from this container's bounds.
+    // Pointer and touch requests are positioned at the pointer and must not scroll.
+    wf::Point position = {};
+    BOOLEAN hasPosition = FALSE;
+    IFC_RETURN(pArgs->TryGetPosition(nullptr, &position, &hasPosition));
+    if (hasPosition)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<ListViewBase> spListView = GetParentListView();
+    if (!spListView)
+    {
+        return S_OK;
+    }
+
+    // Don't scroll if there is no flyout to show.
+    ctl::ComPtr<IFlyoutBase> spFlyout;
+    IFC_RETURN(get_ContextFlyout(spFlyout.ReleaseAndGetAddressOf()));
+    if (!spFlyout)
+    {
+        IFC_RETURN(spListView->get_ContextFlyout(spFlyout.ReleaseAndGetAddressOf()));
+    }
+    if (!spFlyout)
+    {
+        return S_OK;
+    }
+
+    BOOLEAN canScroll = FALSE;
+    IFC_RETURN(spListView->CanScrollIntoView(canScroll));
+    if (!canScroll)
+    {
+        return S_OK;
+    }
+
+    INT index = -1;
+    IFC_RETURN(spListView->IndexFromContainer(this, &index));
+    if (index < 0)
+    {
+        // The container is no longer mapped to an index (for example, items were inserted above it while it was
+        // scrolled away), but the Selector keeps tracking the focused index through collection changes.
+        index = spListView->GetFocusedIndex();
+    }
+    if (index < 0)
+    {
+        return S_OK;
+    }
+
+    // Layout can run application code that changes the collection or recycles containers, so remember which item
+    // this is and look for it again after every layout instead of trusting the index or the container.
+    ctl::ComPtr<IInspectable> spItem;
+    IFC_RETURN(spListView->ItemFromContainer(this, &spItem));
+    ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spItems;
+    IFC_RETURN(spListView->get_Items(&spItems));
+
+    // Where the collection says the item is now, or -1 if it was removed. Items such as strings are boxed again on
+    // every access, so they can't be told apart by identity, but IndexOf compares them by value.
+    auto currentIndexOfItem = [&](_Out_ INT* pItemIndex) -> HRESULT
+    {
+        *pItemIndex = -1;
+        if (spItem)
+        {
+            UINT itemIndex = 0;
+            BOOLEAN isFound = FALSE;
+            IFC_RETURN(spItems.Cast<ItemCollection>()->IndexOf(spItem.Get(), &itemIndex, &isFound));
+            if (isFound)
+            {
+                *pItemIndex = static_cast<INT>(itemIndex);
+            }
+        }
+        return S_OK;
+    };
+
+    // Whether pCandidate is mapped to an index and holds the item, not another one it was recycled for.
+    auto holdsItem = [&](_In_ ListViewBaseItem* pCandidate, _In_ INT itemIndex, _Out_ INT* pCandidateIndex, _Out_ bool* pHolds) -> HRESULT
+    {
+        *pHolds = false;
+        *pCandidateIndex = -1;
+        IFC_RETURN(spListView->IndexFromContainer(pCandidate, pCandidateIndex));
+        if (*pCandidateIndex >= 0)
+        {
+            ctl::ComPtr<IInspectable> spCandidateItem;
+            IFC_RETURN(spListView->ItemFromContainer(pCandidate, &spCandidateItem));
+            *pHolds = ctl::are_equal(spCandidateItem.Get(), spItem.Get()) || *pCandidateIndex == itemIndex;
+        }
+        return S_OK;
+    };
+
+    // Points spContainer at the container that holds the item now and updates index. Clears spContainer when the
+    // item is gone, so no flyout is shown for another item.
+    auto retargetContainer = [&]() -> HRESULT
+    {
+        // Common case: the container is still mapped and still holds the item, so don't scan the collection.
+        INT containerIndex = -1;
+        bool holds = false;
+        IFC_RETURN(holdsItem(spContainer.Get(), -1 /*itemIndex*/, &containerIndex, &holds));
+        if (holds)
+        {
+            index = containerIndex;
+            return S_OK;
+        }
+
+        INT itemIndex = -1;
+        IFC_RETURN(currentIndexOfItem(&itemIndex));
+        IFC_RETURN(holdsItem(spContainer.Get(), itemIndex, &containerIndex, &holds));
+        if (holds)
+        {
+            index = containerIndex;
+            return S_OK;
+        }
+
+        // Look where the item was expected to be, then where the collection says it is now.
+        const INT candidateIndexes[] = { index, itemIndex };
+        for (INT candidateIndex : candidateIndexes)
+        {
+            if (candidateIndex < 0)
+            {
+                continue;
+            }
+
+            ctl::ComPtr<xaml::IDependencyObject> spCandidateContainer;
+            IFC_RETURN(spListView->ContainerFromIndex(candidateIndex, &spCandidateContainer));
+            ctl::ComPtr<ListViewBaseItem> spCandidate = spCandidateContainer.AsOrNull<ListViewBaseItem>();
+            if (spCandidate)
+            {
+                IFC_RETURN(holdsItem(spCandidate.Get(), itemIndex, &containerIndex, &holds));
+                if (holds)
+                {
+                    spContainer = spCandidate;
+                    index = containerIndex;
+                    return S_OK;
+                }
+            }
+        }
+
+        spContainer.Reset();
+        return S_OK;
+    };
+
+    // Synchronous: the flyout reads the container's bounds as soon as it is shown. Update layout afterwards,
+    // because some panels apply the new offset lazily, and scroll again if the item moved in the meantime.
+    for (int attempt = 0; attempt < 3; ++attempt)
+    {
+        IFC_RETURN(spListView->Selector::ScrollIntoView(
+            static_cast<UINT>(index),
+            FALSE /*isGroupItemIndex*/,
+            FALSE /*isHeader*/,
+            FALSE /*isFooter*/,
+            TRUE  /*isFromPublicAPI*/,
+            TRUE  /*ensureContainerRealized*/,
+            FALSE /*animateIfBringIntoView*/,
+            xaml_controls::ScrollIntoViewAlignment::ScrollIntoViewAlignment_Default));
+        IFC_RETURN(spListView->UpdateLayout());
+
+        const INT scrolledIndex = index;
+        IFC_RETURN(retargetContainer());
+        if (!spContainer)
+        {
+            return S_OK;
+        }
+        if (index == scrolledIndex)
+        {
+            break;
+        }
+    }
+
+    // The list can itself sit inside other scrolling containers that have scrolled away from it.
+    // ScrollIntoView above only moves the list's own scroller. BringIntoView would reach the ancestors,
+    // but it is raised asynchronously, after the flyout has already read the container's bounds, so apply
+    // each ancestor ScrollViewer's offset directly, innermost first.
+    ctl::ComPtr<IDependencyObject> spCurrent;
+    ctl::ComPtr<IDependencyObject> spListViewAsDO;
+    IFC_RETURN(spListView.As(&spListViewAsDO));
+    IFC_RETURN(VisualTreeHelper::GetParentStatic(spListViewAsDO.Get(), &spCurrent));
+
+    while (spCurrent)
+    {
+        // This list can sit in a row of an outer list that was scrolled far away. That row is parked off-screen
+        // with meaningless bounds, so bring it into view by index (realizing it) before its ScrollViewer is asked
+        // to reveal our container.
+        ListViewBaseItem* pOuterRow = nullptr;
+        IFC_RETURN(ListViewBaseItem::QueryFor(spCurrent.Get(), &pOuterRow));
+        ctl::ComPtr<ListViewBaseItem> spOuterRow;
+        spOuterRow.Attach(pOuterRow);
+        if (spOuterRow)
+        {
+            ctl::ComPtr<ListViewBase> spOuterList = spOuterRow->GetParentListView();
+            INT rowIndex = -1;
+            BOOLEAN canScrollOuterList = FALSE;
+            if (spOuterList)
+            {
+                IFC_RETURN(spOuterList->IndexFromContainer(spOuterRow.Get(), &rowIndex));
+                IFC_RETURN(spOuterList->CanScrollIntoView(canScrollOuterList));
+            }
+
+            if (rowIndex >= 0 && canScrollOuterList)
+            {
+                IFC_RETURN(spOuterList->Selector::ScrollIntoView(
+                    static_cast<UINT>(rowIndex),
+                    FALSE /*isGroupItemIndex*/,
+                    FALSE /*isHeader*/,
+                    FALSE /*isFooter*/,
+                    TRUE  /*isFromPublicAPI*/,
+                    TRUE  /*ensureContainerRealized*/,
+                    FALSE /*animateIfBringIntoView*/,
+                    xaml_controls::ScrollIntoViewAlignment::ScrollIntoViewAlignment_Default));
+                IFC_RETURN(spOuterList->UpdateLayout());
+
+                IFC_RETURN(retargetContainer());
+                if (!spContainer)
+                {
+                    return S_OK;
+                }
+            }
+        }
+
+        ctl::ComPtr<IScrollViewer> spScrollViewer = spCurrent.AsOrNull<IScrollViewer>();
+        if (spScrollViewer)
+        {
+            // Respect an app that opted out of scrolling on focus changes, and ScrollViewers (such as
+            // the Pivot's) that never move to bring their content into view.
+            BOOLEAN bringIntoViewOnFocusChange = FALSE;
+            BOOLEAN requestBringIntoViewIgnored = FALSE;
+            IFC_RETURN(spScrollViewer.Cast<ScrollViewer>()->get_BringIntoViewOnFocusChangeImpl(&bringIntoViewOnFocusChange));
+            IFC_RETURN(spScrollViewer.Cast<ScrollViewer>()->get_IsRequestBringIntoViewIgnoredImpl(&requestBringIntoViewIgnored));
+            if (bringIntoViewOnFocusChange && !requestBringIntoViewIgnored)
+            {
+                wf::Size size = {};
+                IFC_RETURN(spContainer->get_RenderSize(&size));
+                const wf::Rect rect = { 0.0f, 0.0f, size.Width, size.Height };
+
+                IFC_RETURN(spScrollViewer.Cast<ScrollViewer>()->MakeVisible(
+                    spContainer.Get(),
+                    rect,
+                    FALSE /*forceIntoView*/,
+                    FALSE /*useAnimation*/,
+                    FALSE /*skipDuringManipulation*/));
+
+                // The next ancestor needs this offset applied to compute this container's position.
+                IFC_RETURN(spContainer->UpdateLayout());
+
+                IFC_RETURN(retargetContainer());
+                if (!spContainer)
+                {
+                    return S_OK;
+                }
+            }
+        }
+
+        ctl::ComPtr<IDependencyObject> spParent;
+        IFC_RETURN(VisualTreeHelper::GetParentStatic(spCurrent.Get(), &spParent));
+        spCurrent = spParent;
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT ListViewBaseItem::OnContextRequestedImpl(
     _In_ xaml_input::IContextRequestedEventArgs* pArgs)
 {
-    IFC_RETURN(ShowContextFlyout(pArgs, this));
+    // Scrolling is best effort: a failure here must never stop the context menu from opening.
+    // It can also replace the container the flyout is shown on, when this one is stale.
+    ctl::ComPtr<ListViewBaseItem> spContainer(this);
+    IGNOREHR(ScrollIntoViewForKeyboardContextRequest(pArgs, spContainer));
+    if (!spContainer)
+    {
+        // The item was removed while scrolling to it. Don't show a flyout for some other item.
+        return S_OK;
+    }
+
+    IFC_RETURN(spContainer->ShowContextFlyout(pArgs, spContainer.Get()));
 
     boolean handled = true;
     IFC_RETURN(pArgs->get_Handled(&handled));
+    if (!handled && spContainer.Get() != this)
+    {
+        // The flyout may be set only on this container, which spContainer replaced.
+        IFC_RETURN(spContainer->ShowContextFlyout(pArgs, this));
+        IFC_RETURN(pArgs->get_Handled(&handled));
+    }
+
     if (!handled)
     {
         // LVI did not have a ContextFlyout property set, try the parent LV
         // If LV has a ContextFlyout set, use that flyout to show in the current LVI
-        ctl::ComPtr<ListViewBase> spListView = GetParentListView();
+        ctl::ComPtr<ListViewBase> spListView = spContainer->GetParentListView();
         if (spListView)
         {
-            IFC_RETURN(ShowContextFlyout(pArgs, spListView.Get()));
+            IFC_RETURN(spContainer->ShowContextFlyout(pArgs, spListView.Get()));
         }
     }
 
