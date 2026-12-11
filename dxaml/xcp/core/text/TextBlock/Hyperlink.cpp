@@ -273,7 +273,8 @@ _Check_return_ HRESULT CHyperlink::FocusChangedEventListener(
                 pLinkedContainer = pLinkedContainer->GetNext();
             }
         }
-        if (GetCaretBrowsingModeEnable() && bGotFocus)   //moving the selection Caret
+        if (GetCaretBrowsingModeEnable() && bGotFocus &&
+            CTextCore::IsTextSelectionEnabled(pContentStartVisualParent))   //moving the selection Caret
         {
             xref_ptr<CTextPointerWrapper> selectionStart;
             xref_ptr<CTextPointerWrapper> selectionEnd;
