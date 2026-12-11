@@ -29,10 +29,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         private const int E_CHANGED_STATE = unchecked((int)0x8000000C);
 
         // Scenario: on RecyclingElementFactory.Templates, replace the template of an existing key (through the indexer and
-        //           through IMap.Insert, whose result reports the replacement), remove an existing key, remove a key that
-        //           is not (or no longer) in the map, clear the map, clear an empty map, and add again.
+        //           through IMap.Insert, whose result reports the replacement), look up a key that was never added or was
+        //           removed (IMap.Lookup), remove an existing key, remove a key that is not (or no longer) in the map, clear
+        //           the map, clear an empty map, and add again.
         // Expected: IMap.Insert returns false for a new key and true when it replaces one; replacing keeps Count and makes
-        //           the key return the new template; Remove returns true only for present keys and drops them; Clear
+        //           the key return the new template; IMap.Lookup of a missing key returns no template (E_BOUNDS by contract)
+        //           and changes nothing; Remove returns true only for present keys and drops them; Clear
         //           empties the map; after each step the factory creates elements from exactly the templates left in the
         //           map (E_FAIL when there are none).
         // A failure means: template edits are lost or applied to the wrong key, so ItemsRepeater creates items from stale
@@ -77,10 +79,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.AreSame(secondNative, NativeMap.MapLookup(map, "N"), "IMap.Lookup returns the replacement template");
                     Verify.AreSame(secondNative, templates["N"], "The projection sees the replacement template");
                     Verify.AreSame(replacement, NativeMap.MapLookup(map, "A"), "Replacing N does not affect A");
+                    VerifyMissingKeyLookup(map, "Missing", 4u, "a key that was never added");
 
                     Verify.IsTrue(templates.Remove("N"), "Remove the natively inserted key");
                     Verify.AreEqual(3u, NativeMap.MapSize(map), "IMap.Size after removing N");
                     Verify.IsFalse(NativeMap.MapHasKey(map, "N"), "IMap.HasKey no longer finds N");
+                    VerifyMissingKeyLookup(map, "N", 3u, "a removed key");
                 }
                 finally
                 {
@@ -410,6 +414,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             return S_OK;
         }
 
+        // IMap.Lookup of a key that is not in the map. The IMap contract reports E_BOUNDS; the product currently returns
+        // S_OK without a value, so either HRESULT is accepted. Lookup must never return a template for the key and must
+        // not change the map.
+        private static void VerifyMissingKeyLookup(IntPtr map, string key, uint expectedSize, string context)
+        {
+            int hr = NativeMap.MapLookupMissing(map, key, out bool returnedValue);
+            Verify.IsTrue(hr == E_BOUNDS || hr == S_OK, $"IMap.Lookup of {context} fails with E_BOUNDS or reports no value (HRESULT 0x{hr:X8})");
+            Verify.IsFalse(returnedValue, "IMap.Lookup of " + context + " returns no template");
+            Verify.AreEqual(expectedSize, NativeMap.MapSize(map), "IMap.Lookup of " + context + " does not change Size");
+            Verify.IsFalse(NativeMap.MapHasKey(map, key), "IMap.Lookup of " + context + " does not add the key");
+        }
+
         // Calls WinRT map members through their ABI vtables. The slot numbers follow IInspectable's 6 slots:
         // IMap: Lookup 6, Size 7, HasKey 8, GetView 9, Insert 10, Remove 11, Clear 12. IMapView: Lookup 6, Size 7,
         // HasKey 8, Split 9. IIterable: First 6. IIterator: Current 6, HasCurrent 7, MoveNext 8, GetMany 9.
@@ -498,6 +514,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.AreEqual(S_OK, hr, "IMap.Lookup HRESULT");
                     Verify.AreNotEqual(IntPtr.Zero, value, "IMap.Lookup returns a template");
                     return WinRT.MarshalInspectable<object>.FromAbi(value) as DataTemplate;
+                }
+                finally
+                {
+                    Release(value);
+                    WinRT.MarshalString.DisposeAbi(hstring);
+                }
+            }
+
+            // IMap.Lookup (slot 6) of a key that is not in the map: returns the HRESULT and whether a value came back.
+            public static int MapLookupMissing(IntPtr map, string key, out bool returnedValue)
+            {
+                IntPtr hstring = WinRT.MarshalString.FromManaged(key);
+                IntPtr value = IntPtr.Zero;
+                try
+                {
+                    int hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, int>)Slot(map, 6))(map, hstring, &value);
+                    returnedValue = value != IntPtr.Zero;
+                    return hr;
                 }
                 finally
                 {
