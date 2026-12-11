@@ -113,6 +113,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         xaml_controls::StackPanel^ panelA = nullptr;
         xaml_controls::Button^ buttonA = nullptr;
+        auto releaseMainContent = ReleaseOnUIThreadNoThrow([&]() { buttonA = nullptr; panelA = nullptr; });
         LoadMainWindowContent([&]()
         {
             panelA = ref new xaml_controls::StackPanel();
@@ -153,6 +154,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         xaml_controls::Grid^ gridB = nullptr;
         xaml_controls::Button^ buttonB = nullptr;
+        auto releaseIslandContent = ReleaseOnUIThreadNoThrow([&]() { buttonB = nullptr; gridB = nullptr; });
         RunOnUIThread([&]()
         {
             gridB = ref new xaml_controls::Grid();
@@ -173,10 +175,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             islandFromPanelA = nullptr;
             islandB = nullptr;
             islandFromGridB = nullptr;
-            buttonB = nullptr;
-            gridB = nullptr;
-            buttonA = nullptr;
-            panelA = nullptr;
         });
         bool detachedResolvesToNull = false;
         HRESULT nullElementHr = S_OK;
@@ -238,6 +236,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"An owner-less island created by the application resolves its own content.");
         xaml_controls::Button^ buttonC = nullptr;
+        auto releaseButtonC = ReleaseOnUIThreadNoThrow([&]() { buttonC = nullptr; });
         std::shared_ptr<int> loadedC;
         bool rawIslandResolvesItself = false;
         HRESULT nullOwnerHr = S_OK;
@@ -268,7 +267,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto releaseC = ReleaseOnUIThreadNoThrow([&]()
         {
             islandC = nullptr;
-            buttonC = nullptr;
         });
         bool distinctRoot = false;
         RunOnUIThread([&]()

@@ -808,12 +808,14 @@ namespace
         VERIFY_IS_GREATER_THAN(result.visible.bottom, c_newArea.top);
         // Control: never-drawn desired area is requested, so the callbacks after the scroll were recorded.
         VERIFY_IS_TRUE(Covers(MergeRequests(result.requested), c_neverDrawnArea));
-        // The scenario sizes the areas for 504-px tiles and a 16 MiB off-screen budget (see c_tile); check the tile size first so a
+        // The scenario sizes the areas for 504-px tiles and a 16 MiB off-screen budget (see c_tile); check both assumptions first so a
         // product change of these constants is not reported as an eviction-order failure.
         for (const auto& rect : result.requested)
         {
             VERIFY_IS_TRUE(rect.left % c_tile == 0 && rect.top % c_tile == 0, L"Precondition: update rects are aligned to the assumed 504-px VSIS tile size.");
         }
+        VERIFY_IS_TRUE(AnyIntersects(result.requested, c_oldestArea) || AnyIntersects(result.requested, c_newArea),
+            L"Precondition: the 18 drawn off-screen tiles exceeded the assumed 16 MiB budget, so some drawn tile was discarded.");
         // 18 standby tiles are 2 over the budget and the 2 oldest are OLD_A: both are requested again ...
         VERIFY_IS_TRUE(Covers(MergeRequests(result.requested), c_oldestArea), L"Over the (assumed 16 MiB) cache budget the oldest off-screen tiles were discarded");
         // ... while the 2 newest off-screen tiles (NEW) were kept and are not requested.
@@ -976,6 +978,7 @@ namespace
         TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(500, 500), 1.0f);
 
         xaml::FrameworkElement^ root = nullptr;
+        auto releaseRoot = ReleaseOnUIThreadNoThrow([&]() { root = nullptr; });
         RunOnUIThread([&]()
         {
             root = safe_cast<xaml::FrameworkElement^>(xaml_markup::XamlReader::Load(
@@ -1085,6 +1088,25 @@ namespace
 
         xaml::FrameworkElement^ root = nullptr;
         xaml_controls::Image^ images[4] = {};
+        xaml_media::Imaging::BitmapImage^ bitmaps[2] = {};
+        auto releaseImages = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    for (auto& image : images) { if (image) { image->Source = nullptr; } image = nullptr; }
+                    bitmaps[0] = bitmaps[1] = nullptr;
+                    root = nullptr;
+                    TestServices::WindowHelper->WindowContent = nullptr;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: releasing the images failed.");
+            }
+        });
         RunOnUIThread([&]()
         {
             // Tree (and render) order: small A, large A, large B, small B.
@@ -1114,25 +1136,6 @@ namespace
             std::shared_ptr<Event> failed = std::make_shared<Event>();
         };
         auto loadState = std::make_shared<LoadState>();
-        xaml_media::Imaging::BitmapImage^ bitmaps[2] = {};
-        auto releaseImages = wil::scope_exit([&]()
-        {
-            try
-            {
-                RunOnUIThread([&]()
-                {
-                    for (auto& image : images) { if (image) { image->Source = nullptr; } image = nullptr; }
-                    bitmaps[0] = bitmaps[1] = nullptr;
-                    root = nullptr;
-                    TestServices::WindowHelper->WindowContent = nullptr;
-                });
-                TestServices::WindowHelper->WaitForIdle();
-            }
-            catch (...)
-            {
-                LOG_OUTPUT(L"Cleanup: releasing the images failed.");
-            }
-        });
         RunOnUIThread([&]()
         {
             for (int i = 0; i < 2; ++i)
