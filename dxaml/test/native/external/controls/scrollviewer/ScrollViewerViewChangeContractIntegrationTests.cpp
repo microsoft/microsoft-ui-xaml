@@ -9,6 +9,7 @@
 #include <TestCleanupWrapper.h>
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
+#include <RuntimeEnabledFeatureOverride.h>
 #include <ControlHelper.h>
 #include <TreeHelper.h>
 #include <ScrollingCoverageTestHelpers.h>
@@ -354,6 +355,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void ScrollViewerViewChangeContractIntegrationTests::ValidateSubToleranceAnimatedChangeViewJumps()
     {
         TestCleanupWrapper cleanup;
+        // ScrollViewer::ChangeViewInternal turns every animated request into a jump when Windows animations are off, which would
+        // skip both the sub-tolerance check and the overlapping-request path; force animations on so neither depends on the setting.
+        RuntimeEnabledFeatureOverride enableAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
         auto scrollViewer = LoadScrollViewer(1000, 1000);
         VERIFY_IS_NOT_NULL(scrollViewer);
         if (!scrollViewer)

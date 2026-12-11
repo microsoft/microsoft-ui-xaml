@@ -485,12 +485,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
         TestServices::WindowHelper->WaitForIdle();
 
-        TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
         {
+            // Armed before the press: if Ctrl-down is delivered but its acknowledgement throws, Ctrl is still released.
             auto releaseCtrl = wil::scope_exit([]()
             {
                 try { TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl"); } catch (...) {}
             });
+            TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
             TestServices::WindowHelper->WaitForIdle();
             TestServices::InputHelper->ScrollMouseWheel(target, -1);
             // SemanticZoom reads the live Ctrl state, so Ctrl stays down until the zoom-out has started.

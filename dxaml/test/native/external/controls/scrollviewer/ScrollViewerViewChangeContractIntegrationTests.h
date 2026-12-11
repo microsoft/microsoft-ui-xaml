@@ -31,7 +31,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateSubToleranceAnimatedChangeViewJumps)
-            TEST_METHOD_PROPERTY(L"Description", L"An animated ChangeView to a view within the rounding tolerance of the current one jumps without a DirectManipulation animation; a near-identical animated request during a running animation still lands on the target.")
+            TEST_METHOD_PROPERTY(L"Description", L"An animated ChangeView to a view within the rounding tolerance of the current one jumps without a DirectManipulation animation; a near-identical animated request during a running animation still lands on the target. Forces EnableGlobalAnimations so the result does not depend on the Windows animation setting.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateContentAlignmentWhenZoomedOut)

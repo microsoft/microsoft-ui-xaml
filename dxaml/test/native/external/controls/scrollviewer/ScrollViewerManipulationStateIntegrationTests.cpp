@@ -77,11 +77,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::InputHelper->MoveMouse(element);
             TestServices::WindowHelper->WaitForIdle();
             Arm(log);
-            TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
+            // Armed before the press: if Ctrl-down is delivered but its acknowledgement throws, Ctrl is still released.
             auto releaseCtrl = wil::scope_exit([]()
             {
                 try { TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrl"); } catch (...) {}
             });
+            TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl");
             TestServices::InputHelper->ScrollMouseWheel(element, 2);
             VERIFY_IS_TRUE(log->finalEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
             TestServices::WindowHelper->WaitForIdle();
@@ -234,8 +235,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::InputHelper->MoveMouse(scrollBar);
             TestServices::WindowHelper->WaitForIdle();
             const wf::Point center(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
-            TestServices::InputHelper->MouseButtonDown(thumb, 0, 0, MouseButton::Left);
             auto release = wil::scope_exit([&]() { try { TestServices::InputHelper->MouseButtonUp(thumb, 0, 0, MouseButton::Left); } catch (...) {} });
+            TestServices::InputHelper->MouseButtonDown(thumb, 0, 0, MouseButton::Left);
             TestServices::WindowHelper->WaitForIdle();
             TestServices::InputHelper->MouseDrag(center, wf::Point(center.X, center.Y + 30), MouseButton::Left);
             TestServices::WindowHelper->WaitForIdle(false /*waitForBuildTreeWork*/);
