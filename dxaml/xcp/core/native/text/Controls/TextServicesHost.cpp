@@ -548,12 +548,25 @@ HRESULT TextServicesHost::TxGetParaFormat(_Outptr_ const PARAFORMAT **ppParaForm
 //---------------------------------------------------------------------------
 COLORREF TextServicesHost::TxGetSysColor(_In_ INT index)
 {
+    if (index == COLOR_WINDOWTEXT && m_pTextBox->GetTypeIndex() == KnownTypeIndex::RichEditBox)
+    {
+        return m_pTextBox->GetView()->GetCurrentTextColor();
+    }
+
     COLORREF sysColor = GetSysColor(index);
 
     if (!UseHighContrastSelection(m_pTextBox->GetContext()))
     {
         switch (index)
         {
+            case COLOR_HOTLIGHT:
+                // Automatic foregrounds must retain the existing default link blue.
+                if (m_pTextBox->GetTypeIndex() == KnownTypeIndex::RichEditBox)
+                {
+                    return RGB(0, 0, 0xFF);
+                }
+                break;
+
             case COLOR_HIGHLIGHT:
             {
                 CSolidColorBrush* selectionHighlightColorNoRef = m_pTextBox->GetSelectionHighlightColorNoRef();
