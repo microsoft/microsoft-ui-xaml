@@ -38,6 +38,7 @@
 #include "RootScale.h"
 
 #include <TextAnalysis.h>
+#include <OptionalChangeState.h>
 
 #undef max
 
@@ -1483,6 +1484,46 @@ CTextBlock::DetermineTextReadingOrderAndAlignment(
              m_strText.GetCount(),
              &contentReadingDirection,
              &isAmbiguousReadingDirection));
+
+        // The analysis stops at the end of the first paragraph. Like the inlines path, which reads all of its
+        // paragraph, go on after the newlines until a line gives a direction.
+        if (isAmbiguousReadingDirection && OptionalChangeState::IsTextReadingOrderFromAllLinesEnabled())
+        {
+            const WCHAR* text = m_strText.GetBuffer();
+            const XUINT32 textLength = m_strText.GetCount();
+            XUINT32 lineStart = 0;
+            while (isAmbiguousReadingDirection)
+            {
+                while (lineStart < textLength && !IsXamlNewline(text[lineStart]))
+                {
+                    lineStart++;
+                }
+                // A CRLF or a blank line gives no direction: skip every newline in a row.
+                while (lineStart < textLength && IsXamlNewline(text[lineStart]))
+                {
+                    lineStart++;
+                }
+                if (lineStart >= textLength)
+                {
+                    break;
+                }
+
+                DWRITE_READING_DIRECTION lineReadingDirection = DWRITE_READING_DIRECTION_LEFT_TO_RIGHT;
+                BOOL isAmbiguousLine = false;
+                IFC_RETURN(::TextAnalysis_GetContentReadingDirection(
+                     dwriteTextAnalyzer.Get(),
+                     &analysisSource,
+                     lineStart,
+                     textLength - lineStart,
+                     &lineReadingDirection,
+                     &isAmbiguousLine));
+                if (!isAmbiguousLine)
+                {
+                    contentReadingDirection = lineReadingDirection;
+                    isAmbiguousReadingDirection = false;
+                }
+            }
+        }
 
         if (!isAmbiguousReadingDirection)
         {
