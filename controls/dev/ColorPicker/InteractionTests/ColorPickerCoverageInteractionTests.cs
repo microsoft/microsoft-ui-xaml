@@ -2,6 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
@@ -21,8 +23,9 @@ using Microsoft.Windows.Apps.Test.Foundation.Waiters;
 namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 {
     // Additional ColorPicker interaction coverage: pointer selection on every spectrum component ordering (including
-    // drags outside the spectrum), a large keyboard step in a range with a single colour name, and a ColorPickerSlider
-    // that is not hosted by a ColorPicker.
+    // drags outside the spectrum), large keyboard steps in a range with a single colour name and into a colour name whose
+    // hue range wraps around 0, a ColorPickerSlider that is not hosted by a ColorPicker and a ColorSpectrum whose template
+    // never lets it build a colour map.
     [TestClass]
     public class ColorPickerCoverageInteractionTests
     {
@@ -229,6 +232,114 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("peer=none;listener=True;value=40", resultText.DocumentText,
                     "The collapsed slider must have had no peer, an automation listener must have been active, and the change must have been applied.");
             }
+        }
+
+        // Scenario: a ColorSpectrum whose template has only LayoutRoot and InputTarget (none of the spectrum shapes), so it
+        //     never builds its colour map. Click its input target, then press Right.
+        // Expected: the press reaches the spectrum (the press handler gives it keyboard focus) but selects no colour: no
+        //     ColorChanged, the colour stays pure blue #FF0000FF. Right then steps the hue from 240 to 241 (#FF0400FF,
+        //     exactly one ColorChanged), which shows that the control is live and only the pointer selection was skipped.
+        // Failure means: ColorSpectrum::UpdateColorFromPoint no longer ignores pointer input that arrives while there is no
+        //     colour map (it would index the empty map: crash or an arbitrary colour).
+        [TestMethod]
+        public void VerifyColorSpectrumWithoutColorMapIgnoresPointerPress()
+        {
+            using (var setup = new TestSetupHelper("ColorPickerSliderCoverage Tests"))
+            {
+                UIObject spectrum = FindElement.ById("MapLessSpectrum");
+                TextBlock resultText = new TextBlock(FindElement.ById("MapLessSpectrumText"));
+                Verify.AreEqual("changes=0;color=#FF0000FF", resultText.DocumentText, "Initial colour of the spectrum without a colour map.");
+                Verify.IsFalse(spectrum.HasKeyboardFocus, "The spectrum is not focused before the click.");
+
+                InputHelper.LeftClick(spectrum);
+                Wait.ForIdle();
+
+                Verify.IsTrue(spectrum.HasKeyboardFocus, "The press reached the spectrum's input target (its press handler focuses the spectrum).");
+                Verify.AreEqual("changes=0;color=#FF0000FF", resultText.DocumentText, "A press without a colour map must not select a colour.");
+
+                KeyboardHelper.PressKey(Key.Right);
+                Wait.ForIdle();
+
+                Verify.AreEqual("changes=1;color=#FF0400FF", resultText.DocumentText, "Right steps the hue of the focused spectrum from 240 to 241.");
+            }
+        }
+
+        // Scenario: at saturation and value 40%, the page finds with the spectrum's own colour names (its colour-name tooltip)
+        //     the colour name of hue 0 and how far it extends: hues upper..359 and 0..lower (one range that wraps around 0).
+        //     It selects the hue just before that range (upper - 1). Focus the (Hue, Saturation) spectrum and press Ctrl+Right.
+        // Expected: a large step selects the middle of the next colour name's hue range. That range has (360 - upper) +
+        //     (lower + 1) hues; when its part above 0 is the longer one (checked as a precondition) its middle lies past
+        //     359 and wraps to upper + length / 2 - 360 (within 2 hues: the step works in whole hues), which is inside
+        //     0..lower and has the wrapped colour name. Saturation and value stay 40%.
+        // Failure means: ColorHelpers FindNextNamedColor no longer brings a middle that lies past the maximum hue back into
+        //     the 0..359 range (it would select a hue above 359), or no longer finds the middle of a range that wraps around 0.
+        [TestMethod]
+        public void VerifyLargeHueStepIntoRangeWrappingZeroSelectsItsMiddle()
+        {
+            using (var setup = new TestSetupHelper("ColorPickerSliderCoverage Tests"))
+            {
+                new Button(FindElement.ById("PrepareWrapScenarioButton")).Invoke();
+                Wait.ForIdle();
+
+                string scenario = new TextBlock(FindElement.ById("WrapScenarioText")).DocumentText;
+                Log.Comment("Scenario: " + scenario);
+                var scenarioValues = ParseKeyValues(scenario);
+                Verify.IsTrue(scenarioValues.ContainsKey("upper") && scenarioValues.ContainsKey("lower") && scenarioValues.ContainsKey("name"), "The page must report the wrapped colour name and its range: " + scenario);
+                if (!scenarioValues.ContainsKey("upper") || !scenarioValues.ContainsKey("lower") || !scenarioValues.ContainsKey("name"))
+                {
+                    return;
+                }
+
+                string wrapName = scenarioValues["name"];
+                int upper = int.Parse(scenarioValues["upper"], CultureInfo.InvariantCulture);
+                int lower = int.Parse(scenarioValues["lower"], CultureInfo.InvariantCulture);
+                int partBelow360 = 360 - upper;
+                int partAbove0 = lower + 1;
+                Verify.AreNotEqual("?", wrapName, "The spectrum must show a colour name.");
+                Verify.IsTrue(upper <= 359 && upper > lower, "The colour name of hue 0 must also cover the hues just below 360: " + scenario);
+                Verify.IsTrue(partAbove0 > partBelow360 + 2, "Precondition: the part of the wrapped range above 0 (" + partAbove0 + " hues) is longer than the part below 360 (" + partBelow360 + " hues).");
+
+                TextBlock resultText = new TextBlock(FindElement.ById("WrapResultText"));
+                Verify.AreEqual("none", resultText.DocumentText);
+
+                FindElement.ById("WrapSpectrum").SetFocus();
+                Wait.ForIdle();
+                KeyboardHelper.PressKey(Key.Right, ModifierKey.Control, 1);
+                Wait.ForIdle();
+
+                string result = resultText.DocumentText;
+                Log.Comment("Result: " + result);
+                var resultValues = ParseKeyValues(result);
+                Verify.IsTrue(resultValues.ContainsKey("hue"), "Ctrl+Right must change the colour: " + result);
+                if (!resultValues.ContainsKey("hue"))
+                {
+                    return;
+                }
+
+                int hue = int.Parse(resultValues["hue"], CultureInfo.InvariantCulture);
+                int expectedHue = upper + (partBelow360 + partAbove0) / 2 - 360;
+                Verify.IsLessThanOrEqual(Math.Abs(hue - expectedHue), 2, "The hue is the middle of the wrapped range, about " + expectedHue + ": " + hue);
+                Verify.IsTrue(hue >= 0 && hue <= lower, "The middle wraps into the part of the range above 0 (0.." + lower + "): " + hue);
+                Verify.AreEqual(wrapName, resultValues["name"], "The selected colour has the wrapped colour name.");
+                Verify.AreEqual("40", resultValues["saturation"], "Saturation is not on the stepped axis.");
+                Verify.AreEqual("40", resultValues["value"], "Value is not displayed by a (Hue, Saturation) spectrum.");
+            }
+        }
+
+        // Parses "key=value;key=value" texts that the test pages report.
+        private static Dictionary<string, string> ParseKeyValues(string text)
+        {
+            var values = new Dictionary<string, string>();
+            foreach (string pair in text.Split(';'))
+            {
+                int separator = pair.IndexOf('=');
+                if (separator > 0)
+                {
+                    values[pair.Substring(0, separator)] = pair.Substring(separator + 1);
+                }
+            }
+
+            return values;
         }
 
         private static ColorPickerTests.ColorPickerTestSetupHelper SetupColorPickerPage()

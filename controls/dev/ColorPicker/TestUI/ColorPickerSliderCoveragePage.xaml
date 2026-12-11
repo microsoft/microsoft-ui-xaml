@@ -19,6 +19,32 @@
         <primitives:ColorPickerSlider x:Name="StandaloneSlider" AutomationProperties.AutomationId="StandaloneSlider"
                                       ColorChannel="Hue" Minimum="0" Maximum="359" Value="100" Width="300"
                                       ValueChanged="StandaloneSlider_ValueChanged" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <!-- A ColorSpectrum whose template has only LayoutRoot and InputTarget: without the spectrum shapes it never
+                 builds its colour map, while its input target still receives pointer input. -->
+            <primitives:ColorSpectrum x:Name="MapLessSpectrum" AutomationProperties.AutomationId="MapLessSpectrum"
+                                      Width="120" Height="120" Color="#FF0000FF"
+                                      ColorChanged="MapLessSpectrum_ColorChanged">
+                <primitives:ColorSpectrum.Template>
+                    <ControlTemplate TargetType="primitives:ColorSpectrum">
+                        <Grid x:Name="LayoutRoot">
+                            <Rectangle x:Name="InputTarget" Fill="Gray" />
+                        </Grid>
+                    </ControlTemplate>
+                </primitives:ColorSpectrum.Template>
+            </primitives:ColorSpectrum>
+            <!-- A (Hue, Saturation) spectrum with the default template, used for a large hue step into a colour name whose
+                 hue range wraps around 0. -->
+            <primitives:ColorSpectrum x:Name="WrapSpectrum" AutomationProperties.AutomationId="WrapSpectrum"
+                                      Width="120" Height="120" Components="HueSaturation"
+                                      ColorChanged="WrapSpectrum_ColorChanged" />
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="MapLessSpectrumText" AutomationProperties.AutomationId="MapLessSpectrumText" Text="changes=0;color=#FF0000FF" />
+                <Button x:Name="PrepareWrapScenarioButton" AutomationProperties.AutomationId="PrepareWrapScenarioButton" Content="Prepare hue wrap scenario" Click="PrepareWrapScenarioButton_Click" />
+                <TextBlock x:Name="WrapScenarioText" AutomationProperties.AutomationId="WrapScenarioText" Text="none" />
+                <TextBlock x:Name="WrapResultText" AutomationProperties.AutomationId="WrapResultText" Text="none" />
+            </StackPanel>
+        </StackPanel>
         <!-- Receives the ColorPicker created by NudgeNewParentedSliderButton. -->
         <StackPanel x:Name="ParentedPickerHost" />
     </StackPanel>
