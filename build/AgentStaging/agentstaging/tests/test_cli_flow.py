@@ -39,6 +39,17 @@ def leg(results, arch, build="pass", bvt="pass", failures=None, infra=""):
                                 "failures": failures or [], "buildErrors": [], "infraReason": infra}))
 
 
+class Recorder:
+    def __init__(self):
+        self.calls = []
+
+    def __getattr__(self, name):
+        def call(*args, **kwargs):
+            self.calls.append((name, args, kwargs))
+            return {"id": 1, "number": 1}
+        return call
+
+
 class ValidationFlowTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -52,19 +63,23 @@ class ValidationFlowTests(unittest.TestCase):
         self.store = FileStore(self.state_dir)
         self.store.create("state", "pipeline", PipelineState(lkgSha=self.lkg).to_dict())
         env = {"AGENT_STAGING_GIT_DIR": str(self.repo), "GATEKEEPER_TOKEN": "", "GITHUB_TOKEN": "",
-               "SYSTEM_ACCESSTOKEN": "", "TEAMS_WEBHOOK_URL": "", "GITHUB_STEP_SUMMARY": ""}
+               "SYSTEM_ACCESSTOKEN": "", "TEAMS_WEBHOOK_URL": "", "GITHUB_STEP_SUMMARY": "", "STAGING_CULPRIT_PIPELINE_ID": "7"}
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()
         self.addCleanup(patcher.stop)
+        self.github, self.ado, self.teams = Recorder(), Recorder(), Recorder()
+        clients = mock.patch.object(cli, "_clients", return_value=(self.github, self.ado, self.teams))
+        clients.start()
+        self.addCleanup(clients.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def cli(self, *argv):
+    def cli(self, *argv, dry_run=False):
         out = io.StringIO()
         with redirect_stdout(out):
-            code = cli.main(["--store", f"file:{self.state_dir}", "--dry-run", *argv])
-        return code, out.getvalue()
+            code = cli.main(["--store", f"file:{self.state_dir}", *(["--dry-run"] if dry_run else []), *argv])
+        return code, out.getvalue() + "\n".join(str(c) for c in self.github.calls + self.ado.calls + self.teams.calls)
 
     def plan(self, head):
         path = Path(self.tmp.name) / f"plan-{head[:7]}.json"
@@ -72,12 +87,13 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual(code, 0)
         return path, json.loads(path.read_text())
 
-    def finish(self, plan_path, run_id, **leg_args):
+    def finish(self, plan_path, run_id, dry_run=False, **leg_args):
         results = Path(self.tmp.name) / f"results-{run_id}"
         leg(results, "x64fre", **leg_args.get("x64", {}))
         leg(results, "arm64fre", **leg_args.get("arm64", {}))
         return self.cli("validation-finish", "--plan", str(plan_path), "--results", str(results),
-                        "--run-id", str(run_id), "--out", str(Path(self.tmp.name) / f"run-{run_id}.json"))
+                        "--run-id", str(run_id), "--out", str(Path(self.tmp.name) / f"run-{run_id}.json"),
+                        dry_run=dry_run)
 
     def state(self):
         return PipelineState.from_dict(self.store.get("state", "pipeline").value)
@@ -110,13 +126,14 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertTrue(self.state().frozen)
         self.assertEqual(self.state().consecutiveFailures, 1)
         self.assertEqual(len(self.store.list("incidents")), 1)
-        self.assertIn("culprit-search", out)
+        self.assertIn("queue_build", out, "culprit search queues the culprit pipeline")
+        self.assertEqual(self.store.list("incidents")[0][1].value["state"], "culprit-search")
 
         head = commit(self.repo, "docs/x.md", "Docs (#202)")
         plan_path, _ = self.plan(head)
         code, out = self.finish(plan_path, 11, **failing)
         self.assertEqual(self.state().consecutiveFailures, 2)
-        self.assertIn("revert", out)
+        self.assertIn("/approve-revert", out)
         self.assertEqual(len(self.store.list("incidents")), 1, "repeat failure attaches to the open incident")
 
         head = commit(self.repo, "docs/y.md", "Docs (#203)")
@@ -153,6 +170,42 @@ class ValidationFlowTests(unittest.TestCase):
                            "--run-id", "40", "--out", str(Path(self.tmp.name) / "run-40.json"))
         self.assertEqual(code, 1)
         self.assertFalse(self.state().frozen)
+
+
+    def test_dry_run_never_writes_the_real_store(self):
+        head = commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Break (#601)")
+        plan_path, _ = self.plan(head)
+        before = {t: [k for k, _ in self.store.list(t)] for t in ("state", "incidents", "runs", "lkg")}
+        self.finish(plan_path, 50, dry_run=True, x64={"bvt": "fail", "failures": [{"test": "T::x", "arch": "x64fre"}]})
+        after = {t: [k for k, _ in self.store.list(t)] for t in ("state", "incidents", "runs", "lkg")}
+        self.assertEqual(before, after)
+        self.assertEqual(self.state().consecutiveFailures, 0)
+
+
+class ReviewPrepareTests(unittest.TestCase):
+    def test_request_matches_cortex_contract(self):
+        from agentstaging import config
+
+        request, pre = cli.review_request(config.load_policy(), "verifier", 13001, "a" * 40, "b" * 40, "C:/runs/13001")
+        self.assertEqual(request["review_role"], "verifier")
+        self.assertEqual(request["expected_target_ref"], "staging/agentic_signoff")
+        self.assertTrue(request["run_root"].replace("\\", "/").endswith("/verifier"))
+        self.assertEqual({s["role"] for s in request["seats"]},
+                         {"cortex-winui_architect", "winui-cortex-reviewer", "cortex-winui_regression_reviewer"})
+        self.assertEqual(len({s["id"] for s in request["seats"]}), len(request["seats"]))
+        self.assertNotIn("publication_consent", request)
+        self.assertEqual(pre["target"], {"provider": "github", "repository": "microsoft/microsoft-ui-xaml",
+                                         "base_branch": "staging/agentic_signoff", "pr": 13001, "head": "a" * 40})
+        self.assertEqual(pre["permissions"], ["run-local-review"])
+
+    def test_culprit_input_skips_sync_commits(self):
+        run = {"runId": 5, "sha": "h" * 40, "lkgSha": "l" * 40, "buildErrors": [{"file": "a.cpp", "line": 3}],
+               "failures": [{"test": "T.x", "signature": "boom"}],
+               "window": [{"sha": "1" * 40, "pr": 11, "files": ["a.cpp"], "kind": "agent"},
+                          {"sha": "2" * 40, "pr": 0, "files": [], "kind": "sync"}]}
+        doc = cli.culprit_input(run)
+        self.assertEqual([p["pr"] for p in doc["prs"]], [11])
+        self.assertEqual(doc["failures"][0]["message"], "boom")
 
 
 if __name__ == "__main__":

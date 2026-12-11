@@ -145,8 +145,15 @@ def _store(args):
     spec = args.store or os.environ.get("AGENT_STAGING_STORE") or f"file:{config.REPO_ROOT / 'build/AgentStaging/.state'}"
     if spec.startswith("azuretable:"):
         token = os.environ.get("AGENT_STAGING_STORE_TOKEN")
-        return open_store(spec, token_provider=lambda: token)
-    return open_store(spec)
+        store = open_store(spec, token_provider=lambda: token)
+    else:
+        store = open_store(spec)
+    if args.dry_run:
+        import tempfile
+        from .store import snapshot
+
+        return snapshot(store, tempfile.mkdtemp(prefix="agentstaging-dryrun-"))
+    return store
 
 
 # ---------------------------------------------------------------- commands
@@ -390,6 +397,7 @@ def cmd_promotion_monitor(args):
     now = now_utc()
     executor = _executor(args, store, now=now)
     github, ado = executor.github, executor.ado
+    main_status = _main_status(ado)
     for key, stored in store.list("promotions"):
         record = stored.value
         if record.get("state") != "open" or not record.get("pr"):
@@ -408,6 +416,11 @@ def cmd_promotion_monitor(args):
                    "expectedHeadSha": record.get("expectedHeadSha", ""), "openedAt": record.get("openedAt", ""),
                    "checks": github.list_check_conclusions(pr["head"]["sha"])}
         runs = ado.builds_with_jobs(PROMOTION_PIPELINE_ID, f"refs/pull/{record['pr']}/merge") if ado else []
+        _enrich_runs(ado, runs)
+        record = dict(record, mainStatus=main_status, promotionAttempts=load_state(store).promotionAttempts)
+        if not record.get("promotion"):
+            record["promotion"] = {"pr": record["pr"], "attempts": record["promotionAttempts"],
+                                   "lkgSha": record.get("lkgSha", "")}
         deferred = record.get("deferred", [])
         due = [a for a in deferred if a.get("notBefore", "") <= utc_iso(now)]
         if due and runs:
@@ -420,6 +433,110 @@ def cmd_promotion_monitor(args):
     return 0
 
 
+def _enrich_runs(ado, runs):
+    """Attach failed test names and infra flags to failed jobs so promotion failures classify correctly."""
+    from . import classifier
+
+    patterns = [re.compile(p, re.IGNORECASE) for p in classifier.DEFAULT_INFRA_SIGNATURES]
+    for run in runs:
+        if str(run.get("result", "")).lower() not in ("failed", "partiallysucceeded", "canceled"):
+            continue
+        failed_tests = []
+        if ado is not None:
+            failed_tests = sorted({r.get("testCaseTitle") or r.get("automatedTestName", "")
+                                   for r in (ado.get_test_results(run["id"]) or [])} - {""})
+        for job in run.get("jobs", []):
+            if str(job.get("result", "")).lower() not in ("failed", "canceled"):
+                continue
+            messages = " ".join(job.get("issues", []))
+            job["infra"] = any(p.search(messages) for p in patterns) or str(job.get("result")).lower() == "canceled"
+            if "build" not in job.get("name", "").lower():
+                job["failedTests"] = failed_tests
+
+
+def _main_status(ado):
+    """Health of main from the latest completed run of the main CI pipeline (default WinUI-Nightly)."""
+    if ado is None:
+        return {"failingTests": [], "green": True}
+    definition = int(os.environ.get("MAIN_STATUS_PIPELINE_ID", "106504"))
+    builds = [b for b in ado.list_builds(definition, MAIN_BRANCH, 5) if b.get("status") == "completed"]
+    if not builds:
+        return {"failingTests": [], "green": True}
+    latest = builds[0]
+    failing = sorted({r.get("testCaseTitle") or r.get("automatedTestName", "")
+                      for r in (ado.get_test_results(latest["id"]) or [])} - {""})
+    return {"failingTests": failing, "green": latest.get("result") == "succeeded", "buildId": latest["id"]}
+
+
+def review_request(policy, role, pr, head, target, run_root, repo="microsoft/microsoft-ui-xaml"):
+    """Cortex winui-pr-review launch request and pre-approval for one staging review run (WI-22/23/25a)."""
+    cortex = policy["review"]["cortex"]
+    seats = [{"id": f"{r.split('_')[-1].replace('-', '')}{i}", "role": r, "model": m}
+             for r in cortex["roles"] for i, m in enumerate(cortex["models"][role])]
+    request = {"url": f"https://github.com/{repo}/pull/{pr}", "head": head, "target": target, "seats": seats,
+               "active_seconds": cortex["activeSeconds"], "discussion_rounds": cortex["discussionRounds"],
+               "turn_seconds": cortex["turnSeconds"], "run_root": str(Path(run_root) / role),
+               "review_role": role, "expected_target_ref": STAGING_BRANCH}
+    preapproval = {"kind": "cortex-pr-review-preapproval", "policy": "winui-staging-agentic-signoff",
+                   "target": {"provider": "github", "repository": repo, "base_branch": STAGING_BRANCH,
+                              "pr": int(pr), "head": head},
+                   "roles": [role],
+                   "approved_by": f"policy:.github/agent-staging/agent-review-policy.json#{config.policy_hash(policy)}",
+                   "permissions": ["run-local-review"]}
+    return request, preapproval
+
+
+def cmd_review_prepare(args):
+    request, preapproval = review_request(config.load_policy(), args.role, args.pr, args.head, args.target,
+                                          args.run_root, args.repo)
+    _write_json(args.request_out, request)
+    _write_json(args.preapproval_out, preapproval)
+    print(f"prepared {args.role} review for PR {args.pr} at {args.head[:10]}")
+    return 0
+
+
+def culprit_input(run: dict, area_owners=None) -> dict:
+    """Cortex winui-staging-culprit validation_file from a stored ValidationRun."""
+    from . import area_tests
+
+    prs = []
+    for commit in run.get("window", []):
+        if commit.get("kind") == "sync" or not commit.get("pr"):
+            continue
+        prs.append({"pr": commit["pr"], "sha": commit["sha"], "title": commit.get("title", ""),
+                    "files": commit.get("files", []), "tests": commit.get("tests", []),
+                    "areas": area_tests.areas_for_files(commit.get("files", []), area_owners) if area_owners else []})
+    return {"run": {"id": str(run["runId"]), "head": run["sha"], "lkg": run.get("lkgSha", "")},
+            "build_errors": [{"file": e.get("file", ""), "line": e.get("line") or 0, "code": e.get("code", ""),
+                              "message": e.get("message", "")} for e in run.get("buildErrors", [])],
+            "failures": [{"test": f["test"], "area": "", "message": f.get("message") or f.get("signature", ""),
+                          "stack": []} for f in run.get("failures", [])],
+            "prs": prs}
+
+
+def cmd_review_start(args):
+    github, _, _ = _clients(args)
+    for name in ("winui-agent-review/primary", "winui-agent-review/verifier"):
+        if github and not args.dry_run:
+            github.create_check_run(args.head, name, status="in_progress", title="Agent review running",
+                                    summary=f"Started at {utc_iso(now_utc())}")
+        print(f"{name}: in_progress")
+    return 0
+
+
+def cmd_culprit_input(args):
+    from .models import Incident
+
+    store = _store(args)
+    incident = Incident.from_dict(store.get("incidents", args.incident).value)
+    run = store.get("runs", incident.runId)
+    if run is None:
+        print(f"run {incident.runId} for {incident.id} not found")
+        return 1
+    _write_json(args.out, culprit_input(run.value, config.load_area_owners()))
+    return 0
+
+
 def cmd_probe_plan(args):
     from . import culprit
     from .models import Incident
@@ -428,10 +545,27 @@ def cmd_probe_plan(args):
     incident = Incident.from_dict(store.get("incidents", args.incident).value)
     run = store.get("runs", incident.runId)
     commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
+    if args.ranked and Path(args.ranked).exists():
+        ranked = _read_json(args.ranked)
+        if ranked.get("status") == "ranked":
+            order = [r["pr"] for r in ranked.get("ranked", [])]
+            store.update("incidents", incident.id, lambda v: dict(v, suspects=order))
+            incident.suspects = order
     results = store.get("probes", args.incident)
     results = results.value if results else {}
-    plan = {"incident": incident.id, "probeFirst": culprit.probe_plan(commits, incident.suspects),
-            "nextBisect": culprit.next_bisect(commits, results), "results": results}
+    by_pr = {c.pr: c for c in commits}
+    failing = sorted({f["test"] for f in (run.value.get("failures", []) if run else [])})
+    archs = sorted({f.get("arch") for f in (run.value.get("failures", []) if run else []) if f.get("arch")}) \
+        or ["x64fre"]
+    first = [n for n in culprit.probe_plan(commits, incident.suspects) if n in by_pr]
+    next_sha = culprit.next_bisect(commits, results)
+    targets = [by_pr[n].sha for n in first[:3] if by_pr[n].sha not in results]
+    if next_sha and next_sha not in targets and next_sha not in results:
+        targets.append(next_sha)
+    plan = {"incident": incident.id, "probeFirst": first, "nextBisect": next_sha, "results": results,
+            "probes": [{"sha": sha, "tests": failing, "archs": archs,
+                        "includeScenarioTests": any("InteractionTests" in t or "AppTests" in t for t in failing)}
+                       for sha in targets]}
     _write_json(args.out, plan)
     print(json.dumps(plan, indent=2))
     return 0
@@ -449,6 +583,8 @@ def cmd_probe_record(args):
     commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
     if culprit.next_bisect(commits, results) is None:
         verdict = culprit.confirm(results, commits)
+        if incident.state == "open":
+            incidents.transition(store, incident.id, "culprit-search", "probe", "probe results", now)
         if verdict["status"] == "confirmed":
             store.update("incidents", incident.id, lambda v: dict(v, culprits=verdict["culprits"]))
             incidents.transition(store, incident.id, INCIDENT_CULPRIT_CONFIRMED, "probe", "confirmed by probe", now)
@@ -474,7 +610,12 @@ def cmd_review_decide(args):
     for check in checks:
         _summary(f"### {check.name}: {check.conclusion}\n\n{check.title}\n\n{check.summary}")
         if github and not args.dry_run:
-            github.create_check_run(args.head, check.name, check.conclusion, check.title, check.summary)
+            if check.conclusion == "pending":
+                github.create_check_run(args.head, check.name, status="in_progress", title=check.title,
+                                        summary=check.summary)
+            else:
+                github.create_check_run(args.head, check.name, conclusion=check.conclusion, title=check.title,
+                                        summary=check.summary)
     return 0
 
 
@@ -548,15 +689,19 @@ def cmd_revert_execute(args):
             print(f"{incident.id} has no confirmed culprit; use --rollback or confirm a culprit first")
             return 1
         plan = revert.plan_revert(commits, set(incident.culprits))
+    if incident.revertPlan.get("revertPr"):
+        print(f"{incident.id} already has revert PR #{incident.revertPlan['revertPr']}")
+        return 0
     shas = plan.get("shas", []) + plan.get("mergeReverts", [])
     body = (f"Automated revert for staging incident {incident.id}.\n\nReverted PRs (newest first): "
             + ", ".join(f"#{n}" for n in plan.get("revert", [])) + f"\n\nReason: {plan.get('reason', '')}\n\n"
             "The revert tree is built and BVT-validated (`mode=verify-branch`) before the Gatekeeper merges it.")
+    if incident.state != INCIDENT_REVERTING:
+        incidents.transition(store, incident.id, INCIDENT_REVERTING, args.actor, "revert approved", now)
     pr = _revert_branch(incident.id, shas, plan.get("title") or f"Revert staging incident {incident.id}", body,
                         args, executor)
     if pr is not None:
         store.update("incidents", incident.id, lambda v: dict(v, revertPlan=dict(plan, revertPr=pr["number"])))
-        incidents.transition(store, incident.id, INCIDENT_REVERTING, args.actor, "revert PR opened", now)
         for number in plan.get("revert", []):
             executor.run([{"type": "notify", "pr": number, "channel": "pr-comment",
                            "body": f"This PR is being reverted from `{STAGING_BRANCH}` by #{pr['number']} "
@@ -636,7 +781,8 @@ def cmd_process_requests(args):
                     else:
                         conclusion, title = "success", f"Overridden by @{request['actor']}"
                     for check in checks:
-                        executor.github.create_check_run(head, check, conclusion, title, request.get("reason", ""))
+                        executor.github.create_check_run(head, check, conclusion=conclusion, title=title,
+                                                         summary=request.get("reason", ""))
             else:
                 result = f"skipped: no processor for {name}"
         except Exception as error:  # record and continue with the next request
@@ -694,6 +840,7 @@ def build_parser():
     p = sub.add_parser("promotion-cut"); p.set_defaults(func=cmd_promotion_cut)
     p = sub.add_parser("promotion-monitor"); p.set_defaults(func=cmd_promotion_monitor)
     p = sub.add_parser("probe-plan"); p.add_argument("--incident", required=True); p.add_argument("--out", required=True)
+    p.add_argument("--ranked", help="Cortex winui-staging-culprit output (ranked.json)")
     p.set_defaults(func=cmd_probe_plan)
     p = sub.add_parser("probe-record"); p.add_argument("--incident", required=True); p.add_argument("--sha", required=True)
     p.add_argument("--result", required=True, choices=["pass", "fail", "unbuildable"]); p.set_defaults(func=cmd_probe_record)
@@ -707,6 +854,14 @@ def build_parser():
     p.add_argument("--rollback", action="store_true"); p.add_argument("--actor", default="gatekeeper")
     p.set_defaults(func=cmd_revert_execute)
     p = sub.add_parser("process-requests"); p.set_defaults(func=cmd_process_requests)
+    p = sub.add_parser("review-prepare"); p.add_argument("--role", required=True, choices=["primary", "verifier"])
+    p.add_argument("--pr", required=True, type=int); p.add_argument("--head", required=True)
+    p.add_argument("--target", required=True); p.add_argument("--run-root", required=True)
+    p.add_argument("--request-out", required=True); p.add_argument("--preapproval-out", required=True)
+    p.set_defaults(func=cmd_review_prepare)
+    p = sub.add_parser("review-start"); p.add_argument("--head", required=True); p.set_defaults(func=cmd_review_start)
+    p = sub.add_parser("culprit-input"); p.add_argument("--incident", required=True); p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_culprit_input)
     p = sub.add_parser("bvt-admission"); p.add_argument("--stats", required=True); p.add_argument("--frozen")
     p.add_argument("--out", required=True); p.set_defaults(func=cmd_bvt_admission)
     p = sub.add_parser("audit-export"); p.add_argument("--since", required=True); p.add_argument("--until", required=True)

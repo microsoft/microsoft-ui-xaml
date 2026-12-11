@@ -170,6 +170,14 @@ class Executor:
                                 green_after=utc_iso(self.now))
 
     def _culprit_search(self, action):
+        from . import incidents
+        from .models import INCIDENT_CULPRIT_SEARCH, INCIDENT_OPEN
+
+        incident = action.get("incident")
+        if incident and self.store is not None:
+            stored = self.store.get("incidents", incident)
+            if stored and stored.value.get("state") == INCIDENT_OPEN:
+                incidents.transition(self.store, incident, INCIDENT_CULPRIT_SEARCH, "controller", "culprit search", self.now)
         definition = self.pipelines.get("culprit")
         params = {k: str(v) for k, v in (("incidentId", action.get("incident")), ("promotionPr", action.get("pr")),
                                          ("lkgSha", action.get("lkgSha")), ("runId", action.get("runId"))) if v}
@@ -211,7 +219,7 @@ class Executor:
                                                                          **{key: (v.get("reruns") or {}).get(key, 0) + 1})))
 
     def _merge(self, action):
-        self.github.merge_pr(action["pr"], action["sha"], action.get("method", "merge"))
+        self.github.merge_pr(action["pr"], action.get("sha") or action["expectedHeadSha"], action.get("method", "merge"))
 
     def _add_label(self, action):
         self.github.add_labels(action["pr"], [action["label"]] if "label" in action else action["labels"])
@@ -228,9 +236,11 @@ class Executor:
 
     def _update_promotion_record(self, action):
         record = action.get("record") or {}
-        build = str(action.get("buildId", ""))
+        build = action.get("buildId")
         self._promotion(action["pr"], lambda v: dict(v, promotion=record,
-                                                     classified=sorted(set(v.get("classified", []) + [build]))))
+                                                     classified=v.get("classified", []) + [build]))
+        if "attempts" in record:
+            self._state(lambda s: _set(s, promotionAttempts=int(record["attempts"])))
 
     def _stop_monitoring(self, action):
         self._promotion(action["pr"], lambda v: dict(v, state="stopped", stopReason=action.get("reason", "")))

@@ -98,5 +98,37 @@ class ExecutorTests(unittest.TestCase):
         self.assertTrue(PipelineState.from_dict(self.store.get("state", "pipeline").value).frozen)
 
 
+    def test_monitor_merge_action_executes(self):
+        from agentstaging import monitor
+
+        pr = {"number": 55, "approvals": ["a", "b"], "requiredApprovals": 2, "mergeable": True, "headSha": "h1",
+              "expectedHeadSha": "h1", "openedAt": utc_iso(NOW), "checks": {"WinUI-GitHub-PR (OneBranch)": "success"}}
+        self.executor.run(monitor.monitor_step(pr, [], {"pr": 55}, NOW))
+        merge = [c for c in self.github.calls if c[0] == "merge_pr"]
+        self.assertEqual(merge[0][1], (55, "h1", "merge"))
+
+    def test_classified_build_is_not_reclassified(self):
+        from agentstaging import monitor
+
+        run = {"id": 101, "result": "failed", "attempt": 1,
+               "jobs": [{"name": "Build x86", "result": "failed", "kind": "build"}]}
+        pr = {"number": 55, "approvals": [], "headSha": "h", "expectedHeadSha": "h", "openedAt": utc_iso(NOW),
+              "checks": {}}
+        for _ in range(3):
+            record = self.store.get("promotions", "promote/20261211-0230").value
+            self.executor.run(monitor.monitor_step(pr, [run], record, NOW))
+        record = self.store.get("promotions", "promote/20261211-0230").value
+        self.assertEqual(record["classified"], [101])
+
+    def test_culprit_search_moves_incident_and_revert_can_follow(self):
+        from agentstaging.models import Incident
+
+        self.store.create("incidents", "INC-9", Incident(id="INC-9", kind="staging-break", state="open",
+                                                         openedAt=utc_iso(NOW)).to_dict())
+        self.executor.run([{"type": "culprit-search", "incident": "INC-9"},
+                           {"type": "revert", "incident": "INC-9", "approvalRequired": True}])
+        self.assertEqual(self.store.get("incidents", "INC-9").value["state"], "revert-pending")
+
+
 if __name__ == "__main__":
     unittest.main()

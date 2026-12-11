@@ -1,0 +1,134 @@
+# WinUI-Staging-AgentReview (WI-23): two independent Cortex winui-pr-review runs (primary, verifier) on every PR
+# into staging/agentic_signoff. The Gatekeeper App publishes winui-agent-review/primary and /verifier, which the
+# staging ruleset requires. Register under \AgentStaging (WI-35); needs the AgentStaging-Secrets variable group,
+# the AgentStaging-Cortex GitHub service connection for gim-home/winui-cortex, and model entitlement (WI-11).
+
+trigger: none
+
+pr:
+  branches:
+    include:
+      - staging/agentic_signoff
+  drafts: false
+
+resources:
+  repositories:
+    - repository: cortex
+      type: github
+      name: gim-home/winui-cortex
+      endpoint: AgentStaging-Cortex
+      ref: refs/heads/main
+
+variables:
+  - group: AgentStaging-Secrets
+  - name: PYTHONPATH
+    value: $(Build.SourcesDirectory)/self/build/AgentStaging
+  - name: ReviewRoot
+    value: $(Agent.TempDirectory)/agent-review
+
+jobs:
+  - job: AgentReview
+    displayName: Agent review (primary + verifier)
+    timeoutInMinutes: 300
+    pool:
+      name: $(AgentReviewPool)
+    steps:
+      - checkout: self
+        path: s/self
+        fetchDepth: 0
+      - checkout: cortex
+        path: s/cortex
+        fetchDepth: 1
+
+      - task: UsePythonVersion@0
+        inputs:
+          versionSpec: "3.12"
+
+      - pwsh: python -m pip install --disable-pip-version-check -r build/AgentStaging/requirements.txt
+        workingDirectory: $(Build.SourcesDirectory)/self
+        displayName: Install dependencies
+
+      - pwsh: ./build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId "$(GATEKEEPER_APP_ID)" -PrivateKeyPem $env:GATEKEEPER_PRIVATE_KEY -SetPipelineVariable
+        workingDirectory: $(Build.SourcesDirectory)/self
+        displayName: Gatekeeper token
+        env:
+          GATEKEEPER_PRIVATE_KEY: $(GATEKEEPER_PRIVATE_KEY)
+
+      - pwsh: |
+          $head = "$(System.PullRequest.SourceCommitId)"
+          $target = (git rev-parse "origin/$(System.PullRequest.TargetBranch)").Trim()
+          Write-Host "##vso[task.setvariable variable=ReviewHead]$head"
+          Write-Host "##vso[task.setvariable variable=ReviewTarget]$target"
+          Write-Host "##vso[task.setvariable variable=ReviewStartedAt]$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+          python -m agentstaging review-start --head $head
+        workingDirectory: $(Build.SourcesDirectory)/self
+        displayName: Mark checks in progress
+        env:
+          GATEKEEPER_TOKEN: $(GATEKEEPER_TOKEN)
+
+      - pwsh: |
+          $result = & ./harness/orchestrator/workflows/pr-review/Build-PrReview.ps1 -OutputRoot "$(ReviewRoot)/host" | ConvertFrom-Json
+          Write-Host "##vso[task.setvariable variable=ReviewHostDll]$($result.host_dll)"
+        workingDirectory: $(Build.SourcesDirectory)/cortex
+        displayName: Build Cortex review host
+
+      - pwsh: |
+          foreach ($role in 'primary', 'verifier') {
+            python -m agentstaging review-prepare --role $role --pr $(System.PullRequest.PullRequestNumber) `
+              --head $(ReviewHead) --target $(ReviewTarget) --run-root "$(ReviewRoot)/runs/$(System.PullRequest.PullRequestNumber)-$(ReviewHead)" `
+              --request-out "$(ReviewRoot)/$role-request.json" --preapproval-out "$(ReviewRoot)/$role-preapproval.json"
+          }
+        workingDirectory: $(Build.SourcesDirectory)/self
+        displayName: Prepare review requests
+
+      # Exit codes from pipeline.py: 0 clean, 1 findings, 2 incomplete. All three are decided by review-decide.
+      - pwsh: |
+          python -B harness/orchestrator/workflows/pr-review/pipeline.py --role primary `
+            --request "$(ReviewRoot)/primary-request.json" --preapproval "$(ReviewRoot)/primary-preapproval.json" `
+            --task-id "$(CortexTaskId)" --task-session-id "$(Build.BuildId)-primary" --host-dll "$(ReviewHostDll)" `
+            --result-out "$(ReviewRoot)/primary-result.json" --log-file "$(ReviewRoot)/primary.log"
+          if ($LASTEXITCODE -gt 2) { exit $LASTEXITCODE }
+          exit 0
+        workingDirectory: $(Build.SourcesDirectory)/cortex
+        displayName: Primary review
+
+      - pwsh: |
+          python -B harness/orchestrator/workflows/pr-review/pipeline.py --role verifier `
+            --request "$(ReviewRoot)/verifier-request.json" --preapproval "$(ReviewRoot)/verifier-preapproval.json" `
+            --task-id "$(CortexTaskId)" --task-session-id "$(Build.BuildId)-verifier" --host-dll "$(ReviewHostDll)" `
+            --primary-result "$(ReviewRoot)/primary-result.json" `
+            --result-out "$(ReviewRoot)/verifier-result.json" --log-file "$(ReviewRoot)/verifier.log"
+          if ($LASTEXITCODE -gt 2) { exit $LASTEXITCODE }
+          exit 0
+        workingDirectory: $(Build.SourcesDirectory)/cortex
+        displayName: Verifier review
+        condition: succeededOrFailed()
+
+      - pwsh: |
+          if (-not (Test-Path "$(ReviewRoot)/primary-result.json")) {
+            '{"status":"incomplete","request_complete":false,"operation_complete":false,"clean":false,"findings":[],"reason":"primary review produced no result"}' |
+              Set-Content "$(ReviewRoot)/primary-result.json"
+          }
+          python -m agentstaging review-decide --primary "$(ReviewRoot)/primary-result.json" `
+            --verifier "$(ReviewRoot)/verifier-result.json" --head $(ReviewHead) --base $(ReviewTarget) `
+            --started-at $(ReviewStartedAt)
+        workingDirectory: $(Build.SourcesDirectory)/self
+        displayName: Publish agent review checks
+        condition: always()
+        env:
+          GATEKEEPER_TOKEN: $(GATEKEEPER_TOKEN)
+
+      # Only verdicts and logs leave the agent; Cortex run directories stay private.
+      - pwsh: |
+          New-Item -ItemType Directory -Force "$(Build.ArtifactStagingDirectory)/review" | Out-Null
+          Get-ChildItem "$(ReviewRoot)/*" -File -Include *-result.json, *.log -ErrorAction SilentlyContinue |
+            Copy-Item -Destination "$(Build.ArtifactStagingDirectory)/review"
+        displayName: Collect verdicts
+        condition: always()
+
+      - task: PublishPipelineArtifact@1
+        displayName: Publish review results
+        condition: always()
+        inputs:
+          targetPath: $(Build.ArtifactStagingDirectory)/review
+          artifact: agent-review-$(System.JobAttempt)

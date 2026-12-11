@@ -71,6 +71,35 @@ class FileStoreTests(unittest.TestCase):
         self.assertIsNotNone(self.store.get("lkg", "staging-lkg/20261211-0900"))
 
 
+class AzureKeyEncodingTests(unittest.TestCase):
+    def test_forbidden_characters_round_trip(self):
+        from agentstaging.store import decode_table_key, encode_table_key
+
+        for key in ("staging-lkg/20261211-0800", "promote/x", "a~b", "a\\b#c?d", "~s"):
+            encoded = encode_table_key(key)
+            self.assertFalse(set("/\\#?") & set(encoded), encoded)
+            self.assertEqual(decode_table_key(encoded), key)
+
+    def test_prefix_is_preserved(self):
+        from agentstaging.store import encode_table_key
+
+        self.assertTrue(encode_table_key("staging-lkg/2026").startswith("staging-lkg~s2026"))
+        self.assertTrue(encode_table_key("staging-lkg/20261211").startswith(encode_table_key("staging-lkg/2026")))
+
+
+class SnapshotTests(unittest.TestCase):
+    def test_snapshot_isolates_writes(self):
+        from agentstaging.store import snapshot
+
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            real = FileStore(a)
+            real.create("state", "pipeline", {"n": 1})
+            scratch = snapshot(real, b)
+            scratch.update("state", "pipeline", lambda v: dict(v, n=2))
+            self.assertEqual(real.get("state", "pipeline").value, {"n": 1})
+            self.assertEqual(scratch.get("state", "pipeline").value, {"n": 2})
+
+
 class OpenStoreTests(unittest.TestCase):
     def test_file_spec(self):
         with tempfile.TemporaryDirectory() as tmp:

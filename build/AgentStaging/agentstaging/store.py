@@ -158,6 +158,30 @@ class FileStore(Store):
         return out
 
 
+_KEY_ESCAPES = (("~", "~~"), ("/", "~s"), ("\\", "~b"), ("#", "~h"), ("?", "~q"), ("\t", "~t"), ("\n", "~n"))
+
+
+def encode_table_key(key: str) -> str:
+    """Azure Table forbids / \\ # ? and control characters in keys; escape them reversibly with '~'."""
+    out = []
+    for ch in key:
+        out.append(next((enc for raw, enc in _KEY_ESCAPES if raw == ch), ch))
+    return "".join(out)
+
+
+def decode_table_key(key: str) -> str:
+    out, i = [], 0
+    while i < len(key):
+        if key[i] == "~" and i + 1 < len(key):
+            pair = key[i:i + 2]
+            out.append(next((raw for raw, enc in _KEY_ESCAPES if enc == pair), pair))
+            i += 2
+        else:
+            out.append(key[i])
+            i += 1
+    return "".join(out)
+
+
 class AzureTableStore(Store):
     """Azure Table Storage. Each entity: PartitionKey=table, RowKey=key, Data=<json>.
 
@@ -195,8 +219,8 @@ class AzureTableStore(Store):
             raise
 
     def _entity_url(self, table, key):
-        pk = table.replace("'", "''")
-        rk = key.replace("'", "''")
+        pk = encode_table_key(table).replace("'", "''")
+        rk = encode_table_key(key).replace("'", "''")
         return f"{self.base}/{self.table}(PartitionKey='{_safe(pk)}',RowKey='{_safe(rk)}')"
 
     def get(self, table, key):
@@ -206,30 +230,48 @@ class AzureTableStore(Store):
         return Stored(json.loads(body["Data"]), headers.get("ETag", "") or body.get("odata.etag", ""))
 
     def create(self, table, key, value):
-        entity = {"PartitionKey": table, "RowKey": key, "Data": json.dumps(value, sort_keys=True)}
+        entity = {"PartitionKey": encode_table_key(table), "RowKey": encode_table_key(key),
+                  "Data": json.dumps(value, sort_keys=True)}
         _, _, headers = self._request("POST", f"{self.base}/{self.table}", entity, {"Prefer": "return-no-content"})
         return headers.get("ETag", "")
 
     def replace(self, table, key, value, etag):
-        entity = {"PartitionKey": table, "RowKey": key, "Data": json.dumps(value, sort_keys=True)}
+        entity = {"PartitionKey": encode_table_key(table), "RowKey": encode_table_key(key),
+                  "Data": json.dumps(value, sort_keys=True)}
         _, _, headers = self._request("PUT", self._entity_url(table, key), entity, {"If-Match": etag})
         return headers.get("ETag", "")
 
     def list(self, table, prefix=""):
-        flt = f"PartitionKey eq '{table}'"
+        quoted_table = encode_table_key(table).replace("'", "''")
+        flt = f"PartitionKey eq '{quoted_table}'"
         if prefix:
-            flt += f" and RowKey ge '{prefix}' and RowKey lt '{prefix}\uffff'"
+            quoted = encode_table_key(prefix).replace("'", "''")
+            flt += f" and RowKey ge '{quoted}' and RowKey lt '{quoted}\uffff'"
         base_url = f"{self.base}/{self.table}()?$filter={urllib.parse.quote(flt)}"
         url, out = base_url, []
         while url:
             _, body, headers = self._request("GET", url)
             for entity in (body or {}).get("value", []):
-                out.append((entity["RowKey"], Stored(json.loads(entity["Data"]), entity.get("odata.etag", ""))))
+                out.append((decode_table_key(entity["RowKey"]),
+                            Stored(json.loads(entity["Data"]), entity.get("odata.etag", ""))))
             next_pk = headers.get("x-ms-continuation-NextPartitionKey")
             next_rk = headers.get("x-ms-continuation-NextRowKey") or ""
             url = (f"{base_url}&NextPartitionKey={urllib.parse.quote(next_pk)}"
                    f"&NextRowKey={urllib.parse.quote(next_rk)}") if next_pk else None
         return sorted(out, key=lambda item: item[0])
+
+
+TABLES = ("state", "incidents", "lkg", "runs", "promotions", "requests", "audit", "adotasks", "probes", "escapes",
+          "locks")
+
+
+def snapshot(store: Store, root, tables=TABLES) -> "FileStore":
+    """Copy the store into a scratch FileStore so dry runs never write real state."""
+    scratch = FileStore(root)
+    for table in tables:
+        for key, stored in store.list(table):
+            scratch.create(table, key, stored.value)
+    return scratch
 
 
 def open_store(spec: str, token_provider=None) -> Store:

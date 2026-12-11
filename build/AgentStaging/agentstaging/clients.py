@@ -213,7 +213,8 @@ class AzureDevOps:
         runs = []
         for build in self.list_builds(definition, branch, top):
             jobs = [{"name": r.get("name", ""), "result": r.get("result") or r.get("state", ""),
-                     "attempt": r.get("attempt", 1), "id": r.get("id")}
+                     "attempt": r.get("attempt", 1), "id": r.get("id"),
+                     "issues": [i.get("message", "") for i in (r.get("issues") or [])]}
                     for r in self.get_timeline(build["id"]) if r.get("type") == "Job"]
             runs.append({"id": build["id"], "result": build.get("result") or build.get("status", ""),
                          "attempt": max([j["attempt"] for j in jobs] or [1]), "jobs": jobs,

@@ -71,7 +71,7 @@ class TransitionTests(IncidentTestCase):
     def test_illegal_transitions(self):
         inc = incidents.open_or_attach(self.store, make_run(), NOW)
         with self.assertRaises(ValueError):
-            incidents.transition(self.store, inc.id, "reverting", "x", "skip", NOW)
+            incidents.transition(self.store, inc.id, "culprit-confirmed", "x", "skip the search", NOW)
         with self.assertRaises(ValueError):
             incidents.transition(self.store, inc.id, "bogus", "x", "", NOW)
         incidents.transition(self.store, inc.id, "superseded", "x", "green", NOW)
