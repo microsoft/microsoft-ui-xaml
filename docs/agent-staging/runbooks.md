@@ -63,3 +63,12 @@ PR) and staging automation. Only the accountable owner can turn it off with `/st
 Rulesets are applied only by a tm-winui JIT admin. To bypass in an emergency, temporarily add a bypass actor
 to the staging ruleset, perform the action, remove the bypass, and record it with an audit comment
 (`/staging freeze` with the reason) so it appears in the audit log. Never change the `main` rulesets for staging.
+
+## Merge queue
+
+Every 10 minutes the monitor pipeline runs `python -m agentstaging merge-queue`. It squash-merges at most one green
+agent PR per pass (all of `license/cla`, `Validate area owners`, `staging-intake-policy`,
+`winui-agent-review/primary`, `winui-agent-review/verifier`), in `Depends-On: #N` order, bound to the reviewed head
+SHA. PRs that are behind staging get their branch updated. While intake is frozen only `staging-fix`/`revert` PRs
+merge; the kill switch stops all merges; `intake.maxMergesPerDay` caps the day. Agent and human PRs are treated
+the same: no human review at staging.

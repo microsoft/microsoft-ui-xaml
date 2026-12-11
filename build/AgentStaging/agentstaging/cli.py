@@ -882,6 +882,39 @@ def cmd_process_requests(args):
     return 0
 
 
+def cmd_merge_queue(args):
+    """Dependency-ordered squash merges of green agent PRs into staging (WI-21)."""
+    from . import merge_queue
+
+    store = _store(args)
+    now = now_utc()
+    executor = _executor(args, store, now=now)
+    github = executor.github
+    if github is None:
+        print("merge-queue needs GATEKEEPER_TOKEN")
+        return 1
+    prs, merged, closed = [], set(), set()
+    for item in github.list_open_prs(STAGING_BRANCH):
+        detail = github.get_pr(item["number"])
+        prs.append({"number": item["number"], "labels": [l["name"] for l in item.get("labels", [])],
+                    "body": item.get("body") or "", "headSha": item["head"]["sha"], "draft": item.get("draft", False),
+                    "baseRef": item["base"]["ref"], "mergeableState": detail.get("mergeable_state", ""),
+                    "checks": github.list_check_conclusions(item["head"]["sha"])})
+    for dep in sorted({d for p in prs for d in merge_queue.depends_on(p["body"])}):
+        info = github.get_pr(dep)
+        if info.get("merged"):
+            merged.add(dep)
+        elif info.get("state") == "closed":
+            closed.add(dep)
+    merged_today = len(store.list("merges", now.strftime("%Y-%m-%d")))
+    actions, decisions = merge_queue.plan_merges(prs, load_state(store), config.load_policy(), merged, closed,
+                                                 merged_today)
+    for number, reason in decisions:
+        print(f"#{number}: {reason}")
+    executor.run(actions)
+    return 0
+
+
 def cmd_bvt_admission(args):
     from . import bvt_admission
 
@@ -948,6 +981,7 @@ def build_parser():
     p = sub.add_parser("review-start"); p.add_argument("--head", required=True); p.set_defaults(func=cmd_review_start)
     p = sub.add_parser("culprit-input"); p.add_argument("--incident", required=True); p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_culprit_input)
+    p = sub.add_parser("merge-queue"); p.set_defaults(func=cmd_merge_queue)
     p = sub.add_parser("bvt-admission"); p.add_argument("--stats", required=True); p.add_argument("--frozen")
     p.add_argument("--out", required=True); p.set_defaults(func=cmd_bvt_admission)
     p = sub.add_parser("audit-export"); p.add_argument("--since", required=True); p.add_argument("--until", required=True)

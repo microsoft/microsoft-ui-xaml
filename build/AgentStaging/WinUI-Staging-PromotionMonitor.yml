@@ -36,13 +36,17 @@ jobs:
   - template: Templates/WinUI-Staging-AgentStagingCli-Steps.yml
     parameters:
       scripts:
-      - displayName: 'agentstaging process-requests, promotion-monitor'
+      - displayName: 'agentstaging process-requests, merge-queue, promotion-monitor'
         script: |
           python -m agentstaging --store "$(AgentStagingStore)" process-requests
           $requestsExit = $LASTEXITCODE
           if ($requestsExit -ne 0) { Write-Host "##vso[task.logissue type=error]process-requests failed ($requestsExit)." }
+          python -m agentstaging --store "$(AgentStagingStore)" merge-queue
+          $mergeExit = $LASTEXITCODE
+          if ($mergeExit -ne 0) { Write-Host "##vso[task.logissue type=error]merge-queue failed ($mergeExit)." }
           python -m agentstaging --store "$(AgentStagingStore)" promotion-monitor
           $monitorExit = $LASTEXITCODE
           if ($monitorExit -ne 0) { Write-Host "##vso[task.logissue type=error]promotion-monitor failed ($monitorExit)." }
           if ($requestsExit -ne 0) { exit $requestsExit }
+          if ($mergeExit -ne 0) { exit $mergeExit }
           exit $monitorExit
