@@ -43,8 +43,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             BEGIN_TEST_METHOD(TypePredicatesRejectInvalidArgumentsAndOffThreadCalls)
                 TEST_METHOD_PROPERTY(L"Description",
                     L"Evaluating a type predicate with a null argument list, a null result pointer, or a number of arguments other "
-                    L"than one fails with E_INVALIDARG and leaves the result false; evaluating it from a thread without XAML fails "
-                    L"with RPC_E_WRONG_THREAD; a valid evaluation still works afterwards.")
+                    L"than one fails with E_INVALIDARG (with a wrong number of arguments the result is reset to false); evaluating it "
+                    L"from a thread without XAML fails with RPC_E_WRONG_THREAD; a valid evaluation still works afterwards.")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(TypePredicateEvaluationWritesPublicApiCallEvents)

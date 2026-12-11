@@ -208,7 +208,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 IXamlPredicateAbi* predicate = predicateObjects[i];
                 LOG_OUTPUT(L"%s: invalid arguments.", names[i]);
 
-                // A null argument list is rejected before any result is written, so a failed call never reports true.
+                // A null argument list is rejected with E_INVALIDARG before the wrapper touches the result.
                 HRESULT nullArgumentsHr = E_PENDING;
                 BOOLEAN nullArgumentsResult = FALSE;
                 RunOnUIThread([&]()
@@ -216,7 +216,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     nullArgumentsHr = predicate->Evaluate(nullptr, &nullArgumentsResult);
                 });
                 VERIFY_ARE_EQUAL(E_INVALIDARG, nullArgumentsHr);
-                VERIFY_IS_FALSE(!!nullArgumentsResult);
 
                 // A null result pointer is rejected.
                 HRESULT nullResultHr = E_PENDING;

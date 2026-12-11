@@ -189,23 +189,24 @@ void PlatformServicesCoverageIntegrationTests::ClearingAllFeatureOverridesRestor
     // Start from the defaults: the test setup overrides ForcePerfOptIn.
     TestServices::Utilities->ClearAllRuntimeEnabledFeatureOverrides();
 
-    // The defaults of the two test features are off and on. The default of the last feature defined, ForcePerfOptIn, is
-    // measured, and its opposite is what gets overridden.
+    // The defaults of the two test features are off and on. The default of the last feature defined (the one before
+    // LastValue) is measured, and its opposite is what gets overridden.
+    const auto lastFeature = static_cast<Feature>(static_cast<int>(Feature::LastValue) - 1);
     VERIFY_IS_FALSE(SetFeatureOverride(Feature::TestDisabledByDefaultFeature, true), L"Disabled by default");
     VERIFY_IS_TRUE(SetFeatureOverride(Feature::TestEnabledByDefaultFeature, false), L"Enabled by default");
-    const bool perfOptInDefault = SetFeatureOverride(Feature::ForcePerfOptIn, true);
-    SetFeatureOverride(Feature::ForcePerfOptIn, !perfOptInDefault);
+    const bool lastFeatureDefault = SetFeatureOverride(lastFeature, true);
+    SetFeatureOverride(lastFeature, !lastFeatureDefault);
 
     LOG_OUTPUT(L"All three overrides are in effect.");
     VERIFY_IS_TRUE(SetFeatureOverride(Feature::TestDisabledByDefaultFeature, true), L"Override to enabled is reported as the current value");
     VERIFY_IS_FALSE(SetFeatureOverride(Feature::TestEnabledByDefaultFeature, false), L"Override to disabled is reported as the current value");
-    VERIFY_ARE_EQUAL(!perfOptInDefault, SetFeatureOverride(Feature::ForcePerfOptIn, !perfOptInDefault), L"The override of the last feature is reported as the current value");
+    VERIFY_ARE_EQUAL(!lastFeatureDefault, SetFeatureOverride(lastFeature, !lastFeatureDefault), L"The override of the last feature is reported as the current value");
 
     LOG_OUTPUT(L"Clearing all overrides brings every feature back to its default.");
     TestServices::Utilities->ClearAllRuntimeEnabledFeatureOverrides();
     VERIFY_IS_FALSE(SetFeatureOverride(Feature::TestDisabledByDefaultFeature, false), L"The disabled-by-default feature reports its default again");
     VERIFY_IS_TRUE(SetFeatureOverride(Feature::TestEnabledByDefaultFeature, true), L"The enabled-by-default feature reports its default again");
-    VERIFY_ARE_EQUAL(perfOptInDefault, SetFeatureOverride(Feature::ForcePerfOptIn, perfOptInDefault), L"The last feature reports its default again");
+    VERIFY_ARE_EQUAL(lastFeatureDefault, SetFeatureOverride(lastFeature, lastFeatureDefault), L"The last feature reports its default again");
 
     LOG_OUTPUT(L"New overrides can be set after clearing, and clearing again removes them.");
     VERIFY_IS_FALSE(SetFeatureOverride(Feature::TestDisabledByDefaultFeature, true));
