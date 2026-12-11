@@ -805,6 +805,89 @@ void ApplicationCoverageHostingTests::DerivedApplicationResourceManagerRequested
     });
 }
 
+void ApplicationCoverageHostingTests::DerivedApplicationFirstLaunchReceivesPlainLaunchArguments()
+{
+    TestCleanupWrapper cleanup([]()
+    {
+        // TestServices is unavailable in Win32Explicit; the test's UI thread tears down its own Xaml state and
+        // Application before it exits.
+    });
+
+    RunWithRecordingApplicationOnNewThread([](HostedApplication& hosted)
+    {
+        auto application = hosted.application;
+        application->RetainFirstLaunchArgs();
+
+        LOG_OUTPUT(L"Starting Xaml on the thread; it launches the Application with its own launch args.");
+        hosted.manager = WindowsXamlManager::InitializeForCurrentThread();
+        VERIFY_ARE_EQUAL(1, application->CallCount(AppOverride::OnLaunched), L"Starting Xaml should launch the Application once.");
+
+        auto launchArgs = application->FirstLaunchArgs();
+        VERIFY_IS_NOT_NULL(launchArgs, L"OnLaunched should receive the UWP launch args.");
+
+        VERIFY_ARE_EQUAL(::Windows::ApplicationModel::Activation::ActivationKind::Launch, launchArgs->Kind);
+        VERIFY_ARE_EQUAL(::Windows::ApplicationModel::Activation::ApplicationExecutionState::NotRunning, launchArgs->PreviousExecutionState,
+            L"A launch that starts Xaml is not a resume of a previous run.");
+        VERIFY_IS_NULL(launchArgs->SplashScreen, L"Starting Xaml shows no splash screen.");
+        VERIFY_IS_TRUE(launchArgs->TileId == nullptr || launchArgs->TileId->Length() == 0, L"The launch is not from a secondary tile.");
+        VERIFY_IS_TRUE(launchArgs->Arguments == nullptr || launchArgs->Arguments->Length() == 0, L"The launch carries no arguments.");
+
+        LOG_OUTPUT(L"The args are both an IActivatedEventArgs and an ILaunchActivatedEventArgs.");
+        ::Microsoft::WRL::ComPtr<IInspectable> inspectable = reinterpret_cast<IInspectable*>(launchArgs);
+        ::Microsoft::WRL::ComPtr<abi_activation::IActivatedEventArgs> activated;
+        ::Microsoft::WRL::ComPtr<abi_activation::ILaunchActivatedEventArgs> launched;
+        VERIFY_SUCCEEDED(inspectable.As(&activated));
+        VERIFY_SUCCEEDED(inspectable.As(&launched));
+
+        abi_activation::ActivationKind kind = abi_activation::ActivationKind_Protocol;
+        abi_activation::ApplicationExecutionState state = abi_activation::ApplicationExecutionState_Running;
+        VERIFY_SUCCEEDED(activated->get_Kind(&kind));
+        VERIFY_SUCCEEDED(activated->get_PreviousExecutionState(&state));
+        VERIFY_ARE_EQUAL(abi_activation::ActivationKind_Launch, kind);
+        VERIFY_ARE_EQUAL(abi_activation::ApplicationExecutionState_NotRunning, state);
+
+        ::Microsoft::WRL::ComPtr<abi_activation::ISplashScreen> splash;
+        VERIFY_SUCCEEDED(activated->get_SplashScreen(&splash));
+        VERIFY_IS_NULL(splash.Get());
+
+        wrl::Wrappers::HString tileId;
+        wrl::Wrappers::HString arguments;
+        VERIFY_SUCCEEDED(launched->get_TileId(tileId.GetAddressOf()));
+        VERIFY_SUCCEEDED(launched->get_Arguments(arguments.GetAddressOf()));
+        VERIFY_ARE_EQUAL(0u, tileId.Length());
+        VERIFY_ARE_EQUAL(0u, arguments.Length());
+
+        ULONG iidCount = 0;
+        IID* iids = nullptr;
+        VERIFY_SUCCEEDED(inspectable->GetIids(&iidCount, &iids));
+        bool reportsActivated = false;
+        bool reportsLaunched = false;
+        for (ULONG i = 0; i < iidCount; ++i)
+        {
+            reportsActivated = reportsActivated || IsEqualIID(iids[i], __uuidof(abi_activation::IActivatedEventArgs));
+            reportsLaunched = reportsLaunched || IsEqualIID(iids[i], __uuidof(abi_activation::ILaunchActivatedEventArgs));
+        }
+        CoTaskMemFree(iids);
+        VERIFY_IS_TRUE(reportsActivated, L"GetIids lists IActivatedEventArgs");
+        VERIFY_IS_TRUE(reportsLaunched, L"GetIids lists ILaunchActivatedEventArgs");
+
+        // IInspectable::GetRuntimeClassName must succeed on the args (the name itself is not part of any contract).
+        wrl::Wrappers::HString runtimeClassName;
+        VERIFY_SUCCEEDED(inspectable->GetRuntimeClassName(runtimeClassName.GetAddressOf()));
+        LOG_OUTPUT(L"Runtime class name of the launch args: '%s'", runtimeClassName.GetRawBuffer(nullptr));
+
+        ::Microsoft::WRL::ComPtr<IUnknown> unrelated;
+        VERIFY_ARE_EQUAL(E_NOINTERFACE, inspectable->QueryInterface(__uuidof(abi_activation::IFileActivatedEventArgs), &unrelated),
+            L"The plain launch args are not file activation args.");
+
+        activated.Reset();
+        launched.Reset();
+        inspectable.Reset();
+        launchArgs = nullptr;
+        application->ReleaseFirstLaunchArgs();
+    });
+}
+
 void ApplicationCoverageHostingTests::DerivedApplicationOnLaunchedFailureRaisesUnhandledException()
 {
     TestCleanupWrapper cleanup([]()
@@ -897,89 +980,6 @@ void ApplicationCoverageHostingTests::DerivedApplicationOnLaunchedFailureRaisesU
 
         VERIFY_ARE_EQUAL(S_OK, frameworkView.Uninitialize());
         VERIFY_ARE_EQUAL(1, view->RemoveActivatedCalls());
-    });
-}
-
-void ApplicationCoverageHostingTests::DerivedApplicationFirstLaunchReceivesPlainLaunchArguments()
-{
-    TestCleanupWrapper cleanup([]()
-    {
-        // TestServices is unavailable in Win32Explicit; the test's UI thread tears down its own Xaml state and
-        // Application before it exits.
-    });
-
-    RunWithRecordingApplicationOnNewThread([](HostedApplication& hosted)
-    {
-        auto application = hosted.application;
-        application->RetainFirstLaunchArgs();
-
-        LOG_OUTPUT(L"Starting Xaml on the thread; it launches the Application with its own launch args.");
-        hosted.manager = WindowsXamlManager::InitializeForCurrentThread();
-        VERIFY_ARE_EQUAL(1, application->CallCount(AppOverride::OnLaunched), L"Starting Xaml should launch the Application once.");
-
-        auto launchArgs = application->FirstLaunchArgs();
-        VERIFY_IS_NOT_NULL(launchArgs, L"OnLaunched should receive the UWP launch args.");
-
-        VERIFY_ARE_EQUAL(::Windows::ApplicationModel::Activation::ActivationKind::Launch, launchArgs->Kind);
-        VERIFY_ARE_EQUAL(::Windows::ApplicationModel::Activation::ApplicationExecutionState::NotRunning, launchArgs->PreviousExecutionState,
-            L"A launch that starts Xaml is not a resume of a previous run.");
-        VERIFY_IS_NULL(launchArgs->SplashScreen, L"Starting Xaml shows no splash screen.");
-        VERIFY_IS_TRUE(launchArgs->TileId == nullptr || launchArgs->TileId->Length() == 0, L"The launch is not from a secondary tile.");
-        VERIFY_IS_TRUE(launchArgs->Arguments == nullptr || launchArgs->Arguments->Length() == 0, L"The launch carries no arguments.");
-
-        LOG_OUTPUT(L"The args are both an IActivatedEventArgs and an ILaunchActivatedEventArgs.");
-        ::Microsoft::WRL::ComPtr<IInspectable> inspectable = reinterpret_cast<IInspectable*>(launchArgs);
-        ::Microsoft::WRL::ComPtr<abi_activation::IActivatedEventArgs> activated;
-        ::Microsoft::WRL::ComPtr<abi_activation::ILaunchActivatedEventArgs> launched;
-        VERIFY_SUCCEEDED(inspectable.As(&activated));
-        VERIFY_SUCCEEDED(inspectable.As(&launched));
-
-        abi_activation::ActivationKind kind = abi_activation::ActivationKind_Protocol;
-        abi_activation::ApplicationExecutionState state = abi_activation::ApplicationExecutionState_Running;
-        VERIFY_SUCCEEDED(activated->get_Kind(&kind));
-        VERIFY_SUCCEEDED(activated->get_PreviousExecutionState(&state));
-        VERIFY_ARE_EQUAL(abi_activation::ActivationKind_Launch, kind);
-        VERIFY_ARE_EQUAL(abi_activation::ApplicationExecutionState_NotRunning, state);
-
-        ::Microsoft::WRL::ComPtr<abi_activation::ISplashScreen> splash;
-        VERIFY_SUCCEEDED(activated->get_SplashScreen(&splash));
-        VERIFY_IS_NULL(splash.Get());
-
-        wrl::Wrappers::HString tileId;
-        wrl::Wrappers::HString arguments;
-        VERIFY_SUCCEEDED(launched->get_TileId(tileId.GetAddressOf()));
-        VERIFY_SUCCEEDED(launched->get_Arguments(arguments.GetAddressOf()));
-        VERIFY_ARE_EQUAL(0u, tileId.Length());
-        VERIFY_ARE_EQUAL(0u, arguments.Length());
-
-        ULONG iidCount = 0;
-        IID* iids = nullptr;
-        VERIFY_SUCCEEDED(inspectable->GetIids(&iidCount, &iids));
-        bool reportsActivated = false;
-        bool reportsLaunched = false;
-        for (ULONG i = 0; i < iidCount; ++i)
-        {
-            reportsActivated = reportsActivated || IsEqualIID(iids[i], __uuidof(abi_activation::IActivatedEventArgs));
-            reportsLaunched = reportsLaunched || IsEqualIID(iids[i], __uuidof(abi_activation::ILaunchActivatedEventArgs));
-        }
-        CoTaskMemFree(iids);
-        VERIFY_IS_TRUE(reportsActivated, L"GetIids lists IActivatedEventArgs");
-        VERIFY_IS_TRUE(reportsLaunched, L"GetIids lists ILaunchActivatedEventArgs");
-
-        // IInspectable::GetRuntimeClassName must succeed on the args (the name itself is not part of any contract).
-        wrl::Wrappers::HString runtimeClassName;
-        VERIFY_SUCCEEDED(inspectable->GetRuntimeClassName(runtimeClassName.GetAddressOf()));
-        LOG_OUTPUT(L"Runtime class name of the launch args: '%s'", runtimeClassName.GetRawBuffer(nullptr));
-
-        ::Microsoft::WRL::ComPtr<IUnknown> unrelated;
-        VERIFY_ARE_EQUAL(E_NOINTERFACE, inspectable->QueryInterface(__uuidof(abi_activation::IFileActivatedEventArgs), &unrelated),
-            L"The plain launch args are not file activation args.");
-
-        activated.Reset();
-        launched.Reset();
-        inspectable.Reset();
-        launchArgs = nullptr;
-        application->ReleaseFirstLaunchArgs();
     });
 }
 
