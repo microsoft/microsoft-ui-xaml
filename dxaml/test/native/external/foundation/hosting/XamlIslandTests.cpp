@@ -292,6 +292,8 @@ bool XamlIslandTests::TestSetup()
     // Do this during ClassSetup?
     WaitForDebugger();
 
+    PinDataExchangeDll();
+
     WNDCLASSEX windowClass = {};
     windowClass.cbSize = sizeof(WNDCLASSEX);
     windowClass.lpfnWndProc = DefWindowProc;
@@ -1903,6 +1905,11 @@ void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
     LOG_OUTPUT(L"Releasing reference to app.");
     app = nullptr;
     DrainMessageQueue();
+
+    // Release objects before RoUninitialize(), which balances the RoInitialize above so this thread isn't left in the
+    // MTA for later tests.
+    dqcOuter = nullptr;
+    ::RoUninitialize();
 }
 
 void XamlIslandTests::IslandsWithSuddenShutdown()
@@ -2259,6 +2266,10 @@ void XamlIslandTests::IslandSystemBackdrop()
     });
 
     WaitForSingleObjectWithTimeout(uiThread);
+
+    // Balance the RoInitialize above. Leaving this thread in the MTA makes a later test that initializes it as STA
+    // (e.g. IslandsWithSuddenShutdown) fail with RPC_E_CHANGED_MODE.
+    ::RoUninitialize();
 }
 
 void XamlIslandTests::IslandSystemBackdropBeforeContent()
@@ -2298,6 +2309,9 @@ void XamlIslandTests::IslandSystemBackdropBeforeContent()
     });
 
     WaitForSingleObjectWithTimeout(uiThread);
+
+    // Balance the RoInitialize above so this thread isn't left in the MTA for later tests.
+    ::RoUninitialize();
 }
 
 void XamlIslandTests::PointerInput()
@@ -2772,6 +2786,25 @@ void XamlIslandTests::DeviceLostTest()
     VERIFY_IS_NOT_NULL(d3d11DevicePtr_thread2_before);
     VERIFY_ARE_EQUAL(d3d11DevicePtr_thread1_before, d3d11DevicePtr_thread2_before);
 
+    // Keep the original device alive until the end of the test. The test identifies the device by address, and once
+    // device lost releases the original device, the replacement device can be allocated at the same address, which
+    // makes the "device was recreated" check below fail even though the device was recreated.
+    Microsoft::WRL::ComPtr<IUnknown> originalDevice(reinterpret_cast<IUnknown*>(static_cast<INT_PTR>(d3d11DevicePtr_thread1_before)));
+
+    // Device lost is handled asynchronously on each UI thread's next frame. Poll for the condition the test checks
+    // rather than sleeping for a fixed time.
+    const auto waitForDevice = [](IslandHelper^ ih, const std::function<bool(INT64)>& isExpectedDevice) -> INT64
+    {
+        const ULONGLONG deadline = ::GetTickCount64() + 10000;
+        INT64 d3d11DevicePtr = 0;
+        do
+        {
+            LowBudgetWaitForIdle(ih);
+            ih->GetD3D11GraphicsDeviceAddress(&d3d11DevicePtr);
+        } while (!isExpectedDevice(d3d11DevicePtr) && ::GetTickCount64() < deadline);
+        return d3d11DevicePtr;
+    };
+
     // Block UI Thread 2
     Event uiThreadBlock;
     Event uiThreadDone;
@@ -2796,13 +2829,13 @@ void XamlIslandTests::DeviceLostTest()
         LOG_OUTPUT(L"  1> Dirtying UI Tree on UITread 1");
         button1->Content = "MUX Button1 Dirty";
     });
-    Sleep(250);
 
     // Get GraphicsDevice Pointer after DeviceLost
-    INT64 d3d11DevicePtr_thread1_after = 0;
-    INT64 d3d11DevicePtr_thread2_after = 0;
     LOG_OUTPUT(L"  > GetD3d11GraphicsDevice Thread 1");
-    ih1->GetD3D11GraphicsDeviceAddress(&d3d11DevicePtr_thread1_after);
+    INT64 d3d11DevicePtr_thread1_after = waitForDevice(ih1, [&](INT64 device)
+    {
+        return device != 0 && device != d3d11DevicePtr_thread1_before;
+    });
     VERIFY_IS_NOT_NULL(d3d11DevicePtr_thread1_after);
     RunOnIslandUIThread(ih1, [&]()
     {
@@ -2810,10 +2843,12 @@ void XamlIslandTests::DeviceLostTest()
         uiThreadBlock.Set();
     });
     uiThreadDone.WaitForDefault();
-    Sleep(250);
     LOG_OUTPUT(L"  > GetD3d11GraphicsDevice Thread 2");
 
-    ih2->GetD3D11GraphicsDeviceAddress(&d3d11DevicePtr_thread2_after);
+    INT64 d3d11DevicePtr_thread2_after = waitForDevice(ih2, [&](INT64 device)
+    {
+        return device == d3d11DevicePtr_thread1_after;
+    });
     VERIFY_IS_NOT_NULL(d3d11DevicePtr_thread2_after);
     VERIFY_ARE_EQUAL(d3d11DevicePtr_thread1_after, d3d11DevicePtr_thread2_after);
     VERIFY_ARE_NOT_EQUAL(d3d11DevicePtr_thread1_after, d3d11DevicePtr_thread1_before);

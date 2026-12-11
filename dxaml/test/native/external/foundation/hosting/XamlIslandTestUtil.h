@@ -13,6 +13,25 @@ inline void WaitForSingleObjectWithTimeout(wil::unique_handle& handle, int timeo
     }
 }
 
+// Works around OS bug #63350935: Microsoft.UI.Input's DragDropManager::Initialize caches the CoreDragDropManager
+// activation factory from DataExchange.dll in a process-wide cache that doesn't keep DataExchange.dll loaded. When an
+// island test tears down the last island on its UI thread, COM can unload DataExchange.dll, and the next island that
+// connects in the same test process dereferences the dangling factory and crashes (0xC0000005). Apps keep an island
+// alive for their lifetime, so they don't hit this; these tests create and destroy islands many times per process.
+// Pinning DataExchange.dll keeps the cached factory valid, so each test exercises its scenario instead of crashing on
+// state left behind by an earlier test.
+inline void PinDataExchangeDll()
+{
+    HMODULE dataExchange = ::LoadLibraryExW(L"DataExchange.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    VERIFY_IS_NOT_NULL(dataExchange);
+
+    HMODULE pinned = nullptr;
+    VERIFY_WIN32_BOOL_SUCCEEDED(::GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+        reinterpret_cast<LPCWSTR>(dataExchange),
+        &pinned));
+}
+
 inline wil::unique_handle RunOnNewThread(std::function<void(void)> threadFunc)
 {
     struct ThreadFuncWrapper
