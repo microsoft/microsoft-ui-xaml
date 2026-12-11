@@ -46,7 +46,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(EffectiveSoundModeOfInlineUIContainerChild)
-        TEST_METHOD_PROPERTY(L"Description", L"The effective sound mode of a Button appended through an InlineUIContainer to a live RichTextBlock inside a ContentControl with ElementSoundMode Off can be queried before the next layout pass (Default or Off), and is Off after layout; the ContentControl itself reports Off.")
+        TEST_METHOD_PROPERTY(L"Description", L"The effective sound mode of a Button appended through an InlineUIContainer to a live RichTextBlock inside a ContentControl with ElementSoundMode Off can be queried before the next layout pass, and is Off after layout; the ContentControl itself reports Off.")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 

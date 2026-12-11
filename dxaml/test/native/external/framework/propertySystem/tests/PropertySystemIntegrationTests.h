@@ -281,7 +281,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(LocalThemeResourceNewerThanAnimatedValueSurvivesAnimationStop)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that an animated Background replaces a local ThemeResource Background, that applying a Style setting Background while the animation holds lets the local ThemeResource value take precedence again, and that after the Storyboard stops Background is still the local ThemeResource brush.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an animated Background replaces a local ThemeResource Background, and that after a Style setting Background is applied while the animation holds and the Storyboard is then stopped, Background is the local ThemeResource brush and still a local value.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ReadLocalValueOfAnimatedTimeSpanPropertyReturnsLocalThemeResourceValue)
