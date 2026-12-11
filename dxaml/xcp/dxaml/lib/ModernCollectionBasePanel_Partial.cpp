@@ -2706,7 +2706,8 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GetLastVisibleContainer(
     _In_ BOOLEAN fromLowerIndex,
     _In_ BOOLEAN searchForItems,
     _Out_ UINT* pLastVisibleItemIndex,
-    _Out_opt_ BOOLEAN* pFound)
+    _Out_opt_ BOOLEAN* pFound,
+    _In_opt_ const wf::Rect* pWindowLimit)
 {
     HRESULT hr = S_OK;
 
@@ -2739,6 +2740,25 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GetLastVisibleContainer(
     }
 
     IFC(m_spLayoutStrategy->GetVirtualizationDirection(&virtDirection));
+
+    if (pWindowLimit)
+    {
+        // Keep the visible window in the non-virtualizing direction; the containers' bounds are constrained to it below.
+        if (virtDirection == xaml_controls::Orientation_Horizontal)
+        {
+            const FLOAT left = std::max(visibleWindow.X, pWindowLimit->X);
+            const FLOAT right = std::min(visibleWindow.X + visibleWindow.Width, pWindowLimit->X + pWindowLimit->Width);
+            visibleWindow.X = left;
+            visibleWindow.Width = std::max(0.0f, right - left);
+        }
+        else
+        {
+            const FLOAT top = std::max(visibleWindow.Y, pWindowLimit->Y);
+            const FLOAT bottom = std::min(visibleWindow.Y + visibleWindow.Height, pWindowLimit->Y + pWindowLimit->Height);
+            visibleWindow.Y = top;
+            visibleWindow.Height = std::max(0.0f, bottom - top);
+        }
+    }
 
     idxOfLastContainer = ((searchForItems) ? m_containerManager.GetValidContainerCount() : m_containerManager.GetValidHeaderCount()) - 1;
     startingIndex = fromLowerIndex ? idxOfLastContainer : idxOfFirstContainer;

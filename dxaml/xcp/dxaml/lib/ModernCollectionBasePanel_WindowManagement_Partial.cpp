@@ -87,6 +87,95 @@ Cleanup:
     RRETURN(hr);
 }
 
+// Our visible window comes from the viewport of our own ScrollViewer. When that ScrollViewer is inside other
+// scrollers and is laid out larger than they show (for example, a ListView given unlimited height inside another
+// ScrollViewer: its viewport then covers every item and it has nothing to scroll), only part of the window is on
+// screen. This clips the visible window, along the virtualization direction, to the viewports of the scrollers above
+// our ScrollViewer. Used for page navigation only.
+_Check_return_ HRESULT ModernCollectionBasePanel::GetPageWindowClippedByOuterScrollers(
+    _Out_ wf::Rect* pageWindow,
+    _Out_ bool* isClipped)
+{
+    const wf::Rect visibleWindow = m_windowState.GetVisibleWindow();
+    *pageWindow = visibleWindow;
+    *isClipped = false;
+
+    auto scrollViewer = m_wrScrollViewer.AsOrNull<IScrollViewer>();
+    if (!scrollViewer)
+    {
+        return S_OK;
+    }
+
+    xaml_controls::Orientation orientation;
+    IFC_RETURN(m_spLayoutStrategy->GetVirtualizationDirection(&orientation));
+    const bool isHorizontal = orientation == xaml_controls::Orientation_Horizontal;
+
+    // Only a ScrollViewer that has nothing to scroll (for example, it was given unlimited size and lays the panel
+    // out at its full extent) makes its viewport a useless page. A ScrollViewer that scrolls keeps paging by its
+    // viewport, even when outer scrollers hide part of it.
+    DOUBLE scrollableSize = 0.0;
+    if (isHorizontal)
+    {
+        IFC_RETURN(scrollViewer->get_ScrollableWidth(&scrollableSize));
+    }
+    else
+    {
+        IFC_RETURN(scrollViewer->get_ScrollableHeight(&scrollableSize));
+    }
+    if (scrollableSize > 0.5)
+    {
+        return S_OK;
+    }
+
+    const FLOAT windowStart = isHorizontal ? visibleWindow.X : visibleWindow.Y;
+    const FLOAT windowEnd = windowStart + (isHorizontal ? visibleWindow.Width : visibleWindow.Height);
+    FLOAT start = windowStart;
+    FLOAT end = windowEnd;
+
+    // Scrollers are the elements registered as scroll ports (ScrollContentPresenter, ScrollPresenter), the same ones
+    // the effective viewport is computed from. Walk visual parents: a Popup's child is parented to the PopupRoot, so
+    // the scrollers around the Popup do not clip it.
+    CUIElement* panel = static_cast<CUIElement*>(GetHandle());
+    for (CUIElement* ancestor = static_cast<CUIElement*>(scrollViewer.Cast<ScrollViewer>()->GetHandle())->GetUIElementParentInternal(false /* publicParentOnly */);
+        ancestor;
+        ancestor = ancestor->GetUIElementParentInternal(false /* publicParentOnly */))
+    {
+        if (!ancestor->IsScroller())
+        {
+            continue;
+        }
+
+        const XRECTF viewport = { 0.0f, 0.0f, ancestor->GetActualWidth(), ancestor->GetActualHeight() };
+        xref_ptr<CGeneralTransform> transform;
+        XRECTF viewportInPanel = {};
+        IFC_RETURN(ancestor->TransformToVisual(panel, &transform));
+        IFC_RETURN(transform->TransformRect(viewport, &viewportInPanel));
+
+        start = std::max(start, isHorizontal ? viewportInPanel.X : viewportInPanel.Y);
+        end = std::min(end, isHorizontal ? viewportInPanel.X + viewportInPanel.Width : viewportInPanel.Y + viewportInPanel.Height);
+    }
+
+    // Sub-pixel differences are not clipping. When nothing of the window is on screen, keep paging by the window.
+    const FLOAT tolerance = 0.5f;
+    if (end - start >= tolerance &&
+        (start > windowStart + tolerance || end < windowEnd - tolerance))
+    {
+        if (isHorizontal)
+        {
+            pageWindow->X = start;
+            pageWindow->Width = end - start;
+        }
+        else
+        {
+            pageWindow->Y = start;
+            pageWindow->Height = end - start;
+        }
+        *isClipped = true;
+    }
+
+    return S_OK;
+}
+
 // Calculates the visible window from a set of scroll data
 _Check_return_ HRESULT ModernCollectionBasePanel::CalculateVisibleWindowFromScrollData(
     _In_ const wf::Rect& scrollViewport,

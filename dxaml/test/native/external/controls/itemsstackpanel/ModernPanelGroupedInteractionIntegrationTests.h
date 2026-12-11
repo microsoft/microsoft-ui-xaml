@@ -50,6 +50,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"PageDown from a focused item that is scrolled out of view pages relative to that item (focus lands one page below it); when the page lands in a tall footer the last item keeps focus.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(PageKeysInFullHeightListInsideScrollViewerMoveOneVisiblePage)
+            TEST_METHOD_PROPERTY(L"Description", L"A ListView laid out at its full height inside an outer ScrollViewer pages by what the outer ScrollViewer shows: PageDown/PageUp move focus to the last/first item on screen, or one screen further, not to the last/first item of the list (GitHub #11351).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PageDownFromOffscreenFocusInFullHeightListInsideScrollViewer)
+            TEST_METHOD_PROPERTY(L"Description", L"In a full-height ListView inside an outer ScrollViewer, PageDown from a focused item that the outer ScrollViewer scrolled out of view pages from that item, as it does when the list scrolls itself (GitHub #11351).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PageKeysInSelfScrollingListPartlyHiddenByScrollViewerAreUnchanged)
+            TEST_METHOD_PROPERTY(L"Description", L"A ListView that scrolls itself keeps paging by its own viewport when an outer ScrollViewer hides part of it.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PageKeysInFullWidthHorizontalListInsideScrollViewerMoveOneVisiblePage)
+            TEST_METHOD_PROPERTY(L"Description", L"A horizontal ListView laid out at its full width inside a horizontal outer ScrollViewer pages by what the outer ScrollViewer shows (GitHub #11351).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PageKeysInFixedHeightListInsideScrollViewerAreUnchanged)
+            TEST_METHOD_PROPERTY(L"Description", L"A fixed-height ListView that fills an outer ScrollViewer and scrolls itself pages by its own viewport, as before.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(GroupHeaderTemplateChangeAndItemsPanelSwapRefreshGroupedList)
             TEST_METHOD_PROPERTY(L"Description", L"Changing GroupStyle.HeaderTemplate re-templates the realized headers; replacing the items panel of a grouped ListView with an ItemsWrapGrid hosts the groups in the new panel, which then shows groups added later.")
         END_TEST_METHOD()

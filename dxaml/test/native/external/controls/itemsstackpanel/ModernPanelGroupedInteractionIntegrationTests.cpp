@@ -12,6 +12,8 @@
 #include <ControlHelper.h>
 #include <FocusTestHelper.h>
 #include <ItemsCoverageTestHelpers.h>
+#include <algorithm>
+#include <cmath>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -243,6 +245,95 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 viewer->ChangeView(horizontal, vertical, nullptr, true /*disableAnimation*/);
             });
             TestServices::WindowHelper->WaitForIdle();
+        }
+
+        const unsigned int c_pagingItemCount = 100;
+        const double c_pagingItemSize = 50.0;
+        const double c_pagingViewportSize = 300.0;
+
+        // A ListView of c_pagingItemCount 50x50 items inside an outer 300x300 ScrollViewer named 'outer'. When the list is
+        // not given a size along the scrolling direction it is laid out at its full extent, so its own ScrollViewer cannot
+        // scroll and only the outer ScrollViewer decides which items are on screen.
+        Scene LoadInOuterScrollViewer(bool horizontal, const std::wstring& listSize, xaml_controls::ScrollViewer^* outer)
+        {
+            TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(600, 600));
+            auto items = ItemsCoverage::MakeStrings(c_pagingItemCount);
+            const std::wstring outerScrolling = horizontal
+                ? L"HorizontalScrollMode='Enabled' HorizontalScrollBarVisibility='Auto' VerticalScrollMode='Disabled' VerticalScrollBarVisibility='Disabled'"
+                : L"HorizontalScrollMode='Disabled' HorizontalScrollBarVisibility='Disabled' VerticalScrollMode='Enabled' VerticalScrollBarVisibility='Auto'";
+            const std::wstring listScrolling = horizontal
+                ? L"ScrollViewer.HorizontalScrollMode='Enabled' ScrollViewer.HorizontalScrollBarVisibility='Auto' ScrollViewer.VerticalScrollMode='Disabled' ScrollViewer.VerticalScrollBarVisibility='Disabled'"
+                : L"";
+            auto root = ItemsCoverage::LoadContent(ref new Platform::String((std::wstring(
+                L"<Grid " ITEMS_COVERAGE_XMLNS L" Width='600' Height='600' HorizontalAlignment='Left' VerticalAlignment='Top' UseLayoutRounding='False'>"
+                L"  <ScrollViewer x:Name='outer' Width='300' Height='300' HorizontalAlignment='Left' VerticalAlignment='Top' ") + outerScrolling + L">"
+                L"    <StackPanel Orientation='" + (horizontal ? L"Horizontal" : L"Vertical") + L"'>"
+                L"      <ListView x:Name='list' HorizontalAlignment='Left' VerticalAlignment='Top' Padding='0' BorderThickness='0' " + listScrolling + L" " + listSize + L">"
+                L"        <ListView.ItemContainerStyle><Style TargetType='ListViewItem'>"
+                L"          <Setter Property='Width' Value='50'/><Setter Property='Height' Value='50'/><Setter Property='MinWidth' Value='0'/><Setter Property='MinHeight' Value='0'/>"
+                L"          <Setter Property='Padding' Value='0'/><Setter Property='Margin' Value='0'/>"
+                L"        </Style></ListView.ItemContainerStyle>"
+                L"        <ListView.ItemTemplate><DataTemplate><TextBlock Text='{Binding}'/></DataTemplate></ListView.ItemTemplate>"
+                L"        <ListView.ItemsPanel><ItemsPanelTemplate><ItemsStackPanel Orientation='" + (horizontal ? L"Horizontal" : L"Vertical") + L"'/></ItemsPanelTemplate></ListView.ItemsPanel>"
+                L"      </ListView>"
+                L"    </StackPanel>"
+                L"  </ScrollViewer>"
+                L"</Grid>").c_str()),
+                [items](xaml::FrameworkElement^ root)
+                {
+                    safe_cast<xaml_controls::ListView^>(root->FindName(L"list"))->ItemsSource = items;
+                });
+            auto scene = Finish(root);
+            *outer = nullptr;
+            if (scene.list)
+            {
+                RunOnUIThread([&]() { *outer = safe_cast<xaml_controls::ScrollViewer^>(root->FindName(L"outer")); });
+            }
+            return scene;
+        }
+
+        double ScrollOffset(xaml_controls::ScrollViewer^ viewer, bool horizontal)
+        {
+            double offset = 0;
+            RunOnUIThread([&]() { offset = horizontal ? viewer->HorizontalOffset : viewer->VerticalOffset; });
+            return offset;
+        }
+
+        // The item Page Down / Page Up should focus when the items of size c_pagingItemSize that are on screen are the ones
+        // inside [offset, offset + c_pagingViewportSize): the last (first) fully visible item, or, if the source already is
+        // that item, the last (first) fully visible item one page further, moving at least one item.
+        int ExpectedPageTarget(int source, bool pageDown, double offset)
+        {
+            const int last = static_cast<int>(c_pagingItemCount) - 1;
+            const double epsilon = 0.01;
+            if (pageDown)
+            {
+                const int lastVisible = (std::min)(last, static_cast<int>(std::floor((offset + c_pagingViewportSize) / c_pagingItemSize + epsilon)) - 1);
+                if (source < lastVisible || source == last)
+                {
+                    return (std::max)(source, lastVisible);
+                }
+                const int nextPageLastVisible = (std::min)(last, static_cast<int>(std::floor((offset + 2 * c_pagingViewportSize) / c_pagingItemSize + epsilon)) - 1);
+                return (std::max)(source + 1, nextPageLastVisible);
+            }
+
+            const int firstVisible = (std::max)(0, static_cast<int>(std::ceil(offset / c_pagingItemSize - epsilon)));
+            if (source > firstVisible || source == 0)
+            {
+                return (std::min)(source, firstVisible);
+            }
+            const int previousPageFirstVisible = (std::max)(0, static_cast<int>(std::ceil((offset - c_pagingViewportSize) / c_pagingItemSize - epsilon)));
+            return (std::min)(source - 1, previousPageFirstVisible);
+        }
+
+        // Presses Page Down / Page Up on the focused item and checks that focus moved by one page of what 'viewer' shows.
+        void PressAndCheckPage(xaml_controls::ListView^ list, xaml_controls::ScrollViewer^ viewer, bool horizontal, bool pageDown)
+        {
+            const int source = FocusedIndex(list);
+            const double offset = ScrollOffset(viewer, horizontal);
+            const int expected = ExpectedPageTarget(source, pageDown, offset);
+            LOG_OUTPUT(L"%s from item %d with the viewport at %.1f: expecting item %d", pageDown ? L"PageDown" : L"PageUp", source, offset, expected);
+            PressAndCheck(list, pageDown, expected);
         }
     }
 
@@ -515,6 +606,139 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             ScrollTo(scene.viewer, 0, 0);
             PressAndCheck(scene.list, true, 99);
         }
+    }
+
+    void ModernPanelGroupedInteractionIntegrationTests::PageKeysInFullHeightListInsideScrollViewerMoveOneVisiblePage()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ScrollViewer^ outer = nullptr;
+        auto scene = LoadInOuterScrollViewer(false /*horizontal*/, L"", &outer);
+        if (!scene.list || !outer)
+        {
+            return;
+        }
+        RunOnUIThread([&]()
+        {
+            // The list is laid out at its full height, so its own ScrollViewer has nothing to scroll.
+            LOG_OUTPUT(L"List height %.1f, list scrollable height %.1f, outer viewport %.1f", scene.list->ActualHeight, scene.viewer->ScrollableHeight, outer->ViewportHeight);
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(scene.list->ActualHeight, c_pagingItemCount * c_pagingItemSize);
+            VERIFY_ARE_EQUAL(0.0, scene.viewer->ScrollableHeight);
+            VERIFY_ARE_EQUAL(c_pagingViewportSize, outer->ViewportHeight);
+        });
+
+        FocusItem(scene.list, 2);
+        VERIFY_ARE_EQUAL(2, FocusedIndex(scene.list));
+        VERIFY_ARE_EQUAL(0.0, ScrollOffset(outer, false));
+
+        PressAndCheck(scene.list, true, 5);    // Items 0..5 are on screen: PageDown goes to item 5, not to the last item.
+        PressAndCheckPage(scene.list, outer, false, true);    // From the last item on screen: one page further.
+        PressAndCheckPage(scene.list, outer, false, false);   // Back to the first item on screen.
+
+        FocusItem(scene.list, 60);
+        VERIFY_ARE_EQUAL(60, FocusedIndex(scene.list));
+        VERIFY_IS_GREATER_THAN(ScrollOffset(outer, false), 2000.0);
+        PressAndCheckPage(scene.list, outer, false, false);   // PageUp from item 60 stays near it, it does not go to item 0.
+        PressAndCheckPage(scene.list, outer, false, false);
+        PressAndCheckPage(scene.list, outer, false, true);
+    }
+
+    void ModernPanelGroupedInteractionIntegrationTests::PageDownFromOffscreenFocusInFullHeightListInsideScrollViewer()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ScrollViewer^ outer = nullptr;
+        auto scene = LoadInOuterScrollViewer(false /*horizontal*/, L"", &outer);
+        if (!scene.list || !outer)
+        {
+            return;
+        }
+        FocusItem(scene.list, 2);
+        VERIFY_ARE_EQUAL(2, FocusedIndex(scene.list));
+        ScrollTo(outer, 0, 2000);
+        VERIFY_ARE_EQUAL(2000.0, ScrollOffset(outer, false));
+
+        // As in PageDownFromOffscreenFocusedItemPagesFromThatItem: the page starting at the scrolled-away item 2 (100..400)
+        // is followed by the page 400..700, whose last fully visible item is 13.
+        PressAndCheck(scene.list, true, 13);
+    }
+
+    void ModernPanelGroupedInteractionIntegrationTests::PageKeysInSelfScrollingListPartlyHiddenByScrollViewerAreUnchanged()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ScrollViewer^ outer = nullptr;
+        auto scene = LoadInOuterScrollViewer(false /*horizontal*/, L"Height='600'", &outer);
+        if (!scene.list || !outer)
+        {
+            return;
+        }
+        RunOnUIThread([&]()
+        {
+            // The outer ScrollViewer shows only the top half of the list, but the list scrolls itself.
+            LOG_OUTPUT(L"List height %.1f, list scrollable height %.1f, outer viewport %.1f", scene.list->ActualHeight, scene.viewer->ScrollableHeight, outer->ViewportHeight);
+            VERIFY_ARE_EQUAL(600.0, scene.list->ActualHeight);
+            VERIFY_IS_GREATER_THAN(scene.viewer->ScrollableHeight, 0.0);
+            VERIFY_ARE_EQUAL(c_pagingViewportSize, outer->ViewportHeight);
+        });
+
+        FocusItem(scene.list, 2);
+        VERIFY_ARE_EQUAL(2, FocusedIndex(scene.list));
+        VERIFY_ARE_EQUAL(0.0, ScrollOffset(outer, false));
+        VERIFY_ARE_EQUAL(0.0, ScrollOffset(scene.viewer, false));
+
+        // As before: the page is the list's own 600px viewport, whose last fully visible item is 11.
+        PressAndCheck(scene.list, true, 11);
+    }
+    void ModernPanelGroupedInteractionIntegrationTests::PageKeysInFullWidthHorizontalListInsideScrollViewerMoveOneVisiblePage()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ScrollViewer^ outer = nullptr;
+        auto scene = LoadInOuterScrollViewer(true /*horizontal*/, L"", &outer);
+        if (!scene.list || !outer)
+        {
+            return;
+        }
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"List width %.1f, list scrollable width %.1f, outer viewport %.1f", scene.list->ActualWidth, scene.viewer->ScrollableWidth, outer->ViewportWidth);
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(scene.list->ActualWidth, c_pagingItemCount * c_pagingItemSize);
+            VERIFY_ARE_EQUAL(0.0, scene.viewer->ScrollableWidth);
+            VERIFY_ARE_EQUAL(c_pagingViewportSize, outer->ViewportWidth);
+        });
+
+        FocusItem(scene.list, 2);
+        VERIFY_ARE_EQUAL(2, FocusedIndex(scene.list));
+        VERIFY_ARE_EQUAL(0.0, ScrollOffset(outer, true));
+
+        PressAndCheck(scene.list, true, 5);
+        PressAndCheckPage(scene.list, outer, true, true);
+        PressAndCheckPage(scene.list, outer, true, false);
+    }
+
+    void ModernPanelGroupedInteractionIntegrationTests::PageKeysInFixedHeightListInsideScrollViewerAreUnchanged()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ScrollViewer^ outer = nullptr;
+        auto scene = LoadInOuterScrollViewer(false /*horizontal*/, L"Height='300'", &outer);
+        if (!scene.list || !outer)
+        {
+            return;
+        }
+        RunOnUIThread([&]()
+        {
+            // The list fills the outer viewport and scrolls itself; the outer ScrollViewer does not hide any of it.
+            LOG_OUTPUT(L"List height %.1f, list scrollable height %.1f, outer scrollable height %.1f", scene.list->ActualHeight, scene.viewer->ScrollableHeight, outer->ScrollableHeight);
+            VERIFY_ARE_EQUAL(c_pagingViewportSize, scene.list->ActualHeight);
+            VERIFY_IS_GREATER_THAN(scene.viewer->ScrollableHeight, 0.0);
+            VERIFY_ARE_EQUAL(0.0, outer->ScrollableHeight);
+        });
+
+        FocusItem(scene.list, 2);
+        VERIFY_ARE_EQUAL(2, FocusedIndex(scene.list));
+        VERIFY_ARE_EQUAL(0.0, ScrollOffset(scene.viewer, false));
+
+        PressAndCheck(scene.list, true, 5);
+        PressAndCheck(scene.list, true, 11);
+        PressAndCheckPage(scene.list, scene.viewer, false, false);
+        PressAndCheckPage(scene.list, scene.viewer, false, false);
     }
 
     void ModernPanelGroupedInteractionIntegrationTests::GroupHeaderTemplateChangeAndItemsPanelSwapRefreshGroupedList()
