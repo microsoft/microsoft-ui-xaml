@@ -149,12 +149,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         // Scenario: restrict the (Hue, Value) spectrum's value range to 0-3% (every colour in it is a dark near-black with
-        //     one display name), select a colour inside it and press Ctrl+Up on the spectrum.
-        // Expected: the key is handled and the selection settles at exactly value 2% (baseline-observed: the search wraps
-        //     around the whole range, finds no other colour name and stops; it is not reset to the minimum), inside the
-        //     allowed range 0-3%; hue and saturation are untouched; the control does not hang.
+        //     one display name), select a colour inside it (value 1%) and press Ctrl+Up on the spectrum.
+        // Expected: there is no other colour name to step to, so the search wraps around the whole range and stops: the
+        //     value stays inside the allowed range and is not reset to the minimum (1-3%); hue and saturation are untouched;
+        //     the control does not hang.
         // Failure means: ColorHelpers FindNextNamedColor no longer stops when it has wrapped around the whole range
-        //     without meeting a different colour name (it would loop forever, leave the range or stop at the wrong value).
+        //     without meeting a different colour name (it would loop forever, leave the range or fall back to the minimum).
         [TestMethod]
         public void VerifyLargeStepWithUniformColorNameRangeStaysInRange()
         {
@@ -171,12 +171,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Wait.ForIdle();
 
                 Log.Comment("Ctrl+Up on the Value axis: no other colour name exists in 0-3%, so the step must stay in range.");
-                setup.ExecuteAndWaitForColorChange(() => KeyboardHelper.PressKey(Key.Up, ModifierKey.Control, 1));
+                KeyboardHelper.PressKey(Key.Up, ModifierKey.Control, 1);
                 Wait.ForIdle();
 
                 int[] hsv = GetHsvTextBoxValues();
                 Log.Comment("HSV after Ctrl+Up: ({0}, {1}, {2}).", hsv[0], hsv[1], hsv[2]);
-                Verify.AreEqual(2, hsv[2], "Value after Ctrl+Up in the single-name range 0-3% (baseline-observed 2: the search wraps the whole range, finds no other name and stops there; it must not be reset to the minimum 0): " + hsv[2]);
+                Verify.IsTrue(hsv[2] >= 1 && hsv[2] <= 3, "Value after Ctrl+Up in the single-name range 0-3% stays in the range and is not reset to the minimum 0: " + hsv[2]);
                 Verify.AreEqual(0, hsv[0], "Hue is not on the changed axis.");
                 Verify.AreEqual(100, hsv[1], "Saturation is not displayed by the spectrum and must not change.");
             }

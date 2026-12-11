@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
+using Windows.Foundation;
 using Windows.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -105,63 +106,71 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyCheckerColorFallsBackToSystemListLowColor()
         {
-            object systemColorResource = null;
-            RunOnUIThread.Execute(() =>
+            var subscriptions = new Subscriptions();
+            try
             {
-                Application.Current.Resources.TryGetValue("SystemListLowColor", out systemColorResource);
-            });
-            Verify.IsNotNull(systemColorResource, "SystemListLowColor must be available from the application resources.");
-            if (systemColorResource == null)
-            {
-                return;
-            }
-
-            Color expectedChecker = (Color)systemColorResource;
-
-            var published = new List<WriteableBitmap>();
-            ImageBrush brush = null;
-            var assigned = new ManualResetEvent(false);
-
-            RunOnUIThread.Execute(() =>
-            {
-                var picker = LoadPicker(BuildCheckeredTemplate(includeCheckerColorBrush: false, gridWidth: 24, gridHeight: 16), Microsoft.UI.Colors.Red);
-                Content = picker;
-                Content.UpdateLayout();
-                brush = FindPreviewBrush(picker);
-                Verify.IsNotNull(brush, "The template should contain the preview checkered ImageBrush.");
-                if (brush != null)
+                object systemColorResource = null;
+                RunOnUIThread.Execute(() =>
                 {
-                    brush.RegisterPropertyChangedCallback(ImageBrush.ImageSourceProperty, (o, dp) =>
-                    {
-                        if (((ImageBrush)o).ImageSource is WriteableBitmap bitmap)
-                        {
-                            lock (published) { published.Add(bitmap); }
-                            assigned.Set();
-                        }
-                    });
+                    Application.Current.Resources.TryGetValue("SystemListLowColor", out systemColorResource);
+                });
+                Verify.IsNotNull(systemColorResource, "SystemListLowColor must be available from the application resources.");
+                if (systemColorResource == null)
+                {
+                    return;
                 }
-            });
 
-            if (brush == null)
-            {
-                return;
+                Color expectedChecker = (Color)systemColorResource;
+
+                var published = new List<WriteableBitmap>();
+                ImageBrush brush = null;
+                var assigned = new ManualResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var picker = LoadPicker(BuildCheckeredTemplate(includeCheckerColorBrush: false, gridWidth: 24, gridHeight: 16), Microsoft.UI.Colors.Red);
+                    Content = picker;
+                    Content.UpdateLayout();
+                    brush = FindPreviewBrush(picker);
+                    Verify.IsNotNull(brush, "The template should contain the preview checkered ImageBrush.");
+                    if (brush != null)
+                    {
+                        subscriptions.Watch(brush, ImageBrush.ImageSourceProperty, (o, dp) =>
+                        {
+                            if (((ImageBrush)o).ImageSource is WriteableBitmap bitmap)
+                            {
+                                lock (published) { published.Add(bitmap); }
+                                assigned.Set();
+                            }
+                        });
+                    }
+                });
+
+                if (brush == null)
+                {
+                    return;
+                }
+
+                bool built = assigned.WaitOne(AsyncTimeoutMs);
+                Verify.IsTrue(built, "The checkered background should be built after layout.");
+                if (!built)
+                {
+                    return;
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    WriteableBitmap bitmap;
+                    lock (published) { bitmap = published[published.Count - 1]; }
+                    Verify.AreEqual(24, bitmap.PixelWidth);
+                    Verify.AreEqual(16, bitmap.PixelHeight);
+                    VerifyCheckerPattern(bitmap, expectedChecker);
+                });
             }
-
-            bool built = assigned.WaitOne(AsyncTimeoutMs);
-            Verify.IsTrue(built, "The checkered background should be built after layout.");
-            if (!built)
+            finally
             {
-                return;
+                subscriptions.Clear();
             }
-
-            RunOnUIThread.Execute(() =>
-            {
-                WriteableBitmap bitmap;
-                lock (published) { bitmap = published[published.Count - 1]; }
-                Verify.AreEqual(24, bitmap.PixelWidth);
-                Verify.AreEqual(16, bitmap.PixelHeight);
-                VerifyCheckerPattern(bitmap, expectedChecker);
-            });
         }
 
         // Scenario: with a very large preview grid, change the checker colour twice in one UI turn, so a second build is
@@ -179,82 +188,96 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyCheckeredBackgroundRebuildPublishesNewestRequest()
         {
-            const int width = 3000;
-            const int height = 1500;
-            var firstColor = Color.FromArgb(0xFF, 0xC0, 0x20, 0x20);
-            var finalColor = Color.FromArgb(0xB0, 0x20, 0x40, 0xE0);
-
-            var published = new List<WriteableBitmap>();
-            var assigned = new AutoResetEvent(false);
-            ImageBrush brush = null;
-
-            RunOnUIThread.Execute(() =>
+            var subscriptions = new Subscriptions();
+            try
             {
-                var picker = LoadPicker(BuildCheckeredTemplate(includeCheckerColorBrush: true, gridWidth: width, gridHeight: height), Microsoft.UI.Colors.Red);
-                Content = picker;
-                Content.UpdateLayout();
-                brush = FindPreviewBrush(picker);
-                var checkerBrush = FindCheckerBrush(picker);
-                Verify.IsNotNull(brush, "The template should contain the preview checkered ImageBrush.");
-                Verify.IsNotNull(checkerBrush, "The template should contain the CheckerColorBrush.");
-                if (brush == null || checkerBrush == null)
+                const int width = 3000;
+                const int height = 1500;
+                var firstColor = Color.FromArgb(0xFF, 0xC0, 0x20, 0x20);
+                var finalColor = Color.FromArgb(0xB0, 0x20, 0x40, 0xE0);
+
+                var published = new List<WriteableBitmap>();
+                var assigned = new AutoResetEvent(false);
+                ImageBrush brush = null;
+
+                RunOnUIThread.Execute(() =>
                 {
-                    brush = null;
+                    var picker = LoadPicker(BuildCheckeredTemplate(includeCheckerColorBrush: true, gridWidth: width, gridHeight: height), Microsoft.UI.Colors.Red);
+                    Content = picker;
+                    Content.UpdateLayout();
+                    brush = FindPreviewBrush(picker);
+                    var checkerBrush = FindCheckerBrush(picker);
+                    Verify.IsNotNull(brush, "The template should contain the preview checkered ImageBrush.");
+                    Verify.IsNotNull(checkerBrush, "The template should contain the CheckerColorBrush.");
+                    if (brush == null || checkerBrush == null)
+                    {
+                        brush = null;
+                        return;
+                    }
+
+                    subscriptions.Watch(brush, ImageBrush.ImageSourceProperty, (o, dp) =>
+                    {
+                        if (((ImageBrush)o).ImageSource is WriteableBitmap bitmap)
+                        {
+                            lock (published) { published.Add(bitmap); }
+                            assigned.Set();
+                        }
+                    });
+
+                    // Two colour changes in the same UI turn: each requests a build, the second supersedes the first.
+                    checkerBrush.Color = firstColor;
+                    checkerBrush.Color = finalColor;
+                });
+
+                if (brush == null)
+                {
                     return;
                 }
 
-                brush.RegisterPropertyChangedCallback(ImageBrush.ImageSourceProperty, (o, dp) =>
+                // Wait (event driven, bounded) until the last published bitmap carries the final colour.
+                byte[] expectedPixel = PremultipliedBgra(finalColor);
+                bool finalPublished = false;
+                int verifiedCount = 0;
+                var deadline = DateTime.UtcNow.AddMilliseconds(AsyncTimeoutMs);
+                while (!finalPublished && DateTime.UtcNow < deadline)
                 {
-                    if (((ImageBrush)o).ImageSource is WriteableBitmap bitmap)
+                    assigned.WaitOne(1000);
+                    RunOnUIThread.Execute(() =>
                     {
-                        lock (published) { published.Add(bitmap); }
-                        assigned.Set();
-                    }
-                });
+                        WriteableBitmap last = null;
+                        lock (published)
+                        {
+                            last = published.Count == 0 ? null : published[published.Count - 1];
+                            verifiedCount = published.Count;
+                        }
 
-                // Two colour changes in the same UI turn: each requests a build, the second supersedes the first.
-                checkerBrush.Color = firstColor;
-                checkerBrush.Color = finalColor;
-            });
+                        finalPublished = last != null && HasPixel(last, CheckerSize, 0, expectedPixel);
+                    });
+                }
 
-            if (brush == null)
-            {
-                return;
-            }
+                Verify.IsTrue(finalPublished, "The bitmap built for the final colour should be the last one published.");
+                if (!finalPublished)
+                {
+                    return;
+                }
 
-            // Wait (event driven, bounded) until the last published bitmap carries the final colour.
-            byte[] expectedPixel = PremultipliedBgra(finalColor);
-            bool finalPublished = false;
-            var deadline = DateTime.UtcNow.AddMilliseconds(AsyncTimeoutMs);
-            while (!finalPublished && DateTime.UtcNow < deadline)
-            {
-                assigned.WaitOne(1000);
+                Verify.IsTrue(StaysLastPublished(published, assigned, verifiedCount, bitmap => HasPixel(bitmap, CheckerSize, 0, expectedPixel)),
+                    "A superseded build must not publish its stale bitmap after the final one.");
+
                 RunOnUIThread.Execute(() =>
                 {
-                    WriteableBitmap last = null;
-                    lock (published) { last = published.Count == 0 ? null : published[published.Count - 1]; }
-                    finalPublished = last != null && HasPixel(last, CheckerSize, 0, expectedPixel);
+                    WriteableBitmap last;
+                    lock (published) { last = published[published.Count - 1]; }
+                    Verify.AreEqual(width, last.PixelWidth);
+                    Verify.AreEqual(height, last.PixelHeight);
+                    VerifyCheckerPattern(last, finalColor);
+                    Verify.IsTrue(ReferenceEquals(last, brush.ImageSource), "The brush ends up showing the last published bitmap.");
                 });
             }
-
-            Verify.IsTrue(finalPublished, "The bitmap built for the final colour should be the last one published.");
-            if (!finalPublished)
+            finally
             {
-                return;
+                subscriptions.Clear();
             }
-
-            Verify.IsTrue(StaysLastPublished(published, assigned, bitmap => HasPixel(bitmap, CheckerSize, 0, expectedPixel)),
-                "A superseded build must not publish its stale bitmap after the final one.");
-
-            RunOnUIThread.Execute(() =>
-            {
-                WriteableBitmap last;
-                lock (published) { last = published[published.Count - 1]; }
-                Verify.AreEqual(width, last.PixelWidth);
-                Verify.AreEqual(height, last.PixelHeight);
-                VerifyCheckerPattern(last, finalColor);
-                Verify.IsTrue(ReferenceEquals(last, brush.ImageSource), "The brush ends up showing the last published bitmap.");
-            });
         }
 
         // Scenario: a ColorPicker starts a checkered-background build for a very large grid and is removed from the tree in the
@@ -270,82 +293,92 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyColorPickerStillBuildsCheckeredBackgroundAfterUnloadDuringBuild()
         {
-            var published = new List<WriteableBitmap>();
-            var assigned = new AutoResetEvent(false);
-            var unloaded = new ManualResetEvent(false);
-            var finalColor = Color.FromArgb(0xC0, 0x10, 0x80, 0x10);
-            ColorPicker picker = null;
-            ImageBrush brush = null;
-            SolidColorBrush checkerBrush = null;
-            FrameworkElement previewGrid = null;
-
-            RunOnUIThread.Execute(() =>
+            var subscriptions = new Subscriptions();
+            try
             {
-                picker = LoadPicker(BuildCheckeredTemplate(includeCheckerColorBrush: true, gridWidth: 6000, gridHeight: 3000), Microsoft.UI.Colors.Red);
-                picker.Unloaded += (sender, args) => unloaded.Set();
-                Content = picker;
-                Content.UpdateLayout();
-                brush = FindPreviewBrush(picker);
-                checkerBrush = FindCheckerBrush(picker);
-                previewGrid = VisualTreeUtils.FindVisualChildByName(picker, "ColorPreviewRectangleGrid");
-                Verify.IsNotNull(brush, "The template should contain the preview checkered ImageBrush.");
-                Verify.IsNotNull(checkerBrush, "The template should contain the CheckerColorBrush.");
-                Verify.IsNotNull(previewGrid, "The template should contain the preview grid.");
-                if (brush == null || checkerBrush == null || previewGrid == null)
+                var published = new List<WriteableBitmap>();
+                var assigned = new AutoResetEvent(false);
+                var unloaded = new ManualResetEvent(false);
+                var finalColor = Color.FromArgb(0xC0, 0x10, 0x80, 0x10);
+                ColorPicker picker = null;
+                ImageBrush brush = null;
+                SolidColorBrush checkerBrush = null;
+                FrameworkElement previewGrid = null;
+
+                RunOnUIThread.Execute(() =>
                 {
-                    brush = null;
+                    picker = LoadPicker(BuildCheckeredTemplate(includeCheckerColorBrush: true, gridWidth: 6000, gridHeight: 3000), Microsoft.UI.Colors.Red);
+                    RoutedEventHandler onUnloaded = (sender, args) => unloaded.Set();
+                    picker.Unloaded += onUnloaded;
+                    subscriptions.Add(() => picker.Unloaded -= onUnloaded);
+                    Content = picker;
+                    Content.UpdateLayout();
+                    brush = FindPreviewBrush(picker);
+                    checkerBrush = FindCheckerBrush(picker);
+                    previewGrid = VisualTreeUtils.FindVisualChildByName(picker, "ColorPreviewRectangleGrid");
+                    Verify.IsNotNull(brush, "The template should contain the preview checkered ImageBrush.");
+                    Verify.IsNotNull(checkerBrush, "The template should contain the CheckerColorBrush.");
+                    Verify.IsNotNull(previewGrid, "The template should contain the preview grid.");
+                    if (brush == null || checkerBrush == null || previewGrid == null)
+                    {
+                        brush = null;
+                        return;
+                    }
+
+                    subscriptions.Watch(brush, ImageBrush.ImageSourceProperty, (o, dp) =>
+                    {
+                        if (((ImageBrush)o).ImageSource is WriteableBitmap bitmap)
+                        {
+                            lock (published) { published.Add(bitmap); }
+                            assigned.Set();
+                        }
+                    });
+
+                    // Start a build and unload in the same UI action: nothing can be dispatched to the UI thread in between.
+                    checkerBrush.Color = Color.FromArgb(0xFF, 0x30, 0x30, 0x30);
+                    Content = null;
+                });
+
+                if (brush == null)
+                {
                     return;
                 }
 
-                brush.RegisterPropertyChangedCallback(ImageBrush.ImageSourceProperty, (o, dp) =>
+                Verify.IsTrue(unloaded.WaitOne(AsyncTimeoutMs), "Removing the picker from the tree should raise Unloaded.");
+                IdleSynchronizer.Wait();
+
+                Log.Comment("Put the same picker back with a small grid and a new checker colour.");
+                RunOnUIThread.Execute(() =>
                 {
-                    if (((ImageBrush)o).ImageSource is WriteableBitmap bitmap)
-                    {
-                        lock (published) { published.Add(bitmap); }
-                        assigned.Set();
-                    }
+                    previewGrid.Width = 64;
+                    previewGrid.Height = 32;
+                    Content = picker;
+                    Content.UpdateLayout();
+                    checkerBrush.Color = finalColor;
                 });
 
-                // Start a build and unload in the same UI action: nothing can be dispatched to the UI thread in between.
-                checkerBrush.Color = Color.FromArgb(0xFF, 0x30, 0x30, 0x30);
-                Content = null;
-            });
+                byte[] expectedPixel = PremultipliedBgra(finalColor);
+                Func<WriteableBitmap, bool> isFinal = bitmap => bitmap.PixelWidth == 64 && bitmap.PixelHeight == 32 && HasPixel(bitmap, CheckerSize, 0, expectedPixel);
+                bool built = WaitUntilLastPublished(published, assigned, isFinal, out int verifiedCount);
+                Verify.IsTrue(built, "A picker that was unloaded during a build must still build the checkered background for its new size and colour.");
+                if (!built)
+                {
+                    return;
+                }
 
-            if (brush == null)
-            {
-                return;
+                Verify.IsTrue(StaysLastPublished(published, assigned, verifiedCount, isFinal), "A superseded build must not publish its stale bitmap after the final one.");
+                RunOnUIThread.Execute(() =>
+                {
+                    WriteableBitmap last;
+                    lock (published) { last = published[published.Count - 1]; }
+                    VerifyCheckerPattern(last, finalColor);
+                    Verify.IsTrue(ReferenceEquals(last, brush.ImageSource), "The brush ends up showing the last published bitmap.");
+                });
             }
-
-            Verify.IsTrue(unloaded.WaitOne(AsyncTimeoutMs), "Removing the picker from the tree should raise Unloaded.");
-            IdleSynchronizer.Wait();
-
-            Log.Comment("Put the same picker back with a small grid and a new checker colour.");
-            RunOnUIThread.Execute(() =>
+            finally
             {
-                previewGrid.Width = 64;
-                previewGrid.Height = 32;
-                Content = picker;
-                Content.UpdateLayout();
-                checkerBrush.Color = finalColor;
-            });
-
-            byte[] expectedPixel = PremultipliedBgra(finalColor);
-            Func<WriteableBitmap, bool> isFinal = bitmap => bitmap.PixelWidth == 64 && bitmap.PixelHeight == 32 && HasPixel(bitmap, CheckerSize, 0, expectedPixel);
-            bool built = WaitUntilLastPublished(published, assigned, isFinal);
-            Verify.IsTrue(built, "A picker that was unloaded during a build must still build the checkered background for its new size and colour.");
-            if (!built)
-            {
-                return;
+                subscriptions.Clear();
             }
-
-            Verify.IsTrue(StaysLastPublished(published, assigned, isFinal), "A superseded build must not publish its stale bitmap after the final one.");
-            RunOnUIThread.Execute(() =>
-            {
-                WriteableBitmap last;
-                lock (published) { last = published[published.Count - 1]; }
-                VerifyCheckerPattern(last, finalColor);
-                Verify.IsTrue(ReferenceEquals(last, brush.ImageSource), "The brush ends up showing the last published bitmap.");
-            });
         }
 
         // Scenario: a large ring ColorSpectrum has loaded; then Components is changed twice in one UI turn
@@ -360,69 +393,77 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyRingSpectrumRegenerationPublishesNewestComponents()
         {
-            ColorSpectrum colorSpectrum = null;
-
-            RunOnUIThread.Execute(() =>
+            var subscriptions = new Subscriptions();
+            try
             {
-                colorSpectrum = new ColorSpectrum
+                ColorSpectrum colorSpectrum = null;
+
+                RunOnUIThread.Execute(() =>
                 {
-                    Width = 1800,
-                    Height = 1800,
-                    Shape = ColorSpectrumShape.Ring,
-                    Components = ColorSpectrumComponents.HueSaturation,
-                    Color = Microsoft.UI.Colors.Red
-                };
-            });
+                    colorSpectrum = new ColorSpectrum
+                    {
+                        Width = 1800,
+                        Height = 1800,
+                        Shape = ColorSpectrumShape.Ring,
+                        Components = ColorSpectrumComponents.HueSaturation,
+                        Color = Microsoft.UI.Colors.Red
+                    };
+                });
 
-            SetAsRootAndWaitForColorSpectrumFill(colorSpectrum);
+                SetAsRootAndWaitForColorSpectrumFill(colorSpectrum, subscriptions);
 
-            var finalBrushPublished = new ManualResetEvent(false);
-            Rectangle spectrumRectangle = null;
+                var finalBrushPublished = new ManualResetEvent(false);
+                Rectangle spectrumRectangle = null;
 
-            RunOnUIThread.Execute(() =>
-            {
-                spectrumRectangle = VisualTreeUtils.FindVisualChildByName(colorSpectrum, "SpectrumRectangle") as Rectangle;
-                Verify.IsNotNull(spectrumRectangle);
+                RunOnUIThread.Execute(() =>
+                {
+                    spectrumRectangle = VisualTreeUtils.FindVisualChildByName(colorSpectrum, "SpectrumRectangle") as Rectangle;
+                    Verify.IsNotNull(spectrumRectangle);
+                    if (spectrumRectangle == null)
+                    {
+                        return;
+                    }
+
+                    subscriptions.Watch(spectrumRectangle, Shape.FillProperty, (o, dp) =>
+                    {
+                        if (spectrumRectangle.Fill is SpectrumBrush brush && IsValueSaturationBrushForRed(brush))
+                        {
+                            finalBrushPublished.Set();
+                        }
+                    });
+
+                    // Two rebuilds in one UI turn: the second supersedes the first while it is (almost certainly) still filling pixels.
+                    colorSpectrum.Components = ColorSpectrumComponents.HueValue;
+                    colorSpectrum.Components = ColorSpectrumComponents.ValueSaturation;
+                });
+
                 if (spectrumRectangle == null)
                 {
                     return;
                 }
 
-                spectrumRectangle.RegisterPropertyChangedCallback(Shape.FillProperty, (o, dp) =>
+                Verify.IsTrue(finalBrushPublished.WaitOne(AsyncTimeoutMs), "The (Value, Saturation) spectrum should be published.");
+                Verify.IsTrue(StaysSpectrumBrush(spectrumRectangle, IsValueSaturationBrushForRed), "A superseded build must not replace the final (Value, Saturation) brush.");
+                VerifyDrawnRingShowsRedValueSaturation(colorSpectrum, subscriptions);
+
+                RunOnUIThread.Execute(() =>
                 {
-                    if (spectrumRectangle.Fill is SpectrumBrush brush && IsValueSaturationBrushForRed(brush))
+                    // A superseded build could in principle publish late (completion order); the stability window above catches that.
+                    var brush = spectrumRectangle.Fill as SpectrumBrush;
+                    Verify.IsNotNull(brush);
+                    if (brush != null)
                     {
-                        finalBrushPublished.Set();
+                        Verify.IsTrue(IsValueSaturationBrushForRed(brush), "The drawn brush must be the (Value, Saturation) one: weight " + brush.MaxSurfaceOpacity);
                     }
+
+                    Verify.AreEqual(ColorSpectrumComponents.ValueSaturation, colorSpectrum.Components);
+                    Verify.AreEqual(Microsoft.UI.Colors.Red, colorSpectrum.Color);
                 });
-
-                // Two rebuilds in one UI turn: the second supersedes the first while it is (almost certainly) still filling pixels.
-                colorSpectrum.Components = ColorSpectrumComponents.HueValue;
-                colorSpectrum.Components = ColorSpectrumComponents.ValueSaturation;
-            });
-
-            if (spectrumRectangle == null)
-            {
-                return;
             }
-
-            Verify.IsTrue(finalBrushPublished.WaitOne(AsyncTimeoutMs), "The (Value, Saturation) spectrum should be published.");
-            Verify.IsTrue(StaysSpectrumBrush(spectrumRectangle, IsValueSaturationBrushForRed), "A superseded build must not replace the final (Value, Saturation) brush.");
-            VerifyDrawnRingShowsRedValueSaturation(colorSpectrum);
-
-            RunOnUIThread.Execute(() =>
+            finally
             {
-                // A superseded build could in principle publish late (completion order); the stability window above catches that.
-                var brush = spectrumRectangle.Fill as SpectrumBrush;
-                Verify.IsNotNull(brush);
-                if (brush != null)
-                {
-                    Verify.IsTrue(IsValueSaturationBrushForRed(brush), "The drawn brush must be the (Value, Saturation) one: weight " + brush.MaxSurfaceOpacity);
-                }
-
-                Verify.AreEqual(ColorSpectrumComponents.ValueSaturation, colorSpectrum.Components);
-                Verify.AreEqual(Microsoft.UI.Colors.Red, colorSpectrum.Color);
-            });
+                subscriptions.Clear();
+            }
         }
 
         // (Value, Saturation) at hue 0 blends the red and yellow hue surfaces at weight 0; (Hue, Value) would use weight 1.
@@ -440,58 +481,66 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyColorChangeBeforeFirstFillDefersBrushUntilSurfaceExists()
         {
-            ColorSpectrum colorSpectrum = null;
-            Rectangle spectrumRectangle = null;
-            var filled = new ManualResetEvent(false);
-
-            RunOnUIThread.Execute(() =>
+            var subscriptions = new Subscriptions();
+            try
             {
-                colorSpectrum = new ColorSpectrum { Width = 200, Height = 200 };
-                Content = colorSpectrum;
-                Content.UpdateLayout();
+                ColorSpectrum colorSpectrum = null;
+                Rectangle spectrumRectangle = null;
+                var filled = new ManualResetEvent(false);
 
-                spectrumRectangle = VisualTreeUtils.FindVisualChildByName(colorSpectrum, "SpectrumRectangle") as Rectangle;
-                Verify.IsNotNull(spectrumRectangle);
+                RunOnUIThread.Execute(() =>
+                {
+                    colorSpectrum = new ColorSpectrum { Width = 200, Height = 200 };
+                    Content = colorSpectrum;
+                    Content.UpdateLayout();
+
+                    spectrumRectangle = VisualTreeUtils.FindVisualChildByName(colorSpectrum, "SpectrumRectangle") as Rectangle;
+                    Verify.IsNotNull(spectrumRectangle);
+                    if (spectrumRectangle == null)
+                    {
+                        return;
+                    }
+
+                    subscriptions.Watch(spectrumRectangle, Shape.FillProperty, (o, dp) =>
+                    {
+                        if (spectrumRectangle.Fill != null)
+                        {
+                            filled.Set();
+                        }
+                    });
+
+                    Verify.IsNull(spectrumRectangle.Fill, "No spectrum is drawn before the first build completes.");
+
+                    colorSpectrum.HsvColor = new Vector4 { X = 120.0f, Y = 1.0f, Z = 1.0f, W = 1.0f };
+                    Verify.IsNull(spectrumRectangle.Fill, "A colour change before the first surface exists must not create a brush.");
+                    Verify.AreEqual(Color.FromArgb(255, 0, 255, 0), colorSpectrum.Color, "HsvColor (120, 1, 1) is pure green.");
+                });
+
                 if (spectrumRectangle == null)
                 {
                     return;
                 }
 
-                spectrumRectangle.RegisterPropertyChangedCallback(Shape.FillProperty, (o, dp) =>
+                Verify.IsTrue(filled.WaitOne(AsyncTimeoutMs), "The spectrum should be drawn once its first build completes.");
+
+                RunOnUIThread.Execute(() =>
                 {
-                    if (spectrumRectangle.Fill != null)
+                    var brush = spectrumRectangle.Fill as SpectrumBrush;
+                    Verify.IsNotNull(brush, "The spectrum is drawn with a SpectrumBrush.");
+                    if (brush != null)
                     {
-                        filled.Set();
+                        Verify.IsNotNull(brush.MinSurface);
+                        Verify.IsTrue(brush.MinSurface.Equals(brush.MaxSurface), "(Hue, Saturation) uses one surface for both ends.");
+                        Verify.AreEqual(1.0, brush.MaxSurfaceOpacity);
                     }
+
+                    Verify.AreEqual(Color.FromArgb(255, 0, 255, 0), colorSpectrum.Color);
                 });
-
-                Verify.IsNull(spectrumRectangle.Fill, "No spectrum is drawn before the first build completes.");
-
-                colorSpectrum.HsvColor = new Vector4 { X = 120.0f, Y = 1.0f, Z = 1.0f, W = 1.0f };
-                Verify.IsNull(spectrumRectangle.Fill, "A colour change before the first surface exists must not create a brush.");
-                Verify.AreEqual(Color.FromArgb(255, 0, 255, 0), colorSpectrum.Color, "HsvColor (120, 1, 1) is pure green.");
-            });
-
-            if (spectrumRectangle == null)
-            {
-                return;
             }
-
-            Verify.IsTrue(filled.WaitOne(AsyncTimeoutMs), "The spectrum should be drawn once its first build completes.");
-
-            RunOnUIThread.Execute(() =>
+            finally
             {
-                var brush = spectrumRectangle.Fill as SpectrumBrush;
-                Verify.IsNotNull(brush, "The spectrum is drawn with a SpectrumBrush.");
-                if (brush != null)
-                {
-                    Verify.IsNotNull(brush.MinSurface);
-                    Verify.IsTrue(brush.MinSurface.Equals(brush.MaxSurface), "(Hue, Saturation) uses one surface for both ends.");
-                    Verify.AreEqual(1.0, brush.MaxSurfaceOpacity);
-                }
-
-                Verify.AreEqual(Color.FromArgb(255, 0, 255, 0), colorSpectrum.Color);
-            });
+                subscriptions.Clear();
+            }
         }
 
         // Scenario: a large ring ColorSpectrum starts a (Value, Hue) rebuild and is removed from the tree in the SAME UI action
@@ -508,78 +557,119 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyColorSpectrumStillDrawsAfterUnloadDuringBuild()
         {
-            ColorSpectrum colorSpectrum = null;
-            Rectangle spectrumRectangle = null;
-            var unloaded = new ManualResetEvent(false);
-            var finalBrushDrawn = new ManualResetEvent(false);
-
-            RunOnUIThread.Execute(() =>
+            var subscriptions = new Subscriptions();
+            try
             {
-                colorSpectrum = new ColorSpectrum
-                {
-                    Width = 2400,
-                    Height = 2400,
-                    Shape = ColorSpectrumShape.Ring,
-                    Color = Microsoft.UI.Colors.Red
-                };
-                colorSpectrum.Unloaded += (sender, args) => unloaded.Set();
-                Content = colorSpectrum;
-                Content.UpdateLayout();
+                ColorSpectrum colorSpectrum = null;
+                Rectangle spectrumRectangle = null;
+                var unloaded = new ManualResetEvent(false);
+                var finalBrushDrawn = new ManualResetEvent(false);
 
-                spectrumRectangle = VisualTreeUtils.FindVisualChildByName(colorSpectrum, "SpectrumRectangle") as Rectangle;
-                Verify.IsNotNull(spectrumRectangle);
+                RunOnUIThread.Execute(() =>
+                {
+                    colorSpectrum = new ColorSpectrum
+                    {
+                        Width = 2400,
+                        Height = 2400,
+                        Shape = ColorSpectrumShape.Ring,
+                        Color = Microsoft.UI.Colors.Red
+                    };
+                    RoutedEventHandler onUnloaded = (sender, args) => unloaded.Set();
+                    colorSpectrum.Unloaded += onUnloaded;
+                    subscriptions.Add(() => colorSpectrum.Unloaded -= onUnloaded);
+                    Content = colorSpectrum;
+                    Content.UpdateLayout();
+
+                    spectrumRectangle = VisualTreeUtils.FindVisualChildByName(colorSpectrum, "SpectrumRectangle") as Rectangle;
+                    Verify.IsNotNull(spectrumRectangle);
+                    if (spectrumRectangle == null)
+                    {
+                        return;
+                    }
+
+                    subscriptions.Watch(spectrumRectangle, Shape.FillProperty, (o, dp) =>
+                    {
+                        if (spectrumRectangle.Fill is SpectrumBrush brush && IsValueSaturationBrushForRed(brush))
+                        {
+                            finalBrushDrawn.Set();
+                        }
+                    });
+
+                    // Request a build and unload in the same UI action: nothing can be dispatched to the UI thread in between.
+                    colorSpectrum.Components = ColorSpectrumComponents.ValueHue;
+                    Content = null;
+                });
+
                 if (spectrumRectangle == null)
                 {
                     return;
                 }
 
-                spectrumRectangle.RegisterPropertyChangedCallback(Shape.FillProperty, (o, dp) =>
+                Verify.IsTrue(unloaded.WaitOne(AsyncTimeoutMs), "Removing the spectrum from the tree should raise Unloaded.");
+                IdleSynchronizer.Wait();
+
+                Log.Comment("Put the same spectrum back, small, with (Value, Saturation) components.");
+                RunOnUIThread.Execute(() =>
                 {
-                    if (spectrumRectangle.Fill is SpectrumBrush brush && IsValueSaturationBrushForRed(brush))
-                    {
-                        finalBrushDrawn.Set();
-                    }
+                    colorSpectrum.Width = 200;
+                    colorSpectrum.Height = 200;
+                    colorSpectrum.Components = ColorSpectrumComponents.ValueSaturation;
+                    Content = colorSpectrum;
+                    Content.UpdateLayout();
                 });
 
-                // Request a build and unload in the same UI action: nothing can be dispatched to the UI thread in between.
-                colorSpectrum.Components = ColorSpectrumComponents.ValueHue;
-                Content = null;
-            });
+                Verify.IsTrue(finalBrushDrawn.WaitOne(AsyncTimeoutMs), "A spectrum that was unloaded during a build must still draw its new (Value, Saturation) surfaces.");
+                Verify.IsTrue(StaysSpectrumBrush(spectrumRectangle, IsValueSaturationBrushForRed), "A superseded build must not replace the final (Value, Saturation) brush.");
+                VerifyDrawnRingShowsRedValueSaturation(colorSpectrum, subscriptions);
 
-            if (spectrumRectangle == null)
+                RunOnUIThread.Execute(() =>
+                {
+                    var brush = spectrumRectangle.Fill as SpectrumBrush;
+                    Verify.IsNotNull(brush);
+                    if (brush != null)
+                    {
+                        Verify.IsTrue(IsValueSaturationBrushForRed(brush), "The drawn brush must be the (Value, Saturation) one: weight " + brush.MaxSurfaceOpacity);
+                    }
+
+                    Verify.AreEqual(ColorSpectrumComponents.ValueSaturation, colorSpectrum.Components);
+                    Verify.AreEqual(Microsoft.UI.Colors.Red, colorSpectrum.Color);
+                });
+            }
+            finally
             {
-                return;
+                subscriptions.Clear();
+            }
+        }
+
+        // Event handlers and property-changed callbacks that a test attaches (on the UI thread); Clear() removes them on the
+        // UI thread when the test ends.
+        private sealed class Subscriptions
+        {
+            private readonly List<Action> m_unsubscribe = new List<Action>();
+
+            public void Watch(DependencyObject target, DependencyProperty property, DependencyPropertyChangedCallback callback)
+            {
+                long token = target.RegisterPropertyChangedCallback(property, callback);
+                m_unsubscribe.Add(() => target.UnregisterPropertyChangedCallback(property, token));
             }
 
-            Verify.IsTrue(unloaded.WaitOne(AsyncTimeoutMs), "Removing the spectrum from the tree should raise Unloaded.");
-            IdleSynchronizer.Wait();
-
-            Log.Comment("Put the same spectrum back, small, with (Value, Saturation) components.");
-            RunOnUIThread.Execute(() =>
+            public void Add(Action unsubscribe)
             {
-                colorSpectrum.Width = 200;
-                colorSpectrum.Height = 200;
-                colorSpectrum.Components = ColorSpectrumComponents.ValueSaturation;
-                Content = colorSpectrum;
-                Content.UpdateLayout();
-            });
+                m_unsubscribe.Add(unsubscribe);
+            }
 
-            Verify.IsTrue(finalBrushDrawn.WaitOne(AsyncTimeoutMs), "A spectrum that was unloaded during a build must still draw its new (Value, Saturation) surfaces.");
-            Verify.IsTrue(StaysSpectrumBrush(spectrumRectangle, IsValueSaturationBrushForRed), "A superseded build must not replace the final (Value, Saturation) brush.");
-            VerifyDrawnRingShowsRedValueSaturation(colorSpectrum);
-
-            RunOnUIThread.Execute(() =>
+            public void Clear()
             {
-                var brush = spectrumRectangle.Fill as SpectrumBrush;
-                Verify.IsNotNull(brush);
-                if (brush != null)
+                RunOnUIThread.Execute(() =>
                 {
-                    Verify.IsTrue(IsValueSaturationBrushForRed(brush), "The drawn brush must be the (Value, Saturation) one: weight " + brush.MaxSurfaceOpacity);
-                }
+                    foreach (Action unsubscribe in m_unsubscribe)
+                    {
+                        unsubscribe();
+                    }
 
-                Verify.AreEqual(ColorSpectrumComponents.ValueSaturation, colorSpectrum.Components);
-                Verify.AreEqual(Microsoft.UI.Colors.Red, colorSpectrum.Color);
-            });
+                    m_unsubscribe.Clear();
+                });
+            }
         }
 
         // Product behaviour the helpers below rely on (ColorHelpers.cpp CreateCheckeredBackgroundAsync, ColorSpectrum.cpp
@@ -590,12 +680,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // (event and property-changed callbacks) instead of sampling the latest one.
         private const int StabilityWindowMs = 2000;
 
-        // Every bitmap published after the verified final one ('assigned' is signalled by the publication callback) until
-        // the window ends must also satisfy the predicate; the predicate runs on the UI thread.
-        private static bool StaysLastPublished(List<WriteableBitmap> published, AutoResetEvent assigned, Func<WriteableBitmap, bool> predicate)
+        // Every bitmap published after the verified final one (verifiedCount = number of bitmaps published when the final one
+        // was verified, read in the same UI action; 'assigned' is signalled by the publication callback) until the window
+        // ends must also satisfy the predicate; the predicate runs on the UI thread.
+        private static bool StaysLastPublished(List<WriteableBitmap> published, AutoResetEvent assigned, int verifiedCount, Func<WriteableBitmap, bool> predicate)
         {
-            int checkedCount;
-            lock (published) { checkedCount = published.Count; }
+            int checkedCount = verifiedCount;
 
             bool stable = true;
             var end = DateTime.UtcNow.AddMilliseconds(StabilityWindowMs);
@@ -663,7 +753,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // saturated reds. A brush wired the same way but holding the pixels of another Components value would draw other hues
         // or only greys: a publication stores its pixels in the surfaces of the CURRENT Components value
         // (ColorSpectrum.cpp CreateBitmapsAndColorMap), so the brush wiring alone does not show which build is drawn.
-        private void VerifyDrawnRingShowsRedValueSaturation(ColorSpectrum colorSpectrum)
+        private void VerifyDrawnRingShowsRedValueSaturation(ColorSpectrum colorSpectrum, Subscriptions subscriptions)
         {
             Ellipse spectrumEllipse = null;
             SpectrumBrush brush = null;
@@ -685,7 +775,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 for (int i = 0; i < surfaces.Length; i++)
                 {
                     int index = i;
-                    surfaces[index].LoadCompleted += (sender, args) =>
+                    LoadedImageSurface surface = surfaces[index];
+                    TypedEventHandler<LoadedImageSurface, LoadedImageSourceLoadCompletedEventArgs> onLoadCompleted = (sender, args) =>
                     {
                         decodeFailed |= args.Status != LoadedImageSourceLoadStatus.Success;
                         if (!counted[index])
@@ -694,8 +785,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             decoded.Signal();
                         }
                     };
+                    surface.LoadCompleted += onLoadCompleted;
+                    subscriptions.Add(() => surface.LoadCompleted -= onLoadCompleted);
 
-                    if (surfaces[index].DecodedPhysicalSize.Width > 0 && !counted[index])
+                    if (surface.DecodedPhysicalSize.Width > 0 && !counted[index])
                     {
                         counted[index] = true;
                         decoded.Signal();
@@ -836,9 +929,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             return (width, height, pixels);
         }
-        private static bool WaitUntilLastPublished(List<WriteableBitmap> published, AutoResetEvent assigned, Func<WriteableBitmap, bool> predicate)
+        private static bool WaitUntilLastPublished(List<WriteableBitmap> published, AutoResetEvent assigned, Func<WriteableBitmap, bool> predicate, out int verifiedCount)
         {
             bool matched = false;
+            int count = 0;
             var deadline = DateTime.UtcNow.AddMilliseconds(AsyncTimeoutMs);
             while (!matched && DateTime.UtcNow < deadline)
             {
@@ -846,11 +940,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     WriteableBitmap last = null;
-                    lock (published) { last = published.Count == 0 ? null : published[published.Count - 1]; }
+                    lock (published)
+                    {
+                        last = published.Count == 0 ? null : published[published.Count - 1];
+                        count = published.Count;
+                    }
+
                     matched = last != null && predicate(last);
                 });
             }
 
+            verifiedCount = count;
             return matched;
         }
 
@@ -1017,13 +1117,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         // Same pattern as ColorPickerTests.SetAsRootAndWaitForColorSpectrumFill: install the element and wait (up to the
         // timeout) for its spectrum rectangle's Fill to be assigned.
-        private void SetAsRootAndWaitForColorSpectrumFill(FrameworkElement element)
+        private void SetAsRootAndWaitForColorSpectrumFill(FrameworkElement element, Subscriptions subscriptions)
         {
             var spectrumLoadedEvent = new ManualResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
-                element.Loaded += (sender, args) =>
+                RoutedEventHandler onLoaded = (sender, args) =>
                 {
                     var spectrumRectangle = VisualTreeUtils.FindVisualChildByName(element, "SpectrumRectangle") as Rectangle;
                     Verify.IsNotNull(spectrumRectangle);
@@ -1032,8 +1132,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         return;
                     }
 
-                    spectrumRectangle.RegisterPropertyChangedCallback(Shape.FillProperty, (o, dp) => spectrumLoadedEvent.Set());
+                    subscriptions.Watch(spectrumRectangle, Shape.FillProperty, (o, dp) => spectrumLoadedEvent.Set());
                 };
+                element.Loaded += onLoaded;
+                subscriptions.Add(() => element.Loaded -= onLoaded);
 
                 Content = element;
                 Content.UpdateLayout();
