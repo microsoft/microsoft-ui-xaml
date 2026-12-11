@@ -232,6 +232,11 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validate DynamicMetadataStorage releases a shut-down Application metadata provider and binds to a new Application after restart.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(CoreShutdownClosesReplacementWindowCreatedInClosedHandler)
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        TEST_METHOD_PROPERTY(L"Description", L"Validate XamlCore::Close closes a replacement Window created from a Window::Closed handler so it cannot outlive and dereference a deleted DXamlCore.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(FocusVisualKindUpdatesEachUIThreadCore)
         TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")  // Changes the process-wide Application.FocusVisualKind.
         TEST_METHOD_PROPERTY(L"Description", L"Validate Application.FocusVisualKind reaches the Xaml core of every UI thread, whichever thread sets it, including cores created after it was set.")

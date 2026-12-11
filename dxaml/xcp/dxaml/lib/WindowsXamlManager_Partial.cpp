@@ -458,24 +458,45 @@ _Check_return_ HRESULT WindowsXamlManager::XamlCore::Close()
         // DesktopWindowImpl unclosed, so a later release of the Window (e.g. when a native Application
         // holding an unactivated or unclosed Window is released after core teardown) would run
         // DesktopWindowImpl::Shutdown() against a deleted DXamlCore.
-        if (!pCore->m_handleToDesktopWindowMap.empty())
+        // Loop because a Window::Closed or Unloaded handler can create a replacement Window while
+        // DXamlCore is still initialized; guard on forward progress so teardown cannot spin forever.
+        auto closeDesktopWindows = [&]() -> bool
         {
-            std::vector<HWND> hwndsToClose;
-            hwndsToClose.reserve(pCore->m_handleToDesktopWindowMap.size());
-            for (const auto& [hwnd, window] : pCore->m_handleToDesktopWindowMap)
+            bool closedAnyOverall = false;
+            while (!pCore->m_handleToDesktopWindowMap.empty())
             {
-                hwndsToClose.push_back(hwnd);
-            }
-
-            for (HWND hwnd : hwndsToClose)
-            {
-                auto iter = pCore->m_handleToDesktopWindowMap.find(hwnd);
-                if (iter != pCore->m_handleToDesktopWindowMap.end())
+                std::vector<HWND> hwndsToClose;
+                hwndsToClose.reserve(pCore->m_handleToDesktopWindowMap.size());
+                for (const auto& [hwnd, window] : pCore->m_handleToDesktopWindowMap)
                 {
-                    iter->second->CloseForCoreShutdown();
+                    hwndsToClose.push_back(hwnd);
+                }
+
+                bool closedAny = false;
+                for (HWND hwnd : hwndsToClose)
+                {
+                    auto iter = pCore->m_handleToDesktopWindowMap.find(hwnd);
+                    if (iter != pCore->m_handleToDesktopWindowMap.end())
+                    {
+                        iter->second->CloseForCoreShutdown();
+                        if (pCore->m_handleToDesktopWindowMap.find(hwnd) == pCore->m_handleToDesktopWindowMap.end())
+                        {
+                            closedAny = true;
+                            closedAnyOverall = true;
+                        }
+                    }
+                }
+
+                if (!closedAny)
+                {
+                    ASSERT(false);
+                    break;
                 }
             }
-        }
+            return closedAnyOverall;
+        };
+
+        closeDesktopWindows();
 
         // Close all the outstanding DesktopWindowXamlSource and XamlIsland instances.  This releases
         // ContentIsland and related IXP objects before we shut everything down.
@@ -511,7 +532,12 @@ _Check_return_ HRESULT WindowsXamlManager::XamlCore::Close()
 
         // Run all the async work we still need to run for this core before shutting down.
         // This allows, for example, all the pending Unloaded events to be fired.
-        static_cast<CXcpDispatcher*>(pCoreHandle->GetHostSite()->GetXcpDispatcher())->Drain();
+        // Also close any replacement desktop Window created while draining async callbacks.
+        do
+        {
+            static_cast<CXcpDispatcher*>(pCoreHandle->GetHostSite()->GetXcpDispatcher())->Drain();
+        }
+        while (closeDesktopWindows());
 
         // Make sure that all GC'ed objects are cleaned up.
         pCore->ReleaseQueuedObjects(/* bSync */ TRUE);
