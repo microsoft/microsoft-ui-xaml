@@ -11,5 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)AnnotatedScrollBarTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)AnnotatedScrollBarCoverageTests.cs" />
   </ItemGroup>
 </Project>
