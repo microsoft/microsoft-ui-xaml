@@ -1062,6 +1062,181 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestProperty("Description", "Verifies ScrollBar scroll requests are rejected (ScrollBar.Value restored, view unchanged) when the direction is not scrollable, when the content-less ScrollPresenter declines them, or when the controller is detached from the ScrollPresenter.")]
         public void VerifyScrollBarRequestsRejectedWhenNotScrollableOrDetached()
         {
+            VerifyScrollBarRequestsRejected();
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Turns OS animations off (SPI_SETCLIENTAREAANIMATION) and verifies ScrollBar scroll requests, which then use the ScrollBy route, are rejected (ScrollBar.Value restored, view unchanged) when the direction is not scrollable, when the content-less ScrollPresenter declines them, or when the controller is detached; restores the OS setting.")]
+        public void VerifyScrollBarRequestsRejectedWithOsAnimationsDisabled()
+        {
+            bool originalClientAreaAnimation = ScrollViewCoverageAnimationSettings.GetClientAreaAnimation();
+            Log.Comment($"Original SPI_GETCLIENTAREAANIMATION: {originalClientAreaAnimation}");
+
+            try
+            {
+                ScrollViewCoverageAnimationSettings.TurnOffClientAreaAnimation(originalClientAreaAnimation);
+
+                bool uiSettingsAnimationsEnabled = true;
+                RunOnUIThreadChecked(() => { uiSettingsAnimationsEnabled = new UISettings().AnimationsEnabled; });
+                if (uiSettingsAnimationsEnabled)
+                {
+                    Verify.Fail("SPI_SETCLIENTAREAANIMATION(FALSE) did not turn UISettings.AnimationsEnabled off in the test process, so the ScrollBy route of the ScrollBarController cannot be exercised.");
+                }
+
+                VerifyScrollBarRequestsRejected();
+            }
+            finally
+            {
+                ScrollViewCoverageAnimationSettings.RestoreClientAreaAnimationIfNeeded();
+                Verify.AreEqual(originalClientAreaAnimation, ScrollViewCoverageAnimationSettings.GetClientAreaAnimation(), "OS animations setting restored");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ScrollView.HorizontalScrollBarVisibility changes (with verbose ScrollView tracing on) drive ComputedHorizontalScrollBarVisibility, and that collapsing the ScrollBar element itself neither stops its ScrollBarController from scrolling nor from tracking the view.")]
+        public void VerifyScrollBarVisibilityChangesWithVerboseTracing()
+        {
+            using var cleanup = new UIThreadCleanup();
+            cleanup.Add(() => { Content = null; });
+            ScrollView scrollView = null;
+            AutoResetEvent loadedEvent = new AutoResetEvent(false);
+            AutoResetEvent scrollCompletedEvent = new AutoResetEvent(false);
+
+            RunOnUIThreadChecked(() =>
+            {
+                scrollView = CreateScrollView(loadedEvent, cleanup);
+                scrollView.VerticalScrollBarVisibility = ScrollBarVisibility.Visible;
+                TypedEventHandler<ScrollView, ScrollingScrollCompletedEventArgs> onScrollCompleted = (sender, args) => { scrollCompletedEvent.Set(); };
+                scrollView.ScrollCompleted += onScrollCompleted;
+                cleanup.Add(() => { scrollView.ScrollCompleted -= onScrollCompleted; });
+                Content = scrollView;
+            });
+
+            WaitForEvent("Waiting for ScrollView.Loaded", loadedEvent);
+            IdleSynchronizer.Wait();
+
+            using (PrivateLoggingHelper privateLoggingHelper = new PrivateLoggingHelper("ScrollView"))
+            {
+                RunOnUIThreadChecked(() =>
+                {
+                    Log.Comment("HorizontalScrollBarVisibility=Visible shows the horizontal ScrollBar.");
+                    scrollView.HorizontalScrollBarVisibility = ScrollBarVisibility.Visible;
+                    Verify.AreEqual(Visibility.Visible, scrollView.ComputedHorizontalScrollBarVisibility, "ComputedHorizontalScrollBarVisibility for Visible");
+
+                    Log.Comment("HorizontalScrollBarVisibility=Hidden collapses it.");
+                    scrollView.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
+                    Verify.AreEqual(Visibility.Collapsed, scrollView.ComputedHorizontalScrollBarVisibility, "ComputedHorizontalScrollBarVisibility for Hidden");
+                    Verify.AreEqual(Visibility.Visible, scrollView.ComputedVerticalScrollBarVisibility, "The vertical ScrollBar is not affected");
+                });
+            }
+
+            IdleSynchronizer.Wait();
+
+            ScrollBar verticalScrollBar = null;
+            IScrollController verticalScrollController = null;
+            RunOnUIThreadChecked(() =>
+            {
+                verticalScrollBar = (ScrollBar)scrollView.FindVisualChildByName("PART_VerticalScrollBar");
+                verticalScrollController = scrollView.ScrollPresenter.VerticalScrollController;
+                Verify.IsNotNull(verticalScrollBar, "PART_VerticalScrollBar");
+                Verify.IsNotNull(verticalScrollController, "VerticalScrollController");
+                Verify.IsTrue(verticalScrollController.CanScroll, "The vertical ScrollBarController can scroll the taller content");
+
+                Log.Comment("Collapsing the vertical ScrollBar element itself (not through ScrollView.VerticalScrollBarVisibility).");
+                verticalScrollBar.Visibility = Visibility.Collapsed;
+                Verify.IsTrue(verticalScrollController.CanScroll, "Collapsing the ScrollBar element does not change the controller's CanScroll");
+                Verify.AreEqual(Visibility.Visible, scrollView.ComputedVerticalScrollBarVisibility, "ComputedVerticalScrollBarVisibility only follows VerticalScrollBarVisibility");
+
+                scrollView.ScrollTo(0.0, 150.0, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
+            });
+
+            WaitForEvent("Waiting for ScrollCompleted with a collapsed ScrollBar", scrollCompletedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThreadChecked(() =>
+            {
+                VerifyAreClose(150.0, scrollView.VerticalOffset, c_offsetTolerance, "ScrollTo with a collapsed ScrollBar");
+                VerifyAreClose(150.0, verticalScrollBar.Value, c_offsetTolerance, "The collapsed ScrollBar still tracks the vertical offset");
+
+                verticalScrollBar.Visibility = Visibility.Visible;
+                Verify.IsTrue(verticalScrollController.CanScroll, "CanScroll after the ScrollBar element is visible again");
+                VerifyAreClose(150.0, verticalScrollBar.Value, c_offsetTolerance, "ScrollBar.Value unchanged by showing it again");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ScrollView.StateChanged reports the Inertia and Idle states of an AddScrollVelocity request and that a removed StateChanged handler is no longer invoked.")]
+        public void VerifyStateChangedHandlerRemovalStopsNotifications()
+        {
+            using var cleanup = new UIThreadCleanup();
+            cleanup.Add(() => { Content = null; });
+            ScrollView scrollView = null;
+            AutoResetEvent loadedEvent = new AutoResetEvent(false);
+            AutoResetEvent scrollCompletedEvent = new AutoResetEvent(false);
+            var states = new List<ScrollingInteractionState>();
+            TypedEventHandler<ScrollView, object> onStateChanged = (sender, args) =>
+            {
+                Log.Comment($"StateChanged: {sender.State}");
+                states.Add(sender.State);
+            };
+
+            RunOnUIThreadChecked(() =>
+            {
+                scrollView = CreateScrollView(loadedEvent, cleanup);
+                TypedEventHandler<ScrollView, ScrollingScrollCompletedEventArgs> onScrollCompleted = (sender, args) => { scrollCompletedEvent.Set(); };
+                scrollView.ScrollCompleted += onScrollCompleted;
+                scrollView.StateChanged += onStateChanged;
+                cleanup.Add(() => { scrollView.ScrollCompleted -= onScrollCompleted; scrollView.StateChanged -= onStateChanged; });
+                Content = scrollView;
+            });
+
+            WaitForEvent("Waiting for ScrollView.Loaded", loadedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThreadChecked(() =>
+            {
+                states.Clear();
+                Log.Comment("AddScrollVelocity with the StateChanged handler attached.");
+                Verify.AreNotEqual(-1, scrollView.AddScrollVelocity(new Vector2(0.0f, 600.0f), null), "AddScrollVelocity is accepted");
+            });
+
+            WaitForEvent("Waiting for ScrollCompleted of the first AddScrollVelocity", scrollCompletedEvent);
+            IdleSynchronizer.Wait();
+
+            int stateChangesWithHandler = 0;
+            double offsetAfterFirstRequest = 0.0;
+            RunOnUIThreadChecked(() =>
+            {
+                stateChangesWithHandler = states.Count;
+                offsetAfterFirstRequest = scrollView.VerticalOffset;
+                Log.Comment($"States: {string.Join(", ", states)}; VerticalOffset={offsetAfterFirstRequest}");
+                Verify.IsGreaterThan(offsetAfterFirstRequest, 0.0, "The inertia moved the view");
+                Verify.IsTrue(states.Contains(ScrollingInteractionState.Inertia), "StateChanged reported the Inertia state");
+                if (stateChangesWithHandler < 2)
+                {
+                    Verify.Fail($"StateChanged expected at least twice (Inertia, Idle), raised {stateChangesWithHandler} time(s)");
+                    return;
+                }
+                Verify.AreEqual(ScrollingInteractionState.Idle, states[stateChangesWithHandler - 1], "The last reported state is Idle");
+                Verify.AreEqual(ScrollingInteractionState.Idle, scrollView.State, "ScrollView.State is Idle after the inertia");
+
+                Log.Comment("Removing the StateChanged handler and scrolling back.");
+                scrollView.StateChanged -= onStateChanged;
+                Verify.AreNotEqual(-1, scrollView.AddScrollVelocity(new Vector2(0.0f, -600.0f), null), "Second AddScrollVelocity is accepted");
+            });
+
+            WaitForEvent("Waiting for ScrollCompleted of the second AddScrollVelocity", scrollCompletedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThreadChecked(() =>
+            {
+                Verify.IsLessThan(scrollView.VerticalOffset, offsetAfterFirstRequest, "The second inertia moved the view back");
+                Verify.AreEqual(stateChangesWithHandler, states.Count, "The removed StateChanged handler was not invoked");
+            });
+        }
+
+        private void VerifyScrollBarRequestsRejected()
+        {
             using var cleanup = new UIThreadCleanup();
             cleanup.Add(() => { Content = null; });
             ScrollView scrollView = null;
@@ -1317,7 +1492,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            for (int attempt = 0; attempt < 3 && scrollViewWeakReference.IsAlive; attempt++)
+            // Several idle + GC cycles: the managed wrapper going away is not enough, the native ScrollView is destroyed
+            // (and unsubscribes from its scroll controllers) only once XAML released its last reference.
+            for (int attempt = 0; attempt < 3; attempt++)
             {
                 RunOnUIThreadChecked(() =>
                 {
