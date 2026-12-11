@@ -565,7 +565,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
 
                 // The open itself fails.
-                ShowContactWithFailingPicture(personPicture, "f1", "Ann", "Lee", openFails, () => openFails.Fail(new InvalidOperationException("The picture cannot be opened")), null);
+                ShowContactWithFailingPicture(personPicture, "f1", "Ann", "Lee", openFails, () => openFails.Fail(new InvalidOperationException("The picture cannot be opened")), openFails.CompletionHandled);
                 VerifyInitialsWithoutPhoto(personPicture, "AL", "Picture that fails to open");
 
                 // The opened stream reports a size above 4 GB, which BitmapImage.SetSourceAsync rejects as an invalid argument.
@@ -662,6 +662,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 Verify.IsFalse(restorePending, "Precondition: the size was restored during the layout pass");
                 Verify.AreEqual(1, unchangedSizeEvents, "Precondition: one SizeChanged reported equal previous and new sizes");
+                // A SizeChanged without a size change must leave the control as it is: these fail if the control resizes
+                // itself on such an event (for example to 0 or to the intermediate 48) or rescales its initials.
                 Verify.AreEqual(96.0, personPicture.Width, "Width is kept");
                 Verify.AreEqual(96.0, personPicture.Height, "Height is kept");
                 Verify.AreEqual(96.0, personPicture.ActualWidth, "Actual width is kept");
@@ -671,7 +673,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Shows a contact whose picture is 'picture', then makes the picture fail with 'fail' and waits until the
-        // control has consumed the failure ('consumed', when the failing stream reports it, plus two UI ticks).
+        // control has received the failure ('consumed': the open's completion handler ran, or the control read the
+        // opened stream) and, with two more UI ticks, finished the handling it queued on the UI thread.
         private static void ShowContactWithFailingPicture(PersonPicture personPicture, string id, string firstName, string lastName,
             ControlledPictureReference picture, Action fail, ManualResetEvent consumed)
         {
@@ -682,10 +685,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
 
             fail();
-            if (consumed != null)
-            {
-                Verify.IsTrue(consumed.WaitOne(LoadTimeout), id + ": the control reads the opened picture stream");
-            }
+            Verify.IsTrue(consumed.WaitOne(LoadTimeout), id + ": the control receives the picture failure");
             RunOnUI(() => { });
             IdleSynchronizer.Wait();
             RunOnUI(() => { });
@@ -702,7 +702,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // A contact picture whose open the test controls: OpenReadAsync returns an operation that stays pending until
-        // the test completes or fails it, and that reports when the caller cancels it.
+        // the test completes or fails it, that reports when the caller cancels it, and that reports when the caller's
+        // completion handler has run.
         private sealed class ControlledPictureReference : IRandomAccessStreamReference
         {
             private readonly TaskCompletionSource<IRandomAccessStreamWithContentType> m_result =
@@ -710,13 +711,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             private int m_openCount;
 
             public ManualResetEvent CancelRequested { get; } = new ManualResetEvent(false);
+            public ManualResetEvent CompletionHandled { get; } = new ManualResetEvent(false);
 
             public int OpenCount => Volatile.Read(ref m_openCount);
 
             public IAsyncOperation<IRandomAccessStreamWithContentType> OpenReadAsync()
             {
                 Interlocked.Increment(ref m_openCount);
-                return AsyncInfo.Run(async token =>
+                var operation = AsyncInfo.Run(async token =>
                 {
                     var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                     using (token.Register(() =>
@@ -730,6 +732,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     token.ThrowIfCancellationRequested();
                     return await m_result.Task;
                 });
+                return new ObservedOperation(operation, CompletionHandled);
             }
 
             public void Complete(IRandomAccessStreamWithContentType stream)
@@ -741,6 +744,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 m_result.TrySetException(error);
             }
+        }
+
+        // Forwards to the real operation and signals 'handlerRan' once the caller's Completed handler has returned.
+        private sealed class ObservedOperation : IAsyncOperation<IRandomAccessStreamWithContentType>
+        {
+            private readonly IAsyncOperation<IRandomAccessStreamWithContentType> m_inner;
+            private readonly ManualResetEvent m_handlerRan;
+            private AsyncOperationCompletedHandler<IRandomAccessStreamWithContentType> m_handler;
+
+            public ObservedOperation(IAsyncOperation<IRandomAccessStreamWithContentType> inner, ManualResetEvent handlerRan)
+            {
+                m_inner = inner;
+                m_handlerRan = handlerRan;
+            }
+
+            public AsyncOperationCompletedHandler<IRandomAccessStreamWithContentType> Completed
+            {
+                get
+                {
+                    return m_handler;
+                }
+                set
+                {
+                    m_handler = value;
+                    m_inner.Completed = (operation, status) =>
+                    {
+                        try
+                        {
+                            value?.Invoke(this, status);
+                        }
+                        finally
+                        {
+                            m_handlerRan.Set();
+                        }
+                    };
+                }
+            }
+
+            public uint Id => m_inner.Id;
+            public AsyncStatus Status => m_inner.Status;
+            public Exception ErrorCode => m_inner.ErrorCode;
+            public IRandomAccessStreamWithContentType GetResults() => m_inner.GetResults();
+            public void Cancel() => m_inner.Cancel();
+            public void Close() => m_inner.Close();
         }
 
         // An opened picture stream that cannot be decoded: it either reports 'size' (a size above 4 GB is rejected
