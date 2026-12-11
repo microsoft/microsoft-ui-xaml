@@ -1,0 +1,75 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+# Agentic staging: prepares Python 3.12 and the agentstaging package, fetches the Gatekeeper App token and the
+# Azure Storage token for the state store, then runs `python -m agentstaging ...` scripts with the staging env.
+# Scripts run with PowerShell 7. Needs variable group AgentStaging-Secrets and service connection AgentStaging-Azure (see docs\agent-staging\pipelines.md).
+parameters:
+  # Each entry: { displayName: string, script: string (pwsh) }. Scripts run from the repository root.
+  scripts: []
+  # Extra env for every script (for example CORTEX_RANKED_FILE).
+  extraEnv: {}
+  needsGatekeeper: true
+  needsStore: true
+  needsTeams: true
+  condition: succeeded()
+  azureServiceConnection: 'AgentStaging-Azure'
+
+steps:
+- task: UsePythonVersion@0
+  displayName: 'Use Python 3.12'
+  condition: ${{ parameters.condition }}
+  inputs:
+    versionSpec: '3.12'
+
+- pwsh: |
+    python -m pip install --disable-pip-version-check -r build/AgentStaging/requirements.txt
+  displayName: 'Install agentstaging requirements'
+  condition: ${{ parameters.condition }}
+  workingDirectory: $(Build.SourcesDirectory)
+
+- ${{ if eq(parameters.needsStore, true) }}:
+  - task: AzureCLI@2
+    displayName: 'Get state store token'
+    condition: ${{ parameters.condition }}
+    inputs:
+      azureSubscription: ${{ parameters.azureServiceConnection }}
+      scriptType: pscore
+      scriptLocation: inlineScript
+      inlineScript: |
+        $token = az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv
+        if (-not $token) { throw 'Could not get a storage access token.' }
+        Write-Host "##vso[task.setvariable variable=AGENT_STAGING_STORE_TOKEN;issecret=true]$token"
+
+- ${{ if eq(parameters.needsGatekeeper, true) }}:
+  - pwsh: |
+      & build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId $env:GATEKEEPER_APP_ID -PrivateKeyPem $env:GATEKEEPER_PRIVATE_KEY -SetPipelineVariable
+    displayName: 'Get Gatekeeper App token'
+    condition: ${{ parameters.condition }}
+    workingDirectory: $(Build.SourcesDirectory)
+    env:
+      GATEKEEPER_APP_ID: $(GATEKEEPER_APP_ID)
+      GATEKEEPER_PRIVATE_KEY: $(GATEKEEPER_PRIVATE_KEY)
+
+- ${{ each item in parameters.scripts }}:
+  - pwsh: ${{ item.script }}
+    displayName: ${{ item.displayName }}
+    condition: ${{ parameters.condition }}
+    workingDirectory: $(Build.SourcesDirectory)
+    env:
+      PYTHONPATH: $(Build.SourcesDirectory)/build/AgentStaging
+      ${{ each pair in parameters.extraEnv }}:
+        ${{ pair.key }}: ${{ pair.value }}
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      ${{ if eq(parameters.needsTeams, true) }}:
+        TEAMS_WEBHOOK_URL: $(TEAMS_WEBHOOK_URL)
+      ${{ if eq(parameters.needsGatekeeper, true) }}:
+        GATEKEEPER_TOKEN: $(GATEKEEPER_TOKEN)
+      ${{ if eq(parameters.needsStore, true) }}:
+        AGENT_STAGING_STORE: $(AgentStagingStore)
+        AGENT_STAGING_STORE_TOKEN: $(AGENT_STAGING_STORE_TOKEN)
+        STAGING_VALIDATION_PIPELINE_ID: $(STAGING_VALIDATION_PIPELINE_ID)
+        STAGING_SYNC_PIPELINE_ID: $(STAGING_SYNC_PIPELINE_ID)
+        STAGING_PROMOTION_PIPELINE_ID: $(STAGING_PROMOTION_PIPELINE_ID)
+        STAGING_CULPRIT_PIPELINE_ID: $(STAGING_CULPRIT_PIPELINE_ID)
+        STAGING_REVERT_PIPELINE_ID: $(STAGING_REVERT_PIPELINE_ID)
+        ADO_DEFAULT_ASSIGNEE: $(ADO_DEFAULT_ASSIGNEE)

@@ -13,6 +13,7 @@
       "scenario": "App launch (C#)",
       "priority": "P0",
       "sourceSuite": "ScenarioTestSuiteWin11-25H2x64fre",
+      "source": "controls/test/MUXControls.Test/ScenarioAppTests/WinUICsDesktopSampleAppTests.cs",
       "medianDurationMs": 3367
     },
     {
@@ -20,6 +21,7 @@
       "scenario": "App launch (C# custom Main)",
       "priority": "P0",
       "sourceSuite": "ScenarioTestSuiteWin11-25H2x64fre",
+      "source": "controls/test/MUXControls.Test/ScenarioAppTests/DisableXamlGeneratedMainSampleAppTests.cs",
       "medianDurationMs": 3300
     },
     {
@@ -27,6 +29,7 @@
       "scenario": "App launch (C++ custom Main)",
       "priority": "P0",
       "sourceSuite": "ScenarioTestSuiteWin11-25H2x64fre",
+      "source": "controls/test/MUXControls.Test/ScenarioAppTests/DisableXamlGeneratedMainSampleAppTests.cs",
       "medianDurationMs": 3387
     },
     {
@@ -34,6 +37,7 @@
       "scenario": "App launch: initial focus",
       "priority": "P0",
       "sourceSuite": "ScenarioTestSuiteWin11-25H2x64fre",
+      "source": "controls/test/MUXControls.Test/ScenarioAppTests/WinUICsDesktopSampleAppTests.cs",
       "medianDurationMs": 1267
     },
     {
@@ -41,6 +45,7 @@
       "scenario": "Window: title",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/window/WindowIntegrationTests.h",
       "medianDurationMs": 107
     },
     {
@@ -48,6 +53,7 @@
       "scenario": "Window: activation",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/window/WindowIntegrationTests.h",
       "medianDurationMs": 250
     },
     {
@@ -55,6 +61,7 @@
       "scenario": "Window: events",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/Automation/patterns/window/WindowIntegrationTests.h",
       "medianDurationMs": 410
     },
     {
@@ -62,6 +69,7 @@
       "scenario": "TitleBar/window chrome",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/window/WindowChromeCoverageTitleBarTests.h",
       "medianDurationMs": 334
     },
     {
@@ -69,6 +77,7 @@
       "scenario": "Win32 hosting: app activation",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/foundation/hosting/ApplicationCoverageHostingTests.h",
       "medianDurationMs": 217
     },
     {
@@ -76,6 +85,7 @@
       "scenario": "XAML parse: panel children",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/parser/tests/ParserIntegrationTests.h",
       "medianDurationMs": 237
     },
     {
@@ -83,6 +93,7 @@
       "scenario": "XAML parse: namescope",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/parser/tests/ParserIntegrationTests.h",
       "medianDurationMs": 230
     },
     {
@@ -90,6 +101,7 @@
       "scenario": "XAML parse: merged dictionary ns",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/parser/tests/ParserIntegrationTests.h",
       "medianDurationMs": 260
     },
     {
@@ -97,6 +109,7 @@
       "scenario": "Layout: Grid star sizing",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/grid/GridIntegrationTests.h",
       "medianDurationMs": 180
     },
     {
@@ -104,6 +117,7 @@
       "scenario": "Layout: Grid spans",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/grid/GridIntegrationTests.h",
       "medianDurationMs": 173
     },
     {
@@ -111,6 +125,7 @@
       "scenario": "Binding: sync updates",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/dataBinding/tests/BindingIntegrationTests.h",
       "medianDurationMs": 170
     },
     {
@@ -118,6 +133,7 @@
       "scenario": "Binding: two-way",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/dataBinding/tests/BindingIntegrationTests.h",
       "medianDurationMs": 207
     },
     {
@@ -125,6 +141,7 @@
       "scenario": "x:Bind basic",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/styles/tests/StyleWithXBindTests.h",
       "medianDurationMs": 377
     },
     {
@@ -132,6 +149,7 @@
       "scenario": "Resources: lookup",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/resourceDictionary/ResourceDictionaryBasicTests.h",
       "medianDurationMs": 130
     },
     {
@@ -139,6 +157,7 @@
       "scenario": "Theme: ActualTheme",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/resourceDictionary/ResourceDictionaryBasicTests.h",
       "medianDurationMs": 433
     },
     {
@@ -146,6 +165,7 @@
       "scenario": "Theme: change at runtime",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/resourceDictionary/ScopedResourcesTests.h",
       "medianDurationMs": 663
     },
     {
@@ -153,6 +173,7 @@
       "scenario": "Styles: ThemeResource",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/styles/tests/StyleIntegrationTests.h",
       "medianDurationMs": 170
     },
     {
@@ -160,6 +181,7 @@
       "scenario": "Templates: apply",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/controlTemplates/tests/ControlTemplateIntegrationTests.h",
       "medianDurationMs": 120
     },
     {
@@ -167,6 +189,7 @@
       "scenario": "Templates: GetTemplateChild",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/controlTemplates/tests/ControlTemplateIntegrationTests.h",
       "medianDurationMs": 127
     },
     {
@@ -174,6 +197,7 @@
       "scenario": "VisualStateManager",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/vsm/tests/VsmIntegrationTests.h",
       "medianDurationMs": 270
     },
     {
@@ -181,6 +205,7 @@
       "scenario": "Text: TextBlock",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/foundation/graphics/rendering/TextBlockTests.h",
       "medianDurationMs": 213
     },
     {
@@ -188,6 +213,7 @@
       "scenario": "Text input: TextBox",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/textbox/TextBoxIntegrationTests.h",
       "medianDurationMs": 2467
     },
     {
@@ -195,6 +221,7 @@
       "scenario": "Text input: key events",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/foundation/text/TextBoxkeyInput.h",
       "medianDurationMs": 634
     },
     {
@@ -202,6 +229,7 @@
       "scenario": "Focus: navigation",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/foundation/input/Focus/BasicFocusTests.h",
       "medianDurationMs": 320
     },
     {
@@ -209,6 +237,7 @@
       "scenario": "Focus: tree removal",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/foundation/input/Focus/BasicFocusTests.h",
       "medianDurationMs": 254
     },
     {
@@ -216,6 +245,7 @@
       "scenario": "Pointer: position",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/foundation/graphics/DCompInterop/PointerPositionPropertySetTests.h",
       "medianDurationMs": 537
     },
     {
@@ -223,6 +253,7 @@
       "scenario": "Rendering: Rendering event",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/foundation/graphics/rendering/CompositionTargetTests.h",
       "medianDurationMs": 310
     },
     {
@@ -230,6 +261,7 @@
       "scenario": "Rendering: Rendered event",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/foundation/graphics/rendering/CompositionTargetTests.h",
       "medianDurationMs": 264
     },
     {
@@ -237,6 +269,7 @@
       "scenario": "Rendering: DPI scale",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/foundation/graphics/rendering/BorderTests.h",
       "medianDurationMs": 760
     },
     {
@@ -244,6 +277,7 @@
       "scenario": "Imaging",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/foundation/graphics/image/LoadedImageSurfaceTests.h",
       "medianDurationMs": 290
     },
     {
@@ -251,6 +285,7 @@
       "scenario": "Animation: storyboard",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/foundation/graphics/animation/AnimationTimingCoverageIntegrationTests.h",
       "medianDurationMs": 356
     },
     {
@@ -258,6 +293,7 @@
       "scenario": "Controls: Button",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/button/ButtonIntegrationTests.h",
       "medianDurationMs": 307
     },
     {
@@ -265,6 +301,7 @@
       "scenario": "Controls: CheckBox",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/checkbox/CheckBoxIntegrationTests.h",
       "medianDurationMs": 333
     },
     {
@@ -272,6 +309,7 @@
       "scenario": "Controls: Slider",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/slider/SliderIntegrationTests.h",
       "medianDurationMs": 513
     },
     {
@@ -279,6 +317,7 @@
       "scenario": "Popup",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/primitives/popup/PopupIntegrationTests.h",
       "medianDurationMs": 263
     },
     {
@@ -286,6 +325,7 @@
       "scenario": "Flyout",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/flyout/FlyoutIntegrationTests.h",
       "medianDurationMs": 224
     },
     {
@@ -293,6 +333,7 @@
       "scenario": "ContentDialog",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/contentdialog/ContentDialogClosingDeferralIntegrationTests.h",
       "medianDurationMs": 820
     },
     {
@@ -300,6 +341,7 @@
       "scenario": "Items: ListView",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/enterprise/ListView/ListViewIntegrationTests.h",
       "medianDurationMs": 1873
     },
     {
@@ -307,6 +349,7 @@
       "scenario": "Scrolling: ScrollPresenter+repeater",
       "priority": "P0",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "controls/dev/Repeater/APITests/EffectiveViewportScrollPresenterTests.cs",
       "medianDurationMs": 223
     },
     {
@@ -314,6 +357,7 @@
       "scenario": "Navigation: Frame",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/controls/frame/FrameIntegrationTests.h",
       "medianDurationMs": 204
     },
     {
@@ -321,6 +365,7 @@
       "scenario": "Accessibility: UIA peer",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "controls/dev/Expander/APITests/ExpanderTests.cs",
       "medianDurationMs": 150
     },
     {
@@ -328,6 +373,7 @@
       "scenario": "MUXC control: InfoBar",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "controls/dev/InfoBar/APITests/InfoBarTests.cs",
       "medianDurationMs": 104
     },
     {
@@ -335,6 +381,7 @@
       "scenario": "Lifetime: shutdown",
       "priority": "P1",
       "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "source": "dxaml/test/native/external/framework/lifetime/tests/CoreShutdownTests.h",
       "medianDurationMs": 433
     }
   ]

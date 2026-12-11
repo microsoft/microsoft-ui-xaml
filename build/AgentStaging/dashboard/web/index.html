@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>WinUI Staging Control Center</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header>
+    <h1>WinUI Staging Control Center</h1>
+    <span id="health" class="badge">loading</span>
+    <span id="updated"></span>
+    <a href="/.auth/logout">Sign out</a>
+  </header>
+  <main>
+    <section id="pipeline"><h2>Pipeline</h2><dl id="pipeline-facts"></dl></section>
+    <section id="lkg"><h2>Last known good</h2><dl id="lkg-facts"></dl></section>
+    <section id="incidents"><h2>Open failures</h2><table id="incident-table"></table></section>
+    <section id="runs"><h2>Recent validation runs</h2><table id="run-table"></table></section>
+    <section id="promotion"><h2>Promotion</h2><table id="promotion-table"></table></section>
+    <section id="controls">
+      <h2>Controls</h2>
+      <p>Every control needs a reason, asks for confirmation and is audited. Permissions follow
+        <code>.github/agent-staging/pipeline-owners.json</code>.</p>
+      <form id="control-form">
+        <label>Control
+          <select id="control">
+            <option value="run-now">Run validation now</option>
+            <option value="resume">Resume after stall</option>
+            <option value="pause">Pause schedule</option>
+            <option value="freeze">Freeze intake</option>
+            <option value="unfreeze">Unfreeze intake</option>
+            <option value="interval">Set validation interval</option>
+            <option value="sync-now">Sync main now</option>
+            <option value="approve-revert">Approve revert</option>
+            <option value="rollback">Roll back to LKG</option>
+            <option value="invalidate-lkg">Invalidate LKG</option>
+            <option value="promote">Promote now</option>
+            <option value="promotion-resume">Resume promotion</option>
+            <option value="eject">Eject PR from promotion</option>
+            <option value="reject">Reject promotion</option>
+            <option value="kill-switch-on">Kill switch ON</option>
+            <option value="kill-switch-off">Kill switch OFF</option>
+          </select>
+        </label>
+        <label id="extra-label" hidden>Value <input id="extra"></label>
+        <label>Reason <input id="reason" required minlength="5"></label>
+        <button type="submit">Apply</button>
+      </form>
+      <p id="control-result" role="status"></p>
+    </section>
+    <section id="audit"><h2>Audit</h2><table id="audit-table"></table></section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

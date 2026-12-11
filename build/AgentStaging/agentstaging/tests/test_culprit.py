@@ -1,0 +1,81 @@
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from agentstaging.culprit import confirm, next_bisect, probe_plan  # noqa: E402
+from agentstaging.models import StagingCommit  # noqa: E402
+
+
+def window(n, sync=()):
+    return [StagingCommit(sha=f"s{i}", pr=100 + i, kind="sync" if i in sync else "agent") for i in range(n)]
+
+
+class ProbePlanTests(unittest.TestCase):
+    def test_ranked_first_then_remaining_skipping_sync_and_outsiders(self):
+        w = window(5, sync={2})
+        self.assertEqual(probe_plan(w, [103, 999, 102, 103]), [103, 100, 101, 104])
+
+    def test_accepts_dict_commits(self):
+        w = [c.to_dict() for c in window(2)]
+        self.assertEqual(probe_plan(w, [101]), [101, 100])
+
+
+class NextBisectTests(unittest.TestCase):
+    def test_tests_head_first_when_unknown(self):
+        self.assertEqual(next_bisect(window(4), {}), "s3")
+
+    def test_binary_search_converges_on_first_failure(self):
+        w = window(8)
+        culprit = 5
+        results = {}
+        steps = 0
+        while True:
+            sha = next_bisect(w, results)
+            if sha is None:
+                break
+            steps += 1
+            results[sha] = "fail" if int(sha[1:]) >= culprit else "pass"
+        self.assertLessEqual(steps, 4)
+        self.assertEqual(confirm(results, w)["culprits"], [105])
+
+    def test_skips_unbuildable(self):
+        w = window(5)
+        results = {"s4": "fail", "s2": "unbuildable"}
+        sha = next_bisect(w, results)
+        self.assertIn(sha, {"s0", "s1", "s3"})
+        results.update({"s0": "pass", "s1": "pass", "s3": "unbuildable"})
+        self.assertIsNone(next_bisect(w, results))
+
+    def test_done_when_head_passes(self):
+        self.assertIsNone(next_bisect(window(3), {"s2": "pass"}))
+
+
+class ConfirmTests(unittest.TestCase):
+    def test_confirmed_when_parent_passes(self):
+        r = confirm({"s1": "pass", "s2": "fail", "s3": "fail"}, window(4))
+        self.assertEqual(r["status"], "confirmed")
+        self.assertEqual(r["culprits"], [102])
+
+    def test_first_commit_uses_lkg_as_passing_parent(self):
+        r = confirm({"s0": "fail"}, window(3))
+        self.assertEqual((r["status"], r["culprits"]), ("confirmed", [100]))
+
+    def test_unconfirmed_when_parent_unbuildable(self):
+        r = confirm({"s1": "unbuildable", "s2": "fail", "s0": "pass"}, window(3))
+        self.assertEqual(r["status"], "unconfirmed")
+        self.assertEqual(r["culprits"], [])
+        self.assertEqual(r["suspects"], [101, 102])
+
+    def test_non_monotonic(self):
+        r = confirm({"s1": "fail", "s2": "pass", "s3": "fail"}, window(4))
+        self.assertEqual(r["status"], "non-monotonic")
+        self.assertEqual(r["culprits"], [])
+
+    def test_unconfirmed_without_any_failure(self):
+        self.assertEqual(confirm({"s0": "pass"}, window(2))["status"], "unconfirmed")
+
+
+if __name__ == "__main__":
+    unittest.main()
