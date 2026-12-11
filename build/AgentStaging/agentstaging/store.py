@@ -1,0 +1,287 @@
+"""Durable state with compare-and-set writes (spec §6b).
+
+Two backends share one interface:
+- FileStore: a directory of JSON files (tests, sandbox, local dry runs).
+- AzureTableStore: Azure Table Storage over REST with an Entra bearer token (production).
+
+Tables used: state (singletons), incidents, lkg, audit, promotions, locks.
+"""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+
+class ConflictError(Exception):
+    """The record changed since it was read (or already exists on create)."""
+
+
+class Stored:
+    __slots__ = ("value", "etag")
+
+    def __init__(self, value, etag):
+        self.value = value
+        self.etag = etag
+
+
+class Store:
+    def get(self, table: str, key: str):
+        """Return Stored or None."""
+        raise NotImplementedError
+
+    def create(self, table: str, key: str, value: dict) -> str:
+        """Create; raise ConflictError if the key exists. Returns the etag."""
+        raise NotImplementedError
+
+    def replace(self, table: str, key: str, value: dict, etag: str) -> str:
+        """Replace only if the stored etag matches; raise ConflictError otherwise."""
+        raise NotImplementedError
+
+    def list(self, table: str, prefix: str = ""):
+        """Return [(key, Stored)] sorted by key."""
+        raise NotImplementedError
+
+    def append(self, table: str, value: dict, at: str) -> str:
+        """Append-only insert with a sortable unique key. Returns the key."""
+        key = f"{at}-{time.time_ns():020d}-{uuid.uuid4().hex[:8]}"
+        self.create(table, key, value)
+        return key
+
+    def update(self, table: str, key: str, mutate, default=None, retries: int = 5):
+        """Read-modify-write with CAS retries. `mutate(dict) -> dict`. Returns the new value."""
+        for _ in range(retries):
+            current = self.get(table, key)
+            if current is None:
+                if default is None:
+                    raise KeyError(f"{table}/{key}")
+                value = mutate(json.loads(json.dumps(default)))
+                try:
+                    self.create(table, key, value)
+                    return value
+                except ConflictError:
+                    continue
+            value = mutate(json.loads(json.dumps(current.value)))
+            try:
+                self.replace(table, key, value, current.etag)
+                return value
+            except ConflictError:
+                continue
+        raise ConflictError(f"{table}/{key}: too many concurrent updates")
+
+
+def _etag(value) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def _safe(key: str) -> str:
+    return urllib.parse.quote(key, safe="")
+
+
+class FileStore(Store):
+    def __init__(self, root):
+        self.root = Path(root)
+
+    def _path(self, table, key):
+        return self.root / table / (_safe(key) + ".json")
+
+    def _locked(self, path):
+        lock = path.with_suffix(".lock")
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        for _ in range(200):
+            try:
+                return os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY), lock
+            except (FileExistsError, PermissionError):  # Windows: lock pending delete
+                time.sleep(0.01)
+        raise ConflictError(f"lock timeout on {path}")
+
+    def get(self, table, key):
+        path = self._path(table, key)
+        for _ in range(200):
+            if not path.exists():
+                return None
+            try:
+                value = json.loads(path.read_text(encoding="utf-8"))
+                return Stored(value, _etag(value))
+            except (PermissionError, json.JSONDecodeError):  # concurrent os.replace on Windows
+                time.sleep(0.01)
+        raise ConflictError(f"{table}/{key}: unreadable")
+
+    def _write(self, table, key, value, expect):
+        path = self._path(table, key)
+        handle, lock = self._locked(path)
+        try:
+            exists = path.exists()
+            if expect is None and exists:
+                raise ConflictError(f"{table}/{key} exists")
+            if expect is not None:
+                if not exists:
+                    raise ConflictError(f"{table}/{key} missing")
+                if _etag(json.loads(path.read_text(encoding="utf-8"))) != expect:
+                    raise ConflictError(f"{table}/{key} changed")
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(value, indent=2, sort_keys=True), encoding="utf-8")
+            for attempt in range(200):
+                try:
+                    os.replace(tmp, path)
+                    break
+                except PermissionError:  # a reader holds the file open on Windows
+                    if attempt == 199:
+                        raise
+                    time.sleep(0.01)
+            return _etag(value)
+        finally:
+            os.close(handle)
+            os.unlink(lock)
+
+    def create(self, table, key, value):
+        return self._write(table, key, value, None)
+
+    def replace(self, table, key, value, etag):
+        return self._write(table, key, value, etag)
+
+    def list(self, table, prefix=""):
+        folder = self.root / table
+        if not folder.exists():
+            return []
+        out = []
+        for path in sorted(folder.glob("*.json")):
+            key = urllib.parse.unquote(path.stem)
+            if key.startswith(prefix):
+                value = json.loads(path.read_text(encoding="utf-8"))
+                out.append((key, Stored(value, _etag(value))))
+        return out
+
+
+_KEY_ESCAPES = (("~", "~~"), ("/", "~s"), ("\\", "~b"), ("#", "~h"), ("?", "~q"), ("\t", "~t"), ("\n", "~n"))
+
+
+def encode_table_key(key: str) -> str:
+    """Azure Table forbids / \\ # ? and control characters in keys; escape them reversibly with '~'."""
+    out = []
+    for ch in key:
+        out.append(next((enc for raw, enc in _KEY_ESCAPES if raw == ch), ch))
+    return "".join(out)
+
+
+def decode_table_key(key: str) -> str:
+    out, i = [], 0
+    while i < len(key):
+        if key[i] == "~" and i + 1 < len(key):
+            pair = key[i:i + 2]
+            out.append(next((raw for raw, enc in _KEY_ESCAPES if enc == pair), pair))
+            i += 2
+        else:
+            out.append(key[i])
+            i += 1
+    return "".join(out)
+
+
+class AzureTableStore(Store):
+    """Azure Table Storage. Each entity: PartitionKey=table, RowKey=key, Data=<json>.
+
+    All logical tables share one physical table (`physical_table`) so a single role
+    assignment (Storage Table Data Contributor) is enough.
+    """
+
+    API_VERSION = "2020-12-06"
+
+    def __init__(self, account: str, physical_table: str, token_provider):
+        self.base = f"https://{account}.table.core.windows.net"
+        self.table = physical_table
+        self.token_provider = token_provider
+
+    def _request(self, method, url, body=None, headers=None):
+        all_headers = {
+            "Authorization": f"Bearer {self.token_provider()}",
+            "x-ms-version": self.API_VERSION,
+            "Accept": "application/json;odata=nometadata",
+            "Content-Type": "application/json",
+            "x-ms-date": time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime()),
+        }
+        all_headers.update(headers or {})
+        data = json.dumps(body).encode() if body is not None else None
+        request = urllib.request.Request(url, data=data, method=method, headers=all_headers)
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                text = response.read().decode() or "{}"
+                return response.status, json.loads(text), response.headers
+        except urllib.error.HTTPError as error:
+            if error.code in (409, 412):
+                raise ConflictError(f"{method} {url}: HTTP {error.code}") from error
+            if error.code == 404:
+                return 404, None, {}
+            raise
+
+    def _entity_url(self, table, key):
+        pk = encode_table_key(table).replace("'", "''")
+        rk = encode_table_key(key).replace("'", "''")
+        return f"{self.base}/{self.table}(PartitionKey='{_safe(pk)}',RowKey='{_safe(rk)}')"
+
+    def get(self, table, key):
+        status, body, headers = self._request("GET", self._entity_url(table, key))
+        if status == 404 or body is None:
+            return None
+        return Stored(json.loads(body["Data"]), headers.get("ETag", "") or body.get("odata.etag", ""))
+
+    def create(self, table, key, value):
+        entity = {"PartitionKey": encode_table_key(table), "RowKey": encode_table_key(key),
+                  "Data": json.dumps(value, sort_keys=True)}
+        _, _, headers = self._request("POST", f"{self.base}/{self.table}", entity, {"Prefer": "return-no-content"})
+        return headers.get("ETag", "")
+
+    def replace(self, table, key, value, etag):
+        entity = {"PartitionKey": encode_table_key(table), "RowKey": encode_table_key(key),
+                  "Data": json.dumps(value, sort_keys=True)}
+        _, _, headers = self._request("PUT", self._entity_url(table, key), entity, {"If-Match": etag})
+        return headers.get("ETag", "")
+
+    def list(self, table, prefix=""):
+        quoted_table = encode_table_key(table).replace("'", "''")
+        flt = f"PartitionKey eq '{quoted_table}'"
+        if prefix:
+            quoted = encode_table_key(prefix).replace("'", "''")
+            flt += f" and RowKey ge '{quoted}' and RowKey lt '{quoted}\uffff'"
+        base_url = f"{self.base}/{self.table}()?$filter={urllib.parse.quote(flt)}"
+        url, out = base_url, []
+        while url:
+            _, body, headers = self._request("GET", url)
+            for entity in (body or {}).get("value", []):
+                out.append((decode_table_key(entity["RowKey"]),
+                            Stored(json.loads(entity["Data"]), entity.get("odata.etag", ""))))
+            next_pk = headers.get("x-ms-continuation-NextPartitionKey")
+            next_rk = headers.get("x-ms-continuation-NextRowKey") or ""
+            url = (f"{base_url}&NextPartitionKey={urllib.parse.quote(next_pk)}"
+                   f"&NextRowKey={urllib.parse.quote(next_rk)}") if next_pk else None
+        return sorted(out, key=lambda item: item[0])
+
+
+TABLES = ("state", "incidents", "lkg", "runs", "promotions", "requests", "audit", "adotasks", "probes", "escapes",
+          "locks")
+
+
+def snapshot(store: Store, root, tables=TABLES) -> "FileStore":
+    """Copy the store into a scratch FileStore so dry runs never write real state."""
+    scratch = FileStore(root)
+    for table in tables:
+        for key, stored in store.list(table):
+            scratch.create(table, key, stored.value)
+    return scratch
+
+
+def open_store(spec: str, token_provider=None) -> Store:
+    """`file:<dir>` or `azuretable:<account>/<table>`."""
+    kind, _, rest = spec.partition(":")
+    if kind == "file":
+        return FileStore(rest)
+    if kind == "azuretable":
+        account, _, table = rest.partition("/")
+        if token_provider is None:
+            raise ValueError("azuretable store needs a token provider")
+        return AzureTableStore(account, table or "agentstaging", token_provider)
+    raise ValueError(f"unknown store spec {spec!r}")

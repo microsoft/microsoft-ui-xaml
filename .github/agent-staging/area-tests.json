@@ -1,0 +1,230 @@
+{
+  "version": 1,
+  "defaultAdoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+  "controlRule": {
+    "pathPattern": "controls/dev/{control}/**",
+    "selectors": [
+      "*.{control}Tests.*",
+      "*.{control}InteractionTests.*"
+    ],
+    "exclude": [
+      "Collections",
+      "Common",
+      "CommonManaged",
+      "CommonStyles",
+      "dll",
+      "dll-tabular",
+      "DllHost",
+      "Effects",
+      "Generated",
+      "inc",
+      "Interop",
+      "Lightup",
+      "Microsoft.UI.Xaml.Design",
+      "Microsoft.UI.Xaml.FrameworkPackagePRI",
+      "MonochromaticOverlayPresenter",
+      "ResizeGripper",
+      "ResourceHelper",
+      "SortIndicator",
+      "SplitView",
+      "TabularShaping",
+      "Telemetry",
+      "TestHooks"
+    ]
+  },
+  "areas": {
+    "P1": {
+      "name": "XAML Core - Object Model, Parser & Metadata",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*::Tests::Framework::Parser::*",
+        "*::Tests::Framework::Metadata::*",
+        "*::Tests::Framework::PropertySystem::*",
+        "*::Tests::Framework::Naming::*"
+      ]
+    },
+    "P2": {
+      "name": "XAML Core - Render, Layout, Input & Text",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*::Tests::Foundation::Graphics::*",
+        "*::Tests::Foundation::Input::*",
+        "*::Tests::Foundation::Text::*",
+        "*::Tests::Framework::Layout::*"
+      ]
+    },
+    "P3": {
+      "name": "XAML Framework Layer (DXaml lib)",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*::Tests::Framework::DataBinding::*",
+        "*::Tests::Framework::Lifetime::*",
+        "*::Tests::Framework::Styles::*",
+        "*::Tests::Framework::Vsm::*",
+        "*::Tests::Framework::ControlTemplates::*",
+        "*::Tests::Framework::Activation::*"
+      ]
+    },
+    "P4": {
+      "name": "Codegen & Metadata Tooling",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    },
+    "P5": {
+      "name": "XAML Compiler",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    },
+    "C1": {
+      "name": "Lists & Repeater",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*.RepeaterTests.*"
+      ]
+    },
+    "C2": {
+      "name": "Items & Selection",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*.ItemsViewTestsWithInputHelper.*",
+        "*.ItemsViewCoverageTests.*",
+        "*.ItemsViewCoverageInteractionTests.*",
+        "*.ItemContainerCoverageTests.*",
+        "*.ItemContainerCoverageInteractionTests.*",
+        "*.SelectorBarCoverageTests.*"
+      ]
+    },
+    "C3": {
+      "name": "Scrolling",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*.ScrollPresenterTestsWithInputHelper.*",
+        "*.ScrollPresenterTestsWithAutomationPeer.*",
+        "*.ScrollPresenterHelpersCoverageTests.*",
+        "*.ScrollPresenterHelpersCoverageInteractionTests.*",
+        "*.ScrollViewTestsWithInputHelper.*"
+      ]
+    },
+    "C4": {
+      "name": "Navigation & Panes",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*.TabViewCoverageTests.*",
+        "*.TabViewItemShapeTests.*",
+        "*.TabViewKeyboardTests.*",
+        "*.TabViewPointerTests.*",
+        "*.TabViewTearOutTests.*",
+        "*.TwoPaneViewBoundaryTests.*"
+      ]
+    },
+    "C5": {
+      "name": "Styles & Chrome",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*.CommonStylesTests.*",
+        "*.CommonStylesApiTests.*",
+        "*.CornerRadiusToThicknessConverterTests.*"
+      ]
+    },
+    "C6": {
+      "name": "Media & Visuals",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*.AcrylicBrushTests.*",
+        "*.RevealBrushTests.*",
+        "*.RevealTests.*",
+        "*.MaterialsCoverageTests.*",
+        "*.LightConfigurationTests.*",
+        "*.IconSourceApiTests.*",
+        "*.InkCanvasCoverageTests.*",
+        "*.InkCanvasCoverageInteractionTests.*",
+        "*.InkToolbarButtonManagerTests.*",
+        "*.InkToolbarCoverageTests.*",
+        "*.InkToolbarFlyoutItemTests.*",
+        "*.InkToolbarToolButtonsCoverageTests.*",
+        "*.InkToolbarToolButtonsInteractionTests.*"
+      ]
+    },
+    "C7": {
+      "name": "Interactions & Flyouts",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*.TextCommandBarFlyoutTests.*",
+        "*.TeachingTipCoverageTests.*",
+        "*.RefreshContainerTests.*",
+        "*.RefreshContainerCoverageTests.*",
+        "*.RefreshVisualizerTests.*",
+        "*.ScrollViewerAdapterTests.*",
+        "*.ButtonInteractionTests.*",
+        "*.ButtonInteractionCoverageTests.*",
+        "*.SliderInteractionTests.*",
+        "*.SliderInteractionCoverageTests.*"
+      ]
+    },
+    "C8": {
+      "name": "Input, Pickers & Simple",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*.SplitButtonCoverageTests.*",
+        "*.SplitButtonCoverageInteractionTests.*"
+      ]
+    },
+    "C9": {
+      "name": "Controls DLL & Shared Infra",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    },
+    "C10": {
+      "name": "TableView",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": [
+        "*.TableView*Tests.*"
+      ]
+    },
+    "C11": {
+      "name": "Tabular Data Shaping",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    },
+    "T1": {
+      "name": "Test Infrastructure & Tests",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    },
+    "T2": {
+      "name": "Performance",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    },
+    "T3": {
+      "name": "Build, CI & Packaging",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    },
+    "T4": {
+      "name": "Debugger Extensions",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    },
+    "T5": {
+      "name": "Samples & External",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    },
+    "M1": {
+      "name": "Documentation",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    },
+    "M2": {
+      "name": "Repo Meta / DevOps",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    },
+    "M3": {
+      "name": "Area Ownership Map",
+      "adoAreaPath": "OS\\Windows Client and Services\\WinPD\\UISP-UI and Search Platform\\UIP - UI Platform\\WinUI",
+      "tests": []
+    }
+  }
+}

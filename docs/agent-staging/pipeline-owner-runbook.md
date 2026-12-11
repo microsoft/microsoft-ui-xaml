@@ -29,3 +29,13 @@ validation and promotion. Turning it off again needs the accountable owner.
 ## Weekly
 
 The weekly pipeline owner reviews metrics: PRs merged, validation pass rate, reverts and promotion lead time.
+
+## Rotation
+
+One pipeline owner per week, IST working hours only. The rotation lives in
+`.github/agent-staging/pipeline-owners.json` under `rotation` as `{ "start": "YYYY-MM-DD", "owner": "<login>" }`
+entries (start = the Monday of the owner's week, IST). The entry with the latest start on or before today is the
+current pipeline owner; notifications, ADO tasks and escalations go to them, and to `namedContact` when the
+rotation is empty. Add weeks with a PR; any `@microsoft/tm-winui` member can be on the rotation.
+
+See [runbooks.md](runbooks.md) for step-by-step procedures.

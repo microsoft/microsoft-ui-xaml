@@ -1,0 +1,65 @@
+# Agentic staging runbooks
+
+All commands can be issued as a comment on any PR in microsoft/microsoft-ui-xaml or from the Staging Control
+Center. Every command needs a reason, is authorized against `.github/agent-staging/pipeline-owners.json` and is
+written to the audit log. Times are IST. Manual actions outside IST working hours wait for the next working day;
+automatic actions (notify, revert after approval, stall) run at any time.
+
+## Validation failed (product)
+
+1. **Failure 1.** Intake is frozen (only `staging-fix` and `revert` PRs merge). The culprit search runs and the
+   suspect PR owners plus the pipeline owner are notified. An ADO Task is opened for the incident.
+2. Check the incident on the Control Center: culprits, suspects, failing tests and the run link.
+3. If the culprit owner lands a fix (`staging-fix` label, `Fixes-staging-break: <incident>` in the body) before
+   the next run, the next green run resolves the incident and unfreezes intake.
+4. **Failure 2.** The revert is proposed. Approve it with `/approve-revert <incident> <reason>`. The Gatekeeper
+   opens `revert/<incident>`, validates it with `mode=verify-branch` and merges when green.
+5. **Failure 3.** The pipeline stalls (scheduled runs are skipped). Fix, revert or roll back, then `/staging resume <reason>`.
+
+## Validation failed (infra)
+
+Pool, Helix, artifacts, feeds, timeouts or cancellations. You are notified; there is no immediate retry, no
+culprit search and no freeze. Fix or escalate the infrastructure problem. Infra failures still count toward the
+3-in-a-row stall. Use `/staging run-now <reason>` once the infrastructure is healthy.
+
+## No culprit confirmed
+
+The probe results are non-monotonic or no single commit reproduces. Either name a culprit on the incident and
+use `/approve-revert`, or roll back the whole unvalidated tail with `/staging rollback <reason>`.
+
+## Override an agent review
+
+`/agent-review override [primary|verifier] <reason>` on the PR sets the check to success for the current head.
+Use only when the finding is demonstrably wrong; record the evidence in the reason. For a disputed blocker
+use `/agent-review resolve confirm|refute <reason>`.
+
+## Promotion PR
+
+The daily promotion PR is cut at 08:00 IST from the newest promotable LKG and is never pushed to. The Promotion
+Monitor reruns failed test jobs (3 attempts), keeps a pinned status comment, reminds reviewers at 8 h and
+escalates at 24 h, and asks the Gatekeeper to merge (true merge) once checks and 2 area-expert approvals are in.
+
+- Batch-caused failure: the PR is closed, the LKGs from it on are marked not promotable, the culprit search runs
+  and a re-cut happens the same day after the fix or revert lands in staging.
+- Pre-existing on main: labeled `blocked-by-main`, re-queued when main is green.
+- 3 failed attempts pause promotion until `/promotion resume <reason>`.
+- `/eject <pr> <reason>` drops a PR from the batch (closes the promotion PR and re-cuts); `/reject <reason>`
+  closes the promotion PR without blaming a PR.
+
+## Kill switch
+
+`/staging kill-switch on <reason>` (any `@microsoft/tm-winui` member) stops intake (the intake check fails every
+PR) and staging automation. Only the accountable owner can turn it off with `/staging kill-switch off <reason>`.
+
+## LKG
+
+- `/lkg invalidate <tag> <reason>` marks an LKG as unusable (never deleted) and moves `staging-lkg/latest` back to
+  the newest valid LKG.
+- LKG older than 8 h pages the pipeline owner; older than 24 h pauses intake.
+- Agents start work from the LKG: `build/AgentStaging/scripts/Get-StagingLkg.ps1 -Checkout`.
+
+## Ruleset break-glass
+
+Rulesets are applied only by a tm-winui JIT admin. To bypass in an emergency, temporarily add a bypass actor
+to the staging ruleset, perform the action, remove the bypass, and record it with an audit comment
+(`/staging freeze` with the reason) so it appears in the audit log. Never change the `main` rulesets for staging.

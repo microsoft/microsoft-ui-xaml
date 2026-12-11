@@ -132,6 +132,16 @@ def validate_pipeline_owners(owners):
     if not isinstance(interval, int) or isinstance(interval, bool) or not 1 <= interval <= 4:
         errors.append("schedules.validationIntervalHours must be an integer between 1 and 4")
 
+    starts = []
+    for index, entry in enumerate(owners.get("rotation", [])):
+        if not isinstance(entry, dict) or not re.match(r"^\d{4}-\d{2}-\d{2}$", str(entry.get("start", ""))) \
+                or not entry.get("owner"):
+            errors.append(f"rotation[{index}] must have start (YYYY-MM-DD) and owner")
+        else:
+            starts.append(entry["start"])
+    if len(set(starts)) != len(starts):
+        errors.append("rotation start dates must be unique")
+
     failure = owners.get("failurePolicy") or {}
     for key in ("bvtAttempts", "consecutiveFailuresToStall"):
         _require_positive_int(failure, key, errors, "failurePolicy.")
