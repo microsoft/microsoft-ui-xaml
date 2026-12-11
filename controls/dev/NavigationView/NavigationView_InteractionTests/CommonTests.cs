@@ -1633,6 +1633,49 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
 
         [TestMethod]
         [TestProperty("TestSuite", "D")]
+        public void VerifySelectedInMarkupItemChevronDoesNotInvokeItem()
+        {
+            using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "HierarchicalNavigationView Markup Test" }))
+            {
+                var parentItem = FindElement.ByName("Menu Item 1");
+                Verify.IsNotNull(parentItem);
+                Verify.IsTrue(Convert.ToBoolean(parentItem.GetProperty(UIProperty.Get("SelectionItem.IsSelected"))),
+                    "Menu Item 1 must be selected by markup before any pointer interaction.");
+                Verify.IsNull(FindElement.ByName("Menu Item 2"));
+                var itemInvokedCount = new TextBlock(FindElement.ByName("ItemInvokedCountTextBlock"));
+                Verify.AreEqual("0", itemInvokedCount.DocumentText);
+
+                // The chevron occupies the rightmost 40 pixels of the item row. Keep the initial row's
+                // vertical midpoint: the item's bounds also include its children after expansion.
+                var chevronX = parentItem.BoundingRectangle.Width - 24;
+                var rowY = parentItem.BoundingRectangle.Height / 2;
+
+                Log.Comment("Press the initially selected item's chevron, not its body or UIA expand pattern.");
+                InputHelper.LeftClick(parentItem, chevronX, rowY);
+                Wait.ForIdle();
+                ElementCache.Clear();
+                Verify.IsNotNull(FindElement.ByName("Menu Item 2"), "The chevron should expand the selected item.");
+                // The item's fallback pointer handler also expands it, but incorrectly raises ItemInvoked.
+                // Expansion alone would therefore pass even if the chevron's pointer handlers were missing.
+                Verify.AreEqual("0", itemInvokedCount.DocumentText, "Chevron expansion must not invoke the item.");
+
+                Log.Comment("Press the chevron again to collapse without invoking the item.");
+                InputHelper.LeftClick(parentItem, chevronX, rowY);
+                Wait.ForIdle();
+                ElementCache.Clear();
+                Verify.IsNull(FindElement.ByName("Menu Item 2"), "The chevron should collapse the selected item.");
+                Verify.AreEqual("0", itemInvokedCount.DocumentText, "Chevron collapse must not invoke the item.");
+                Verify.IsTrue(Convert.ToBoolean(parentItem.GetProperty(UIProperty.Get("SelectionItem.IsSelected"))));
+
+                Log.Comment("A body click must still invoke the item, proving that the event counter is live.");
+                InputHelper.LeftClick(parentItem, 24, rowY);
+                Wait.ForIdle();
+                Verify.AreEqual("1", itemInvokedCount.DocumentText);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "D")]
         public void VerifyExpandCollapseFunctionalityUsingChevron()
         {
             using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "HierarchicalNavigationView Markup Test" }))
