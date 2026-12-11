@@ -40,6 +40,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(ContentOnTypeWithoutContentPropertyReportsCannotAddContent)
             TEST_METHOD_PROPERTY(L"Description", L"Text content after a real attribute on a type with no content property fails with 'Cannot add content to an object of type ...' (without a real property the text is treated as text initialization).")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(NonConstructibleNativeTypeIsRejected)
+            TEST_METHOD_PROPERTY(L"Description", L"A non-constructible native XAML type is rejected while a constructible control loads on both text and XBF routes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TemplateBindingOnSimplePropertyIsRejected)
+            TEST_METHOD_PROPERTY(L"Description", L"A valid dependency-property TemplateBinding is applied, while TemplateBinding on a simple property fails with the offending property identified on both parser routes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DocumentTypeDeclarationIsRejected)
+            TEST_METHOD_PROPERTY(L"Description", L"A public XAML load rejects a DTD with the documented parser error on both parser routes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PropertyElementAtDocumentRootIsRejected)
+            TEST_METHOD_PROPERTY(L"Description", L"A valid nested property element loads, while a property element at the document root fails with the specific parser error.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UnknownPropertyElementReportsUnknownProperty)
+            TEST_METHOD_PROPERTY(L"Description", L"A property element naming a missing property fails with the same exact unknown-property contract as an attribute.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PropertyElementRejectsNonUidAttributes)
+            TEST_METHOD_PROPERTY(L"Description", L"A real property element accepts x:Uid, rejects a non-x:Uid attribute, and leaves window content unchanged on failure.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

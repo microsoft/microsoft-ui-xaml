@@ -292,6 +292,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ResourceManagerLoadsMrtPropertyBagForXUid)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies x:Uid values are read from the packaged MRT property bag and missing entries preserve existing values")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ResourceManagerRejectsNonMrtPropertyBagUriForXUid)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies a non-ms-resource absolute x:Uid URI fails without changing the existing UI tree")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomObjectPropertyMarkupUsesStringSyntax)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies nonempty and empty literals assigned to a custom Object-typed XAML property remain strings on the direct text-parser route.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomCollectionPropertyAddsTypedItemsInOrder)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies a custom IVector<DependencyObject> property accepts supported XAML objects in source order and preserves them after idle.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomCollectionPropertyRejectsStringItemWithoutChangingWindowContent)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies a valid x:String object cannot be inserted into a custom IVector<DependencyObject> and a failed load preserves the existing window content.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(DefaultStyleResourceUriWithEmptyDefaultStyleKey)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Tests a custom control with a valid DefaultStyleResourceUri and an empty DefaultStyleKey")

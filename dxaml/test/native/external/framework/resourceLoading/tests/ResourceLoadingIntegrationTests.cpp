@@ -5,6 +5,7 @@
 #include <XamlTailored.h>
 #include <FileLoader.h>
 #include <Utils.h>
+#include <StringUtilities.h>
 #include "ResourceLoadingIntegrationTests.h"
 #include <TestCleanupWrapper.h>
 #include "CustomResourceLoader.h"
@@ -155,6 +156,72 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_IS_NOT_NULL(loadedTextBlock, L"LoadComponent before adding to visual tree");
 
             TestServices::WindowHelper->WindowContent = nullptr;
+        });
+    }
+
+    void ResourceLoadingIntegrationTests::PackagedResourceDictionarySourceAppliesRelativeUidProperties()
+    {
+        TestCleanupWrapper cleanup;
+        Page^ page = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            page = safe_cast<Page^>(XamlReader::Load(
+                L"<Page xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <Page.Resources>"
+                L"    <ResourceDictionary>"
+                L"      <ResourceDictionary.MergedDictionaries>"
+                L"        <ResourceDictionary Source='ms-appx:///resources/native/framework/resourceLoading/ResourceManagerUriLeaf.xaml'/>"
+                L"      </ResourceDictionary.MergedDictionaries>"
+                L"    </ResourceDictionary>"
+                L"  </Page.Resources>"
+                L"</Page>"));
+            TestServices::WindowHelper->WindowContent = page;
+
+            auto resources = page->Resources;
+            VERIFY_ARE_EQUAL(1u, resources->MergedDictionaries->Size);
+            auto mergedResources = resources->MergedDictionaries->GetAt(0);
+            VERIFY_ARE_EQUAL(5u, mergedResources->Size);
+
+            auto marker = safe_cast<String^>(resources->Lookup(L"ResourceManagerPathToken"));
+            VERIFY_ARE_STRINGS_EQUAL(L"loaded through package-root Source", marker->Data());
+
+            auto localizedBlock = safe_cast<TextBlock^>(resources->Lookup(L"localizedBlock"));
+            VERIFY_ARE_STRINGS_EQUAL(L"Hello", localizedBlock->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"localized-tag", safe_cast<String^>(localizedBlock->Tag)->Data());
+            auto fallbackBlock = safe_cast<TextBlock^>(resources->Lookup(L"fallbackBlock"));
+            VERIFY_ARE_STRINGS_EQUAL(L"fallback text", fallbackBlock->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"preserved-tag", safe_cast<String^>(fallbackBlock->Tag)->Data());
+            auto repeatedLocalizedBlock = safe_cast<TextBlock^>(resources->Lookup(L"repeatedLocalizedBlock"));
+            VERIFY_ARE_STRINGS_EQUAL(L"Hello", repeatedLocalizedBlock->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"repeated-tag", safe_cast<String^>(repeatedLocalizedBlock->Tag)->Data());
+            auto noUidBlock = safe_cast<TextBlock^>(resources->Lookup(L"noUidBlock"));
+            VERIFY_ARE_STRINGS_EQUAL(L"unlocalized control text", noUidBlock->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"control-tag", safe_cast<String^>(noUidBlock->Tag)->Data());
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Re-read after the page reaches idle: URI resolution and a missing relative UID must not
+            // poison subsequent dictionary lookups or alter the fallback values.
+            auto resources = page->Resources;
+            auto marker = safe_cast<String^>(resources->Lookup(L"ResourceManagerPathToken"));
+            auto localizedBlock = safe_cast<TextBlock^>(resources->Lookup(L"localizedBlock"));
+            auto fallbackBlock = safe_cast<TextBlock^>(resources->Lookup(L"fallbackBlock"));
+            auto repeatedLocalizedBlock = safe_cast<TextBlock^>(resources->Lookup(L"repeatedLocalizedBlock"));
+            auto noUidBlock = safe_cast<TextBlock^>(resources->Lookup(L"noUidBlock"));
+            VERIFY_ARE_STRINGS_EQUAL(L"loaded through package-root Source", marker->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"Hello", localizedBlock->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"localized-tag", safe_cast<String^>(localizedBlock->Tag)->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"fallback text", fallbackBlock->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"preserved-tag", safe_cast<String^>(fallbackBlock->Tag)->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"Hello", repeatedLocalizedBlock->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"repeated-tag", safe_cast<String^>(repeatedLocalizedBlock->Tag)->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"unlocalized control text", noUidBlock->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"control-tag", safe_cast<String^>(noUidBlock->Tag)->Data());
         });
     }
 
@@ -587,6 +654,86 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_ARE_EQUAL(15.0, readMatrix3D.OffsetZ);
             VERIFY_ARE_EQUAL(16.0, readMatrix3D.M44);
             VerifyRuntimeClassName(matrix3DTag, L"Windows.Foundation.IReference`1<Microsoft.UI.Xaml.Media.Media3D.Matrix3D>");
+        });
+    }
+
+    void ResourceLoadingIntegrationTests::CustomResourceUInt8BoundariesRoundTripThroughObjectProperty()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            RunOnUIThread([]()
+            {
+                Microsoft::UI::Xaml::Resources::CustomXamlResourceLoader::Current = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+            RunOnUIThread([]()
+            {
+                VERIFY_IS_NULL(Microsoft::UI::Xaml::Resources::CustomXamlResourceLoader::Current);
+            });
+        });
+
+        auto verifyByteValue = [](Border^ border, UINT32 expectedValue)
+        {
+            auto propertyValue = safe_cast<IPropertyValue^>(border->Tag);
+            UINT32 actualValue = 0;
+
+            // Object-valued XAML properties may normalize small integral boxes to Int32.
+            // Check the public numeric value without making the test depend on that boxing detail.
+            switch (propertyValue->Type)
+            {
+            case PropertyType::UInt8:
+                actualValue = propertyValue->GetUInt8();
+                break;
+            case PropertyType::Int32:
+            {
+                const INT32 signedValue = propertyValue->GetInt32();
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(signedValue, 0);
+                actualValue = static_cast<UINT32>(signedValue);
+                break;
+            }
+            default:
+                VERIFY_FAIL(L"Expected the UInt8 resource value to remain a supported integral property value.");
+                break;
+            }
+
+            VERIFY_ARE_EQUAL(expectedValue, actualValue);
+        };
+
+        RunOnUIThread([&]()
+        {
+            auto customResourceLoader = ref new CustomResourceLoader;
+            customResourceLoader->AddResource(L"byteZero", PropertyValue::CreateUInt8(0));
+            customResourceLoader->AddResource(L"byteInterior", PropertyValue::CreateUInt8(200));
+            customResourceLoader->AddResource(L"byteMaximum", PropertyValue::CreateUInt8(255));
+            Microsoft::UI::Xaml::Resources::CustomXamlResourceLoader::Current = customResourceLoader;
+
+            auto panel = safe_cast<StackPanel^>(XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"    <Border x:Name='byteZeroBorder' Tag='{CustomResource byteZero}' />"
+                L"    <Border x:Name='byteInteriorBorder' Tag='{CustomResource byteInterior}' />"
+                L"    <Border x:Name='byteMaximumBorder' Tag='{CustomResource byteMaximum}' />"
+                L"</StackPanel>"));
+            TestServices::WindowHelper->WindowContent = panel;
+
+            VERIFY_ARE_EQUAL(3U, panel->Children->Size);
+
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteZeroBorder")), 0U);
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteInteriorBorder")), 200U);
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteMaximumBorder")), 255U);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto panel = safe_cast<StackPanel^>(TestServices::WindowHelper->WindowContent);
+            VERIFY_ARE_EQUAL(3U, panel->Children->Size);
+
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteZeroBorder")), 0U);
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteInteriorBorder")), 200U);
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteMaximumBorder")), 255U);
         });
     }
 

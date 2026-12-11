@@ -162,5 +162,28 @@ namespace Tests { namespace Native { namespace External { namespace Framework {
         private:
             static std::function<void(Microsoft::UI::Xaml::IXamlServiceProvider^)> m_callback;
         };
+
+        // Echoes a DependencyProperty supplied through XAML. This exercises the
+        // general resolved-property markup-extension path, not TemplateBinding.
+        [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+        [Microsoft::UI::Xaml::Data::BindableAttribute]
+        public ref class DependencyPropertyEchoExtension sealed
+            : public Microsoft::UI::Xaml::Markup::MarkupExtension
+        {
+        public:
+            DependencyPropertyEchoExtension() {}
+
+            property Microsoft::UI::Xaml::DependencyProperty^ Property
+            {
+                Microsoft::UI::Xaml::DependencyProperty^ get() { return m_property; }
+                void set(Microsoft::UI::Xaml::DependencyProperty^ value) { m_property = value; }
+            }
+
+        protected:
+            virtual Object^ ProvideValue() override;
+
+        private:
+            Microsoft::UI::Xaml::DependencyProperty^ m_property;
+        };
     }
 } } } }

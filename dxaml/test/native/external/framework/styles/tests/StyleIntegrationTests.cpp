@@ -2995,6 +2995,241 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TestServices::Utilities->VerifyUIElementTree();
     }
 
+    void StyleIntegrationTests::ResourceManagerLoadsMrtPropertyBagForXUid()
+    {
+        TestCleanupWrapper cleanup;
+
+        Platform::String^ xaml =
+            L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"<TextBlock x:Uid='ms-resource://testResourceMap/Resources/HelloTextBlock' Text='placeholder-one' Tag='tag-one'/>"
+            L"<TextBlock x:Uid='ms-resource://testResourceMap/Resources/NotInPri' Text='missing-subtree' Tag='tag-three'/>"
+            L"<TextBlock x:Uid='ms-resource://testResourceMap/Resources/HelloTextBlock' Text='placeholder-two' Tag='tag-two'/>"
+            L"<TextBlock x:Uid='ms-resource://missingResourceMap/Resources/HelloTextBlock' Text='missing-map' Tag='tag-four'/>"
+            L"<TextBlock Text='no-uid' Tag='tag-five'/>"
+            L"</StackPanel>";
+
+        StackPanel^ panel = nullptr;
+        RunOnUIThread([&]()
+        {
+            panel = safe_cast<StackPanel^>(XamlReader::Load(xaml));
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(5U, panel->Children->Size);
+
+            auto first = safe_cast<TextBlock^>(panel->Children->GetAt(0));
+            auto missingSubtree = safe_cast<TextBlock^>(panel->Children->GetAt(1));
+            auto second = safe_cast<TextBlock^>(panel->Children->GetAt(2));
+            auto missingMap = safe_cast<TextBlock^>(panel->Children->GetAt(3));
+            auto withoutUid = safe_cast<TextBlock^>(panel->Children->GetAt(4));
+
+            VERIFY_ARE_STRINGS_EQUAL(L"Hello", first->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"Hello", second->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"tag-one", safe_cast<Platform::String^>(first->Tag)->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"tag-two", safe_cast<Platform::String^>(second->Tag)->Data());
+
+            VERIFY_ARE_STRINGS_EQUAL(L"missing-subtree", missingSubtree->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"tag-three", safe_cast<Platform::String^>(missingSubtree->Tag)->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"missing-map", missingMap->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"tag-four", safe_cast<Platform::String^>(missingMap->Tag)->Data());
+
+            VERIFY_ARE_STRINGS_EQUAL(L"no-uid", withoutUid->Text->Data());
+            VERIFY_ARE_STRINGS_EQUAL(L"tag-five", safe_cast<Platform::String^>(withoutUid->Tag)->Data());
+        });
+    }
+
+    void StyleIntegrationTests::ResourceManagerRejectsNonMrtPropertyBagUriForXUid()
+    {
+        TestCleanupWrapper cleanup;
+
+        Platform::String^ xaml =
+            L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' "
+            L"x:Uid='ms-appx:///Resources/HelloTextBlock' Text='must-not-load'/>";
+
+        RunOnUIThread([&]()
+        {
+            auto existingContent = ref new Grid();
+            auto existingChild = ref new TextBlock();
+            existingChild->Text = L"preserved";
+            existingContent->Children->Append(existingChild);
+            TestServices::WindowHelper->WindowContent = existingContent;
+
+            VERIFY_THROWS_WINRT(XamlReader::Load(xaml), Platform::Exception^);
+
+            VERIFY_IS_TRUE(TestServices::WindowHelper->WindowContent == existingContent);
+            VERIFY_ARE_EQUAL(1U, existingContent->Children->Size);
+            VERIFY_IS_TRUE(existingContent->Children->GetAt(0) == existingChild);
+            VERIFY_ARE_STRINGS_EQUAL(L"preserved", existingChild->Text->Data());
+        });
+    }
+
+    void StyleIntegrationTests::CustomObjectPropertyMarkupUsesStringSyntax()
+    {
+        TestCleanupWrapper cleanup;
+        Platform::String^ markup =
+            L"<local:CustomControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:local='using:Tests.Native.External.Framework' WorkingTag='0007'/>";
+        Platform::String^ emptyMarkup =
+            L"<local:CustomControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:local='using:Tests.Native.External.Framework' WorkingTag=''/>";
+
+        RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, false);
+
+        CustomControl^ control = nullptr;
+        RunOnUIThread([&]()
+        {
+            control = safe_cast<CustomControl^>(XamlReader::Load(markup));
+            TestServices::WindowHelper->WindowContent = control;
+
+            auto stringValue = dynamic_cast<String^>(control->WorkingTag);
+            VERIFY_IS_NOT_NULL(stringValue, L"An Object-typed custom property must retain a string literal as a string.");
+            VERIFY_ARE_STRINGS_EQUAL(L"0007", stringValue->Data());
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(TestServices::WindowHelper->WindowContent == control);
+            auto stringValue = dynamic_cast<String^>(control->WorkingTag);
+            VERIFY_IS_NOT_NULL(stringValue);
+            VERIFY_ARE_STRINGS_EQUAL(L"0007", stringValue->Data());
+        });
+
+        CustomControl^ emptyControl = nullptr;
+        RunOnUIThread([&]()
+        {
+            emptyControl = safe_cast<CustomControl^>(XamlReader::Load(emptyMarkup));
+            TestServices::WindowHelper->WindowContent = emptyControl;
+
+            auto emptyString = dynamic_cast<String^>(emptyControl->WorkingTag);
+            VERIFY_IS_NOT_NULL(emptyString, L"An empty Object-typed literal remains an empty string, not null.");
+            VERIFY_ARE_EQUAL(0u, emptyString->Length());
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(TestServices::WindowHelper->WindowContent == emptyControl);
+            auto emptyString = dynamic_cast<String^>(emptyControl->WorkingTag);
+            VERIFY_IS_NOT_NULL(emptyString);
+            VERIFY_ARE_EQUAL(0u, emptyString->Length());
+        });
+    }
+
+    void StyleIntegrationTests::CustomCollectionPropertyAddsTypedItemsInOrder()
+    {
+        TestCleanupWrapper cleanup;
+        Platform::String^ markup =
+            L"<local:CustomUserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:local='using:Tests.Native.External.Framework'>"
+            L"  <local:CustomUserControl.CustomUserCollection>"
+            L"    <Border Width='23'/>"
+            L"    <TextBlock Text='second item'/>"
+            L"  </local:CustomUserControl.CustomUserCollection>"
+            L"</local:CustomUserControl>";
+
+        RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, false);
+
+        CustomUserControl^ control = nullptr;
+        ::Windows::Foundation::Collections::IVector<DependencyObject^>^ collection = nullptr;
+        Border^ firstItem = nullptr;
+        TextBlock^ secondItem = nullptr;
+        RunOnUIThread([&]()
+        {
+            control = safe_cast<CustomUserControl^>(XamlReader::Load(markup));
+            TestServices::WindowHelper->WindowContent = control;
+
+            collection = control->CustomUserCollection;
+            VERIFY_IS_NOT_NULL(collection);
+            VERIFY_ARE_EQUAL(2u, collection->Size);
+
+            firstItem = dynamic_cast<Border^>(collection->GetAt(0));
+            VERIFY_IS_NOT_NULL(firstItem);
+            VERIFY_ARE_EQUAL(23.0, firstItem->Width);
+
+            secondItem = dynamic_cast<TextBlock^>(collection->GetAt(1));
+            VERIFY_IS_NOT_NULL(secondItem);
+            VERIFY_ARE_STRINGS_EQUAL(L"second item", secondItem->Text->Data());
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(TestServices::WindowHelper->WindowContent == control);
+            VERIFY_IS_TRUE(control->CustomUserCollection == collection);
+            VERIFY_ARE_EQUAL(2u, collection->Size);
+            VERIFY_IS_TRUE(collection->GetAt(0) == firstItem);
+            VERIFY_IS_TRUE(collection->GetAt(1) == secondItem);
+            VERIFY_ARE_EQUAL(23.0, firstItem->Width);
+            VERIFY_ARE_STRINGS_EQUAL(L"second item", secondItem->Text->Data());
+        });
+    }
+
+    void StyleIntegrationTests::CustomCollectionPropertyRejectsStringItemWithoutChangingWindowContent()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        Platform::String^ validStringMarkup =
+            L"<x:String xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>recognized primitive</x:String>";
+        Platform::String^ invalidCollectionMarkup =
+            L"<local:CustomUserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' "
+            L"xmlns:local='using:Tests.Native.External.Framework'>"
+            L"  <local:CustomUserControl.CustomUserCollection>"
+            L"    <x:String>not a DependencyObject</x:String>"
+            L"  </local:CustomUserControl.CustomUserCollection>"
+            L"</local:CustomUserControl>";
+
+        RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, false);
+
+        Grid^ existingContent = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto recognizedString = dynamic_cast<String^>(XamlReader::Load(validStringMarkup));
+            VERIFY_IS_NOT_NULL(recognizedString, L"The negative collection case must use a valid XAML string object.");
+            VERIFY_ARE_STRINGS_EQUAL(L"recognized primitive", recognizedString->Data());
+
+            existingContent = ref new Grid();
+            TestServices::WindowHelper->WindowContent = existingContent;
+
+            bool threw = false;
+            HRESULT error = S_OK;
+            try
+            {
+                XamlReader::Load(invalidCollectionMarkup);
+            }
+            catch (Exception^ e)
+            {
+                threw = true;
+                error = static_cast<HRESULT>(e->HResult);
+            }
+
+            VERIFY_IS_TRUE(threw, L"A string item cannot be added to an IVector<DependencyObject>.");
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), error);
+            VERIFY_IS_TRUE(TestServices::WindowHelper->WindowContent == existingContent);
+            VERIFY_ARE_EQUAL(0u, existingContent->Children->Size);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(TestServices::WindowHelper->WindowContent == existingContent);
+            VERIFY_ARE_EQUAL(0u, existingContent->Children->Size);
+        });
+    }
+
     void StyleIntegrationTests::DefaultStyleResourceUriWithEmptyDefaultStyleKey()
     {
         TestCleanupWrapper cleanup;

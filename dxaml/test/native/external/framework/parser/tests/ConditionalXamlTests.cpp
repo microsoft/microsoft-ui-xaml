@@ -307,6 +307,50 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ConditionalXamlTests::VerifyXmlLangOnInlineTextElements()
+    {
+        TestCleanupWrapper cleanup;
+
+        const wchar_t markup[] =
+            L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Language='en-US'>"
+            L"  <Run xml:lang='fr-FR' Text='direct one'/>"
+            L"  <Span xml:lang='ja-JP'><Run xml:lang='de-DE' Text='nested'/></Span>"
+            L"  <Run xml:lang='es-ES' Text='direct two'/>"
+            L"</TextBlock>";
+
+        auto textBlocks = LoadXamlHelper<xaml_controls::TextBlock>(markup);
+        VERIFY_ARE_EQUAL(2u, textBlocks.size());
+
+        RunOnUIThread([&]()
+        {
+            for (const auto& textBlock : textBlocks)
+            {
+                VERIFY_ARE_EQUAL(3u, textBlock->Inlines->Size);
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"en-US"), textBlock->Language);
+
+                auto firstRun = dynamic_cast<Microsoft::UI::Xaml::Documents::Run^>(textBlock->Inlines->GetAt(0));
+                VERIFY_IS_NOT_NULL(firstRun);
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"direct one"), firstRun->Text);
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"fr-FR"), firstRun->Language);
+
+                auto span = dynamic_cast<Microsoft::UI::Xaml::Documents::Span^>(textBlock->Inlines->GetAt(1));
+                VERIFY_IS_NOT_NULL(span);
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"ja-JP"), span->Language);
+                VERIFY_ARE_EQUAL(1u, span->Inlines->Size);
+
+                auto nestedRun = dynamic_cast<Microsoft::UI::Xaml::Documents::Run^>(span->Inlines->GetAt(0));
+                VERIFY_IS_NOT_NULL(nestedRun);
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"nested"), nestedRun->Text);
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"de-DE"), nestedRun->Language);
+
+                auto secondRun = dynamic_cast<Microsoft::UI::Xaml::Documents::Run^>(textBlock->Inlines->GetAt(2));
+                VERIFY_IS_NOT_NULL(secondRun);
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"direct two"), secondRun->Text);
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"es-ES"), secondRun->Language);
+            }
+        });
+    }
+
     void ConditionalXamlTests::VerifyDuplicatePropertiesThrowsError()
     {
         TestCleanupWrapper cleanup;
@@ -976,6 +1020,65 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
 
         loadPageWithConditionalXamlHelper();
+    }
+
+    void ConditionalXamlTests::VerifyIgnorablePrefixesSkipNestedSubtrees()
+    {
+        TestCleanupWrapper cleanup;
+
+        const wchar_t markup[] =
+            L"<StackPanel"
+            L"  xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+            L"  xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006'"
+            L"  mc:Ignorable='v   w ui'"
+            L"  xmlns:v='urn:coverage-test:ignored-v'"
+            L"  xmlns:w='urn:coverage-test:ignored-w'"
+            L"  xmlns:ui='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>"
+            L"  <TextBlock Text='before'/>"
+            L"  <v:UnknownEmpty/>"
+            L"  <w:UnknownContainer>"
+            L"    <!-- The ignored subtree must advance past non-element XML nodes too. -->"
+            L"    <Grid><TextBlock Text='hidden'/></Grid>"
+            L"    <![CDATA[ignored text]]>"
+            L"  </w:UnknownContainer>"
+            L"  <ui:TextBlock Text='known namespace remains active'/>"
+            L"  <TextBlock Text='after'/>"
+            L"</StackPanel>";
+
+        auto results = LoadXamlHelper<xaml_controls::Panel>(markup);
+        VERIFY_ARE_EQUAL(2u, results.size());
+
+        std::vector<Platform::StringReference> expectedStrings;
+        expectedStrings.push_back(Platform::StringReference(L"before"));
+        expectedStrings.push_back(Platform::StringReference(L"known namespace remains active"));
+        expectedStrings.push_back(Platform::StringReference(L"after"));
+        VerifyPanelOfTextBlocks(results, expectedStrings);
+    }
+
+    void ConditionalXamlTests::VerifyIgnorablePropertyElementSubtreeIsSkipped()
+    {
+        TestCleanupWrapper cleanup;
+
+        const wchar_t markup[] =
+            L"<StackPanel"
+            L"  xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+            L"  xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006'"
+            L"  xmlns:v='urn:coverage-test:ignored-property'"
+            L"  mc:Ignorable='v'>"
+            L"  <TextBlock Text='before'/>"
+            L"  <v:Unknown.OwnerProperty>"
+            L"    <Grid><TextBlock Text='hidden'/></Grid>"
+            L"  </v:Unknown.OwnerProperty>"
+            L"  <TextBlock Text='after'/>"
+            L"</StackPanel>";
+
+        auto results = LoadXamlHelper<xaml_controls::Panel>(markup);
+        VERIFY_ARE_EQUAL(2u, results.size());
+
+        std::vector<Platform::StringReference> expectedStrings;
+        expectedStrings.push_back(Platform::StringReference(L"before"));
+        expectedStrings.push_back(Platform::StringReference(L"after"));
+        VerifyPanelOfTextBlocks(results, expectedStrings);
     }
 
 } } } } } }

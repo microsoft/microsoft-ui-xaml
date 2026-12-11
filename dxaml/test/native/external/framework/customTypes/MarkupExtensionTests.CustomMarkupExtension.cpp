@@ -44,6 +44,11 @@ namespace Tests { namespace Native { namespace External { namespace Framework {
             return nullptr;
         }
 
+        Platform::Object^ DependencyPropertyEchoExtension::ProvideValue()
+        {
+            return m_property;
+        }
+
         /* static */ void InvokeStaticCallbackExtension::SetStaticCallback(std::function<void(Microsoft::UI::Xaml::IXamlServiceProvider^)> callback)
         {
             m_callback = callback;

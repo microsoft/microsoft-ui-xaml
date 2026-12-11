@@ -126,6 +126,54 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
         }
 
+        void CustomMarkupExtensionTests::DependencyPropertyMarkupExtensionValueIsPreserved()
+        {
+            TestCleanupWrapper cleanup;
+
+            std::vector<DependencyProperty^> returnedProperties;
+            for (bool enforceXbfV2Stream : { true, false })
+            {
+                RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(
+                    RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream,
+                    enforceXbfV2Stream);
+                LOG_OUTPUT(L"Parser route: EnforceXbfV2Stream=%s", enforceXbfV2Stream ? L"true" : L"false");
+
+                RunOnUIThread([&returnedProperties]()
+                {
+                    // This DependencyProperty-typed extension input resolves against the
+                    // ControlTemplate target type but must not be optimized as TemplateBinding.
+                    auto button = safe_cast<Button^>(XamlReader::Load(
+                        L"<Button xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                        L"        xmlns:local='using:Tests.Native.External.Framework.MarkupExtensions' "
+                        L"        Opacity='0.37'>"
+                        L"  <Button.Template>"
+                        L"    <ControlTemplate TargetType='Button'>"
+                        L"      <Border Tag='{local:DependencyPropertyEcho Property=Opacity}' />"
+                        L"    </ControlTemplate>"
+                        L"  </Button.Template>"
+                        L"</Button>"));
+
+                    auto templateHost = ref new Canvas();
+                    templateHost->Children->Append(button);
+                    button->ApplyTemplate();
+
+                    VERIFY_ARE_EQUAL(1u, VisualTreeHelper::GetChildrenCount(button));
+                    auto templateBorder = safe_cast<Border^>(VisualTreeHelper::GetChild(button, 0));
+                    VERIFY_IS_NOT_NULL(templateBorder->Tag);
+
+                    auto returnedProperty = safe_cast<DependencyProperty^>(templateBorder->Tag);
+                    VERIFY_IS_NOT_NULL(returnedProperty);
+                    returnedProperties.push_back(returnedProperty);
+                });
+            }
+
+            VERIFY_ARE_EQUAL(2u, returnedProperties.size());
+            for (const auto& returnedProperty : returnedProperties)
+            {
+                VERIFY_IS_TRUE(returnedProperty == UIElement::OpacityProperty);
+            }
+        }
+
         void CustomMarkupExtensionTests::VerifyEscapedQuotesInMarkupExtensionValue()
         {
             TestCleanupWrapper cleanup;

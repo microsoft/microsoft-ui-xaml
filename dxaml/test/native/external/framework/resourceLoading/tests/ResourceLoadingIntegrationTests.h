@@ -39,6 +39,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"Use LoadComponent to load a file after adding it to the visual tree")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(PackagedResourceDictionarySourceAppliesRelativeUidProperties)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"An ms-appx ResourceDictionary.Source resolves its packaged file, relative x:Uid applies packaged properties, missing properties preserve authored values, and controls without x:Uid remain unchanged.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CanLoadCustomResourcesFromXaml)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Load a Xaml snippet containing custom resources, and verify the values are hooked up correctly")
@@ -89,6 +94,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(CustomResourceTypedValuesRoundTripThroughObjectProperty)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Verifies that Int64, UInt64, Matrix and Matrix3D values provided by a CustomXamlResourceLoader are converted by XAML and read back from an Object-typed property")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomResourceUInt8BoundariesRoundTripThroughObjectProperty)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies zero, an interior value, and the maximum UInt8 provided by a CustomXamlResourceLoader retain their numeric values in an Object-typed property")
         END_TEST_METHOD()
     private:
     };
