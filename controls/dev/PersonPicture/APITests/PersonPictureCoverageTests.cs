@@ -5,9 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.Contacts;
+using Windows.Foundation;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 
@@ -28,7 +30,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     // PersonPicture behaviors that need no real input: how display names and contact names in different scripts
     // become initials (PersonPicture.TemplateSettings.ActualInitials, shown by the InitialsTextBlock template part),
-    // the badge parts of a loaded control, the automation peer class name and contact thumbnails.
+    // the badge parts of a loaded control, the automation peer class name, contact thumbnails (including picture
+    // loads that are cancelled or fail) and size changes.
     [TestClass]
     public class PersonPictureCoverageTests : ApiTestBase
     {
@@ -471,6 +474,326 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Content = null;
                 });
             }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "While a contact picture is still being opened, replacing the contact or unloading the PersonPicture cancels the pending open; the replacement contact's initials are shown without a photo.")]
+        public void CheckPersonPicturePendingContactPictureIsCancelled()
+        {
+            var replacedPicture = new ControlledPictureReference();
+            var unloadedPicture = new ControlledPictureReference();
+            PersonPicture personPicture = null;
+
+            try
+            {
+                RunOnUI(() =>
+                {
+                    personPicture = new PersonPicture();
+                    Content = personPicture;
+                    Content.UpdateLayout();
+
+                    personPicture.Contact = new Contact { Id = "p1", FirstName = "Ann", LastName = "Lee", Thumbnail = replacedPicture };
+                    Verify.AreEqual(1, replacedPicture.OpenCount, "The contact picture is opened once");
+                    Verify.AreEqual("AL", personPicture.TemplateSettings.ActualInitials, "Initials while the picture is opened");
+                    Verify.IsFalse(replacedPicture.CancelRequested.WaitOne(0), "The open is pending, not cancelled");
+
+                    personPicture.Contact = new Contact { Id = "p2", FirstName = "Bo", LastName = "Ray" };
+                });
+
+                Verify.IsTrue(replacedPicture.CancelRequested.WaitOne(LoadTimeout), "Replacing the contact cancels the pending picture open");
+
+                RunOnUI(() =>
+                {
+                    Verify.AreEqual("BR", personPicture.TemplateSettings.ActualInitials, "Initials of the replacement contact");
+                    Verify.IsNull(personPicture.TemplateSettings.ActualImageBrush, "The replacement contact has no photo");
+                    Verify.AreEqual("Initials", CommonStates(personPicture).CurrentState?.Name, "The replacement contact shows its initials");
+
+                    // A second PersonPicture: the first one's cancelled open completes asynchronously and is not part of
+                    // the unload scenario.
+                    personPicture = new PersonPicture();
+                    Content = personPicture;
+                    Content.UpdateLayout();
+                    personPicture.Contact = new Contact { Id = "p3", FirstName = "Cy", LastName = "Doe", Thumbnail = unloadedPicture };
+                    Verify.AreEqual(1, unloadedPicture.OpenCount, "The loaded PersonPicture's contact picture is opened once");
+                    Verify.IsFalse(unloadedPicture.CancelRequested.WaitOne(0), "The loaded PersonPicture's open is pending");
+
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+
+                Verify.IsTrue(unloadedPicture.CancelRequested.WaitOne(LoadTimeout), "Unloading the PersonPicture cancels the pending picture open");
+            }
+            finally
+            {
+                // Let nothing stay pending after the test.
+                replacedPicture.Fail(new OperationCanceledException("test cleanup"));
+                unloadedPicture.Fail(new OperationCanceledException("test cleanup"));
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A contact picture that fails to open, whose stream is too large to read, or whose stream read fails is ignored: the PersonPicture keeps showing the contact's initials without a photo, and a later contact with a valid picture still shows its photo, also with PreferSmallImage set.")]
+        public void CheckPersonPictureContactPictureLoadFailuresKeepInitials()
+        {
+            PersonPicture personPicture = null;
+            VisualStateGroup commonStates = null;
+            var photoShown = new ManualResetEvent(false);
+            VisualStateChangedEventHandler onStateChanged = (sender, args) =>
+            {
+                if (args.NewState != null && args.NewState.Name == "Photo")
+                {
+                    photoShown.Set();
+                }
+            };
+
+            var openFails = new ControlledPictureReference();
+            var tooLarge = new ControlledPictureReference();
+            var tooLargeStream = new UnreadableStream(ulong.MaxValue, failReads: false);
+            var readFails = new ControlledPictureReference();
+            var readFailsStream = new UnreadableStream(16, failReads: true);
+
+            try
+            {
+                RunOnUI(() =>
+                {
+                    personPicture = new PersonPicture();
+                    Content = personPicture;
+                    Content.UpdateLayout();
+                    commonStates = CommonStates(personPicture);
+                    commonStates.CurrentStateChanged += onStateChanged;
+                });
+
+                // The open itself fails.
+                ShowContactWithFailingPicture(personPicture, "f1", "Ann", "Lee", openFails, () => openFails.Fail(new InvalidOperationException("The picture cannot be opened")), null);
+                VerifyInitialsWithoutPhoto(personPicture, "AL", "Picture that fails to open");
+
+                // The opened stream reports a size above 4 GB, which BitmapImage.SetSourceAsync rejects as an invalid argument.
+                ShowContactWithFailingPicture(personPicture, "f2", "Bo", "Ray", tooLarge, () => tooLarge.Complete(tooLargeStream), tooLargeStream.SizeRead);
+                VerifyInitialsWithoutPhoto(personPicture, "BR", "Picture stream larger than 4 GB");
+
+                // The opened stream cannot be read, so the asynchronous SetSourceAsync fails.
+                ShowContactWithFailingPicture(personPicture, "f3", "Cy", "Doe", readFails, () => readFails.Complete(readFailsStream), readFailsStream.ReadAttempted);
+                VerifyInitialsWithoutPhoto(personPicture, "CD", "Picture stream whose read fails");
+
+                Verify.IsFalse(photoShown.WaitOne(0), "No photo was shown for any failing picture");
+
+                RunOnUI(() =>
+                {
+                    personPicture.PreferSmallImage = true;
+                    personPicture.Contact = new Contact { Id = "f4", FirstName = "Di", LastName = "Fox", Thumbnail = CreatePng(20, 20) };
+                });
+                Verify.IsTrue(photoShown.WaitOne(LoadTimeout), "A valid picture after the failures is shown (with PreferSmallImage)");
+                RunOnUI(() =>
+                {
+                    var brush = Require<ImageBrush>(personPicture.TemplateSettings.ActualImageBrush, "ActualImageBrush of the valid picture");
+                    Require<BitmapImage>(brush.ImageSource, "Photo of the valid picture");
+                });
+            }
+            finally
+            {
+                openFails.Fail(new OperationCanceledException("test cleanup"));
+                tooLarge.Fail(new OperationCanceledException("test cleanup"));
+                readFails.Fail(new OperationCanceledException("test cleanup"));
+                RunOnUIThread.Execute(() =>
+                {
+                    if (commonStates != null)
+                    {
+                        commonStates.CurrentStateChanged -= onStateChanged;
+                    }
+                    Content = null;
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "When a PersonPicture's size is changed and restored within one layout pass, its SizeChanged reports no change and the control keeps its size and initials font size.")]
+        public void CheckPersonPictureSizeRestoredWithinLayoutPassKeepsSize()
+        {
+            RunOnUI(() =>
+            {
+                var personPicture = new PersonPicture { DisplayName = "Jane Doe", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var host = new Grid { Width = 300, Height = 300 };
+                host.Children.Add(personPicture);
+                Content = host;
+                Content.UpdateLayout();
+
+                var initials = Require<TextBlock>(VisualTreeUtils.FindVisualChildByName(personPicture, "InitialsTextBlock"), "InitialsTextBlock");
+                Verify.AreEqual(96.0, personPicture.ActualWidth, "Default PersonPicture width");
+                double initialsFontSize = initials.FontSize;
+                Verify.IsTrue(Math.Abs(96.0 * 0.42 - initialsFontSize) < 1e-4, "Initials font size is 42% of the size (" + initialsFontSize.ToString(CultureInfo.InvariantCulture) + ")");
+
+                // The effective viewport pass of a layout runs before its SizeChanged events, so restoring the size
+                // there leaves one queued SizeChanged whose previous and new sizes are equal.
+                bool restorePending = false;
+                int unchangedSizeEvents = 0;
+                TypedEventHandler<FrameworkElement, EffectiveViewportChangedEventArgs> onViewportChanged = (sender, args) =>
+                {
+                    if (restorePending)
+                    {
+                        restorePending = false;
+                        personPicture.Width = 96;
+                        personPicture.Height = 96;
+                    }
+                };
+                SizeChangedEventHandler onSizeChanged = (sender, args) =>
+                {
+                    if (args.PreviousSize == args.NewSize)
+                    {
+                        unchangedSizeEvents++;
+                    }
+                };
+
+                personPicture.EffectiveViewportChanged += onViewportChanged;
+                personPicture.SizeChanged += onSizeChanged;
+                try
+                {
+                    Content.UpdateLayout();
+                    restorePending = true;
+                    personPicture.Width = 48;
+                    personPicture.Height = 48;
+                    Content.UpdateLayout();
+                }
+                finally
+                {
+                    personPicture.EffectiveViewportChanged -= onViewportChanged;
+                    personPicture.SizeChanged -= onSizeChanged;
+                }
+
+                Verify.IsFalse(restorePending, "Precondition: the size was restored during the layout pass");
+                Verify.AreEqual(1, unchangedSizeEvents, "Precondition: one SizeChanged reported equal previous and new sizes");
+                Verify.AreEqual(96.0, personPicture.Width, "Width is kept");
+                Verify.AreEqual(96.0, personPicture.Height, "Height is kept");
+                Verify.AreEqual(96.0, personPicture.ActualWidth, "Actual width is kept");
+                Verify.AreEqual(initialsFontSize, initials.FontSize, "Initials font size is kept");
+            });
+            RunOnUIThread.Execute(() => Content = null);
+        }
+
+        // Shows a contact whose picture is 'picture', then makes the picture fail with 'fail' and waits until the
+        // control has consumed the failure ('consumed', when the failing stream reports it, plus two UI ticks).
+        private static void ShowContactWithFailingPicture(PersonPicture personPicture, string id, string firstName, string lastName,
+            ControlledPictureReference picture, Action fail, ManualResetEvent consumed)
+        {
+            RunOnUI(() =>
+            {
+                personPicture.Contact = new Contact { Id = id, FirstName = firstName, LastName = lastName, Thumbnail = picture };
+                Verify.AreEqual(1, picture.OpenCount, id + ": the contact picture is opened once");
+            });
+
+            fail();
+            if (consumed != null)
+            {
+                Verify.IsTrue(consumed.WaitOne(LoadTimeout), id + ": the control reads the opened picture stream");
+            }
+            RunOnUI(() => { });
+            IdleSynchronizer.Wait();
+            RunOnUI(() => { });
+        }
+
+        private static void VerifyInitialsWithoutPhoto(PersonPicture personPicture, string initials, string what)
+        {
+            RunOnUI(() =>
+            {
+                Verify.AreEqual(initials, personPicture.TemplateSettings.ActualInitials, what + ": the contact's initials");
+                Verify.IsNull(personPicture.TemplateSettings.ActualImageBrush, what + ": no photo");
+                Verify.AreEqual("Initials", CommonStates(personPicture).CurrentState?.Name, what + ": the initials are shown");
+            });
+        }
+
+        // A contact picture whose open the test controls: OpenReadAsync returns an operation that stays pending until
+        // the test completes or fails it, and that reports when the caller cancels it.
+        private sealed class ControlledPictureReference : IRandomAccessStreamReference
+        {
+            private readonly TaskCompletionSource<IRandomAccessStreamWithContentType> m_result =
+                new TaskCompletionSource<IRandomAccessStreamWithContentType>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private int m_openCount;
+
+            public ManualResetEvent CancelRequested { get; } = new ManualResetEvent(false);
+
+            public int OpenCount => Volatile.Read(ref m_openCount);
+
+            public IAsyncOperation<IRandomAccessStreamWithContentType> OpenReadAsync()
+            {
+                Interlocked.Increment(ref m_openCount);
+                return AsyncInfo.Run(async token =>
+                {
+                    var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    using (token.Register(() =>
+                    {
+                        CancelRequested.Set();
+                        cancelled.TrySetResult(true);
+                    }))
+                    {
+                        await Task.WhenAny(m_result.Task, cancelled.Task);
+                    }
+                    token.ThrowIfCancellationRequested();
+                    return await m_result.Task;
+                });
+            }
+
+            public void Complete(IRandomAccessStreamWithContentType stream)
+            {
+                m_result.TrySetResult(stream);
+            }
+
+            public void Fail(Exception error)
+            {
+                m_result.TrySetException(error);
+            }
+        }
+
+        // An opened picture stream that cannot be decoded: it either reports 'size' (a size above 4 GB is rejected
+        // before reading) or fails every read.
+        private sealed class UnreadableStream : IRandomAccessStreamWithContentType
+        {
+            private readonly ulong m_size;
+            private readonly bool m_failReads;
+
+            public UnreadableStream(ulong size, bool failReads)
+            {
+                m_size = size;
+                m_failReads = failReads;
+            }
+
+            public ManualResetEvent SizeRead { get; } = new ManualResetEvent(false);
+            public ManualResetEvent ReadAttempted { get; } = new ManualResetEvent(false);
+
+            public string ContentType => "image/png";
+            public bool CanRead => true;
+            public bool CanWrite => false;
+            public ulong Position => 0;
+
+            public ulong Size
+            {
+                get
+                {
+                    SizeRead.Set();
+                    return m_size;
+                }
+                set
+                {
+                    throw new NotSupportedException();
+                }
+            }
+
+            public IAsyncOperationWithProgress<IBuffer, uint> ReadAsync(IBuffer buffer, uint count, InputStreamOptions options)
+            {
+                ReadAttempted.Set();
+                if (m_failReads)
+                {
+                    return AsyncInfo.Run<IBuffer, uint>((token, progress) => Task.FromException<IBuffer>(new InvalidOperationException("The picture stream cannot be read")));
+                }
+                return AsyncInfo.Run<IBuffer, uint>((token, progress) => Task.FromResult(buffer));
+            }
+
+            public IRandomAccessStream CloneStream() => throw new NotSupportedException();
+            public IInputStream GetInputStreamAt(ulong position) => throw new NotSupportedException();
+            public IOutputStream GetOutputStreamAt(ulong position) => throw new NotSupportedException();
+            public void Seek(ulong position) { }
+            public IAsyncOperationWithProgress<uint, uint> WriteAsync(IBuffer buffer) => throw new NotSupportedException();
+            public IAsyncOperation<bool> FlushAsync() => throw new NotSupportedException();
+            public void Dispose() { }
         }
 
         private static T Require<T>(object value, string what) where T : class

@@ -251,8 +251,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUI(() =>
             {
                 var rating = new RatingControl();
+                // A new RatingControl's ItemInfo is still null (the default font info comes from its style, which is
+                // applied when it loads), so a local value is set first to make clearing it an actual change.
+                rating.ItemInfo = new RatingItemFontInfo { Glyph = "\uE735" };
                 rating.ItemInfo = null;
-                Verify.IsNull(rating.ItemInfo, "ItemInfo reads back null");
+                Verify.IsNull(rating.ItemInfo, "ItemInfo reads back null after clearing it");
 
                 rating.Value = 2;
                 Verify.AreEqual(2.0, rating.Value, "Value still works while ItemInfo is null");

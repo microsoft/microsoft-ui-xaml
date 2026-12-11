@@ -21,7 +21,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 {
     // RatingControl input on the existing "RatingControl Tests" page (arrow keys on a fractional rating, mouse hover over
     // image ratings, mouse clicks that set and clear the rating) and on the "RatingControlCoverage Tests" page (mouse hover
-    // over an image rating whose image fallbacks all differ). Mouse and keyboard only.
+    // over an image rating whose image fallbacks all differ; keys that an app-defined RatingControl subclass marks handled
+    // before calling the base implementation). Mouse and keyboard only.
     [TestClass]
     public class RatingControlCoverageInteractionTests
     {
@@ -160,6 +161,45 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 MoveAwayAndWaitForText(foreground, "none");
                 Verify.AreEqual("Set", state.DocumentText, "Leaving the set rating returns to the Set state");
             }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "An app-defined RatingControl whose OnKeyDown or OnPreviewKeyDown override marks a key handled before calling the base implementation keeps its value for Right and End; keys that nothing handled first change it (Right +1 star, End maximum, Home clear).")]
+        public void CheckRatingInputKeysHandledBySubclassKeepValue()
+        {
+            using (var setup = new TestSetupHelper("RatingControlCoverage Tests"))
+            {
+                UIObject rating = FindElement.ById("KeyHandlingRating");
+                Verify.IsNotNull(rating, "KeyHandlingRating");
+                var rangeValue = new RangeValueImplementation(rating);
+                var handlePreviewKeyDown = new CheckBox(FindElement.ById("HandlePreviewKeyDownCheckBox"));
+                var handleKeyDown = new CheckBox(FindElement.ById("HandleKeyDownCheckBox"));
+                Verify.AreEqual(2.0, rangeValue.Value, "Precondition: the rating is 2");
+
+                handleKeyDown.Check();
+                Wait.ForIdle();
+                PressKeyAndVerifyValue(rating, rangeValue, Key.Right, 2.0, "Right marked handled in OnKeyDown leaves the rating at 2");
+                PressKeyAndVerifyValue(rating, rangeValue, Key.End, 2.0, "End marked handled in OnKeyDown leaves the rating at 2");
+                handleKeyDown.Uncheck();
+                Wait.ForIdle();
+
+                handlePreviewKeyDown.Check();
+                Wait.ForIdle();
+                PressKeyAndVerifyValue(rating, rangeValue, Key.Right, 2.0, "Right marked handled in OnPreviewKeyDown leaves the rating at 2");
+                handlePreviewKeyDown.Uncheck();
+                Wait.ForIdle();
+
+                PressKeyAndVerifyValue(rating, rangeValue, Key.Right, 3.0, "Right that nothing handled first raises the rating to 3");
+                PressKeyAndVerifyValue(rating, rangeValue, Key.End, 5.0, "End that nothing handled first sets the maximum rating");
+                PressKeyAndVerifyValue(rating, rangeValue, Key.Home, 0.0, "Home that nothing handled first clears the rating");
+            }
+        }
+
+        private static void PressKeyAndVerifyValue(UIObject rating, RangeValueImplementation rangeValue, Key key, double expected, string message)
+        {
+            KeyboardHelper.PressKey(rating, key);
+            Wait.ForIdle();
+            Verify.AreEqual(expected, rangeValue.Value, message);
         }
 
         // Hovers the mouse over the center of the rating and returns the page's report once it differs from

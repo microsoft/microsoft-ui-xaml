@@ -13,7 +13,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 namespace MUXControlsTestApp
 {
     // Test page for RatingControlCoverageInteractionTests: reports which images an image RatingControl shows in
-    // its foreground while the mouse is over it.
+    // its foreground while the mouse is over it, and hosts a RatingControl subclass that can mark keys handled.
     [TopLevelTestPage(Name = "RatingControlCoverage")]
     public sealed partial class RatingControlCoveragePage : TestPage
     {
@@ -81,6 +81,12 @@ namespace MUXControlsTestApp
             return names.Count == 0 ? "no items" : string.Join(",", names);
         }
 
+        private void OnHandleKeysChanged(object sender, RoutedEventArgs e)
+        {
+            KeyHandlingRating.HandlePreviewKeyDown = HandlePreviewKeyDownCheckBox.IsChecked == true;
+            KeyHandlingRating.HandleKeyDown = HandleKeyDownCheckBox.IsChecked == true;
+        }
+
         private static DependencyObject FindDescendantByName(DependencyObject root, string name)
         {
             int count = VisualTreeHelper.GetChildrenCount(root);
@@ -98,6 +104,32 @@ namespace MUXControlsTestApp
                 }
             }
             return null;
+        }
+    }
+
+    // An app-defined RatingControl that can mark key events handled in its OnPreviewKeyDown / OnKeyDown overrides
+    // before passing them on to the RatingControl implementation.
+    public sealed class KeyHandlingRatingControl : RatingControl
+    {
+        public bool HandlePreviewKeyDown { get; set; }
+        public bool HandleKeyDown { get; set; }
+
+        protected override void OnPreviewKeyDown(KeyRoutedEventArgs e)
+        {
+            if (HandlePreviewKeyDown)
+            {
+                e.Handled = true;
+            }
+            base.OnPreviewKeyDown(e);
+        }
+
+        protected override void OnKeyDown(KeyRoutedEventArgs e)
+        {
+            if (HandleKeyDown)
+            {
+                e.Handled = true;
+            }
+            base.OnKeyDown(e);
         }
     }
 }

@@ -31,5 +31,16 @@
              when the pointer moves over or leaves the rating. -->
         <TextBlock x:Name="CoverageImageRatingState" Text="none"
             AutomationProperties.AutomationId="CoverageImageRatingState"/>
+
+        <!-- A RatingControl subclass whose OnPreviewKeyDown / OnKeyDown overrides can mark the key handled before
+             calling the base implementation; the check boxes switch that on. -->
+        <local:KeyHandlingRatingControl x:Name="KeyHandlingRating" MaxRating="5" Value="2"
+            AutomationProperties.AutomationId="KeyHandlingRating"/>
+        <CheckBox x:Name="HandlePreviewKeyDownCheckBox" Content="Handle PreviewKeyDown before the rating"
+            AutomationProperties.AutomationId="HandlePreviewKeyDownCheckBox"
+            Checked="OnHandleKeysChanged" Unchecked="OnHandleKeysChanged"/>
+        <CheckBox x:Name="HandleKeyDownCheckBox" Content="Handle KeyDown before the rating"
+            AutomationProperties.AutomationId="HandleKeyDownCheckBox"
+            Checked="OnHandleKeysChanged" Unchecked="OnHandleKeysChanged"/>
     </StackPanel>
 </local:TestPage>
