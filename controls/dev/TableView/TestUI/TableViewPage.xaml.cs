@@ -19,8 +19,8 @@ using Facts = Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared.TableViewTestP
 
 namespace MUXControlsTestApp
 {
-    // Data item for the TableView interaction test page. Raises INotifyPropertyChanged so committed
-    // edits and source mutations are observable through the control, and exposes a nested value so
+    // Data item for the TableView interaction test page. Raises INotifyPropertyChanged so source
+    // mutations are observable through the control, and exposes a nested value so
     // dotted bindings can be authored in compiled markup.
     public sealed class TableViewTestPerson : INotifyPropertyChanged
     {
@@ -89,29 +89,6 @@ namespace MUXControlsTestApp
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 
-    // Data item for the Hierarchy pivot. Flat: the tree comes from ParentBy(Id, ManagerId).
-    public sealed class HierarchyTestEmployee
-    {
-        public HierarchyTestEmployee(int id, int? managerId, string name, string dept, int score)
-        {
-            Id = id;
-            ManagerId = managerId;
-            Name = name;
-            Dept = dept;
-            Score = score;
-        }
-
-        public int Id { get; }
-
-        public int? ManagerId { get; }
-
-        public string Name { get; set; }
-
-        public string Dept { get; set; }
-
-        public int Score { get; }
-    }
-
     [TopLevelTestPage(Name = "TableView")]
     [AxeScanTestPage(Name = "TableView-Axe")]
     public sealed partial class TableViewPage : TestPage
@@ -120,7 +97,7 @@ namespace MUXControlsTestApp
         private readonly ObservableCollection<TableViewTestPerson> _scrollingItems = new ObservableCollection<TableViewTestPerson>();
         private readonly ObservableCollection<TableViewTestPerson> _cellControlsItems = new ObservableCollection<TableViewTestPerson>();
         private readonly ObservableCollection<TableViewTestPerson> _groupedItems = new ObservableCollection<TableViewTestPerson>();
-        private TableViewSource _groupedSource;
+        private CollectionViewSource _groupedSource;
         private int _addedColumnCount;
         private TableViewRow _disabledRow;
         private object _disabledRowItem;
@@ -159,34 +136,35 @@ namespace MUXControlsTestApp
                 _groupedItems.Add(new TableViewTestPerson(i, Facts.GroupedName(i), Facts.GroupedAge(i), Facts.CityOf(i)));
             }
 
-            _groupedSource = TableViewSource.From(_groupedItems)
-                .GroupBy(item => ((TableViewTestPerson)item).City);
+            _groupedSource = new CollectionViewSource { Source = _groupedItems };
+            _groupedSource.GroupDescriptions.Add(new PropertyGroupDescription(nameof(TableViewTestPerson.City)));
 
             var groupedPagingItems = new ObservableCollection<TableViewTestPerson>();
             for (int i = 0; i < Facts.GroupedPagingItemCount; i++)
             {
                 groupedPagingItems.Add(new TableViewTestPerson(i, Facts.GroupedPagingName(i), Facts.GroupedAge(i), Facts.GroupedPagingSection(i)));
             }
-            GroupedPagingTableView.ItemsSource = TableViewSource.From(groupedPagingItems)
-                .GroupBy(item => ((TableViewTestPerson)item).City);
+            GroupedPagingTableView.ItemsSource = GroupedByCity(groupedPagingItems);
 
             BasicTableView.ItemsSource = _basicItems;
             ScrollingTableView.ItemsSource = _scrollingItems;
             RtlTableView.ItemsSource = _scrollingItems;
             CellControlsTableView.ItemsSource = _cellControlsItems;
-            GroupedTableView.ItemsSource = _groupedSource;
+            GroupedTableView.ItemsSource = _groupedSource.View;
 
-            // Reports the column each edit opens on. Appends rather than overwrites so a test can tell a
-            // second F2 that did nothing from one that re-reported the same column.
-            BasicTableView.BeginningEdit += OnBasicTableViewBeginningEdit;
-            BasicTableView.CellEditEnding += OnBasicTableViewCellEditEnding;
-
-            _basicItems[0].PropertyChanged += OnFirstItemPropertyChanged;
-            FirstItemNameTextBlock.Text = _basicItems[0].Name;
+            DisplayMemberBindingTableView.ItemsSource = new List<TableViewTestPerson>
+            {
+                new TableViewTestPerson(0, "Binding Beta", 23, "Redmond"),
+                new TableViewTestPerson(1, "Binding Alpha", 42, "Seattle"),
+            };
+            // Observe after TableView handles the bubbled key, including handled keys. Do not mark
+            // the event handled here: the interaction test is checking the control's decision.
+            DisplayMemberBindingTableHost.AddHandler(UIElement.KeyDownEvent,
+                new KeyEventHandler(OnDisplayMemberBindingTableKeyDown), true);
 
             ScrollingTableView.LayoutUpdated += OnScrollingTableViewLayoutUpdated;
 
-            HookHierarchyTables();
+            InitializeFixtureCells();
             HookContextMenuTable();
         }
 
@@ -301,7 +279,7 @@ namespace MUXControlsTestApp
             return cell.TransformToVisual(ScrollingTableView)
                        .TransformPoint(new Windows.Foundation.Point(0, 0))
                        .X
-                       .ToString("F0");
+                       .ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         // Diagnostic only: the counter-translation the product wrote. Never summed into the rendered x.
@@ -332,55 +310,10 @@ namespace MUXControlsTestApp
             return null;
         }
 
-        private void OnFirstItemPropertyChanged(object sender, PropertyChangedEventArgs e)
+        private void OnToggleBasicFlowDirectionClick(object sender, RoutedEventArgs e)
         {
-            FirstItemNameTextBlock.Text = _basicItems[0].Name;
-        }
-
-        private void OnBasicTableViewCellEditEnding(TableView sender, TableViewCellEditEndingEventArgs args)
-        {
-            EditEndReportTextBlock.Text += args.EditAction + ";";
-        }
-
-        // Reports the editor an edit opened, by an in-process visual-tree walk. Posted at Low priority: the
-        // editor does not exist yet while BeginningEdit runs, and focus moves into it after layout.
-        // A cell's display visual is a TextBlock, so the only TextBox under the table is the open editor.
-        private void ProbeEditor()
-        {
-            var editor = FindDescendant<TextBox>(BasicTableView);
-            if (editor == null)
-            {
-                EditorProbeTextBlock.Text += "no-editor;";
-                return;
-            }
-
-            string automationName = AutomationProperties.GetName(editor);
-            EditorProbeTextBlock.Text +=
-                editor.GetType().Name + "|" +
-                (string.IsNullOrEmpty(automationName) ? "-" : automationName) + "|" +
-                editor.Text + "|focus=" +
-                IsSelfOrDescendant(editor, FocusManager.GetFocusedElement(XamlRoot) as DependencyObject) + ";";
-        }
-
-        private static bool IsSelfOrDescendant(DependencyObject root, DependencyObject candidate)
-        {
-            while (candidate != null)
-            {
-                if (ReferenceEquals(candidate, root))
-                {
-                    return true;
-                }
-
-                candidate = VisualTreeHelper.GetParent(candidate);
-            }
-
-            return false;
-        }
-
-        private void OnBasicTableViewBeginningEdit(TableView sender, TableViewBeginningEditEventArgs args)
-        {
-            EditColumnReportTextBlock.Text += (args.Column?.Header?.ToString() ?? "null") + ";";
-            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, ProbeEditor);
+            BasicTableView.FlowDirection = BasicTableView.FlowDirection == FlowDirection.RightToLeft
+                ? FlowDirection.LeftToRight : FlowDirection.RightToLeft;
         }
 
         // Hooks the first realized row's CommonStates group and logs every transition. Walking the visual
@@ -427,7 +360,7 @@ namespace MUXControlsTestApp
             RowStateLogTextBlock.Text += (e.NewState?.Name ?? "null") + ";";
         }
 
-        // Hooks every realized group header's ToggleRequested, and the FIRST header's CommonStates group.
+        // Hooks the grouped table's GroupExpanding/GroupCollapsed, and the FIRST header's CommonStates group.
         // Same in-process visual-tree walk as OnHookRowStatesClick: it creates no automation peers, so it does
         // not trip finding #13.
         private void OnHookGroupHeadersClick(object sender, RoutedEventArgs e)
@@ -444,11 +377,10 @@ namespace MUXControlsTestApp
                 return;
             }
 
-            foreach (var header in headers)
-            {
-                header.ToggleRequested -= OnGroupHeaderToggleRequested;
-                header.ToggleRequested += OnGroupHeaderToggleRequested;
-            }
+            GroupedTableView.GroupExpanding -= OnGroupExpanding;
+            GroupedTableView.GroupExpanding += OnGroupExpanding;
+            GroupedTableView.GroupCollapsed -= OnGroupCollapsed;
+            GroupedTableView.GroupCollapsed += OnGroupCollapsed;
             GroupToggleReportTextBlock.Text = "hooked;";
 
             var first = headers[0];
@@ -482,15 +414,15 @@ namespace MUXControlsTestApp
             GroupHeaderStateLogTextBlock.Text += (e.NewState?.Name ?? "null") + ";";
         }
 
-        // One entry per raise, "<key>|<key>;". The key is read on entry, then the handler MUTATES the header
-        // and reads the key again: TableView.idl:350-355 says the key rides on the args precisely so a
-        // re-entrant handler still sees the key that was actually activated, and that is only observable if
-        // the handler does re-enter.
-        private void OnGroupHeaderToggleRequested(TableViewGroupHeader sender, TableViewGroupHeaderToggleRequestedEventArgs args)
+        // One entry per raise: "E:<key>;" for GroupExpanding, "C:<key>;" for GroupCollapsed.
+        private void OnGroupExpanding(TableView sender, TableViewGroupExpandingEventArgs args)
         {
-            GroupToggleReportTextBlock.Text += (args.GroupKey?.ToString() ?? "null") + "|";
-            sender.IsExpanded = !sender.IsExpanded;
-            GroupToggleReportTextBlock.Text += (args.GroupKey?.ToString() ?? "null") + ";";
+            GroupToggleReportTextBlock.Text += "E:" + (args.GroupKey?.ToString() ?? "null") + ";";
+        }
+
+        private void OnGroupCollapsed(TableView sender, TableViewGroupCollapsedEventArgs args)
+        {
+            GroupToggleReportTextBlock.Text += "C:" + (args.GroupKey?.ToString() ?? "null") + ";";
         }
 
         private static void CollectDescendants<T>(DependencyObject root, List<T> results) where T : class
@@ -529,154 +461,11 @@ namespace MUXControlsTestApp
             return null;
         }
 
-        // ---------- Hierarchy pivot ----------
-
-        private TableViewSource _hierarchySource;
-        private TableViewSource _hierarchyRtlSource;
-        private int _hierarchyBeginningEditCount;
-        private bool _hierarchyRefreshQueued;
-
-        private static TableViewSource CreateHierarchySource()
+        internal static object GroupedByCity(object items)
         {
-            var items = new ObservableCollection<HierarchyTestEmployee>();
-            for (int i = 0; i < Facts.HierarchyIds.Length; i++)
-            {
-                items.Add(new HierarchyTestEmployee(
-                    Facts.HierarchyIds[i],
-                    Facts.HierarchyManagerIds[i],
-                    Facts.HierarchyNames[i],
-                    Facts.HierarchyDepts[i],
-                    Facts.HierarchyScores[i]));
-            }
-
-            return TableViewSource.From(items).ParentBy(
-                new TableViewKeySelector(item => ((HierarchyTestEmployee)item).Id),
-                new TableViewKeySelector(item => ((HierarchyTestEmployee)item).ManagerId));
-        }
-
-        private void HookHierarchyTables()
-        {
-            HierarchyTable.BeginningEdit += (s, args) =>
-            {
-                _hierarchyBeginningEditCount++;
-                QueueHierarchyReadoutRefresh();
-            };
-            HierarchyTable.CellEditEnding += (s, args) => QueueHierarchyReadoutRefresh();
-            HierarchyTable.SelectionChanged += (s, args) => QueueHierarchyReadoutRefresh();
-
-            // Expansion changes re-project rows, which always re-lays out the table.
-            HierarchyTable.LayoutUpdated += (s, args) => RefreshHierarchyReadout();
-            HierarchyRtlTable.LayoutUpdated += (s, args) => RefreshHierarchyReadout();
-
-            ResetHierarchy();
-        }
-
-        // A fresh source per table: every test starts from the same all-collapsed, unshaped, unselected state.
-        private void ResetHierarchy()
-        {
-            if (HierarchyTable.IsEditing)
-            {
-                HierarchyTable.CancelEdit();
-            }
-
-            _hierarchySource = CreateHierarchySource();
-            _hierarchyRtlSource = CreateHierarchySource();
-            HierarchyTable.ItemsSource = _hierarchySource;
-            HierarchyRtlTable.ItemsSource = _hierarchyRtlSource;
-            if (HierarchyTable.IsLoaded)
-            {
-                HierarchyTable.DeselectAll();
-                HierarchyRtlTable.DeselectAll();
-            }
-
-            _hierarchyBeginningEditCount = 0;
-            QueueHierarchyReadoutRefresh();
-        }
-
-        private void OnResetHierarchyClick(object sender, RoutedEventArgs e) => ResetHierarchy();
-
-        // Low priority so the readout describes the settled state, after focus and layout have moved.
-        private void QueueHierarchyReadoutRefresh()
-        {
-            if (_hierarchyRefreshQueued)
-            {
-                return;
-            }
-
-            _hierarchyRefreshQueued = true;
-            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-            {
-                _hierarchyRefreshQueued = false;
-                RefreshHierarchyReadout();
-            });
-        }
-
-        // Assigns only on change: the assignment re-lays out the TextBox, which raises LayoutUpdated again.
-        private void RefreshHierarchyReadout()
-        {
-            if (HierarchyReadout == null || HierarchyTable == null || HierarchyRtlTable == null)
-            {
-                return;
-            }
-
-            var selected = HierarchyTable.SelectedItem as HierarchyTestEmployee;
-            string text =
-                Facts.TreeField + "=" + ProjectionLabel(HierarchyTable) + ";" +
-                Facts.RtlTreeField + "=" + ProjectionLabel(HierarchyRtlTable) + ";" +
-                Facts.SelectedField + "=" + (selected == null ? Facts.NoneValue : selected.Name) + ";" +
-                Facts.BeginningEditField + "=" + _hierarchyBeginningEditCount + ";" +
-                Facts.EditingField + "=" + HierarchyTable.IsEditing;
-
-            if (HierarchyReadout.Text != text)
-            {
-                HierarchyReadout.Text = text;
-            }
-        }
-
-        // Realized elements in projection order. The fixture is small enough that every row is realized.
-        private static string ProjectionLabel(TableView table)
-        {
-            var repeater = FindDescendantByName<ItemsRepeater>(table, "PART_RowsRepeater");
-            if (repeater == null)
-            {
-                return string.Empty;
-            }
-
-            var entries = new SortedDictionary<int, string>();
-            int count = VisualTreeHelper.GetChildrenCount(repeater);
-            for (int i = 0; i < count; i++)
-            {
-                var element = VisualTreeHelper.GetChild(repeater, i) as UIElement;
-                if (element == null)
-                {
-                    continue;
-                }
-
-                int index = repeater.GetElementIndex(element);
-                if (index < 0)
-                {
-                    continue;
-                }
-
-                entries[index] = DescribeProjectedElement(element);
-            }
-
-            return string.Join(" ", entries.Values);
-        }
-
-        private static string DescribeProjectedElement(UIElement element)
-        {
-            var row = element as TableViewRow;
-            if (row != null)
-            {
-                var employee = row.DataContext as HierarchyTestEmployee;
-                string mark = row.IsExpandable ? (row.IsExpanded ? "-" : "+") : string.Empty;
-                return (employee == null ? "?" : employee.Name) + row.Level + mark;
-            }
-
-            var header = element as TableViewGroupHeader ?? FindDescendant<TableViewGroupHeader>(element);
-            var info = header == null ? null : header.Content as TableViewGroupInfo;
-            return "[" + (info == null || info.Key == null ? "?" : info.Key.ToString()) + "]";
+            var source = new CollectionViewSource { Source = items };
+            source.GroupDescriptions.Add(new PropertyGroupDescription(nameof(TableViewTestPerson.City)));
+            return source.View;
         }
 
         // ---- Context menus ----
@@ -699,11 +488,7 @@ namespace MUXControlsTestApp
             ContextMenuTable.ItemsSource = _contextMenuItems;
             ContextMenuTable.SelectionChanged += (s, args) => RefreshContextMenuReadout();
 
-            // IsEditing flips after these events return, so refresh once they have.
-            ContextMenuTable.BeginningEdit += (s, args) => DispatcherQueue.TryEnqueue(RefreshContextMenuReadout);
-            ContextMenuTable.CellEditEnding += (s, args) => DispatcherQueue.TryEnqueue(RefreshContextMenuReadout);
-
-            foreach (string key in new[] { Facts.CellMenu, Facts.HeaderMenu, Facts.TemplateMenu, Facts.RowMenu, Facts.TableMenu })
+            foreach (string key in new[] { Facts.CellMenu, Facts.HeaderMenu, Facts.TemplateMenu, Facts.RowMenu, Facts.RowTemplateMenu, Facts.TableMenu })
             {
                 var menu = (FlyoutBase)ContextMenuTableHost.Resources[key];
                 menu.Opening += (s, args) => OnContextMenuOpening(key, (FlyoutBase)s);
@@ -717,8 +502,13 @@ namespace MUXControlsTestApp
             RefreshContextMenuReadout();
         }
 
-        // Records the menu, its target and the focused element at the moment the menu opens: TableView moves focus
-        // to the target before it shows the menu, and the menu takes focus right after.
+        private void OnContextMenuTemplateLoaded(object sender, RoutedEventArgs e)
+        {
+            // Application content must not masquerade as a cell wrapper by tagging another column.
+            ((FrameworkElement)sender).Tag = ContextMenuTable.Columns[Facts.ContextMenuNameColumn];
+        }
+
+        // TableView moves focus before Opening; the menu takes focus right after.
         private void OnContextMenuOpening(string key, FlyoutBase menu)
         {
             _contextMenuLast = key;
@@ -736,20 +526,9 @@ namespace MUXControlsTestApp
 
         private void OnResetContextMenuClick(object sender, RoutedEventArgs e)
         {
-            if (ContextMenuTable.IsEditing)
-            {
-                ContextMenuTable.CancelEdit();
-            }
-
             if (ContextMenuTable.IsLoaded)
             {
                 ContextMenuTable.DeselectAll();
-            }
-
-            // An edit test may have committed a new name; later tests expect the seeded ones.
-            for (int i = 0; i < _contextMenuItems.Count; i++)
-            {
-                _contextMenuItems[i].Name = Facts.ContextMenuName(i);
             }
 
             if (!ReferenceEquals(ContextMenuTable.ItemsSource, _contextMenuItems))
@@ -757,6 +536,7 @@ namespace MUXControlsTestApp
                 ContextMenuTable.ItemsSource = _contextMenuItems;
             }
             ContextMenuTable.FlowDirection = FlowDirection.LeftToRight;
+            SetRowTemplateMenu(null);
 
             _contextMenuLast = Facts.NoneValue;
             _contextMenuOpen = false;
@@ -770,14 +550,30 @@ namespace MUXControlsTestApp
         // Groups ContextMenuTable by City; Reset ungroups it.
         private void OnGroupContextMenuTableClick(object sender, RoutedEventArgs e)
         {
-            ContextMenuTable.ItemsSource = TableViewSource.From(_contextMenuItems)
-                .GroupBy(item => ((TableViewTestPerson)item).City);
+            ContextMenuTable.ItemsSource = GroupedByCity(_contextMenuItems);
         }
 
         // Mirrors ContextMenuTable; Reset restores left to right.
         private void OnMirrorContextMenuTableClick(object sender, RoutedEventArgs e)
         {
             ContextMenuTable.FlowDirection = FlowDirection.RightToLeft;
+        }
+
+        // Puts RowTemplateMenu on the template root of every realized row; Reset removes it.
+        private void OnAttachRowTemplateMenuClick(object sender, RoutedEventArgs e)
+        {
+            SetRowTemplateMenu((FlyoutBase)ContextMenuTableHost.Resources[Facts.RowTemplateMenu]);
+        }
+
+        private void SetRowTemplateMenu(FlyoutBase menu)
+        {
+            foreach (var row in FindDescendants<TableViewRow>(ContextMenuTable))
+            {
+                if (VisualTreeHelper.GetChildrenCount(row) > 0 && VisualTreeHelper.GetChild(row, 0) is UIElement templateRoot)
+                {
+                    templateRoot.ContextFlyout = menu;
+                }
+            }
         }
 
         private void RefreshContextMenuReadout()
@@ -795,7 +591,6 @@ namespace MUXControlsTestApp
                 Facts.ItemField + "=" + _contextMenuItem + ";" +
                 Facts.TargetField + "=" + _contextMenuTarget + ";" +
                 Facts.FocusField + "=" + _contextMenuFocus + ";" +
-                Facts.EditingField + "=" + ContextMenuTable.IsEditing + ";" +
                 Facts.SelectedField + "=" + (selected == null ? Facts.NoneValue : selected.Name);
 
             if (ContextMenuReadout.Text != text)
@@ -926,6 +721,101 @@ namespace MUXControlsTestApp
             });
         }
 
+        private TableViewColumnHeader FindBasicHeaderCell(TableViewColumn column)
+        {
+            return FindDescendants<TableViewColumnHeader>(BasicTableView).FirstOrDefault(header => header.Tag == column);
+        }
+
+        private static void PinColumn(TableViewColumn column)
+        {
+            column.MinWidth = column.ActualWidth;
+            column.MaxWidth = column.ActualWidth;
+        }
+
+        // The ToolTip's DataContext is cleared while ToolTipService unregisters it.
+        private void OnPinNameOnHeaderToolTipDetachClick(object sender, RoutedEventArgs e)
+        {
+            var nameColumn = BasicTableView.Columns[0];
+            var headerCell = FindBasicHeaderCell(nameColumn);
+            var toolTip = headerCell == null ? null : ToolTipService.GetToolTip(headerCell) as ToolTip;
+            if (toolTip == null)
+            {
+                StatusTextBlock.Text = "No Name header tooltip";
+                return;
+            }
+
+            toolTip.DataContext = "HeaderToolTipProbe";
+            void OnDataContextChanged(FrameworkElement s, DataContextChangedEventArgs args)
+            {
+                if (args.NewValue == null)
+                {
+                    toolTip.DataContextChanged -= OnDataContextChanged;
+                    try
+                    {
+                        PinColumn(nameColumn);
+                        StatusTextBlock.Text = "Pinned while detaching";
+                    }
+                    catch (global::System.Exception ex)
+                    {
+                        StatusTextBlock.Text = "Pin failed while detaching: " + ex.Message;
+                    }
+                }
+            }
+            toolTip.DataContextChanged += OnDataContextChanged;
+            StatusTextBlock.Text = "Detach pin armed";
+        }
+
+        private ToolTip _rebuildProbeToolTip;
+
+        // First invoke caches the Name header's ToolTip (before the gripper detaches it); the second pins the
+        // column, and the ToolTip takes its header's DataContext when TableView attaches it again.
+        private void OnPinNameRebuildOnHeaderToolTipAttachClick(object sender, RoutedEventArgs e)
+        {
+            var nameColumn = BasicTableView.Columns[0];
+            var headerCell = FindBasicHeaderCell(nameColumn);
+            if (headerCell == null)
+            {
+                StatusTextBlock.Text = "No Name header";
+                return;
+            }
+
+            if (_rebuildProbeToolTip == null)
+            {
+                _rebuildProbeToolTip = ToolTipService.GetToolTip(headerCell) as ToolTip;
+                headerCell.DataContext = "HeaderToolTipProbe";
+                StatusTextBlock.Text = _rebuildProbeToolTip == null ? "No Name header tooltip" : "Rebuild probe ready";
+                return;
+            }
+
+            if (ToolTipService.GetToolTip(headerCell) != null)
+            {
+                StatusTextBlock.Text = "Name header tooltip not suppressed";
+                return;
+            }
+
+            var toolTip = _rebuildProbeToolTip;
+            void OnDataContextChanged(FrameworkElement s, DataContextChangedEventArgs args)
+            {
+                if (args.NewValue != null)
+                {
+                    toolTip.DataContextChanged -= OnDataContextChanged;
+                    BasicTableView.Columns.Clear();
+                    BasicTableView.Density = BasicTableView.Density == TableViewDensity.Compact
+                        ? TableViewDensity.Standard : TableViewDensity.Compact;
+                }
+            }
+            toolTip.DataContextChanged += OnDataContextChanged;
+            try
+            {
+                PinColumn(nameColumn);
+                StatusTextBlock.Text = "Pinned; columns=" + BasicTableView.Columns.Count;
+            }
+            catch (global::System.Exception ex)
+            {
+                StatusTextBlock.Text = "Pin failed: " + ex.Message;
+            }
+        }
+
         private static IEnumerable<T> FindDescendants<T>(DependencyObject root) where T : DependencyObject
         {
             int count = VisualTreeHelper.GetChildrenCount(root);
@@ -944,9 +834,71 @@ namespace MUXControlsTestApp
             }
         }
 
-        private void OnIsReadOnlyToggled(object sender, RoutedEventArgs e)
+        // TableView has no editing, so a plain text cell is not a focus target. The cell-level keyboard tests
+        // need actionable cells: these columns get a cell menu (a tooltip on ContextMenuTable's Age, whose
+        // tests need a cell without a menu). InactiveCellsCheckBox removes them.
+        private readonly List<TableViewColumn> _fixtureMenuColumns = new List<TableViewColumn>();
+        private bool _fixtureCellsInactive;
+
+        private void InitializeFixtureCells()
         {
-            BasicTableView.IsReadOnly = ((CheckBox)sender).IsChecked == true;
+            foreach (var table in new[] { BasicTableView, RtlTableView, ScrollingTableView })
+            {
+                foreach (var column in table.Columns)
+                {
+                    if (column.CellContextFlyout == null && column.CellToolTipBinding == null &&
+                        !Equals(column.Header, "ReadOnlyCity") &&
+                        (IsFixtureTextColumn(column) || ReferenceEquals(column, TemplateColumn)))
+                    {
+                        _fixtureMenuColumns.Add(column);
+                    }
+                }
+            }
+
+            ApplyFixtureCells();
+        }
+
+        // The text columns are template columns over the page's *TextCellTemplate resources.
+        private bool IsFixtureTextColumn(TableViewColumn column)
+        {
+            if (column is TableViewTemplateColumn templateColumn && templateColumn.CellTemplate != null)
+            {
+                foreach (var key in new[] { "AgeTextCellTemplate", "CityTextCellTemplate", "DeptTextCellTemplate", "IdTextCellTemplate", "NameTextCellTemplate", "ScoreTextCellTemplate" })
+                {
+                    if (ReferenceEquals(templateColumn.CellTemplate, Resources[key]))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private void ApplyFixtureCells()
+        {
+            SetFixtureCellMenus(_fixtureMenuColumns, !_fixtureCellsInactive);
+            ContextMenuTable.Columns[Facts.ContextMenuAgeColumn].CellToolTipBinding =
+                _fixtureCellsInactive ? null : new Binding { Path = new PropertyPath("Age") };
+        }
+
+        private static void SetFixtureCellMenus(List<TableViewColumn> columns, bool active)
+        {
+            foreach (var column in columns)
+            {
+                MenuFlyout menu = null;
+                if (active)
+                {
+                    menu = new MenuFlyout();
+                    menu.Items.Add(new MenuFlyoutItem { Text = "Cell" });
+                }
+                column.CellContextFlyout = menu;
+            }
+        }
+
+        private void OnInactiveCellsToggled(object sender, RoutedEventArgs e)
+        {
+            _fixtureCellsInactive = ((CheckBox)sender).IsChecked == true;
+            ApplyFixtureCells();
         }
 
         // Guarded because IsChecked="True" in markup raises Checked during InitializeComponent, before the
@@ -962,6 +914,79 @@ namespace MUXControlsTestApp
             BasicTableView.CanUserSortColumns = ((CheckBox)sender).IsChecked == true;
         }
 
+        private void OnCanUserResizeColumnsToggled(object sender, RoutedEventArgs e)
+        {
+            if (BasicTableView != null)
+            {
+                BasicTableView.CanUserResizeColumns = ((CheckBox)sender).IsChecked == true;
+                RtlTableView.CanUserResizeColumns = BasicTableView.CanUserResizeColumns;
+            }
+        }
+
+        private void OnCanUserReorderColumnsToggled(object sender, RoutedEventArgs e)
+        {
+            if (BasicTableView != null)
+            {
+                BasicTableView.CanUserReorderColumns = ((CheckBox)sender).IsChecked == true;
+                RtlTableView.CanUserReorderColumns = BasicTableView.CanUserReorderColumns;
+            }
+        }
+
+        private void OnHideColumnHeadersToggled(object sender, RoutedEventArgs e)
+        {
+            var visibility = ((CheckBox)sender).IsChecked == true ? TableViewHeadersVisibility.None : TableViewHeadersVisibility.Column;
+            BasicTableView.HeadersVisibility = visibility;
+            ScrollingTableView.HeadersVisibility = visibility;
+            RtlTableView.HeadersVisibility = visibility;
+        }
+
+        private void OnEmptyBasicToggled(object sender, RoutedEventArgs e)
+        {
+            BasicTableView.ItemsSource = ((CheckBox)sender).IsChecked == true ? new ObservableCollection<TableViewTestPerson>() : _basicItems;
+        }
+
+        // With InactiveCellsCheckBox set, a menu makes RtlAge, beyond the viewport, the only actionable
+        // column of the RTL table.
+        private void OnScrollFixturesToggled(object sender, RoutedEventArgs e)
+        {
+            bool on = ((CheckBox)sender).IsChecked == true;
+            var menu = new MenuFlyout();
+            menu.Items.Add(new MenuFlyoutItem { Text = "Age" });
+            RtlTableView.Columns[1].Width = new GridLength(on ? 400 : 220);
+            RtlTableView.Columns[2].CellContextFlyout = on ? menu : null;
+            if (on && ScrollingTableView.Columns.Count == 4)
+            {
+                ScrollingTableView.Columns.Add(new TableViewTemplateColumn
+                {
+                    Header = "Link",
+                    Width = new GridLength(160),
+                    CellTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                        "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+                        "<TextBlock VerticalAlignment='Center'><Hyperlink AutomationProperties.Name='" + Facts.CellHyperlink + "'>Open</Hyperlink></TextBlock>" +
+                        "</DataTemplate>"),
+                });
+            }
+            else if (!on && ScrollingTableView.Columns.Count > 4)
+            {
+                ScrollingTableView.Columns.RemoveAt(4);
+            }
+        }
+
+        // Read-only, ScrollCity is then the last actionable column, right after the frozen one, with
+        // wide trailing content.
+        private void OnScrollCityMenuToggled(object sender, RoutedEventArgs e)
+        {
+            var menu = new MenuFlyout();
+            menu.Items.Add(new MenuFlyoutItem { Text = "City" });
+            ScrollingTableView.Columns[1].CellContextFlyout = ((CheckBox)sender).IsChecked == true ? menu : null;
+        }
+
+        // App code scrolling the body: no pointer or wheel input reaches the table.
+        private void OnScrollScrollingBodyClick(object sender, RoutedEventArgs e)
+        {
+            _scrollingBodyScroller?.ChangeView(_scrollingBodyScroller.HorizontalOffset + 120, null, null, true);
+        }
+
         // Page switching without a Pivot: hosting the TableViews in a Pivot asserts in
         // Microsoft.UI.Xaml.Phone.dll (0xC0000420) on the second navigation to this page. These
         // buttons are reachable by AutomationId, which also keeps switching off the name-based UIA
@@ -974,12 +999,24 @@ namespace MUXControlsTestApp
 
         private void OnGoToScrollingClick(object sender, RoutedEventArgs e) => ShowTableHost(ScrollingTableHost);
 
-        private void OnGoToHierarchyClick(object sender, RoutedEventArgs e) => ShowTableHost(HierarchyTableHost);
-
         private void OnGoToGroupedPagingClick(object sender, RoutedEventArgs e) => ShowTableHost(GroupedPagingTableHost);
         private void OnGoToContextMenuClick(object sender, RoutedEventArgs e) => ShowTableHost(ContextMenuTableHost);
 
         private void OnGoToCellControlsClick(object sender, RoutedEventArgs e) => ShowTableHost(CellControlsTableHost);
+
+        private void OnGoToDisplayMemberBindingClick(object sender, RoutedEventArgs e)
+        {
+            DisplayMemberBindingKeyReadout.Text = "Not received";
+            ShowTableHost(DisplayMemberBindingTableHost);
+        }
+
+        private void OnDisplayMemberBindingTableKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.Space)
+            {
+                DisplayMemberBindingKeyReadout.Text = e.Handled ? "Handled" : "Unhandled";
+            }
+        }
 
         private void OnToggleCellControlsHeadersClick(object sender, RoutedEventArgs e)
         {
@@ -995,9 +1032,9 @@ namespace MUXControlsTestApp
             GroupedTableHost.Visibility = Visibility.Collapsed;
             GroupedPagingTableHost.Visibility = Visibility.Collapsed;
             ScrollingTableHost.Visibility = Visibility.Collapsed;
-            HierarchyTableHost.Visibility = Visibility.Collapsed;
             ContextMenuTableHost.Visibility = Visibility.Collapsed;
             CellControlsTableHost.Visibility = Visibility.Collapsed;
+            DisplayMemberBindingTableHost.Visibility = Visibility.Collapsed;
             host.Visibility = Visibility.Visible;
         }
 
@@ -1037,11 +1074,12 @@ namespace MUXControlsTestApp
         {
             _addedColumnCount++;
 
-            BasicTableView.Columns.Add(new TableViewTextColumn
+            BasicTableView.Columns.Add(new TableViewTemplateColumn
             {
                 Header = "Added " + _addedColumnCount,
                 Width = new GridLength(120),
-                Binding = new Binding { Path = new PropertyPath("City") },
+                SortMemberPath = "City",
+                CellTemplate = (DataTemplate)Resources["CityTextCellTemplate"],
             });
         }
 
@@ -1054,6 +1092,34 @@ namespace MUXControlsTestApp
         }
 
         // MinWidth == MaxWidth pins the column, which withdraws its resize gripper.
+        private void OnToggleNameCanResizeClick(object sender, RoutedEventArgs e)
+        {
+            NameColumn.CanUserResize = !NameColumn.CanUserResize;
+        }
+
+        // Template is Star too, so Score keeps a later Star column to trade with and stays resizable.
+        private void OnSetAgeAutoScoreStarClick(object sender, RoutedEventArgs e)
+        {
+            AgeColumn.Width = GridLength.Auto;
+            ScoreColumn.Width = new GridLength(1, GridUnitType.Star);
+            TemplateColumn.Width = new GridLength(1, GridUnitType.Star);
+            StatusTextBlock.Text = "Auto and Star set";
+        }
+
+        // "<Header>=<GridUnitType>:<Width.Value>:<ActualWidth>" per column, joined by ';'.
+        private void OnReportBasicColumnWidthsClick(object sender, RoutedEventArgs e)
+        {
+            StatusTextBlock.Text = string.Join(";", BasicTableView.Columns.Select(column =>
+                string.Format(global::System.Globalization.CultureInfo.InvariantCulture, "{0}={1}:{2:0.##}:{3:0.##}",
+                    column.Header, column.Width.GridUnitType, column.Width.Value, column.ActualWidth)));
+        }
+
+        private void OnScaleBasicTableVerticallyClick(object sender, RoutedEventArgs e)
+        {
+            BasicTableHost.RenderTransform = new ScaleTransform { ScaleY = 0.25 };
+            StatusTextBlock.Text = "Scaled vertically";
+        }
+
         private void OnToggleScorePinClick(object sender, RoutedEventArgs e)
         {
             if (double.IsPositiveInfinity(ScoreColumn.MaxWidth))
@@ -1080,12 +1146,22 @@ namespace MUXControlsTestApp
 
         private void OnFilterSourceClick(object sender, RoutedEventArgs e)
         {
-            _groupedSource.Filter(item => ((TableViewTestPerson)item).City != "Seattle");
+            ((ICollectionViewShaping)_groupedSource.View).Filter = item => ((TableViewTestPerson)item).City != "Seattle";
         }
 
         private void OnClearFilterClick(object sender, RoutedEventArgs e)
         {
-            _groupedSource.ClearFilter();
+            ((ICollectionViewShaping)_groupedSource.View).Filter = null;
+        }
+
+        private void OnSingleGroupedRowFilterClick(object sender, RoutedEventArgs e)
+        {
+            ((ICollectionViewShaping)_groupedSource.View).Filter = item => ((TableViewTestPerson)item).Id == 0;
+        }
+
+        private void OnSelectScrollingRow3Click(object sender, RoutedEventArgs e)
+        {
+            ScrollingTableView.Select(3);
         }
 
         private void OnFocusNeutralSortBasicByAgeClick(object sender, RoutedEventArgs e)

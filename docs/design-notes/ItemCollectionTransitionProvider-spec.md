@@ -599,6 +599,8 @@ and is then animated in at its new position by animating its scale from 0 to 1.
 
 When an element's bounds change from one x-position to another x-position, with the y-position remaining the same,
 the element's x-position is animated from its start position to its end position.
+If the element also grew, it is clipped to its old size and the clip is animated away alongside the move,
+so it reveals its new size instead of overlapping its neighbor. A shrinking element takes its new size immediately.
 
 ![Move transition with same y-position example](images/LinedFlowLayoutItemCollectionTransitionProvider-MoveTransitionSameYPositionExample.gif)
 

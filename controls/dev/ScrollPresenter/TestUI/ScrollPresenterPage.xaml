@@ -31,6 +31,7 @@
             <Button x:Name="navigateToBiDirectionalScrollController" AutomationProperties.Name="navigateToBiDirectionalScrollController" Margin="2" HorizontalAlignment="Stretch">ScrollPresenter with composition bi-directional scroll controller</Button>
             <Button x:Name="navigateToLeakDetection" AutomationProperties.Name="navigateToLeakDetection" Margin="2" HorizontalAlignment="Stretch">Detect ScrollPresenter Memory Leak</Button>
             <Button x:Name="navigateToMousePanning" AutomationProperties.Name="navigateToMousePanning" Margin="2" HorizontalAlignment="Stretch">Mouse-based panning</Button>
+            <Button x:Name="navigateToPanRequestedEventArgs" AutomationProperties.Name="navigateToPanRequestedEventArgs" Margin="2" HorizontalAlignment="Stretch">ScrollControllerPanRequestedEventArgs with a real PointerPoint</Button>
         </StackPanel>
         
         <StackPanel Grid.Column="1">

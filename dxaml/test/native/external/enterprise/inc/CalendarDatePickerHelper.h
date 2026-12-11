@@ -248,13 +248,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
 
     private:
-        Microsoft::UI::Xaml::Controls::CalendarDatePicker^ m_cp;
-
-        SafeEventRegistration<Microsoft::UI::Xaml::Controls::CalendarDatePicker, xaml::RoutedEventHandler> m_loadedRegistration;
-        SafeEventRegistration<Microsoft::UI::Xaml::Controls::CalendarDatePicker, ::Windows::Foundation::TypedEventHandler<Microsoft::UI::Xaml::Controls::CalendarDatePicker^, Microsoft::UI::Xaml::Controls::CalendarDatePickerDateChangedEventArgs^>> m_selectedDatesChangedRegistration;
-        SafeEventRegistration<Microsoft::UI::Xaml::Controls::CalendarDatePicker, Microsoft::UI::Xaml::Controls::CalendarViewDayItemChangingEventHandler> m_cicRegistration;
-        SafeEventRegistration<Microsoft::UI::Xaml::Controls::CalendarDatePicker, ::Windows::Foundation::EventHandler<Platform::Object^>> m_openedRegistration;
-        SafeEventRegistration<Microsoft::UI::Xaml::Controls::CalendarDatePicker, ::Windows::Foundation::EventHandler<Platform::Object^>> m_closedRegistration;
+        // The state the handlers use is declared before the registrations so that it is destroyed after them: when a
+        // WaitFor* call throws before its Detach(), the registration's destructor detaches the handler on the UI thread
+        // while the events and expected dates are still alive.
         std::unique_ptr<Microsoft::UI::Xaml::Tests::Common::Event> m_loadedEvent;
         std::unique_ptr<Microsoft::UI::Xaml::Tests::Common::Event> m_selectedDatesChangedEvent;
         std::unique_ptr<Microsoft::UI::Xaml::Tests::Common::Event> m_cicEvent;
@@ -262,6 +258,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         std::unique_ptr<Microsoft::UI::Xaml::Tests::Common::Event> m_closedEvent;
         Microsoft::UI::Xaml::Tests::Common::CalendarHelper::DateCollection^ m_addedDates;
         Microsoft::UI::Xaml::Tests::Common::CalendarHelper::DateCollection^ m_removedDates;
+
+        SafeEventRegistration<Microsoft::UI::Xaml::Controls::CalendarDatePicker, xaml::RoutedEventHandler> m_loadedRegistration;
+        SafeEventRegistration<Microsoft::UI::Xaml::Controls::CalendarDatePicker, ::Windows::Foundation::TypedEventHandler<Microsoft::UI::Xaml::Controls::CalendarDatePicker^, Microsoft::UI::Xaml::Controls::CalendarDatePickerDateChangedEventArgs^>> m_selectedDatesChangedRegistration;
+        SafeEventRegistration<Microsoft::UI::Xaml::Controls::CalendarDatePicker, Microsoft::UI::Xaml::Controls::CalendarViewDayItemChangingEventHandler> m_cicRegistration;
+        SafeEventRegistration<Microsoft::UI::Xaml::Controls::CalendarDatePicker, ::Windows::Foundation::EventHandler<Platform::Object^>> m_openedRegistration;
+        SafeEventRegistration<Microsoft::UI::Xaml::Controls::CalendarDatePicker, ::Windows::Foundation::EventHandler<Platform::Object^>> m_closedRegistration;
+
+        Microsoft::UI::Xaml::Controls::CalendarDatePicker^ m_cp;
     };
 
 } } } } }

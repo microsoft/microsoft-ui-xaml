@@ -50,6 +50,28 @@ winrt::hstring TableViewGroupHeaderAutomationPeer::GetClassNameCore()
     return winrt::hstring{ L"TableViewGroupHeader" };
 }
 
+winrt::IVector<winrt::AutomationPeer> TableViewGroupHeaderAutomationPeer::GetChildrenCore()
+{
+    auto const children = __super::GetChildrenCore();
+    auto const header = GetHeader();
+    if (!children || !header)
+    {
+        return children;
+    }
+    // The chevron belongs to the container, not the group; ExpandCollapse already reports its state.
+    auto* const headerImpl = winrt::get_self<TableViewGroupHeader>(header);
+    auto filtered = winrt::single_threaded_vector<winrt::AutomationPeer>();
+    for (auto const& child : children)
+    {
+        auto const peer = child.try_as<winrt::FrameworkElementAutomationPeer>();
+        if (!peer || !headerImpl->IsExpanderPartInternal(peer.Owner()))
+        {
+            filtered.Append(child);
+        }
+    }
+    return filtered;
+}
+
 winrt::hstring TableViewGroupHeaderAutomationPeer::GetNameCore()
 {
     // Read from the live projection rather than the visual tree, so the name reflects current
@@ -101,12 +123,7 @@ void TableViewGroupHeaderAutomationPeer::SetFocusCore()
 
 void TableViewGroupHeaderAutomationPeer::ShowContextMenuCore()
 {
-    // The base raises ContextRequested on the header itself, which shows the header's own
-    // ContextFlyout before any TableView suppression hook can see it.
-    if (auto const tableView = GetOwningTableView(); tableView && winrt::get_self<TableView>(tableView)->AreContextMenusSuppressed())
-    {
-        return;
-    }
+    Row(); // Reject a pooled header before the native owner-menu path can run.
 
     __super::ShowContextMenuCore();
 }
@@ -119,8 +136,47 @@ int32_t TableViewGroupHeaderAutomationPeer::GetLevelCore()
         return provided;
     }
 
-    // Grouping is single-level: no synthesized Level (0 = not specified) unless the app sets one.
+    if (auto const owner = GetOwningTableView())
+    {
+        return winrt::get_self<TableView>(owner)->GetGroupedRowAutomationLevelInternal(TryGetRowIndex());
+    }
     return 0;
+}
+
+int32_t TableViewGroupHeaderAutomationPeer::GetPositionInSetCore()
+{
+    const auto provided = __super::GetPositionInSetCore();
+    if (provided > 0)
+    {
+        return provided;
+    }
+
+    int32_t position = 0;
+    int32_t size = 0;
+    if (auto const owner = GetOwningTableView();
+        owner && winrt::get_self<TableView>(owner)->TryGetGroupHeaderSetInternal(TryGetRowIndex(), position, size))
+    {
+        return position;
+    }
+    return provided;
+}
+
+int32_t TableViewGroupHeaderAutomationPeer::GetSizeOfSetCore()
+{
+    const auto provided = __super::GetSizeOfSetCore();
+    if (provided > 0)
+    {
+        return provided;
+    }
+
+    int32_t position = 0;
+    int32_t size = 0;
+    if (auto const owner = GetOwningTableView();
+        owner && winrt::get_self<TableView>(owner)->TryGetGroupHeaderSetInternal(TryGetRowIndex(), position, size))
+    {
+        return size;
+    }
+    return provided;
 }
 
 void TableViewGroupHeaderAutomationPeer::RaiseExpandCollapseAutomationEvent(
@@ -139,6 +195,7 @@ void TableViewGroupHeaderAutomationPeer::RaiseExpandCollapseAutomationEvent(
 
     try
     {
+        // Raised on this peer so the framework finds the window, then routes it to the EventsSource.
         RaisePropertyChangedEvent(
             winrt::ExpandCollapsePatternIdentifiers::ExpandCollapseStateProperty(),
             box_value(oldState),
@@ -207,9 +264,7 @@ winrt::TableView TableViewGroupHeaderAutomationPeer::GetOwningTableView() const
     return nullptr;
 }
 
-// The band occupies one grid row and spans every visible column -- the merged-cell shape that
-// TableViewAutomationPeer::GetItem reports for a header row.
-int32_t TableViewGroupHeaderAutomationPeer::Row()
+int32_t TableViewGroupHeaderAutomationPeer::TryGetRowIndex() const
 {
     if (auto const header = GetHeader())
     {
@@ -217,12 +272,20 @@ int32_t TableViewGroupHeaderAutomationPeer::Row()
         {
             if (auto const repeater = winrt::get_self<TableView>(owner)->GetRowsRepeaterForPeer())
             {
-                if (const auto index = repeater.GetElementIndex(header); index >= 0)
-                {
-                    return index;
-                }
+                return repeater.GetElementIndex(header);
             }
         }
+    }
+    return -1;
+}
+
+// The band occupies one grid row and spans every visible column -- the merged-cell shape that
+// TableViewAutomationPeer::GetItem reports for a header row.
+int32_t TableViewGroupHeaderAutomationPeer::Row()
+{
+    if (const auto index = TryGetRowIndex(); index >= 0)
+    {
+        return index;
     }
     // A recycled header has no row; -1 would read as a real coordinate.
     ThrowElementNotAvailable();

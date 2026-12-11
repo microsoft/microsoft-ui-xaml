@@ -176,14 +176,28 @@ LRESULT CWindowChrome::OnCreate()
 // Method Description:
 // - Computes the existing spacing above XAML within the client area.
 //   This is not a measurement of the native border or current XAML position.
-// - Uses only cached Window.ExtendsContentIntoTitleBar and maximization state;
-//   fullscreen and borderless presenters are not checked.
+// - Uses cached Window.ExtendsContentIntoTitleBar state, maximization state,
+//   and the current HWND frame styles. Presenters are not queried.
+// - A window with no frame styles (for example the FullScreen presenter) has
+//   no native border to show above XAML, so XAML fills the whole client area.
+//   The styles change before the presenter's resize, so WM_SIZE sees them.
+// - Overlapped windows always keep a frame style (borderless ones keep
+//   WS_DLGFRAME and WS_THICKFRAME; WS_BORDER stays set even if an app
+//   strips the rest), so they still get 1 pixel.
 // Return Value:
-// - 1 physical pixel when Window.ExtendsContentIntoTitleBar is enabled and the
-//   window is not maximized; 0 otherwise.
+// - 1 physical pixel when Window.ExtendsContentIntoTitleBar is enabled, the
+//   window is not maximized, and it has a frame style; 0 otherwise.
 int CWindowChrome::GetTopBorderHeight() const noexcept
 {
     if (!IsTitlebarVisible() || IsMaximized(m_topLevelWindow))
+    {
+        return 0;
+    }
+
+    const auto style = ::GetWindowLongPtrW(m_topLevelWindow, GWL_STYLE);
+    const auto exStyle = ::GetWindowLongPtrW(m_topLevelWindow, GWL_EXSTYLE);
+    if ((style & (WS_BORDER | WS_DLGFRAME | WS_THICKFRAME)) == 0
+        && (exStyle & WS_EX_DLGMODALFRAME) == 0)
     {
         return 0;
     }
@@ -202,7 +216,7 @@ bool CWindowChrome::ShouldPaintTopRowOfClientArea()
     const int topBorderHeight = GetTopBorderHeight();
     const auto style = ::GetWindowLongPtrW(m_topLevelWindow, GWL_STYLE);
 
-    // Fullscreen and borderless windows can still leave a one-pixel gap above XAML.
+    // Borderless windows can still leave a one-pixel gap above XAML.
     // That gap alone does not mean Windows has a native border to show through it.
     // WS_BORDER requests a simple border; WS_THICKFRAME requests a resizable frame.
     // If neither bit is set, use normal background painting and clear any WinUI-owned DWM margins.
@@ -433,8 +447,16 @@ _Check_return_ HRESULT CWindowChrome::OnTitleBarSizeChanged()
             {
                 return S_OK;
             }
-            
-            RECT dragBarRect = WindowHelpers::GetClientAreaLogicalRectForUIElement(userTitlebar);
+
+            // An element can report a non-zero size before it is in the live tree (e.g. a Rectangle with
+            // Width/Height set, passed to SetTitleBar in the Window constructor). It has no position in the
+            // window yet, so it has no drag region. SizeChanged will call back here once it is laid out.
+            RECT dragBarRect = {};
+            if (userTitlebar->IsActive())
+            {
+                dragBarRect = WindowHelpers::GetClientAreaLogicalRectForUIElement(userTitlebar);
+            }
+
             if (m_enabledDrag != m_enabledDragCached || !::EqualRect(&m_dragRegionCached, &dragBarRect))
             {
                 didRectChange = true;
@@ -464,14 +486,14 @@ HRESULT CWindowChrome::RefreshToolbarOffset()
     {
         auto userTitlebar = GetPeer()->GetUserTitleBarNoRef();
 
-        if (userTitlebar)
+        if (userTitlebar && userTitlebar->IsActive())
         {
             IFC_RETURN(DirectUI::DXamlServices::TryGetPeer(userTitlebar, &peer));
             IFC_RETURN(peer.As(&titlebarPeer));
             // If the titlebar is active, update the toolbar offset to account for it
             IFC_RETURN(Diagnostics::DiagnosticsInterop::UpdateToolbarOffset(titlebarPeer.Get()));
         }
-        else // default case with no titlebar uielement assigned
+        else // default case with no active titlebar uielement assigned
         {
             IFC_RETURN(Diagnostics::DiagnosticsInterop::SetToolbarOffset(xamlRoot.Get(), defaultTitlebarHeight));
         }

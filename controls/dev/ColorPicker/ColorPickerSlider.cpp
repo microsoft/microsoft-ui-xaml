@@ -172,22 +172,24 @@ void ColorPickerSlider::OnValueChangedEvent(winrt::IInspectable const& /*sender*
         toolTip.IsEnabled(true);
     }
 
-    winrt::DependencyObject currentObject = *this;
-    winrt::ColorPicker owningColorPicker{ nullptr };
-
-    while (currentObject && (owningColorPicker = currentObject.try_as<winrt::ColorPicker>()) == nullptr)
+    if (!winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
     {
-        currentObject = winrt::VisualTreeHelper::GetParent(currentObject);
+        return;
     }
 
-    if (owningColorPicker)
+    const auto peer = winrt::FrameworkElementAutomationPeer::FromElement(*this).try_as<winrt::ColorPickerSliderAutomationPeer>();
+    if (!peer)
+    {
+        return;
+    }
+
+    if (const auto owningColorPicker = GetParentColorPicker())
     {
         const winrt::Color oldColor = owningColorPicker.Color();
         Hsv hsv = RgbToHsv(RgbFromColor(oldColor));
         hsv.v = args.NewValue() / 100.0;
         const winrt::Color newColor = ColorFromRgba(HsvToRgb(hsv));
 
-        winrt::ColorPickerSliderAutomationPeer peer = winrt::FrameworkElementAutomationPeer::FromElement(*this).as<winrt::ColorPickerSliderAutomationPeer>();
         winrt::get_self<ColorPickerSliderAutomationPeer>(peer)->RaisePropertyChangedEvent(oldColor, newColor, static_cast<int>(round(args.OldValue())), static_cast<int>(round(args.NewValue())));
     }
 }

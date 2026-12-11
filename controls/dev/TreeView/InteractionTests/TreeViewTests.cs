@@ -21,8 +21,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     // Class-level [TestProperty("Ignore", "True")] (added when MUXControlsTestApp became a desktop .NET app)
     // removed: a /runignoredtests trial of the 88 ignored tests passed 83/88 unmodified; the
     // 5 failures were test-side (stale check-box tap geometry, fixed in ToggleTreeViewItemCheckBox) or infra
-    // (MUXTestInfra AppWatcher 15-minute app-lifetime limit; TestCleanup's RestartAppIfLongRunning schedules an
-    // app restart after 10 minutes). TreeViewFastReorderTest and TreeViewDataLateInitTest were re-enabled too.
+    // (MUXTestInfra AppWatcher 15-minute app-lifetime limit, handled centrally in MUXTestInfra).
+    // TreeViewFastReorderTest and TreeViewDataLateInitTest were re-enabled too.
     [TestClass]
     public class TreeViewTests
     {
@@ -40,33 +40,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         public void TestCleanup()
         {
             TestCleanupHelper.Cleanup();
-            RestartAppIfLongRunning();
-        }
-
-        // MUXTestInfra's AppWatcherThread fails the test host once one app instance has run for 15 minutes
-        // (Application.cs: "Test app process ran for an unexpectedly long time"). This class has ~90 tests that share
-        // one instance, so whichever test straddles that mark fails with 0xE0434352 before it starts. Once the
-        // instance is older than the threshold, ask the next TestSetupHelper to restart it. Same mitigation as the
-        // TableView interaction tests (TableViewInteractionTestHelpers.RestartAppIfLongRunning), which can't be
-        // called from here because that file is only compiled when FeatureTableViewEnabled is set.
-        private static readonly TimeSpan s_appRestartThreshold = TimeSpan.FromMinutes(10);
-
-        private static void RestartAppIfLongRunning()
-        {
-            try
-            {
-                var process = TestEnvironment.Application.Process;
-                if (process != null && !process.HasExited && DateTime.Now - process.StartTime > s_appRestartThreshold)
-                {
-                    Log.Comment("Test app has run for over {0} minutes; scheduling a restart before the AppWatcherThread limit.",
-                        s_appRestartThreshold.TotalMinutes);
-                    TestEnvironment.ShouldRestartApplication = true;
-                }
-            }
-            catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception)
-            {
-                // The process could not be queried; leave the restart decision to the infra.
-            }
         }
 
         private bool IsPhoneDevice()
@@ -298,6 +271,95 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         public void TreeViewItemClickTest_ContentMode()
         {
             TreeViewItemClickTest(isContentMode:true);
+        }
+
+        private void LeafChevronSelectsItemTest(bool isContentMode = false)
+        {
+            using (var setup = new TestSetupHelper("TreeView Tests"))
+            {
+                SetContentMode(isContentMode);
+                ClickButton("DisableClickToExpand");
+
+                var root = LabelFirstItem();
+                double scale = GetTestWindowScale();
+                // Default template: 4 DIPs of presenter margin, then a 40-DIP chevron hit area.
+                double rootChevronX = (4 + 20) * scale;
+                double childChevronX = rootChevronX + 16 * scale;
+
+                Log.Comment("A parent chevron expands without selecting the parent.");
+                InputHelper.LeftClick(root, rootChevronX, root.BoundingRectangle.Height / 2);
+                ClickButton("GetItemCount");
+                Verify.AreEqual("4", ReadResult());
+                ClickButton("GetSelected");
+                Verify.AreEqual("Nothing selected", ReadResult());
+
+                ClickButton("LabelItems");
+                var leaf = FindElement.ById("Root.0");
+                Verify.IsNotNull(leaf);
+
+                Log.Comment("A mouse click in a leaf's hidden chevron area invokes and selects the leaf.");
+                InputHelper.LeftClick(leaf, childChevronX, leaf.BoundingRectangle.Height / 2);
+                Verify.AreEqual("ItemClicked:Root.0", ReadResult());
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.0", ReadResult());
+                ClickButton("GetRoot0IsExpanded");
+                Verify.AreEqual("False", ReadResult());
+
+                var otherLeaf = FindElement.ById("Root.2");
+                Verify.IsNotNull(otherLeaf);
+                InputHelper.LeftClick(otherLeaf);
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.2", ReadResult());
+
+                Log.Comment("A touch tap in the same area invokes the leaf without expanding it.");
+                InputHelper.Tap(leaf, childChevronX, leaf.BoundingRectangle.Height / 2);
+                Verify.AreEqual("ItemClicked:Root.0", ReadResult());
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.0", ReadResult());
+                ClickButton("GetRoot0IsExpanded");
+                Verify.AreEqual("False", ReadResult());
+
+                Log.Comment("A node with unrealized children still expands through its chevron.");
+                ClickButton("SetRoot1HasUnrealizedChildren");
+                var lazyNode = FindElement.ById("Root.1");
+                Verify.IsNotNull(lazyNode);
+                InputHelper.LeftClick(lazyNode, childChevronX, lazyNode.BoundingRectangle.Height / 2);
+                Verify.AreEqual("Expanding Raised", ReadResult());
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.0", ReadResult());
+
+                if (isContentMode)
+                {
+                    Log.Comment("A visible chevron still expands when only the recycled container retains unrealized children.");
+                    ClickButton("SetRoot1RetainedContainerState");
+                    Verify.AreEqual("Container: True; Node: False", ReadResult());
+                    InputHelper.LeftClick(lazyNode, childChevronX, lazyNode.BoundingRectangle.Height / 2);
+                    Verify.AreEqual("Expanding Raised", ReadResult());
+                    ClickButton("GetSelected");
+                    Verify.AreEqual("Selected: Root.0", ReadResult());
+                }
+
+                Log.Comment("The parent chevron can still collapse its children.");
+                InputHelper.LeftClick(root, rootChevronX, root.BoundingRectangle.Height / 2);
+                ClickButton("GetItemCount");
+                Verify.AreEqual("1", ReadResult());
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "A")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void LeafChevronSelectsItemTest_NodeMode()
+        {
+            LeafChevronSelectsItemTest();
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "A")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void LeafChevronSelectsItemTest_ContentMode()
+        {
+            LeafChevronSelectsItemTest(isContentMode: true);
         }
 
         // Scenario: TreeView hosted in a Flyout (TreeViewInFlyout): tap Root's chevron to expand, hide and
@@ -2838,6 +2900,96 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Scenario: Node mode, Multiple selection, Root expanded. A real mouse click on a button outside the tree (so the
+        //   last input device is the mouse, as for a Voice Access user who also uses the mouse), then UIA Invoke on Root.0
+        //   ("click Root.0"), then another mouse click and UIA SetFocus on Root.1, then a real Space key ("press space").
+        // Expected: Invoke raises ItemInvoked for Root.0 and leaves Root.0 with Keyboard focus; SetFocus leaves Root.1 with
+        //   Keyboard focus; Space then selects Root.1 (ADO 62851374).
+        // Failure means: an item focused through UIA Invoke or SetFocus is left with Pointer focus, so no focus rectangle
+        //   shows where a following Space or arrow key will act (TreeViewItemAutomationPeer Invoke/SetFocusCore).
+        [TestMethod]
+        [TestProperty("TestSuite", "C")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void TreeViewItemUiaInvokeAndSetFocusGiveKeyboardFocus()
+        {
+            if (IsPhoneDevice())
+            {
+                return;
+            }
+
+            using (var setup = new TestSetupHelper("TreeView Tests"))
+            {
+                ClickButton("ToggleSelectionMode"); // Single -> Multiple
+                UIObject root = LabelFirstItem();
+                new ExpandCollapseImplementation(root).Expand();
+                Wait.ForIdle();
+                ClickButton("GetItemCount");
+                Verify.AreEqual("4", ReadResult(), "Root should be expanded");
+                ClickButton("LabelItems");
+                UIObject root0 = FindElement.ById("Root.0");
+                UIObject root1 = FindElement.ById("Root.1");
+                Verify.IsNotNull(root0);
+                Verify.IsNotNull(root1);
+
+                Log.Comment("Mouse click outside the tree, then UIA Invoke on Root.0");
+                InputHelper.LeftClick(FindElement.ByName("GetSelected"));
+                Wait.ForIdle();
+                new InvokeImplementation(root0).Invoke();
+                Wait.ForIdle();
+                Verify.AreEqual("ItemClicked:Root.0", ReadResult());
+                ClickButton("GetFocusedItemState");
+                Verify.AreEqual("Root.0:Keyboard", ReadResult());
+
+                Log.Comment("Mouse click outside the tree, then UIA SetFocus on Root.1, then Space");
+                InputHelper.LeftClick(FindElement.ByName("GetSelected"));
+                Wait.ForIdle();
+                root1.SetFocus();
+                Wait.ForIdle();
+                ClickButton("GetFocusedItemState");
+                Verify.AreEqual("Root.1:Keyboard", ReadResult());
+
+                KeyboardHelper.PressKey(Key.Space);
+                Wait.ForIdle();
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.1", ReadResult());
+            }
+        }
+
+        // Scenario: Node mode, Multiple selection. ItemInvoked moves Win32 focus to a native EDIT window outside the XAML island
+        //   (MoveFocusOutsideIslandOnInvoke). A real mouse click on a button, then UIA Invoke on the root item.
+        // Expected: right after the Invoke, the EDIT still has Win32 focus.
+        // Failure means: showing keyboard focus after UIA Invoke (TreeViewItemAutomationPeer) re-activated the island
+        //   and took Win32 focus back from the app's native control; it must use FocusNoActivate.
+        [TestMethod]
+        [TestProperty("TestSuite", "C")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void TreeViewItemUiaInvokeKeepsFocusMovedOutsideIsland()
+        {
+            if (IsPhoneDevice())
+            {
+                return;
+            }
+
+            using (var setup = new TestSetupHelper("TreeView Tests"))
+            {
+                ClickButton("ToggleSelectionMode"); // Single -> Multiple
+                ClickButton("DisableClickToExpand");
+                ClickButton("MoveFocusOutsideIslandOnInvoke");
+                UIObject root = LabelFirstItem();
+
+                InputHelper.LeftClick(FindElement.ByName("GetSelected"));
+                Wait.ForIdle();
+                new InvokeImplementation(root).Invoke();
+
+                // UIA Invoke is synchronous, so the peer's focus handling has already run. Read Win32 focus right away,
+                // before other test helpers interact with the app.
+                string focusAfterInvoke = GetAppWin32FocusClass();
+                Wait.ForIdle();
+                Log.Comment("Win32 focus after Wait.ForIdle: " + GetAppWin32FocusClass());
+                Verify.AreEqual("Edit", focusAfterInvoke, "The native EDIT should keep the Win32 focus that ItemInvoked gave it");
+            }
+        }
+
         // Regression test for bug 16833853
         // Scenario: Node mode: add second-level nodes, expand Root and Root.0, hold the focused UIA element of
         //   Root.0.0, then RemoveSecondLevelOfNode removes that node.
@@ -3428,6 +3580,44 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct GUITHREADINFO
+        {
+            public int cbSize;
+            public int flags;
+            public IntPtr hwndActive;
+            public IntPtr hwndFocus;
+            public IntPtr hwndCapture;
+            public IntPtr hwndMenuOwner;
+            public IntPtr hwndMoveSize;
+            public IntPtr hwndCaret;
+            public int caretLeft, caretTop, caretRight, caretBottom;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool GetGUIThreadInfo(uint threadId, ref GUITHREADINFO info);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder className, int maxCount);
+
+        // Window class of the window that has Win32 focus on the test app's UI thread ("none" if no window has it).
+        private static string GetAppWin32FocusClass()
+        {
+            uint threadId = GetWindowThreadProcessId(TestEnvironment.Application.Hwnd, out _);
+            var info = new GUITHREADINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<GUITHREADINFO>() };
+            if (!GetGUIThreadInfo(threadId, ref info) || info.hwndFocus == IntPtr.Zero)
+            {
+                return "none";
+            }
+
+            var className = new System.Text.StringBuilder(256);
+            GetClassName(info.hwndFocus, className, className.Capacity);
+            return className.ToString();
+        }
 
         // Verifies a UIA bounding-rectangle height (physical px) against an expected XAML height in DIPs, scaled by
         // the test window DPI and rounded, allowing +/-1 px for layout rounding.

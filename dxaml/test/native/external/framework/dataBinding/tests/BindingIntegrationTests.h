@@ -293,6 +293,178 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verify binding to CollectionView")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(CollectionViewSourceShaping)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify experimental CollectionViewSource Filter, SortDescriptions and GroupDescriptions")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewShapingInterface)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a shaped CollectionViewSource view implements ICollectionViewShaping, has descriptor collections of its own and reshapes in place")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceDeferRefresh)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource.DeferRefresh batches descriptor and source changes into one recompute when the outermost deferral closes")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceCustomSort)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource.CustomSort orders the view, replaces and is replaced by SortDescriptions as in WPF, and a throwing comparer leaves the rows")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceCopiesRulesToView)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify the CollectionViewSource copies its rules into its view, as WPF does: view edits stay on the view, a new Source gets the CollectionViewSource's rules, any CollectionViewSource change copies every rule (so adding a Filter handler restores its sort over a view edit), and a shared group description regroups every view holding it")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceCustomSortHandover)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource.CustomSort is copied to the view, clearing it clears only a copied comparer, and rule changes under nested deferrals recompute the view once")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceNewViewDuringCopy)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a view created while rules are copied into the old one (a Filter handler sets Source) is published with every rule, and the running copy leaves a consumer's sort on it")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceCopyPassLimit)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a view SortDescriptions handler that replaces the CollectionViewSource's sort after every copy stops after the copy pass limit with an error, leaves the view with the last completed copy, and the next change copies the rest")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceCopyFailsPartway)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a copy that fails partway propagates the failure, the CollectionViewSource keeps its rules, and the kinds not copied are copied with the next change")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceCopyWhenHandlerShrinksRules)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a view SortDescriptions handler that removes a CollectionViewSource sort while the sorts are copied raises no error, and the view ends with the CollectionViewSource's sorts")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceRefreshCopiesPendingRules)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify Refresh on a CollectionViewSource copies the kinds of rule a failed copy left pending")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceSharedRulesDoNotLeakViews)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify views that hold a CustomSort and a GroupDescription shared with another CollectionViewSource are destroyed once their CollectionViewSource replaces its Source or is released")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupConverter)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify PropertyGroupDescription.Converter maps property values to group keys")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceCustomGroupDescription)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a GroupDescription subclass groups through its GroupNameFromItem and NamesMatch overrides, as in WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceWpfParityMembers)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify the WPF members CanSort/CanFilter/CanGroup, the Culture DependencyProperty, ICollectionViewGroup2, collection group names and GroupDescription.OnPropertyChanged")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupNames)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify GroupDescription.GroupNames groups come first, in order, and stay when empty, as in WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceMarkup)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource descriptors, IsLive*Requested and Live*Properties can be declared in XAML, and a held SortDescription is sealed")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceIncrementalUpdates)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a flat shaped view applies source Add, Remove and Replace as matching vector changes at sorted positions instead of a Reset")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupedIncrementalUpdates)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a grouped view applies source Add, Remove and Replace to its groups as WPF ListCollectionView does: items join their group at their sorted position, new groups are inserted, emptied groups are removed, with no Reset")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceMultiLevelGroups)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify several GroupDescriptions nest groups as WPF CollectionViewGroups do, and source changes update every level incrementally")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupSort)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify PropertyGroupDescription.SortDescriptions and CustomSort order the groups at their level, as WPF GroupDescription does")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupOrderFollowsSortAndClear)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify groups follow first-appearance order of the sorted items, and return to source order when the sort is cleared on the CollectionViewSource or on the view")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupItemCountOrderIncremental)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify an added item's new group under an ItemCount group order is placed as a Refresh places it, ties included, with no Reset")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupCustomSortGetsGroups)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a group CustomSort compares the groups (ICollectionViewGroup2), as WPF's compares CollectionViewGroups: a new group with ItemCount 0 on load and on an added item, placed once, at every level")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupOrderSortsExplicitGroups)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a group order (SortDescriptions or CustomSort) orders the GroupNames groups with the others, GroupNames order breaking ties, and without one they come first, as in WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceUpperGroupCountsWhileLoading)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify an upper-level group's ItemCount counts the items added to it while a recompute loads, as WPF's does, so a group CustomSort sees it")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupItemCountOrderMovesGroup)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a source change that leaves one group out of its ItemCount order moves that group (a removal and an insertion), with no Reset, keeping the current item, and the result is what a Refresh gives")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceFirstItemCurrency)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify the first item added to an empty shaped view whose currency is after the last item puts the currency before it, as WPF does, raising the currency properties and not CurrentChanged")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceFirstItemCurrencyWithNestedInsert)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that when a VectorChanged handler inserts a second item while the first item's insertion into an empty shaped view is raised, the currency properties are still raised and match the final currency")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceDeferRefreshPublishesViewOnce)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a new View asked for under a CollectionViewSource DeferRefresh (Source set) is not published until the deferral closes, then once, with the rules, as in WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceCultureAndStringComparison)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CollectionViewSource.Culture orders strings by that culture and PropertyGroupDescription.StringComparison matches group names")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewShapingSourceCollection)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify ICollectionViewShaping.SourceCollection is the collection the view was created over")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceFilterEvent)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify the CollectionViewSource Filter event filters the view through View's Filter, which the CollectionViewSource sets to the event's wrapper (or null) whenever it copies its rules, as WPF's does")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceFilterEventsUnderGCStress)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify Filter handlers can be added, removed and released on the UI thread while garbage collections walk the views")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceFilterEventDoesNotLeak)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a CollectionViewSource with Filter event handlers and its view are destroyed once released (no native reference cycle), and a view kept alone accepts every item once the CollectionViewSource is gone, as WPF's FilterStub does")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceDescriptorPropertySystem)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a held SortDescription stays sealed and Direction and StringComparison stay valid through SetValue, as through the setters, and GroupNames can be declared in XAML")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceGroupingKeepsView)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify grouping on, regroup and grouping off keep the CollectionViewSource's View and its CollectionGroups object, raising PropertyChanged(CollectionGroups) before the Reset, as WPF keeps its view")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewLiveSorting)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify ICollectionViewLiveShaping live sorting moves an item whose observed property changed, with default and explicit LiveSortingProperties, as WPF ListCollectionView does")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewLiveFiltering)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify live filtering removes and inserts an item whose LiveFilteringProperties changed, and observes nothing without them")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewLiveGrouping)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify live grouping moves an item to its new group, removes emptied groups and inserts new ones")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewLiveShapingObservedItems)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify live shaping subscribes to each source item's PropertyChanged once per live property and unsubscribes on remove, replace, reset, turning it off and releasing the view")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewLiveShapingDeferRefresh)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify live changes made under DeferRefresh are restored incrementally when it closes, or by the one recompute a pending rule change causes")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollectionViewSourceLiveWithRuleChangeRecomputesOnce)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a grouped view recomputes once, with one Reset, when a CollectionViewSource changes a rule and turns live shaping on together, and when a new view gets rules and live shaping")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyBoolToVisibilityConverter)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify built-in bool to visibility (and vice versa) converter")
             END_TEST_METHOD()
@@ -351,6 +523,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             BEGIN_TEST_METHOD(VerifyBindingTraceStringIndexerConnectionFailed)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify the BindingFailed event if the binding couldn't connect to a string indexer.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TemplatedParentBindingOutsideTemplateUsesFallbackValue)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that a RelativeSource TemplatedParent binding on an element without a templated parent resolves to an empty source and uses FallbackValue, while the same binding inside a ControlTemplate reads the templated parent.")
             END_TEST_METHOD()
 
         private:
