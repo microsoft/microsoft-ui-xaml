@@ -9,20 +9,23 @@
 class CCoreServices;
 class CommonResourceProvider;
 
-namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Parser {
-    class ModernResourceProviderUnitTests;
-} } } } }
-
 class ModernResourceProvider final : public IPALResourceProvider, private CReferenceCount
 {
-    friend class Microsoft::UI::Xaml::Tests::Parser::ModernResourceProviderUnitTests;
-
 public:
     ~ModernResourceProvider();
 
     static _Check_return_ HRESULT TryCreate(
         _In_ CCoreServices *pCore,
         _Outptr_result_maybenull_ ModernResourceProvider** ppResourceProvider);
+
+    static _Check_return_ HRESULT Create(
+        _In_opt_ CCoreServices *pCore,
+        _In_opt_ ABI::Microsoft::Windows::ApplicationModel::Resources::IResourceManager* pAppResourceManager,
+        _In_opt_ ABI::Microsoft::Windows::ApplicationModel::Resources::IResourceContext* pAppResourceContext,
+        _In_opt_ ABI::Microsoft::Windows::ApplicationModel::Resources::IResourceManager* pFrameworkPackageResourceManager,
+        _In_opt_ ABI::Microsoft::Windows::ApplicationModel::Resources::IResourceContext* pFrameworkPackageResourceContext,
+        _In_ const xstring_ptr& frameworkPackageResourceMapName,
+        _Outptr_ ModernResourceProvider** ppResourceProvider);
 
     FORWARD_ADDREF_RELEASE(CReferenceCount);
 

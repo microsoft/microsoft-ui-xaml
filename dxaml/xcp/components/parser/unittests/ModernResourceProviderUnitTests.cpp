@@ -37,8 +37,9 @@ namespace
         mwar::IResourceCandidate>
     {
     public:
-        explicit FakeResourceCandidate(std::wstring value)
+        explicit FakeResourceCandidate(std::wstring value, mwar::ResourceCandidateKind kind = mwar::ResourceCandidateKind_String)
             : m_value(std::move(value))
+            , m_kind(kind)
         {
         }
 
@@ -54,7 +55,7 @@ namespace
 
         IFACEMETHODIMP get_Kind(mwar::ResourceCandidateKind* value) override
         {
-            *value = mwar::ResourceCandidateKind_String;
+            *value = m_kind;
             return S_OK;
         }
 
@@ -65,6 +66,7 @@ namespace
 
     private:
         std::wstring m_value;
+        mwar::ResourceCandidateKind m_kind;
     };
 
     class FakeNamedCandidatePair final : public wrl::RuntimeClass<
@@ -233,7 +235,7 @@ namespace
                 return S_OK;
             }
 
-            auto candidate = wrl::Make<FakeResourceCandidate>(it->second);
+            auto candidate = wrl::Make<FakeResourceCandidate>(it->second, mwar::ResourceCandidateKind_FilePath);
             *result = candidate.Detach();
             return S_OK;
         }
@@ -307,12 +309,35 @@ namespace
         return uri;
     }
 
-    std::wstring ReadCandidateString(mwar::IResourceCandidate* candidate)
+    xref_ptr<ModernResourceProvider> CreateProvider(
+        FakeResourceManager* appManager,
+        FakeResourceManager* frameworkManager = nullptr,
+        const wchar_t* frameworkMapName = nullptr)
     {
-        VERIFY_IS_NOT_NULL(candidate);
-        wrl_wrappers::HString value;
-        VERIFY_SUCCEEDED(candidate->get_ValueAsString(value.GetAddressOf()));
-        return std::wstring(value.GetRawBuffer(nullptr));
+        xstring_ptr mapName;
+        if (frameworkMapName != nullptr)
+        {
+            VERIFY_SUCCEEDED(xstring_ptr::CloneBuffer(frameworkMapName, &mapName));
+        }
+
+        xref_ptr<ModernResourceProvider> provider;
+        VERIFY_SUCCEEDED(ModernResourceProvider::Create(
+            nullptr,
+            appManager,
+            appManager ? appManager->Context() : nullptr,
+            frameworkManager,
+            frameworkManager ? frameworkManager->Context() : nullptr,
+            mapName,
+            provider.ReleaseAndGetAddressOf()));
+        return provider;
+    }
+
+    std::wstring ReadResourceFilePath(IPALResource* resource)
+    {
+        VERIFY_IS_NOT_NULL(resource);
+        xstring_ptr filePath;
+        VERIFY_SUCCEEDED(resource->TryGetFilePath(&filePath));
+        return std::wstring(filePath.GetBuffer());
     }
 }
 
@@ -344,12 +369,7 @@ namespace
             appManager->Map()->AddFile(c.second, L"from-app");
         }
 
-        xref_ptr<ModernResourceProvider> provider;
-        provider.attach(new ModernResourceProvider(nullptr));
-        provider->m_appResourceManager = appManager;
-        provider->m_appResourceContext = appManager->Context();
-        provider->m_frameworkPackageResourceManager = frameworkManager;
-        provider->m_frameworkPackageResourceContext = frameworkManager->Context();
+        auto provider = CreateProvider(appManager.Get(), frameworkManager.Get());
 
         for (const auto& c : cases)
         {
@@ -357,11 +377,10 @@ namespace
             appManager->Map()->ResetQueries();
 
             auto uri = CreateMsResourceUri(c.first);
-            wrl::ComPtr<mwar::IResourceCandidate> candidate;
-            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
 
-            VERIFY_IS_NOT_NULL(candidate.Get());
-            VERIFY_ARE_EQUAL(std::wstring(L"from-framework"), ReadCandidateString(candidate.Get()));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-framework"), ReadResourceFilePath(resource.get()));
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
             VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedKeys().size());
         }
@@ -378,19 +397,14 @@ namespace
         const wchar_t* mrtKey = L"Files/Microsoft.UI.Xaml.Controls/Themes/generic.xaml";
         appManager->Map()->AddFile(mrtKey, L"from-app-fallback");
 
-        xref_ptr<ModernResourceProvider> provider;
-        provider.attach(new ModernResourceProvider(nullptr));
-        provider->m_appResourceManager = appManager;
-        provider->m_appResourceContext = appManager->Context();
-        provider->m_frameworkPackageResourceManager = frameworkManager;
-        provider->m_frameworkPackageResourceContext = frameworkManager->Context();
+        auto provider = CreateProvider(appManager.Get(), frameworkManager.Get());
 
         // Case 1: Framework PRI returns S_OK with nullptr candidate -> falls back to app PRI.
         {
             auto uri = CreateMsResourceUri(uriStr);
-            wrl::ComPtr<mwar::IResourceCandidate> candidate;
-            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
-            VERIFY_ARE_EQUAL(std::wstring(L"from-app-fallback"), ReadCandidateString(candidate.Get()));
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-app-fallback"), ReadResourceFilePath(resource.get()));
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
         }
@@ -402,9 +416,9 @@ namespace
             frameworkManager->Map()->SetFailLookup(E_FAIL);
 
             auto uri = CreateMsResourceUri(uriStr);
-            wrl::ComPtr<mwar::IResourceCandidate> candidate;
-            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
-            VERIFY_ARE_EQUAL(std::wstring(L"from-app-fallback"), ReadCandidateString(candidate.Get()));
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-app-fallback"), ReadResourceFilePath(resource.get()));
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
         }
@@ -432,12 +446,7 @@ namespace
             frameworkManager->Map()->AddFile(c.second, L"wrong-framework");
         }
 
-        xref_ptr<ModernResourceProvider> provider;
-        provider.attach(new ModernResourceProvider(nullptr));
-        provider->m_appResourceManager = appManager;
-        provider->m_appResourceContext = appManager->Context();
-        provider->m_frameworkPackageResourceManager = frameworkManager;
-        provider->m_frameworkPackageResourceContext = frameworkManager->Context();
+        auto provider = CreateProvider(appManager.Get(), frameworkManager.Get());
 
         for (const auto& c : cases)
         {
@@ -445,10 +454,10 @@ namespace
             appManager->Map()->ResetQueries();
 
             auto uri = CreateMsResourceUri(c.first);
-            wrl::ComPtr<mwar::IResourceCandidate> candidate;
-            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
 
-            VERIFY_ARE_EQUAL(std::wstring(L"from-app"), ReadCandidateString(candidate.Get()));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-app"), ReadResourceFilePath(resource.get()));
             VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedKeys().size());
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
         }
@@ -461,15 +470,12 @@ namespace
             L"Files/Microsoft.UI.Xaml.Controls.Charts/Themes/ThemeResources.xaml",
             L"from-self-contained-app");
 
-        xref_ptr<ModernResourceProvider> provider;
-        provider.attach(new ModernResourceProvider(nullptr));
-        provider->m_appResourceManager = appManager;
-        provider->m_appResourceContext = appManager->Context();
+        auto provider = CreateProvider(appManager.Get());
 
         auto uri = CreateMsResourceUri(L"ms-appx:///Microsoft.UI.Xaml.Controls.Charts/Themes/ThemeResources.xaml");
-        wrl::ComPtr<mwar::IResourceCandidate> candidate;
-        VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
-        VERIFY_ARE_EQUAL(std::wstring(L"from-self-contained-app"), ReadCandidateString(candidate.Get()));
+        xref_ptr<IPALResource> resource;
+        VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+        VERIFY_ARE_EQUAL(std::wstring(L"from-self-contained-app"), ReadResourceFilePath(resource.get()));
     }
 
     void ModernResourceProviderUnitTests::GetPropertyBagRoutesFrameworkResourcesAndFallsBackToAppPri()
@@ -496,12 +502,7 @@ namespace
             L"ms-resource://Microsoft.UI.Xaml/Resources/NamedWinUiUid",
             { { L"Text", L"app-named-winui" } });
 
-        xref_ptr<ModernResourceProvider> provider;
-        provider.attach(new ModernResourceProvider(nullptr));
-        provider->m_appResourceManager = appManager;
-        provider->m_appResourceContext = appManager->Context();
-        provider->m_frameworkPackageResourceManager = frameworkManager;
-        provider->m_frameworkPackageResourceContext = frameworkManager->Context();
+        auto provider = CreateProvider(appManager.Get(), frameworkManager.Get());
 
         // 1. Core WinUI framework x:Uid resolves from framework PRI without querying app PRI.
         {
@@ -596,13 +597,7 @@ namespace
             L"ms-resource://Microsoft.WindowsAppRuntime.1.7/Microsoft.UI.Xaml/Resources/CoreUid",
             { { L"Text", L"app-other-version-uid" } });
 
-        xref_ptr<ModernResourceProvider> provider;
-        provider.attach(new ModernResourceProvider(nullptr));
-        provider->m_appResourceManager = appManager;
-        provider->m_appResourceContext = appManager->Context();
-        provider->m_frameworkPackageResourceManager = frameworkManager;
-        provider->m_frameworkPackageResourceContext = frameworkManager->Context();
-        VERIFY_SUCCEEDED(xstring_ptr::CloneBuffer(L"Microsoft.WindowsAppRuntime.1.8", &provider->m_frameworkPackageResourceMapName));
+        auto provider = CreateProvider(appManager.Get(), frameworkManager.Get(), L"Microsoft.WindowsAppRuntime.1.8");
 
         // 1. Named framework map URIs (exact and case-insensitive) resolve from framework PRI
         // even when absent from app PRI.
@@ -615,9 +610,9 @@ namespace
             appManager->Map()->ResetQueries();
 
             auto uri = CreateMsResourceUri(c.first);
-            wrl::ComPtr<mwar::IResourceCandidate> candidate;
-            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
-            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadCandidateString(candidate.Get()));
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadResourceFilePath(resource.get()));
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
             VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedKeys().size());
         }
@@ -632,9 +627,9 @@ namespace
             appManager->Map()->ResetQueries();
 
             auto uri = CreateMsResourceUri(c.first);
-            wrl::ComPtr<mwar::IResourceCandidate> candidate;
-            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
-            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadCandidateString(candidate.Get()));
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadResourceFilePath(resource.get()));
             VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedKeys().size());
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
         }
@@ -690,13 +685,7 @@ namespace
             L"ms-resource://Microsoft.WindowsAppRuntime.1.8/Microsoft.UI.Xaml/Resources/CoreUid",
             { { L"Text", L"app-other-version-uid" } });
 
-        xref_ptr<ModernResourceProvider> provider;
-        provider.attach(new ModernResourceProvider(nullptr));
-        provider->m_appResourceManager = appManager;
-        provider->m_appResourceContext = appManager->Context();
-        provider->m_frameworkPackageResourceManager = frameworkManager;
-        provider->m_frameworkPackageResourceContext = frameworkManager->Context();
-        VERIFY_SUCCEEDED(xstring_ptr::CloneBuffer(L"Microsoft.WindowsAppRuntime.CBS.2", &provider->m_frameworkPackageResourceMapName));
+        auto provider = CreateProvider(appManager.Get(), frameworkManager.Get(), L"Microsoft.WindowsAppRuntime.CBS.2");
 
         // 1. Versioned CBS package resolves both its non-CBS PRI ResourceMap name and its exact package name.
         for (const auto& c : std::vector<std::pair<const wchar_t*, const wchar_t*>>{
@@ -709,9 +698,9 @@ namespace
             appManager->Map()->ResetQueries();
 
             auto uri = CreateMsResourceUri(c.first);
-            wrl::ComPtr<mwar::IResourceCandidate> candidate;
-            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
-            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadCandidateString(candidate.Get()));
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadResourceFilePath(resource.get()));
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
             VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedKeys().size());
         }
@@ -726,9 +715,9 @@ namespace
             appManager->Map()->ResetQueries();
 
             auto uri = CreateMsResourceUri(c.first);
-            wrl::ComPtr<mwar::IResourceCandidate> candidate;
-            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
-            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadCandidateString(candidate.Get()));
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(provider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(c.second), ReadResourceFilePath(resource.get()));
             VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedKeys().size());
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
         }
@@ -759,14 +748,14 @@ namespace
 
         // 4. Versionless CBS package name ("Microsoft.WindowsAppRuntime.CBS") resolves versioned non-CBS map
         // while keeping other CBS versions and unrelated maps isolated.
-        VERIFY_SUCCEEDED(xstring_ptr::CloneBuffer(L"Microsoft.WindowsAppRuntime.CBS", &provider->m_frameworkPackageResourceMapName));
+        auto versionlessCbsProvider = CreateProvider(appManager.Get(), frameworkManager.Get(), L"Microsoft.WindowsAppRuntime.CBS");
         {
             frameworkManager->Map()->ResetQueries();
             appManager->Map()->ResetQueries();
             auto uri = CreateMsResourceUri(nonCbsThemeKey);
-            wrl::ComPtr<mwar::IResourceCandidate> candidate;
-            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
-            VERIFY_ARE_EQUAL(std::wstring(L"from-cbs-non-cbs-map"), ReadCandidateString(candidate.Get()));
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(versionlessCbsProvider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-cbs-non-cbs-map"), ReadResourceFilePath(resource.get()));
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), frameworkManager->Map()->QueriedKeys().size());
             VERIFY_ARE_EQUAL(static_cast<size_t>(0), appManager->Map()->QueriedKeys().size());
         }
@@ -774,9 +763,9 @@ namespace
             frameworkManager->Map()->ResetQueries();
             appManager->Map()->ResetQueries();
             auto uri = CreateMsResourceUri(exactCbsThemeKey);
-            wrl::ComPtr<mwar::IResourceCandidate> candidate;
-            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
-            VERIFY_IS_NULL(candidate.Get());
+            xref_ptr<IPALResource> resource;
+            VERIFY_ARE_EQUAL(E_NOTIMPL, versionlessCbsProvider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_IS_NULL(resource.get());
             VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedKeys().size());
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
         }
@@ -784,9 +773,9 @@ namespace
             frameworkManager->Map()->ResetQueries();
             appManager->Map()->ResetQueries();
             auto uri = CreateMsResourceUri(customMapKey);
-            wrl::ComPtr<mwar::IResourceCandidate> candidate;
-            VERIFY_SUCCEEDED(provider->TryGetResourceCandidate(uri.get(), candidate));
-            VERIFY_ARE_EQUAL(std::wstring(L"from-app-custom"), ReadCandidateString(candidate.Get()));
+            xref_ptr<IPALResource> resource;
+            VERIFY_SUCCEEDED(versionlessCbsProvider->TryGetLocalResource(uri.get(), resource.ReleaseAndGetAddressOf()));
+            VERIFY_ARE_EQUAL(std::wstring(L"from-app-custom"), ReadResourceFilePath(resource.get()));
             VERIFY_ARE_EQUAL(static_cast<size_t>(0), frameworkManager->Map()->QueriedKeys().size());
             VERIFY_ARE_EQUAL(static_cast<size_t>(1), appManager->Map()->QueriedKeys().size());
         }

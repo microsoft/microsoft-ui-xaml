@@ -272,6 +272,31 @@ HRESULT ModernResourceProvider::Create(
     return S_OK;
 }
 
+_Check_return_
+HRESULT ModernResourceProvider::Create(
+    _In_opt_ CCoreServices *pCore,
+    _In_opt_ mwar::IResourceManager* pAppResourceManager,
+    _In_opt_ mwar::IResourceContext* pAppResourceContext,
+    _In_opt_ mwar::IResourceManager* pFrameworkPackageResourceManager,
+    _In_opt_ mwar::IResourceContext* pFrameworkPackageResourceContext,
+    _In_ const xstring_ptr& frameworkPackageResourceMapName,
+    _Outptr_ ModernResourceProvider** ppResourceProvider)
+{
+    *ppResourceProvider = nullptr;
+
+    xref_ptr<ModernResourceProvider> resourceProvider;
+    resourceProvider.attach(new ModernResourceProvider(pCore));
+    resourceProvider->m_appResourceManager = pAppResourceManager;
+    resourceProvider->m_appResourceContext = pAppResourceContext;
+    resourceProvider->m_frameworkPackageResourceManager = pFrameworkPackageResourceManager;
+    resourceProvider->m_frameworkPackageResourceContext = pFrameworkPackageResourceContext;
+    resourceProvider->m_frameworkPackageResourceMapName = frameworkPackageResourceMapName;
+
+    *ppResourceProvider = resourceProvider.detach();
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT ModernResourceProvider::InitializeContext()
 {
     // ResourceContext instances are tied to the ResourceManager instance that created it
@@ -767,7 +792,7 @@ HRESULT ModernResourceProvider::TryGetLocalResource(
     {
         IFC_RETURN(CMRTResource::Create(pResourceUri, pResourceUri, resourceCandidate, ppResource));
 
-        if (gps->IsDebugTraceTypeActive(XCP_TRACE_RESOURCELOADING))
+        if (gps.Get() != nullptr && gps->IsDebugTraceTypeActive(XCP_TRACE_RESOURCELOADING))
         {
             xstring_ptr strResourceUri;
             IFC_RETURN(pResourceUri->GetCanonical(&strResourceUri));
@@ -778,7 +803,7 @@ HRESULT ModernResourceProvider::TryGetLocalResource(
     else
     {
         // If we couldn't find an MRT virtualized resource, fallback to looking at physical file paths
-        if (gps->IsDebugTraceTypeActive(static_cast<XDebugTraceType>(XCP_TRACE_RESOURCELOADING | XCP_TRACE_VERBOSE)))
+        if (gps.Get() != nullptr && gps->IsDebugTraceTypeActive(static_cast<XDebugTraceType>(XCP_TRACE_RESOURCELOADING | XCP_TRACE_VERBOSE)))
         {
             xstring_ptr strResourceUri;
             IFC_RETURN(pResourceUri->GetCanonical(&strResourceUri));
