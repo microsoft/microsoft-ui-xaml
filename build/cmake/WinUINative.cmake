@@ -138,6 +138,9 @@ function(_winui_configure_core_target target)
         "$<$<CONFIG:fre>:RESULT_DIAGNOSTICS_LEVEL=0>"
     )
     target_compile_options("${target}" PRIVATE
+        "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>:/GR->"
+        "$<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>>:/Gy;/Gw>"
+        "$<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CXX_COMPILER_ID:MSVC>>:/GF>"
         "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Xclang>"
         "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-fcoroutines>"
         "$<$<AND:$<COMPILE_LANG_AND_ID:CXX,Clang>,$<BOOL:${CMAKE_VS_PLATFORM_NAME}>>:/clang:-Wno-reorder-ctor;/clang:-Wno-missing-braces;/clang:-Wno-overloaded-virtual;/clang:-Wno-unknown-pragmas;/clang:-Wno-unused-function;/clang:-Wno-unused-local-typedef>"
