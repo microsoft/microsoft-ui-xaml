@@ -74,7 +74,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
             bool completed = drained.Task.Wait(TimeSpan.FromSeconds(5));
             Verify.IsTrue(completed, "The low-priority dispatcher work must finish.");
-            IdleSynchronizer.Wait();
+            if (completed)
+            {
+                IdleSynchronizer.Wait();
+            }
             return completed;
         }
 

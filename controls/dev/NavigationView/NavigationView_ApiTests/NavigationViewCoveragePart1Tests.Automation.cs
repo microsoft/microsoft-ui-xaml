@@ -80,7 +80,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                 }
 
-                var orphanPeer = Peer(Item("Outside any NavigationView"));
+                var orphan = Item("Outside any NavigationView");
+                var orphanPeer = Peer(orphan);
                 if (orphanPeer == null)
                 {
                     return;
@@ -94,6 +95,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsNull(orphanSelection.SelectionContainer);
                     Verify.IsFalse(orphanSelection.IsSelected);
                 }
+                global::System.GC.KeepAlive(orphan);
                 Verify.IsNull(nav.SelectedItem, "Querying a peer must not select an item.");
                 nav.SelectedItem = sibling;
                 header.IsSelected = true;

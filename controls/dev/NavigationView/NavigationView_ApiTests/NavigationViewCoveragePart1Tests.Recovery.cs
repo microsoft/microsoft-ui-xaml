@@ -20,28 +20,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             NavigationView nav = null;
             NavigationViewItem remaining = null;
+            NavigationViewItem retiredParent = null;
             NavigationViewItem retired = null;
             RunFixtureAction(() =>
             {
                 nav = CreateNavigationView();
                 remaining = Item("Live item");
                 var ancestor = Item("Ancestor");
-                var parent = Item("Nested parent");
-                ancestor.MenuItems.Add(parent);
+                retiredParent = Item("Nested parent");
+                ancestor.MenuItems.Add(retiredParent);
                 nav.MenuItems.Add(remaining);
                 nav.MenuItems.Add(ancestor);
                 Show(nav);
                 nav.Expand(ancestor);
                 nav.UpdateLayout();
-                Verify.IsNotNull(VisualTreeHelper.GetParent(parent), "The nested parent must be realized before its ancestor is removed.");
-                Verify.AreSame(parent, nav.MenuItemFromContainer(parent), "The nested parent initially belongs to this menu.");
+                Verify.IsNotNull(VisualTreeHelper.GetParent(retiredParent), "The nested parent must be realized before its ancestor is removed.");
+                Verify.AreSame(retiredParent, nav.MenuItemFromContainer(retiredParent), "The nested parent initially belongs to this menu.");
                 Verify.IsNull(nav.SelectedItem, "The fixture starts without a selection.");
 
                 retired = new NavigationViewItem { Content = "Preselected child of the retired subtree", IsSelected = true };
-                parent.MenuItems.Add(retired);
+                retiredParent.MenuItems.Add(retired);
                 Verify.IsTrue(nav.MenuItems.Remove(ancestor), "Remove the ancestor before the queued adoption of its preselected child.");
             });
-            if (!WaitForChildSelectionScan())
+            bool drained = WaitForChildSelectionScan();
+            GC.KeepAlive(retiredParent);
+            if (!drained)
             {
                 return;
             }
