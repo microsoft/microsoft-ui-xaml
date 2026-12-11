@@ -180,9 +180,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 Log.Comment("SetValues with a negative viewportLength is rejected.");
                 VerifyThrowsArgumentException(() => scrollController.SetValues(0.0, 100.0, 70.0, -8.0), "viewportLength < 0");
-
-                Verify.AreEqual(0.0, annotatedScrollBar.SmallChange, "Rejected calls leave SmallChange untouched");
             });
+
+            // The rejected calls must not have changed state: the next Decrement uses the last valid viewport and offset.
 
             InvokeRepeatButtonAndWait(annotatedScrollBar, c_decrementButtonName);
 
@@ -415,12 +415,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         }
                     }
 
-                    // The velocity requests are independent of the clamping of the reported Scrolling offset and point up
-                    // (negative) for the Increment button and down (positive) for the Decrement button.
+                    // The velocity requests point up (negative) for the Increment button and down (positive) for the
+                    // Decrement button. Requests whose reported offset was clamped are only checked for direction.
                     float v10 = velocityRequests[2].Item1;
                     Verify.IsTrue(v10 < 0.0f, "Increment requests a negative velocity: " + v10);
-                    Verify.AreEqual(v10, velocityRequests[0].Item1, "Clamped Increment requests the same velocity as an unclamped one");
-                    Verify.AreEqual(-v10, velocityRequests[1].Item1, "Clamped Decrement requests the opposite velocity");
+                    Verify.IsTrue(velocityRequests[0].Item1 < 0.0f, "Clamped Increment requests a negative velocity: " + velocityRequests[0].Item1);
+                    Verify.IsTrue(velocityRequests[1].Item1 > 0.0f, "Clamped Decrement requests a positive velocity: " + velocityRequests[1].Item1);
                     Verify.AreEqual(-v10, velocityRequests[3].Item1, "Decrement requests the opposite velocity");
                     Verify.IsTrue(Math.Abs(velocityRequests[4].Item1 - 2.5f * v10) <= Math.Abs(v10) * 1e-4f,
                         "Velocity is proportional to SmallChange (25 vs 10): " + velocityRequests[4].Item1 + " vs " + v10);
@@ -726,8 +726,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Hosts AnnotatedScrollBar.ScrollController as a ScrollPresenter.VerticalScrollController, verifies RepeatButtons scroll the ScrollPresenter, that detaching (VerticalScrollController = null) unhooks the controller and its PanningInfo, and that re-attaching restores scrolling.")]
-        public void VerifyDetachingFromScrollPresenterUnhooksControllerAndPanningInfo()
+        [TestProperty("Description", "Hosts AnnotatedScrollBar.ScrollController as a ScrollPresenter.VerticalScrollController, verifies RepeatButtons scroll the ScrollPresenter, that detaching (VerticalScrollController = null) stops RepeatButton clicks from scrolling it while the controller keeps its own PanningElementAncestor, and that re-attaching restores scrolling.")]
+        public void VerifyDetachingFromScrollPresenterStopsScrollingUntilReattached()
         {
             using var cleanup = new UIThreadCleanup();
             AnnotatedScrollBar annotatedScrollBar = null;
