@@ -95,6 +95,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyNullItemContainersShowDataPlaceholderState)
             TEST_METHOD_PROPERTY(L"Description", L"With a StackPanel and an ItemsStackPanel items panel, a ListView item container whose data item is null (replaced or inserted as null) is in the DataPlaceholder state and every other container (including one whose item was restored) in DataAvailable.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyListBoxSelectAll)
+            TEST_METHOD_PROPERTY(L"Description", L"ListBox.SelectAll fails with E_NOT_SUPPORTED in Single mode without changing the selection or raising SelectionChanged, and selects every item of an empty selection with one SelectionChanged in Multiple and Extended mode.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyListBoxAnchorFollowsItemsChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"In an Extended ListBox, Shift+arrow ranges start at the clicked anchor item after items are inserted or removed before or after it; Shift+Up above the anchor selects up to the anchor; replacing or removing the selected anchor item drops it from the selection, after Clear a new click and Shift+Down select a fresh range, an insertion at the anchor index moves the anchor with its item, replacing another item keeps the anchor, and replacing or removing the anchor item drops the anchor so the next Shift range starts at the first item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyListBoxKeyboardSelectionModifiers)
+            TEST_METHOD_PROPERTY(L"Description", L"Enter toggles the focused item in a Multiple ListBox, Ctrl+Space toggles it in Single mode, Ctrl+Shift+click adds the anchor range to the selection in Extended mode, Ctrl+Shift+Space inside the selected anchor range changes nothing, and Shift+Up replaces a selection that includes an item outside the anchor range while Ctrl+Shift+Up adds the range to it.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyHandledKeyDownIsIgnoredByListBox)
+            TEST_METHOD_PROPERTY(L"Description", L"A KeyDown already handled before reaching the ListBox does not change selection or focus; unhandled, the same key moves the selection.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyListBoxClickOnForeignSelectorItemContainer)
+            TEST_METHOD_PROPERTY(L"Description", L"A ListBox whose containers are ComboBoxItems selects and pointer-focuses a clicked container, and a Ctrl+click deselects it.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyComboBoxItemIgnoresPointerHandledByContent)
+            TEST_METHOD_PROPERTY(L"Description", L"A click on a Button inside an open ComboBox's item raises Click once without selecting the item or closing the drop-down, a click on an item whose own PointerReleased handling marks the release handled does not select it or close the drop-down either, and a click on a plain item selects it and closes the drop-down.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

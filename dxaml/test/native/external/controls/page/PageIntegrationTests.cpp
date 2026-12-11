@@ -14,8 +14,11 @@
 
 #include "FileLoader.h"
 #include "WUCRenderingScopeGuard.h"
+#include <HostingCoverageTestHelpers.h>
+#include <RuntimeEnabledFeatureOverride.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
+using namespace Microsoft::UI::Xaml::Tests::Common::HostingCoverage;
 using namespace Microsoft::UI::Xaml::Media;
 using namespace test_infra;
 
@@ -288,6 +291,217 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void PageIntegrationTests::PageRendersBackground()
     {
         PageRendersBackgroundCommon();
+    }
+
+    void PageIntegrationTests::VerifyFullWindowPageLaidOutToWindowBoundsTracksResize()
+    {
+        TestCleanupWrapper cleanup;
+
+#ifndef DBG
+        WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped,
+            L"Only debug builds of Microsoft.UI.Xaml.dll honor the ShrinkApplicationViewVisibleBounds feature.");
+#else
+        auto restoreForeground = wil::scope_exit([]() { RestoreHostForegroundNoThrow(); });
+
+        // The page is the content of a desktop Window owned by the test, so it is associated with a Window.
+        ScopedDesktopWindow window;
+        xaml_controls::Page^ page = nullptr;
+        xaml_controls::Border^ child = nullptr;
+        xaml_controls::CommandBar^ topAppBar = nullptr;
+        xaml_controls::CommandBar^ bottomAppBar = nullptr;
+        xaml::XamlRoot^ xamlRoot = nullptr;
+        wf::EventRegistrationToken changedToken = {};
+        auto changedCount = std::make_shared<int>(0);
+        auto releaseContent = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    if (xamlRoot != nullptr && changedToken.Value != 0)
+                    {
+                        xamlRoot->Changed -= changedToken;
+                    }
+                    xamlRoot = nullptr;
+                    page = nullptr;
+                    child = nullptr;
+                    topAppBar = nullptr;
+                    bottomAppBar = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the page on the UI thread failed.");
+            }
+        });
+        // In debug builds this feature lays pages out to the window bounds; the destructor restores its previous state.
+        RuntimeEnabledFeatureOverride layoutToWindowBounds;
+
+        struct Layout
+        {
+            int pageWidth = -1;
+            int pageHeight = -1;
+            int childX = -1;
+            int childY = -1;
+            int childWidth = -1;
+            int childHeight = -1;
+            int topHeight = -1;
+            int bottomHeight = -1;
+            int rootWidth = -1;
+            int rootHeight = -1;
+            int changedCount = -1;
+        };
+        auto readLayout = [&](const wchar_t* label)
+        {
+            Layout layout;
+            RunOnUIThread([&]()
+            {
+                const auto origin = child->TransformToVisual(page)->TransformPoint(wf::Point(0, 0));
+                layout.pageWidth = static_cast<int>(page->ActualWidth);
+                layout.pageHeight = static_cast<int>(page->ActualHeight);
+                layout.childX = static_cast<int>(origin.X);
+                layout.childY = static_cast<int>(origin.Y);
+                layout.childWidth = static_cast<int>(child->ActualWidth);
+                layout.childHeight = static_cast<int>(child->ActualHeight);
+                layout.topHeight = static_cast<int>(topAppBar->ActualHeight);
+                layout.bottomHeight = static_cast<int>(bottomAppBar->ActualHeight);
+                layout.rootWidth = static_cast<int>(xamlRoot->Size.Width);
+                layout.rootHeight = static_cast<int>(xamlRoot->Size.Height);
+                layout.changedCount = *changedCount;
+            });
+            LOG_OUTPUT(L"%s: page %dx%d, child at (%d,%d) %dx%d, app bars %d/%d, XamlRoot %dx%d, XamlRoot.Changed %d", label,
+                layout.pageWidth, layout.pageHeight, layout.childX, layout.childY, layout.childWidth, layout.childHeight,
+                layout.topHeight, layout.bottomHeight, layout.rootWidth, layout.rootHeight, layout.changedCount);
+            return layout;
+        };
+
+        HRESULT activateResult = E_FAIL;
+        RunOnUIThread([&]()
+        {
+            window.Create();
+            page = ref new xaml_controls::Page();
+            child = ref new xaml_controls::Border();
+            page->Content = child;
+            topAppBar = ref new xaml_controls::CommandBar();
+            topAppBar->Content = L"Top";
+            page->TopAppBar = topAppBar;
+            bottomAppBar = ref new xaml_controls::CommandBar();
+            bottomAppBar->Content = L"Bottom";
+            page->BottomAppBar = bottomAppBar;
+            window->Content = page;
+            activateResult = CallAndGetHResult([&]() { window->Activate(); });
+        });
+        VERIFY_SUCCEEDED(activateResult);
+        VERIFY_IS_TRUE(WaitForUICondition([&]()
+        {
+            return page->XamlRoot != nullptr && page->ActualHeight > 0 && child->ActualHeight > 0 && topAppBar->ActualHeight > 0 && bottomAppBar->ActualHeight > 0;
+        }, L"the page and its app bars to be laid out"));
+        RunOnUIThread([&]()
+        {
+            xamlRoot = page->XamlRoot;
+            changedToken = xamlRoot->Changed += ref new wf::TypedEventHandler<xaml::XamlRoot^, xaml::XamlRootChangedEventArgs^>(
+                [changedCount](xaml::XamlRoot^, xaml::XamlRootChangedEventArgs^) { ++*changedCount; });
+        });
+
+        // A full-window page keeps its content clear of its closed app bars.
+        const Layout initial = readLayout(L"Initial");
+        VERIFY_ARE_EQUAL(initial.rootWidth, initial.pageWidth);
+        VERIFY_ARE_EQUAL(initial.rootHeight, initial.pageHeight);
+        VERIFY_ARE_EQUAL(0, initial.childX);
+        VERIFY_ARE_EQUAL(initial.topHeight, initial.childY);
+        VERIFY_ARE_EQUAL(initial.pageWidth, initial.childWidth);
+        VERIFY_ARE_EQUAL(initial.pageHeight - initial.topHeight - initial.bottomHeight, initial.childHeight);
+
+        // Laid out to the window bounds, the content fills the whole page, app bars included.
+        layoutToWindowBounds.Initialize(RuntimeFeatureBehavior::RuntimeEnabledFeature::ShrinkApplicationViewVisibleBounds, true);
+        RunOnUIThread([&]() { page->InvalidateMeasure(); });
+        VERIFY_IS_TRUE(WaitForUICondition([&]() { return child->ActualHeight == page->ActualHeight; }, L"the content to fill the page"));
+        const Layout toWindowBounds = readLayout(L"Laid out to the window bounds");
+        VERIFY_ARE_EQUAL(0, toWindowBounds.childX);
+        VERIFY_ARE_EQUAL(0, toWindowBounds.childY);
+        VERIFY_ARE_EQUAL(toWindowBounds.pageWidth, toWindowBounds.childWidth);
+        VERIFY_ARE_EQUAL(toWindowBounds.pageHeight, toWindowBounds.childHeight);
+
+        // Resizing the window changes the XamlRoot; the page follows the new size and still fills it.
+        HRESULT resizeResult = E_FAIL;
+        RunOnUIThread([&]() { resizeResult = CallAndGetHResult([&]() { window->AppWindow->ResizeClient({ 520, 400 }); }); });
+        VERIFY_SUCCEEDED(resizeResult);
+        VERIFY_IS_TRUE(WaitForUICondition([&]()
+        {
+            return static_cast<int>(page->ActualWidth) != toWindowBounds.pageWidth
+                && static_cast<int>(page->ActualWidth) == static_cast<int>(xamlRoot->Size.Width)
+                && static_cast<int>(page->ActualHeight) == static_cast<int>(xamlRoot->Size.Height);
+        }, L"the page to take the new window size"));
+        TestServices::WindowHelper->WaitForIdle();
+        const Layout resized = readLayout(L"Resized");
+        VERIFY_IS_GREATER_THAN(resized.changedCount, toWindowBounds.changedCount);
+        VERIFY_ARE_EQUAL(resized.rootWidth, resized.pageWidth);
+        VERIFY_ARE_EQUAL(resized.rootHeight, resized.pageHeight);
+        VERIFY_ARE_EQUAL(0, resized.childY);
+        VERIFY_ARE_EQUAL(resized.pageWidth, resized.childWidth);
+        VERIFY_ARE_EQUAL(resized.pageHeight, resized.childHeight);
+
+        // Back to the visible bounds, the content is clear of the app bars again.
+        layoutToWindowBounds.Initialize(RuntimeFeatureBehavior::RuntimeEnabledFeature::ShrinkApplicationViewVisibleBounds, false);
+        RunOnUIThread([&]() { page->InvalidateMeasure(); });
+        VERIFY_IS_TRUE(WaitForUICondition([&]() { return child->ActualHeight < page->ActualHeight; }, L"the content to leave room for the app bars"));
+        const Layout visibleBounds = readLayout(L"Visible bounds again");
+        VERIFY_ARE_EQUAL(visibleBounds.topHeight, visibleBounds.childY);
+        VERIFY_ARE_EQUAL(visibleBounds.pageHeight - visibleBounds.topHeight - visibleBounds.bottomHeight, visibleBounds.childHeight);
+#endif
+    }
+
+    void PageIntegrationTests::VerifyPageDataContextFlowsToAppBars()
+    {
+        TestCleanupWrapper cleanup;
+
+        // The app bars are not children of the Page, so they do not inherit its DataContext through the tree.
+        auto describe = [](Platform::Object^ dataContext)
+        {
+            auto value = dynamic_cast<wf::IPropertyValue^>(dataContext);
+            return value == nullptr ? std::wstring(dataContext == nullptr ? L"<null>" : L"<not a string>") : std::wstring(value->GetString()->Data());
+        };
+
+        std::wstring initialTop;
+        std::wstring initialBottom;
+        std::wstring firstTop;
+        std::wstring firstBottom;
+        std::wstring secondTop;
+        std::wstring secondBottom;
+        std::wstring loneTop;
+
+        RunOnUIThread([&]()
+        {
+            auto page = ref new xaml_controls::Page();
+            auto topAppBar = ref new xaml_controls::AppBar();
+            auto bottomAppBar = ref new xaml_controls::CommandBar();
+            page->TopAppBar = topAppBar;
+            page->BottomAppBar = bottomAppBar;
+            initialTop = describe(topAppBar->DataContext);
+            initialBottom = describe(bottomAppBar->DataContext);
+
+            page->DataContext = L"First";
+            firstTop = describe(topAppBar->DataContext);
+            firstBottom = describe(bottomAppBar->DataContext);
+
+            page->DataContext = L"Second";
+            secondTop = describe(topAppBar->DataContext);
+            secondBottom = describe(bottomAppBar->DataContext);
+
+            auto pageWithTopAppBarOnly = ref new xaml_controls::Page();
+            auto loneTopAppBar = ref new xaml_controls::AppBar();
+            pageWithTopAppBarOnly->TopAppBar = loneTopAppBar;
+            pageWithTopAppBarOnly->DataContext = L"Lone";
+            loneTop = describe(loneTopAppBar->DataContext);
+        });
+
+        VERIFY_ARE_EQUAL(std::wstring(L"<null>"), initialTop);
+        VERIFY_ARE_EQUAL(std::wstring(L"<null>"), initialBottom);
+        VERIFY_ARE_EQUAL(std::wstring(L"First"), firstTop);
+        VERIFY_ARE_EQUAL(std::wstring(L"First"), firstBottom);
+        VERIFY_ARE_EQUAL(std::wstring(L"Second"), secondTop);
+        VERIFY_ARE_EQUAL(std::wstring(L"Second"), secondBottom);
+        VERIFY_ARE_EQUAL(std::wstring(L"Lone"), loneTop);
     }
 
     // Rectangle is placed entirely by Page layout

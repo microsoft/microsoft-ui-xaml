@@ -45,6 +45,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyOrientationAndClickablePointFromPeer)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that the Slider automation peer reports the Slider's current Orientation and follows Orientation changes, and that it reports no clickable point (NaN, NaN) for either orientation.")
+        END_TEST_METHOD()
+
     private:
         void SetupAutomateSlider(xaml_controls::Slider^* slider);
     };

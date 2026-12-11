@@ -408,4 +408,52 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void SliderAutomationIntegrationTests::VerifyOrientationAndClickablePointFromPeer()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        SetupAutomateSlider(&slider);
+
+        std::vector<xaml_automation_peers::AutomationOrientation> orientations;
+        std::vector<wf::Point> clickablePoints;
+        bool isSliderPeer = false;
+
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(slider);
+            isSliderPeer = dynamic_cast<xaml_automation_peers::SliderAutomationPeer^>(peer) != nullptr;
+
+            // The peer reads the Slider's Orientation on every call, so it follows later Orientation changes.
+            const xaml_controls::Orientation sequence[] = {
+                xaml_controls::Orientation::Horizontal,
+                xaml_controls::Orientation::Vertical,
+                xaml_controls::Orientation::Horizontal };
+            for (auto orientation : sequence)
+            {
+                if (slider->Orientation != orientation)
+                {
+                    slider->Orientation = orientation;
+                }
+                orientations.push_back(peer->GetOrientation());
+                clickablePoints.push_back(peer->GetClickablePoint());
+            }
+        });
+
+        VERIFY_IS_TRUE(isSliderPeer);
+        VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(orientations.size()));
+        VERIFY_IS_TRUE(orientations[0] == xaml_automation_peers::AutomationOrientation::Horizontal);
+        VERIFY_IS_TRUE(orientations[1] == xaml_automation_peers::AutomationOrientation::Vertical);
+        VERIFY_IS_TRUE(orientations[2] == xaml_automation_peers::AutomationOrientation::Horizontal);
+
+        // A click anywhere on a Slider moves its value, so the Slider peer reports that it has no clickable point:
+        // (NaN, NaN), the UIA convention for "no clickable point", instead of the base peer's bounding-box center.
+        for (const auto& point : clickablePoints)
+        {
+            LOG_OUTPUT(L"Clickable point: (%f, %f)", point.X, point.Y);
+            VERIFY_IS_TRUE(std::isnan(point.X));
+            VERIFY_IS_TRUE(std::isnan(point.Y));
+        }
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider
