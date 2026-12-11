@@ -9,6 +9,8 @@
 #include <TestEvent.h>
 #include <RenderingProbeTestHelpers.h>
 #include "FileLoader.h"
+#include <Microsoft.UI.Composition.h>
+#include <WindowsNumerics.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <Microsoft.UI.Xaml.media.dxinterop.h>
@@ -825,6 +827,157 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"Showing the video created %I64u sprite visual(s) and %I64u surface brush(es)", Delta(before, playing, SpriteVisual), Delta(before, playing, SurfaceBrush));
             VERIFY_IS_GREATER_THAN_OR_EQUAL(Delta(before, playing, SpriteVisual), 1ULL);
             VERIFY_IS_GREATER_THAN_OR_EQUAL(Delta(before, playing, SurfaceBrush), 1ULL);
+        }
+
+        void GraphicsResourceCountersIntegrationTests::ProfilerTracesRemovedChildVisualAndReparentedCompNode()
+        {
+            TestCleanupWrapper cleanup;
+
+            Canvas^ root = nullptr;
+            Border^ host = nullptr;
+            Border^ outer = nullptr;
+            Border^ inner = nullptr;
+            uint64_t childVisualId = 0;
+            auto releaseScene = wil::scope_exit([&]() { ReleaseOnUIThreadNoThrow([&]() { host = nullptr; outer = nullptr; inner = nullptr; root = nullptr; }); });
+            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+            {
+                root = ref new Canvas();
+                root->Width = 300;
+                root->Height = 200;
+
+                // An element that hosts an app child visual.
+                host = ref new Border();
+                host->Width = 50;
+                host->Height = 50;
+                auto compositor = Hosting::ElementCompositionPreview::GetElementVisual(host)->Compositor;
+                auto sprite = compositor->CreateSpriteVisual();
+                sprite->Size = ::Windows::Foundation::Numerics::float2(10, 10);
+                Hosting::ElementCompositionPreview::SetElementChildVisual(host, sprite);
+                Microsoft::WRL::ComPtr<ABI::Microsoft::UI::Composition::IVisual> abiVisual;
+                if (SUCCEEDED(reinterpret_cast<IInspectable*>(sprite)->QueryInterface(IID_PPV_ARGS(&abiVisual))))
+                {
+                    // The profiler identifies a visual by its IVisual interface pointer.
+                    childVisualId = reinterpret_cast<uint64_t>(abiVisual.Get());
+                }
+                root->Children->Append(host);
+
+                // Both elements have depth, so each has a comp node of its own; the inner one is a child of the outer one.
+                outer = ref new Border();
+                outer->Width = 100;
+                outer->Height = 60;
+                outer->Background = ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 255, 255, 255 });
+                outer->Translation = ::Windows::Foundation::Numerics::float3(0, 0, 8);
+                Canvas::SetLeft(outer, 100);
+                Canvas::SetTop(outer, 20);
+                inner = ref new Border();
+                inner->Width = 40;
+                inner->Height = 20;
+                inner->Background = ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 0, 0, 255 });
+                inner->Translation = ::Windows::Foundation::Numerics::float3(0, 0, 4);
+                outer->Child = inner;
+                root->Children->Append(outer);
+                TestServices::WindowHelper->WindowContent = root;
+            }));
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_ARE_NOT_EQUAL(0ULL, childVisualId);
+
+            std::vector<ProfilerEvent> removalEvents;
+            std::vector<ProfilerEvent> reparentEvents;
+            {
+                XamlProfilerTraceSession session(L"");
+                session.Start();
+                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+                {
+                    unsigned int index = 0;
+                    if (root->Children->IndexOf(host, &index))
+                    {
+                        root->Children->RemoveAt(index);
+                    }
+                }));
+                TestServices::WindowHelper->WaitForIdle();
+                removalEvents = session.StopAndCollect();
+            }
+            {
+                XamlProfilerTraceSession session(L"");
+                session.Start();
+                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { outer->Translation = ::Windows::Foundation::Numerics::float3(0, 0, 0); }));
+                TestServices::WindowHelper->WaitForIdle();
+                reparentEvents = session.StopAndCollect();
+            }
+
+            size_t childRemoved = 0;
+            for (const auto& e : removalEvents)
+            {
+                childRemoved += (e.name == L"WucVisualChildRemoved" && e.childVisualId == childVisualId) ? 1 : 0;
+            }
+            LOG_OUTPUT(L"Removing the host: %Iu event(s), %Iu WucVisualChildRemoved for its child visual 0x%I64x", removalEvents.size(), childRemoved, childVisualId);
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(childRemoved, static_cast<size_t>(1));
+
+            const size_t compNodeInserted = CountEvents(reparentEvents, L"CompNodeChildInserted");
+            LOG_OUTPUT(L"Dropping the outer depth: %Iu event(s), %Iu CompNodeChildInserted", reparentEvents.size(), compNodeInserted);
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(compNodeInserted, static_cast<size_t>(1));
+            // The inner element still renders its own fill.
+            VERIFY_ARE_EQUAL(0xFF0000FFu, CaptureCenterPixel(inner));
+        }
+
+        void GraphicsResourceCountersIntegrationTests::ProfilerTracesCompNodeOfClosingPopupTransition()
+        {
+            TestCleanupWrapper cleanup;
+
+            Canvas^ root = nullptr;
+            Primitives::Popup^ popup = nullptr;
+            auto releaseScene = wil::scope_exit([&]()
+            {
+                ReleaseOnUIThreadNoThrow([&]()
+                {
+                    if (popup != nullptr)
+                    {
+                        popup->IsOpen = false;
+                    }
+                    popup = nullptr;
+                    root = nullptr;
+                });
+            });
+            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+            {
+                root = ref new Canvas();
+                root->Width = 300;
+                root->Height = 200;
+                popup = ref new Primitives::Popup();
+                popup->ShouldConstrainToRootBounds = true;
+                auto transitions = ref new Media::Animation::TransitionCollection();
+                transitions->Append(ref new Media::Animation::PopupThemeTransition());
+                popup->ChildTransitions = transitions;
+                auto child = ref new Border();
+                child->Width = 60;
+                child->Height = 40;
+                child->Background = ref new Media::SolidColorBrush(::Windows::UI::Color{ 255, 0, 128, 0 });
+                popup->Child = child;
+                Canvas::SetLeft(popup, 40);
+                Canvas::SetTop(popup, 40);
+                root->Children->Append(popup);
+                TestServices::WindowHelper->WindowContent = root;
+            }));
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { popup->IsOpen = true; }));
+            TestServices::WindowHelper->WaitForIdle();
+
+            std::vector<ProfilerEvent> events;
+            bool isOpen = true;
+            {
+                XamlProfilerTraceSession session(L"");
+                session.Start();
+                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { popup->IsOpen = false; }));
+                // WaitForIdle also waits for the closing transition to finish.
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { isOpen = popup->IsOpen; }));
+                events = session.StopAndCollect();
+            }
+
+            const size_t compNodeInserted = CountEvents(events, L"CompNodeChildInserted");
+            LOG_OUTPUT(L"Closing the popup: %Iu event(s), %Iu CompNodeChildInserted", events.size(), compNodeInserted);
+            VERIFY_IS_FALSE(isOpen);
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(compNodeInserted, static_cast<size_t>(1));
         }
     }
 } } } } }

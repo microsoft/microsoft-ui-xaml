@@ -82,6 +82,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     L"While the XAML profiler provider is enabled, a MediaPlayerElement that plays a local video shows it through a "
                     L"sprite visual with a surface brush: GetResourceSnapShot counts at least one more of each.")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ProfilerTracesRemovedChildVisualAndReparentedCompNode)
+                TEST_METHOD_PROPERTY(L"Description",
+                    L"While the XAML profiler provider is enabled, removing an element that hosts an app child visual "
+                    L"(ElementCompositionPreview.SetElementChildVisual) writes a WucVisualChildRemoved event for that visual, and "
+                    L"dropping the depth (Translation Z) of an element whose child keeps its own depth moves the child's comp node "
+                    L"to the parent (CompNodeChildInserted) while the child keeps rendering in place.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ProfilerTracesCompNodeOfClosingPopupTransition)
+                TEST_METHOD_PROPERTY(L"Description",
+                    L"While the XAML profiler provider is enabled, closing a Popup whose child plays a PopupThemeTransition while "
+                    L"the popup closes inserts a comp node that positions the transition (CompNodeChildInserted), and the popup "
+                    L"reports that it closed.")
+            END_TEST_METHOD()
         };
     }
 } } } } }
