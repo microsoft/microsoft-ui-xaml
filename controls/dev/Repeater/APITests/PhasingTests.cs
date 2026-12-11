@@ -237,6 +237,288 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: the item template has no x:Bind, and an ElementPrepared handler attaches a data template component to
+        //           each newly prepared element (three phases for odd items, a single phase for even items).
+        // Expected: the repeater still phases those components: each one is recycled and then gets phase 0 with its item
+        //           and index; odd items then get phases 1 and 2, in order and with the same item; even items get no
+        //           further phase.
+        // A failure means: components attached while an element is prepared (as code-generated or custom binding helpers
+        //                  can do) would never be bound.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a data template component attached in ElementPrepared receives Recycle, phase 0 with its item and index, and its later phases.")]
+        public void ValidateDataTemplateComponentSetInElementPreparedIsPhased()
+        {
+            const int itemCount = 6;
+            var items = Enumerable.Range(0, itemCount).Select(i => new PhasedItem(i)).ToList();
+            var calls = new List<PhaseCall>();
+            var lastPhasesDone = new ManualResetEvent(false);
+            ItemsRepeater repeater = null;
+            int attachedCount = 0;
+            Action onCall = () =>
+            {
+                var oddItemsDone = calls.Where(c => !c.IsRecycle && c.Phase == 2).Select(c => ((PhasedItem)c.Item).Value).Distinct().Count();
+                if (oddItemsDone == itemCount / 2)
+                {
+                    lastPhasesDone.Set();
+                }
+            };
+            global::Windows.Foundation.TypedEventHandler<ItemsRepeater, ItemsRepeaterElementPreparedEventArgs> onPrepared = (sender, args) =>
+            {
+                if (XamlBindingHelper.GetDataTemplateComponent(args.Element) == null)
+                {
+                    attachedCount++;
+                    int phaseCount = args.Index % 2 == 1 ? 3 : 1;
+                    XamlBindingHelper.SetDataTemplateComponent(args.Element, new RecordingPhasedComponent(phaseCount, calls, onCall));
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater() {
+                    ItemsSource = items,
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <Button Width='100' Height='50'/>
+                        </DataTemplate>"),
+                    Layout = new StackLayout(),
+                };
+                repeater.ElementPrepared += onPrepared;
+                Content = new ItemsRepeaterScrollHost()
+                {
+                    Width = 400,
+                    Height = 400,
+                    ScrollViewer = new ScrollViewer { Content = repeater }
+                };
+            });
+
+            bool completed = lastPhasesDone.WaitOne(TimeSpan.FromSeconds(10));
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater.ElementPrepared -= onPrepared;
+                foreach (var call in calls)
+                {
+                    Log.Comment(call.IsRecycle ? $"Component {call.Component.Id}: Recycle" : $"Component {call.Component.Id}: phase {call.Phase} item {((PhasedItem)call.Item)?.Value} index {call.ItemIndex}");
+                }
+                Verify.IsTrue(completed, "Every odd item reached its last phase.");
+                Verify.IsGreaterThanOrEqual(attachedCount, itemCount, "A component was attached for every item.");
+
+                for (int i = 0; i < itemCount; i++)
+                {
+                    var element = repeater.TryGetElement(i);
+                    Verify.IsNotNull(element, $"Item {i} is realized.");
+                    var component = XamlBindingHelper.GetDataTemplateComponent(element) as RecordingPhasedComponent;
+                    Verify.IsNotNull(component, $"Item {i} has the attached component.");
+                    var componentCalls = calls.Where(c => c.Component == component).ToList();
+                    Verify.IsGreaterThanOrEqual(componentCalls.Count, 2, $"Item {i}'s component was called.");
+                    Verify.IsTrue(componentCalls[0].IsRecycle, $"Item {i}'s component is recycled first.");
+                    Verify.IsFalse(componentCalls[1].IsRecycle);
+                    Verify.AreEqual(0, componentCalls[1].Phase, $"Item {i}'s component then gets phase 0.");
+
+                    int lastPhase0 = componentCalls.FindLastIndex(c => !c.IsRecycle && c.Phase == 0);
+                    Verify.IsTrue(componentCalls[lastPhase0 - 1].IsRecycle, "Phase 0 follows a Recycle.");
+                    Verify.AreSame(items[i], componentCalls[lastPhase0].Item, $"Phase 0 binds item {i}.");
+                    Verify.AreEqual(i, componentCalls[lastPhase0].ItemIndex, $"Phase 0 gets index {i}.");
+
+                    var laterPhases = componentCalls.Skip(lastPhase0 + 1).ToList();
+                    Verify.IsFalse(laterPhases.Any(c => c.IsRecycle), "No Recycle after the last phase 0.");
+                    var expectedPhases = i % 2 == 1 ? new int[] { 1, 2 } : new int[0];
+                    Verify.AreEqual(string.Join(",", expectedPhases), string.Join(",", laterPhases.Select(c => c.Phase)), $"Item {i}'s later phases.");
+                    foreach (var call in laterPhases)
+                    {
+                        Verify.AreSame(items[i], call.Item, $"Phase {call.Phase} binds item {i}.");
+                    }
+                }
+
+                Content = null;
+            });
+        }
+
+        // Scenario: with every item realized (virtualization disabled) and the view scrolled to the end, switch to an
+        //           item template whose elements have two phases, so that all elements wait for phase 1 at once and the
+        //           elements at the end of the list (the visible ones) were created last.
+        // Expected: every element whose bounds intersect the viewport gets phase 1 before any element outside it.
+        // A failure means: x:Phase work would be spent on off-screen items first and visible items would stay partially
+        //                  bound longer.
+        [TestMethod]
+        [TestProperty("Description", "Verifies pending phase work is done first for the elements in the visible window.")]
+        public void ValidatePendingPhasesInVisibleWindowRunFirst()
+        {
+            const int itemCount = 12;
+            const double itemHeight = 50;
+            var items = Enumerable.Range(0, itemCount).Select(i => new PhasedItem(i)).ToList();
+            var calls = new List<PhaseCall>();
+            var phase1Order = new List<int>();
+            var allPhase1Done = new ManualResetEvent(false);
+            var viewChanged = new ManualResetEvent(false);
+            ItemsRepeater repeater = null;
+            ScrollViewer scrollViewer = null;
+            Action onCall = () =>
+            {
+                var last = calls[calls.Count - 1];
+                if (!last.IsRecycle && last.Phase == 1)
+                {
+                    phase1Order.Add(((PhasedItem)last.Item).Value);
+                    if (phase1Order.Count == itemCount)
+                    {
+                        allPhase1Done.Set();
+                    }
+                }
+            };
+            EventHandler<ScrollViewerViewChangedEventArgs> onViewChanged = (sender, args) =>
+            {
+                if (!args.IsIntermediate)
+                {
+                    viewChanged.Set();
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater() {
+                    ItemsSource = items,
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <Border Width='100' Height='50'/>
+                        </DataTemplate>"),
+                    Layout = new StackLayout() { IsVirtualizationEnabled = false },
+                    VerticalCacheLength = 0
+                };
+                scrollViewer = new ScrollViewer() { Content = repeater, Width = 200, Height = 225 };
+                scrollViewer.ViewChanged += onViewChanged;
+                Content = scrollViewer;
+                Content.UpdateLayout();
+                Verify.AreEqual(itemCount * itemHeight - 225, scrollViewer.ScrollableHeight);
+                scrollViewer.ChangeView(null, scrollViewer.ScrollableHeight, null, disableAnimation: true);
+            });
+
+            Verify.IsTrue(viewChanged.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for ViewChanged.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(itemCount * itemHeight - 225, scrollViewer.VerticalOffset, "Scrolled to the end.");
+                repeater.ItemTemplate = new RecordingPhasedElementFactory(2, calls, onCall);
+                Content.UpdateLayout();
+            });
+
+            bool completed = allPhase1Done.WaitOne(TimeSpan.FromSeconds(10));
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                double viewportTop = scrollViewer.VerticalOffset;
+                double viewportBottom = viewportTop + scrollViewer.ViewportHeight;
+                Log.Comment($"Viewport: {viewportTop} - {viewportBottom}; phase 1 order: {string.Join(",", phase1Order)}");
+                Verify.IsTrue(completed, "Every element got phase 1.");
+                Verify.AreEqual(itemCount, phase1Order.Distinct().Count(), "Each element got phase 1 once.");
+
+                var visible = new List<int>();
+                for (int i = 0; i < itemCount; i++)
+                {
+                    var element = repeater.TryGetElement(i);
+                    Verify.IsNotNull(element, $"Item {i} is realized.");
+                    double top = element.TransformToVisual(repeater).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y;
+                    Verify.AreEqual(i * itemHeight, top, $"Item {i} position.");
+                    if (top + itemHeight > viewportTop && top < viewportBottom)
+                    {
+                        visible.Add(i);
+                    }
+                }
+                Log.Comment("Visible items: " + string.Join(",", visible));
+                Verify.IsGreaterThan(visible.Count, 0);
+                Verify.IsLessThan(visible.Count, itemCount);
+                int lastVisible = visible.Max(i => phase1Order.IndexOf(i));
+                int firstHidden = Enumerable.Range(0, itemCount).Except(visible).Min(i => phase1Order.IndexOf(i));
+                Verify.IsLessThan(lastVisible, firstHidden, "Visible elements get phase 1 before the elements outside the viewport.");
+
+                scrollViewer.ViewChanged -= onViewChanged;
+                Content = null;
+            });
+        }
+
+        private sealed partial class PhasedItem
+        {
+            public PhasedItem(int value)
+            {
+                Value = value;
+            }
+
+            public int Value { get; }
+
+            public override string ToString()
+            {
+                return "Item " + Value;
+            }
+        }
+
+        private sealed class PhaseCall
+        {
+            public RecordingPhasedComponent Component { get; set; }
+            public bool IsRecycle { get; set; }
+            public object Item { get; set; }
+            public int ItemIndex { get; set; }
+            public int Phase { get; set; }
+        }
+
+        // Records Recycle and ProcessBindings calls; phases run from 0 to phaseCount - 1.
+        private partial class RecordingPhasedComponent : IDataTemplateComponent
+        {
+            private static int s_nextId;
+            private readonly int _phaseCount;
+            private readonly List<PhaseCall> _calls;
+            private readonly Action _onCall;
+
+            public RecordingPhasedComponent(int phaseCount, List<PhaseCall> calls, Action onCall)
+            {
+                _phaseCount = phaseCount;
+                _calls = calls;
+                _onCall = onCall;
+                Id = ++s_nextId;
+            }
+
+            public int Id { get; }
+
+            public void Recycle()
+            {
+                _calls.Add(new PhaseCall() { Component = this, IsRecycle = true, Phase = -1 });
+                _onCall?.Invoke();
+            }
+
+            public void ProcessBindings(object item, int itemIndex, int phase, out int nextPhase)
+            {
+                _calls.Add(new PhaseCall() { Component = this, Item = item, ItemIndex = itemIndex, Phase = phase });
+                nextPhase = phase >= _phaseCount - 1 ? -1 : phase + 1;
+                _onCall?.Invoke();
+            }
+        }
+
+        private partial class RecordingPhasedElementFactory : ElementFactory
+        {
+            private readonly int _phaseCount;
+            private readonly List<PhaseCall> _calls;
+            private readonly Action _onCall;
+
+            public RecordingPhasedElementFactory(int phaseCount, List<PhaseCall> calls, Action onCall)
+            {
+                _phaseCount = phaseCount;
+                _calls = calls;
+                _onCall = onCall;
+            }
+
+            protected override UIElement GetElementCore(ElementFactoryGetArgs args)
+            {
+                var element = new Border() { Width = 100, Height = 50 };
+                XamlBindingHelper.SetDataTemplateComponent(element, new RecordingPhasedComponent(_phaseCount, _calls, _onCall));
+                return element;
+            }
+
+            protected override void RecycleElementCore(ElementFactoryRecycleArgs args)
+            {
+            }
+        }
+
         private partial class SlowPhasedElementFactory : ElementFactory
         {
             private readonly int _phaseCount;
