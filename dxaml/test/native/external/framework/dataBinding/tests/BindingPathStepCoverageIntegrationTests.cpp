@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "BindingPathStepCoverageIntegrationTests.h"
 #include <XamlTailored.h>
+#include "BindingCoverageTestHelpers.h"
 #include <TestCleanupWrapper.h>
 #include <CustomPropertySupport.h>
 #include <DisableErrorReportingScopeGuard.h>
@@ -71,14 +72,9 @@ namespace
         return reinterpret_cast<Object^>(inspectable);
     }
 
-    InteropTypeName MakeTypeName(String^ name)
-    {
-        InteropTypeName typeName;
-        typeName.Name = name;
-        typeName.Kind = InteropTypeKind::Primitive;
-        return typeName;
-    }
 }
+
+using namespace BindingCoverage;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Framework { namespace DataBinding {
 
@@ -162,37 +158,6 @@ private:
 
 namespace
 {
-    Object^ BoxString(const wchar_t* value)
-    {
-        return ref new String(value);
-    }
-
-    Binding^ MakeBinding(const wchar_t* path, Object^ source, const wchar_t* fallback)
-    {
-        auto binding = ref new Binding();
-        binding->Path = ref new PropertyPath(ref new String(path));
-        if (source != nullptr)
-        {
-            binding->Source = source;
-        }
-        if (fallback != nullptr)
-        {
-            binding->FallbackValue = BoxString(fallback);
-        }
-        return binding;
-    }
-
-    TextBlock^ BindText(const wchar_t* path, Object^ source, const wchar_t* fallback)
-    {
-        auto textBlock = ref new TextBlock();
-        textBlock->SetBinding(TextBlock::TextProperty, MakeBinding(path, source, fallback));
-        return textBlock;
-    }
-
-    void VerifyText(TextBlock^ textBlock, const wchar_t* expected, const wchar_t* context)
-    {
-        VERIFY_ARE_EQUAL(ref new String(expected), textBlock->Text, context);
-    }
 
     // Raises PropertyChanged; returns whether the notification surfaced a failure to the caller.
     bool RaiseCatchingFailure(PathStepCoverageSource^ source, const wchar_t* name)
@@ -208,85 +173,6 @@ namespace
             return true;
         }
     }
-
-    // Records BindingFailed messages. Restores the tracing state on destruction (UI thread only).
-    class BindingFailedRecorder
-    {
-    public:
-        BindingFailedRecorder()
-            : m_messages(std::make_shared<std::vector<std::wstring>>())
-            , m_debugSettings(Application::Current->DebugSettings)
-        {
-            m_originalTracing = m_debugSettings->IsBindingTracingEnabled;
-            auto messages = m_messages;
-            m_token = m_debugSettings->BindingFailed += ref new BindingFailedEventHandler(
-                [messages](Object^, BindingFailedEventArgs^ args)
-                {
-                    messages->push_back(args->Message ? args->Message->Data() : L"");
-                });
-        }
-
-        ~BindingFailedRecorder()
-        {
-            try
-            {
-                m_debugSettings->BindingFailed -= m_token;
-                m_debugSettings->IsBindingTracingEnabled = m_originalTracing;
-                TestServices::Utilities->SetForceDebugSettingsTracingEvents(FALSE);
-            }
-            catch (Platform::Exception^ e)
-            {
-                LOG_OUTPUT(L"Failed to restore binding tracing: 0x%08X", static_cast<unsigned int>(e->HResult));
-            }
-        }
-
-        BindingFailedRecorder(const BindingFailedRecorder&) = delete;
-        BindingFailedRecorder& operator=(const BindingFailedRecorder&) = delete;
-
-        void ForceTracing()
-        {
-            m_debugSettings->IsBindingTracingEnabled = true;
-            TestServices::Utilities->SetForceDebugSettingsTracingEvents(TRUE);
-        }
-
-        unsigned int Count() const { return static_cast<unsigned int>(m_messages->size()); }
-
-        bool HasMessageSince(unsigned int start, const wchar_t* part1, const wchar_t* part2) const
-        {
-            bool found = false;
-            for (size_t i = start; i < m_messages->size(); ++i)
-            {
-                const auto& message = (*m_messages)[i];
-                LOG_OUTPUT(L"BindingFailed: %s", message.c_str());
-                found = found || (message.find(part1) != std::wstring::npos && message.find(part2) != std::wstring::npos);
-            }
-            return found;
-        }
-
-        // Highest number of occurrences of part within a single message recorded since start.
-        unsigned int MaxOccurrencesSince(unsigned int start, const wchar_t* part) const
-        {
-            unsigned int best = 0;
-            const size_t length = wcslen(part);
-            for (size_t i = start; i < m_messages->size(); ++i)
-            {
-                const auto& message = (*m_messages)[i];
-                unsigned int count = 0;
-                for (size_t pos = message.find(part); pos != std::wstring::npos; pos = message.find(part, pos + length))
-                {
-                    ++count;
-                }
-                best = count > best ? count : best;
-            }
-            return best;
-        }
-
-    private:
-        std::shared_ptr<std::vector<std::wstring>> m_messages;
-        DebugSettings^ m_debugSettings;
-        bool m_originalTracing = false;
-        ::Windows::Foundation::EventRegistrationToken m_token{};
-    };
 
     // Getter failures of a custom property step and a string indexer step, with tracing off and forced.
     void RunGetterFailureScenario()

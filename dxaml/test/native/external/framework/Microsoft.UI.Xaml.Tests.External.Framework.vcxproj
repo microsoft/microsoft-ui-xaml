@@ -162,6 +162,8 @@
       <DependentUpon>customTypes\XDeferCustomPageResourcesDT.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="dataBinding\tests\BindingPathStepCoverageIntegrationTests.h" />
+    <ClInclude Include="dataBinding\tests\BindingCoverageTestHelpers.h" />
+    <ClInclude Include="dataBinding\tests\IntIndexerPathStepCoverageIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\BindingIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\PropertyPathAccessIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\DefaultValueConverterIntegrationTests.h" />
@@ -218,6 +220,7 @@
     <ClInclude Include="vsm\tests\VisualStateGroupEventsTests.h" />
     <ClInclude Include="vsm\tests\OptimizedVisualStateManagerIntegrationTests.h" />
     <ClInclude Include="vsm\tests\VisualTransitionInterruptIntegrationTests.h" />
+    <ClInclude Include="vsm\tests\VsmGeneratedTransitionCoverageIntegrationTests.h" />
     <ClInclude Include="xdefer\tests\ElementDeferralTests.h" />
     <ClInclude Include="xdefer\tests\ElementTraits.h" />
   </ItemGroup>
@@ -264,6 +267,7 @@
     <ClCompile Include="customTypes\XDeferCustomPageNested.xaml.cpp" />
     <ClCompile Include="customTypes\XDeferCustomPageResourcesDT.xaml.cpp" />
     <ClCompile Include="dataBinding\tests\BindingPathStepCoverageIntegrationTests.cpp" />
+    <ClCompile Include="dataBinding\tests\IntIndexerPathStepCoverageIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\BindingIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\PropertyPathAccessIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\DefaultValueConverterIntegrationTests.cpp" />
@@ -316,6 +320,7 @@
     <ClCompile Include="vsm\tests\VisualStateGroupEventsTests.cpp" />
     <ClCompile Include="vsm\tests\OptimizedVisualStateManagerIntegrationTests.cpp" />
     <ClCompile Include="vsm\tests\VisualTransitionInterruptIntegrationTests.cpp" />
+    <ClCompile Include="vsm\tests\VsmGeneratedTransitionCoverageIntegrationTests.cpp" />
     <ClCompile Include="xdefer\tests\ElementDeferralTests.cpp" />
   </ItemGroup>
   <ItemGroup>

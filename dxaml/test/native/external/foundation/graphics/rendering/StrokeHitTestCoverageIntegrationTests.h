@@ -1,0 +1,54 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#pragma once
+
+#include <Versioning.h>
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Graphics {
+
+class StrokeHitTestCoverageIntegrationTests : public WEX::TestClass<StrokeHitTestCoverageIntegrationTests>
+{
+public:
+    BEGIN_TEST_CLASS(StrokeHitTestCoverageIntegrationTests)
+        TEST_CLASS_PROPERTY(L"BinaryUnderTest", L"Microsoft.UI.Xaml.dll")
+        TEST_CLASS_PROPERTY(L"RunAs", L"UAP")
+        TEST_CLASS_PROPERTY(L"Classification", L"Integration")
+        TEST_CLASS_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_CLASS_PROPERTY(L"HelixWorkItemCreation", L"CreateWorkItemPerTestClass")
+    END_TEST_CLASS()
+
+    TEST_CLASS_SETUP(ClassSetup)
+    TEST_METHOD_SETUP(TestSetup)
+    TEST_METHOD_CLEANUP(TestCleanup)
+
+    BEGIN_TEST_METHOD(VerifyRoundJoinStrokeHitTestFollowsCircularArcAtCorners)
+        TEST_METHOD_PROPERTY(L"Description", L"Hit testing a polyline with Round line joins at 45, 60 and 80 degree turns hits the outside of the corner up to the pen radius around the corner point and misses beyond it, where a Miter join would still hit.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyStartAndEndLineCapsStrokeHitTestShapes)
+        TEST_METHOD_PROPERTY(L"Description", L"Hit testing a thick line with Flat, Round, Square and Triangle-start caps hits the cap area with the shape of each cap, independently for the two ends, and nothing beyond a Flat end. A Triangle end cap and a Triangle start cap next to a Round end are not checked (product concern: they hit test wrongly).")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyDashCapsStrokeHitTestShapes)
+        TEST_METHOD_PROPERTY(L"Description", L"Hit testing a dashed line with Flat, Round and Square dash caps hits the cap area at the ends of each dash in the shape of the cap, hits the dash centers and misses the gap centers; with Triangle dash caps only the dash center is checked (product concern: the whole dashed line hit tests solid).")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyHairpinJoinsStrokeHitTestExtents)
+        TEST_METHOD_PROPERTY(L"Description", L"Hit testing a polyline that turns back on itself (180 degrees) reaches no further than the vertex for a Bevel join, reaches the pen radius for a Round join and further, within the miter limit, for a Miter join.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyDashedClosedFiguresStrokeHitTestFollowsDashPattern)
+        TEST_METHOD_PROPERTY(L"Description", L"Hit testing dashed rectangles with dash patterns that put the corners on a dash start, inside a dash and inside a gap, a dashed circle and a long dashed curve hits the centers of the dashes, misses the centers of the gaps and draws the corner joins only where a dash spans the corner.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyCurvedStrokeHitTestMatchesDistanceFromCurve)
+        TEST_METHOD_PROPERTY(L"Description", L"Hit testing thick strokes of tight cubic and arc curves, bending either way and with the pen radius larger than the radius of curvature, hits exactly the points closer to the curve than half the thickness (away from the flat ends).")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyThinAndDegenerateStrokesStrokeHitTest)
+        TEST_METHOD_PROPERTY(L"Description", L"Strokes thinner than a hit-test tolerance and with dash patterns far shorter than it still hit along their path, a figure with a single point has no stroke, and an arc with a zero radius is drawn as a straight line.")
+    END_TEST_METHOD()
+};
+
+} } } } } }

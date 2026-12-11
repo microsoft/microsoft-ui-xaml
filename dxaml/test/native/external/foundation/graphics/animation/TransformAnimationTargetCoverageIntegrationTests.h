@@ -1,0 +1,42 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#pragma once
+
+#include <Versioning.h>
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Graphics {
+
+class TransformAnimationTargetCoverageIntegrationTests : public WEX::TestClass<TransformAnimationTargetCoverageIntegrationTests>
+{
+public:
+    BEGIN_TEST_CLASS(TransformAnimationTargetCoverageIntegrationTests)
+        TEST_CLASS_PROPERTY(L"BinaryUnderTest", L"Microsoft.UI.Xaml.dll")
+        TEST_CLASS_PROPERTY(L"RunAs", L"UAP")
+        TEST_CLASS_PROPERTY(L"Classification", L"Integration")
+        TEST_CLASS_PROPERTY(L"Hosting:Mode", L"WPF")
+        TEST_CLASS_PROPERTY(L"HelixWorkItemCreation", L"CreateWorkItemPerTestClass")
+    END_TEST_CLASS()
+
+    TEST_CLASS_SETUP(ClassSetup)
+    TEST_METHOD_SETUP(TestSetup)
+    TEST_METHOD_CLEANUP(TestCleanup)
+
+    BEGIN_TEST_METHOD(VerifyTransformCenterSkewAndProjectionAnimationsReachFinalState)
+        TEST_METHOD_PROPERTY(L"Description", L"Animating the center points of scale, rotate, skew and composite transforms, the skew angles and PlaneProjection.LocalOffsetY ends with the same element bounds as setting the final value directly, and different bounds from the starting value.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyDoubleAndColorAnimationByAddsToStartValue)
+        TEST_METHOD_PROPERTY(L"Description", L"A DoubleAnimation or ColorAnimation with By but no To ends at the current value plus By, or at From plus By when From is set; color channels add per channel and saturate at 255.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyPolynomialPowerAndSineEasingFollowTheirCurves)
+        TEST_METHOD_PROPERTY(L"Description", L"Quadratic, Quartic, Quintic, Power and Sine easing functions in EaseIn, EaseOut and EaseInOut modes put an animated transform at the value of their easing curve at a quarter and at half of the animation.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyBrushColorAnimationWithResourceParentAndOwnForegroundDescendant)
+        TEST_METHOD_PROPERTY(L"Description", L"A ColorAnimation of a brush that is also stored in a ResourceDictionary, and of a Foreground brush whose descendant uses its own Foreground brush, reaches its end color on the animated brush and leaves the descendant's brush unchanged.")
+    END_TEST_METHOD()
+};
+
+} } } } } }

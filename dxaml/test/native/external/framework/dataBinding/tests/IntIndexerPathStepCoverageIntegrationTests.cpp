@@ -1,0 +1,490 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#include "pch.h"
+#include "IntIndexerPathStepCoverageIntegrationTests.h"
+#include <XamlTailored.h>
+#include "BindingCoverageTestHelpers.h"
+#include <TestCleanupWrapper.h>
+#include <CustomPropertySupport.h>
+#include <DisableErrorReportingScopeGuard.h>
+#include <GuardedUIThreadHelpers.h>
+#include <collection.h>
+#include <string>
+#include <vector>
+
+using namespace Platform;
+using namespace Microsoft::UI::Xaml;
+using namespace Microsoft::UI::Xaml::Controls;
+using namespace Microsoft::UI::Xaml::Data;
+using namespace Microsoft::UI::Xaml::Tests::Common;
+using namespace test_infra;
+using namespace BindingCoverage;
+
+namespace bindable = ::Microsoft::UI::Xaml::Interop;
+using InteropTypeName = ::Windows::UI::Xaml::Interop::TypeName;
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Framework { namespace DataBinding {
+
+namespace
+{
+    using Common::Guarded::RunOnUIThread;
+
+    std::vector<Object^> StringItems(std::initializer_list<const wchar_t*> items)
+    {
+        std::vector<Object^> result;
+        for (const wchar_t* item : items)
+        {
+            result.push_back(BoxString(item));
+        }
+        return result;
+    }
+
+    // The texts that bound text blocks showed, recorded on the UI thread and verified, in order, on the test thread.
+    class TextObservations
+    {
+    public:
+        // UI thread.
+        void Expect(TextBlock^ block, const wchar_t* expected, const wchar_t* context)
+        {
+            m_observations.push_back({ context, expected, block->Text != nullptr ? block->Text->Data() : L"" });
+        }
+
+        // Test thread.
+        void Verify() const
+        {
+            VERIFY_IS_TRUE(!m_observations.empty());
+            for (const auto& observation : m_observations)
+            {
+                LOG_OUTPUT(L"%s: '%s'", observation.context.c_str(), observation.actual.c_str());
+                VERIFY_ARE_EQUAL(observation.expected, observation.actual, observation.context.c_str());
+            }
+        }
+
+    private:
+        struct Observation
+        {
+            std::wstring context;
+            std::wstring expected;
+            std::wstring actual;
+        };
+        std::vector<Observation> m_observations;
+    };
+}
+
+// Read-only IBindableVector without change notification.
+ref class IntIndexerPlainBindableVector sealed : bindable::IBindableVector
+{
+internal:
+    IntIndexerPlainBindableVector(std::vector<Object^> items) : m_items(std::move(items)) {}
+
+    // Changes an item without any notification.
+    void Replace(unsigned int index, Object^ value) { m_items[index] = value; }
+
+public:
+    virtual Object^ GetAt(unsigned int index)
+    {
+        if (index >= m_items.size()) { throw ref new Platform::OutOfBoundsException(); }
+        return m_items[index];
+    }
+
+    property unsigned int Size
+    {
+        virtual unsigned int get() { return static_cast<unsigned int>(m_items.size()); }
+    }
+
+    virtual bindable::IBindableVectorView^ GetView() { throw ref new Platform::NotImplementedException(); }
+    virtual bool IndexOf(Object^, unsigned int*) { throw ref new Platform::NotImplementedException(); }
+    virtual void SetAt(unsigned int, Object^) { throw ref new Platform::NotImplementedException(); }
+    virtual void InsertAt(unsigned int, Object^) { throw ref new Platform::NotImplementedException(); }
+    virtual void RemoveAt(unsigned int) { throw ref new Platform::NotImplementedException(); }
+    virtual void Append(Object^) { throw ref new Platform::NotImplementedException(); }
+    virtual void RemoveAtEnd() { throw ref new Platform::NotImplementedException(); }
+    virtual void Clear() { throw ref new Platform::NotImplementedException(); }
+    virtual bindable::IBindableIterator^ First() { throw ref new Platform::NotImplementedException(); }
+
+private:
+    std::vector<Object^> m_items;
+};
+
+// IBindableVector that raises INotifyCollectionChanged for every change, like a .NET ObservableCollection.
+ref class IntIndexerObservableBindableVector sealed : bindable::IBindableVector, bindable::INotifyCollectionChanged
+{
+internal:
+    IntIndexerObservableBindableVector(std::vector<Object^> items) : m_items(std::move(items)) {}
+
+public:
+    event bindable::NotifyCollectionChangedEventHandler^ CollectionChanged
+    {
+        virtual wf::EventRegistrationToken add(bindable::NotifyCollectionChangedEventHandler^ handler) { return m_collectionChanged += handler; }
+        virtual void remove(wf::EventRegistrationToken token) { m_collectionChanged -= token; }
+    }
+
+    virtual Object^ GetAt(unsigned int index)
+    {
+        if (index >= m_items.size()) { throw ref new Platform::OutOfBoundsException(); }
+        return m_items[index];
+    }
+
+    property unsigned int Size
+    {
+        virtual unsigned int get() { return static_cast<unsigned int>(m_items.size()); }
+    }
+
+    virtual bindable::IBindableVectorView^ GetView() { throw ref new Platform::NotImplementedException(); }
+    virtual bool IndexOf(Object^, unsigned int*) { throw ref new Platform::NotImplementedException(); }
+
+    virtual void SetAt(unsigned int index, Object^ value)
+    {
+        if (index >= m_items.size()) { throw ref new Platform::OutOfBoundsException(); }
+        m_items[index] = value;
+        Raise(bindable::NotifyCollectionChangedAction::Replace, static_cast<int>(index), static_cast<int>(index));
+    }
+
+    virtual void InsertAt(unsigned int index, Object^ value)
+    {
+        if (index > m_items.size()) { throw ref new Platform::OutOfBoundsException(); }
+        m_items.insert(m_items.begin() + index, value);
+        Raise(bindable::NotifyCollectionChangedAction::Add, static_cast<int>(index), -1);
+    }
+
+    virtual void RemoveAt(unsigned int index)
+    {
+        if (index >= m_items.size()) { throw ref new Platform::OutOfBoundsException(); }
+        m_items.erase(m_items.begin() + index);
+        Raise(bindable::NotifyCollectionChangedAction::Remove, -1, static_cast<int>(index));
+    }
+
+    virtual void Append(Object^ value) { InsertAt(static_cast<unsigned int>(m_items.size()), value); }
+    virtual void RemoveAtEnd() { RemoveAt(static_cast<unsigned int>(m_items.size() - 1)); }
+
+    virtual void Clear()
+    {
+        m_items.clear();
+        Raise(bindable::NotifyCollectionChangedAction::Reset, -1, -1);
+    }
+
+    virtual bindable::IBindableIterator^ First() { throw ref new Platform::NotImplementedException(); }
+
+private:
+    void Raise(bindable::NotifyCollectionChangedAction action, int newIndex, int oldIndex)
+    {
+        m_collectionChanged(this, ref new bindable::NotifyCollectionChangedEventArgs(action, nullptr, nullptr, newIndex, oldIndex));
+    }
+
+    std::vector<Object^> m_items;
+    event bindable::NotifyCollectionChangedEventHandler^ m_collectionChanged;
+};
+
+// Read-only IBindableVectorView, which is neither an IVector nor an IVectorView<Object>.
+ref class IntIndexerBindableVectorView sealed : bindable::IBindableVectorView
+{
+internal:
+    IntIndexerBindableVectorView(std::vector<Object^> items) : m_items(std::move(items)) {}
+
+public:
+    virtual Object^ GetAt(unsigned int index)
+    {
+        if (index >= m_items.size()) { throw ref new Platform::OutOfBoundsException(); }
+        return m_items[index];
+    }
+
+    property unsigned int Size
+    {
+        virtual unsigned int get() { return static_cast<unsigned int>(m_items.size()); }
+    }
+
+    virtual bool IndexOf(Object^, unsigned int*) { throw ref new Platform::NotImplementedException(); }
+    virtual bindable::IBindableIterator^ First() { throw ref new Platform::NotImplementedException(); }
+
+private:
+    std::vector<Object^> m_items;
+};
+
+// Custom property provider whose Int32 indexer returns the item set for the index and throws while ThrowOnGet is set.
+ref class IntIndexerCoverageProvider sealed : ICustomPropertyProvider, INotifyPropertyChanged
+{
+public:
+    IntIndexerCoverageProvider()
+    {
+        m_items = ref new Platform::Collections::Map<int, Object^>();
+    }
+
+    property bool ThrowOnGet;
+
+    void SetItem(int index, Object^ value) { m_items->Insert(index, value); }
+    void Raise(String^ name) { PropertyChanged(this, ref new PropertyChangedEventArgs(name)); }
+
+    virtual ICustomProperty^ GetCustomProperty(String^) { return nullptr; }
+
+    virtual ICustomProperty^ GetIndexedProperty(String^ name, InteropTypeName type)
+    {
+        Common::PropertySetIndexedValue^ noSetter = nullptr;
+        if (String::CompareOrdinal(name, L"Item") != 0 || String::CompareOrdinal(type.Name, L"Int32") != 0)
+        {
+            return nullptr;
+        }
+        return ref new Common::CustomProperty(ref new Common::PropertyInfo(name, MakeTypeName(L"String"),
+            ref new Common::PropertyGetIndexedValue([](Object^ target, Object^ index) -> Object^ { return safe_cast<IntIndexerCoverageProvider^>(target)->ReadItem(safe_cast<int>(index)); }),
+            noSetter));
+    }
+
+    virtual String^ GetStringRepresentation() { return L"IntIndexerCoverageProvider"; }
+
+    virtual property InteropTypeName Type
+    {
+        InteropTypeName get() { return MakeTypeName(L"IntIndexerCoverageProvider"); }
+    }
+
+    virtual event PropertyChangedEventHandler^ PropertyChanged;
+
+private:
+    Object^ ReadItem(int index)
+    {
+        if (ThrowOnGet)
+        {
+            throw ref new Platform::FailureException(L"Int indexer getter failure");
+        }
+        return m_items->Lookup(index);
+    }
+
+    Platform::Collections::Map<int, Object^>^ m_items;
+};
+
+bool IntIndexerPathStepCoverageIntegrationTests::ClassSetup()
+{
+    CommonTestSetupHelper::CommonTestClassSetup();
+    return true;
+}
+
+bool IntIndexerPathStepCoverageIntegrationTests::TestSetup()
+{
+    TestServices::WindowHelper->InitializeXaml();
+    return true;
+}
+
+bool IntIndexerPathStepCoverageIntegrationTests::TestCleanup()
+{
+    TestServices::WindowHelper->ShutdownXaml();
+    TestServices::WindowHelper->VerifyTestCleanup();
+    return true;
+}
+
+void IntIndexerPathStepCoverageIntegrationTests::VerifyIntegerIndexerBindsEveryVectorInterfaceOfTheSource()
+{
+    TestCleanupWrapper cleanup;
+    DisableErrorReportingScopeGuard disableErrors;
+
+    // The UI thread block changes the sources and records what the bound text blocks show; the test thread verifies it.
+    TextObservations observed;
+    RunOnUIThread([&]()
+    {
+        // IBindableVector with INotifyCollectionChanged: the binding follows the changes of the item at the index and of the items before it.
+        auto observable = ref new IntIndexerObservableBindableVector(StringItems({ L"zero", L"one", L"two" }));
+        auto first = BindText(L"[1]", observable, L"fb");
+        auto beyond = BindText(L"[5]", observable, L"fb");
+        auto negative = BindText(L"[-1]", observable, L"fb");
+        observed.Expect(first, L"one", L"Observable vector: item at the index");
+        observed.Expect(beyond, L"fb", L"Observable vector: an index beyond the end uses FallbackValue");
+        observed.Expect(negative, L"fb", L"Observable vector: a negative index uses FallbackValue");
+
+        observable->SetAt(1, BoxString(L"uno"));
+        observed.Expect(first, L"uno", L"Observable vector: replaced item");
+        observable->InsertAt(0, BoxString(L"new"));
+        observed.Expect(first, L"zero", L"Observable vector: an insertion before the index shifts the item");
+        observable->RemoveAt(0);
+        observed.Expect(first, L"uno", L"Observable vector: a removal before the index shifts the item");
+
+        observable->Append(BoxString(L"a"));
+        observable->Append(BoxString(L"b"));
+        observed.Expect(beyond, L"fb", L"Observable vector: still short of the index");
+        observable->Append(BoxString(L"c"));
+        observed.Expect(beyond, L"c", L"Observable vector: the appended item reaches the index");
+        observed.Expect(first, L"uno", L"Observable vector: appending after the index leaves the item");
+        observed.Expect(negative, L"fb", L"Observable vector: a negative index never finds an item");
+
+        observable->Clear();
+        observed.Expect(first, L"fb", L"Observable vector: reset to empty uses FallbackValue");
+        observed.Expect(beyond, L"fb", L"Observable vector: reset to empty uses FallbackValue for the far index");
+        observable->Append(BoxString(L"x"));
+        observed.Expect(first, L"fb", L"Observable vector: one item is not enough");
+        observable->Append(BoxString(L"y"));
+        observed.Expect(first, L"y", L"Observable vector: the second item connects the binding");
+
+        // Plain IBindableVector: read through the IVector layout, without change notification.
+        auto plain = ref new IntIndexerPlainBindableVector(StringItems({ L"zero", L"one", L"two" }));
+        auto plainFirst = BindText(L"[1]", plain, L"fb");
+        observed.Expect(plainFirst, L"one", L"Plain vector: item at the index");
+        observed.Expect(BindText(L"[5]", plain, L"fb"), L"fb", L"Plain vector: an index beyond the end uses FallbackValue");
+        plain->Replace(1, BoxString(L"uno"));
+        observed.Expect(plainFirst, L"one", L"Plain vector: a change is not observed");
+        observed.Expect(BindText(L"[1]", plain, L"fb"), L"uno", L"Plain vector: a new binding reads the current item");
+
+        // IVectorView<Object>.
+        auto vectorView = ref new Platform::Collections::VectorView<Object^>(StringItems({ L"a", L"b", L"c" }));
+        observed.Expect(BindText(L"[2]", vectorView, L"fb"), L"c", L"IVectorView: item at the index");
+        observed.Expect(BindText(L"[3]", vectorView, L"fb"), L"fb", L"IVectorView: an index beyond the end uses FallbackValue");
+
+        // IBindableVectorView.
+        auto bindableView = ref new IntIndexerBindableVectorView(StringItems({ L"p", L"q" }));
+        observed.Expect(BindText(L"[0]", bindableView, L"fb"), L"p", L"IBindableVectorView: item at the index");
+        observed.Expect(BindText(L"[1]", bindableView, L"fb"), L"q", L"IBindableVectorView: last item");
+        observed.Expect(BindText(L"[2]", bindableView, L"fb"), L"fb", L"IBindableVectorView: an index beyond the end uses FallbackValue");
+
+        // A binding to the data context moves between the sources, and no longer follows the ones it left.
+        auto moving = ref new TextBlock();
+        moving->SetBinding(TextBlock::TextProperty, MakeBinding(L"[1]", nullptr, L"fb"));
+        observed.Expect(moving, L"fb", L"Moving binding: no data context");
+
+        auto observedVector = ref new IntIndexerObservableBindableVector(StringItems({ L"o0", L"o1", L"o2" }));
+        moving->DataContext = observedVector;
+        observed.Expect(moving, L"o1", L"Moving binding: observable vector");
+        moving->DataContext = ref new IntIndexerPlainBindableVector(StringItems({ L"p0", L"p1", L"p2" }));
+        observed.Expect(moving, L"p1", L"Moving binding: plain vector");
+        observedVector->SetAt(1, BoxString(L"late"));
+        observed.Expect(moving, L"p1", L"Moving binding: the vector it left is no longer followed");
+        moving->DataContext = vectorView;
+        observed.Expect(moving, L"b", L"Moving binding: IVectorView");
+        moving->DataContext = bindableView;
+        observed.Expect(moving, L"q", L"Moving binding: IBindableVectorView");
+        moving->DataContext = nullptr;
+        observed.Expect(moving, L"fb", L"Moving binding: no source again uses FallbackValue");
+        moving->DataContext = observedVector;
+        observed.Expect(moving, L"late", L"Moving binding: back to the first vector");
+        observedVector->SetAt(1, BoxString(L"later"));
+        observed.Expect(moving, L"later", L"Moving binding: the vector it came back to is followed again");
+    });
+    observed.Verify();
+}
+
+void IntIndexerPathStepCoverageIntegrationTests::VerifyIntegerIndexerFollowedByAPropertyRequiresAnItemAtTheIndex()
+{
+    TestCleanupWrapper cleanup;
+    DisableErrorReportingScopeGuard disableErrors;
+
+    TextObservations observed;
+    RunOnUIThread([&]()
+    {
+        auto makeBlock = [](const wchar_t* text)
+        {
+            auto block = ref new TextBlock();
+            block->Text = ref new String(text);
+            return block;
+        };
+        auto a = makeBlock(L"a-text");
+        auto b = makeBlock(L"b-text");
+        auto vector = ref new IntIndexerObservableBindableVector(std::vector<Object^>{ a, b });
+
+        auto present = BindText(L"[1].Text", vector, L"fb");
+        auto absent = BindText(L"[3].Text", vector, L"fb");
+        observed.Expect(present, L"b-text", L"Item with a property");
+        observed.Expect(absent, L"fb", L"No item at the index: the path does not connect");
+
+        // The property of the item at the index is followed.
+        b->Text = L"b2";
+        observed.Expect(present, L"b2", L"Property of the item changes");
+
+        // The item appears at the index, and the path connects through it.
+        vector->Append(makeBlock(L"c-text"));
+        observed.Expect(absent, L"fb", L"Still no item at the index");
+        vector->Append(makeBlock(L"d-text"));
+        observed.Expect(absent, L"d-text", L"The path connects once the item appears");
+
+        // It disappears again.
+        vector->RemoveAt(3);
+        observed.Expect(absent, L"fb", L"The path disconnects once the item is removed");
+        observed.Expect(present, L"b2", L"The other path is unaffected");
+
+        // The item at the index is replaced.
+        vector->SetAt(1, makeBlock(L"replacement"));
+        observed.Expect(present, L"replacement", L"Replacing the item rebinds the property");
+        b->Text = L"orphan";
+        observed.Expect(present, L"replacement", L"The replaced item is no longer followed");
+    });
+    observed.Verify();
+}
+
+void IntIndexerPathStepCoverageIntegrationTests::VerifyIntegerIndexerOfCustomPropertyProviderReportsGetterFailureOnlyWhenTracing()
+{
+    TestCleanupWrapper cleanup;
+    DisableErrorReportingScopeGuard disableErrors;
+
+    TextObservations observed;
+    // What the notifications surfaced, and what the recorder saw, are snapshots for the test thread.
+    bool failingNotificationSurfacedFailure = false;
+    bool failingTracedNotificationSurfacedFailure = false;
+    bool recoveredNotificationSurfacedFailure = true;
+    unsigned int messagesWhileTracingIsOff = 0;
+    bool reportedWithTypeAndIndex = false;
+    unsigned int indexOccurrences = 0;
+    unsigned int typeOccurrences = 0;
+    unsigned int messagesWhileTracing = 0;
+    RunOnUIThread([&]()
+    {
+        BindingFailedRecorder recorder;
+
+        auto source = ref new IntIndexerCoverageProvider();
+        source->SetItem(1, BoxString(L"v1"));
+        auto target = BindText(L"[1]", source, L"fb");
+        observed.Expect(target, L"v1", L"Int indexer of a custom property provider");
+
+        auto raise = [&](IntIndexerCoverageProvider^ provider)
+        {
+            try
+            {
+                provider->Raise(L"Item[1]");
+                return false;
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"Change notification surfaced 0x%08X", static_cast<unsigned int>(e->HResult));
+                return true;
+            }
+        };
+
+        // A failing getter keeps the last good value, and nothing is reported while tracing is off.
+        source->ThrowOnGet = true;
+        failingNotificationSurfacedFailure = raise(source);
+        observed.Expect(target, L"v1", L"Failed getter keeps the last good value");
+        messagesWhileTracingIsOff = recorder.Count();
+
+        // With tracing on, the failure names the index and the source type.
+        recorder.ForceTracing();
+        const unsigned int start = recorder.Count();
+        failingTracedNotificationSurfacedFailure = raise(source);
+        reportedWithTypeAndIndex = recorder.HasMessageSince(start, L"Cannot get index [1]", L"IntIndexerCoverageProvider");
+        // The index and the source type appear in the failure itself and again in the binding path / data item.
+        indexOccurrences = recorder.MaxOccurrencesSince(start, L"[1]");
+        typeOccurrences = recorder.MaxOccurrencesSince(start, L"IntIndexerCoverageProvider");
+        messagesWhileTracing = recorder.Count() - start;
+        observed.Expect(target, L"v1", L"Traced failed getter keeps the last good value");
+
+        // The binding recovers.
+        source->ThrowOnGet = false;
+        source->SetItem(1, BoxString(L"v2"));
+        recoveredNotificationSurfacedFailure = raise(source);
+        observed.Expect(target, L"v2", L"Binding recovers once the getter succeeds");
+    });
+
+    LOG_OUTPUT(L"Notification with a failing getter surfaced a failure: %d, traced: %d", failingNotificationSurfacedFailure ? 1 : 0, failingTracedNotificationSurfacedFailure ? 1 : 0);
+    // The failure of the getter surfaces to whoever raised the change notification, with and without tracing: the handler
+    // that IndexerPropertyAccess attaches to INotifyPropertyChanged (IndexerPropertyAccess.cpp:189-193) returns the HRESULT of
+    // PropertyChanged -> IntIndexerPathStep::SourceChanged -> RaiseSourceChanged (IndexerPropertyAccess.cpp:224-228,
+    // PropertyPathStep.cpp:79-95), which carries the failing GetValue, and the event raise turns it into an exception.
+    VERIFY_IS_TRUE(failingNotificationSurfacedFailure);
+    VERIFY_IS_TRUE(failingTracedNotificationSurfacedFailure);
+    observed.Verify();
+    // With a debugger attached the product enables binding logging when it starts (DebugOutput::InitializeDebugSettings),
+    // so the absence of reports can only be checked without one.
+    if (!IsDebuggerPresent())
+    {
+        VERIFY_ARE_EQUAL(0u, messagesWhileTracingIsOff, L"No BindingFailed while tracing is not enabled");
+    }
+    VERIFY_IS_TRUE(messagesWhileTracing >= 1u);
+    VERIFY_IS_TRUE(reportedWithTypeAndIndex, L"Int indexer getter failure is reported with the source type and index");
+    VERIFY_IS_GREATER_THAN_OR_EQUAL(indexOccurrences, 2u, L"Failure names the index in addition to the binding path");
+    VERIFY_IS_GREATER_THAN_OR_EQUAL(typeOccurrences, 2u, L"Failure names the source type in addition to the data item");
+    VERIFY_IS_FALSE(recoveredNotificationSurfacedFailure);
+}
+
+} } } } } }
