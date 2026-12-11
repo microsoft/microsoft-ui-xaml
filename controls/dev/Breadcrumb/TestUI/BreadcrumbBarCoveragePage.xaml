@@ -41,6 +41,15 @@
                   Content="CoverageBreadcrumbBar's items repeater has XYFocusKeyboardNavigation disabled"
                   Checked="OnDisableXYNavigationChanged"
                   Unchecked="OnDisableXYNavigationChanged"/>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="ReplaceItemsSourceButton"
+                    AutomationProperties.Name="ReplaceItemsSourceButton"
+                    Content="Give CoverageBreadcrumbBar two items"
+                    Click="OnReplaceItemsSourceClicked"/>
+            <CheckBox x:Name="CaptureDropDownPointerCheckBox"
+                      AutomationProperties.Name="CaptureDropDownPointerCheckBox"
+                      Content="Drop-down items capture the pressed pointer"/>
+        </StackPanel>
 
         <Button x:Name="BeforeOverflowButton" AutomationProperties.Name="BeforeOverflowButton" Content="Before overflow breadcrumb"/>
         <BreadcrumbBar x:Name="OverflowBreadcrumbBar"

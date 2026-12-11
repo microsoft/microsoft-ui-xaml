@@ -29,6 +29,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     //   DisableSubItemCheckBox (disables the 'Sub' container)
     //   RightToLeftCheckBox (sets CoverageBreadcrumbBar.FlowDirection to RightToLeft while checked)
     //   DisableXYNavigationCheckBox (sets XYFocusKeyboardNavigation of CoverageBreadcrumbBar's items repeater to Disabled while checked)
+    //   ReplaceItemsSourceButton (replaces CoverageBreadcrumbBar's items with Home, Docs), CaptureDropDownPointerCheckBox (while
+    //   checked, a pressed drop-down item captures the pointer)
     //   BeforeOverflowButton
     //   OverflowBreadcrumbBar (AccessKey M, 220 wide): three long ancestors are hidden behind the ellipsis, 'Current'
     //   LastClickedItemTextBlock, LastClickedIndexTextBlock, ClickCountTextBlock (ItemClicked of both bars)
@@ -36,7 +38,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     //   FocusedElementTextBlock: the element that last got focus ("CoverageBreadcrumbBar[<repeater index>]" for that bar's
     //   containers, otherwise the element name, or its type name if unnamed)
     //   ArrowKeyDownTextBlock: "<count>:<key>:Handled|Unhandled" for the last Left/Right KeyDown from CoverageBreadcrumbBar
-    //   DropDownPointerPressedTextBlock: "<item>:Left|Right|Other;" for each PointerPressed reaching a drop-down item
+    //   DropDownPointerPressedTextBlock: "<item>:Left|Right|Other;" for each PointerPressed reaching a drop-down item, plus
+    //   "<item>:Captured;" and "<item>:CaptureLost;" while CaptureDropDownPointerCheckBox is checked
     //   XYNavigationStateTextBlock: XYFocusKeyboardNavigation of CoverageBreadcrumbBar's items repeater after DisableXYNavigationCheckBox changed
     [TestClass]
     public class BreadcrumbBarCoverageInteractionTests
@@ -340,6 +343,106 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 PressKeyAndWait(Key.Escape);
                 VerifyElement.NotFound("EllipsisFlyout", FindBy.Name);
                 Verify.AreEqual("1", GetText("ClickCountTextBlock"), "Closing the flyout should not raise ItemClicked.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "After the BreadcrumbBar's items were replaced by fewer items, so that the item that last had focus no longer exists, the bar's access key moves focus to the first of the new items.")]
+        public void AccessKeyFocusesFirstItemAfterFocusedItemWasRemoved()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                var bar = FindElement.ById("CoverageBreadcrumbBar");
+                var root = GetItem(bar, "Root");
+                var current = GetItem(bar, "Current");
+                var after = FindElement.ById("AfterBreadcrumbButton");
+
+                EnterBarWithTab(root);
+                PressKeyAndWait(Key.Right);
+                PressKeyAndWait(Key.Right);
+                PressKeyAndWait(Key.Right);
+                Verify.IsTrue(current.HasKeyboardFocus, "Precondition: three Rights from 'Root' focus 'Current'.");
+                Verify.AreEqual("CoverageBreadcrumbBar[4]", GetText("FocusedElementTextBlock"), "Precondition: the page reports 'Current' (index 4) as focused.");
+
+                FocusAndVerify(after);
+                new Button(FindElement.ById("ReplaceItemsSourceButton")).Invoke();
+                Wait.ForIdle();
+                string focusedAfterReplace = GetText("FocusedElementTextBlock");
+                Log.Comment("Focused element after replacing the items: '" + focusedAfterReplace + "'.");
+                Verify.IsFalse(focusedAfterReplace.StartsWith("CoverageBreadcrumbBar", StringComparison.Ordinal),
+                    "Precondition: replacing the items does not move focus into the bar (which would reset its focused item).");
+                FocusAndVerify(after);
+
+                var home = GetItem(bar, "Home");
+                GetItem(bar, "Docs");
+                Verify.IsFalse(bar.Children.Any(child => child.Name == "Current"), "Precondition: the old items are gone.");
+
+                UseAccessKey("J");
+                Verify.IsTrue(home.HasKeyboardFocus, "The access key should put focus on the first new item.");
+                Verify.IsFalse(after.HasKeyboardFocus, "Focus should have left the button.");
+                Verify.AreEqual("CoverageBreadcrumbBar[1]", GetText("FocusedElementTextBlock"), "The page should report 'Home' (index 1) as focused.");
+                Verify.AreEqual("0", GetText("ClickCountTextBlock"), "Access keys should not raise ItemClicked.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A hovered drop-down item of the ellipsis flyout that loses its pointer capture (the page captures the pointer on press, releasing the button ends the capture) returns from PointerOver to Normal without raising ItemClicked.")]
+        public void DropDownItemReturnsToNormalWhenPointerCaptureIsLost()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                var captureCheckBox = FindElement.ById<CheckBox>("CaptureDropDownPointerCheckBox");
+                captureCheckBox.Check();
+                Wait.ForIdle();
+
+                var overflowBar = FindElement.ById("OverflowBreadcrumbBar");
+                OpenEllipsisFlyout(overflowBar);
+                var third = GetDropDownItem(ThirdAncestor);
+                if (third == null)
+                {
+                    return;
+                }
+
+                InputHelper.MoveMouse(third, 0, 0);
+                string hovered = GetText("DropDownStatesTextBlock");
+                int pointerOver = hovered.IndexOf(ThirdAncestor + ":PointerOver;", StringComparison.Ordinal);
+                Verify.IsTrue(pointerOver >= 0, "Precondition: hovering the item shows PointerOver. Log: " + hovered);
+                Verify.IsFalse(hovered.IndexOf(ThirdAncestor + ":Normal;", pointerOver, StringComparison.Ordinal) > pointerOver,
+                    "Precondition: the hovered item is not back to Normal yet. Log: " + hovered);
+
+                bool rightDown = false;
+                try
+                {
+                    PointerInput.Move(third.GetClickablePoint());
+                    PointerInput.Press(PointerButtons.Secondary);
+                    rightDown = true;
+                    Wait.ForIdle();
+                    PointerInput.Release(PointerButtons.Secondary);
+                    rightDown = false;
+                    Wait.ForIdle();
+                }
+                finally
+                {
+                    if (rightDown)
+                    {
+                        PointerInput.Release(PointerButtons.Secondary);
+                        Wait.ForIdle();
+                    }
+                }
+
+                string pointerLog = GetText("DropDownPointerPressedTextBlock");
+                Verify.IsTrue(pointerLog.Contains(ThirdAncestor + ":Right;" + ThirdAncestor + ":Captured;"), "Precondition: the right button press should reach the item and capture the pointer. Log: " + pointerLog);
+                Verify.IsTrue(pointerLog.Contains(ThirdAncestor + ":CaptureLost;"), "Precondition: releasing the button should end the capture. Log: " + pointerLog);
+
+                string afterRelease = GetText("DropDownStatesTextBlock");
+                Verify.IsTrue(afterRelease.IndexOf(ThirdAncestor + ":Normal;", pointerOver, StringComparison.Ordinal) > pointerOver,
+                    "Losing the pointer capture should return the hovered item to Normal. Log: " + afterRelease);
+                Verify.IsFalse(afterRelease.Contains(ThirdAncestor + ":Pressed;"), "A right button press should not show Pressed. Log: " + afterRelease);
+                Verify.AreEqual("0", GetText("ClickCountTextBlock"), "Losing the capture should not raise ItemClicked.");
+                VerifyElement.Found("EllipsisFlyout", FindBy.Name);
+
+                PressKeyAndWait(Key.Escape);
+                VerifyElement.NotFound("EllipsisFlyout", FindBy.Name);
             }
         }
 

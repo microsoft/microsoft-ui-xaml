@@ -26,7 +26,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     // selection clamping, re-templated pagers (no repeater / no usable pip template / always-enabled navigation
     // buttons), replacing the repeater layout and the automation peer's name and selection.
     [TestClass]
-    public class PipsPagerCoverageTests : ApiTestBase
+    public partial class PipsPagerCoverageTests : ApiTestBase
     {
         private const string XamlNamespaces =
             "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
@@ -485,7 +485,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "PipsPagerAutomationPeer: empty name before a name exists, AutomationProperties.Name otherwise, Menu control type; the Selection pattern returns the selected pip, and nothing when there are no pages.")]
+        [TestProperty("Description", "PipsPagerAutomationPeer: empty name before a name exists, AutomationProperties.Name otherwise, Menu control type; the Selection pattern returns the selected pip, and nothing when there are no pages or the selected pip has no automation peer.")]
         public void VerifyAutomationPeerNameAndSelection()
         {
             PipsPager inTreePager = null;
@@ -534,6 +534,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(1, selection.Length, "Exactly the selected pip is selected.");
                 }
             });
+
+            PipsPager noPeerPipsPager = null;
+            RunOnUI(() =>
+            {
+                // The pip size (10x10) sizes the pips viewport; the factory then replaces the pips with same-size elements
+                // that have no automation peer.
+                noPeerPipsPager = CreateTemplatedPager(CreateTemplate(
+                    "<controls:ItemsRepeater x:Name='PipsPagerItemsRepeater' ItemsSource='{Binding TemplateSettings.PipsPagerItems, RelativeSource={RelativeSource TemplatedParent}}'>" +
+                    "<controls:ItemsRepeater.ItemTemplate><DataTemplate><Border Width='10' Height='10'/></DataTemplate></controls:ItemsRepeater.ItemTemplate>" +
+                    "</controls:ItemsRepeater>"));
+                noPeerPipsPager.SelectedPageIndex = 2;
+                Content = noPeerPipsPager;
+                Content.UpdateLayout();
+                var repeater = GetPart<ItemsRepeater>(noPeerPipsPager, "PipsPagerItemsRepeater");
+                if (repeater == null)
+                {
+                    Verify.Fail("Precondition: the template has a pips repeater.");
+                    return;
+                }
+                repeater.ItemTemplate = new NoAutomationPeerPipFactory();
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                var repeater = GetPart<ItemsRepeater>(noPeerPipsPager, "PipsPagerItemsRepeater");
+                var selectedPip = repeater?.TryGetElement(2) as NoAutomationPeerPip;
+                if (selectedPip == null)
+                {
+                    Verify.Fail("Precondition: the selected pip (index 2) should be a realized pip from the factory.");
+                    return;
+                }
+                Verify.IsNull(FrameworkElementAutomationPeer.CreatePeerForElement(selectedPip), "Precondition: the pip opts out of UI Automation.");
+                Verify.AreEqual(2, noPeerPipsPager.SelectedPageIndex, "Precondition: page 3 is selected.");
+                VerifySelectionIsEmpty(noPeerPipsPager, "A selected pip without an automation peer cannot be reported as the UIA selection.");
+            });
+        }
+
+        // A pip element that opts out of UI Automation (it creates no automation peer).
+        private partial class NoAutomationPeerPip : Grid
+        {
+            protected override AutomationPeer OnCreateAutomationPeer()
+            {
+                return null;
+            }
+        }
+
+        private partial class NoAutomationPeerPipFactory : ElementFactory
+        {
+            protected override UIElement GetElementCore(ElementFactoryGetArgs args)
+            {
+                return new NoAutomationPeerPip { Width = 10, Height = 10 };
+            }
+
+            protected override void RecycleElementCore(ElementFactoryRecycleArgs args)
+            {
+            }
         }
 
         private static void ChangeAndVerify(PipsPager pager, List<int> observed, Action change, int expectedSelection, int minObserved, int maxObserved, string description)

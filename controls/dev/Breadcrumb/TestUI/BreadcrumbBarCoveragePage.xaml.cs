@@ -85,6 +85,12 @@ namespace MUXControlsTestApp
             CoverageBreadcrumbBar.FlowDirection = RightToLeftCheckBox.IsChecked == true ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         }
 
+        // Replaces CoverageBreadcrumbBar's four items with two new ones.
+        private void OnReplaceItemsSourceClicked(object sender, RoutedEventArgs e)
+        {
+            CoverageBreadcrumbBar.ItemsSource = new List<string> { "Home", "Docs" };
+        }
+
         // While checked, the framework's arrow-key directional (XY) navigation is off for the items of CoverageBreadcrumbBar, so only
         // the BreadcrumbBar's own handling can move focus with the Left/Right keys. The bar's ItemsRepeater turns XY navigation on
         // for itself (ItemsRepeater.cpp), so the setting has to be changed on the repeater, not on the bar.
@@ -150,11 +156,21 @@ namespace MUXControlsTestApp
             };
 
             // Records "<item>:Left|Right|Other;" for every PointerPressed that reaches the drop-down item (handled or not).
+            // While CaptureDropDownPointerCheckBox is checked the item also captures the pointer ("<item>:Captured;"), so
+            // releasing the button makes it lose the capture ("<item>:CaptureLost;").
             item.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((s, args) =>
             {
                 var properties = args.GetCurrentPoint(item).Properties;
                 string button = properties.IsLeftButtonPressed ? "Left" : properties.IsRightButtonPressed ? "Right" : "Other";
                 DropDownPointerPressedTextBlock.Text += string.Format(CultureInfo.InvariantCulture, "{0}:{1};", item.Content, button);
+                if (CaptureDropDownPointerCheckBox.IsChecked == true && item.CapturePointer(args.Pointer))
+                {
+                    DropDownPointerPressedTextBlock.Text += string.Format(CultureInfo.InvariantCulture, "{0}:Captured;", item.Content);
+                }
+            }), true);
+            item.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler((s, args) =>
+            {
+                DropDownPointerPressedTextBlock.Text += string.Format(CultureInfo.InvariantCulture, "{0}:CaptureLost;", item.Content);
             }), true);
         }
     }

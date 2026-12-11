@@ -704,6 +704,230 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "The items source that BreadcrumbBar gives its ItemsRepeater follows the WinRT IIterator contract: the ellipsis slot (null) and then the items, GetMany fills at most the buffer and advances, and reading or moving past the end fails with E_BOUNDS.")]
+        public void VerifyRepeaterItemsSourceIteratorContract()
+        {
+            var items = new List<string> { "Root", "Folder", "Current" };
+            BreadcrumbBar breadcrumb = null;
+
+            RunOnUI(() =>
+            {
+                breadcrumb = new BreadcrumbBar
+                {
+                    Width = 600,
+                    ItemsSource = items,
+                };
+                Content = breadcrumb;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                var repeater = GetRepeater(breadcrumb);
+                if (repeater == null)
+                {
+                    Verify.Fail("PART_ItemsRepeater was not found.");
+                    return;
+                }
+                var source = repeater.ItemsSource as WinRT.IWinRTObject;
+                if (source == null)
+                {
+                    Verify.Fail("The repeater's ItemsSource should be a native WinRT object.");
+                    return;
+                }
+
+                // The sequence the repeater sees: the ellipsis slot (null), then every data item.
+                var expected = new List<object> { null };
+                expected.AddRange(items);
+
+                // A zero-sized buffer copies nothing and does not advance.
+                using (var iterator = NativeIterator.First(source))
+                {
+                    Verify.AreEqual(0u, iterator.GetMany(0, out _), "GetMany with an empty buffer should return 0 items.");
+                    Verify.IsTrue(iterator.HasCurrent, "The iterator should still be on the first element.");
+                    Verify.IsNull(iterator.Current, "The first element is the ellipsis slot (null).");
+                }
+
+                // GetMany fills at most the buffer and continues where the previous call stopped.
+                using (var iterator = NativeIterator.First(source))
+                {
+                    uint count = iterator.GetMany(2, out var firstBatch);
+                    Verify.AreEqual(2u, count, "GetMany should fill the whole 2-element buffer.");
+                    VerifySequence(expected.Take(2).ToList(), firstBatch, "first batch");
+                    Verify.IsTrue(iterator.HasCurrent, "After the first batch the iterator should be on the third element.");
+                    Verify.AreEqual(expected[2], iterator.Current, "After the first batch Current should be the third element.");
+
+                    count = iterator.GetMany(10, out var secondBatch);
+                    Verify.AreEqual((uint)(expected.Count - 2), count, "GetMany with a larger buffer should return only the remaining elements.");
+                    VerifySequence(expected.Skip(2).ToList(), secondBatch, "second batch");
+                    Verify.IsFalse(iterator.HasCurrent, "The iterator should be past the end after copying every element.");
+
+                    Verify.AreEqual(0u, iterator.GetMany(10, out _), "GetMany past the end should return 0 items.");
+                    Verify.AreEqual(NativeIterator.E_BOUNDS, iterator.TryGetCurrent(out _), "Current past the end should fail with E_BOUNDS.");
+                    Verify.AreEqual(NativeIterator.E_BOUNDS, iterator.TryMoveNext(out _), "MoveNext past the end should fail with E_BOUNDS.");
+                }
+
+                // MoveNext walks the same sequence one element at a time and reports the end.
+                using (var iterator = NativeIterator.First(source))
+                {
+                    var walked = new List<object>();
+                    bool hasCurrent = iterator.HasCurrent;
+                    while (hasCurrent && walked.Count <= expected.Count)
+                    {
+                        walked.Add(iterator.Current);
+                        Verify.AreEqual(0, iterator.TryMoveNext(out hasCurrent), "MoveNext before the end should succeed.");
+                    }
+                    VerifySequence(expected, walked, "MoveNext walk");
+                }
+            });
+        }
+
+        private static void VerifySequence(IList<object> expected, IList<object> actual, string description)
+        {
+            Verify.AreEqual(expected.Count, actual.Count, description + ": element count");
+            for (int i = 0; i < Math.Min(expected.Count, actual.Count); ++i)
+            {
+                Verify.AreEqual(expected[i], actual[i], string.Format(CultureInfo.InvariantCulture, "{0}: element {1}", description, i));
+            }
+        }
+
+        // Calls Windows.Foundation.Collections.IIterator<IInspectable> through its vtable. C#'s IEnumerator projection
+        // never calls GetMany and never reads past the end, so those parts of the contract need the native calls.
+        private sealed class NativeIterator : IDisposable
+        {
+            public const int E_BOUNDS = unchecked((int)0x8000000B);
+
+            // IIterable<T> after IInspectable's 6 slots: First 6.
+            // IIterator<T> after IInspectable's 6 slots: Current 6, HasCurrent 7, MoveNext 8, GetMany 9.
+            private const int FirstSlot = 6;
+            private const int CurrentSlot = 6;
+            private const int HasCurrentSlot = 7;
+            private const int MoveNextSlot = 8;
+            private const int GetManySlot = 9;
+
+            private IntPtr _iterator;
+
+            private NativeIterator(IntPtr iterator)
+            {
+                _iterator = iterator;
+            }
+
+            public static unsafe NativeIterator First(WinRT.IWinRTObject source)
+            {
+                var iid = WinRT.GuidGenerator.CreateIID(typeof(IEnumerable<object>));
+                int hr = source.NativeObject.TryAs(iid, out IntPtr iterable);
+                if (hr < 0 || iterable == IntPtr.Zero)
+                {
+                    throw new InvalidOperationException("The items source is not an IIterable<IInspectable> (hr 0x" + hr.ToString("X8", CultureInfo.InvariantCulture) + ").");
+                }
+                try
+                {
+                    IntPtr iterator = IntPtr.Zero;
+                    hr = ((delegate* unmanaged<IntPtr, IntPtr*, int>)(*(IntPtr**)iterable)[FirstSlot])(iterable, &iterator);
+                    if (hr < 0 || iterator == IntPtr.Zero)
+                    {
+                        throw new InvalidOperationException("IIterable.First failed (hr 0x" + hr.ToString("X8", CultureInfo.InvariantCulture) + ").");
+                    }
+                    return new NativeIterator(iterator);
+                }
+                finally
+                {
+                    global::System.Runtime.InteropServices.Marshal.Release(iterable);
+                }
+            }
+
+            public object Current
+            {
+                get
+                {
+                    int hr = TryGetCurrent(out object value);
+                    Verify.AreEqual(0, hr, "IIterator.Current HRESULT");
+                    return value;
+                }
+            }
+
+            public unsafe bool HasCurrent
+            {
+                get
+                {
+                    byte value = 0;
+                    int hr = ((delegate* unmanaged<IntPtr, byte*, int>)(*(IntPtr**)_iterator)[HasCurrentSlot])(_iterator, &value);
+                    Verify.AreEqual(0, hr, "IIterator.HasCurrent HRESULT");
+                    return value != 0;
+                }
+            }
+
+            public unsafe int TryGetCurrent(out object value)
+            {
+                IntPtr item = IntPtr.Zero;
+                int hr = ((delegate* unmanaged<IntPtr, IntPtr*, int>)(*(IntPtr**)_iterator)[CurrentSlot])(_iterator, &item);
+                value = TakeItem(item);
+                return hr;
+            }
+
+            public unsafe int TryMoveNext(out bool hasCurrent)
+            {
+                byte value = 0;
+                int hr = ((delegate* unmanaged<IntPtr, byte*, int>)(*(IntPtr**)_iterator)[MoveNextSlot])(_iterator, &value);
+                hasCurrent = value != 0;
+                return hr;
+            }
+
+            public unsafe uint GetMany(uint capacity, out List<object> values)
+            {
+                // One spare slot that GetMany must never write to.
+                var items = new IntPtr[capacity + 1];
+                uint actual = 0;
+                int hr;
+                fixed (IntPtr* itemsPointer = items)
+                {
+                    hr = ((delegate* unmanaged<IntPtr, uint, IntPtr*, uint*, int>)(*(IntPtr**)_iterator)[GetManySlot])(_iterator, capacity, itemsPointer, &actual);
+                }
+                Verify.AreEqual(0, hr, "IIterator.GetMany HRESULT");
+                Verify.IsTrue(actual <= capacity, "GetMany must not report more items than the buffer holds.");
+                Verify.AreEqual(IntPtr.Zero, items[capacity], "GetMany must not write past the buffer.");
+                values = new List<object>();
+                for (int i = 0; i < items.Length; ++i)
+                {
+                    object value = TakeItem(items[i]);
+                    if (i < actual)
+                    {
+                        values.Add(value);
+                    }
+                }
+                return actual;
+            }
+
+            public void Dispose()
+            {
+                if (_iterator != IntPtr.Zero)
+                {
+                    global::System.Runtime.InteropServices.Marshal.Release(_iterator);
+                    _iterator = IntPtr.Zero;
+                }
+            }
+
+            // Converts an owned IInspectable pointer to a managed object and releases the pointer.
+            private static object TakeItem(IntPtr item)
+            {
+                if (item == IntPtr.Zero)
+                {
+                    return null;
+                }
+                try
+                {
+                    return WinRT.MarshalInspectable<object>.FromAbi(item);
+                }
+                finally
+                {
+                    global::System.Runtime.InteropServices.Marshal.Release(item);
+                }
+            }
+        }
+
         private static void VerifyFactoryContainers(ItemsRepeater repeater, IList<string> items)
         {
             var ellipsis = repeater.TryGetElement(0) as BreadcrumbBarItem;
