@@ -11,6 +11,10 @@ using Windows.Foundation;
 using Common;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using LayoutsTestHooks = Microsoft.UI.Private.Controls.LayoutsTestHooks;
+using MUXControlsTestHooks = Microsoft.UI.Private.Controls.MUXControlsTestHooks;
+using RepeaterTestHooks = Microsoft.UI.Private.Controls.RepeaterTestHooks;
+using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.RepeaterApiTestGuard;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -20,7 +24,7 @@ using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common.H
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 {
     [TestClass]
-    public class LinedFlowLayoutTests : ApiTestBase
+    public partial class LinedFlowLayoutTests : ApiTestBase
     {
         private const double c_lineHeight = 50.0;
 
@@ -1226,6 +1230,2215 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 IdleSynchronizer.Wait();
             }
         }
+
+        // ---------------------------------------------------------------------------------------------------------------
+        // Work item 43b: LayoutsTestHooks, DBG diagnostics, items info validation, non-virtualizing hosting and scrolling
+        // scenarios of LinedFlowLayout.
+        // ---------------------------------------------------------------------------------------------------------------
+
+        // Scenario: read and write the forced average aspect ratio, forced items-per-line divider and forced wrap
+        //           multiplier test hooks of a laid out LinedFlowLayout (500/520px lines of 100px items, line height 50).
+        // Expected: all hooks default to 0 and round-trip their value; changing a value invalidates the layout once
+        //           (InvalidateLayoutCall), setting the same value does not; a forced aspect ratio a gives
+        //           (width + MinItemSpacing) / (a * ActualLineHeight + MinItemSpacing) raw items per line; the snapped value
+        //           is the power of the forced divider (1.1 by default) closest to the raw value, below or above it (a forced
+        //           divider of 1.5 snaps a raw 3.0 up to 1.5^3 = 3.375); resetting restores the natural values; another layout
+        //           instance is not affected. In DBG builds (verbose LinedFlowLayout logging) SnapToPower reports the divider
+        //           and its logarithms while the 1.5 divider is forced, and not with the default 1.1.
+        // A failure means: test pages and tools that force these values would see layouts that ignore them or leak them.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the LinedFlowLayout forced average aspect ratio / items-per-line divider / wrap multiplier test hooks: defaults, round trip, invalidation and their effect on the raw and snapped average items per line.")]
+        public void VerifyForcedAverageTestHooksDriveItemsPerLine()
+        {
+            LinedFlowLayout linedFlowLayout = null;
+            var invalidations = new List<global::Microsoft.UI.Private.Controls.LinedFlowLayoutInvalidationTrigger>();
+            TypedEventHandler<object, global::Microsoft.UI.Private.Controls.LayoutsTestHooksLinedFlowLayoutInvalidatedEventArgs> onInvalidated = (sender, args) =>
+            {
+                if (sender == (object)linedFlowLayout)
+                {
+                    invalidations.Add(args.InvalidationTrigger);
+                }
+            };
+            Func<int> layoutCallCount = () => invalidations.Count(t => t == global::Microsoft.UI.Private.Controls.LinedFlowLayoutInvalidationTrigger.InvalidateLayoutCall);
+            MethodTraceCapture snapCapture = null;
+            bool isDebugBuild = false;
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    isDebugBuild = IsDebugBuild();
+                    CreateRepeater(itemWidths: Enumerable.Repeat(100.0, 40), repeaterWidth: 520.0, linedFlowLayout: out linedFlowLayout);
+                    LayoutsTestHooks.LinedFlowLayoutInvalidated += onInvalidated;
+                    Verify.AreEqual(0.0, LayoutsTestHooks.GetLinedFlowLayoutForcedAverageItemAspectRatio(linedFlowLayout), "No forced aspect ratio by default.");
+                    Verify.AreEqual(0.0, LayoutsTestHooks.GetLinedFlowLayoutForcedAverageItemsPerLineDivider(linedFlowLayout), "No forced divider by default.");
+                    Verify.AreEqual(0.0, LayoutsTestHooks.GetLinedFlowLayoutForcedWrapMultiplier(linedFlowLayout), "No forced wrap multiplier by default.");
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Natural averages", () =>
+                {
+                    VerifyAverageItemsPerLine(linedFlowLayout, expectedRaw: 520.0 / 100.0, power: 1.1, context: "Natural");
+
+                    int before = layoutCallCount();
+                    LayoutsTestHooks.SetLinedFlowLayoutForcedAverageItemAspectRatio(linedFlowLayout, 4.0);
+                    Verify.AreEqual(4.0, LayoutsTestHooks.GetLinedFlowLayoutForcedAverageItemAspectRatio(linedFlowLayout));
+                    Verify.AreEqual(before + 1, layoutCallCount(), "Forcing a new aspect ratio invalidates the layout.");
+                    LayoutsTestHooks.SetLinedFlowLayoutForcedAverageItemAspectRatio(linedFlowLayout, 4.0);
+                    Verify.AreEqual(before + 1, layoutCallCount(), "Forcing the same aspect ratio again does not invalidate the layout.");
+
+                    var otherLayout = new LinedFlowLayout();
+                    Verify.AreEqual(0.0, LayoutsTestHooks.GetLinedFlowLayoutForcedAverageItemAspectRatio(otherLayout), "Another layout is not affected.");
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Forced aspect ratio", () =>
+                {
+                    // 520 / (4.0 * 50) = 2.6 items per line.
+                    VerifyAverageItemsPerLine(linedFlowLayout, expectedRaw: 2.6, power: 1.1, context: "Forced aspect ratio 4");
+
+                    // Capture the SnapToPower diagnostics of the layout passes with the forced divider.
+                    snapCapture = new MethodTraceCapture("SnapToPower");
+
+                    int before = layoutCallCount();
+                    LayoutsTestHooks.SetLinedFlowLayoutForcedAverageItemsPerLineDivider(linedFlowLayout, 1.5);
+                    Verify.AreEqual(1.5, LayoutsTestHooks.GetLinedFlowLayoutForcedAverageItemsPerLineDivider(linedFlowLayout));
+                    Verify.AreEqual(before + 1, layoutCallCount(), "Forcing a new divider invalidates the layout.");
+                    LayoutsTestHooks.SetLinedFlowLayoutForcedAverageItemsPerLineDivider(linedFlowLayout, 1.5);
+                    Verify.AreEqual(before + 1, layoutCallCount(), "Forcing the same divider again does not invalidate the layout.");
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Forced divider", () =>
+                {
+                    // 2.6 lies between 1.5^2 = 2.25 and 1.5^3 = 3.375; 2.25 is the closest power.
+                    VerifyAverageItemsPerLine(linedFlowLayout, expectedRaw: 2.6, power: 1.5, context: "Forced divider 1.5");
+                    Verify.IsLessThan(Math.Abs(LayoutsTestHooks.GetLinedFlowLayoutSnappedAverageItemsPerLine(linedFlowLayout) - 2.25), 1e-9, "Snapped down to 1.5^2.");
+                    VerifySnapToPowerDiagnostics(snapCapture, isDebugBuild, expectDividerDiagnostics: true, context: "Forced divider 1.5");
+
+                    // 520 / (52/15 * 50) = 3.0 items per line, which lies closer to 1.5^3 = 3.375 than to 1.5^2 = 2.25.
+                    LayoutsTestHooks.SetLinedFlowLayoutForcedAverageItemAspectRatio(linedFlowLayout, 52.0 / 15.0);
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Forced divider, upward snap", () =>
+                {
+                    VerifyAverageItemsPerLine(linedFlowLayout, expectedRaw: 3.0, power: 1.5, context: "Forced divider 1.5, raw 3.0");
+                    Verify.IsLessThan(Math.Abs(LayoutsTestHooks.GetLinedFlowLayoutSnappedAverageItemsPerLine(linedFlowLayout) - 3.375), 1e-9, "Snapped up to 1.5^3.");
+
+                    int before = layoutCallCount();
+                    LayoutsTestHooks.SetLinedFlowLayoutForcedWrapMultiplier(linedFlowLayout, 2.5);
+                    Verify.AreEqual(2.5, LayoutsTestHooks.GetLinedFlowLayoutForcedWrapMultiplier(linedFlowLayout));
+                    Verify.AreEqual(before + 1, layoutCallCount(), "Forcing a new wrap multiplier invalidates the layout.");
+                    LayoutsTestHooks.SetLinedFlowLayoutForcedWrapMultiplier(linedFlowLayout, 2.5);
+                    Verify.AreEqual(before + 1, layoutCallCount(), "Forcing the same wrap multiplier again does not invalidate the layout.");
+
+                    snapCapture.Clear();
+                    LayoutsTestHooks.SetLinedFlowLayoutForcedAverageItemAspectRatio(linedFlowLayout, 0.0);
+                    LayoutsTestHooks.SetLinedFlowLayoutForcedAverageItemsPerLineDivider(linedFlowLayout, 0.0);
+                    LayoutsTestHooks.SetLinedFlowLayoutForcedWrapMultiplier(linedFlowLayout, 0.0);
+                    Verify.AreEqual(before + 4, layoutCallCount(), "Each reset invalidates the layout.");
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Reset", () =>
+                {
+                    try
+                    {
+                        VerifySnapToPowerDiagnostics(snapCapture, isDebugBuild, expectDividerDiagnostics: false, context: "Default divider 1.1");
+                    }
+                    finally
+                    {
+                        snapCapture.Stop();
+                    }
+                    VerifyAverageItemsPerLine(linedFlowLayout, expectedRaw: 520.0 / 100.0, power: 1.1, context: "After reset");
+                    for (int i = 0; i < 40; i++)
+                    {
+                        Verify.IsNotNull(_repeaters[0].TryGetElement(i), $"Item {i} is realized.");
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    snapCapture?.Stop();
+                    LayoutsTestHooks.LinedFlowLayoutInvalidated -= onInvalidated;
+                    if (linedFlowLayout != null)
+                    {
+                        LayoutsTestHooks.SetLinedFlowLayoutForcedAverageItemAspectRatio(linedFlowLayout, 0.0);
+                        LayoutsTestHooks.SetLinedFlowLayoutForcedAverageItemsPerLineDivider(linedFlowLayout, 0.0);
+                        LayoutsTestHooks.SetLinedFlowLayoutForcedWrapMultiplier(linedFlowLayout, 0.0);
+                    }
+                });
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: read the realized and frozen item range test hooks of a detached LinedFlowLayout and of one laid out in
+        //           a 275px high ScrollViewer (300 items of 100px, 520px lines, no cache), at the top and after scrolling.
+        // Expected: a detached layout reports -1 everywhere; once laid out, the realized range is exactly the contiguous
+        //           set of realized elements, and the frozen range is a run of whole lines inside the realized range that
+        //           contains every displayed line (it starts on or before the first displayed line and ends on or after the
+        //           last, partially, displayed line). How many extra lines are frozen around the viewport is a private
+        //           tuning (c_frozenLinesRatio) and is not asserted.
+        // A failure means: tools and tests relying on these hooks would read wrong realized/frozen ranges.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the LinedFlowLayout realized and frozen item index test hooks on a detached layout, at the top of a ScrollViewer and after scrolling.")]
+        public void VerifyRealizedAndFrozenItemRangeTestHooks()
+        {
+            const int itemCount = 300;
+            const double viewportHeight = 275.0;
+            ItemsRepeater repeater = null;
+            LinedFlowLayout linedFlowLayout = null;
+            ScrollViewer scrollViewer = null;
+            var viewChanged = new global::System.Threading.AutoResetEvent(false);
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    var detached = new LinedFlowLayout();
+                    Verify.AreEqual(-1, LayoutsTestHooks.GetLayoutFirstRealizedItemIndex(detached), "Detached: no first realized item.");
+                    Verify.AreEqual(-1, LayoutsTestHooks.GetLayoutLastRealizedItemIndex(detached), "Detached: no last realized item.");
+                    Verify.AreEqual(-1, LayoutsTestHooks.GetLinedFlowLayoutFirstFrozenItemIndex(detached), "Detached: no first frozen item.");
+                    Verify.AreEqual(-1, LayoutsTestHooks.GetLinedFlowLayoutLastFrozenItemIndex(detached), "Detached: no last frozen item.");
+
+                    repeater = CreateScrollingRepeater(Enumerable.Repeat(100.0, itemCount), 520.0, viewportHeight, viewChanged, out linedFlowLayout, out scrollViewer);
+                    repeater.VerticalCacheLength = 0.0;
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("At the top", () =>
+                {
+                    VerifyRealizedRangeHooks(repeater, linedFlowLayout, itemCount);
+                    VerifyFrozenRangeHooks(repeater, linedFlowLayout, itemCount, scrollOffset: 0.0, viewportHeight: viewportHeight);
+                    Verify.AreEqual(0, LayoutsTestHooks.GetLinedFlowLayoutFirstFrozenItemIndex(linedFlowLayout), "At the top, item 0 is the first frozen item.");
+                    viewChanged.Reset(); Verify.IsTrue(scrollViewer.ChangeView(null, 1000, null, disableAnimation: true));
+                });
+
+                Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged after scrolling.");
+                SettleLayoutGuarded();
+
+                RunGuarded("Scrolled", () =>
+                {
+                    Verify.IsLessThan(Math.Abs(scrollViewer.VerticalOffset - 1000.0), 0.5, "Scrolled to 1000.");
+                    VerifyRealizedRangeHooks(repeater, linedFlowLayout, itemCount);
+                    Verify.IsGreaterThan(LayoutsTestHooks.GetLayoutFirstRealizedItemIndex(linedFlowLayout), 0, "Item 0 is no longer realized.");
+                    VerifyFrozenRangeHooks(repeater, linedFlowLayout, itemCount, scrollOffset: 1000.0, viewportHeight: viewportHeight);
+                });
+            }
+            finally
+            {
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: on 23 items of 100px in 520px lines (regular path), lock the first and third item of the second line,
+        //           then, on a fresh layout, lock them in the opposite order; also lock an item between them again.
+        // Expected: both calls return the second line; the item between them is locked to the same line too; the
+        //           LinedFlowLayoutItemLocked test hook reports the locks in order (A, A+1..B-1, B) or (B, B-1..A+1, A);
+        //           GetLinedFlowLayoutLineIndex reports the locked line for all of them; locking an already locked item
+        //           returns its line without reporting a new lock; the items stay on that line after a new layout pass.
+        // A failure means: an item squeezed between two items locked on one line could move to another line, breaking
+        //                  apps that keep items on lines (e.g. ItemsView bring-into-view).
+        [TestMethod]
+        [TestProperty("Description", "Verifies LockItemToLine for two items of one line, in both orders, also locks the items between them, as reported by the LinedFlowLayoutItemLocked and GetLinedFlowLayoutLineIndex test hooks.")]
+        public void VerifyLockingTwoItemsOnOneLineLocksItemsBetween()
+        {
+            var locks = new List<Tuple<int, int>>();
+            LinedFlowLayout linedFlowLayout = null;
+            TypedEventHandler<object, global::Microsoft.UI.Private.Controls.LayoutsTestHooksLinedFlowLayoutItemLockedEventArgs> onItemLocked = (sender, args) =>
+            {
+                if (sender == (object)linedFlowLayout)
+                {
+                    locks.Add(Tuple.Create(args.ItemIndex, args.LineIndex));
+                }
+            };
+
+            try
+            {
+                RunOnUIThread.Execute(() => LayoutsTestHooks.LinedFlowLayoutItemLocked += onItemLocked);
+
+                foreach (bool ascending in new bool[] { true, false })
+                {
+                    ItemsRepeater repeater = null;
+                    int itemsUnlockedCount = 0;
+                    locks.Clear();
+
+                    RunGuarded("Create", () =>
+                    {
+                        repeater = CreateRepeater(itemWidths: Enumerable.Repeat(100.0, 23), repeaterWidth: 520.0, linedFlowLayout: out linedFlowLayout);
+                        AddItemsUnlockedHandler(linedFlowLayout, () => itemsUnlockedCount++);
+                    });
+
+                    SettleLayoutGuarded();
+
+                    int a = -1, b = -1, line = -1;
+                    RunGuarded("Lock", () =>
+                    {
+                        var lineOfItem = GetLineOfItems(repeater, 23, c_lineHeight);
+                        line = 1;
+                        var itemsOnLine = Enumerable.Range(0, 23).Where(i => lineOfItem[i] == line).ToList();
+                        Log.Comment($"ascending={ascending}; items on line {line}: {string.Join(",", itemsOnLine)}");
+                        Verify.IsGreaterThanOrEqual(itemsOnLine.Count, 3, "The second line holds at least three items.");
+                        a = itemsOnLine[0];
+                        b = itemsOnLine[2];
+
+                        Verify.AreEqual(line, linedFlowLayout.LockItemToLine(ascending ? a : b));
+                        Verify.AreEqual(line, linedFlowLayout.LockItemToLine(ascending ? b : a));
+
+                        var expected = new List<int>();
+                        if (ascending)
+                        {
+                            expected.AddRange(Enumerable.Range(a, b - a + 1));
+                        }
+                        else
+                        {
+                            expected.Add(b);
+                            expected.AddRange(Enumerable.Range(a + 1, b - a - 1).Reverse());
+                            expected.Add(a);
+                        }
+                        Log.Comment("Locks reported: " + string.Join(" ", locks.Select(l => $"{l.Item1}->{l.Item2}")));
+                        Verify.AreEqual(string.Join(",", expected), string.Join(",", locks.Select(l => l.Item1)), "Locked items and their order.");
+                        Verify.IsTrue(locks.All(l => l.Item2 == line), "All of them are locked to the same line.");
+
+                        for (int i = a; i <= b; i++)
+                        {
+                            Verify.AreEqual(line, LayoutsTestHooks.GetLinedFlowLayoutLineIndex(linedFlowLayout, i), $"GetLinedFlowLayoutLineIndex({i})");
+                        }
+
+                        int lockCount = locks.Count;
+                        Verify.AreEqual(line, linedFlowLayout.LockItemToLine(a + 1), "Locking the squeezed item returns its locked line.");
+                        Verify.AreEqual(lockCount, locks.Count, "An already locked item is not reported again.");
+
+                        repeater.InvalidateMeasure();
+                    });
+
+                    SettleLayoutGuarded();
+
+                    RunGuarded("After relayout", () =>
+                    {
+                        Verify.AreEqual(0, itemsUnlockedCount, "Nothing unlocked the items.");
+                        var lineOfItem = GetLineOfItems(repeater, 23, c_lineHeight);
+                        for (int i = a; i <= b; i++)
+                        {
+                            Verify.AreEqual(line, lineOfItem[i], $"Item {i} stays on its locked line.");
+                        }
+                        DetachLayoutsCore();
+                        Verify.AreEqual(1, itemsUnlockedCount, "Detaching the layout unlocks the items.");
+                    });
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => LayoutsTestHooks.LinedFlowLayoutItemLocked -= onItemLocked);
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: 1000 items of 100px in 520px lines inside a 300px ScrollViewer (regular path, at the top). Lock item
+        //           600, which is far outside the realized range, then scroll it into view.
+        // Expected: LockItemToLine returns the line derived from the snapped average items per line (600 / average,
+        //           truncated); the test hooks report that lock; locking again returns the same line without a new lock;
+        //           once scrolled into view, item 600 is displayed on that line and nothing was unlocked.
+        // A failure means: bring-into-view of a far item (which locks the item first) would scroll to the wrong line.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LockItemToLine for an item outside the realized range uses the average items per line, and that the item is displayed on that line once scrolled into view.")]
+        public void VerifyLockItemToLineBeyondRealizedRangeUsesAverageItemsPerLine()
+        {
+            const int itemCount = 1000;
+            const int farItem = 600;
+            ItemsRepeater repeater = null;
+            LinedFlowLayout linedFlowLayout = null;
+            ScrollViewer scrollViewer = null;
+            var viewChanged = new global::System.Threading.AutoResetEvent(false);
+            var locks = new List<Tuple<int, int>>();
+            int itemsUnlockedCount = 0;
+            int lockedLine = -1;
+            TypedEventHandler<object, global::Microsoft.UI.Private.Controls.LayoutsTestHooksLinedFlowLayoutItemLockedEventArgs> onItemLocked = (sender, args) =>
+            {
+                if (sender == (object)linedFlowLayout)
+                {
+                    locks.Add(Tuple.Create(args.ItemIndex, args.LineIndex));
+                }
+            };
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    repeater = CreateScrollingRepeater(Enumerable.Repeat(100.0, itemCount), 520.0, 300.0, viewChanged, out linedFlowLayout, out scrollViewer);
+                    AddItemsUnlockedHandler(linedFlowLayout, () => itemsUnlockedCount++);
+                    LayoutsTestHooks.LinedFlowLayoutItemLocked += onItemLocked;
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Lock", () =>
+                {
+                    Verify.IsNull(repeater.TryGetElement(farItem), "The far item is not realized.");
+                    Verify.IsLessThan(LayoutsTestHooks.GetLinedFlowLayoutLastFrozenItemIndex(linedFlowLayout), farItem, "The far item is not frozen.");
+                    double snapped = LayoutsTestHooks.GetLinedFlowLayoutSnappedAverageItemsPerLine(linedFlowLayout);
+                    int expectedLine = (int)(farItem / snapped);
+                    Log.Comment($"Snapped average items per line {snapped}; expected line {expectedLine}.");
+                    Verify.IsGreaterThanOrEqual(snapped, 1.0);
+
+                    lockedLine = linedFlowLayout.LockItemToLine(farItem);
+                    Verify.AreEqual(expectedLine, lockedLine, "The far item is locked to the line given by the average items per line.");
+                    Verify.AreEqual(1, locks.Count, "One lock is reported.");
+                    Verify.AreEqual(farItem, locks[0].Item1);
+                    Verify.AreEqual(lockedLine, locks[0].Item2);
+                    Verify.AreEqual(lockedLine, LayoutsTestHooks.GetLinedFlowLayoutLineIndex(linedFlowLayout, farItem), "The line index hook reports the locked line.");
+                    Verify.AreEqual(lockedLine, linedFlowLayout.LockItemToLine(farItem), "Locking again returns the same line.");
+                    Verify.AreEqual(1, locks.Count, "Locking again is not reported as a new lock.");
+
+                    viewChanged.Reset(); Verify.IsTrue(scrollViewer.ChangeView(null, Math.Max(0.0, lockedLine * c_lineHeight - 100.0), null, disableAnimation: true));
+                });
+
+                Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged after scrolling.");
+                SettleLayoutGuardedUntil(() => repeater.TryGetElement(farItem) != null);
+
+                RunGuarded("Displayed", () =>
+                {
+                    var element = repeater.TryGetElement(farItem);
+                    Verify.IsNotNull(element, "The far item is realized once scrolled into view.");
+                    var offset = GetOffset(element, repeater);
+                    Log.Comment($"Item {farItem}: Y={offset.Y}");
+                    Verify.IsLessThan(Math.Abs(offset.Y - lockedLine * c_lineHeight), 1.0, "The far item is displayed on its locked line.");
+                    Verify.AreEqual(0, itemsUnlockedCount, "Scrolling does not unlock the item.");
+                    Verify.AreEqual(lockedLine, linedFlowLayout.LockItemToLine(farItem));
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => LayoutsTestHooks.LinedFlowLayoutItemLocked -= onItemLocked);
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: lay out two identical repeaters (regular path, ItemsStretch=Fill with fixed-width items) side by side,
+        //           one with the DBG log item index test hook set to item 7 before its first layout pass; then narrow both
+        //           repeaters and invalidate their measure. LinedFlowLayout debug output and logging are on.
+        // Expected: the log item index does not change any item position or width in any pass; in DBG builds the logged
+        //           layout emits diagnostics naming item 7, and the other layout
+        //           emits none for its items.
+        // A failure means: enabling per-item layout diagnostics would change the layout, or the diagnostics would report
+        //                  another item than the one requested.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the LinedFlowLayout log item index diagnostics on the regular path (with stretched fixed-width items) report the requested item and do not change the layout.")]
+        public void VerifyLogItemIndexDiagnosticsKeepRegularPathLayout()
+        {
+            VerifyLogItemIndexDiagnosticsKeepLayout(useItemsInfo: false);
+        }
+
+        // Scenario: same as VerifyLogItemIndexDiagnosticsKeepRegularPathLayout on the fast path: an ItemsInfoRequested
+        //           handler supplies the aspect ratios of every item.
+        // Expected: same as the regular path; the requested range stays the whole collection.
+        // A failure means: same as the regular path, for apps that supply items info.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the LinedFlowLayout log item index diagnostics on the fast path (all items info supplied) report the requested item and do not change the layout.")]
+        public void VerifyLogItemIndexDiagnosticsKeepFastPathLayout()
+        {
+            VerifyLogItemIndexDiagnosticsKeepLayout(useItemsInfo: true);
+        }
+
+        private void VerifyLogItemIndexDiagnosticsKeepLayout(bool useItemsInfo)
+        {
+            const int itemCount = 25;
+            const int loggedItem = 7;
+            Func<int, double> widthOf = (i) => 60.0 + (i % 4) * 30.0;
+            ItemsRepeater referenceRepeater = null, loggedRepeater = null;
+            LinedFlowLayout referenceLayout = null, loggedLayout = null;
+            bool isDebugBuild = false;
+            var logged = new List<Tuple<object, string>>();
+            TypedEventHandler<object, global::Microsoft.UI.Private.Controls.MUXControlsTestHooksLoggingMessageEventArgs> onLoggingMessage = (sender, args) =>
+            {
+                if (args.Message.Contains("(logItemIndexDbg, "))
+                {
+                    logged.Add(Tuple.Create(sender, args.Message));
+                }
+            };
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    isDebugBuild = IsDebugBuild();
+                    Log.Comment($"DBG build: {isDebugBuild}, useItemsInfo: {useItemsInfo}");
+                    MUXControlsTestHooks.SetOutputDebugStringLevelForType("LinedFlowLayout", isLoggingInfoLevel: true, isLoggingVerboseLevel: false);
+                    MUXControlsTestHooks.SetLoggingLevelForType("LinedFlowLayout", isLoggingInfoLevel: true, isLoggingVerboseLevel: false);
+                    MUXControlsTestHooks.LoggingMessage += onLoggingMessage;
+
+                    var panel = new StackPanel() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
+                    foreach (bool isLogged in new bool[] { false, true })
+                    {
+                        var layout = KeepAlive(new LinedFlowLayout() { LineHeight = c_lineHeight, ItemsStretch = LinedFlowLayoutItemsStretch.Fill, MinItemSpacing = 4.0 });
+                        if (useItemsInfo)
+                        {
+                            AddGuardedItemsInfoRequested(layout, args =>
+                            {
+                                args.ItemsRangeStartIndex = 0;
+                                args.SetDesiredAspectRatios(Enumerable.Range(0, itemCount).Select(i => widthOf(i) / c_lineHeight).ToArray());
+                            });
+                        }
+                        if (isLogged)
+                        {
+                            Verify.AreEqual(-1, LayoutsTestHooks.GetLayoutLogItemIndex(layout), "The log item index is off by default.");
+                            LayoutsTestHooks.SetLayoutLogItemIndex(layout, loggedItem);
+                            Verify.AreEqual(loggedItem, LayoutsTestHooks.GetLayoutLogItemIndex(layout));
+                        }
+                        var repeater = new ItemsRepeater() {
+                            Layout = layout,
+                            ItemsSource = CreateItems(Enumerable.Range(0, itemCount).Select(widthOf)),
+                            Width = 430.0,
+                            VerticalAlignment = VerticalAlignment.Top
+                        };
+                        _repeaters.Add(repeater);
+                        panel.Children.Add(repeater);
+                        if (isLogged)
+                        {
+                            loggedLayout = layout;
+                            loggedRepeater = repeater;
+                        }
+                        else
+                        {
+                            referenceLayout = layout;
+                            referenceRepeater = repeater;
+                        }
+                    }
+                    Content = panel;
+                });
+
+                SettleLayoutGuarded();
+                RunGuarded("First layout", () => VerifySameItemRects(referenceRepeater, loggedRepeater, itemCount, "First layout"));
+
+                RunGuarded("Narrow", () =>
+                {
+                    referenceRepeater.Width = 380.0;
+                    loggedRepeater.Width = 380.0;
+                });
+                SettleLayoutGuarded();
+                RunGuarded("Narrowed", () =>
+                {
+                    VerifySameItemRects(referenceRepeater, loggedRepeater, itemCount, "Narrowed");
+                    referenceRepeater.InvalidateMeasure();
+                    loggedRepeater.InvalidateMeasure();
+                });
+                SettleLayoutGuarded();
+                VerifyNoHandlerFailure("ItemsInfoRequested handlers");
+
+                RunGuarded("Verify", () =>
+                {
+                    VerifySameItemRects(referenceRepeater, loggedRepeater, itemCount, "Re-measured");
+                    if (useItemsInfo)
+                    {
+                        Verify.AreEqual(0, loggedLayout.RequestedRangeStartIndex, "Fast path: the whole collection is the requested range.");
+                        Verify.AreEqual(itemCount, loggedLayout.RequestedRangeLength);
+                    }
+
+                    Log.Comment($"{logged.Count} log item index diagnostics.");
+                    if (isDebugBuild)
+                    {
+                        Verify.IsGreaterThan(logged.Count, 0, "The logged layout emits diagnostics for its log item index.");
+                        Verify.IsTrue(logged.All(l => l.Item2.Contains($"(logItemIndexDbg, {loggedItem})")), "Every diagnostic names the requested item.");
+                        Verify.IsFalse(logged.Any(l => object.ReferenceEquals(l.Item1, referenceLayout)), "The layout without a log item index emits none.");
+                    }
+                    else
+                    {
+                        Verify.AreEqual(0, logged.Count, "Release builds emit no log item index diagnostics.");
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    MUXControlsTestHooks.LoggingMessage -= onLoggingMessage;
+                    MUXControlsTestHooks.SetOutputDebugStringLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                    MUXControlsTestHooks.SetLoggingLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                    if (loggedLayout != null)
+                    {
+                        LayoutsTestHooks.SetLayoutLogItemIndex(loggedLayout, -1);
+                    }
+                });
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: 25 items of 100px in 520px lines with an ItemsInfoRequested handler supplying every aspect ratio (fast
+        //           path); switch the IsFastPathSupported test hook off, set the same value again and switch it back on, all
+        //           before the next layout pass; then let the layout run.
+        // Expected: the hook defaults to true and round-trips; each change invalidates the layout once (setting the same
+        //           value does not); switching it off immediately discards the fast-path items info (requested range -1/0),
+        //           and switching it back on does not bring that info back before the next layout pass; the next pass
+        //           requests the whole collection again (fast path) and places every item where it was.
+        //           No layout pass runs while the hook is off: a regular-path layout of this fixture hits chk asserts
+        //           (PC-LFL-REGULAR-PATH-FULL-ITEMS-INFO, PC-LFL-FASTPATH-TOGGLE-ARRANGE).
+        // A failure means: tests that force the regular path through this hook would keep using stale fast-path info.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the LinedFlowLayout IsFastPathSupported test hook: round trip, invalidation, discarding the fast-path items info and the fast path being requested again afterwards.")]
+        public void VerifyIsFastPathSupportedTestHookDiscardsFastPathItemsInfo()
+        {
+            // 25 items of 100px in 520px lines: five full lines on either path.
+            const int itemCount = 25;
+            ItemsRepeater repeater = null;
+            LinedFlowLayout linedFlowLayout = null;
+            Dictionary<int, Rect> fastPathRects = null;
+            var invalidations = new List<global::Microsoft.UI.Private.Controls.LinedFlowLayoutInvalidationTrigger>();
+            TypedEventHandler<object, global::Microsoft.UI.Private.Controls.LayoutsTestHooksLinedFlowLayoutInvalidatedEventArgs> onInvalidated = (sender, args) =>
+            {
+                if (sender == (object)linedFlowLayout)
+                {
+                    invalidations.Add(args.InvalidationTrigger);
+                }
+            };
+            Func<int> layoutCallCount = () => invalidations.Count(t => t == global::Microsoft.UI.Private.Controls.LinedFlowLayoutInvalidationTrigger.InvalidateLayoutCall);
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    repeater = CreateRepeater(itemWidths: Enumerable.Repeat(100.0, itemCount), repeaterWidth: 520.0, linedFlowLayout: out linedFlowLayout);
+                    AddGuardedItemsInfoRequested(linedFlowLayout, args =>
+                    {
+                        args.ItemsRangeStartIndex = 0;
+                        args.SetDesiredAspectRatios(Enumerable.Repeat(100.0 / c_lineHeight, itemCount).ToArray());
+                    });
+                    LayoutsTestHooks.LinedFlowLayoutInvalidated += onInvalidated;
+                    Verify.IsTrue(LayoutsTestHooks.GetLinedFlowLayoutIsFastPathSupported(linedFlowLayout), "The fast path is supported by default.");
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Fast path", () =>
+                {
+                    Verify.AreEqual(0, linedFlowLayout.RequestedRangeStartIndex, "Fast path: requested range starts at 0.");
+                    Verify.AreEqual(itemCount, linedFlowLayout.RequestedRangeLength, "Fast path: the whole collection is requested.");
+                    fastPathRects = GetItemRects(repeater, itemCount);
+                    Verify.AreEqual(itemCount, fastPathRects.Count, "All items are realized.");
+
+                    // The hook is switched off and back on within this callback, and the observations are verified only once
+                    // it is on again: no layout pass may run while it is off (PC-LFL-FASTPATH-TOGGLE-ARRANGE), even if a
+                    // check fails.
+                    int before = layoutCallCount();
+                    bool readBackOff = true;
+                    int callsAfterOff = -1, callsAfterSameValue = -1;
+                    int startAfterOff = int.MinValue, lengthAfterOff = int.MinValue;
+                    try
+                    {
+                        LayoutsTestHooks.SetLinedFlowLayoutIsFastPathSupported(linedFlowLayout, false);
+                        readBackOff = LayoutsTestHooks.GetLinedFlowLayoutIsFastPathSupported(linedFlowLayout);
+                        callsAfterOff = layoutCallCount();
+                        startAfterOff = linedFlowLayout.RequestedRangeStartIndex;
+                        lengthAfterOff = linedFlowLayout.RequestedRangeLength;
+                        LayoutsTestHooks.SetLinedFlowLayoutIsFastPathSupported(linedFlowLayout, false);
+                        callsAfterSameValue = layoutCallCount();
+                    }
+                    finally
+                    {
+                        LayoutsTestHooks.SetLinedFlowLayoutIsFastPathSupported(linedFlowLayout, true);
+                    }
+
+                    Verify.IsFalse(readBackOff, "The hook reads back false once switched off.");
+                    Verify.AreEqual(before + 1, callsAfterOff, "Switching the fast path off invalidates the layout.");
+                    Verify.AreEqual(-1, startAfterOff, "The fast-path items info is discarded right away.");
+                    Verify.AreEqual(0, lengthAfterOff, "The fast-path items info is discarded right away.");
+                    Verify.AreEqual(before + 1, callsAfterSameValue, "Setting the same value does not invalidate the layout.");
+                    Verify.IsTrue(LayoutsTestHooks.GetLinedFlowLayoutIsFastPathSupported(linedFlowLayout));
+                    Verify.AreEqual(before + 2, layoutCallCount(), "Switching the fast path back on invalidates the layout.");
+                    Verify.AreEqual(-1, linedFlowLayout.RequestedRangeStartIndex, "The discarded items info is not restored before the next layout pass.");
+                    Verify.AreEqual(0, linedFlowLayout.RequestedRangeLength, "The discarded items info is not restored before the next layout pass.");
+                });
+
+                SettleLayoutGuarded();
+                VerifyNoHandlerFailure("ItemsInfoRequested handler");
+
+                RunGuarded("Fast path again", () =>
+                {
+                    Verify.AreEqual(0, linedFlowLayout.RequestedRangeStartIndex, "The fast path is used again.");
+                    Verify.AreEqual(itemCount, linedFlowLayout.RequestedRangeLength);
+                    VerifyRects(fastPathRects, GetItemRects(repeater, itemCount), "Fast path again");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    LayoutsTestHooks.LinedFlowLayoutInvalidated -= onInvalidated;
+                    if (linedFlowLayout != null)
+                    {
+                        LayoutsTestHooks.SetLinedFlowLayoutIsFastPathSupported(linedFlowLayout, true);
+                    }
+                });
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: 600 items of 100px in 520px lines inside a 300px ScrollViewer, scrolled to 3000px; in the first
+        //           ItemsInfoRequested call whose requested range starts at index 2 or more (S, length L), make invalid
+        //           calls on the event args: ItemsRangeStartIndex = -1 and S+1, an array of L-1 ratios, an array of L
+        //           ratios after decreasing the start to S-1, decreasing the start to S-2 after L+1 ratios were given, and
+        //           a min-width array of another length. Valid info is supplied in every call.
+        // Expected: each invalid call fails with E_INVALIDARG and leaves ItemsRangeStartIndex unchanged; the valid calls
+        //           in between succeed (setting the unchanged start S, decreasing the start to S-1, then L+1 ratios, then
+        //           setting S-1 again, which exactly covers the requested range: (S-1) + (L+1) == S + L); the layout
+        //           completes and the visible items are realized on lines.
+        // A failure means: apps could supply sizing info that does not cover the requested items, and LinedFlowLayout
+        //                  would size items with wrong or missing aspect ratios.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayoutItemsInfoRequestedEventArgs rejects invalid ItemsRangeStartIndex values and array lengths with E_INVALIDARG without changing its state, for an ItemsRepeater scrolled so that the requested range does not start at 0.")]
+        public void VerifyItemsInfoRequestedArgsRejectInvalidRanges()
+        {
+            const int itemCount = 600;
+            ItemsRepeater repeater = null;
+            LinedFlowLayout linedFlowLayout = null;
+            ScrollViewer scrollViewer = null;
+            var viewChanged = new global::System.Threading.AutoResetEvent(false);
+            bool validated = false;
+            var results = new List<string>();
+            int requestedStart = -1, requestedLength = -1;
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    repeater = CreateScrollingRepeater(Enumerable.Repeat(100.0, itemCount), 520.0, 300.0, viewChanged, out linedFlowLayout, out scrollViewer);
+                    AddGuardedItemsInfoRequested(linedFlowLayout, args =>
+                    {
+                        int start = args.ItemsRangeStartIndex;
+                        int length = args.ItemsRangeRequestedLength;
+                        if (!validated && start >= 2 && length >= 2)
+                        {
+                            validated = true;
+                            requestedStart = start;
+                            requestedLength = length;
+                            ValidateItemsInfoRequestedArgs(args, start, length, results);
+                        }
+                        else
+                        {
+                            SetAspectRatios(args, i => 100.0);
+                        }
+                    });
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Scroll", () => { viewChanged.Reset(); Verify.IsTrue(scrollViewer.ChangeView(null, 3000, null, disableAnimation: true)); });
+                Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged after scrolling.");
+                SettleLayoutGuardedUntil(() => validated);
+                VerifyNoHandlerFailure("ItemsInfoRequested handler");
+
+                RunGuarded("Verify", () =>
+                {
+                    Verify.IsTrue(validated, "ItemsInfoRequested was raised with a requested range starting at 2 or more.");
+                    Log.Comment($"Requested range: start {requestedStart}, length {requestedLength}");
+                    foreach (var result in results)
+                    {
+                        Log.Comment(result);
+                    }
+                    Verify.AreEqual(
+                        "requestedLength=L|start=-1:E_INVALIDARG start=S|start=S+1:E_INVALIDARG start=S|start=S:OK start=S|ratios[L-1]:E_INVALIDARG start=S|start=S-1:OK start=S-1|ratios[L]:E_INVALIDARG start=S-1|ratios[L+1]:OK start=S-1|start=S-1 again:OK start=S-1|start=S-2:E_INVALIDARG start=S-1|minWidths[L+2]:E_INVALIDARG start=S-1|minWidths[L+1]:OK start=S-1|requestedLength=L",
+                        string.Join("|", results));
+
+                    var rects = GetItemRects(repeater, itemCount);
+                    VerifyLinesConsistent(linedFlowLayout, rects, scrollViewer.VerticalOffset, 300.0, itemCount);
+                    Verify.IsTrue(rects.Values.Any(r => r.Y >= scrollViewer.VerticalOffset && r.Y < scrollViewer.VerticalOffset + 300.0), "Items in the viewport are realized.");
+                });
+            }
+            finally
+            {
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        private static void ValidateItemsInfoRequestedArgs(LinedFlowLayoutItemsInfoRequestedEventArgs args, int start, int length, List<string> results)
+        {
+            Func<int, int, double[]> ratios = (first, count) => Enumerable.Repeat(100.0 / c_lineHeight, count).ToArray();
+            Func<string> startLabel = () =>
+            {
+                int delta = args.ItemsRangeStartIndex - start;
+                return "start=S" + (delta == 0 ? string.Empty : delta.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
+            };
+            Action<string, Action> attempt = (label, action) =>
+            {
+                string outcome;
+                try
+                {
+                    action();
+                    outcome = "OK";
+                }
+                catch (Exception e)
+                {
+                    outcome = e.HResult == E_INVALIDARG ? "E_INVALIDARG" : $"0x{e.HResult:X8}";
+                }
+                results.Add($"{label}:{outcome} {startLabel()}");
+            };
+
+            results.Add("requestedLength=" + (args.ItemsRangeRequestedLength == length ? "L" : args.ItemsRangeRequestedLength.ToString(global::System.Globalization.CultureInfo.InvariantCulture)));
+            attempt("start=-1", () => args.ItemsRangeStartIndex = -1);
+            attempt("start=S+1", () => args.ItemsRangeStartIndex = start + 1);
+            attempt("start=S", () => args.ItemsRangeStartIndex = start);
+            attempt("ratios[L-1]", () => args.SetDesiredAspectRatios(ratios(start, length - 1)));
+            attempt("start=S-1", () => args.ItemsRangeStartIndex = start - 1);
+            attempt("ratios[L]", () => args.SetDesiredAspectRatios(ratios(start - 1, length)));
+            attempt("ratios[L+1]", () => args.SetDesiredAspectRatios(ratios(start - 1, length + 1)));
+            attempt("start=S-1 again", () => args.ItemsRangeStartIndex = start - 1);
+            attempt("start=S-2", () => args.ItemsRangeStartIndex = start - 2);
+            attempt("minWidths[L+2]", () => args.SetMinWidths(new double[length + 2]));
+            attempt("minWidths[L+1]", () => args.SetMinWidths(new double[length + 1]));
+            results.Add("requestedLength=" + (args.ItemsRangeRequestedLength == length ? "L" : args.ItemsRangeRequestedLength.ToString(global::System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        // Scenario: 20 items of 100px (aspect ratio 2) in 520px lines with ItemsStretch=Fill on the fast path; first
+        //           without a maximum width (reference), then with args.MaxWidth = 102. 520 / 100 = 5.2 items per line
+        //           snaps to 1.1^17 = 5.05, so lines hold 5 items that Fill stretches to 104px (scale factor 1.04 > 1).
+        //           (A per-item maximum given through SetMaxWidths alone is ignored by the product,
+        //           PC-LFL-PER-ITEM-MAXWIDTH-IGNORED, and is not exercised.)
+        // Expected: the reference stretches items beyond 102px; with the maximum width each item is arranged
+        //           at min(102, its reference width) on the same line as in the reference (LinedFlowLayout::GetArrangeWidth
+        //           applies the cap to the stretched width).
+        // A failure means: apps that cap item widths through ItemsInfoRequested would get stretched items wider than the cap.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a maximum width supplied through ItemsInfoRequested (args.MaxWidth) caps the width of items stretched by ItemsStretch=Fill on the fast path.")]
+        public void VerifyFastPathMaxWidthLimitsStretchedItems()
+        {
+            const int itemCount = 20;
+            const double maxWidth = 102.0;
+            Dictionary<int, Rect> referenceRects = null;
+
+            try
+            {
+                foreach (string mode in new string[] { "none", "MaxWidth" })
+                {
+                    ItemsRepeater repeater = null;
+                    LinedFlowLayout linedFlowLayout = null;
+                    int requests = 0;
+                    double observedMaxWidth = -1.0;
+
+                    RunGuarded("Create " + mode, () =>
+                    {
+                        repeater = CreateRepeater(itemWidths: Enumerable.Repeat(100.0, itemCount), repeaterWidth: 520.0, linedFlowLayout: out linedFlowLayout);
+                        linedFlowLayout.ItemsStretch = LinedFlowLayoutItemsStretch.Fill;
+                        AddGuardedItemsInfoRequested(linedFlowLayout, args =>
+                        {
+                            requests++;
+                            args.ItemsRangeStartIndex = 0;
+                            args.SetDesiredAspectRatios(Enumerable.Repeat(100.0 / c_lineHeight, itemCount).ToArray());
+                            if (mode == "MaxWidth")
+                            {
+                                args.MaxWidth = maxWidth;
+                                observedMaxWidth = args.MaxWidth;
+                            }
+                        });
+                    });
+
+                    SettleLayoutGuarded();
+
+                    VerifyNoHandlerFailure("ItemsInfoRequested handler (" + mode + ")");
+                    RunGuarded("Verify " + mode, () =>
+                    {
+                        Verify.IsGreaterThan(requests, 0, "ItemsInfoRequested was raised.");
+                        Verify.AreEqual(mode == "MaxWidth" ? maxWidth : -1.0, observedMaxWidth, "args.MaxWidth reads back the value set by the handler.");
+                        Verify.AreEqual(0, linedFlowLayout.RequestedRangeStartIndex, "Fast path.");
+                        var rects = GetItemRects(repeater, itemCount);
+                        Verify.AreEqual(itemCount, rects.Count, "All items are realized.");
+                        double widest = rects.Values.Max(r => r.Width);
+                        double narrowest = rects.Values.Min(r => r.Width);
+                        Log.Comment($"{mode}: widths {narrowest}..{widest}");
+                        if (mode == "none")
+                        {
+                            Verify.IsGreaterThan(widest, maxWidth + 0.5, "Precondition: without a maximum, Fill stretches items beyond 102px.");
+                            Verify.IsLessThan(Math.Abs(widest - 104.0), 0.5, "Precondition: five items per 520px line are stretched to 104px.");
+                            referenceRects = rects;
+                        }
+                        else
+                        {
+                            Verify.IsLessThanOrEqual(widest, maxWidth + 0.5, "No item is wider than the maximum width.");
+                            Verify.IsLessThan(Math.Abs(widest - maxWidth), 0.5, "Stretched items are clamped to exactly the maximum width.");
+                            for (int i = 0; i < itemCount; i++)
+                            {
+                                Verify.IsLessThan(Math.Abs(rects[i].Width - Math.Min(maxWidth, referenceRects[i].Width)), 0.5, $"{mode}: item {i} width is min(102, reference width).");
+                                Verify.IsLessThan(Math.Abs(rects[i].Y - referenceRects[i].Y), 0.5, $"{mode}: item {i} stays on its reference line.");
+                            }
+                        }
+                        DetachLayoutsCore();
+                    });
+                }
+            }
+            finally
+            {
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: 400 items with varying widths on the fast path (all aspect ratios supplied) in a 300px ScrollViewer;
+        //           scroll down and back up in half-viewport steps.
+        // Expected: at every step the items in the viewport are realized, every realized item is on a line and, for any
+        //           item realized at several steps, at the same position each time; within a line items are ordered by
+        //           index from left to right.
+        // A failure means: scrolling a LinedFlowLayout with items info would move items between lines or leave gaps.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that on the LinedFlowLayout fast path, scrolling in small steps keeps every item at a stable position and realizes the viewport.")]
+        public void VerifyFastPathSmallScrollStepsKeepLineAssignment()
+        {
+            const int itemCount = 400;
+            Func<int, double> widthOf = (i) => 70.0 + (i % 3) * 30.0;
+            ItemsRepeater repeater = null;
+            LinedFlowLayout linedFlowLayout = null;
+            ScrollViewer scrollViewer = null;
+            var viewChanged = new global::System.Threading.AutoResetEvent(false);
+            var positions = new Dictionary<int, Rect>();
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    repeater = CreateScrollingRepeater(Enumerable.Range(0, itemCount).Select(widthOf), 520.0, 300.0, viewChanged, out linedFlowLayout, out scrollViewer);
+                    AddGuardedItemsInfoRequested(linedFlowLayout, args =>
+                    {
+                        args.ItemsRangeStartIndex = 0;
+                        args.SetDesiredAspectRatios(Enumerable.Range(0, itemCount).Select(i => widthOf(i) / c_lineHeight).ToArray());
+                    });
+                });
+
+                SettleLayoutGuarded();
+
+                foreach (double offset in new double[] { 0, 150, 300, 450, 600, 450, 300, 150, 0 })
+                {
+                    RunGuarded("Scroll to " + offset, () =>
+                    {
+                        if (scrollViewer.VerticalOffset != offset)
+                        {
+                            viewChanged.Reset(); Verify.IsTrue(scrollViewer.ChangeView(null, offset, null, disableAnimation: true));
+                        }
+                        else
+                        {
+                            viewChanged.Set();
+                        }
+                    });
+                    Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged.");
+                    SettleLayoutGuarded();
+
+                    VerifyNoHandlerFailure("ItemsInfoRequested handler at " + offset);
+                    RunGuarded("Verify at " + offset, () =>
+                    {
+                        Verify.AreEqual(0, linedFlowLayout.RequestedRangeStartIndex, "Fast path.");
+                        var rects = GetItemRects(repeater, itemCount);
+                        Verify.IsGreaterThan(rects.Count, 0);
+                        foreach (var entry in rects)
+                        {
+                            double line = entry.Value.Y / c_lineHeight;
+                            Verify.IsLessThan(Math.Abs(line - Math.Round(line)), 0.02, $"Item {entry.Key} is on a line.");
+                            Rect previous;
+                            if (positions.TryGetValue(entry.Key, out previous))
+                            {
+                                Verify.IsLessThan(Math.Abs(previous.X - entry.Value.X) + Math.Abs(previous.Y - entry.Value.Y), 0.5, $"Item {entry.Key} keeps its position.");
+                            }
+                            else
+                            {
+                                positions[entry.Key] = entry.Value;
+                            }
+                            Rect next;
+                            if (rects.TryGetValue(entry.Key + 1, out next) && Math.Abs(next.Y - entry.Value.Y) < 0.5)
+                            {
+                                Verify.IsGreaterThan(next.X, entry.Value.X, $"Item {entry.Key + 1} follows item {entry.Key} on its line.");
+                            }
+                        }
+                        // The items overlapping the middle of the viewport are realized.
+                        double middle = offset + 150.0;
+                        Verify.IsTrue(rects.Values.Any(r => r.Y <= middle && r.Y + c_lineHeight > middle), "The line in the middle of the viewport is realized.");
+                    });
+                }
+            }
+            finally
+            {
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: a NonVirtualizingLayout forwards to a LinedFlowLayout (non-virtualizing mode, infinite realization
+        //           rect) whose ItemsInfoRequested handler supplies every aspect ratio; a virtualizing repeater with the same
+        //           items and handler is the reference. Then the collection is cleared and refilled.
+        // Expected: the hosted layout requests the info for the whole collection (start 0, length ItemCount) and places
+        //           every item exactly like the virtualizing reference; once the collection is empty the repeater has no
+        //           height and no realized item; after refilling, the new items are laid out on the first line.
+        // A failure means: LinedFlowLayout used inside another layout would request wrong item ranges or mis-place items.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a LinedFlowLayout hosted by a NonVirtualizingLayout requests items info for the whole collection, lays items out like a virtualizing host, and handles the collection becoming empty.")]
+        public void VerifyLinedFlowLayoutHostedByNonVirtualizingLayout()
+        {
+            const int itemCount = 12;
+            Func<int, double> widthOf = (i) => 80.0 + (i % 3) * 20.0;
+            ItemsRepeater hostedRepeater = null, referenceRepeater = null;
+            LinedFlowLayout hostedLayout = null, referenceLayout = null;
+            ObservableCollection<UIElement> hostedItems = null;
+            var hostedRequests = new List<Tuple<int, int>>();
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    var panel = new StackPanel() { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
+                    foreach (bool hosted in new bool[] { true, false })
+                    {
+                        var layout = KeepAlive(new LinedFlowLayout() { LineHeight = c_lineHeight });
+                        AddGuardedItemsInfoRequested(layout, args =>
+                        {
+                            if (hosted)
+                            {
+                                hostedRequests.Add(Tuple.Create(args.ItemsRangeStartIndex, args.ItemsRangeRequestedLength));
+                            }
+                            int count = ((ItemsRepeater)(hosted ? hostedRepeater : referenceRepeater)).ItemsSourceView.Count;
+                            args.ItemsRangeStartIndex = 0;
+                            args.SetDesiredAspectRatios(Enumerable.Range(0, count).Select(i => widthOf(i) / c_lineHeight).ToArray());
+                        });
+                        var items = CreateItems(Enumerable.Range(0, itemCount).Select(widthOf));
+                        var repeater = new ItemsRepeater() {
+                            Layout = hosted ? (Layout)new LinedFlowLayoutHostingLayout(layout) : layout,
+                            ItemsSource = items,
+                            Width = 300.0,
+                            HorizontalAlignment = HorizontalAlignment.Left,
+                            VerticalAlignment = VerticalAlignment.Top
+                        };
+                        _repeaters.Add(repeater);
+                        panel.Children.Add(repeater);
+                        if (hosted)
+                        {
+                            hostedRepeater = repeater;
+                            hostedLayout = layout;
+                            hostedItems = items;
+                        }
+                        else
+                        {
+                            referenceRepeater = repeater;
+                            referenceLayout = layout;
+                        }
+                    }
+                    Content = panel;
+                });
+
+                SettleLayoutGuarded();
+
+                VerifyNoHandlerFailure("ItemsInfoRequested handlers (laid out)");
+                RunGuarded("Laid out", () =>
+                {
+                    Log.Comment("Hosted requests: " + string.Join(" ", hostedRequests.Select(r => $"[{r.Item1},{r.Item2}]")));
+                    Verify.IsGreaterThan(hostedRequests.Count, 0, "The hosted layout raised ItemsInfoRequested.");
+                    Verify.IsTrue(hostedRequests.All(r => r.Item1 == 0 && r.Item2 == itemCount), "The hosted layout requests the whole collection.");
+                    var hostedRects = GetItemRects(hostedRepeater, itemCount);
+                    Verify.AreEqual(itemCount, hostedRects.Count, "Every item is realized by the non-virtualizing host.");
+                    VerifyRects(GetItemRects(referenceRepeater, itemCount), hostedRects, "Hosted vs virtualizing");
+                    Verify.IsGreaterThan(hostedRepeater.DesiredSize.Height, c_lineHeight, "Several lines are laid out.");
+                    Verify.AreEqual(referenceRepeater.DesiredSize.Height, hostedRepeater.DesiredSize.Height, "Same height as the virtualizing host.");
+                    hostedRequests.Clear();
+
+                    hostedItems.Clear();
+                });
+
+                SettleLayoutGuarded();
+
+                VerifyNoHandlerFailure("ItemsInfoRequested handlers (empty)");
+                RunGuarded("Empty", () =>
+                {
+                    Verify.AreEqual(0.0, hostedRepeater.DesiredSize.Height, "An empty collection has no height.");
+                    Verify.IsNull(hostedRepeater.TryGetElement(0), "No item is realized.");
+                    Verify.AreEqual(0, hostedRequests.Count, "No items info is requested for an empty collection.");
+
+                    for (int i = 0; i < 3; i++)
+                    {
+                        hostedItems.Add(CreateItem(widthOf(i)));
+                    }
+                });
+
+                SettleLayoutGuarded();
+
+                VerifyNoHandlerFailure("ItemsInfoRequested handlers (refilled)");
+                RunGuarded("Refilled", () =>
+                {
+                    Verify.IsTrue(hostedRequests.Count > 0 && hostedRequests.All(r => r.Item1 == 0 && r.Item2 == 3), "The new collection is requested as a whole.");
+                    var rects = GetItemRects(hostedRepeater, 3);
+                    Verify.AreEqual(3, rects.Count);
+                    double x = 0.0;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        Verify.AreEqual(0.0, rects[i].Y, $"Item {i} is on the first line.");
+                        Verify.IsLessThan(Math.Abs(rects[i].X - x), 0.5, $"Item {i} X");
+                        Verify.IsLessThan(Math.Abs(rects[i].Width - widthOf(i)), 0.5, $"Item {i} width");
+                        x += widthOf(i);
+                    }
+                    Verify.IsLessThan(Math.Abs(hostedRepeater.DesiredSize.Height - c_lineHeight), 0.5, "One line.");
+                });
+
+                // Hosted without items info (regular path): after its items were added the layout keeps requesting
+                // asynchronous measure passes (Layout.MeasureInvalidated) to pick up late size changes, and stops once its
+                // collection is empty.
+                LinedFlowLayout timerLayout = null;
+                ObservableCollection<UIElement> timerItems = null;
+                var measureRequested = new global::System.Threading.ManualResetEvent(false);
+                RunGuarded("Create hosted layout without items info", () =>
+                {
+                    timerLayout = KeepAlive(new LinedFlowLayout() { LineHeight = c_lineHeight });
+                    AddMeasureInvalidatedHandler(timerLayout, () => measureRequested.Set());
+                    timerItems = CreateItems(Enumerable.Range(0, itemCount).Select(widthOf));
+                    var timerRepeater = new ItemsRepeater() {
+                        Layout = new LinedFlowLayoutHostingLayout(timerLayout),
+                        ItemsSource = timerItems,
+                        Width = 300.0,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top
+                    };
+                    _repeaters.Add(timerRepeater);
+                    Content = timerRepeater;
+                });
+
+                SettleLayoutGuarded();
+                VerifyNoHandlerFailure("MeasureInvalidated handler (populated)");
+                measureRequested.Reset();
+                Verify.IsTrue(measureRequested.WaitOne(3000), "Without items info, the hosted layout requests asynchronous measure passes after its items were added.");
+
+                RunGuarded("Empty the hosted layout without items info", () => timerItems.Clear());
+                SettleLayoutGuarded();
+                measureRequested.Reset();
+                Verify.IsFalse(measureRequested.WaitOne(2500), "Once its collection is empty, the hosted layout requests no further asynchronous measure pass.");
+                VerifyNoHandlerFailure("MeasureInvalidated handler (emptied)");
+            }
+            finally
+            {
+                // Take the repeaters out of the tree before their layouts are detached, so the hosted repeater is not
+                // re-laid out with the default layout (see PC-REPEATER-LAYOUT-SWITCH-OWNERSHIP).
+                RunOnUIThread.Execute(() => Content = null);
+                IdleSynchronizer.Wait();
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: in a horizontal StackPanel (infinite width), lay out items that have no width of their own but a
+        //           MinWidth of 80 (their desired width is their MinWidth) with MinItemSpacing 10.
+        // Expected: the MinWidth items are arranged 80px wide on one line, 90px apart, and the repeater is n*80 + (n-1)*10
+        //           wide; each item is first measured with an unconstrained width and last measured with its MinWidth (80)
+        //           and the line height as available size; after measuring the new items at their MinWidth the layout
+        //           requests an asynchronous measure pass (Layout.MeasureInvalidated). (Zero-height items without a LineHeight are not laid out here: that hits a chk assert,
+        //           PC-LFL-ZERO-HEIGHT-UIELEMENT-ITEMS.)
+        // A failure means: items that rely on MinWidth would be collapsed or overlap in unconstrained containers.
+        [TestMethod]
+        [TestProperty("Description", "Verifies an unconstrained LinedFlowLayout line sizes items to their MinWidth.")]
+        public void VerifyUnconstrainedLineMeasuresMinWidthItems()
+        {
+            const double minItemSpacing = 10.0;
+            const int itemCount = 4;
+            var measureRequested = new global::System.Threading.ManualResetEvent(false);
+
+            try
+            {
+                ItemsRepeater repeater = null;
+                LinedFlowLayout linedFlowLayout = null;
+
+                RunGuarded("Create", () =>
+                {
+                    linedFlowLayout = KeepAlive(new LinedFlowLayout() { LineHeight = c_lineHeight, MinItemSpacing = minItemSpacing });
+                    repeater = new ItemsRepeater() {
+                        Layout = linedFlowLayout,
+                        ItemsSource = new ObservableCollection<UIElement>(Enumerable.Range(0, itemCount).Select(i => (UIElement)new MeasureRecordingPanel() { MinWidth = 80.0, Height = c_lineHeight })),
+                        VerticalAlignment = VerticalAlignment.Top
+                    };
+                    _repeaters.Add(repeater);
+                    AddMeasureInvalidatedHandler(linedFlowLayout, () => measureRequested.Set());
+                    var panel = new StackPanel() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+                    panel.Children.Add(repeater);
+                    Content = panel;
+                });
+
+                SettleLayoutGuarded();
+
+                // Items newly measured at their MinWidth make the layout request asynchronous measure passes, in case their
+                // content changes their desired width later.
+                VerifyNoHandlerFailure("MeasureInvalidated handler");
+                measureRequested.Reset();
+                Verify.IsTrue(measureRequested.WaitOne(3000), "The layout requests an asynchronous measure pass after measuring new items at their MinWidth.");
+                SettleLayoutGuarded();
+
+                RunGuarded("MinWidth items", () =>
+                {
+                    Log.Comment($"Repeater DesiredSize={repeater.DesiredSize}");
+                    Verify.IsLessThan(Math.Abs(repeater.DesiredSize.Width - (itemCount * 80.0 + (itemCount - 1) * minItemSpacing)), 0.5, "Desired width is the MinWidths plus spacing.");
+                    Verify.IsLessThan(Math.Abs(repeater.DesiredSize.Height - c_lineHeight), 0.5, "One line.");
+                    for (int i = 0; i < itemCount; i++)
+                    {
+                        var element = (FrameworkElement)repeater.TryGetElement(i);
+                        Verify.IsNotNull(element, $"Item {i} is realized.");
+                        var slot = Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(element);
+                        Verify.IsLessThan(Math.Abs(slot.X - i * (80.0 + minItemSpacing)), 0.5, $"Item {i} X");
+                        Verify.IsLessThan(Math.Abs(slot.Width - 80.0), 0.5, $"Item {i} width is its MinWidth.");
+                        Verify.AreEqual(0.0, slot.Y, $"Item {i} Y");
+                        Verify.IsLessThan(Math.Abs(element.ActualWidth - 80.0), 0.5, $"Item {i} renders at its MinWidth.");
+                        var sizes = ((MeasureRecordingPanel)element).AvailableSizes;
+                        Log.Comment($"Item {i} measured with: {string.Join(" ", sizes.Select(size => size.ToString()))}");
+                        Verify.IsTrue(sizes.Any(size => double.IsPositiveInfinity(size.Width)), $"Item {i} was measured with an unconstrained width.");
+                        Verify.AreEqual(80.0, sizes.Last().Width, $"Item {i} was last measured with its MinWidth as available width.");
+                        Verify.AreEqual(c_lineHeight, sizes.Last().Height, $"Item {i} was last measured with the line height.");
+                    }
+                });
+            }
+            finally
+            {
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: with LinedFlowLayout debug output and logging on, change ItemsJustification and ItemsStretch, set them
+        //           to their current value again, then turn the output off and change ItemsJustification again.
+        // Expected: in DBG builds each value change is reported once with the property name ("property:
+        //           ItemsJustification" / "property: ItemsStretch"), setting the same value again keeps it, and nothing is
+        //           reported once the output and logging are off; the property values are always applied. Whether a same-value
+        //           set is traced is not asserted (the property-changed callback may run for re-boxed enum values).
+        // A failure means: LinedFlowLayout property-change diagnostics used to investigate layout issues would name the
+        //                  wrong property or keep logging after being turned off.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayout reports ItemsJustification/ItemsStretch changes by name in its DBG debug output only while that output is on.")]
+        public void VerifyItemsJustificationChangeIsTracedWithDebugOutput()
+        {
+            var messages = new List<string>();
+            TypedEventHandler<object, global::Microsoft.UI.Private.Controls.MUXControlsTestHooksLoggingMessageEventArgs> onLoggingMessage = (sender, args) =>
+            {
+                if (args.Message.Contains("(property: "))
+                {
+                    messages.Add(args.Message);
+                }
+            };
+
+            try
+            {
+                RunGuarded("Trace", () =>
+                {
+                    bool isDebugBuild = IsDebugBuild();
+                    var linedFlowLayout = new LinedFlowLayout();
+                    MUXControlsTestHooks.SetOutputDebugStringLevelForType("LinedFlowLayout", isLoggingInfoLevel: true, isLoggingVerboseLevel: false);
+                    MUXControlsTestHooks.SetLoggingLevelForType("LinedFlowLayout", isLoggingInfoLevel: true, isLoggingVerboseLevel: false);
+                    MUXControlsTestHooks.LoggingMessage += onLoggingMessage;
+
+                    int justificationCount = -1, stretchCount = -1, countBeforeSameValues = -1, messagesWhileOff = -1;
+                    try
+                    {
+                        linedFlowLayout.ItemsJustification = LinedFlowLayoutItemsJustification.Center;
+                        Verify.AreEqual(LinedFlowLayoutItemsJustification.Center, linedFlowLayout.ItemsJustification);
+                        justificationCount = messages.Count(m => m.Contains("(property: ItemsJustification)"));
+
+                        linedFlowLayout.ItemsStretch = LinedFlowLayoutItemsStretch.Fill;
+                        Verify.AreEqual(LinedFlowLayoutItemsStretch.Fill, linedFlowLayout.ItemsStretch);
+                        stretchCount = messages.Count(m => m.Contains("(property: ItemsStretch)"));
+
+                        countBeforeSameValues = messages.Count;
+                        linedFlowLayout.ItemsJustification = LinedFlowLayoutItemsJustification.Center;
+                        linedFlowLayout.ItemsStretch = LinedFlowLayoutItemsStretch.Fill;
+                        Verify.AreEqual(LinedFlowLayoutItemsJustification.Center, linedFlowLayout.ItemsJustification, "Setting the same value keeps it.");
+                        Verify.AreEqual(LinedFlowLayoutItemsStretch.Fill, linedFlowLayout.ItemsStretch, "Setting the same value keeps it.");
+
+                        // Turn off both the debug output and the type logging level: the LoggingMessage hook is then not raised
+                        // even if an ETW session enables the provider.
+                        MUXControlsTestHooks.SetOutputDebugStringLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                        MUXControlsTestHooks.SetLoggingLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                        int countBeforeOff = messages.Count;
+                        linedFlowLayout.ItemsJustification = LinedFlowLayoutItemsJustification.End;
+                        Verify.AreEqual(LinedFlowLayoutItemsJustification.End, linedFlowLayout.ItemsJustification);
+                        messagesWhileOff = messages.Count - countBeforeOff;
+                    }
+                    finally
+                    {
+                        // Restored in this callback even if a check above fails.
+                        MUXControlsTestHooks.LoggingMessage -= onLoggingMessage;
+                        MUXControlsTestHooks.SetOutputDebugStringLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                        MUXControlsTestHooks.SetLoggingLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                    }
+
+                    Log.Comment($"DBG build: {isDebugBuild}; messages: {string.Join(" | ", messages)}");
+                    Verify.AreEqual(isDebugBuild ? 1 : 0, justificationCount, "ItemsJustification change reported by name.");
+                    Verify.AreEqual(isDebugBuild ? 1 : 0, stretchCount, "ItemsStretch change reported by name.");
+                    Verify.AreEqual(isDebugBuild ? 2 : 0, countBeforeSameValues, "Only the two changes were reported.");
+                    Verify.AreEqual(0, messagesWhileOff, "Nothing is reported once the debug output and logging are off.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    MUXControlsTestHooks.LoggingMessage -= onLoggingMessage;
+                    MUXControlsTestHooks.SetOutputDebugStringLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                    MUXControlsTestHooks.SetLoggingLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                });
+            }
+        }
+
+        // Scenario: 400 items of 100px in a 300px ScrollViewer are laid out on the regular path without items info; then an
+        //           ItemsInfoRequested handler is attached that reports an aspect ratio of 3 (150px) for the requested items
+        //           only, and InvalidateItemsInfo is called; finally the view is scrolled far away.
+        // Expected: the handler is asked for a range that does not cover the whole collection (regular path); on the
+        //           frozen lines inside the supplied range the supplied ratio overrides the measured 100px: lines hold at most
+        //           4 items (5 at 100px), items on a line have equal widths of at most 150px and a line is at most 520px wide;
+        //           after scrolling far, a new range after the first one is requested and its lines have the same makeup. In
+        //           DBG builds the log item index 2 (inside the first supplied range) is kept and a trace from
+        //           SetDesiredAspectRatioFromItemsInfo names it; when the items info is supplied again with a log item index
+        //           that no item has, no item-gated diagnostics are reported (the traces are gated by the item index).
+        // A failure means: sizing info that arrives after items were measured (e.g. image dimensions loaded later) would be
+        //                  ignored.
+        [TestMethod]
+        [TestProperty("Description", "Verifies aspect ratios supplied through ItemsInfoRequested for the requested range override previously measured item widths on the regular path, also for a new range after scrolling.")]
+        public void VerifyLateItemsInfoOverridesMeasuredAspectRatios()
+        {
+            const int itemCount = 400;
+            const double suppliedWidth = 150.0;
+            ItemsRepeater repeater = null;
+            LinedFlowLayout linedFlowLayout = null;
+            ScrollViewer scrollViewer = null;
+            var viewChanged = new global::System.Threading.AutoResetEvent(false);
+            var requests = new List<Tuple<int, int>>();
+            LogItemIndexCapture logCapture = null;
+            bool isDebugBuild = false;
+            const int controlLogItemIndex = itemCount + 100;
+            int requestsBeforeControl = -1;
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    isDebugBuild = IsDebugBuild();
+                    repeater = CreateScrollingRepeater(Enumerable.Repeat(100.0, itemCount), 520.0, 300.0, viewChanged, out linedFlowLayout, out scrollViewer);
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Attach", () =>
+                {
+                    Verify.AreEqual(-1, linedFlowLayout.RequestedRangeStartIndex, "No items info yet.");
+                    AddGuardedItemsInfoRequested(linedFlowLayout, args =>
+                    {
+                        requests.Add(Tuple.Create(args.ItemsRangeStartIndex, args.ItemsRangeRequestedLength));
+                        args.SetDesiredAspectRatios(Enumerable.Repeat(suppliedWidth / c_lineHeight, args.ItemsRangeRequestedLength).ToArray());
+                    });
+                    // Item 2 is in the first requested range: its items-info diagnostics are reported while its supplied width is applied.
+                    logCapture = new LogItemIndexCapture();
+                    LayoutsTestHooks.SetLayoutLogItemIndex(linedFlowLayout, 2);
+                    linedFlowLayout.InvalidateItemsInfo();
+                });
+
+                SettleLayoutGuarded();
+
+                int firstRangeEnd = -1;
+                VerifyNoHandlerFailure("ItemsInfoRequested handler (supplied)");
+                RunGuarded("Supplied", () =>
+                {
+                    Log.Comment("Requests: " + string.Join(" ", requests.Select(r => $"[{r.Item1},{r.Item2}]")));
+                    Verify.IsGreaterThan(requests.Count, 0, "ItemsInfoRequested was raised.");
+                    var last = requests.Last();
+                    Verify.IsLessThan(last.Item2, itemCount, "Only a part of the collection is requested.");
+                    Verify.AreEqual(last.Item1, linedFlowLayout.RequestedRangeStartIndex, "RequestedRangeStartIndex is the supplied range start.");
+                    Verify.AreEqual(last.Item2, linedFlowLayout.RequestedRangeLength, "RequestedRangeLength is the supplied range length.");
+                    firstRangeEnd = last.Item1 + last.Item2 - 1;
+                    Verify.IsTrue(last.Item1 <= 2 && 2 <= firstRangeEnd, $"Item 2 is in the supplied range [{last.Item1}, {firstRangeEnd}].");
+                    VerifySuppliedLineMakeup(repeater, linedFlowLayout, last.Item1, firstRangeEnd, suppliedWidth, 520.0);
+                    logCapture.Check(2, isDebugBuild, linedFlowLayout, "SetDesiredAspectRatioFromItemsInfo");
+
+                    // Control: the same items info again with a log item index that no item has.
+                    logCapture.Stop();
+                    logCapture = new LogItemIndexCapture();
+                    LayoutsTestHooks.SetLayoutLogItemIndex(linedFlowLayout, controlLogItemIndex);
+                    requestsBeforeControl = requests.Count;
+                    linedFlowLayout.InvalidateItemsInfo();
+                });
+
+                SettleLayoutGuarded();
+
+                VerifyNoHandlerFailure("ItemsInfoRequested handler (control)");
+                RunGuarded("Control", () =>
+                {
+                    Verify.IsGreaterThan(requests.Count, requestsBeforeControl, "The items info was requested again.");
+                    logCapture.CheckNoGatedTraces(controlLogItemIndex, "SetDesiredAspectRatioFromItemsInfo");
+                    requests.Clear();
+                    viewChanged.Reset(); Verify.IsTrue(scrollViewer.ChangeView(null, 4500, null, disableAnimation: true));
+                });
+
+                Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged after scrolling.");
+                SettleLayoutGuarded();
+
+                VerifyNoHandlerFailure("ItemsInfoRequested handler (far)");
+                RunGuarded("Far", () =>
+                {
+                    Log.Comment("Requests after scrolling: " + string.Join(" ", requests.Select(r => $"[{r.Item1},{r.Item2}]")));
+                    Verify.IsTrue(requests.Any(r => r.Item1 > firstRangeEnd), "A range after the first one is requested.");
+                    var last = requests.Last();
+                    VerifySuppliedLineMakeup(repeater, linedFlowLayout, last.Item1, last.Item1 + last.Item2 - 1, suppliedWidth, 520.0);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    logCapture?.Stop();
+                    if (linedFlowLayout != null)
+                    {
+                        LayoutsTestHooks.SetLayoutLogItemIndex(linedFlowLayout, -1);
+                    }
+                });
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Checks the lines made of realized items of [first, last] that are inside the frozen range (the lines the layout
+        // keeps stable around the viewport): items supplied with a wider aspect ratio than measured make shorter lines.
+        private static void VerifySuppliedLineMakeup(ItemsRepeater repeater, LinedFlowLayout linedFlowLayout, int first, int last, double suppliedWidth, double lineWidth)
+        {
+            int firstFrozen = LayoutsTestHooks.GetLinedFlowLayoutFirstFrozenItemIndex(linedFlowLayout);
+            int lastFrozen = LayoutsTestHooks.GetLinedFlowLayoutLastFrozenItemIndex(linedFlowLayout);
+            var rects = new Dictionary<int, Rect>();
+            for (int i = first; i <= last; i++)
+            {
+                var element = repeater.TryGetElement(i) as FrameworkElement;
+                if (element != null)
+                {
+                    var slot = Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(element);
+                    if (i >= firstFrozen && i <= lastFrozen)
+                    {
+                        rects[i] = slot;
+                    }
+                    else
+                    {
+                        Log.Comment($"Item {i} outside the frozen range {firstFrozen}..{lastFrozen}: {FormatRect(slot)}");
+                    }
+                }
+            }
+            Log.Comment($"{rects.Count} realized frozen items in [{first}, {last}] (frozen {firstFrozen}..{lastFrozen}).");
+            Verify.IsGreaterThan(rects.Count, 0, "Some frozen items of the supplied range are realized.");
+
+            // Only whole lines: skip the partial lines at both ends of the checked range.
+            var lines = rects.GroupBy(r => Math.Round(r.Value.Y / c_lineHeight)).OrderBy(g => g.Key).ToList();
+            int checkedLines = 0;
+            foreach (var line in lines)
+            {
+                if (line == lines.First() || line == lines.Last())
+                {
+                    continue;
+                }
+                var indexes = line.Select(r => r.Key).OrderBy(i => i).ToList();
+                checkedLines++;
+                var widths = indexes.Select(i => rects[i].Width).ToList();
+                string description = string.Join(" ", indexes.Select(i => i + ":" + FormatRect(rects[i])));
+                Verify.IsLessThanOrEqual(indexes.Count, 4, $"Line {line.Key} holds at most 4 items of the supplied ratio: {description}");
+                Verify.IsLessThan(widths.Max() - widths.Min(), 0.5, $"Line {line.Key}: equal widths for equal ratios: {description}");
+                Verify.IsLessThanOrEqual(widths.Max(), suppliedWidth + 0.5, $"Line {line.Key}: no item is wider than its supplied width: {description}");
+                Verify.IsLessThanOrEqual(widths.Sum(), lineWidth + 0.5, $"Line {line.Key} fits in {lineWidth}px: {description}");
+                Verify.IsGreaterThan(widths.Min(), lineWidth / 5.0 + 0.5, $"Line {line.Key}: items are wider than five per line would allow: {description}");
+            }
+            Verify.IsGreaterThan(checkedLines, 0, "At least one whole line was checked.");
+        }
+
+        // Scenario: 400 items of a DataTemplate in a 300px ScrollViewer (LinedFlowLayout), scrolled to 5000px; insert three
+        //           items at index 0.
+        // Expected: right after the insertion (before any layout pass), every realized element reports its item's new index
+        //           (old index + 3) and the layout's first/last realized item indexes (LayoutsTestHooks) moved by +3; after the
+        //           next layout pass every realized element shows the item at its index.
+        // A failure means: inserting before the realized items would make elements show the wrong items.
+        [TestMethod]
+        [TestProperty("Description", "Verifies inserting items before the realized range of a scrolled LinedFlowLayout shifts the realized elements' indexes and keeps the element/item mapping.")]
+        public void VerifyInsertBeforeRealizedRangeShiftsLinedFlowLayoutItems()
+        {
+            const int itemCount = 400;
+            ItemsRepeater repeater = null;
+            LinedFlowLayout linedFlowLayout = null;
+            ScrollViewer scrollViewer = null;
+            ObservableCollection<string> data = null;
+            var viewChanged = new global::System.Threading.AutoResetEvent(false);
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    data = new ObservableCollection<string>(Enumerable.Range(0, itemCount).Select(i => "Item #" + i));
+                    linedFlowLayout = KeepAlive(new LinedFlowLayout() { LineHeight = c_lineHeight });
+                    repeater = new ItemsRepeater() {
+                        Layout = linedFlowLayout,
+                        ItemsSource = data,
+                        ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                            @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                                  <Border Width='100' Height='50'><TextBlock Text='{Binding}'/></Border>
+                              </DataTemplate>"),
+                        Width = 520.0
+                    };
+                    _repeaters.Add(repeater);
+                    scrollViewer = new ScrollViewer() { Content = repeater, Height = 300, Width = 540 };
+                    scrollViewer.ViewChanged += (sender, args) =>
+                    {
+                        if (!args.IsIntermediate)
+                        {
+                            viewChanged.Set();
+                        }
+                    };
+                    Content = scrollViewer;
+                });
+
+                SettleLayoutGuarded();
+                RunGuarded("Scroll", () => { viewChanged.Reset(); Verify.IsTrue(scrollViewer.ChangeView(null, 5000, null, disableAnimation: true)); });
+                Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged after scrolling.");
+                SettleLayoutGuarded();
+
+                RunGuarded("Insert", () =>
+                {
+                    var before = new Dictionary<UIElement, int>();
+                    for (int i = 0; i < itemCount; i++)
+                    {
+                        var element = repeater.TryGetElement(i);
+                        if (element != null)
+                        {
+                            before[element] = i;
+                        }
+                    }
+                    Log.Comment($"{before.Count} realized elements from {before.Values.Min()} to {before.Values.Max()}.");
+                    Verify.IsGreaterThan(before.Values.Min(), 3, "The realized range starts after the inserted items.");
+                    int firstRealizedBefore = LayoutsTestHooks.GetLayoutFirstRealizedItemIndex(linedFlowLayout);
+                    int lastRealizedBefore = LayoutsTestHooks.GetLayoutLastRealizedItemIndex(linedFlowLayout);
+                    Verify.IsGreaterThan(firstRealizedBefore, 3, "The layout's realized range starts after the inserted items.");
+
+                    data.Insert(0, "New #2");
+                    data.Insert(0, "New #1");
+                    data.Insert(0, "New #0");
+
+                    // No layout pass has run yet: the layout's realized range follows the three insertions before it.
+                    Verify.AreEqual(firstRealizedBefore + 3, LayoutsTestHooks.GetLayoutFirstRealizedItemIndex(linedFlowLayout), "The first realized item index moved by the 3 inserted items.");
+                    Verify.AreEqual(lastRealizedBefore + 3, LayoutsTestHooks.GetLayoutLastRealizedItemIndex(linedFlowLayout), "The last realized item index moved by the 3 inserted items.");
+
+                    foreach (var entry in before)
+                    {
+                        Verify.AreEqual(entry.Value + 3, repeater.GetElementIndex(entry.Key), $"The element of old item {entry.Value} represents index {entry.Value + 3}.");
+                    }
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Mapping", () =>
+                {
+                    int realized = 0;
+                    for (int i = 0; i < itemCount + 3; i++)
+                    {
+                        var element = repeater.TryGetElement(i) as Border;
+                        if (element != null)
+                        {
+                            realized++;
+                            Verify.AreEqual(data[i], ((TextBlock)element.Child).Text, $"Element at index {i} shows its item.");
+                            Verify.AreEqual(i, repeater.GetElementIndex(element));
+                        }
+                    }
+                    Verify.IsGreaterThan(realized, 0, "Items are realized.");
+                });
+            }
+            finally
+            {
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: 600 items of 100px on the regular path in a 275px ScrollViewer with items 12 and 14 locked; scroll to
+        //           fractional line offsets and in small steps down and back up. (Shrinking the collection while scrolled
+        //           far down is not exercised: it hits a chk assert, PC-LFL-SHRINK-WHILE-SCROLLED.)
+        // Expected: at every step the view is at the requested offset or shifted by whole lines (scroll anchoring), the
+        //           realized items are aligned on lines, ordered by index, the actual viewport is covered, and
+        //           the locked items stay on their locked lines, and scrolling never unlocks them.
+        // A failure means: scrolling by fractions of a line or in small steps would mis-place or lose items, or unlock
+        //                  locked items.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LinedFlowLayout regular-path consistency for fractional and small scroll steps with locked items.")]
+        public void VerifyRegularPathFractionalScrollKeepsConsistentLines()
+        {
+            const int itemCount = 600;
+            ItemsRepeater repeater = null;
+            LinedFlowLayout linedFlowLayout = null;
+            ScrollViewer scrollViewer = null;
+            var viewChanged = new global::System.Threading.AutoResetEvent(false);
+            int line12 = -1, line14 = -1;
+            int itemsUnlockedCount = 0;
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    repeater = CreateScrollingRepeater(Enumerable.Repeat(100.0, itemCount), 520.0, 275.0, viewChanged, out linedFlowLayout, out scrollViewer);
+                    AddItemsUnlockedHandler(linedFlowLayout, () => itemsUnlockedCount++);
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Lock", () =>
+                {
+                    line12 = linedFlowLayout.LockItemToLine(12);
+                    line14 = linedFlowLayout.LockItemToLine(14);
+                    Verify.IsGreaterThan(line12, 0);
+                    Verify.IsGreaterThanOrEqual(line14, line12);
+                });
+
+                foreach (double offset in new double[] { 25, 75, 1025, 1060, 1100, 775, 400, 130, 60, 0 })
+                {
+                    RunGuarded("Scroll to " + offset, () => { viewChanged.Reset(); Verify.IsTrue(scrollViewer.ChangeView(null, offset, null, disableAnimation: true)); });
+                    Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged.");
+                    SettleLayoutGuarded();
+
+                    RunGuarded("Verify at " + offset, () =>
+                    {
+                        // Scroll anchoring may move the view by whole lines when lines above the viewport are re-laid out.
+                        double actualOffset = scrollViewer.VerticalOffset;
+                        double shiftInLines = (actualOffset - offset) / c_lineHeight;
+                        Log.Comment($"Requested {offset}, actual {actualOffset}");
+                        Verify.IsLessThan(Math.Abs(shiftInLines - Math.Round(shiftInLines)) * c_lineHeight, 0.5, "The view is at the requested offset or shifted by whole lines.");
+                        Verify.IsLessThanOrEqual(Math.Abs(actualOffset - offset), c_lineHeight + 0.5, "The view stays within one line of the requested offset.");
+                        var rects = GetItemRects(repeater, itemCount);
+                        VerifyLinesConsistent(linedFlowLayout, rects, actualOffset, 275.0, itemCount);
+                        foreach (var locked in new[] { Tuple.Create(12, line12), Tuple.Create(14, line14) })
+                        {
+                            Rect rect;
+                            if (rects.TryGetValue(locked.Item1, out rect))
+                            {
+                                Verify.IsLessThan(Math.Abs(rect.Y - locked.Item2 * c_lineHeight), 1.0, $"Locked item {locked.Item1} stays on line {locked.Item2}.");
+                            }
+                        }
+                    });
+                }
+
+                RunGuarded("Unlock state", () => Verify.AreEqual(0, itemsUnlockedCount, "Scrolling does not unlock items."));
+            }
+            finally
+            {
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        // Scenario: 60 items of 100px on the regular path in a 300px ScrollViewer; lock items 6 and 8 (and with them item
+        //           7) with the log item index on item 7; then make the repeater slightly narrower (the snapped average items
+        //           per line does not change) and later widen item 20 from 100px to 130px.
+        // Expected: nothing is unlocked, items 6..8 stay on their locked line through both changes, and all items remain
+        //           aligned on lines in index order; in DBG builds ComputeItemsLayoutWithLockedItems reports the configured log
+        //           item 7; after restoring the 520px width with a log item index that no item has, the items stay on the locked
+        //           line and no item-gated diagnostics are reported.
+        // A failure means: locked items would jump lines when the available width or another item's width changes.
+        [TestMethod]
+        [TestProperty("Description", "Verifies items locked on a line keep that line through a small width change of the layout and a width change of another item on the regular path.")]
+        public void VerifyLockedItemsKeepLinesAcrossResizeWithFrozenLines()
+        {
+            const int itemCount = 60;
+            ItemsRepeater repeater = null;
+            LinedFlowLayout linedFlowLayout = null;
+            ScrollViewer scrollViewer = null;
+            ObservableCollection<UIElement> items = null;
+            var viewChanged = new global::System.Threading.AutoResetEvent(false);
+            int lockedLine = -1;
+            int itemsUnlockedCount = 0;
+            LogItemIndexCapture logCapture = null;
+            bool isDebugBuild = false;
+            const int controlLogItemIndex = itemCount + 100;
+            double rawItemsPerLineAt515 = double.NaN;
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    isDebugBuild = IsDebugBuild();
+                    repeater = CreateScrollingRepeater(Enumerable.Repeat(100.0, itemCount), 520.0, 300.0, viewChanged, out linedFlowLayout, out scrollViewer);
+                    items = (ObservableCollection<UIElement>)repeater.ItemsSource;
+                    AddItemsUnlockedHandler(linedFlowLayout, () => itemsUnlockedCount++);
+                    // The locked item 7 is logged: its diagnostics are reported while it keeps its locked line.
+                    logCapture = new LogItemIndexCapture();
+                    LayoutsTestHooks.SetLayoutLogItemIndex(linedFlowLayout, 7);
+                });
+
+                SettleLayoutGuarded();
+
+                RunGuarded("Lock", () =>
+                {
+                    lockedLine = linedFlowLayout.LockItemToLine(6);
+                    Verify.AreEqual(lockedLine, linedFlowLayout.LockItemToLine(8), "Items 6 and 8 share a line.");
+                    Verify.AreEqual(lockedLine, linedFlowLayout.LockItemToLine(7), "Item 7 between them is on that line too.");
+                    Verify.AreEqual(GetLineOfItems(repeater, 9, c_lineHeight)[6], lockedLine, "Locked on the line item 6 is displayed on.");
+                    repeater.Width = 515.0;
+                });
+
+                SettleLayoutGuarded();
+                RunGuarded("Narrower", () => VerifyLockedLine(repeater, linedFlowLayout, lockedLine, itemsUnlockedCount, "After the width change"));
+
+                RunGuarded("Item width", () => ((FrameworkElement)items[20]).Width = 130.0);
+                SettleLayoutGuarded();
+                RunGuarded("Item widened", () =>
+                {
+                    VerifyLockedLine(repeater, linedFlowLayout, lockedLine, itemsUnlockedCount, "After widening item 20");
+                    var element = repeater.TryGetElement(20) as FrameworkElement;
+                    Verify.IsNotNull(element);
+                    Verify.IsGreaterThanOrEqual(Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(element).Width, 130.0 - 0.5, "Item 20 is arranged at least at its new width.");
+                    logCapture.Check(7, isDebugBuild, linedFlowLayout, "ComputeItemsLayoutWithLockedItems");
+                    rawItemsPerLineAt515 = LayoutsTestHooks.GetLinedFlowLayoutRawAverageItemsPerLine(linedFlowLayout);
+
+                    // Control: lay the locked items out again with a log item index that no item has.
+                    logCapture.Stop();
+                    logCapture = new LogItemIndexCapture();
+                    LayoutsTestHooks.SetLayoutLogItemIndex(linedFlowLayout, controlLogItemIndex);
+                    repeater.Width = 520.0;
+                });
+
+                SettleLayoutGuarded();
+                RunGuarded("Control", () =>
+                {
+                    // Ungated proof that the control pass re-measured the locked layout at 520px: the raw average items per line
+                    // is recomputed and equals max(1, (width + MinItemSpacing) / max(1, average aspect ratio * ActualLineHeight +
+                    // MinItemSpacing)) for width 520 and the layout's current average aspect ratio (read in the same tick).
+                    double rawItemsPerLineAt520 = LayoutsTestHooks.GetLinedFlowLayoutRawAverageItemsPerLine(linedFlowLayout);
+                    double averageAspectRatio = LayoutsTestHooks.GetLinedFlowLayoutAverageItemAspectRatio(linedFlowLayout);
+                    double minItemSpacing = linedFlowLayout.MinItemSpacing;
+                    double expectedRawAt520 = Math.Max(1.0, (520.0 + minItemSpacing) / Math.Max(1.0, averageAspectRatio * linedFlowLayout.ActualLineHeight + minItemSpacing));
+                    Log.Comment($"Raw average items per line: {rawItemsPerLineAt515} at 515px, {rawItemsPerLineAt520} at 520px (expected {expectedRawAt520}, average aspect ratio {averageAspectRatio})");
+                    Verify.IsLessThan(Math.Abs(rawItemsPerLineAt520 - expectedRawAt520), 1e-6 * expectedRawAt520, "The raw average items per line was recomputed for the restored 520px width.");
+                    Verify.AreNotEqual(rawItemsPerLineAt515, rawItemsPerLineAt520, "The control pass re-measured the layout (the raw average items per line changed).");
+                    VerifyLockedLine(repeater, linedFlowLayout, lockedLine, itemsUnlockedCount, "After restoring the width");
+                    logCapture.CheckNoGatedTraces(controlLogItemIndex, "ComputeItemsLayoutWithLockedItems");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    logCapture?.Stop();
+                    if (linedFlowLayout != null)
+                    {
+                        LayoutsTestHooks.SetLayoutLogItemIndex(linedFlowLayout, -1);
+                    }
+                });
+                RemoveHandlersAndDetachLayouts();
+            }
+        }
+
+        private void VerifyLockedLine(ItemsRepeater repeater, LinedFlowLayout linedFlowLayout, int lockedLine, int itemsUnlockedCount, string context)
+        {
+            Verify.AreEqual(0, itemsUnlockedCount, context + ": nothing is unlocked.");
+            var rects = GetItemRects(repeater, 60);
+            for (int i = 6; i <= 8; i++)
+            {
+                Verify.IsTrue(rects.ContainsKey(i), $"{context}: item {i} is realized.");
+                Verify.IsLessThan(Math.Abs(rects[i].Y - lockedLine * c_lineHeight), 1.0, $"{context}: item {i} stays on line {lockedLine}.");
+            }
+            VerifyLinesConsistent(linedFlowLayout, rects, 0.0, 300.0, 60);
+        }
+
+        // Checks that realized items are on lines, ordered by index (left to right on a line, lines top to bottom) and
+        // cover the viewport [offset, offset + viewportHeight).
+        // Realized items the layout has not arranged (empty layout slot, e.g. items realized ahead of the sized lines) are
+        // logged and must lie outside the frozen range and outside the run of displayed items; the line checks apply to the
+        // arranged items.
+        private static void VerifyLinesConsistent(LinedFlowLayout linedFlowLayout, Dictionary<int, Rect> allRects, double offset, double viewportHeight, int itemCount)
+        {
+            int firstFrozen = LayoutsTestHooks.GetLinedFlowLayoutFirstFrozenItemIndex(linedFlowLayout);
+            int lastFrozen = LayoutsTestHooks.GetLinedFlowLayoutLastFrozenItemIndex(linedFlowLayout);
+            var unarranged = allRects.Where(r => r.Value.Width == 0.0 && r.Value.Height == 0.0).Select(r => r.Key).OrderBy(i => i).ToList();
+            if (unarranged.Count > 0)
+            {
+                Log.Comment($"Realized items without a layout slot: {string.Join(",", unarranged)} (frozen {firstFrozen}..{lastFrozen}, realized {allRects.Keys.Min()}..{allRects.Keys.Max()})");
+            }
+            foreach (int index in unarranged)
+            {
+                Verify.IsTrue(index < firstFrozen || index > lastFrozen, $"Item {index}, which has an empty (unarranged) layout slot, lies outside the frozen range {firstFrozen}..{lastFrozen}.");
+            }
+            var rects = allRects.Where(r => !unarranged.Contains(r.Key)).ToDictionary(r => r.Key, r => r.Value);
+            Verify.IsGreaterThan(rects.Count, 0, "Items are realized.");
+            var displayed = rects.Where(r => r.Value.Y < offset + viewportHeight && r.Value.Y + r.Value.Height > offset).Select(r => r.Key).ToList();
+            if (displayed.Count > 0)
+            {
+                foreach (int index in unarranged)
+                {
+                    Verify.IsFalse(index >= displayed.Min() && index <= displayed.Max(), $"Item {index} between the displayed items {displayed.Min()}..{displayed.Max()} has an empty (unarranged) layout slot.");
+                }
+            }
+            var indexes = rects.Keys.OrderBy(i => i).ToList();
+            Verify.AreEqual(indexes.Count, indexes.Last() - indexes.First() + 1, "The realized items are contiguous.");
+            for (int k = 0; k < indexes.Count; k++)
+            {
+                var rect = rects[indexes[k]];
+                double line = rect.Y / c_lineHeight;
+                Verify.IsLessThan(Math.Abs(line - Math.Round(line)), 0.02, $"Item {indexes[k]} is on a line.");
+                if (k > 0)
+                {
+                    var previous = rects[indexes[k - 1]];
+                    bool sameLine = Math.Abs(previous.Y - rect.Y) < 0.5;
+                    Verify.IsTrue(sameLine ? rect.X > previous.X : rect.Y > previous.Y,
+                        $"Item {indexes[k]} {FormatRect(rect)} follows item {indexes[k - 1]} {FormatRect(previous)}.");
+                }
+            }
+            double top = rects.Values.Min(r => r.Y);
+            double bottom = rects.Values.Max(r => r.Y + r.Height);
+            if (indexes.First() > 0)
+            {
+                Verify.IsLessThanOrEqual(top, offset + 0.5, "The realized items start at or before the viewport.");
+            }
+            if (indexes.Last() < itemCount - 1)
+            {
+                Verify.IsGreaterThanOrEqual(bottom, offset + viewportHeight - 0.5, "The realized items reach the end of the viewport.");
+            }
+        }
+
+        private static string FormatRect(Rect rect)
+        {
+            return string.Format(global::System.Globalization.CultureInfo.InvariantCulture, "({0},{1} {2}x{3})", rect.X, rect.Y, rect.Width, rect.Height);
+        }
+
+        private static void VerifyAverageItemsPerLine(LinedFlowLayout linedFlowLayout, double expectedRaw, double power, string context)
+        {
+            double raw = LayoutsTestHooks.GetLinedFlowLayoutRawAverageItemsPerLine(linedFlowLayout);
+            double snapped = LayoutsTestHooks.GetLinedFlowLayoutSnappedAverageItemsPerLine(linedFlowLayout);
+            Log.Comment($"{context}: raw {raw}, snapped {snapped}");
+            Verify.IsLessThan(Math.Abs(raw - expectedRaw), 0.01, $"{context}: raw average items per line");
+            // The snapped value is the power of 'power' closest to the raw value.
+            double exponent = Math.Round(Math.Log(snapped) / Math.Log(power));
+            Verify.IsLessThan(Math.Abs(Math.Pow(power, exponent) - snapped), 1e-9, $"{context}: the snapped value is a power of {power}");
+            double below = Math.Pow(power, Math.Floor(Math.Log(raw) / Math.Log(power)));
+            double above = below * power;
+            double closest = Math.Abs(above - raw) <= Math.Abs(below - raw) ? above : below;
+            Verify.IsLessThan(Math.Abs(snapped - closest), 1e-9, $"{context}: the snapped value is the closest power to the raw value");
+        }
+
+        // SnapToPower reports the value it snaps ("(value, ") in DBG builds, and only for a divider other than the default
+        // 1.1 also the divider ("(valuePower, ") and the logarithms it uses ("(dividerLog, ", "(valueLog, ").
+        private static void VerifySnapToPowerDiagnostics(MethodTraceCapture capture, bool isDebugBuild, bool expectDividerDiagnostics, string context)
+        {
+            Log.Comment($"{context}: SnapToPower traces {capture.Total}: value {capture.Count("(value, ")}, valuePower {capture.Count("(valuePower, ")}, dividerLog {capture.Count("(dividerLog, ")}, valueLog {capture.Count("(valueLog, ")}");
+            if (!isDebugBuild)
+            {
+                Verify.AreEqual(0, capture.Total, context + ": no SnapToPower diagnostics outside DBG builds.");
+                return;
+            }
+
+            Verify.IsGreaterThan(capture.Count("(value, "), 0, context + ": SnapToPower ran during the layout passes.");
+            foreach (string marker in new[] { "(valuePower, ", "(dividerLog, ", "(valueLog, " })
+            {
+                if (expectDividerDiagnostics)
+                {
+                    Verify.IsGreaterThan(capture.Count(marker), 0, $"{context}: SnapToPower reports {marker.Trim('(', ',', ' ')} for a non-default divider.");
+                }
+                else
+                {
+                    Verify.AreEqual(0, capture.Count(marker), $"{context}: SnapToPower does not report {marker.Trim('(', ',', ' ')} for the default divider.");
+                }
+            }
+        }
+
+        private static void VerifyRealizedRangeHooks(ItemsRepeater repeater, LinedFlowLayout linedFlowLayout, int itemCount)
+        {
+            var realized = Enumerable.Range(0, itemCount).Where(i => repeater.TryGetElement(i) != null).ToList();
+            int first = LayoutsTestHooks.GetLayoutFirstRealizedItemIndex(linedFlowLayout);
+            int last = LayoutsTestHooks.GetLayoutLastRealizedItemIndex(linedFlowLayout);
+            Log.Comment($"Realized hooks: {first}..{last}; realized elements: {realized.First()}..{realized.Last()} ({realized.Count})");
+            Verify.AreEqual(realized.First(), first, "First realized item.");
+            Verify.AreEqual(realized.Last(), last, "Last realized item.");
+            Verify.AreEqual(last - first + 1, realized.Count, "The realized range is contiguous.");
+        }
+
+        private static void VerifyFrozenRangeHooks(ItemsRepeater repeater, LinedFlowLayout linedFlowLayout, int itemCount, double scrollOffset, double viewportHeight)
+        {
+            int firstFrozen = LayoutsTestHooks.GetLinedFlowLayoutFirstFrozenItemIndex(linedFlowLayout);
+            int lastFrozen = LayoutsTestHooks.GetLinedFlowLayoutLastFrozenItemIndex(linedFlowLayout);
+            Log.Comment($"Frozen hooks: {firstFrozen}..{lastFrozen} at offset {scrollOffset}");
+            Verify.IsGreaterThanOrEqual(firstFrozen, LayoutsTestHooks.GetLayoutFirstRealizedItemIndex(linedFlowLayout), "Frozen items are realized.");
+            Verify.IsLessThanOrEqual(lastFrozen, LayoutsTestHooks.GetLayoutLastRealizedItemIndex(linedFlowLayout), "Frozen items are realized.");
+            Verify.IsLessThan(firstFrozen, lastFrozen);
+
+            var firstRect = GetItemRect(repeater, firstFrozen);
+            var lastRect = GetItemRect(repeater, lastFrozen);
+            Verify.IsLessThanOrEqual(firstRect.Y, scrollOffset, "The frozen range starts on or before the first displayed line.");
+            Verify.IsGreaterThanOrEqual(lastRect.Y + c_lineHeight, scrollOffset + viewportHeight, "The frozen range ends on or after the last displayed line.");
+            if (firstFrozen > 0 && repeater.TryGetElement(firstFrozen - 1) != null)
+            {
+                Verify.IsLessThan(GetItemRect(repeater, firstFrozen - 1).Y, firstRect.Y, "The item before the first frozen item is on an earlier line.");
+            }
+            if (lastFrozen + 1 < itemCount && repeater.TryGetElement(lastFrozen + 1) != null)
+            {
+                Verify.IsGreaterThan(GetItemRect(repeater, lastFrozen + 1).Y, lastRect.Y, "The item after the last frozen item is on a later line.");
+            }
+        }
+
+        private static Rect GetItemRect(ItemsRepeater repeater, int index)
+        {
+            var element = repeater.TryGetElement(index) as FrameworkElement;
+            Verify.IsNotNull(element, $"Item {index} is realized.");
+            return Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(element);
+        }
+
+        private static Dictionary<int, Rect> GetItemRects(ItemsRepeater repeater, int itemCount)
+        {
+            var rects = new Dictionary<int, Rect>();
+            for (int i = 0; i < itemCount; i++)
+            {
+                var element = repeater.TryGetElement(i) as FrameworkElement;
+                if (element != null)
+                {
+                    rects[i] = Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(element);
+                }
+            }
+            return rects;
+        }
+
+        private static void VerifyRects(Dictionary<int, Rect> expected, Dictionary<int, Rect> actual, string context)
+        {
+            Verify.AreEqual(expected.Count, actual.Count, context + ": realized item count");
+            foreach (var entry in expected)
+            {
+                Rect rect;
+                Verify.IsTrue(actual.TryGetValue(entry.Key, out rect), $"{context}: item {entry.Key} is realized.");
+                Verify.IsLessThan(
+                    Math.Abs(rect.X - entry.Value.X) + Math.Abs(rect.Y - entry.Value.Y) + Math.Abs(rect.Width - entry.Value.Width) + Math.Abs(rect.Height - entry.Value.Height),
+                    0.5,
+                    $"{context}: item {entry.Key} expected {entry.Value} actual {rect}");
+            }
+        }
+
+        private static void VerifySameItemRects(ItemsRepeater expected, ItemsRepeater actual, int itemCount, string context)
+        {
+            var expectedRects = GetItemRects(expected, itemCount);
+            Verify.IsGreaterThan(expectedRects.Count, 0, context + ": items are realized.");
+            VerifyRects(expectedRects, GetItemRects(actual, itemCount), context);
+        }
+
+        private static int[] GetLineOfItems(ItemsRepeater repeater, int itemCount, double lineHeight)
+        {
+            var lines = new int[itemCount];
+            for (int i = 0; i < itemCount; i++)
+            {
+                var rect = GetItemRect(repeater, i);
+                lines[i] = (int)Math.Round(rect.Y / lineHeight);
+            }
+            return lines;
+        }
+
+        private ItemsRepeater CreateScrollingRepeater(IEnumerable<double> itemWidths, double repeaterWidth, double viewportHeight, global::System.Threading.AutoResetEvent viewChanged, out LinedFlowLayout linedFlowLayout, out ScrollViewer scrollViewer)
+        {
+            linedFlowLayout = KeepAlive(new LinedFlowLayout() { LineHeight = c_lineHeight });
+            var repeater = new ItemsRepeater() {
+                Layout = linedFlowLayout,
+                ItemsSource = CreateItems(itemWidths),
+                Width = repeaterWidth
+            };
+            _repeaters.Add(repeater);
+            scrollViewer = new ScrollViewer() { Content = repeater, Height = viewportHeight, Width = repeaterWidth + 20.0 };
+            scrollViewer.ViewChanged += (sender, args) =>
+            {
+                if (!args.IsIntermediate)
+                {
+                    viewChanged.Set();
+                }
+            };
+            Content = scrollViewer;
+            return repeater;
+        }
+
+        // The log item index and other DBG-only diagnostics are only implemented in DBG builds.
+        private static bool IsDebugBuild()
+        {
+            RepeaterTestHooks.SetLogItemIndex(int.MaxValue);
+            try
+            {
+                return RepeaterTestHooks.GetLogItemIndex() == int.MaxValue;
+            }
+            finally
+            {
+                RepeaterTestHooks.SetLogItemIndex(-1);
+            }
+        }
+
+        // Like SettleLayout, but a product exception thrown by a layout pass becomes a test failure with its message instead
+        // of an unhandled exception on the UI thread (which would take down te.processhost).
+        private void SettleLayoutGuarded()
+        {
+            for (int pass = 0; pass < 3; pass++)
+            {
+                RunGuarded("Layout pass", () =>
+                {
+                    try
+                    {
+                        Content.UpdateLayout();
+                    }
+                    catch (Exception e) when (!(e is VerifyFailureException))
+                    {
+                        // Take the failing content out of the tree in this callback, so that the next frame does not lay it
+                        // out again outside of any guard (which would take down te.processhost).
+                        Content = null;
+                        throw;
+                    }
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        private void SettleLayoutGuardedUntil(Func<bool> condition)
+        {
+            bool isMet = false;
+
+            for (int round = 0; round < 5 && !isMet; round++)
+            {
+                SettleLayoutGuarded();
+                RunGuarded("Condition", () => isMet = condition());
+            }
+        }
+
+        // First exception thrown by a guarded event handler of the current test. Handlers never call Verify: exceptions are
+        // recorded here and reported on the test thread by VerifyNoHandlerFailure once the layout has settled.
+        private Exception _handlerFailure;
+        private readonly List<Action> _handlerCleanups = new List<Action>();
+
+        // Must be called on the UI thread. The handler is removed by RemoveHandlersAndDetachLayouts.
+        private void AddGuardedItemsInfoRequested(LinedFlowLayout layout, Action<LinedFlowLayoutItemsInfoRequestedEventArgs> body)
+        {
+            TypedEventHandler<LinedFlowLayout, LinedFlowLayoutItemsInfoRequestedEventArgs> handler = (sender, args) =>
+            {
+                try
+                {
+                    body(args);
+                }
+                catch (Exception e)
+                {
+                    if (_handlerFailure == null)
+                    {
+                        _handlerFailure = e;
+                    }
+                }
+            };
+            layout.ItemsInfoRequested += handler;
+            _handlerCleanups.Add(() => layout.ItemsInfoRequested -= handler);
+        }
+
+        // Must be called on the UI thread. The handler is removed by RemoveHandlersAndDetachLayouts.
+        private void AddItemsUnlockedHandler(LinedFlowLayout layout, Action onUnlocked)
+        {
+            TypedEventHandler<LinedFlowLayout, object> handler = (sender, args) =>
+            {
+                try
+                {
+                    onUnlocked();
+                }
+                catch (Exception e)
+                {
+                    if (_handlerFailure == null)
+                    {
+                        _handlerFailure = e;
+                    }
+                }
+            };
+            layout.ItemsUnlocked += handler;
+            _handlerCleanups.Add(() => layout.ItemsUnlocked -= handler);
+        }
+
+        // Must be called on the UI thread. Raised when the layout asks its host for a new measure pass (Layout.MeasureInvalidated).
+        // The handler is removed by RemoveHandlersAndDetachLayouts.
+        private void AddMeasureInvalidatedHandler(Layout layout, Action onInvalidated)
+        {
+            TypedEventHandler<Layout, object> handler = (sender, args) =>
+            {
+                try
+                {
+                    onInvalidated();
+                }
+                catch (Exception e)
+                {
+                    if (_handlerFailure == null)
+                    {
+                        _handlerFailure = e;
+                    }
+                }
+            };
+            layout.MeasureInvalidated += handler;
+            _handlerCleanups.Add(() => layout.MeasureInvalidated -= handler);
+        }
+
+        // Called on the test thread after the layout has settled.
+        private void VerifyNoHandlerFailure(string context)
+        {
+            Exception failure = _handlerFailure;
+            Verify.IsNull(failure, failure == null ? context + ": no handler exception." :
+                $"{context}: handler threw {failure.GetType().Name} HResult=0x{failure.HResult:X8}: {failure}");
+        }
+
+        // Removes the handlers added by the current test, resets the recorded handler failure and detaches the layouts.
+        private void RemoveHandlersAndDetachLayouts()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var cleanup in _handlerCleanups)
+                {
+                    cleanup();
+                }
+                _handlerCleanups.Clear();
+                _handlerFailure = null;
+                DetachLayoutsCore();
+            });
+        }
+
+        // Captures the LinedFlowLayout diagnostics reported for the item selected with LayoutsTestHooks.SetLayoutLogItemIndex.
+        // Those traces have the form "<method>[0x<layout>](logItemIndexDbg, <index>)" and are only produced in DBG builds while
+        // the LinedFlowLayout debug output is on. Create, Check and Stop on the UI thread.
+        private sealed class LogItemIndexCapture
+        {
+            private const string c_marker = "(logItemIndexDbg, ";
+            private readonly List<string> _messages = new List<string>();
+            private readonly TypedEventHandler<object, global::Microsoft.UI.Private.Controls.MUXControlsTestHooksLoggingMessageEventArgs> _handler;
+            private bool _stopped;
+
+            public LogItemIndexCapture()
+            {
+                _handler = (sender, args) =>
+                {
+                    string message = args.Message;
+                    if (message != null && message.Contains(c_marker))
+                    {
+                        _messages.Add(message.Trim());
+                    }
+                };
+                MUXControlsTestHooks.SetOutputDebugStringLevelForType("LinedFlowLayout", isLoggingInfoLevel: true, isLoggingVerboseLevel: false);
+                MUXControlsTestHooks.SetLoggingLevelForType("LinedFlowLayout", isLoggingInfoLevel: true, isLoggingVerboseLevel: false);
+                MUXControlsTestHooks.LoggingMessage += _handler;
+            }
+
+            // requiredMethod is a LinedFlowLayout method with an item-gated logItemIndexDbg trace on the scenario's code path:
+            // a trace from it naming the configured index shows that the gated branch ran while that index was set. Traces
+            // print the configured index, not the processed item, so the gate itself is checked by CheckNoGatedTraces with an
+            // index that no item has.
+            public void Check(int logItemIndex, bool isDebugBuild, LinedFlowLayout layout, string requiredMethod)
+            {
+                string expectedIndex = c_marker + logItemIndex.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ")";
+                Log.Comment($"logItemIndexDbg traces ({_messages.Count}): {string.Join(" | ", _messages.Take(10))}");
+                if (isDebugBuild)
+                {
+                    Verify.AreEqual(logItemIndex, LayoutsTestHooks.GetLayoutLogItemIndex(layout), "The layout keeps the log item index while it is laid out.");
+                    Verify.IsGreaterThan(_messages.Count, 0, "The logged item's diagnostics are reported.");
+                    Verify.AreEqual(_messages.Count, _messages.Count(m => m.Contains(expectedIndex)), "Every captured trace names the configured log item " + logItemIndex + ".");
+                    Verify.IsTrue(_messages.Any(m => m.Contains("::" + requiredMethod) && m.Contains(expectedIndex)),
+                        $"{requiredMethod} reported the configured log item {logItemIndex}.");
+                }
+                else
+                {
+                    Verify.AreEqual(0, _messages.Count, "No log item diagnostics outside DBG builds.");
+                }
+            }
+
+            // With a log item index that no item has, item-gated branches (such as gatedMethod's) must report nothing.
+            public void CheckNoGatedTraces(int controlIndex, string gatedMethod)
+            {
+                Log.Comment($"logItemIndexDbg traces for the control index {controlIndex} ({_messages.Count}): {string.Join(" | ", _messages.Take(10))}");
+                Verify.AreEqual(0, _messages.Count(m => m.Contains("::" + gatedMethod)), $"{gatedMethod} reports nothing for the index {controlIndex} that no item has.");
+                Verify.AreEqual(0, _messages.Count, $"No item-gated diagnostics are reported for the index {controlIndex} that no item has.");
+            }
+
+            public void Stop()
+            {
+                if (!_stopped)
+                {
+                    _stopped = true;
+                    MUXControlsTestHooks.LoggingMessage -= _handler;
+                    MUXControlsTestHooks.SetOutputDebugStringLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                    MUXControlsTestHooks.SetLoggingLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                }
+            }
+        }
+
+        // Captures the LinedFlowLayout info and verbose diagnostics reported by one method ("LinedFlowLayout::<method>[...]").
+        // Create, query and Stop on the UI thread.
+        private sealed class MethodTraceCapture
+        {
+            private readonly List<string> _messages = new List<string>();
+            private readonly TypedEventHandler<object, global::Microsoft.UI.Private.Controls.MUXControlsTestHooksLoggingMessageEventArgs> _handler;
+            private bool _stopped;
+
+            public MethodTraceCapture(string method)
+            {
+                string filter = "::" + method;
+                _handler = (sender, args) =>
+                {
+                    string message = args.Message;
+                    if (message != null && message.Contains(filter))
+                    {
+                        _messages.Add(message.Trim());
+                    }
+                };
+                MUXControlsTestHooks.SetOutputDebugStringLevelForType("LinedFlowLayout", isLoggingInfoLevel: true, isLoggingVerboseLevel: true);
+                MUXControlsTestHooks.SetLoggingLevelForType("LinedFlowLayout", isLoggingInfoLevel: true, isLoggingVerboseLevel: true);
+                MUXControlsTestHooks.LoggingMessage += _handler;
+            }
+
+            public int Count(string marker)
+            {
+                return _messages.Count(m => m.Contains(marker));
+            }
+
+            public int Total
+            {
+                get { return _messages.Count; }
+            }
+
+            public void Clear()
+            {
+                _messages.Clear();
+            }
+
+            public void Stop()
+            {
+                if (!_stopped)
+                {
+                    _stopped = true;
+                    MUXControlsTestHooks.LoggingMessage -= _handler;
+                    MUXControlsTestHooks.SetOutputDebugStringLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                    MUXControlsTestHooks.SetLoggingLevelForType("LinedFlowLayout", isLoggingInfoLevel: false, isLoggingVerboseLevel: false);
+                }
+            }
+        }
+
+        // An item that records the available sizes it is measured with and has no content of its own (its desired size
+        // comes from its MinWidth/Width/Height).
+        private partial class MeasureRecordingPanel : Panel
+        {
+            public List<Size> AvailableSizes { get; } = new List<Size>();
+
+            protected override Size MeasureOverride(Size availableSize)
+            {
+                AvailableSizes.Add(availableSize);
+                return new Size(0, 0);
+            }
+        }
+
+        // Hosts a layout through a NonVirtualizingLayout: a VirtualizingLayout such as LinedFlowLayout then receives a
+        // VirtualizingLayoutContext adapting the NonVirtualizingLayoutContext (infinite realization rect).
+        private partial class LinedFlowLayoutHostingLayout : NonVirtualizingLayout
+        {
+            private readonly Layout _inner;
+
+            public LinedFlowLayoutHostingLayout(Layout inner)
+            {
+                _inner = inner;
+            }
+
+            protected override void InitializeForContextCore(NonVirtualizingLayoutContext context)
+            {
+                _inner.InitializeForContext(context);
+            }
+
+            protected override void UninitializeForContextCore(NonVirtualizingLayoutContext context)
+            {
+                _inner.UninitializeForContext(context);
+            }
+
+            protected override Size MeasureOverride(NonVirtualizingLayoutContext context, Size availableSize)
+            {
+                return _inner.Measure(context, availableSize);
+            }
+
+            protected override Size ArrangeOverride(NonVirtualizingLayoutContext context, Size finalSize)
+            {
+                return _inner.Arrange(context, finalSize);
+            }
+        }
+
 
         private static void SetAspectRatios(LinedFlowLayoutItemsInfoRequestedEventArgs args, Func<int, double> widthOf)
         {
