@@ -172,6 +172,10 @@ public:
 
     bool IsCaretInViewport() const;
     bool IsPixelSnapped() const { return m_pixelSnapped; }
+    bool ShouldUsePixelSnapped(bool allowLongTextResizeTrigger = true) const;
+    bool ShouldRemeasureForPixelSnapChange() const;
+    _Check_return_ HRESULT RequestMeasureForPixelSnapModeChange();
+    _Check_return_ HRESULT OnTextLayoutGenerationChanged();
 
     _Check_return_ bool TxShowCaret(BOOL isCaretVisible);
     _Check_return_ HRESULT ShowOrHideCaret();
@@ -360,6 +364,11 @@ private:
     bool m_fBlinkPausedForGripper      : 1;
     bool m_shouldShowRTLIndicator      : 1;
     bool m_pixelSnapped                : 1;
+    bool m_pixelSnappedForLongText     : 1;
+    bool m_remeasureForPixelSnapChange : 1;
+    bool m_pixelSnapMeasureInvalidationPending : 1;
+    bool m_hasPixelSnapNaturalSize     : 1;
+    bool m_suppressLongTextResizeTrigger : 1;
     bool m_fLockSetScrollOffsets       : 1;
     bool m_fCaretTimeoutEnabled        : 1; // Caret timeout flag
     bool m_fScrollOffsetsChangedByDraw : 1;
@@ -423,6 +432,10 @@ private:
     void InitializeDefaultCharFormat();
     void InitializeDefaultParagraphFormat();
     _Check_return_ HRESULT UpdateDefaultCharFormat(_In_ XUINT32 mask);
+    _Check_return_ HRESULT UpdatePixelSnappedMode(
+        _Out_ bool* modeChanged,
+        bool allowLongTextResizeTrigger = true);
+    bool ShouldUsePixelSnappedForLongText(bool allowResizeTrigger) const;
     static XINT16 TextAlignmentToParagraphAlignment(
         _In_ DirectUI::TextAlignment alignment,
         _In_ DirectUI::FlowDirection flowDirection

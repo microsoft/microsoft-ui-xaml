@@ -669,8 +669,10 @@ _Check_return_ HRESULT CTextBoxBase::TxNotify(
     case EN_CHANGE:
     {
         CHANGENOTIFY* changeNotify = static_cast<CHANGENOTIFY*>(pData);
+        const bool textChanged = (changeNotify->dwChangeType & CN_TEXTCHANGED) != 0;
 
-        if ((changeNotify->dwChangeType & CN_TEXTCHANGED))
+        IFC_RETURN(m_pView->OnTextLayoutGenerationChanged());
+        if (textChanged)
         {
             IFC_RETURN(FxCallbacks::TextControlFlyout_CloseIfOpen(GetSelectionFlyoutNoRef()));
         }
@@ -741,6 +743,11 @@ _Check_return_ HRESULT CTextBoxBase::TxNotify(
         m_requestResize.right = rc.right;
         m_requestResize.top = rc.top;
         m_requestResize.bottom = rc.bottom;
+
+        if (m_pView->ShouldRemeasureForPixelSnapChange())
+        {
+            IFC_RETURN(m_pView->RequestMeasureForPixelSnapModeChange());
+        }
 
         // In the past, we have always invalidated the view, causing us to run Measure on every resize. If we have not exceeded the viewport
         // of the textboxview, there is no reason to do a measure. So instead, we check if the width/height of the text has exceeded the
@@ -3196,6 +3203,7 @@ bool CTextBoxBase::IsReadOnly() const
 //---------------------------------------------------------------------------
 _Check_return_ HRESULT CTextBoxBase::OnAcceptsReturnChanged()
 {
+    IFC_RETURN(m_pView->OnTextLayoutGenerationChanged());
     IFC_RETURN(m_pTextServices->OnTxPropertyBitsChange(TXTBIT_MULTILINE /* mask */, UseMultiLineMode() ? TXTBIT_MULTILINE : 0));
     return S_OK;
 }
@@ -3678,6 +3686,8 @@ _Check_return_ HRESULT CTextBoxBase::SetTextServicesBuffer(
     )
 {
     const WCHAR* pNullTermintatedText = nullptr;
+
+    IFC_RETURN(m_pView->OnTextLayoutGenerationChanged());
 
     auto scopeGuard = wil::scope_exit([&] {
         delete[] pNullTermintatedText;
