@@ -371,6 +371,149 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
         }
 
+        void StateTriggersIntegrationTests::UserControlAdaptiveTriggersReattachSameState()
+        {
+            Platform::String^ xamlContents =
+                L"<UserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"             xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                L"             xmlns:local='using:Private.Tests.Adaptability.StateTriggerTests'>"
+                L"  <StackPanel x:Name='MainStack'>"
+                L"    <VisualStateManager.CustomVisualStateManager>"
+                L"      <local:MyCustomVSMWithGoToStateCoreOverride/>"
+                L"    </VisualStateManager.CustomVisualStateManager>"
+                L"    <VisualStateManager.VisualStateGroups>"
+                L"      <VisualStateGroup>"
+                L"        <VisualState x:Name='Wide'>"
+                L"          <VisualState.StateTriggers>"
+                L"            <AdaptiveTrigger MinWindowWidth='0'/>"
+                L"          </VisualState.StateTriggers>"
+                L"          <VisualState.Setters>"
+                L"            <Setter Target='Target.Text' Value='Wide'/>"
+                L"          </VisualState.Setters>"
+                L"        </VisualState>"
+                L"      </VisualStateGroup>"
+                L"    </VisualStateManager.VisualStateGroups>"
+                L"    <TextBlock x:Name='Target' Text='Default'/>"
+                L"  </StackPanel>"
+                L"</UserControl>";
+
+            TestCleanupWrapper cleanup;
+            Microsoft::UI::Xaml::Controls::UserControl^ root = nullptr;
+            TextBlock^ target = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                root = safe_cast<Microsoft::UI::Xaml::Controls::UserControl^>(XamlReader::Load(xamlContents));
+                target = safe_cast<TextBlock^>(root->FindName("Target"));
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            for (int i = 0; i < 2; ++i)
+            {
+                RunOnUIThread([&]()
+                {
+                    VERIFY_IS_TRUE(target->Text == "Wide");
+                    TestServices::WindowHelper->WindowContent = nullptr;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    TestServices::WindowHelper->WindowContent = root;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            }
+
+            RunOnUIThread([&]()
+            {
+                // Re-entering the tree rebuilds the maps, which select 'Wide' again; reconciliation must not reset it.
+                VERIFY_IS_TRUE(target->Text == "Wide");
+            });
+        }
+
+        void StateTriggersIntegrationTests::UserControlAdaptiveTriggersReattachAfterThresholdChange()
+        {
+            Platform::String^ xamlContents =
+                L"<UserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"             xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel x:Name='MainStack'>"
+                L"    <VisualStateManager.VisualStateGroups>"
+                L"      <VisualStateGroup>"
+                L"        <VisualState x:Name='Wide'>"
+                L"          <VisualState.StateTriggers>"
+                L"            <AdaptiveTrigger x:Name='WidthTrigger' MinWindowWidth='0'/>"
+                L"          </VisualState.StateTriggers>"
+                L"          <VisualState.Setters>"
+                L"            <Setter Target='Target.Text' Value='Wide'/>"
+                L"          </VisualState.Setters>"
+                L"        </VisualState>"
+                L"      </VisualStateGroup>"
+                L"    </VisualStateManager.VisualStateGroups>"
+                L"    <TextBlock x:Name='Target' Text='Default'/>"
+                L"  </StackPanel>"
+                L"</UserControl>";
+
+            TestCleanupWrapper cleanup;
+            Microsoft::UI::Xaml::Controls::UserControl^ root = nullptr;
+            TextBlock^ target = nullptr;
+            AdaptiveTrigger^ widthTrigger = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                root = safe_cast<Microsoft::UI::Xaml::Controls::UserControl^>(XamlReader::Load(xamlContents));
+                target = safe_cast<TextBlock^>(root->FindName("Target"));
+                widthTrigger = safe_cast<AdaptiveTrigger^>(root->FindName("WidthTrigger"));
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(target->Text == "Wide");
+                TestServices::WindowHelper->WindowContent = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                widthTrigger->MinWindowWidth = 1000000;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(target->Text == "Default");
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(target->Text == "Default");
+                TestServices::WindowHelper->WindowContent = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                widthTrigger->MinWindowWidth = 0;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(target->Text == "Wide");
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(target->Text == "Wide");
+            });
+        }
+
         void StateTriggersIntegrationTests::UserControl_Groups()
         {
             LOG_OUTPUT(L"ParseQualifier");

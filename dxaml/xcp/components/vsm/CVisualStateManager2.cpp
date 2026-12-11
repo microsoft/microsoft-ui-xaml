@@ -511,6 +511,7 @@ HRESULT CVisualStateManager2::InitializeStateTriggers(_In_ CDependencyObject* pD
         if (hasExistingMaps)
         {
             // Nothing faults the groups in before the rebuild below, so this data source is reused for it.
+            // The rebuild itself can fault them in; reconciliation is skipped in that case.
             dataSource = CreateVisualStateManagerDataSource(groupCollection);
             if (!groupCollectionMap.empty())
             {
@@ -523,7 +524,8 @@ HRESULT CVisualStateManager2::InitializeStateTriggers(_In_ CDependencyObject* pD
             }
             for (const auto& map : previousMaps)
             {
-                // Triggers keep references to the retiring map, so stop it from re-evaluating and applying states.
+                // previousMaps keeps the retiring map alive until reconciliation finishes, and it stays registered
+                // with its qualifier context until then, so stop it from re-evaluating and applying states.
                 // Its last selection stays readable for the reconciliation below.
                 map->DisableEvaluations();
                 hasPreviousSelection = hasPreviousSelection || (map->LastEvaluatedSelectedItem() != nullptr);
@@ -576,9 +578,18 @@ HRESULT CVisualStateManager2::InitializeStateTriggers(_In_ CDependencyObject* pD
 
     VisualStateManagerActuator actuator(
                 static_cast<CFrameworkElement*>(pControl->GetFirstChildNoAddRef()), dataSource.get());
+    const bool wasFaultedIn = groupCollection->GetFaultedInChildren();
     IFC_RETURN(actuator.InitializeStateTriggers(pControl));
 
-    if (!hasPreviousSelection)
+    // Skip reconciliation when:
+    // - The actuator built no maps (no visual tree, or no triggers remain). The previous states are left as they were.
+    // - A selection-changed callback faulted in the groups during the rebuild. That moved the rebuilt maps onto
+    //   the groups and cleared the collection's vector, so this data source and the rebuilt selections can no
+    //   longer be matched with the previous ones. The empty-vector check covers this today; the explicit check
+    //   guards against the fault-in path changing.
+    if (!hasPreviousSelection ||
+        groupCollectionMap.empty() ||
+        groupCollection->GetFaultedInChildren() != wasFaultedIn)
     {
         return S_OK;
     }
