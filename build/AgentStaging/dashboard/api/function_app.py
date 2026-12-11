@@ -43,15 +43,32 @@ def status(req: func.HttpRequest) -> func.HttpResponse:
     return _json(200, dashboard_api.build_status(_store(), datetime.now(timezone.utc)))
 
 
-@app.route(route="command", methods=["POST"])
-def command(req: func.HttpRequest) -> func.HttpResponse:
-    actor = dashboard_api.parse_principal(req.headers.get("x-ms-client-principal", ""))
+def _owners_and_teams():
     owners = config.load_owners(Path(__file__).resolve().parent / "agentstaging_pkg" / "repo")
     github = GitHub(os.environ["GATEKEEPER_TOKEN"], os.environ.get("GITHUB_REPOSITORY", "microsoft/microsoft-ui-xaml"))
     teams = {}
     for team in {v for v in owners.get("roles", {}).values() if str(v).startswith("@")}:
         org, slug = team[1:].split("/", 1)
         teams[team] = {m["login"].lower() for m in github.list_team_members(org, slug)}
+    return owners, teams
+
+
+@app.route(route="github-webhook", methods=["POST"])
+def github_webhook(req: func.HttpRequest) -> func.HttpResponse:
+    body = req.get_body()
+    if not dashboard_api.verify_webhook_signature(os.environ.get("GATEKEEPER_WEBHOOK_SECRET", ""), body,
+                                                  req.headers.get("X-Hub-Signature-256", "")):
+        return _json(401, {"error": "bad signature"})
+    owners, teams = _owners_and_teams()
+    code, payload = dashboard_api.handle_webhook(_store(), req.headers.get("X-GitHub-Event", ""), json.loads(body),
+                                                 teams, owners, datetime.now(timezone.utc))
+    return _json(code, payload)
+
+
+@app.route(route="command", methods=["POST"])
+def command(req: func.HttpRequest) -> func.HttpResponse:
+    actor = dashboard_api.parse_principal(req.headers.get("x-ms-client-principal", ""))
+    owners, teams = _owners_and_teams()
     try:
         body = req.get_json()
     except ValueError:

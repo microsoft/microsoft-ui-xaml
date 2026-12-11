@@ -93,5 +93,48 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(code, 200)
 
 
+class WebhookTests(DashboardTests):
+    def payload(self, body, login="alice", pr=True):
+        issue = {"number": 77}
+        if pr:
+            issue["pull_request"] = {"url": "x"}
+        return {"action": "created", "repository": {"full_name": "microsoft/microsoft-ui-xaml"},
+                "comment": {"body": body, "user": {"login": login, "type": "User"}}, "issue": issue}
+
+    def test_signature_verification(self):
+        import hashlib
+        import hmac
+
+        body = b'{"a":1}'
+        good = "sha256=" + hmac.new(b"s3cret", body, hashlib.sha256).hexdigest()
+        self.assertTrue(dashboard_api.verify_webhook_signature("s3cret", body, good))
+        self.assertFalse(dashboard_api.verify_webhook_signature("s3cret", body + b" ", good))
+        self.assertFalse(dashboard_api.verify_webhook_signature("", body, good))
+
+    def test_plain_comment_is_ignored(self):
+        code, body = dashboard_api.handle_webhook(self.store, "issue_comment", self.payload("LGTM"),
+                                                  self.teams, self.owners, NOW)
+        self.assertEqual((code, body["ignored"]), (202, "no command"))
+
+    def test_override_request_records_pr(self):
+        code, body = dashboard_api.handle_webhook(
+            self.store, "issue_comment", self.payload("/agent-review override false positive, see thread"),
+            self.teams, self.owners, NOW)
+        self.assertEqual(code, 200, body)
+        request = self.store.list("requests")[0][1].value
+        self.assertEqual((request["command"], request["pr"]), ("agent-review.override", 77))
+
+    def test_other_repository_is_ignored(self):
+        payload = self.payload("/staging resume fixed")
+        payload["repository"]["full_name"] = "someone/fork"
+        self.assertEqual(dashboard_api.handle_webhook(self.store, "issue_comment", payload, self.teams,
+                                                      self.owners, NOW)[0], 202)
+
+    def test_unauthorized_command_is_denied(self):
+        code, body = dashboard_api.handle_webhook(self.store, "issue_comment", self.payload("/staging resume x", "eve"),
+                                                  self.teams, self.owners, NOW)
+        self.assertIn("denied", body)
+
+
 if __name__ == "__main__":
     unittest.main()

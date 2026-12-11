@@ -645,6 +645,9 @@ def cmd_process_requests(args):
                                                                 processedAt=utc_iso(now)))
         print(f"{name} {rargs}: {result}")
         handled += 1
+    state = load_state(store)
+    executor.run([{"type": "set-variable", "name": "STAGING_INTAKE_ENABLED", "value": "false" if state.killSwitch else "true"},
+                  {"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if state.frozen else "false"}])
     print(f"processed {handled} request(s)")
     return 0
 

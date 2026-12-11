@@ -132,3 +132,51 @@ def handle_command(store, actor, body, teams, owners, now):
     entry_dict = entry.to_dict()
     entry_dict["source"] = "dashboard"
     return 200, {"ok": True, "audit": entry_dict}
+
+
+def verify_webhook_signature(secret: str, body: bytes, signature_header: str) -> bool:
+    """GitHub `X-Hub-Signature-256` check (HMAC-SHA256 of the raw body)."""
+    import hashlib
+    import hmac
+
+    if not secret or not signature_header or not signature_header.startswith("sha256="):
+        return False
+    expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature_header)
+
+
+COMMAND_PREFIXES = ("/staging", "/promotion", "/lkg", "/approve-revert", "/agent-review", "/eject", "/reject")
+
+
+def handle_webhook(store, event: str, payload: dict, teams, owners, now, repo="microsoft/microsoft-ui-xaml"):
+    """Slash commands from issue/PR comments delivered by the Gatekeeper App webhook (WI-25).
+
+    Returns (http_status, response_dict). Comments without a command are acknowledged and ignored.
+    """
+    from . import audit, commands
+    from .models import AuditEntry
+
+    if event != "issue_comment" or payload.get("action") != "created":
+        return 202, {"ignored": "event"}
+    if (payload.get("repository") or {}).get("full_name") != repo:
+        return 202, {"ignored": "repository"}
+    comment = payload.get("comment") or {}
+    body = comment.get("body") or ""
+    if not any(line.strip().startswith(COMMAND_PREFIXES) for line in body.splitlines()):
+        return 202, {"ignored": "no command"}
+    actor = (comment.get("user") or {}).get("login", "")
+    if (comment.get("user") or {}).get("type") == "Bot":
+        return 202, {"ignored": "bot"}
+    cmd = commands.parse_command(body)
+    if cmd is None:
+        return 202, {"ignored": "unparsed"}
+    allowed, reason = commands.authorize(cmd, actor, teams, owners)
+    if not allowed:
+        audit.record(store, AuditEntry(at=utc_iso(now), actor=actor, action=cmd.name, reason=reason,
+                                       source="github-comment", result="denied"))
+        return 200, {"denied": reason}
+    entry = commands.apply_command(cmd, actor, store, now)
+    issue = payload.get("issue") or {}
+    if issue.get("pull_request") and entry.details.get("requestKey"):
+        store.update("requests", entry.details["requestKey"], lambda v: dict(v, pr=issue.get("number")))
+    return 200, {"ok": True, "audit": entry.to_dict()}
