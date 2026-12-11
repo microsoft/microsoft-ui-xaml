@@ -128,6 +128,11 @@
     <ClInclude Include="graphics\rendering\ColorTextTests.h" />
     <ClInclude Include="graphics\rendering\CompNodeTests.h" />
     <ClInclude Include="graphics\rendering\CompositionTargetTests.h" />
+    <ClInclude Include="graphics\rendering\CompNodeClipVisualIntegrationTests.h" />
+    <ClInclude Include="graphics\rendering\RenderTargetBitmapSizingIntegrationTests.h" />
+    <ClInclude Include="graphics\rendering\SurfaceImageSourceDrawContractIntegrationTests.h" />
+    <ClInclude Include="graphics\image\WriteableBitmapPixelBufferIntegrationTests.h" />
+    <ClInclude Include="graphics\image\BitmapIconMonochromeIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\DebugCounterTests.h" />
     <ClInclude Include="graphics\rendering\DownloadableTextTests.h" />
     <ClInclude Include="graphics\rendering\ImageDownloadSchemeIntegrationTests.h" />
@@ -312,6 +317,11 @@
     <ClCompile Include="graphics\rendering\GradientBrushCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\PrimitiveTests.cpp" />
     <ClCompile Include="graphics\rendering\CompNodeTests.cpp" />
+    <ClCompile Include="graphics\rendering\CompNodeClipVisualIntegrationTests.cpp" />
+    <ClCompile Include="graphics\rendering\RenderTargetBitmapSizingIntegrationTests.cpp" />
+    <ClCompile Include="graphics\rendering\SurfaceImageSourceDrawContractIntegrationTests.cpp" />
+    <ClCompile Include="graphics\image\WriteableBitmapPixelBufferIntegrationTests.cpp" />
+    <ClCompile Include="graphics\image\BitmapIconMonochromeIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\BorderTests.cpp" />
     <ClCompile Include="graphics\rendering\BrushTests.cpp" />
     <ClCompile Include="graphics\rendering\ColorStringTests.cpp" />

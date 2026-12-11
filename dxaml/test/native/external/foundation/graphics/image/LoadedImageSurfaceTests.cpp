@@ -680,6 +680,38 @@ void LoadedImageSurfaceTests::NonExistingUri()
     });
 
     verifier->WaitLoaded();
+
+    // Nothing was decoded, so the surface reports an empty decoded size. (The initial values are a non-empty sentinel.)
+    ::Windows::Foundation::Size decodedPhysicalSize(7, 7);
+    ::Windows::Foundation::Size decodedSize(7, 7);
+    HRESULT physicalHr = E_PENDING;
+    HRESULT logicalHr = E_PENDING;
+    RunOnUIThread([&]()
+    {
+        try
+        {
+            decodedPhysicalSize = verifier->GetSurface()->DecodedPhysicalSize;
+            physicalHr = S_OK;
+        }
+        catch (Platform::Exception^ e)
+        {
+            physicalHr = e->HResult;
+        }
+        try
+        {
+            decodedSize = verifier->GetSurface()->DecodedSize;
+            logicalHr = S_OK;
+        }
+        catch (Platform::Exception^ e)
+        {
+            logicalHr = e->HResult;
+        }
+    });
+    LOG_OUTPUT(L"DecodedPhysicalSize 0x%08x %.1fx%.1f, DecodedSize 0x%08x %.1fx%.1f", physicalHr, decodedPhysicalSize.Width, decodedPhysicalSize.Height, logicalHr, decodedSize.Width, decodedSize.Height);
+    VERIFY_ARE_EQUAL(S_OK, physicalHr);
+    VERIFY_ARE_EQUAL(S_OK, logicalHr);
+    VERIFY_ARE_EQUAL(::Windows::Foundation::Size(0, 0), decodedPhysicalSize);
+    VERIFY_ARE_EQUAL(::Windows::Foundation::Size(0, 0), decodedSize);
 }
 
 void LoadedImageSurfaceTests::InvalidFormatFromUri()
