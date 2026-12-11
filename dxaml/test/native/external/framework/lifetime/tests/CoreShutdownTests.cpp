@@ -316,4 +316,68 @@ void CoreShutdownTests::FocusedTextBoxAtCoreShutdown()
     shutdownGuard.reset();
 }
 
+// A DependencyObject that the app keeps past XAML shutdown is disconnected from the core during shutdown. Its
+// agile Dispatcher and DispatcherQueue properties stay readable from any thread and then report no dispatcher.
+void CoreShutdownTests::DisconnectedDependencyObjectHasNoDispatcher()
+{
+    TestServices::WindowHelper->InitializeXaml();
+
+    xaml_controls::Grid^ preservedElement = nullptr;
+    auto shutdownGuard = wil::scope_exit([]
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+    });
+
+    bool hadDispatcherQueue = false;
+    bool isUIThreadQueue = false;
+    {
+        // The cleanup wrapper must finish before the manual shutdown below, so it lives in this scope.
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([&]
+        {
+            preservedElement = ref new xaml_controls::Grid();
+            auto queue = preservedElement->DispatcherQueue;
+            auto currentQueue = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+            hadDispatcherQueue = (queue != nullptr);
+            if (queue != nullptr && currentQueue != nullptr)
+            {
+                WRL::ComPtr<IUnknown> queueIdentity;
+                WRL::ComPtr<IUnknown> currentIdentity;
+                VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(queue)->QueryInterface(IID_PPV_ARGS(&queueIdentity)));
+                VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(currentQueue)->QueryInterface(IID_PPV_ARGS(&currentIdentity)));
+                isUIThreadQueue = (queueIdentity.Get() == currentIdentity.Get());
+            }
+            LOG_OUTPUT(L"Before shutdown: DispatcherQueue %s, Dispatcher %s.",
+                hadDispatcherQueue ? L"set" : L"null", preservedElement->Dispatcher != nullptr ? L"set" : L"null");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+    VERIFY_IS_TRUE(hadDispatcherQueue, L"A live element reports a DispatcherQueue.");
+    VERIFY_IS_TRUE(isUIThreadQueue, L"The element's DispatcherQueue is the UI thread's queue.");
+
+    // Shut down XAML while the test still holds the element. Shutdown disconnects every peer from its core object.
+    shutdownGuard.reset();
+
+    LOG_OUTPUT(L"After shutdown the preserved element reports no Dispatcher and no DispatcherQueue.");
+    HRESULT readResult = S_OK;
+    bool dispatcherIsNull = false;
+    bool dispatcherQueueIsNull = false;
+    try
+    {
+        dispatcherIsNull = (preservedElement->Dispatcher == nullptr);
+        dispatcherQueueIsNull = (preservedElement->DispatcherQueue == nullptr);
+    }
+    catch (Platform::Exception^ e)
+    {
+        readResult = e->HResult;
+    }
+    LOG_OUTPUT(L"Reading the dispatchers returned 0x%08x.", static_cast<unsigned int>(readResult));
+    VERIFY_ARE_EQUAL(S_OK, readResult);
+    VERIFY_IS_TRUE(dispatcherIsNull);
+    VERIFY_IS_TRUE(dispatcherQueueIsNull);
+
+    // Release the element deliberately off the UI thread, after the core is gone.
+    preservedElement = nullptr;
+}
+
 } } } } } }

@@ -12,7 +12,9 @@
 #include <SafeEventRegistration.h>
 #include <ThemeHelper.h>
 #include <CustomTypeMetadataProvider.h>
+#include <DisableErrorReportingScopeGuard.h>
 #include <string>
+#include <vector>
 
 using namespace Platform;
 using namespace ::Windows::Foundation;
@@ -6306,6 +6308,476 @@ namespace Microsoft { namespace UI { namespace Xaml {
             // we have to swallow the exception that would come out of Application::LoadComponent() otherwise the
             // control will be leaked.
             VerifyXamlResourceReferenceTraceHelper(xamlString, expectedMessage, expectedMessage2, false);
+        }
+
+        namespace
+        {
+            const wchar_t c_rdXmlns[] = L" xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
+            const wchar_t c_rdResourceFolderUri[] = L"ms-appx:///resources/native/framework/resourcedictionary/";
+
+            // XamlReader.Load reports parse and resource resolution failures as E_XAMLPARSEFAILED.
+            const HRESULT c_rdXamlParseFailed = static_cast<HRESULT>(0x802B000A);
+            // E_NER_INVALID_OPERATION, which CResourceDictionary originates for local entries added to a Source dictionary.
+            const HRESULT c_rdInvalidOperation = static_cast<HRESULT>(0x800F1000);
+
+            template <typename TFunc>
+            HRESULT CaptureRdHResult(TFunc&& func)
+            {
+                try
+                {
+                    func();
+                    return S_OK;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    return e->HResult;
+                }
+            }
+
+            // The test infrastructure converts text XAML to XBFv2 by default (EnforceXbfV2Stream); the product
+            // default parses text directly, which is where the old dictionary deferral (CDeferredKeys) runs.
+            template <typename TBody>
+            void ForEachRdParserRoute(TBody body)
+            {
+                for (bool enforceXbfV2Stream : { true, false })
+                {
+                    RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, enforceXbfV2Stream);
+                    LOG_OUTPUT(L"Parser route: EnforceXbfV2Stream=%s", enforceXbfV2Stream ? L"true" : L"false");
+                    body(enforceXbfV2Stream);
+                }
+            }
+
+            const wchar_t* const c_keyedBrushColorNames[] = { L"Red", L"Green", L"Blue", L"Orange" };
+
+            Color KeyedBrushColor(unsigned int index)
+            {
+                const Color colors[] = { Microsoft::UI::Colors::Red, Microsoft::UI::Colors::Green, Microsoft::UI::Colors::Blue, Microsoft::UI::Colors::Orange };
+                return colors[index % ARRAYSIZE(colors)];
+            }
+
+            // 40 keyed brushes are well above the 128 parser nodes a dictionary needs (with at least half of its items
+            // keyed and none named) for its items to be deferred.
+            std::wstring MakeKeyedBrushes(const wchar_t* keyPrefix, unsigned int count = 40)
+            {
+                std::wstring result;
+                for (unsigned int i = 0; i < count; ++i)
+                {
+                    result += L"<SolidColorBrush x:Key='" + std::wstring(keyPrefix) + std::to_wstring(i) + L"' Color='" + c_keyedBrushColorNames[i % ARRAYSIZE(c_keyedBrushColorNames)] + L"'/>";
+                }
+                return result;
+            }
+
+            bool TryGetBrushColor(ResourceDictionary^ dictionary, Platform::String^ key, Color& color)
+            {
+                auto brush = dynamic_cast<SolidColorBrush^>(dictionary->Lookup(key));
+                if (brush)
+                {
+                    color = brush->Color;
+                }
+                return brush != nullptr;
+            }
+
+            bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
+            {
+                Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
+                Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
+                return first && second &&
+                    SUCCEEDED(reinterpret_cast<IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity))) &&
+                    SUCCEEDED(reinterpret_cast<IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity))) &&
+                    firstIdentity.Get() == secondIdentity.Get();
+            }
+        }
+
+        void ResourceDictionaryBasicTests::VerifySourceUriCacheHandlesPrefixAndExtensionKeys()
+        {
+            TestCleanupWrapper cleanup;
+
+            // None of these files exist. The ResourceDictionary Source cache records every Source while it loads; the
+            // keys are prefixes, extensions and near-misses of each other, and one key is used twice.
+            const std::vector<std::wstring> missingSources =
+            {
+                L"ms-appx:///StringMapProbe/missing.xaml",
+                L"ms-appx:///zstrmap/abcdefghijklmnopqrstuvwxyz.xaml",
+                L"ms-appx:///zstrmap/abc",
+                L"ms-appx:///zstrmap/abcdefg",
+                L"ms-appx:///zstrmap/abcdefg",
+                L"ms-appx:///zstrmap/abcdefghijklmnopqrstuvwxyz.xaml1",
+                L"ms-appx:///zstrmap/abd",
+            };
+
+            std::vector<HRESULT> results(missingSources.size(), S_OK);
+            HRESULT realSource = E_FAIL;
+            unsigned int realThemeDictionaryCount = 0;
+            bool realHasDark = false;
+            bool realHasLight = false;
+
+            {
+                DisableErrorReportingScopeGuard disableErrors;
+                RunOnUIThread([&]()
+                {
+                    for (size_t i = 0; i < missingSources.size(); ++i)
+                    {
+                        auto dictionary = ref new ResourceDictionary();
+                        results[i] = CaptureRdHResult([&]() { dictionary->Source = ref new Uri(ref new Platform::String(missingSources[i].c_str())); });
+                    }
+
+                    realSource = CaptureRdHResult([&]()
+                    {
+                        auto dictionary = ref new ResourceDictionary();
+                        dictionary->Source = ref new Uri(L"ms-appx:///resources/native/controls/General/SystemColorOverrideResourceDictionary.xaml");
+                        realThemeDictionaryCount = dictionary->ThemeDictionaries->Size;
+                        realHasDark = dictionary->ThemeDictionaries->HasKey(L"Dark");
+                        realHasLight = dictionary->ThemeDictionaries->HasKey(L"Light");
+                    });
+                });
+            }
+
+            for (size_t i = 0; i < missingSources.size(); ++i)
+            {
+                LOG_OUTPUT(L"Source '%s' returned 0x%08X", missingSources[i].c_str(), results[i]);
+            }
+
+            // Every missing Source fails the same way: the Source setter reports the resource that can't be loaded as
+            // E_FAIL. A URI still marked as loading in the cache would instead be rejected by the cycle check
+            // (E_NER_INVALID_OPERATION) before any resource access, so the second assignment of the same URI also shows
+            // that a failed load releases its mark.
+            for (size_t i = 0; i < missingSources.size(); ++i)
+            {
+                VERIFY_ARE_EQUAL(E_FAIL, results[i]);
+            }
+
+            LOG_OUTPUT(L"Real Source returned 0x%08X with %u theme dictionaries", realSource, realThemeDictionaryCount);
+            VERIFY_ARE_EQUAL(S_OK, realSource);
+            VERIFY_ARE_EQUAL(2u, realThemeDictionaryCount);
+            VERIFY_IS_TRUE(realHasDark);
+            VERIFY_IS_TRUE(realHasLight);
+        }
+
+        void ResourceDictionaryBasicTests::VerifySelfReferencingSourceIsReportedAsCycle()
+        {
+            TestCleanupWrapper cleanup;
+
+            const std::wstring selfMergingUri = std::wstring(c_rdResourceFolderUri) + L"RDSelfMerging.xaml";
+            const std::wstring nestedPrefixUri = std::wstring(c_rdResourceFolderUri) + L"RDNestedPrefix.xaml.xaml";
+
+            ForEachRdParserRoute([&](bool /* enforceXbfV2Stream */)
+            {
+                struct
+                {
+                    HRESULT selfMarkup = S_OK;
+                    HRESULT selfCode = S_OK;
+                    HRESULT nested = E_FAIL;
+                    unsigned int nestedMergedCount = 0;
+                    bool hasOuterBrush = false;
+                    Color outerColor{};
+                    bool hasInnerBrush = false;
+                    Color innerColor{};
+                } r;
+
+                {
+                    DisableErrorReportingScopeGuard disableErrors;
+                    RunOnUIThread([&]()
+                    {
+                        r.selfMarkup = CaptureRdHResult([&]()
+                        {
+                            XamlReader::Load(ref new Platform::String((L"<ResourceDictionary" + std::wstring(c_rdXmlns) + L" Source='" + selfMergingUri + L"'/>").c_str()));
+                        });
+                        r.selfCode = CaptureRdHResult([&]()
+                        {
+                            auto dictionary = ref new ResourceDictionary();
+                            dictionary->Source = ref new Uri(ref new Platform::String(selfMergingUri.c_str()));
+                        });
+
+                        r.nested = CaptureRdHResult([&]()
+                        {
+                            auto dictionary = safe_cast<ResourceDictionary^>(XamlReader::Load(ref new Platform::String(
+                                (L"<ResourceDictionary" + std::wstring(c_rdXmlns) + L" Source='" + nestedPrefixUri + L"'/>").c_str())));
+                            r.nestedMergedCount = dictionary->MergedDictionaries->Size;
+                            r.hasOuterBrush = TryGetBrushColor(dictionary, L"NestedPrefixOuterBrush", r.outerColor);
+                            r.hasInnerBrush = TryGetBrushColor(dictionary, L"NestedPrefixInnerBrush", r.innerColor);
+                        });
+                    });
+                }
+
+                LOG_OUTPUT(L"Self-merging Source: markup 0x%08X, code 0x%08X. Nested prefix Source: 0x%08X, %u merged",
+                    r.selfMarkup, r.selfCode, r.nested, r.nestedMergedCount);
+
+                // The nested load finds the Source it is loading in the cycle cache and fails instead of recursing; the
+                // failed parse of the outer file surfaces as E_XAMLPARSEFAILED from XamlReader.Load and as E_FAIL from
+                // the Source setter.
+                VERIFY_ARE_EQUAL(c_rdXamlParseFailed, r.selfMarkup);
+                VERIFY_ARE_EQUAL(E_FAIL, r.selfCode);
+
+                // A different Source that is a prefix of the loading Source is not a cycle.
+                VERIFY_ARE_EQUAL(S_OK, r.nested);
+                VERIFY_ARE_EQUAL(1u, r.nestedMergedCount);
+                VERIFY_IS_TRUE(r.hasOuterBrush);
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Blue, r.outerColor);
+                VERIFY_IS_TRUE(r.hasInnerBrush);
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Green, r.innerColor);
+            });
+        }
+
+        void ResourceDictionaryBasicTests::VerifyLargeSourceDictionaryResolvesDeferredKeys()
+        {
+            TestCleanupWrapper cleanup;
+
+            // RDLargeKeyed.xaml holds 40 brushes LargeSourceBrush<i> whose colors cycle through these 8 names.
+            const Color fileColors[] = {
+                Microsoft::UI::Colors::Red, Microsoft::UI::Colors::Green, Microsoft::UI::Colors::Blue, Microsoft::UI::Colors::Orange,
+                Microsoft::UI::Colors::Purple, Microsoft::UI::Colors::Yellow, Microsoft::UI::Colors::Cyan, Microsoft::UI::Colors::Magenta };
+            const std::wstring largeUri = std::wstring(c_rdResourceFolderUri) + L"RDLargeKeyed.xaml";
+
+            ForEachRdParserRoute([&](bool /* enforceXbfV2Stream */)
+            {
+                struct
+                {
+                    HRESULT load = E_FAIL;
+                    bool hasFirst = false;
+                    Color first{};
+                    unsigned int size = 0;
+                    bool hasLast = false;
+                    Color last{};
+                    HRESULT insert = S_OK;
+                    bool hasLocal = true;
+                    unsigned int sizeAfterInsert = 0;
+                } r;
+
+                {
+                    DisableErrorReportingScopeGuard disableErrors;
+                    RunOnUIThread([&]()
+                    {
+                        auto dictionary = ref new ResourceDictionary();
+                        r.load = CaptureRdHResult([&]()
+                        {
+                            dictionary->Source = ref new Uri(ref new Platform::String(largeUri.c_str()));
+                            r.hasFirst = TryGetBrushColor(dictionary, L"LargeSourceBrush7", r.first);
+                            r.size = dictionary->Size;
+                            r.hasLast = TryGetBrushColor(dictionary, L"LargeSourceBrush39", r.last);
+                        });
+                        r.insert = CaptureRdHResult([&]() { dictionary->Insert(L"LocalBrush", ref new SolidColorBrush(Microsoft::UI::Colors::Red)); });
+                        r.hasLocal = dictionary->HasKey(L"LocalBrush");
+                        r.sizeAfterInsert = dictionary->Size;
+                    });
+                }
+
+                LOG_OUTPUT(L"load=0x%08X size=%u insert=0x%08X hasLocal=%d sizeAfterInsert=%u", r.load, r.size, r.insert, r.hasLocal, r.sizeAfterInsert);
+                VERIFY_ARE_EQUAL(S_OK, r.load);
+                VERIFY_IS_TRUE(r.hasFirst);
+                VERIFY_ARE_EQUAL(fileColors[7], r.first);
+                VERIFY_ARE_EQUAL(40u, r.size);
+                VERIFY_IS_TRUE(r.hasLast);
+                VERIFY_ARE_EQUAL(fileColors[39 % 8], r.last);
+
+                // Resolving deferred items doesn't reopen the Source dictionary for local entries.
+                VERIFY_ARE_EQUAL(c_rdInvalidOperation, r.insert);
+                VERIFY_IS_FALSE(r.hasLocal);
+                VERIFY_ARE_EQUAL(40u, r.sizeAfterInsert);
+            });
+        }
+
+        void ResourceDictionaryBasicTests::VerifyLargeDeferredDictionariesUndeferOnSizeAndNestedKeyedDictionary()
+        {
+            TestCleanupWrapper cleanup;
+
+            const std::wstring rootMarkup = L"<ResourceDictionary" + std::wstring(c_rdXmlns) + L">" + MakeKeyedBrushes(L"Large") + L"</ResourceDictionary>";
+            const std::wstring connectionIdMarkup = L"<ResourceDictionary" + std::wstring(c_rdXmlns) + L">" + MakeKeyedBrushes(L"Connected") +
+                L"<SolidColorBrush x:Key='connectedItem' x:ConnectionId='1' Color='Purple'/>"
+                L"</ResourceDictionary>";
+            auto makeThemeMarkup = [](const wchar_t* keyPrefix, const std::wstring& nestedDictionary)
+            {
+                return L"<Grid" + std::wstring(c_rdXmlns) + L"><Grid.Resources><ResourceDictionary><ResourceDictionary.ThemeDictionaries>"
+                    L"<ResourceDictionary x:Key='Default'>" + MakeKeyedBrushes(keyPrefix) + nestedDictionary +
+                    L"</ResourceDictionary>"
+                    L"</ResourceDictionary.ThemeDictionaries></ResourceDictionary></Grid.Resources></Grid>";
+            };
+            const std::wstring themeMarkup = makeThemeMarkup(L"Theme",
+                L"<ResourceDictionary x:Key='Nested'><SolidColorBrush x:Key='inner' Color='Purple'/></ResourceDictionary>");
+            // The nested dictionary can only be created when its Source loads, and that file doesn't exist.
+            const std::wstring brokenThemeMarkup = makeThemeMarkup(L"Broken",
+                L"<ResourceDictionary x:Key='BrokenNested' Source='" + std::wstring(c_rdResourceFolderUri) + L"MissingNestedDictionary.xaml'/>");
+
+            ForEachRdParserRoute([&](bool enforceXbfV2Stream)
+            {
+                struct
+                {
+                    HRESULT root = E_FAIL;
+                    bool hasBeforeSize = false;
+                    Color beforeSize{};
+                    unsigned int size = 0;
+                    unsigned int secondSize = 0;
+                    bool hasKeyAfterSize = false;
+                    bool hasAfterSize = false;
+                    Color afterSize{};
+
+                    HRESULT connectionId = E_FAIL;
+                    bool hasConnected = false;
+                    Color connected{};
+                    unsigned int connectionIdSize = 0;
+
+                    HRESULT theme = E_FAIL;
+                    bool hasThemeBrush = false;
+                    Color themeBrush{};
+                    bool hasNested = false;
+                    bool hasInner = false;
+                    Color inner{};
+                    unsigned int themeSize = 0;
+
+                    HRESULT brokenLoad = E_FAIL;
+                    HRESULT brokenLookup = S_OK;
+                    HRESULT brokenLookupAgain = S_OK;
+                } r;
+
+                {
+                    DisableErrorReportingScopeGuard disableErrors;
+                    RunOnUIThread([&]()
+                    {
+                        r.root = CaptureRdHResult([&]()
+                        {
+                            auto dictionary = safe_cast<ResourceDictionary^>(XamlReader::Load(ref new Platform::String(rootMarkup.c_str())));
+                            r.hasBeforeSize = TryGetBrushColor(dictionary, L"Large3", r.beforeSize);
+                            r.size = dictionary->Size;
+                            r.secondSize = dictionary->Size;
+                            r.hasKeyAfterSize = dictionary->HasKey(L"Large38");
+                            r.hasAfterSize = TryGetBrushColor(dictionary, L"Large38", r.afterSize);
+                        });
+
+                        r.connectionId = CaptureRdHResult([&]()
+                        {
+                            auto dictionary = safe_cast<ResourceDictionary^>(XamlReader::Load(ref new Platform::String(connectionIdMarkup.c_str())));
+                            r.hasConnected = TryGetBrushColor(dictionary, L"connectedItem", r.connected);
+                            r.connectionIdSize = dictionary->Size;
+                        });
+
+                        r.theme = CaptureRdHResult([&]()
+                        {
+                            auto grid = safe_cast<Grid^>(XamlReader::Load(ref new Platform::String(themeMarkup.c_str())));
+                            auto defaultDictionary = safe_cast<ResourceDictionary^>(grid->Resources->ThemeDictionaries->Lookup(L"Default"));
+                            r.hasThemeBrush = TryGetBrushColor(defaultDictionary, L"Theme5", r.themeBrush);
+                            auto nested = dynamic_cast<ResourceDictionary^>(defaultDictionary->Lookup(L"Nested"));
+                            r.hasNested = nested != nullptr;
+                            if (nested)
+                            {
+                                r.hasInner = TryGetBrushColor(nested, L"inner", r.inner);
+                            }
+                            r.themeSize = defaultDictionary->Size;
+                        });
+
+                        Grid^ brokenGrid = nullptr;
+                        ResourceDictionary^ brokenDictionary = nullptr;
+                        r.brokenLoad = CaptureRdHResult([&]()
+                        {
+                            brokenGrid = safe_cast<Grid^>(XamlReader::Load(ref new Platform::String(brokenThemeMarkup.c_str())));
+                            brokenDictionary = safe_cast<ResourceDictionary^>(brokenGrid->Resources->ThemeDictionaries->Lookup(L"Default"));
+                        });
+                        if (brokenDictionary)
+                        {
+                            r.brokenLookup = CaptureRdHResult([&]() { brokenDictionary->Lookup(L"Broken1"); });
+                            r.brokenLookupAgain = CaptureRdHResult([&]() { brokenDictionary->Lookup(L"Broken2"); });
+                        }
+                        // Release the dictionaries whose nested dictionary could not be replayed.
+                        brokenDictionary = nullptr;
+                        brokenGrid = nullptr;
+                    });
+                }
+
+                LOG_OUTPUT(L"root=0x%08X size=%u/%u connectionId=0x%08X size=%u theme=0x%08X size=%u brokenLoad=0x%08X brokenLookup=0x%08X/0x%08X",
+                    r.root, r.size, r.secondSize, r.connectionId, r.connectionIdSize, r.theme, r.themeSize, r.brokenLoad, r.brokenLookup, r.brokenLookupAgain);
+
+                // A root dictionary resolves a deferred key, then Size resolves the rest and counts all 40 items.
+                VERIFY_ARE_EQUAL(S_OK, r.root);
+                VERIFY_IS_TRUE(r.hasBeforeSize);
+                VERIFY_ARE_EQUAL(KeyedBrushColor(3), r.beforeSize);
+                VERIFY_ARE_EQUAL(40u, r.size);
+                VERIFY_ARE_EQUAL(40u, r.secondSize);
+                VERIFY_IS_TRUE(r.hasKeyAfterSize);
+                VERIFY_IS_TRUE(r.hasAfterSize);
+                VERIFY_ARE_EQUAL(KeyedBrushColor(38), r.afterSize);
+
+                // An item with x:ConnectionId isn't deferred, but it is still a keyed item of the dictionary.
+                VERIFY_ARE_EQUAL(S_OK, r.connectionId);
+                VERIFY_IS_TRUE(r.hasConnected);
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Purple, r.connected);
+                VERIFY_ARE_EQUAL(41u, r.connectionIdSize);
+
+                // A keyed theme dictionary replays its nested keyed dictionary before the first lookup.
+                VERIFY_ARE_EQUAL(S_OK, r.theme);
+                VERIFY_IS_TRUE(r.hasThemeBrush);
+                VERIFY_ARE_EQUAL(KeyedBrushColor(5), r.themeBrush);
+                VERIFY_IS_TRUE(r.hasNested);
+                VERIFY_IS_TRUE(r.hasInner);
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Purple, r.inner);
+                VERIFY_ARE_EQUAL(41u, r.themeSize);
+
+                // A nested dictionary whose Source doesn't exist can't be created. The XBFv2 loader creates nested
+                // dictionaries while loading, so the load fails; the text route defers the theme dictionary's items,
+                // so the load succeeds and every lookup in the theme dictionary fails with the missing Source's E_FAIL
+                // (the same error the Source setter reports), because the nested dictionary is replayed (and fails)
+                // again before each lookup.
+                if (enforceXbfV2Stream)
+                {
+                    VERIFY_ARE_EQUAL(c_rdXamlParseFailed, r.brokenLoad);
+                }
+                else
+                {
+                    VERIFY_ARE_EQUAL(S_OK, r.brokenLoad);
+                    VERIFY_ARE_EQUAL(E_FAIL, r.brokenLookup);
+                    VERIFY_ARE_EQUAL(E_FAIL, r.brokenLookupAgain);
+                }
+            });
+        }
+
+        void ResourceDictionaryBasicTests::VerifyDeferredDictionaryResolvesNonShareableOuterResource()
+        {
+            TestCleanupWrapper cleanup;
+
+            auto makeMarkup = [](bool deferredChildDictionary)
+            {
+                return L"<Grid" + std::wstring(c_rdXmlns) + L">"
+                    L"<Grid.Resources><XamlUICommand x:Key='outerCommand' Label='Outer'/></Grid.Resources>"
+                    L"<StackPanel><StackPanel.Resources>" + (deferredChildDictionary ? MakeKeyedBrushes(L"Child") : std::wstring()) +
+                    L"<Style x:Key='commandStyle' TargetType='Button'><Setter Property='Command' Value='{StaticResource outerCommand}'/></Style>"
+                    L"</StackPanel.Resources>"
+                    L"<Button Style='{StaticResource commandStyle}'/>"
+                    L"</StackPanel></Grid>";
+            };
+
+            ForEachRdParserRoute([&](bool /* enforceXbfV2Stream */)
+            {
+                for (bool deferredChildDictionary : { true, false })
+                {
+                    const std::wstring markup = makeMarkup(deferredChildDictionary);
+                    HRESULT load = E_FAIL;
+                    bool sameCommand = false;
+                    bool sameStyle = false;
+                    Platform::String^ label = nullptr;
+
+                    RunOnUIThread([&]()
+                    {
+                        load = CaptureRdHResult([&]()
+                        {
+                            auto grid = safe_cast<Grid^>(XamlReader::Load(ref new Platform::String(markup.c_str())));
+                            auto outerCommand = grid->Resources->Lookup(L"outerCommand");
+                            auto panel = safe_cast<StackPanel^>(grid->Children->GetAt(0));
+                            auto button = safe_cast<Button^>(panel->Children->GetAt(0));
+                            auto style = panel->Resources->Lookup(L"commandStyle");
+                            sameStyle = AreSameObject(style, button->Style);
+                            auto setter = safe_cast<Setter^>(safe_cast<Style^>(style)->Setters->GetAt(0));
+                            sameCommand = AreSameObject(outerCommand, setter->Value);
+                            auto command = dynamic_cast<Microsoft::UI::Xaml::Input::XamlUICommand^>(setter->Value);
+                            label = command ? command->Label : nullptr;
+                        });
+                    });
+
+                    LOG_OUTPUT(L"Deferred child dictionary=%d: load=0x%08X sameStyle=%d sameCommand=%d label=%s",
+                        deferredChildDictionary, load, sameStyle, sameCommand, label ? label->Data() : L"<null>");
+                    VERIFY_ARE_EQUAL(S_OK, load);
+                    // The Button's Style comes from the child dictionary, and its Setter holds the outer command itself.
+                    VERIFY_IS_TRUE(sameStyle);
+                    VERIFY_IS_TRUE(sameCommand);
+                    VERIFY_ARE_EQUAL(ref new Platform::String(L"Outer"), label);
+                }
+            });
         }
 
 } } } } }

@@ -239,6 +239,113 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestSourceInfoOnEmptyElements();
         }
 
+        void SourceInfoTests::VerifySourceInfoPrivateSettersRoundTripAndTearoffForwardsToOwner()
+        {
+            wrl::ComPtr<VisualTreeServiceCallback> callback = m_connectionHelper->Advise();
+
+            TestCleanupWrapper cleanup([&] {
+                m_connectionHelper->OnTestComplete(callback);
+            });
+
+            Grid^ probe = nullptr;
+            RunOnUIThread([&]()
+            {
+                probe = ref new Grid();
+                probe->Name = L"sourceInfoProbe";
+
+                LOG_OUTPUT(L"Source info written through ISourceInfoPrivate is read back through the same interface.");
+                Platform::String^ parseUri = L"ms-appx:///Probe.xaml";
+                Platform::String^ xbfHash = L"0123abcd";
+                auto sourceInfo = safe_cast<xaml::ISourceInfoPrivate^>(probe);
+                sourceInfo->Line = 42;
+                sourceInfo->Column = 7;
+                sourceInfo->ParseUri = parseUri;
+                sourceInfo->XbfHash = xbfHash;
+                VERIFY_ARE_EQUAL(42, sourceInfo->Line);
+                VERIFY_ARE_EQUAL(7, sourceInfo->Column);
+                VERIFY_ARE_EQUAL(parseUri, sourceInfo->ParseUri);
+                VERIFY_ARE_EQUAL(xbfHash, sourceInfo->XbfHash);
+
+                LOG_OUTPUT(L"A second ISourceInfoPrivate obtained from the element reads the same values.");
+                auto sourceInfoAgain = safe_cast<xaml::ISourceInfoPrivate^>(static_cast<Platform::Object^>(probe));
+                VERIFY_ARE_EQUAL(42, sourceInfoAgain->Line);
+                VERIFY_ARE_EQUAL(7, sourceInfoAgain->Column);
+                VERIFY_ARE_EQUAL(parseUri, sourceInfoAgain->ParseUri);
+                VERIFY_ARE_EQUAL(xbfHash, sourceInfoAgain->XbfHash);
+
+                LOG_OUTPUT(L"The ISourceInfoPrivate pointer belongs to the element's COM identity.");
+                auto ownerInspectable = reinterpret_cast<IInspectable*>(probe);
+                auto sourceInfoInspectable = reinterpret_cast<IInspectable*>(sourceInfo);
+                wrl::ComPtr<IUnknown> ownerIdentity;
+                wrl::ComPtr<IUnknown> identityFromSourceInfo;
+                VERIFY_SUCCEEDED(ownerInspectable->QueryInterface(IID_PPV_ARGS(&ownerIdentity)));
+                VERIFY_SUCCEEDED(sourceInfoInspectable->QueryInterface(IID_PPV_ARGS(&identityFromSourceInfo)));
+                VERIFY_ARE_EQUAL(ownerIdentity.Get(), identityFromSourceInfo.Get());
+
+                wrl::ComPtr<IWeakReferenceSource> ownerWeakSource;
+                wrl::ComPtr<IWeakReferenceSource> weakSourceFromSourceInfo;
+                VERIFY_SUCCEEDED(ownerInspectable->QueryInterface(IID_PPV_ARGS(&ownerWeakSource)));
+                VERIFY_SUCCEEDED(sourceInfoInspectable->QueryInterface(IID_PPV_ARGS(&weakSourceFromSourceInfo)));
+                VERIFY_ARE_EQUAL(ownerWeakSource.Get(), weakSourceFromSourceInfo.Get());
+
+                LOG_OUTPUT(L"QueryInterface on the ISourceInfoPrivate pointer for ISourceInfoPrivate returns a working pointer of the same object.");
+                wrl::ComPtr<IUnknown> sourceInfoFromSourceInfo;
+                VERIFY_SUCCEEDED(sourceInfoInspectable->QueryInterface(__uuidof(xaml::ISourceInfoPrivate^), reinterpret_cast<void**>(sourceInfoFromSourceInfo.GetAddressOf())));
+                VERIFY_IS_NOT_NULL(sourceInfoFromSourceInfo.Get());
+                VERIFY_ARE_EQUAL(42, reinterpret_cast<xaml::ISourceInfoPrivate^>(sourceInfoFromSourceInfo.Get())->Line);
+                wrl::ComPtr<IUnknown> identityFromRequeried;
+                VERIFY_SUCCEEDED(sourceInfoFromSourceInfo.As(&identityFromRequeried));
+                VERIFY_ARE_EQUAL(ownerIdentity.Get(), identityFromRequeried.Get());
+
+                LOG_OUTPUT(L"Its IInspectable methods answer for the element.");
+                wrl::Wrappers::HString ownerClassName;
+                wrl::Wrappers::HString sourceInfoClassName;
+                VERIFY_SUCCEEDED(ownerInspectable->GetRuntimeClassName(ownerClassName.GetAddressOf()));
+                VERIFY_SUCCEEDED(sourceInfoInspectable->GetRuntimeClassName(sourceInfoClassName.GetAddressOf()));
+                VERIFY_ARE_EQUAL(0, wcscmp(L"Microsoft.UI.Xaml.Controls.Grid", ownerClassName.GetRawBuffer(nullptr)));
+                VERIFY_ARE_EQUAL(0, wcscmp(ownerClassName.GetRawBuffer(nullptr), sourceInfoClassName.GetRawBuffer(nullptr)));
+
+                TrustLevel ownerTrust = PartialTrust;
+                TrustLevel sourceInfoTrust = PartialTrust;
+                VERIFY_SUCCEEDED(ownerInspectable->GetTrustLevel(&ownerTrust));
+                VERIFY_SUCCEEDED(sourceInfoInspectable->GetTrustLevel(&sourceInfoTrust));
+                VERIFY_ARE_EQUAL(static_cast<int>(ownerTrust), static_cast<int>(sourceInfoTrust));
+
+                ULONG ownerIidCount = 0;
+                IID* ownerIids = nullptr;
+                ULONG sourceInfoIidCount = 0;
+                IID* sourceInfoIids = nullptr;
+                auto freeIids = wil::scope_exit([&]() { ::CoTaskMemFree(ownerIids); ::CoTaskMemFree(sourceInfoIids); });
+                VERIFY_SUCCEEDED(ownerInspectable->GetIids(&ownerIidCount, &ownerIids));
+                VERIFY_SUCCEEDED(sourceInfoInspectable->GetIids(&sourceInfoIidCount, &sourceInfoIids));
+                VERIFY_IS_GREATER_THAN(ownerIidCount, 0u);
+                VERIFY_ARE_EQUAL(ownerIidCount, sourceInfoIidCount);
+                for (ULONG i = 0; i < sourceInfoIidCount && i < ownerIidCount; ++i)
+                {
+                    VERIFY_IS_TRUE(ownerIids[i] == sourceInfoIids[i]);
+                    wrl::ComPtr<IUnknown> reported;
+                    VERIFY_SUCCEEDED(sourceInfoInspectable->QueryInterface(sourceInfoIids[i], reinterpret_cast<void**>(reported.GetAddressOf())));
+                }
+
+                TestServices::WindowHelper->WindowContent = probe;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"XAML Diagnostics reports the source info that was written through ISourceInfoPrivate.");
+            auto probeElement = callback->GetElementByName(L"sourceInfoProbe");
+            VERIFY_ARE_EQUAL(42u, probeElement.SrcInfo.LineNumber);
+            VERIFY_ARE_EQUAL(7u, probeElement.SrcInfo.ColumnNumber);
+            VERIFY_IS_NOT_NULL(probeElement.SrcInfo.FileName);
+            VERIFY_IS_NOT_NULL(probeElement.SrcInfo.Hash);
+            VERIFY_ARE_EQUAL(0, wcscmp(L"ms-appx:///Probe.xaml", probeElement.SrcInfo.FileName));
+            VERIFY_ARE_EQUAL(0, wcscmp(L"0123abcd", probeElement.SrcInfo.Hash));
+
+            RunOnUIThread([&]()
+            {
+                probe = nullptr;
+            });
+        }
+
         #pragma endregion
 
     }

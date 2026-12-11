@@ -6117,3 +6117,132 @@ void UIElementFacadeTests::PropertiesFromMarkup()
     wh->SynchronouslyTickUIThread(2);
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
 }
+
+void UIElementFacadeTests::StrictModePromotionAndInUseDetection()
+{
+    TestCleanupWrapper cleanup;
+
+    Canvas^ root = nullptr;
+    Canvas^ storyboardTarget = nullptr;
+    Canvas^ facadeTarget = nullptr;
+    xaml_animation::Storyboard^ storyboard = nullptr;
+    ScalarKeyFrameAnimation^ rotationAnimation = nullptr;
+
+    // Stops both long-running animations on every exit path, before the cleanup wrapper waits for idle.
+    auto stopAnimations = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                if (storyboard)
+                {
+                    storyboard->Stop();
+                }
+                if (facadeTarget && rotationAnimation)
+                {
+                    facadeTarget->StopAnimation(rotationAnimation);
+                }
+                storyboard = nullptr;
+                rotationAnimation = nullptr;
+                storyboardTarget = nullptr;
+                facadeTarget = nullptr;
+                root = nullptr;
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Stopping the animations failed.");
+        }
+    });
+
+    RunOnUIThread([&]()
+    {
+        auto isRenderTransformUnset = [](UIElement^ element)
+        {
+            return element->ReadLocalValue(UIElement::RenderTransformProperty) == DependencyProperty::UnsetValue;
+        };
+
+        LOG_OUTPUT(L"Once the legacy property is cleared, a facade property promotes the element to strict mode.");
+        auto canvas = ref new Canvas();
+        canvas->RenderTransform = ref new TranslateTransform();
+        ExpectEAccessDenied([&]()
+        {
+            canvas->Rotation = 45;
+        });
+        VERIFY_ARE_EQUAL(0.0f, canvas->Rotation);
+        canvas->ClearValue(UIElement::RenderTransformProperty);
+        VERIFY_IS_TRUE(isRenderTransformUnset(canvas));
+        ExpectSuccess([&]()
+        {
+            canvas->Rotation = 45;
+        });
+        VERIFY_ARE_EQUAL(45.0f, canvas->Rotation);
+        ExpectEAccessDenied([&]()
+        {
+            canvas->RenderTransform = ref new TranslateTransform();
+        });
+        VERIFY_IS_TRUE(isRenderTransformUnset(canvas));
+        VERIFY_ARE_EQUAL(45.0f, canvas->Rotation);
+
+        root = ref new Canvas();
+        storyboardTarget = ref new Canvas();
+        storyboardTarget->Width = 50;
+        storyboardTarget->Height = 50;
+        facadeTarget = ref new Canvas();
+        facadeTarget->Width = 50;
+        facadeTarget->Height = 50;
+        root->Children->Append(storyboardTarget);
+        root->Children->Append(facadeTarget);
+
+        auto pointAnimation = ref new xaml_animation::PointAnimation();
+        pointAnimation->EnableDependentAnimation = true;
+        pointAnimation->From = wf::Point(0, 0);
+        pointAnimation->To = wf::Point(1, 1);
+        ::Windows::Foundation::TimeSpan longSpan = { 10000000000L };    // 1000 seconds
+        pointAnimation->Duration = DurationHelper::FromTimeSpan(longSpan);
+        xaml_animation::Storyboard::SetTarget(pointAnimation, storyboardTarget);
+        xaml_animation::Storyboard::SetTargetProperty(pointAnimation, L"RenderTransformOrigin");
+        storyboard = ref new xaml_animation::Storyboard();
+        storyboard->Children->Append(pointAnimation);
+        storyboard->Begin();
+
+        auto compositor = CompositionTarget::GetCompositorForCurrentThread();
+        rotationAnimation = compositor->CreateScalarKeyFrameAnimation();
+        rotationAnimation->InsertKeyFrame(1.0, 90);
+        rotationAnimation->Duration = longSpan;
+        rotationAnimation->Target = "Rotation";
+        rotationAnimation->StopBehavior = AnimationStopBehavior::LeaveCurrentValue;
+        facadeTarget->StartAnimation(rotationAnimation);
+
+        SetWindowContentTopLeft(root);
+    });
+    TestServices::WindowHelper->SynchronouslyTickUIThread(3);
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"A legacy property animated by a Storyboard keeps the element out of strict mode.");
+        auto origin = storyboardTarget->RenderTransformOrigin;
+        LOG_OUTPUT(L"Animated RenderTransformOrigin: (%f, %f)", origin.X, origin.Y);
+        ExpectEAccessDenied([&]()
+        {
+            storyboardTarget->Rotation = 45;
+        });
+        VERIFY_ARE_EQUAL(0.0f, storyboardTarget->Rotation);
+
+        LOG_OUTPUT(L"A running facade animation keeps the element in strict mode.");
+        ExpectEAccessDenied([&]()
+        {
+            facadeTarget->RenderTransform = ref new TranslateTransform();
+        });
+        VERIFY_IS_TRUE(facadeTarget->ReadLocalValue(UIElement::RenderTransformProperty) == DependencyProperty::UnsetValue);
+
+        LOG_OUTPUT(L"Once the Storyboard is stopped, the facade property promotes the element to strict mode.");
+        storyboard->Stop();
+        ExpectSuccess([&]()
+        {
+            storyboardTarget->Rotation = 45;
+        });
+        VERIFY_ARE_EQUAL(45.0f, storyboardTarget->Rotation);
+    });
+}

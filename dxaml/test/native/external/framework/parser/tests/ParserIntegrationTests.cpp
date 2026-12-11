@@ -1288,6 +1288,37 @@ L"<Control xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
                     L"  ColumnDefinitions='50, a, *'>"
                     L"</Grid>")), Platform::Exception^);
             });
+
+            LOG_OUTPUT(L"Definition collection initialization fails for a string that ends with a comma");
+            HRESULT trailingCommaColumns = S_OK;
+            HRESULT trailingCommaRows = S_OK;
+            RunOnUIThread([&]()
+            {
+                auto loadResult = [](Platform::String^ markup)
+                {
+                    try
+                    {
+                        xaml_markup::XamlReader::Load(markup);
+                        return S_OK;
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        return static_cast<HRESULT>(e->HResult);
+                    }
+                };
+                trailingCommaColumns = loadResult(
+                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                    L"  ColumnDefinitions='50, *,'>"
+                    L"</Grid>");
+                trailingCommaRows = loadResult(
+                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                    L"  RowDefinitions='*, Auto,'>"
+                    L"</Grid>");
+            });
+            LOG_OUTPUT(L"Trailing comma loads returned 0x%08X (columns) and 0x%08X (rows)", trailingCommaColumns, trailingCommaRows);
+            // XamlReader.Load reports the rejected definition string as E_XAMLPARSEFAILED.
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), trailingCommaColumns);
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), trailingCommaRows);
         };
         
         LOG_OUTPUT(L"Testing with XBFv2");

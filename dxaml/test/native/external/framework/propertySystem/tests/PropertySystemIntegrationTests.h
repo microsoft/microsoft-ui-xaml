@@ -219,6 +219,66 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(XamlBoxedDoubleOnInt32PropertyIsConvertedAndBooleanIsRejected)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that an Int32-typed core property accepts a boxed Double and rejects a boxed Boolean without changing its value.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SetPropertyFromSingleAndInt32ConvertToTypedPropertyStorage)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that XamlBindingHelper.SetPropertyFromSingle/Int32/UInt32 convert the value to Boolean, enum, Int32, Rect, CornerRadius, Color and Double properties.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SetPropertyFromDoubleAndTimeSpanConvertToTypedPropertyStorage)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that XamlBindingHelper.SetPropertyFromDouble treats the value as seconds on time-typed properties and converts it on enum and GridLength properties, and that SetPropertyFromTimeSpan stores the tick count on numeric, enum and GridLength properties.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SetPropertyFromBooleanConvertsToEnumAndInt32Properties)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that XamlBindingHelper.SetPropertyFromBoolean maps true/false to 1/0 on enum and Int32 properties.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SetPropertyWithMismatchedValueOrOwnerTypeFailsAndKeepsValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that setting a value of an unconvertible type, or reading/writing a property of an unrelated owner type, fails with the expected HRESULT and leaves the property values unchanged.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(StyleSetterValuesOfOtherTypesConvertToTargetProperty)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Style setter enum values are converted to Int32, Boolean and enum target properties, that unconvertible setter values leave the property unchanged, and that a null Duration setter value reads back as null.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SetValueNullOnValueTypePropertiesKeepsPreviousValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that SetValue(null) on Point, Size and CornerRadius properties keeps the previous value.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(XamlStructValueObjectsUnboxThroughResourcesAndTypedProperties)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that struct values created by XAML markup (ArcSegment.Size attribute, Matrix/Rect/Size resources) read back with their parsed values.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(XamlThemeResourceOfOtherTypeIsConvertedOrRejected)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a Double ThemeResource on a Thickness property is applied to every side, and that a ThemeResource whose value cannot be converted to the target property type fails XamlReader.Load with E_XAMLPARSEFAILED.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SetValueWithUnsetValueClearsAndAssociatedBindingExpressionIsRejected)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that SetValue(UnsetValue) behaves like ClearValue, and that a binding expression that is already attached cannot be set as the value of another property.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomObjectPropertyComparesInt64AndUInt64BoxesByValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a custom Object property only reports a change when a new Int64 or UInt64 box holds a different value.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(LayoutPropertySettersRejectOutOfRangeValues)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that out-of-range Width/Height/Min/Max, FontSize, Grid.Row/Column, BorderThickness/Padding and CornerRadius values fail with E_INVALIDARG and keep the previous value, while boundary values are accepted.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DefaultTextForegroundBrushRejectsModification)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the shared default text foreground brush cannot be modified, and that assigning a new Foreground brush still works.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ReadLocalValueOnTemplateBoundTemplatePartIsNotUnset)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that ReadLocalValue on a template part reports a TemplateBinding-bound property as locally set, a literal value as that value, and a never-set property as UnsetValue.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TypographyInheritanceFollowsAncestorChangesAndRemoval)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an inherited Typography value comes from the closest ancestor that sets it, and reverts to the default when the element is removed from that ancestor.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(FieldPropertiesHandleNullClearAndMismatchedObjects)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates null/ClearValue on field-backed String and time-value properties, and that a mismatched or already-parented object value is rejected without changing the property.")
+        END_TEST_METHOD()
     };
 
     ref class MyItemTemplateSelector : public Microsoft::UI::Xaml::Controls::DataTemplateSelector

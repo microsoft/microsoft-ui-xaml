@@ -7481,4 +7481,107 @@ namespace Framework { namespace DataBinding {
         });
     }
 
+    void BindingIntegrationTests::BoundFlyoutPlacementIsHonoredLikeLocalPlacement()
+    {
+        TestCleanupWrapper cleanup;
+
+        Canvas^ root = nullptr;
+        Button^ target = nullptr;
+        RunOnUIThread([&]()
+        {
+            root = ref new Canvas();
+            target = ref new Button();
+            target->Content = L"target";
+            target->Width = 100;
+            target->Height = 40;
+            Canvas::SetLeft(target, 40);
+            Canvas::SetTop(target, 200);
+            root->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Opens a flyout whose Placement is Right (through a binding or a local value) and returns the bounds of its
+        // content relative to the target button.
+        auto showAndMeasure = [&](bool bindPlacement) -> Rect
+        {
+            Flyout^ flyout = nullptr;
+            Border^ content = nullptr;
+            auto openedEvent = std::make_shared<Event>();
+            auto closedEvent = std::make_shared<Event>();
+            auto openedRegistration = CreateSafeEventRegistration(FlyoutBase, Opened);
+            auto closedRegistration = CreateSafeEventRegistration(FlyoutBase, Closed);
+            Rect bounds = {};
+            FlyoutPlacementMode placementBeforeShow = FlyoutPlacementMode::Top;
+
+            RunOnUIThread([&]()
+            {
+                flyout = ref new Flyout();
+                content = ref new Border();
+                content->Width = 100;
+                content->Height = 50;
+                flyout->Content = content;
+                if (bindPlacement)
+                {
+                    auto binding = ref new Binding();
+                    binding->Source = FlyoutPlacementMode::Right;
+                    BindingOperations::SetBinding(flyout, FlyoutBase::PlacementProperty, binding);
+                }
+                else
+                {
+                    flyout->Placement = FlyoutPlacementMode::Right;
+                }
+                placementBeforeShow = flyout->Placement;
+                openedRegistration.Attach(flyout, [openedEvent]() { openedEvent->Set(); });
+                closedRegistration.Attach(flyout, [closedEvent]() { closedEvent->Set(); });
+                flyout->ShowAt(target);
+            });
+            openedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto origin = content->TransformToVisual(target)->TransformPoint(Point(0, 0));
+                bounds = Rect(origin.X, origin.Y, static_cast<float>(content->ActualWidth), static_cast<float>(content->ActualHeight));
+                LOG_OUTPUT(L"%s placement: content at (%f, %f) size %f x %f relative to the target.", bindPlacement ? L"Bound" : L"Local",
+                    bounds.X, bounds.Y, bounds.Width, bounds.Height);
+                flyout->Hide();
+            });
+            closedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                openedRegistration.Detach();
+                closedRegistration.Detach();
+                flyout = nullptr;
+                content = nullptr;
+            });
+            VERIFY_ARE_EQUAL(static_cast<int>(FlyoutPlacementMode::Right), static_cast<int>(placementBeforeShow));
+            return bounds;
+        };
+
+        const Rect bound = showAndMeasure(true);
+        const Rect local = showAndMeasure(false);
+
+        LOG_OUTPUT(L"A bound Right placement opens the flyout to the right of the target, overlapping it vertically.");
+        VERIFY_ARE_EQUAL(100.0f, bound.Width);
+        VERIFY_ARE_EQUAL(50.0f, bound.Height);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(bound.X, 100.0f);
+        VERIFY_IS_LESS_THAN(bound.Y, 40.0f);
+        VERIFY_IS_GREATER_THAN(bound.Y + bound.Height, 0.0f);
+
+        LOG_OUTPUT(L"The bound placement positions the flyout exactly like the same local placement.");
+        VERIFY_ARE_EQUAL(local.X, bound.X);
+        VERIFY_ARE_EQUAL(local.Y, bound.Y);
+        VERIFY_ARE_EQUAL(local.Width, bound.Width);
+        VERIFY_ARE_EQUAL(local.Height, bound.Height);
+
+        RunOnUIThread([&]()
+        {
+            root = nullptr;
+            target = nullptr;
+        });
+    }
+
 } } } } } }

@@ -356,4 +356,71 @@ namespace Tools { namespace ETW { namespace LayoutCausality {
 
         TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
     }
+
+    void PropertyChangedEventTests::UpdateRenderTransformOriginTracesPropertyChanged()
+    {
+        TestCleanupWrapper cleanup;
+
+        Grid^ mainGrid = nullptr;
+        Shapes::Rectangle^ rect = nullptr;
+
+        auto rectLoadedEvent = std::make_shared<Event>();
+        auto loaded = CreateSafeEventRegistration(FrameworkElement, Loaded);
+
+        RunOnUIThread([&]()
+        {
+            mainGrid = ref new Grid();
+            mainGrid->Width = 300;
+            mainGrid->Height = 400;
+            mainGrid->VerticalAlignment = VerticalAlignment::Center;
+            mainGrid->HorizontalAlignment = HorizontalAlignment::Center;
+            TestServices::WindowHelper->WindowContent = mainGrid;
+
+            rect = ref new Shapes::Rectangle();
+            rect->Height = 100;
+            rect->Width = 100;
+            rect->Fill = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+            loaded.Attach(
+                rect,
+                ref new xaml::RoutedEventHandler([rectLoadedEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                rectLoadedEvent->Set();
+            }));
+            mainGrid->Children->Append(rect);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+        rectLoadedEvent->WaitForDefault();
+
+        // Start the tracing session now that the rectangle is in the live tree.
+        TraceConsumerSession session(WINDOWS_UI_XAML_DIAG_ETW_PROVIDER);
+        TraceConsumer::EnableTracingByEventId(PropertyChangedInfo_value);
+        TraceConsumer::EnableTracingByEventId(InvalidateArrangeInfo_value);
+        TraceConsumer::EnableTracingByEventId(InvalidateMeasureInfo_value);
+
+        // RenderTransformOrigin is a Point-valued property that affects rendering but not layout.
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Changing RenderTransformOrigin on rectangle");
+            TraceConsumer::BeginCountingForCurrentProcess();
+            rect->RenderTransformOrigin = Point(0.5f, 0.5f);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+        session.Stop();
+
+        VERIFY_NO_THROW(TraceConsumer::VerifyEventTraced(PropertyChangedInfo_value, 1));
+        VERIFY_NO_THROW(TraceConsumer::VerifyEventTraced(InvalidateArrangeInfo_value, 0));
+        VERIFY_NO_THROW(TraceConsumer::VerifyEventTraced(InvalidateMeasureInfo_value, 0));
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0.5f, rect->RenderTransformOrigin.X);
+            VERIFY_ARE_EQUAL(0.5f, rect->RenderTransformOrigin.Y);
+            loaded.Detach();
+            rect = nullptr;
+            mainGrid = nullptr;
+        });
+        TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+    }
 } } } } } } }

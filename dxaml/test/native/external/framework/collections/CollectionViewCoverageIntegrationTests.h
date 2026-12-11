@@ -48,6 +48,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(DetachedGroupItemChangesDoNotReachView)
             TEST_METHOD_PROPERTY(L"Description", L"Item changes in a live group are reported at the flattened index; after the group is removed from the source its item changes no longer reach the view while the group's items still update; a group whose view was replaced keeps tracking its source items and the new view is unaffected.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ViewCustomPropertiesAreReadOnly)
+            TEST_METHOD_PROPERTY(L"Description", L"The view's CurrentItem/CurrentPosition/IsCurrentAfterLast/IsCurrentBeforeFirst custom properties and a group's Group property report their primitive type, CanRead true and CanWrite false; SetValue, GetIndexedValue and SetIndexedValue fail with E_NOTIMPL and leave the currency and group unchanged; the property object answers QueryInterface for ICustomProperty (same COM identity) and for every IID it reports from GetIids, which include ICustomProperty.")
+        END_TEST_METHOD()
     };
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Framework::Collections

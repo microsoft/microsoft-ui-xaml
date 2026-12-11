@@ -2259,6 +2259,56 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         }
 
+        void XamlDiagnosticsTests::TestCanCreateVector2AndMatrix3x2SimpleTypes()
+        {
+            TestCleanupWrapper testCleanup;
+
+            auto xamlText = ref new Platform::String(
+                L"<Grid x:Name='root' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"</Grid>");
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(xamlText, callback);
+            auto root = callback->GetElementByName(L"root");
+
+            // XAML has no string conversion for these numerics types, so CreateInstance parses the comma separated
+            // values itself. Store each created value in Tag and read it back as the property value text.
+            auto vector2 = CreateInstance(L"Windows.Foundation.Numerics.Vector2", L"1.5,-2");
+            SetProperty(root.Handle, vector2, L"Microsoft.UI.Xaml.FrameworkElement.Tag");
+            auto vector2Chain = GetPropertyChainValue(root.Handle, L"Tag", BaseValueSourceLocal);
+            LOG_OUTPUT(L"Vector2 Tag value: %s (%s)", vector2Chain.Value, vector2Chain.ValueType);
+            VERIFY_ARE_EQUAL(std::wstring(L"1.500000,-2.000000"), std::wstring(vector2Chain.Value));
+
+            auto matrix3x2 = CreateInstance(L"Windows.Foundation.Numerics.Matrix3x2", L"1,2,3,4,5,6");
+            SetProperty(root.Handle, matrix3x2, L"Microsoft.UI.Xaml.FrameworkElement.Tag");
+            auto matrix3x2Chain = GetPropertyChainValue(root.Handle, L"Tag", BaseValueSourceLocal);
+            LOG_OUTPUT(L"Matrix3x2 Tag value: %s (%s)", matrix3x2Chain.Value, matrix3x2Chain.ValueType);
+            VERIFY_ARE_EQUAL(std::wstring(L"{1.000000,2.000000}, {3.000000,4.000000}, {5.000000,6.000000}"), std::wstring(matrix3x2Chain.Value));
+
+            // Text with too few values, and a TimeSpan with days and hours but no minutes, can't be parsed; the
+            // parsers report E_FAIL and CreateInstance returns it unchanged.
+            struct
+            {
+                const wchar_t* type;
+                const wchar_t* value;
+                HRESULT result;
+                InstanceHandle handle;
+            } invalid[] =
+            {
+                { L"Windows.Foundation.Numerics.Vector2", L"1", S_OK, 0 },
+                { L"Windows.Foundation.Numerics.Matrix3x2", L"1,2", S_OK, 0 },
+                { L"Windows.Foundation.TimeSpan", L"1.02", S_OK, 0 },
+            };
+            for (auto& entry : invalid)
+            {
+                entry.result = m_tap->CreateInstance(entry.type, entry.value, &entry.handle);
+                LOG_OUTPUT(L"CreateInstance(%s, '%s') returned 0x%08X", entry.type, entry.value, entry.result);
+            }
+            for (const auto& entry : invalid)
+            {
+                VERIFY_ARE_EQUAL(E_FAIL, entry.result);
+            }
+        }
+
         // Private Test Helpers
         HRESULT XamlDiagnosticsTests::DrawUI(Grid^ pRootGrid)
         {

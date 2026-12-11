@@ -426,6 +426,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             BEGIN_TEST_METHOD(ModifyMediaPlayerElementSource)
                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TestCanCreateVector2AndMatrix3x2SimpleTypes)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CreateInstance parses Vector2 and Matrix3x2 values from text (reported back through a property value), and fails for Vector2, Matrix3x2 and TimeSpan text with too few or malformed parts")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
             
         private:
             HRESULT DrawUI(Grid^ pGrid);

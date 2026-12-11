@@ -337,6 +337,10 @@ public:
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(StrictModePromotionAndInUseDetection)
+        TEST_METHOD_PROPERTY(L"Description", L"A Canvas whose RenderTransform was set and cleared accepts Rotation and then rejects RenderTransform with E_ACCESSDENIED; a Storyboard animating RenderTransformOrigin makes Rotation fail with E_ACCESSDENIED (Rotation stays 0) until the Storyboard is stopped; a running Rotation facade animation makes RenderTransform fail with E_ACCESSDENIED (RenderTransform stays null).")
+    END_TEST_METHOD()
+
 private:
     void TranslationAPIInternal(bool useClip);
     void TranslationAnimationPlusECPInternal(bool useClip);

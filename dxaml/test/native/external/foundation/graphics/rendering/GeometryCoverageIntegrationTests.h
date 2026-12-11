@@ -37,6 +37,10 @@ public:
     BEGIN_TEST_METHOD(VerifyGeneralTransformBetweenSiblingsAndProjections)
         TEST_METHOD_PROPERTY(L"Description", L"TransformToVisual between siblings through a PlaneProjection maps points and round-trips through Inverse; a singular render transform under a projection and points beyond the projection horizon give finite results.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyPathArcRadiiNumberFormats)
+        TEST_METHOD_PROPERTY(L"Description", L"Arc radii in path data accept decimals, signed exponents, three digit exponents and more than nine integer or fraction digits, and keep the parsed sizes; a signed radius fails to load.")
+    END_TEST_METHOD()
 };
 
 } } } } } }
