@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using Windows.Foundation;
 using Windows.UI.ViewManagement;
@@ -1305,6 +1306,99 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             RunOnUIThreadChecked(() => { Content = null; });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a ScrollView's vertical ScrollBarController that outlives its ScrollView keeps honoring IScrollController.SetIsScrollable once the ScrollView was released and collected (no CanScrollChanged subscriber left).")]
+        public void VerifyScrollBarControllerOutlivesScrollView()
+        {
+            IScrollController controller;
+            WeakReference scrollViewWeakReference = LoadScrollViewAndTakeVerticalScrollController(out controller);
+
+            IdleSynchronizer.Wait();
+
+            for (int attempt = 0; attempt < 3 && scrollViewWeakReference.IsAlive; attempt++)
+            {
+                RunOnUIThreadChecked(() =>
+                {
+                    Log.Comment("Garbage-collecting the removed ScrollView");
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                });
+                IdleSynchronizer.Wait();
+            }
+
+            Verify.IsFalse(scrollViewWeakReference.IsAlive, "The removed ScrollView was collected while the test still holds its vertical scroll controller");
+
+            RunOnUIThreadChecked(() =>
+            {
+                try
+                {
+                    Log.Comment("SetIsScrollable(false) on the orphaned controller: the ScrollView unsubscribed when it was destroyed, so no handler runs.");
+                    controller.SetIsScrollable(false);
+                    Verify.IsFalse(controller.CanScroll, "An orphaned ScrollBarController cannot scroll once it is made non-scrollable");
+
+                    Log.Comment("SetValues keeps validating its arguments on the orphaned controller.");
+                    VerifyThrowsArgumentException(() => controller.SetValues(10.0, 5.0, 7.0, 1.0), "SetValues(min=10, max=5) on the orphaned controller");
+                    Verify.IsFalse(controller.CanScroll, "CanScroll stays false after a rejected SetValues");
+                }
+                catch (Exception e)
+                {
+                    Verify.Fail("Unexpected exception from the orphaned ScrollBarController: " + e);
+                }
+            });
+
+            IdleSynchronizer.Wait();
+        }
+
+        // Loads a scrollable ScrollView, takes its vertical scroll controller (the ScrollBarController) and removes the
+        // ScrollView from the tree again. Kept in a separate, non-inlined method so that no local or closure of the calling
+        // test keeps the ScrollView alive.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private WeakReference LoadScrollViewAndTakeVerticalScrollController(out IScrollController controller)
+        {
+            AutoResetEvent loadedEvent = new AutoResetEvent(false);
+            WeakReference scrollViewWeakReference = null;
+            IScrollController verticalScrollController = null;
+
+            RunOnUIThreadChecked(() =>
+            {
+                ScrollView scrollView = new ScrollView()
+                {
+                    Width = c_viewportWidth,
+                    Height = c_viewportHeight,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
+                    Content = new Rectangle() { Width = c_contentWidth, Height = c_contentHeight },
+                };
+                RoutedEventHandler onLoaded = null;
+                onLoaded = (sender, args) =>
+                {
+                    ((ScrollView)sender).Loaded -= onLoaded;
+                    loadedEvent.Set();
+                };
+                scrollView.Loaded += onLoaded;
+                scrollViewWeakReference = new WeakReference(scrollView);
+                Content = scrollView;
+            });
+
+            WaitForEvent("Waiting for ScrollView.Loaded", loadedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThreadChecked(() =>
+            {
+                ScrollView scrollView = scrollViewWeakReference.Target as ScrollView;
+                Verify.IsNotNull(scrollView, "Loaded ScrollView");
+                verticalScrollController = scrollView.ScrollPresenter.VerticalScrollController;
+                Verify.IsNotNull(verticalScrollController, "ScrollBarController");
+                Verify.IsTrue(verticalScrollController.CanScroll, "The vertical ScrollBarController of a ScrollView with taller content can scroll");
+
+                Log.Comment("Removing the ScrollView from the tree.");
+                Content = null;
+            });
+
+            controller = verticalScrollController;
+            return scrollViewWeakReference;
         }
 
         // Runs a test step on the UI thread. An unexpected exception (for example dereferencing a missing element after a
