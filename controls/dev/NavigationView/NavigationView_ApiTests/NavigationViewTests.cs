@@ -9313,6 +9313,56 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies that the content of an expanded NavigationView resizes with the pane while it opens and closes, instead of snapping to its final width and sliding (GitHub #5561).")]
+        public void VerifyContentResizesWithPaneDuringExpandedPaneTransitions()
+        {
+            VerifyContentResizesWithPaneDuringExpandedPaneTransitions(FlowDirection.LeftToRight);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that the content of an expanded right-to-left NavigationView resizes with the pane while it opens and closes, instead of snapping to its final width and sliding (GitHub #5561).")]
+        public void VerifyContentResizesWithPaneDuringRightToLeftExpandedPaneTransitions()
+        {
+            VerifyContentResizesWithPaneDuringExpandedPaneTransitions(FlowDirection.RightToLeft);
+        }
+
+        private void VerifyContentResizesWithPaneDuringExpandedPaneTransitions(FlowDirection flowDirection)
+        {
+            if (!new UISettings().AnimationsEnabled)
+            {
+                Log.Result(TestResult.Skipped, "SplitView pane transitions only run when animations are enabled.");
+                return;
+            }
+
+            var splitView = SetupClosedExpandedNavigationView(flowDirection, out _, out Grid host);
+            NavigationView navView = null;
+            FrameworkElement contentRoot = null;
+            RunOnUIThread.Execute(() =>
+            {
+                navView = (NavigationView)host.Children[0];
+                contentRoot = (FrameworkElement)VisualTreeUtils.FindVisualChildByName(splitView, "ContentRoot");
+            });
+
+            foreach (bool open in new[] { true, false })
+            {
+                double startWidth = 0.0;
+                double finalWidth = 0.0;
+                RunOnUIThread.Execute(() => startWidth = contentRoot.ActualWidth);
+                var samples = SampleContentDuringPaneTransition(navView, splitView, contentRoot, open, flowDirection);
+                RunOnUIThread.Execute(() => finalWidth = contentRoot.ActualWidth);
+
+                Log.Comment($"IsPaneOpen={open}: width {startWidth} -> {finalWidth}, frames={samples.Count}, first frame width={(samples.Count > 0 ? samples[0].width : double.NaN)}");
+                Verify.IsGreaterThan(Math.Abs(finalWidth - startWidth), 100.0, "Precondition: the pane transition changes the content width");
+                Verify.IsGreaterThan(samples.Count, 0, "Precondition: frames were rendered during the transition");
+                Verify.IsGreaterThan(Math.Abs(samples[0].width - finalWidth), 1.0, "The content must not snap to its final width on the first frame of the transition");
+                foreach (var sample in samples)
+                {
+                    Verify.IsLessThan(Math.Abs(sample.farEdgeOffset), 1.0, $"The content's far edge stays on the SplitView's edge (width={sample.width}, offset={sample.farEdgeOffset})");
+                }
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies that NavigationView's clip for the pane transition (GitHub #10983) is horizontal only: content (e.g. focus visuals) past the top/bottom edge is not clipped.")]
         public void VerifyNavigationViewDoesNotClipContentVerticallyAtSplitViewEdges()
         {
@@ -9430,7 +9480,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                // The OpenInlineLeft -> ClosedCompactLeft transition starts with ContentTransform.TranslateX = OpenPaneLengthMinusCompactLength.
+                // Offset the content the way a retemplated or generic.xaml SplitView's pane transition slides it (ContentTransform).
                 var (insideHit, outsideHit) = HitTestAcrossSplitViewEdgeWithContentOffset(splitView, splitView.TemplateSettings.OpenPaneLengthMinusCompactLength, 0.0, contentMarker, host);
                 Verify.IsTrue(insideHit, "Control: the content is hit just inside the SplitView edge");
                 Verify.IsFalse(outsideHit, "The sliding content must be clipped to the SplitView bounds (#10983)");
@@ -9488,6 +9538,64 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             contentMarker = marker;
             host = hostGrid;
             return splitView;
+        }
+
+        // Records ContentRoot's layout width and the distance of its far edge (right in LTR, left in RTL) from the
+        // SplitView's far edge on every rendered frame, from IsPaneOpen = open until the transition to the CompactInline
+        // target state completes.
+        private static List<(double width, double farEdgeOffset)> SampleContentDuringPaneTransition(NavigationView navView, SplitView splitView, FrameworkElement contentRoot, bool open, FlowDirection flowDirection)
+        {
+            var samples = new List<(double width, double farEdgeOffset)>();
+            using var completed = new ManualResetEvent(false);
+            VisualStateGroup displayModeStates = null;
+            string targetState = open ? "OpenInlineLeft" : "ClosedCompactLeft";
+            EventHandler<object> onRendering = (s, e) =>
+            {
+                var content = GetBoundsInRoot(contentRoot);
+                var bounds = GetBoundsInRoot(splitView);
+                samples.Add((contentRoot.ActualWidth, flowDirection == FlowDirection.RightToLeft ? content.Left - bounds.Left : content.Right - bounds.Right));
+            };
+            VisualStateChangedEventHandler onStateChanged = (s, e) =>
+            {
+                if (e.NewState?.Name == targetState)
+                {
+                    completed.Set();
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var group in VisualStateManager.GetVisualStateGroups((FrameworkElement)VisualTreeHelper.GetChild(splitView, 0)))
+                {
+                    if (group.Name == "DisplayModeStates")
+                    {
+                        displayModeStates = group;
+                    }
+                }
+                Verify.IsNotNull(displayModeStates, "Precondition: SplitView template has DisplayModeStates");
+            });
+
+            bool transitionCompleted = false;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    displayModeStates.CurrentStateChanged += onStateChanged;
+                    Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += onRendering;
+                    navView.IsPaneOpen = open;
+                });
+                transitionCompleted = completed.WaitOne(TimeSpan.FromSeconds(10));
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= onRendering;
+                    displayModeStates.CurrentStateChanged -= onStateChanged;
+                });
+            }
+            Verify.IsTrue(transitionCompleted, "The pane transition completed");
+            return samples;
         }
 
         // Offsets ContentRoot the way a SplitView pane transition does (ContentTransform) and hit-tests 10px inside and

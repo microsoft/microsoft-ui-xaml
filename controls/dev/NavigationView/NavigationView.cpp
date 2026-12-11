@@ -1567,10 +1567,10 @@ void NavigationView::OnRootSplitViewSizeChanged(const winrt::IInspectable& /*sen
     UpdateRootSplitViewClip(args.NewSize());
 }
 
-// SplitView's pane transitions give its content its final size and then slide it in with a render transform,
-// so for the first frames of a close the content extends past the SplitView (#10983). Clip RootSplitView
-// horizontally to its own bounds. The rect extends one height above and below so that vertical overflow
-// (e.g. focus visuals at the top/bottom edges) is not cut off.
+// A retemplated or generic.xaml SplitView's pane transitions give its content its final size and then slide it
+// in with a render transform, so for the first frames of a close the content extends past the SplitView (#10983).
+// Clip RootSplitView horizontally to its own bounds. The rect extends one height above and below so that vertical
+// overflow (e.g. focus visuals at the top/bottom edges) is not cut off.
 void NavigationView::UpdateRootSplitViewClip(winrt::Size const& size)
 {
     if (auto splitView = m_rootSplitView.get())
