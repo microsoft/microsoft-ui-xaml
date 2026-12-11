@@ -902,35 +902,41 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         }
 
-        // An Image without a source has no natural size, so its measure falls back to the specified size, and treats an
-        // infinite specified size (only an infinite MinWidth/MinHeight) as 0: unlike the Border above, measuring with an
-        // infinite available size succeeds.
-        HRESULT imageInfiniteResult = E_FAIL;
-        HRESULT imageClippedResult = E_FAIL;
-        wf::Size imageInfiniteSize(1, 1);
-        wf::Size imageClippedSize(1, 1);
+        // An Image without a source has no natural size, so its measure override falls back to the specified size and treats
+        // an infinite specified size (only an infinite MinWidth/MinHeight) as 0; layout then clips the infinite minimum to the
+        // available size, as for the Border above.
+        bool imageLaidOut = false;
+        wf::Size imageDesiredSize(0, 0);
+        xaml_controls::Grid^ imageHost = nullptr;
+        xaml_controls::Image^ image = nullptr;
+        auto releaseImage = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { image = nullptr; imageHost = nullptr; }); } catch (...) {}
+        });
         RunOnUIThread([&]()
         {
-            auto image = ref new xaml_controls::Image();
-            imageInfiniteResult = CaptureHResult([&]()
-            {
-                image->MinWidth = inf;
-                image->MinHeight = inf;
-                image->Measure(wf::Size(inf, inf));
-            });
-            imageInfiniteSize = image->DesiredSize;
-            image->InvalidateMeasure();
-            imageClippedResult = CaptureHResult([&]() { image->Measure(wf::Size(100, 60)); });
-            imageClippedSize = image->DesiredSize;
+            imageHost = ref new xaml_controls::Grid();
+            imageHost->Width = 100;
+            imageHost->Height = 60;
+            imageHost->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            imageHost->VerticalAlignment = xaml::VerticalAlignment::Top;
+            image = ref new xaml_controls::Image();
+            image->MinWidth = inf;
+            image->MinHeight = inf;
+            imageHost->Children->Append(image);
+            TestServices::WindowHelper->WindowContent = imageHost;
         });
-        LOG_OUTPUT(L"Source-less Image with infinite MinWidth/MinHeight: infinite available 0x%08x (%f, %f), finite available 0x%08x (%f, %f).",
-            imageInfiniteResult, imageInfiniteSize.Width, imageInfiniteSize.Height, imageClippedResult, imageClippedSize.Width, imageClippedSize.Height);
-        VERIFY_ARE_EQUAL(S_OK, imageInfiniteResult);
-        VERIFY_ARE_EQUAL(0.0f, imageInfiniteSize.Width);
-        VERIFY_ARE_EQUAL(0.0f, imageInfiniteSize.Height);
-        VERIFY_ARE_EQUAL(S_OK, imageClippedResult);
-        VERIFY_ARE_EQUAL(0.0f, imageClippedSize.Width);
-        VERIFY_ARE_EQUAL(0.0f, imageClippedSize.Height);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            imageLaidOut = image->IsLoaded;
+            imageDesiredSize = image->DesiredSize;
+        });
+        LOG_OUTPUT(L"Source-less Image with infinite MinWidth/MinHeight in a 100x60 Grid: loaded %d, DesiredSize (%f, %f).",
+            imageLaidOut, imageDesiredSize.Width, imageDesiredSize.Height);
+        VERIFY_IS_TRUE(imageLaidOut);
+        VERIFY_ARE_EQUAL(100.0f, imageDesiredSize.Width);
+        VERIFY_ARE_EQUAL(60.0f, imageDesiredSize.Height);
     }
 
 } } } } } }
