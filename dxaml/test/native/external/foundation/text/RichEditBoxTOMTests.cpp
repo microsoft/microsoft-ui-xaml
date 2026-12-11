@@ -15,6 +15,9 @@
 #include "KeyboardInjectionOverride.h"
 #include <WUCRenderingScopeGuard.h>
 #include <FocusTestHelper.h>
+#include "../graphics/GraphicsCoverageTestHelpers.h"
+#include <algorithm>
+#include <regex>
 
 using namespace concurrency;
 using namespace ::Windows::Storage;
@@ -538,6 +541,232 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
         }
 
+        void RichEditBoxTOMTests::VerifyHyperlinkSystemColors()
+        {
+            TestCleanupWrapper cleanup;
+            TestServices::WindowHelper->SetWindowSizeOverride(::Windows::Foundation::Size(500, 140));
+            xaml_controls::Grid^ root = nullptr;
+            xaml_controls::RichEditBox^ box = nullptr;
+            xaml_media::SolidColorBrush^ background = nullptr;
+            Microsoft::UI::Text::ITextRange^ visibleField = nullptr;
+            Platform::String^ authoredLink = nullptr;
+            Platform::String^ authoredText = nullptr;
+            xaml_controls::TextBlock^ hyperlinkColorReference = nullptr;
+            const auto whiteField = LR"({\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}{\colortbl;\red255\green255\blue255;}\f0\fs72{\field{\*\fldinst HYPERLINK "https://example.com/"}{\fldrslt\ul\cf1 HHHHHHHH}}})";
+            const auto defaultField = LR"({\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}\f0\fs72{\field{\*\fldinst HYPERLINK "https://example.com/"}{\fldrslt\ul HHHHHHHH}}})";
+            const auto blueField = LR"({\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}{\colortbl;\red17\green85\blue204;}\f0\fs72{\field{\*\fldinst HYPERLINK "https://example.com/"}{\fldrslt\ul\cf1 HHHHHHHH}}})";
+
+            RunOnUIThread([&]()
+            {
+                root = ref new xaml_controls::Grid();
+                root->Width = 500;
+                root->Height = 140;
+                root->RequestedTheme = xaml::ElementTheme::Dark;
+                root->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Black);
+                box = ref new xaml_controls::RichEditBox();
+                box->BorderThickness = xaml::ThicknessHelper::FromLengths(0, 0, 0, 0);
+                box->Padding = xaml::ThicknessHelper::FromLengths(20, 20, 20, 20);
+                box->IsSpellCheckEnabled = false;
+                box->IsTextPredictionEnabled = false;
+                // Keep the document writable while loading and replacing RTF.
+                // IsTabStop=false prevents focus/selection chrome in captures.
+                box->IsTabStop = false;
+                box->Foreground = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::White);
+                // Exercise the themed surface semantic for a transparent fill.
+                background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Transparent);
+                box->Background = background;
+                root->Children->Append(box);
+                hyperlinkColorReference = safe_cast<xaml_controls::TextBlock^>(xaml_markup::XamlReader::Load(
+                    L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Visibility='Collapsed' Foreground='{ThemeResource HyperlinkForeground}'/>"));
+                root->Children->Append(hyperlinkColorReference);
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            auto load = [&](const wchar_t* rtf)
+            {
+                bool loaded = false;
+                RunOnUIThread([&]()
+                {
+                    box->Document->SetText(Microsoft::UI::Text::TextSetOptions::FormatRtf, ref new Platform::String(rtf));
+                    visibleField = box->Document->GetRange(0, 0);
+                    visibleField->Expand(Microsoft::UI::Text::TextRangeUnit::Story);
+                    VERIFY_ARE_EQUAL(8, visibleField->FindText(L"HHHHHHHH", INT_MAX, Microsoft::UI::Text::FindOptions::None));
+                    box->Document->Selection->SetRange(visibleField->EndPosition, visibleField->EndPosition);
+                    VERIFY_IS_TRUE(visibleField->Link->Length() > 0);
+                    authoredLink = visibleField->Link;
+                    box->Document->GetText(Microsoft::UI::Text::TextGetOptions::None, &authoredText);
+                    loaded = true;
+                });
+                VERIFY_IS_TRUE(loaded);
+                TestServices::WindowHelper->WaitForIdle();
+            };
+            auto verifyRenderedColor = [&](uint32_t expected)
+            {
+                auto pixels = Foundation::Graphics::CaptureElement(root, 500);
+                // Only count inside the text viewport: control chrome must not
+                // satisfy the assertion, and missing/empty captures must fail.
+                unsigned matching = 0;
+                const int left = static_cast<int>(20 * pixels->scale);
+                const int right = (std::min)(pixels->width, static_cast<int>(460 * pixels->scale));
+                const int top = static_cast<int>(20 * pixels->scale);
+                const int bottom = (std::min)(pixels->height, static_cast<int>(110 * pixels->scale));
+                for (int y = top; y < bottom; ++y)
+                {
+                    for (int x = left; x < right; ++x)
+                    {
+                        if (Foundation::Graphics::IsNearColor(pixels->pixels[static_cast<size_t>(y) * pixels->width + x], expected))
+                        {
+                            ++matching;
+                        }
+                    }
+                }
+                LOG_OUTPUT(L"Rendered hyperlink: %u pixels matching %08x", matching, expected);
+                VERIFY_IS_TRUE(matching > 100);
+            };
+            auto verifyAuthoredField = [&](COLORREF expectedColor)
+            {
+                bool verified = false;
+                RunOnUIThread([&]()
+                {
+                    // The WinRT range includes hidden field instructions, so
+                    // its aggregate ForegroundColor may be mixed. Resolve the
+                    // visible result's persisted \cf index in this fixture's
+                    // serialized color table. Ignore unrelated font changes.
+                    Platform::String^ serialized = nullptr;
+                    box->Document->GetText(Microsoft::UI::Text::TextGetOptions::FormatRtf, &serialized);
+                    const std::wstring rtf(serialized->Data());
+                    const auto tableStart = rtf.find(L"{\\colortbl");
+                    VERIFY_IS_TRUE(tableStart != std::wstring::npos);
+                    const auto tableEnd = rtf.find(L'}', tableStart);
+                    VERIFY_IS_TRUE(tableEnd != std::wstring::npos);
+                    const auto table = rtf.substr(tableStart, tableEnd - tableStart);
+                    const std::wregex colorPattern(LR"(\\red([0-9]+)\\green([0-9]+)\\blue([0-9]+);)");
+                    std::vector<COLORREF> colors{CLR_INVALID}; // automatic entry
+                    for (std::wsregex_iterator i(table.begin(), table.end(), colorPattern), end; i != end; ++i)
+                    {
+                        colors.push_back(RGB(std::stoul((*i)[1]), std::stoul((*i)[2]), std::stoul((*i)[3])));
+                    }
+                    const auto resultStart = rtf.find(L"\\fldrslt");
+                    VERIFY_IS_TRUE(resultStart != std::wstring::npos);
+                    const auto textStart = rtf.find(L"HHHHHHHH", resultStart);
+                    VERIFY_IS_TRUE(textStart != std::wstring::npos);
+                    const auto resultFormat = rtf.substr(resultStart, textStart - resultStart);
+                    const std::wregex foregroundPattern(LR"(\\cf([0-9]+))");
+                    size_t colorIndex = 0;
+                    for (std::wsregex_iterator i(resultFormat.begin(), resultFormat.end(), foregroundPattern), end; i != end; ++i)
+                    {
+                        colorIndex = std::stoul((*i)[1]);
+                    }
+                    VERIFY_IS_TRUE(colorIndex > 0 && colorIndex < colors.size());
+                    VERIFY_ARE_EQUAL(expectedColor, colors[colorIndex]);
+                    VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(authoredLink, visibleField->Link));
+                    Platform::String^ currentText = nullptr;
+                    box->Document->GetText(Microsoft::UI::Text::TextGetOptions::None, &currentText);
+                    VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(authoredText, currentText));
+                    verified = true;
+                });
+                VERIFY_IS_TRUE(verified);
+            };
+            auto getExpectedLinkColor = [&]()
+            {
+                uint32_t expected = 0;
+                RunOnUIThread([&]()
+                {
+                    const auto color = safe_cast<xaml_media::SolidColorBrush^>(hyperlinkColorReference->Foreground)->Color;
+                    expected = (static_cast<uint32_t>(color.A) << 24) | (static_cast<uint32_t>(color.R) << 16) |
+                        (static_cast<uint32_t>(color.G) << 8) | color.B;
+                });
+                return expected;
+            };
+
+            load(whiteField);
+            verifyRenderedColor(0xffffffff); // Before the fix RichEdit substitutes blue.
+            verifyAuthoredField(RGB(255, 255, 255));
+
+            // Authored colors are not theme resources. Preserve the report's
+            // RGB(17,85,204), rather than blanket-recoloring protected links.
+            load(blueField);
+            verifyRenderedColor(0xff1155cc);
+            verifyAuthoredField(RGB(17, 85, 204));
+
+            load(whiteField);
+            RunOnUIThread([&]() { background->Color = Microsoft::UI::Colors::Black; });
+            TestServices::WindowHelper->WaitForIdle();
+            verifyRenderedColor(0xffffffff);
+
+            // Mutate the same brush: an opaque custom surface takes precedence
+            // over RequestedTheme, and invalidation must refresh the palette.
+            RunOnUIThread([&]() { background->Color = Microsoft::UI::Colors::White; });
+            TestServices::WindowHelper->WaitForIdle();
+            verifyRenderedColor(0xff0000ff);
+            verifyAuthoredField(RGB(255, 255, 255)); // Contrast substitution is rendering-only.
+
+            RunOnUIThread([&]()
+            {
+                background->Color = Microsoft::UI::Colors::Transparent;
+                root->RequestedTheme = xaml::ElementTheme::Light;
+                root->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::White);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            verifyRenderedColor(0xff0000ff);
+            RunOnUIThread([&]()
+            {
+                root->RequestedTheme = xaml::ElementTheme::Dark;
+                root->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Black);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            verifyRenderedColor(0xffffffff);
+            verifyAuthoredField(RGB(255, 255, 255));
+
+            // Keep the uncolored protected-field check separate from explicit
+            // white and authored blue: its imported color is automatic.
+            load(defaultField);
+            verifyRenderedColor(getExpectedLinkColor());
+
+            // The public URL input scope enables actual automatic detection
+            // with AURL_DISABLEAUTOFORMAT (CTextBoxBase::OnInputScopeChanged).
+            // Its unprotected AutoLink must retain the control foreground,
+            // unlike the protected default field's themed hyperlink color.
+            // Use a fresh control so old field glyphs cannot pass this check.
+            bool autoLinkSetup = false;
+            RunOnUIThread([&]()
+            {
+                root->Children->RemoveAt(0);
+                box = ref new xaml_controls::RichEditBox();
+                box->BorderThickness = xaml::ThicknessHelper::FromLengths(0, 0, 0, 0);
+                box->Padding = xaml::ThicknessHelper::FromLengths(20, 20, 20, 20);
+                box->FontSize = 36;
+                box->Foreground = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::White);
+                box->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Transparent);
+                box->IsSpellCheckEnabled = false;
+                box->IsTextPredictionEnabled = false;
+                box->IsTabStop = false;
+                auto scope = ref new xaml_input::InputScope();
+                scope->Names->Append(ref new xaml_input::InputScopeName(xaml_input::InputScopeNameValue::Url));
+                box->InputScope = scope;
+                root->Children->Append(box);
+                box->Document->SetText(Microsoft::UI::Text::TextSetOptions::None, L"http://example.com/ ");
+                box->Document->Selection->SetRange(0, 0);
+                autoLinkSetup = true;
+            });
+            VERIFY_IS_TRUE(autoLinkSetup);
+            TestServices::WindowHelper->WaitForIdle();
+            bool autoLinkVerified = false;
+            RunOnUIThread([&]()
+            {
+                auto url = box->Document->GetRange(0, 19);
+                VERIFY_ARE_EQUAL(Microsoft::UI::Text::LinkType::AutoLink, url->CharacterFormat->LinkType);
+                Platform::String^ text = nullptr;
+                url->GetText(Microsoft::UI::Text::TextGetOptions::None, &text);
+                VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(L"http://example.com/", text));
+                autoLinkVerified = true;
+            });
+            VERIFY_IS_TRUE(autoLinkVerified);
+            verifyRenderedColor(0xffffffff);
+
+        }
+
         void RichEditBoxTOMTests::DocumentDraw()
         {
             WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree, false /*resizeWindow*/);
@@ -597,6 +826,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 cf->Underline = mut::UnderlineType::Single;
                 cf->Strikethrough = mut::FormatEffect::On;
                 rebxLink->Document->SetDefaultCharacterFormat(cf);
+                // Keep the drawing master's blue link authored, rather than
+                // relying on RichEdit substituting blue for a light foreground.
+                rebxLink->Document->Selection->CharacterFormat->ForegroundColor = Microsoft::UI::Colors::Blue;
                 rebxLink->Document->Selection->Link = "\"http://msn.com\"";
             });
 
