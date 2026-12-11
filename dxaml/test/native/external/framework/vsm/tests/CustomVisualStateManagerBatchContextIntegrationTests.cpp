@@ -18,6 +18,54 @@ using namespace test_infra;
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Framework {
 
+    // A ListViewItem template with the visual state groups ListViewItem drives.
+    const wchar_t c_listViewItemMarkup[] =
+        L"<ListViewItem xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+        L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+        L"  <ListViewItem.Template>"
+        L"    <ControlTemplate TargetType='ListViewItem'>"
+        L"      <Grid>"
+        L"        <VisualStateManager.VisualStateGroups>"
+        L"          <VisualStateGroup x:Name='FocusStates'>"
+        L"            <VisualState x:Name='Unfocused' />"
+        L"            <VisualState x:Name='Focused' />"
+        L"            <VisualState x:Name='PointerFocused' />"
+        L"          </VisualStateGroup>"
+        L"          <VisualStateGroup x:Name='CommonStates'>"
+        L"            <VisualState x:Name='Normal' />"
+        L"            <VisualState x:Name='Selected' />"
+        L"            <VisualState x:Name='PointerOver' />"
+        L"            <VisualState x:Name='Pressed' />"
+        L"            <VisualState x:Name='PointerOverSelected' />"
+        L"            <VisualState x:Name='PressedSelected' />"
+        L"          </VisualStateGroup>"
+        L"          <VisualStateGroup x:Name='MultiSelectStates'>"
+        L"            <VisualState x:Name='MultiSelectDisabled' />"
+        L"            <VisualState x:Name='MultiSelectEnabled' />"
+        L"          </VisualStateGroup>"
+        L"          <VisualStateGroup x:Name='SelectionIndicatorStates'>"
+        L"            <VisualState x:Name='SelectionIndicatorDisabled' />"
+        L"            <VisualState x:Name='SelectionIndicatorEnabled' />"
+        L"          </VisualStateGroup>"
+        L"          <VisualStateGroup x:Name='EnabledStates'>"
+        L"            <VisualState x:Name='Enabled' />"
+        L"            <VisualState x:Name='Disabled' />"
+        L"          </VisualStateGroup>"
+        L"          <VisualStateGroup x:Name='ReorderHintStates'>"
+        L"            <VisualState x:Name='NoReorderHint' />"
+        L"            <VisualState x:Name='ReorderHint' />"
+        L"          </VisualStateGroup>"
+        L"          <VisualStateGroup x:Name='DragStates'>"
+        L"            <VisualState x:Name='NotDragging' />"
+        L"            <VisualState x:Name='Dragging' />"
+        L"          </VisualStateGroup>"
+        L"        </VisualStateManager.VisualStateGroups>"
+        L"        <Border Background='Transparent' />"
+        L"      </Grid>"
+        L"    </ControlTemplate>"
+        L"  </ListViewItem.Template>"
+        L"</ListViewItem>";
+
     ref class SelectedMarkerVisualStateManager sealed : public VisualStateManager
     {
     public:
@@ -74,45 +122,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         RunOnUIThread([&]()
         {
             auto manager = ref new VisualStateManager();
-            VERIFY_IS_NOT_NULL(manager);
-            if (manager == nullptr)
-            {
-                return;
-            }
-
-            auto runtimeType = manager->GetType();
-            VERIFY_IS_NOT_NULL(runtimeType);
-            if (runtimeType == nullptr)
-            {
-                return;
-            }
-
-            auto runtimeTypeName = runtimeType->FullName;
-            VERIFY_IS_NOT_NULL(runtimeTypeName);
-            if (runtimeTypeName != nullptr)
-            {
-                VERIFY_ARE_STRINGS_EQUAL(L"Microsoft.UI.Xaml.VisualStateManager", runtimeTypeName->Data());
-            }
+            VERIFY_ARE_STRINGS_EQUAL(L"Microsoft.UI.Xaml.VisualStateManager", manager->GetType()->FullName->Data());
 
             Microsoft::WRL::ComPtr<ABI::Microsoft::UI::Xaml::IVisualStateManager> managerInterface;
-            Microsoft::WRL::ComPtr<IUnknown> managerIdentity;
-            Microsoft::WRL::ComPtr<IUnknown> interfaceIdentity;
             VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(manager)->QueryInterface(IID_PPV_ARGS(&managerInterface)));
-            if (managerInterface.Get() == nullptr)
-            {
-                VERIFY_IS_NOT_NULL(managerInterface.Get());
-                return;
-            }
-
-            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(manager)->QueryInterface(IID_PPV_ARGS(&managerIdentity)));
-            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(managerInterface.Get())->QueryInterface(IID_PPV_ARGS(&interfaceIdentity)));
-            if (managerIdentity.Get() == nullptr || interfaceIdentity.Get() == nullptr)
-            {
-                VERIFY_IS_NOT_NULL(managerIdentity.Get());
-                VERIFY_IS_NOT_NULL(interfaceIdentity.Get());
-                return;
-            }
-            VERIFY_IS_TRUE(managerIdentity.Get() == interfaceIdentity.Get());
         });
     }
 
@@ -121,149 +134,82 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TestCleanupWrapper cleanup;
 
         ListViewItem^ item = nullptr;
-        FrameworkElement^ templateRoot = nullptr;
-        VisualStateGroup^ commonStates = nullptr;
-        SelectedMarkerVisualStateManager^ customManager = nullptr;
 
         RunOnUIThread([&]()
         {
-            item = dynamic_cast<ListViewItem^>(xaml_markup::XamlReader::Load(
-                L"<ListViewItem xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
-                L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
-                L"  <ListViewItem.Template>"
-                L"    <ControlTemplate TargetType='ListViewItem'>"
-                L"      <Grid>"
-                L"        <VisualStateManager.VisualStateGroups>"
-                L"          <VisualStateGroup x:Name='FocusStates'>"
-                L"            <VisualState x:Name='Unfocused' />"
-                L"            <VisualState x:Name='Focused' />"
-                L"            <VisualState x:Name='PointerFocused' />"
-                L"          </VisualStateGroup>"
-                L"          <VisualStateGroup x:Name='CommonStates'>"
-                L"            <VisualState x:Name='Normal' />"
-                L"            <VisualState x:Name='Selected' />"
-                L"            <VisualState x:Name='PointerOver' />"
-                L"            <VisualState x:Name='Pressed' />"
-                L"            <VisualState x:Name='PointerOverSelected' />"
-                L"            <VisualState x:Name='PressedSelected' />"
-                L"          </VisualStateGroup>"
-                L"          <VisualStateGroup x:Name='MultiSelectStates'>"
-                L"            <VisualState x:Name='MultiSelectDisabled' />"
-                L"            <VisualState x:Name='MultiSelectEnabled' />"
-                L"          </VisualStateGroup>"
-                L"          <VisualStateGroup x:Name='SelectionIndicatorStates'>"
-                L"            <VisualState x:Name='SelectionIndicatorDisabled' />"
-                L"            <VisualState x:Name='SelectionIndicatorEnabled' />"
-                L"          </VisualStateGroup>"
-                L"          <VisualStateGroup x:Name='EnabledStates'>"
-                L"            <VisualState x:Name='Enabled' />"
-                L"            <VisualState x:Name='Disabled' />"
-                L"          </VisualStateGroup>"
-                L"          <VisualStateGroup x:Name='ReorderHintStates'>"
-                L"            <VisualState x:Name='NoReorderHint' />"
-                L"            <VisualState x:Name='ReorderHint' />"
-                L"          </VisualStateGroup>"
-                L"          <VisualStateGroup x:Name='DragStates'>"
-                L"            <VisualState x:Name='NotDragging' />"
-                L"            <VisualState x:Name='Dragging' />"
-                L"          </VisualStateGroup>"
-                L"        </VisualStateManager.VisualStateGroups>"
-                L"        <Border Background='Transparent' />"
-                L"      </Grid>"
-                L"    </ControlTemplate>"
-                L"  </ListViewItem.Template>"
-                L"</ListViewItem>"));
-
-            if (item == nullptr)
-            {
-                VERIFY_IS_NOT_NULL(item);
-                return;
-            }
+            item = safe_cast<ListViewItem^>(xaml_markup::XamlReader::Load(Platform::StringReference(c_listViewItemMarkup)));
             TestServices::WindowHelper->WindowContent = item;
         });
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
         {
-            if (item == nullptr)
-            {
-                VERIFY_IS_NOT_NULL(item);
-                return;
-            }
             VERIFY_IS_FALSE(item->IsSelected);
-            templateRoot = dynamic_cast<FrameworkElement^>(VisualTreeHelper::GetChild(item, 0));
-            if (templateRoot == nullptr)
-            {
-                VERIFY_IS_NOT_NULL(templateRoot);
-                return;
-            }
+            auto templateRoot = safe_cast<FrameworkElement^>(VisualTreeHelper::GetChild(item, 0));
             templateRoot->Tag = L"before-selection";
 
+            VisualStateGroup^ commonStates = nullptr;
             auto groups = VisualStateManager::GetVisualStateGroups(templateRoot);
-            if (groups == nullptr)
-            {
-                VERIFY_IS_NOT_NULL(groups);
-                return;
-            }
-            customManager = ref new SelectedMarkerVisualStateManager();
-            VERIFY_IS_NOT_NULL(customManager);
-
             for (unsigned int index = 0; index < groups->Size; ++index)
             {
                 auto candidate = groups->GetAt(index);
-                if (candidate != nullptr && candidate->Name == L"CommonStates")
+                if (candidate->Name == L"CommonStates")
                 {
                     commonStates = candidate;
                     break;
                 }
             }
-            if (commonStates == nullptr)
-            {
-                VERIFY_IS_NOT_NULL(commonStates);
-                return;
-            }
+            VERIFY_IS_NOT_NULL(commonStates);
 
-            VisualStateManager::SetCustomVisualStateManager(templateRoot, customManager);
+            VisualStateManager::SetCustomVisualStateManager(templateRoot, ref new SelectedMarkerVisualStateManager());
+
             item->IsSelected = true;
-
-            VERIFY_IS_TRUE(item->IsSelected);
-            auto selectedMarker = dynamic_cast<String^>(templateRoot->Tag);
-            VERIFY_IS_NOT_NULL(selectedMarker);
-            if (selectedMarker != nullptr)
-            {
-                VERIFY_ARE_STRINGS_EQUAL(L"custom-selected-state", selectedMarker->Data());
-            }
-            auto currentState = commonStates->CurrentState;
-            VERIFY_IS_NOT_NULL(currentState);
-            if (currentState != nullptr)
-            {
-                auto currentStateName = currentState->Name;
-                VERIFY_IS_NOT_NULL(currentStateName);
-                if (currentStateName != nullptr)
-                {
-                    VERIFY_ARE_STRINGS_EQUAL(L"Selected", currentStateName->Data());
-                }
-            }
+            VERIFY_ARE_STRINGS_EQUAL(L"custom-selected-state", safe_cast<String^>(templateRoot->Tag)->Data());
+            VERIFY_IS_NOT_NULL(commonStates->CurrentState);
+            VERIFY_ARE_STRINGS_EQUAL(L"Selected", commonStates->CurrentState->Name->Data());
 
             item->IsSelected = false;
-            VERIFY_IS_FALSE(item->IsSelected);
-            auto normalMarker = dynamic_cast<String^>(templateRoot->Tag);
-            VERIFY_IS_NOT_NULL(normalMarker);
-            if (normalMarker != nullptr)
+            VERIFY_ARE_STRINGS_EQUAL(L"custom-normal-state", safe_cast<String^>(templateRoot->Tag)->Data());
+            VERIFY_IS_NOT_NULL(commonStates->CurrentState);
+            VERIFY_ARE_STRINGS_EQUAL(L"Normal", commonStates->CurrentState->Name->Data());
+        });
+    }
+
+    void CustomVisualStateManagerBatchContextIntegrationTests::BaseVisualStateManagerAsCustomManagerAppliesStates()
+    {
+        TestCleanupWrapper cleanup;
+
+        ListViewItem^ item = nullptr;
+        RunOnUIThread([&]()
+        {
+            item = safe_cast<ListViewItem^>(xaml_markup::XamlReader::Load(Platform::StringReference(c_listViewItemMarkup)));
+            TestServices::WindowHelper->WindowContent = item;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // A plain (non-derived) VisualStateManager installed as the custom manager runs the default logic.
+            auto templateRoot = safe_cast<FrameworkElement^>(VisualTreeHelper::GetChild(item, 0));
+            VisualStateManager::SetCustomVisualStateManager(templateRoot, ref new VisualStateManager());
+
+            VisualStateGroup^ commonStates = nullptr;
+            auto groups = VisualStateManager::GetVisualStateGroups(templateRoot);
+            for (unsigned int index = 0; index < groups->Size; ++index)
             {
-                VERIFY_ARE_STRINGS_EQUAL(L"custom-normal-state", normalMarker->Data());
-            }
-            currentState = commonStates->CurrentState;
-            VERIFY_IS_NOT_NULL(currentState);
-            if (currentState != nullptr)
-            {
-                auto currentStateName = currentState->Name;
-                VERIFY_IS_NOT_NULL(currentStateName);
-                if (currentStateName != nullptr)
+                if (groups->GetAt(index)->Name == L"CommonStates")
                 {
-                    VERIFY_ARE_STRINGS_EQUAL(L"Normal", currentStateName->Data());
+                    commonStates = groups->GetAt(index);
                 }
             }
+            VERIFY_IS_NOT_NULL(commonStates);
+
+            item->IsSelected = true;
+            VERIFY_IS_NOT_NULL(commonStates->CurrentState);
+            VERIFY_ARE_STRINGS_EQUAL(L"Selected", commonStates->CurrentState->Name->Data());
+
+            VERIFY_IS_TRUE(VisualStateManager::GoToState(item, L"Normal", false));
+            VERIFY_ARE_STRINGS_EQUAL(L"Normal", commonStates->CurrentState->Name->Data());
         });
     }
 

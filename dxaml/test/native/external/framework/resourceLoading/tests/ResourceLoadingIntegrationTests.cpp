@@ -8,6 +8,7 @@
 #include <StringUtilities.h>
 #include "ResourceLoadingIntegrationTests.h"
 #include <TestCleanupWrapper.h>
+#include <DisableErrorReportingScopeGuard.h>
 #include "CustomResourceLoader.h"
 #include "RootCustomResourceDialog.xaml.h"
 
@@ -209,6 +210,73 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             // Re-read after the page reaches idle: unresolved relative x:Uids must not poison later lookups.
             verifyDictionary(page->Resources);
+        });
+    }
+
+    void ResourceLoadingIntegrationTests::ResourceDictionarySourceRejectsUnresolvableUris()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        RunOnUIThread([&]()
+        {
+            // A package-root-relative Source resolves to the packaged file.
+            auto grid = safe_cast<Grid^>(XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid.Resources>"
+                L"<ResourceDictionary Source='/resources/native/framework/resourceLoading/ResourceManagerUriLeaf.xaml'/>"
+                L"</Grid.Resources></Grid>"));
+            VERIFY_ARE_EQUAL(5u, grid->Resources->Size);
+            VERIFY_ARE_STRINGS_EQUAL(L"loaded through package-root Source",
+                safe_cast<String^>(grid->Resources->Lookup(L"ResourceManagerPathToken"))->Data());
+
+            const wchar_t* unresolvableSources[] =
+            {
+                L"ms-resource:///Strings/unit36aNoFiles.xaml",   // ms-resource URI without a file candidate
+                L"ms-appx:///",                                   // package root, no file name
+                L"ms-appx://Unit36aUnknownMap/unit36a.xaml",      // unknown resource map
+                L"http://unit36a.invalid/dictionary.xaml",        // not a package resource
+            };
+            for (auto source : unresolvableSources)
+            {
+                std::wstring markup =
+                    std::wstring(L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid.Resources>"
+                        L"<ResourceDictionary Source='") + source + L"'/></Grid.Resources></Grid>";
+                HRESULT hr = S_OK;
+                try
+                {
+                    XamlReader::Load(ref new String(markup.c_str()));
+                }
+                catch (Exception^ e)
+                {
+                    hr = static_cast<HRESULT>(e->HResult);
+                }
+                LOG_OUTPUT(L"ResourceDictionary.Source='%s' -> 0x%08x", source, hr);
+                VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), hr);
+            }
+        });
+    }
+
+    void ResourceLoadingIntegrationTests::LoadComponentDictionarySourceKeepsValuesForUnresolvedRelativeUid()
+    {
+        TestCleanupWrapper cleanup;
+
+        // A relative x:Uid resolves against ms-resource:///<component>/Resources/. For
+        // ComponentResourceLocation::Nested the component is the first folder of the file path ('resources'),
+        // for ComponentResourceLocation::Application it is empty. Neither subtree exists in this package, so the
+        // authored values stay in both cases.
+        auto uri = ref new ::Windows::Foundation::Uri(L"ms-appx:///resources/native/framework/resourceLoading/NestedUidLeaf.xaml");
+
+        RunOnUIThread([&]()
+        {
+            for (auto location : { Primitives::ComponentResourceLocation::Nested, Primitives::ComponentResourceLocation::Application })
+            {
+                auto dictionary = ref new ResourceDictionary();
+                Application::LoadComponent(dictionary, uri, location);
+                VERIFY_ARE_EQUAL(1u, dictionary->Size);
+                auto block = safe_cast<TextBlock^>(dictionary->Lookup(L"nestedUidBlock"));
+                VERIFY_ARE_STRINGS_EQUAL(L"authored text", block->Text->Data());
+                VERIFY_ARE_STRINGS_EQUAL(L"authored tag", safe_cast<String^>(block->Tag)->Data());
+            }
         });
     }
 

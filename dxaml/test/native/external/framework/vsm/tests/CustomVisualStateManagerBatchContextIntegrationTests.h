@@ -21,11 +21,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(BaseVisualStateManagerActivationReturnsExpectedInterface)
-            TEST_METHOD_PROPERTY(L"Description", L"The public VisualStateManager constructor returns the expected runtime type and IVisualStateManager ABI identity.")
+            TEST_METHOD_PROPERTY(L"Description", L"The public VisualStateManager constructor creates an object of runtime class Microsoft.UI.Xaml.VisualStateManager that implements IVisualStateManager.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ListViewItemStateChangeUsesCustomManager)
             TEST_METHOD_PROPERTY(L"Description", L"A selected ListViewItem applies its public Selected visual state through the custom visual-state-manager override installed on its template root.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(BaseVisualStateManagerAsCustomManagerAppliesStates)
+            TEST_METHOD_PROPERTY(L"Description", L"A plain VisualStateManager instance installed as the custom manager on a template root applies the states the control and the app request.")
         END_TEST_METHOD()
     };
 

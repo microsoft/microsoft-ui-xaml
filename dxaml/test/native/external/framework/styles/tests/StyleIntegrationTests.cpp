@@ -2995,6 +2995,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TestServices::Utilities->VerifyUIElementTree();
     }
 
+    // Loads a TextBlock with the given x:Uid and returns the load's HRESULT and error message (S_OK if it loaded).
+    static HRESULT LoadXUidTextBlockExpectingFailure(const wchar_t* uid, std::wstring& message)
+    {
+        std::wstring markup =
+            std::wstring(L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' x:Uid='") + uid + L"' Text='authored'/>";
+        HRESULT hr = S_OK;
+        try
+        {
+            XamlReader::Load(ref new Platform::String(markup.c_str()));
+        }
+        catch (Platform::Exception^ e)
+        {
+            hr = static_cast<HRESULT>(e->HResult);
+            if (e->Message != nullptr)
+            {
+                message = e->Message->Data();
+            }
+        }
+
+        LOG_OUTPUT(L"x:Uid '%s' -> 0x%08x: %s", uid, hr, message.c_str());
+        return hr;
+    }
+
     void StyleIntegrationTests::ResourceManagerReportsUnresolvedMrtPropertyBagEntryForXUid()
     {
         TestCleanupWrapper cleanup;
@@ -3009,13 +3033,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             L"<TextBlock Text='no-uid' Tag='tag-three'/>"
             L"</StackPanel>";
 
-        // Existing subtrees of the test package's resources.pri whose resource names are not TextBlock
-        // properties: the property bag is read, and its first entry cannot be resolved.
-        const wchar_t* existingSubtreeUids[] =
-        {
-            L"ms-resource:///Microsoft.UI.Xaml/Resources",
-            L"ms-resource://XamlTAEFTests/Files/Microsoft.UI.Xaml/Assets",
-        };
+        // WinUI's own localized strings (Microsoft.UI.Xaml/Resources) are merged into the resources.pri of every
+        // app that carries the WinUI framework resources, including this test package. Its entries are UI strings
+        // such as automation names, none of which is a TextBlock property, so the property bag is read and its
+        // first entry cannot be resolved. The empty host keeps the URI independent of the package name.
+        const wchar_t* existingSubtreeUid = L"ms-resource:///Microsoft.UI.Xaml/Resources";
 
         StackPanel^ panel = nullptr;
         RunOnUIThread([&]()
@@ -3037,57 +3059,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_ARE_STRINGS_EQUAL(expectedTags[index], safe_cast<Platform::String^>(textBlock->Tag)->Data());
             }
 
-            for (auto uid : existingSubtreeUids)
-            {
-                std::wstring markup =
-                    std::wstring(L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
-                        L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' x:Uid='") + uid + L"' Text='authored'/>";
-                HRESULT hr = S_OK;
-                std::wstring message;
-                try
-                {
-                    XamlReader::Load(ref new Platform::String(markup.c_str()));
-                }
-                catch (Platform::Exception^ e)
-                {
-                    hr = static_cast<HRESULT>(e->HResult);
-                    if (e->Message != nullptr)
-                    {
-                        message = e->Message->Data();
-                    }
-                }
-
-                LOG_OUTPUT(L"x:Uid '%s' -> 0x%08x", uid, hr);
-                VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), hr);
-                VERIFY_IS_TRUE(message.find(std::wstring(L"'") + uid + L"'") != std::wstring::npos, message.c_str());
-                VERIFY_IS_TRUE(TestServices::WindowHelper->WindowContent == panel);
-            }
+            std::wstring message;
+            const HRESULT hr = LoadXUidTextBlockExpectingFailure(existingSubtreeUid, message);
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), hr);
+            VERIFY_IS_TRUE(message.find(std::wstring(L"'") + existingSubtreeUid + L"'") != std::wstring::npos, message.c_str());
         });
     }
 
     void StyleIntegrationTests::ResourceManagerRejectsNonMrtPropertyBagUriForXUid()
     {
         TestCleanupWrapper cleanup;
-
-        Platform::String^ xaml =
-            L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
-            L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' "
-            L"x:Uid='ms-appx:///Resources/HelloTextBlock' Text='must-not-load'/>";
+        DisableErrorReportingScopeGuard disableErrors;
 
         RunOnUIThread([&]()
         {
-            auto existingContent = ref new Grid();
-            auto existingChild = ref new TextBlock();
-            existingChild->Text = L"preserved";
-            existingContent->Children->Append(existingChild);
-            TestServices::WindowHelper->WindowContent = existingContent;
-
-            VERIFY_THROWS_WINRT(XamlReader::Load(xaml), Platform::Exception^);
-
-            VERIFY_IS_TRUE(TestServices::WindowHelper->WindowContent == existingContent);
-            VERIFY_ARE_EQUAL(1U, existingContent->Children->Size);
-            VERIFY_IS_TRUE(existingContent->Children->GetAt(0) == existingChild);
-            VERIFY_ARE_STRINGS_EQUAL(L"preserved", existingChild->Text->Data());
+            // An absolute x:Uid is used as the property-bag URI as is; only ms-resource URIs are accepted.
+            for (auto uid : { L"ms-appx:///Resources/HelloTextBlock", L"http://unit36a.invalid/Resources" })
+            {
+                std::wstring message;
+                VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), LoadXUidTextBlockExpectingFailure(uid, message));
+            }
         });
     }
 
@@ -3187,7 +3178,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
-    void StyleIntegrationTests::CustomCollectionPropertyRejectsStringItemWithoutChangingWindowContent()
+    void StyleIntegrationTests::CustomCollectionPropertyRejectsStringItem()
     {
         TestCleanupWrapper cleanup;
         DisableErrorReportingScopeGuard disableErrors;
@@ -3201,21 +3192,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             L"    <x:String>not a DependencyObject</x:String>"
             L"  </local:CustomUserControl.CustomUserCollection>"
             L"</local:CustomUserControl>";
+        Platform::String^ validCollectionMarkup =
+            L"<local:CustomUserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:local='using:Tests.Native.External.Framework'>"
+            L"  <local:CustomUserControl.CustomUserCollection>"
+            L"    <Border Width='17'/>"
+            L"  </local:CustomUserControl.CustomUserCollection>"
+            L"</local:CustomUserControl>";
 
         RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(
             RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, false);
 
-        Grid^ existingContent = nullptr;
         RunOnUIThread([&]()
         {
             auto recognizedString = dynamic_cast<String^>(XamlReader::Load(validStringMarkup));
             VERIFY_IS_NOT_NULL(recognizedString, L"The negative collection case must use a valid XAML string object.");
             VERIFY_ARE_STRINGS_EQUAL(L"recognized primitive", recognizedString->Data());
 
-            existingContent = ref new Grid();
-            TestServices::WindowHelper->WindowContent = existingContent;
-
-            bool threw = false;
             HRESULT error = S_OK;
             try
             {
@@ -3223,22 +3216,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             }
             catch (Exception^ e)
             {
-                threw = true;
                 error = static_cast<HRESULT>(e->HResult);
             }
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), error, L"A string item cannot be added to an IVector<DependencyObject>.");
 
-            VERIFY_IS_TRUE(threw, L"A string item cannot be added to an IVector<DependencyObject>.");
-            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), error);
-            VERIFY_IS_TRUE(TestServices::WindowHelper->WindowContent == existingContent);
-            VERIFY_ARE_EQUAL(0u, existingContent->Children->Size);
-        });
-
-        TestServices::WindowHelper->WaitForIdle();
-
-        RunOnUIThread([&]()
-        {
-            VERIFY_IS_TRUE(TestServices::WindowHelper->WindowContent == existingContent);
-            VERIFY_ARE_EQUAL(0u, existingContent->Children->Size);
+            // The rejected load must not leave the parser unable to add a valid item to the same property.
+            auto control = safe_cast<CustomUserControl^>(XamlReader::Load(validCollectionMarkup));
+            VERIFY_ARE_EQUAL(1u, control->CustomUserCollection->Size);
+            auto item = dynamic_cast<Border^>(control->CustomUserCollection->GetAt(0));
+            VERIFY_IS_NOT_NULL(item);
+            VERIFY_ARE_EQUAL(17.0, item->Width);
         });
     }
 

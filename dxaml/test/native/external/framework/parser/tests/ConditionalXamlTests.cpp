@@ -307,7 +307,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
-    void ConditionalXamlTests::VerifyXmlLangOnInlineTextElements()
+    void ConditionalXamlTests::VerifyXmlLangOnInlineTextElementsOnBothRoutes()
     {
         TestCleanupWrapper cleanup;
 
@@ -1023,7 +1023,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         loadPageWithConditionalXamlHelper();
     }
 
-    void ConditionalXamlTests::VerifyIgnorablePrefixesSkipNestedSubtrees()
+    void ConditionalXamlTests::VerifyIgnorablePrefixesSkipNestedSubtreesOnBothRoutes()
     {
         TestCleanupWrapper cleanup;
 
@@ -1056,7 +1056,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VerifyPanelOfTextBlocks(results, expectedStrings);
     }
 
-    void ConditionalXamlTests::VerifyIgnorablePropertyElementSubtreeIsSkipped()
+    void ConditionalXamlTests::VerifyIgnorablePropertyElementSubtreeIsSkippedOnBothRoutes()
     {
         TestCleanupWrapper cleanup;
 
@@ -1079,6 +1079,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         std::vector<Platform::StringReference> expectedStrings;
         expectedStrings.push_back(Platform::StringReference(L"before"));
         expectedStrings.push_back(Platform::StringReference(L"after"));
+        VerifyPanelOfTextBlocks(results, expectedStrings);
+    }
+
+    void ConditionalXamlTests::VerifyRepeatedUnknownConditionalMemberIsIgnoredOnBothRoutes()
+    {
+        TestCleanupWrapper cleanup;
+
+        // The same unknown member under a false conditional namespace on two elements is ignored both times.
+        const wchar_t markup[] =
+            L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:bogus='http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractPresent(Unit36aBogusContract,1)'>"
+            L"<TextBlock bogus:TextBlock.NoSuchProp='1' Text='first'/>"
+            L"<TextBlock bogus:TextBlock.NoSuchProp='2' Text='second'/>"
+            L"</StackPanel>";
+
+        auto results = LoadXamlHelper<xaml_controls::Panel>(markup);
+        VERIFY_ARE_EQUAL(2u, results.size());
+
+        std::vector<Platform::StringReference> expectedStrings;
+        expectedStrings.push_back(Platform::StringReference(L"first"));
+        expectedStrings.push_back(Platform::StringReference(L"second"));
         VerifyPanelOfTextBlocks(results, expectedStrings);
     }
 

@@ -42,7 +42,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates saved language on unnamed TextBlocks with and without XBFv2 encoding.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifyXmlLangOnInlineTextElements)
+        BEGIN_TEST_METHOD(VerifyXmlLangOnInlineTextElementsOnBothRoutes)
             TEST_METHOD_PROPERTY(L"Description", L"Validates xml:lang maps to Run and Span Language values without changing the parent TextBlock, on both parser routes.")
         END_TEST_METHOD()
 
@@ -102,12 +102,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Bug", L"MSVSO:29271514")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifyIgnorablePrefixesSkipNestedSubtrees)
+        BEGIN_TEST_METHOD(VerifyIgnorablePrefixesSkipNestedSubtreesOnBothRoutes)
             TEST_METHOD_PROPERTY(L"Description", L"Multiple mc:Ignorable prefixes skip empty and nested unknown subtrees while retaining resolved types and adjacent siblings on both parser routes.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifyIgnorablePropertyElementSubtreeIsSkipped)
+        BEGIN_TEST_METHOD(VerifyIgnorablePropertyElementSubtreeIsSkippedOnBothRoutes)
             TEST_METHOD_PROPERTY(L"Description", L"An ignored unknown property-element subtree is skipped without consuming the following real child on both parser routes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRepeatedUnknownConditionalMemberIsIgnoredOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"The same unknown member in a false conditional namespace on two elements is ignored for both, on both parser routes.")
         END_TEST_METHOD()
 
     };

@@ -41,24 +41,73 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"Description", L"Text content after a real attribute on a type with no content property fails with 'Cannot add content to an object of type ...' (without a real property the text is treated as text initialization).")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(NonConstructibleNativeTypeIsRejected)
-            TEST_METHOD_PROPERTY(L"Description", L"A non-constructible native XAML type is rejected while a constructible control loads on both text and XBF routes.")
+        BEGIN_TEST_METHOD(NonConstructibleNativeTypeIsRejectedOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"A non-constructible native XAML type (UIElement) fails to load with a parse error naming the type, while a constructible element loads, on both parser routes.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(DocumentTypeDeclarationIsRejected)
-            TEST_METHOD_PROPERTY(L"Description", L"A public XAML load rejects a DTD with the documented parser error on both parser routes.")
+        BEGIN_TEST_METHOD(DocumentTypeDeclarationIsRejectedOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"A public XAML load rejects a DTD with the parser error on both parser routes, while the same markup without the DTD loads.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(PropertyElementAtDocumentRootIsRejected)
+        BEGIN_TEST_METHOD(PropertyElementAtDocumentRootIsRejectedOnBothRoutes)
             TEST_METHOD_PROPERTY(L"Description", L"A valid nested property element loads, while a property element at the document root fails with the specific parser error.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(UnknownPropertyElementReportsUnknownProperty)
+        BEGIN_TEST_METHOD(UnknownPropertyElementReportsUnknownPropertyOnBothRoutes)
             TEST_METHOD_PROPERTY(L"Description", L"A property element naming a missing property fails with a parse error that names the property, its owner type and the element position.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(PropertyElementRejectsAttributes)
-            TEST_METHOD_PROPERTY(L"Description", L"A real property element without attributes loads, while a property element carrying an attribute fails and leaves window content unchanged.")
+        BEGIN_TEST_METHOD(PropertyElementWithAttributeIsRejectedOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"A property element without attributes loads, while a property element carrying an attribute fails with the parser error.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(IgnoredNamespaceAttributeIsSkippedOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"An attribute in an mc:Ignorable namespace is skipped while ordinary attributes and child content remain intact on both parser routes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UnknownNamespaceAttributeReportsUnknownPropertyOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"An attribute in a declared but non-ignorable unknown namespace fails with an unknown-property error naming the attribute and the element type.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UnknownAttachedOwnerReportsUnknownAttachablePropertyOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"A known attached property loads, while a dotted attribute with a missing owner type fails with an error naming the property and the owner.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ConditionalXamlDirectiveIsRejectedOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"A normal x:Name directive is accepted, while x:Name from a conditional XAML namespace fails with the parser error.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TemplateBindingOnSimplePropertyIsRejectedOnXbfRoute)
+            TEST_METHOD_PROPERTY(L"Description", L"A TemplateBinding between dependency properties is applied, while a TemplateBinding targeting a simple property (UIElement.Rotation) fails the load on the XBF route with a parse error naming the property.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ElementWithoutNamespaceIsRejectedOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"An element without any XML namespace fails with a parse error at the element position.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PropertyElementOfUnknownOwnerIsRejectedOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"A property element whose owner type does not exist fails with a parse error naming the owner.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MalformedIgnoredSubtreeIsRejectedOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"A well-formed mc:Ignorable subtree is skipped, while a mismatched end tag inside the ignored subtree fails the load with a positioned parse error.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(LooseTextWithoutContentWrapperIsRejectedOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"Loose text loads as TextBlock content, while loose text in a native collection content property (StackPanel) and in a ResourceDictionary fails with a positioned parse error.")
+        END_TEST_METHOD()
+
+
+        BEGIN_TEST_METHOD(ExtensionEnumAcceptsNumericAndEmptyTokensOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"An enum property of a type from the extension metadata provider (Pivot.HeaderFocusVisualPlacement) accepts a member name, a numeric value and comma-separated flags with an empty token.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(LegacyXbfWithUnresolvableTypeIsRejectedOnBinaryRoute)
+            TEST_METHOD_PROPERTY(L"Description", L"Loading a precompiled XBF whose metadata names a type that cannot be resolved fails with a parse error naming the type.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PropertyValuesWithoutTextSyntaxAreRejectedOnBothRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"An object element for Setter.Property (naming both the property and its DependencyProperty type), a Setter for a property the TargetType lacks, and a text value for a collection property (ListView.GroupStyle) each fail with a parse error.")
         END_TEST_METHOD()
     };
 

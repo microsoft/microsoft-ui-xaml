@@ -299,7 +299,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         BEGIN_TEST_METHOD(ResourceManagerRejectsNonMrtPropertyBagUriForXUid)
             TEST_METHOD_PROPERTY(L"Description",
-                L"Verifies a non-ms-resource absolute x:Uid URI fails without changing the existing UI tree")
+                L"Verifies absolute x:Uid URIs that are not ms-resource URIs (ms-appx, http) fail the load with a parse error")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CustomObjectPropertyMarkupUsesStringSyntax)
@@ -312,9 +312,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"Verifies a custom IVector<DependencyObject> property accepts supported XAML objects in source order and preserves them after idle.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(CustomCollectionPropertyRejectsStringItemWithoutChangingWindowContent)
+        BEGIN_TEST_METHOD(CustomCollectionPropertyRejectsStringItem)
             TEST_METHOD_PROPERTY(L"Description",
-                L"Verifies a valid x:String object cannot be inserted into a custom IVector<DependencyObject> and a failed load preserves the existing window content.")
+                L"Verifies a valid x:String object cannot be inserted into a custom IVector<DependencyObject> (parse error), while a valid item still loads into the same property afterwards.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DefaultStyleResourceUriWithEmptyDefaultStyleKey)

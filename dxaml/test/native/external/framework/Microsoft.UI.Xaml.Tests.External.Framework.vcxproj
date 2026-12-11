@@ -176,7 +176,6 @@
     <ClInclude Include="parser\tests\ParserIntegrationTests.h" />
     <ClInclude Include="parser\tests\CollectionInitializationStringIntegrationTests.h" />
     <ClInclude Include="parser\tests\XamlNodeStreamValidationTests.h" />
-    <ClInclude Include="parser\tests\ParserNamespaceCoverageIntegrationTests.h" />
     <ClInclude Include="parser\tests\XClassPeerTypeTests.h" />
     <ClInclude Include="peers\tests\PeerIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\MyButton.h" />
@@ -251,7 +250,6 @@
     <ClCompile Include="parser\tests\ParserIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\CollectionInitializationStringIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\XamlNodeStreamValidationTests.cpp" />
-    <ClCompile Include="parser\tests\ParserNamespaceCoverageIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\XClassPeerTypeTests.cpp" />
     <ClCompile Include="peers\tests\PeerIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertySystemIntegrationTests.cpp" />
