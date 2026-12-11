@@ -28,8 +28,12 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check -r build/AgentStaging/requirements.txt
       - name: Unit tests
-        run: python -m unittest discover -s build/AgentStaging/scripts/tests -v
+        run: |
+          python -m unittest discover -s build/AgentStaging/scripts/tests -v
+          python -m unittest discover -s build/AgentStaging/agentstaging/tests -t build/AgentStaging -v
       - name: Validate agent-staging config
         run: python build/AgentStaging/scripts/agent_staging_checks.py validate
       - name: Existing pipelines are untouched

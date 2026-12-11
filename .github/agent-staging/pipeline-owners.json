@@ -20,6 +20,8 @@
     "bvtAttempts": 3,
     "consecutiveFailuresToStall": 3,
     "infraFailureAction": "notify",
-    "createAdoTaskOnFailure": true
-  }
+    "createAdoTaskOnFailure": true,
+    "revertApprovalRequired": true
+  },
+  "phase": 0
 }

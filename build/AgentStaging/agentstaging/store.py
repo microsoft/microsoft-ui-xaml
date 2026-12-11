@@ -49,7 +49,7 @@ class Store:
 
     def append(self, table: str, value: dict, at: str) -> str:
         """Append-only insert with a sortable unique key. Returns the key."""
-        key = f"{at}-{uuid.uuid4().hex[:12]}"
+        key = f"{at}-{time.time_ns():020d}-{uuid.uuid4().hex[:8]}"
         self.create(table, key, value)
         return key
 

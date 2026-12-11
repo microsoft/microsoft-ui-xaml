@@ -1,0 +1,43 @@
+# Intake policy for PRs into the agentic staging branch (WI-20). Required check on the staging ruleset.
+# Kill switch and freeze come from repository variables that the staging controller maintains:
+#   STAGING_INTAKE_ENABLED (default "true"), STAGING_FROZEN (default "false"),
+#   STAGING_AUTHOR_ALLOWLIST (comma-separated GitHub logins allowed to open agent PRs).
+# STAGING_BANNED_WORDS (secret, newline-separated) mirrors the WinUI-PRBannedWords list (WI-20b).
+
+name: Staging Intake Policy
+
+on:
+  pull_request:
+    branches: [staging/agentic_signoff]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  intake:
+    name: staging-intake-policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github
+            build/AgentStaging
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check -r build/AgentStaging/requirements.txt
+      - name: Evaluate intake policy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONPATH: build/AgentStaging
+          STAGING_INTAKE_ENABLED: ${{ vars.STAGING_INTAKE_ENABLED }}
+          STAGING_FROZEN: ${{ vars.STAGING_FROZEN }}
+          STAGING_AUTHOR_ALLOWLIST: ${{ vars.STAGING_AUTHOR_ALLOWLIST }}
+          STAGING_BANNED_WORDS: ${{ secrets.STAGING_BANNED_WORDS }}
+        run: python -m agentstaging intake --repo "${{ github.repository }}" --event "$GITHUB_EVENT_PATH"

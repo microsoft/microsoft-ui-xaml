@@ -1,0 +1,720 @@
+"""Command-line entry point used by the staging pipelines and workflows.
+
+    python -m agentstaging <command> [options]
+
+Every state-changing command accepts --store (or AGENT_STAGING_STORE) and --dry-run. In dry-run
+mode actions are printed instead of executed and the store is a throwaway FileStore copy.
+"""
+
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from . import STAGING_BRANCH, MAIN_BRANCH, LKG_POINTER_TAG
+from . import config
+from .models import (LegResult, PipelineState, StagingCommit, TestFailure, ValidationRun,
+                     RESULT_FAIL, RESULT_PASS, parse_iso, utc_iso)
+from .store import FileStore, open_store
+
+STATE_TABLE, STATE_KEY = "state", "pipeline"
+PR_SUBJECT_RE = re.compile(r"\(#(\d+)\)\s*$")
+DEPENDS_RE = re.compile(r"^Depends-On:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+TESTS_RE = re.compile(r"^Tests:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+OWNER_RE = re.compile(r"^PR-Owner:\s*@?(\S+)$", re.IGNORECASE | re.MULTILINE)
+AGENT_RE = re.compile(r"^Agent:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+MODEL_RE = re.compile(r"^Model:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+
+
+def now_utc():
+    return datetime.now(timezone.utc)
+
+
+def _git(*args, cwd=None):
+    return subprocess.run(["git", *args], cwd=cwd or os.environ.get("AGENT_STAGING_GIT_DIR") or config.REPO_ROOT, check=True,
+                          capture_output=True, text=True).stdout
+
+
+def _write_json(path, value):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(value, indent=2, sort_keys=True), encoding="utf-8")
+
+
+def _read_json(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _summary(text):
+    """Write to the GitHub step summary when present; always echo to stdout."""
+    print(text)
+    target = os.environ.get("GITHUB_STEP_SUMMARY")
+    if target:
+        with open(target, "a", encoding="utf-8") as handle:
+            handle.write(text + "\n")
+
+
+def load_state(store) -> PipelineState:
+    stored = store.get(STATE_TABLE, STATE_KEY)
+    return PipelineState.from_dict(stored.value) if stored else PipelineState()
+
+
+def save_state(store, state: PipelineState):
+    store.update(STATE_TABLE, STATE_KEY, lambda _: state.to_dict(), default=PipelineState().to_dict())
+
+
+# ---------------------------------------------------------------- git window
+
+
+def parse_commit(sha: str, cwd=None) -> StagingCommit:
+    raw = _git("show", "-s", "--format=%H%x00%P%x00%an%x00%cI%x00%s%x00%b", sha, cwd=cwd)
+    full, parents, author, when, subject, body = (raw.split("\x00") + [""] * 6)[:6]
+    files = [f for f in _git("diff-tree", "--no-commit-id", "--name-only", "-r", "-m", "--first-parent", full,
+                             cwd=cwd).splitlines() if f]
+    pr_match = PR_SUBJECT_RE.search(subject)
+    depends = []
+    for match in DEPENDS_RE.finditer(body):
+        depends += [int(n) for n in re.findall(r"#(\d+)", match.group(1))]
+    tests = []
+    for match in TESTS_RE.finditer(body):
+        tests += [t.strip() for t in match.group(1).split(",") if t.strip()]
+    owner = OWNER_RE.search(body)
+    agent = AGENT_RE.search(body)
+    model = MODEL_RE.search(body)
+    kind = "agent"
+    if len(parents.split()) > 1:
+        kind = "sync"
+    elif subject.startswith("Revert "):
+        kind = "revert"
+    return StagingCommit(
+        sha=full, pr=int(pr_match.group(1)) if pr_match else 0, title=subject, author=author,
+        owner=owner.group(1) if owner else "", agent=agent.group(1).strip() if agent else "",
+        model=model.group(1).strip() if model else "", files=files, dependsOn=depends, tests=tests,
+        mergedAt=when.strip(), kind=kind)
+
+
+def window(base: str, head: str, cwd=None) -> list:
+    """Commits on the staging first-parent chain in (base, head], oldest first."""
+    rev_range = f"{base}..{head}" if base else head
+    shas = _git("rev-list", "--reverse", "--first-parent", rev_range, cwd=cwd).split()
+    return [parse_commit(sha, cwd) for sha in shas]
+
+
+# ---------------------------------------------------------------- actions
+
+
+PROMOTION_PIPELINE_ID = int(os.environ.get("WINUI_PR_PIPELINE_ID", "195405"))
+
+
+def _executor(args, store=None, owners=None, now=None):
+    from .executor import Executor
+
+    github, ado, teams = _clients(args)
+    pipelines = {name: int(os.environ[var]) for name, var in (("culprit", "STAGING_CULPRIT_PIPELINE_ID"),
+                                                              ("revert", "STAGING_REVERT_PIPELINE_ID"))
+                 if os.environ.get(var, "").isdigit()}
+    return Executor(args.dry_run, github, ado, teams, store, owners or config.load_owners(), now or now_utc(),
+                    pipelines)
+
+def _env_flag(name, default):
+    value = os.environ.get(name, "")
+    return default if value == "" else value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _clients(args):
+    from . import clients
+
+    github = ado = teams = None
+    token = os.environ.get("GATEKEEPER_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token:
+        github = clients.GitHub(token, args.repo, dry_run=args.dry_run)
+    ado_token = os.environ.get("SYSTEM_ACCESSTOKEN")
+    if ado_token:
+        ado = clients.AzureDevOps(os.environ.get("ADO_ORG", "microsoft"), os.environ.get("ADO_PROJECT", "WinUI"),
+                                  ado_token, dry_run=args.dry_run)
+    webhook = os.environ.get("TEAMS_WEBHOOK_URL")
+    if webhook:
+        teams = clients.Teams(webhook, dry_run=args.dry_run)
+    return github, ado, teams
+
+
+def _store(args):
+    spec = args.store or os.environ.get("AGENT_STAGING_STORE") or f"file:{config.REPO_ROOT / 'build/AgentStaging/.state'}"
+    if spec.startswith("azuretable:"):
+        token = os.environ.get("AGENT_STAGING_STORE_TOKEN")
+        return open_store(spec, token_provider=lambda: token)
+    return open_store(spec)
+
+
+# ---------------------------------------------------------------- commands
+
+
+def cmd_intake(args):
+    from . import intake
+    from . import clients
+
+    event = _read_json(args.event)
+    pr_event = event["pull_request"]
+    github = clients.GitHub(os.environ.get("GITHUB_TOKEN", ""), args.repo)
+    files = github.list_pr_files(pr_event["number"])
+    allowlist = {a.strip().lower() for a in os.environ.get("STAGING_AUTHOR_ALLOWLIST", "").split(",") if a.strip()}
+    author = pr_event["user"]["login"]
+    pr = {
+        "number": pr_event["number"], "author": author, "title": pr_event.get("title") or "",
+        "body": pr_event.get("body") or "", "labels": [l["name"] for l in pr_event.get("labels", [])],
+        "baseRef": pr_event["base"]["ref"], "headRef": pr_event["head"]["ref"],
+        "headRepo": (pr_event["head"].get("repo") or {}).get("full_name", ""),
+        "files": [{"path": f["filename"], "status": f.get("status", ""), "additions": f.get("additions", 0),
+                   "deletions": f.get("deletions", 0), "patch": f.get("patch", "")} for f in files],
+        "authorAllowlisted": author.lower() in allowlist,
+    }
+    state = PipelineState(killSwitch=not _env_flag("STAGING_INTAKE_ENABLED", True),
+                          frozen=_env_flag("STAGING_FROZEN", False))
+    banned = [w.strip() for w in os.environ.get("STAGING_BANNED_WORDS", "").splitlines() if w.strip()]
+    verdict = intake.evaluate_intake(pr, config.load_policy(), state, banned)
+    _summary(f"### {verdict.name}: {verdict.conclusion}\n\n**{verdict.title}**\n\n{verdict.summary}")
+    return 0 if verdict.conclusion == "success" else 1
+
+
+def cmd_validation_plan(args):
+    from . import area_tests, controller
+
+    store = _store(args)
+    state = load_state(store)
+    run, reason = controller.should_run(state, args.head, now_utc(), force=args.force)
+    commits = window(state.lkgSha, args.head) if run else []
+    selectors = set()
+    if commits:
+        area_owners = config.load_area_owners()
+        tests_map = config.load_area_tests()
+        for commit in commits:
+            selectors.update(area_tests.selectors_for_files(commit.files, area_owners, tests_map))
+            selectors.update(commit.tests)
+    plan = {"run": run, "reason": reason, "headSha": args.head, "lkgSha": state.lkgSha,
+            "window": [c.to_dict() for c in commits], "selectors": sorted(selectors)}
+    _write_json(args.out, plan)
+    print(f"##vso[task.setvariable variable=StagingRun;isOutput=true]{'true' if run else 'false'}")
+    print(f"plan: run={run} reason={reason} window={len(commits)} selectors={len(selectors)}")
+    return 0
+
+
+def _load_legs(results_dir):
+    legs, failures, build_errors, infra = {}, [], [], []
+    for path in sorted(Path(results_dir).rglob("leg.json")):
+        leg = _read_json(path)
+        arch = leg["arch"]
+        current = legs.setdefault(arch, LegResult().to_dict())
+        for key in ("build", "bvt", "changeTests"):
+            if leg.get(key):
+                if current.get(key) in ("fail",):
+                    continue
+                current[key] = leg[key]
+        failures += [TestFailure.from_dict(dict(f, arch=f.get("arch", arch))).to_dict() for f in leg.get("failures", [])]
+        build_errors += leg.get("buildErrors", [])
+        if leg.get("infraReason"):
+            infra.append(f"{arch}: {leg['infraReason']}")
+    return legs, failures, build_errors, "; ".join(infra)
+
+
+def build_validation_run(plan, results_dir, run_id, url, now):
+    from . import ARCHITECTURES
+
+    legs, failures, build_errors, infra = _load_legs(results_dir)
+    missing = [a for a in ARCHITECTURES if a not in legs]
+    if missing and not infra:
+        infra = "missing leg results for " + ", ".join(missing)
+    passed = (not missing and not failures and not build_errors and not infra
+              and all(legs[a].get("build") == "pass" and legs[a].get("bvt") == "pass"
+                      and legs[a].get("changeTests") in ("pass", "none") for a in ARCHITECTURES))
+    return ValidationRun(
+        runId=str(run_id), sha=plan["headSha"], lkgSha=plan.get("lkgSha", ""),
+        result=RESULT_PASS if passed else RESULT_FAIL, window=plan.get("window", []), legs=legs,
+        failures=failures, buildErrors=build_errors, infraReason=infra,
+        selectorsRun=plan.get("selectors", []), finishedAt=utc_iso(now), url=url)
+
+
+def cmd_validation_finish(args):
+    from . import classifier, controller, incidents, lkg, notify
+
+    store = _store(args)
+    now = now_utc()
+    plan = _read_json(args.plan)
+    run = build_validation_run(plan, args.results, args.run_id, args.url, now)
+    if run.result == RESULT_FAIL:
+        run.failureType = classifier.classify_run(run, classifier.DEFAULT_INFRA_SIGNATURES)
+    owners = config.load_owners()
+    state = load_state(store)
+    new_state, actions = controller.on_run_finished(state, run, owners)
+    if run.result == RESULT_PASS and lkg.qualifies(run)[0]:
+        record = lkg.make_record(run, parse_iso(run.finishedAt))
+        store.update("lkg", record.tag, lambda _: record.to_dict(), default={})
+        actions = [a for a in actions if a.get("type") != "tag-lkg"] + [
+            {"type": "tag-lkg", "tag": record.tag, "sha": record.sha}]
+    if run.result == RESULT_FAIL:
+        incident = incidents.open_or_attach(store, run, now)
+        actions = [dict(a, incident=incident.id) for a in actions
+                   if not (a["type"] == "create-ado-task"
+                           or (a["type"] == "notify" and a.get("stage") in ("failure", "infra", "stalled")))]
+        notes = notify.incident_notifications(incident, run, owners, config.load_area_tests(),
+                                              area_owners=config.load_area_owners(), stalled=new_state.stalled, now=now)
+        for note in notes:
+            if note.channel == "ado-task":
+                actions.append({"type": "create-ado-task", "key": incident.id, "incident": incident.id,
+                                "tags": note.tags, "areaPath": note.areaPath, "runId": run.runId, "sha": run.sha,
+                                "failureType": run.failureType, "culprits": incident.culprits,
+                                "suspects": incident.suspects})
+            else:
+                actions.append({"type": "notify", "channel": note.channel, "title": note.title, "body": note.body,
+                                "pr": note.target, "card": notify.teams_card(note) if note.channel == "teams" else None,
+                                "incident": incident.id})
+            store.update("incidents", incident.id,
+                         lambda v, k=note.dedupeKey: dict(v, notifications=sorted(set(v.get("notifications", []) + [k]))))
+    store.update("runs", run.runId, lambda _: run.to_dict(), default={})
+    save_state(store, new_state)
+    actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
+    _write_json(args.out, run.to_dict())
+    _executor(args, store, owners, now).run(actions)
+    print(f"run {run.runId}: {run.result} ({run.failureType or 'ok'}); "
+          f"consecutiveFailures={new_state.consecutiveFailures} stalled={new_state.stalled}")
+    return 0 if run.result == RESULT_PASS else 1
+
+
+def cmd_lkg(args):
+    from . import lkg
+
+    store = _store(args)
+    from .models import LkgRecord
+
+    records = [LkgRecord.from_dict(s.value) for _, s in store.list("lkg")]
+    latest = lkg.latest_promotable(records)
+    if latest is None:
+        print("no LKG yet", file=sys.stderr)
+        return 1
+    if args.out:
+        _write_json(args.out, latest.to_dict())
+    print(latest.sha)
+    return 0
+
+
+def cmd_sync_main(args):
+    from . import notify
+
+    _git("fetch", "--quiet", "origin", MAIN_BRANCH, STAGING_BRANCH)
+    behind = _git("rev-list", "--count", f"origin/{STAGING_BRANCH}..origin/{MAIN_BRANCH}").strip()
+    if behind == "0":
+        print("main has no new commits for staging; skipping")
+        return 0
+    stamp = now_utc().strftime("%Y%m%d-%H%M")
+    _git("checkout", "--quiet", "-B", f"sync/main-{stamp}", f"origin/{STAGING_BRANCH}")
+    merge = subprocess.run(["git", "merge", "--no-ff", "--no-edit", "-m",
+                            f"Merge main into {STAGING_BRANCH} ({behind} commits)", f"origin/{MAIN_BRANCH}"],
+                           cwd=config.REPO_ROOT, capture_output=True, text=True)
+    github, _, teams = _clients(args)
+    if merge.returncode == 0:
+        if args.dry_run:
+            print(f"[dry-run] push merge of {behind} main commits to {STAGING_BRANCH}")
+            return 0
+        _git("push", "origin", f"HEAD:refs/heads/{STAGING_BRANCH}")
+        print(f"merged {behind} main commits into {STAGING_BRANCH}")
+        return 0
+    subprocess.run(["git", "merge", "--abort"], cwd=config.REPO_ROOT)
+    branch = f"sync/main-{stamp}"
+    actions = [{"type": "open-sync-pr", "branch": branch, "behind": behind}]
+    owners = config.load_owners()
+    body = (f"Daily main -> {STAGING_BRANCH} sync has conflicts ({behind} commits). A pipeline owner must resolve "
+            f"them on `{branch}` and merge with a merge commit (never squash).")
+    if args.dry_run:
+        print(f"[dry-run] {actions}")
+        print(body)
+        return 1
+    _git("push", "origin", f"origin/{MAIN_BRANCH}:refs/heads/{branch}")
+    pr = github.create_pr(head=branch, base=STAGING_BRANCH, title=f"[Sync] main -> staging {stamp} (conflicts)",
+                          body=body)
+    if teams:
+        teams.post_card(notify.teams_card(notify.Notification(
+            channel="teams", audience=[owners.get("namedContact", "")], title="Staging sync conflict",
+            body=f"{body}\n{pr.get('html_url', '')}", severity="high", dedupeKey=f"sync-{stamp}", incidentId="")))
+    return 1
+
+
+def cmd_promotion_cut(args):
+    from . import lkg, promotion
+
+    store = _store(args)
+    now = now_utc()
+    state = load_state(store)
+    from .models import LkgRecord
+    records = [LkgRecord.from_dict(s.value) for _, s in store.list("lkg")]
+    latest = lkg.latest_promotable(records)
+    promotions = [(k, s.value) for k, s in store.list("promotions")]
+    open_promotions = [v for _, v in promotions if v.get("state") == "open"]
+    merged = sorted((v for _, v in promotions if v.get("state") == "merged"), key=lambda v: v.get("mergedAt", ""))
+    last = merged[-1].get("lkgSha", "") if merged else ""
+    last_cut = max((v.get("openedAt", "") for _, v in promotions), default="")
+    recut_keys = [k for k, v in promotions if v.get("recutRequested") and not v.get("recutDone")]
+    ok, reason = promotion.should_cut(state, latest, open_promotions[0] if open_promotions else None, now,
+                                      config.load_owners(), last_promoted_sha=last, last_cut_at=last_cut or None,
+                                      recut=bool(recut_keys))
+    print(f"promotion cut: {ok} ({reason})")
+    if not ok:
+        return 0
+    _git("fetch", "--quiet", "origin", MAIN_BRANCH, STAGING_BRANCH)
+    base = _git("merge-base", f"origin/{MAIN_BRANCH}", latest.sha).strip()
+    commits = [c for c in window(base, latest.sha) if c.kind != "sync"]
+    manifest = promotion.build_manifest(latest, commits, [])
+    body = promotion.render_pr_body(manifest)
+    record = {"branch": manifest["branch"], "lkgTag": latest.tag, "lkgSha": latest.sha, "state": "open",
+              "openedAt": utc_iso(now), "attempts": 0, "manifest": manifest}
+    if args.dry_run:
+        print(body)
+        return 0
+    github, _, _ = _clients(args)
+    github.create_ref(f"refs/heads/{manifest['branch']}", latest.sha)
+    pr = github.create_pr(head=manifest["branch"], base=MAIN_BRANCH, title=manifest["title"], body=body)
+    record["pr"] = pr["number"]
+    record["expectedHeadSha"] = latest.sha
+    store.create("promotions", manifest["branch"], record)
+    github.add_labels(pr["number"], ["promotion"])
+    for key in recut_keys:
+        store.update("promotions", key, lambda v: dict(v, recutDone=True))
+    return 0
+
+
+def cmd_promotion_monitor(args):
+    from . import monitor
+
+    store = _store(args)
+    now = now_utc()
+    executor = _executor(args, store, now=now)
+    github, ado = executor.github, executor.ado
+    for key, stored in store.list("promotions"):
+        record = stored.value
+        if record.get("state") != "open" or not record.get("pr"):
+            continue
+        pr = github.get_pr(record["pr"])
+        if pr.get("merged"):
+            store.update("promotions", key, lambda v: dict(v, state="merged", mergedAt=utc_iso(now)))
+            store.update(STATE_TABLE, STATE_KEY, lambda v: dict(v, promotionAttempts=0),
+                         default=PipelineState().to_dict())
+            continue
+        if pr.get("state") == "closed":
+            store.update("promotions", key, lambda v: dict(v, state="closed"))
+            continue
+        pr_view = {"number": record["pr"], "approvals": github.list_approvals(record["pr"]), "requiredApprovals": 2,
+                   "mergeable": pr.get("mergeable"), "headSha": pr["head"]["sha"],
+                   "expectedHeadSha": record.get("expectedHeadSha", ""), "openedAt": record.get("openedAt", ""),
+                   "checks": github.list_check_conclusions(pr["head"]["sha"])}
+        runs = ado.builds_with_jobs(PROMOTION_PIPELINE_ID, f"refs/pull/{record['pr']}/merge") if ado else []
+        deferred = record.get("deferred", [])
+        due = [a for a in deferred if a.get("notBefore", "") <= utc_iso(now)]
+        if due and runs:
+            store.update("promotions", key, lambda v: dict(v, deferred=[a for a in deferred if a not in due]))
+            latest = max(runs, key=lambda r: r.get("id", 0))
+            executor.run([dict(a, buildId=latest["id"], notBefore="") for a in due])
+            record = store.get("promotions", key).value
+        executor.run(monitor.monitor_step(pr_view, runs, record, now))
+        store.update("promotions", key, lambda v: dict(v, lastCheckedAt=utc_iso(now)))
+    return 0
+
+
+def cmd_probe_plan(args):
+    from . import culprit
+    from .models import Incident
+
+    store = _store(args)
+    incident = Incident.from_dict(store.get("incidents", args.incident).value)
+    run = store.get("runs", incident.runId)
+    commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
+    results = store.get("probes", args.incident)
+    results = results.value if results else {}
+    plan = {"incident": incident.id, "probeFirst": culprit.probe_plan(commits, incident.suspects),
+            "nextBisect": culprit.next_bisect(commits, results), "results": results}
+    _write_json(args.out, plan)
+    print(json.dumps(plan, indent=2))
+    return 0
+
+
+def cmd_probe_record(args):
+    from . import culprit, incidents
+    from .models import Incident, INCIDENT_CULPRIT_CONFIRMED, INCIDENT_UNCONFIRMED
+
+    store = _store(args)
+    now = now_utc()
+    results = store.update("probes", args.incident, lambda v: dict(v, **{args.sha: args.result}), default={})
+    incident = Incident.from_dict(store.get("incidents", args.incident).value)
+    run = store.get("runs", incident.runId)
+    commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
+    if culprit.next_bisect(commits, results) is None:
+        verdict = culprit.confirm(results, commits)
+        if verdict["status"] == "confirmed":
+            store.update("incidents", incident.id, lambda v: dict(v, culprits=verdict["culprits"]))
+            incidents.transition(store, incident.id, INCIDENT_CULPRIT_CONFIRMED, "probe", "confirmed by probe", now)
+        else:
+            incidents.transition(store, incident.id, INCIDENT_UNCONFIRMED, "probe", verdict["status"], now)
+        print(json.dumps(verdict, indent=2))
+    return 0
+
+
+def cmd_review_decide(args):
+    from . import review
+    from datetime import datetime as _dt
+
+    policy = config.load_policy()
+    phash = config.policy_hash(policy)
+    primary = review.normalize_review(_read_json(args.primary), "primary", args.head, args.base, phash)
+    verifier = (review.normalize_review(_read_json(args.verifier), "verifier", args.head, args.base, phash)
+                if args.verifier and Path(args.verifier).exists() else None)
+    started = _dt.strptime(args.started_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) \
+        if args.started_at else now_utc()
+    checks = review.decide(primary, verifier, policy, now_utc(), started)
+    github, _, _ = _clients(args)
+    for check in checks:
+        _summary(f"### {check.name}: {check.conclusion}\n\n{check.title}\n\n{check.summary}")
+        if github and not args.dry_run:
+            github.create_check_run(args.head, check.name, check.conclusion, check.title, check.summary)
+    return 0
+
+
+def cmd_command(args):
+    from . import audit, commands
+    from .models import AuditEntry
+
+    store = _store(args)
+    cmd = commands.parse_command(args.text)
+    if cmd is None:
+        print("no command")
+        return 0
+    owners = config.load_owners()
+    executor = _executor(args, store, owners)
+    teams = {}
+    for role_team in {v for v in owners.get("roles", {}).values() if str(v).startswith("@")}:
+        org, slug = role_team[1:].split("/", 1)
+        teams[role_team] = ({m["login"].lower() if isinstance(m, dict) else str(m).lower()
+                             for m in executor.github.list_team_members(org, slug)} if executor.github else set())
+    allowed, reason = commands.authorize(cmd, args.actor, teams, owners)
+    if not allowed:
+        audit.record(store, AuditEntry(at=utc_iso(now_utc()), actor=args.actor, action=cmd.name, reason=reason,
+                                       source=args.source, result="denied"))
+        print(f"denied: {reason}")
+        return 1
+    entry = commands.apply_command(cmd, args.actor, store, now_utc())
+    if args.pr and entry.details.get("requestKey"):
+        store.update("requests", entry.details["requestKey"], lambda v: dict(v, pr=args.pr))
+    print(json.dumps(entry.to_dict(), indent=2))
+    state = load_state(store)
+    executor.run([{"type": "set-variable", "name": "STAGING_INTAKE_ENABLED", "value": "false" if state.killSwitch else "true"},
+                  {"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if state.frozen else "false"}])
+    return 0
+
+
+def _revert_branch(incident_id, shas, title, body, args, executor):
+    """Create revert/<incident> from staging head with `git revert` of each sha (newest first) and open a PR."""
+    branch = f"revert/{incident_id}"
+    _git("fetch", "--quiet", "origin", STAGING_BRANCH)
+    _git("checkout", "--quiet", "-B", branch, f"origin/{STAGING_BRANCH}")
+    for sha in shas:
+        parents = _git("show", "-s", "--format=%P", sha).split()
+        extra = ["-m", "1"] if len(parents) > 1 else []
+        _git("revert", "--no-edit", *extra, sha)
+    if args.dry_run:
+        print(f"[dry-run] would push {branch} and open revert PR: {title}")
+        return None
+    _git("push", "--force", "origin", f"HEAD:refs/heads/{branch}")
+    pr = executor.github.create_pr(title=title, head=branch, base=STAGING_BRANCH, body=body)
+    executor.github.add_labels(pr["number"], ["revert", "staging-fix", "agent-authored"])
+    validation = os.environ.get("STAGING_VALIDATION_PIPELINE_ID", "")
+    if validation.isdigit() and executor.ado:
+        executor.ado.queue_build(int(validation), branch, {"mode": "verify-branch"})
+    return pr
+
+
+def cmd_revert_execute(args):
+    from . import incidents, revert
+    from .models import Incident, INCIDENT_REVERTING
+
+    store = _store(args)
+    now = now_utc()
+    executor = _executor(args, store, now=now)
+    incident = Incident.from_dict(store.get("incidents", args.incident).value)
+    run = store.get("runs", incident.runId)
+    commits = [StagingCommit.from_dict(c) for c in (run.value.get("window", []) if run else [])]
+    if args.rollback:
+        plan = revert.plan_rollback(commits, run.value.get("lkgSha", "") if run else "")
+    else:
+        if not incident.culprits:
+            print(f"{incident.id} has no confirmed culprit; use --rollback or confirm a culprit first")
+            return 1
+        plan = revert.plan_revert(commits, set(incident.culprits))
+    shas = plan.get("shas", []) + plan.get("mergeReverts", [])
+    body = (f"Automated revert for staging incident {incident.id}.\n\nReverted PRs (newest first): "
+            + ", ".join(f"#{n}" for n in plan.get("revert", [])) + f"\n\nReason: {plan.get('reason', '')}\n\n"
+            "The revert tree is built and BVT-validated (`mode=verify-branch`) before the Gatekeeper merges it.")
+    pr = _revert_branch(incident.id, shas, plan.get("title") or f"Revert staging incident {incident.id}", body,
+                        args, executor)
+    if pr is not None:
+        store.update("incidents", incident.id, lambda v: dict(v, revertPlan=dict(plan, revertPr=pr["number"])))
+        incidents.transition(store, incident.id, INCIDENT_REVERTING, args.actor, "revert PR opened", now)
+        for number in plan.get("revert", []):
+            executor.run([{"type": "notify", "pr": number, "channel": "pr-comment",
+                           "body": f"This PR is being reverted from `{STAGING_BRANCH}` by #{pr['number']} "
+                                   f"(incident {incident.id}). Re-land it as a new PR with the fix."}])
+    return 0
+
+
+def cmd_process_requests(args):
+    """Executes pending operator requests recorded by /commands and the dashboard."""
+    from . import lkg
+    from .models import LkgRecord
+
+    store = _store(args)
+    now = now_utc()
+    executor = _executor(args, store, now=now)
+    handled = 0
+    for key, stored in store.list("requests"):
+        request = stored.value
+        if request.get("status") != "pending":
+            continue
+        name, rargs, result = request["command"], request.get("args", []), "done"
+        try:
+            if name == "approve-revert":
+                sub = argparse.Namespace(**vars(args), incident=rargs[0], rollback=False, actor=request["actor"])
+                result = "done" if cmd_revert_execute(sub) == 0 else "failed"
+            elif name == "staging.rollback":
+                open_ids = [k for k, s in store.list("incidents") if s.value.get("state") not in ("resolved", "superseded")]
+                if not open_ids:
+                    result = "failed: no open incident to roll back"
+                else:
+                    sub = argparse.Namespace(**vars(args), incident=open_ids[-1], rollback=True, actor=request["actor"])
+                    result = "done" if cmd_revert_execute(sub) == 0 else "failed"
+            elif name in ("staging.run-now", "staging.sync", "promotion.promote"):
+                var = {"staging.run-now": "STAGING_VALIDATION_PIPELINE_ID", "staging.sync": "STAGING_SYNC_PIPELINE_ID",
+                       "promotion.promote": "STAGING_PROMOTION_PIPELINE_ID"}[name]
+                definition = os.environ.get(var, "")
+                params = {"force": "true"} if name != "staging.sync" else {}
+                if definition.isdigit() and executor.ado and not args.dry_run:
+                    executor.ado.queue_build(int(definition), STAGING_BRANCH if name != "staging.sync" else MAIN_BRANCH, params)
+                else:
+                    result = f"skipped: {var} not configured" if not definition.isdigit() else "dry-run"
+            elif name == "lkg.invalidate":
+                tag = rargs[0]
+                stored_lkg = store.get("lkg", tag)
+                if stored_lkg is None:
+                    result = f"failed: unknown LKG {tag}"
+                else:
+                    record = lkg.invalidate(LkgRecord.from_dict(stored_lkg.value), request.get("reason", ""))
+                    store.update("lkg", tag, lambda _: record.to_dict())
+                    latest = lkg.latest_promotable([LkgRecord.from_dict(s.value) for _, s in store.list("lkg")])
+                    store.update(STATE_TABLE, STATE_KEY, lambda v: dict(v, lkgSha=latest.sha if latest else "",
+                                                                         lkgTag=latest.tag if latest else ""),
+                                 default=PipelineState().to_dict())
+                    if latest and executor.github and not args.dry_run:
+                        executor.github.update_ref(f"tags/{LKG_POINTER_TAG}", latest.sha, force=True)
+            elif name in ("eject", "reject"):
+                promo = next((s.value for _, s in store.list("promotions") if s.value.get("state") == "open"), None)
+                if promo is None:
+                    result = "failed: no open promotion PR"
+                else:
+                    actions = [{"type": "close-pr", "pr": promo["pr"], "reason": f"{name}: {request.get('reason', '')}"},
+                               {"type": "recut-promotion", "manifestDeltaFrom": promo["pr"]}]
+                    if name == "eject":
+                        actions.insert(1, {"type": "mark-lkgs-not-promotable", "pr": promo["pr"],
+                                           "fromLkgSha": promo.get("lkgSha")})
+                    executor.run(actions)
+            elif name in ("agent-review.override", "agent-review.resolve"):
+                pr_number = request.get("pr")
+                if not pr_number:
+                    result = "failed: command must be issued on a PR"
+                elif executor.github and not args.dry_run:
+                    head = executor.github.get_pr(pr_number)["head"]["sha"]
+                    checks = (["winui-agent-review/primary", "winui-agent-review/verifier"] if not rargs or
+                              name == "agent-review.resolve" else [f"winui-agent-review/{rargs[0]}"])
+                    if name == "agent-review.resolve" and rargs and rargs[0] == "confirm":
+                        conclusion, title = "failure", f"Dispute resolved by @{request['actor']}: blocker confirmed"
+                    else:
+                        conclusion, title = "success", f"Overridden by @{request['actor']}"
+                    for check in checks:
+                        executor.github.create_check_run(head, check, conclusion, title, request.get("reason", ""))
+            else:
+                result = f"skipped: no processor for {name}"
+        except Exception as error:  # record and continue with the next request
+            result = f"failed: {error}"
+        store.update("requests", key, lambda v, r=result: dict(v, status=r if r != "done" else "done",
+                                                                processedAt=utc_iso(now)))
+        print(f"{name} {rargs}: {result}")
+        handled += 1
+    print(f"processed {handled} request(s)")
+    return 0
+
+
+def cmd_bvt_admission(args):
+    from . import bvt_admission
+
+    stats = _read_json(args.stats)
+    frozen = set(_read_json(args.frozen)) if args.frozen else set()
+    result = bvt_admission.evaluate(stats, frozen, now_utc())
+    _write_json(args.out, result)
+    print(json.dumps({k: len(v) for k, v in result.items() if isinstance(v, list)}))
+    return 0
+
+
+def cmd_audit_export(args):
+    from . import audit
+    from .models import parse_iso
+
+    rows = audit.export(_store(args), parse_iso(args.since), parse_iso(args.until))
+    _write_json(args.out, rows)
+    print(f"{len(rows)} audit entries")
+    return 0
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="agentstaging", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--store", default=None, help="file:<dir> or azuretable:<account>/<table>")
+    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "microsoft/microsoft-ui-xaml"))
+    parser.add_argument("--dry-run", action="store_true")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("intake"); p.add_argument("--event", required=True); p.set_defaults(func=cmd_intake)
+    p = sub.add_parser("validation-plan"); p.add_argument("--head", required=True); p.add_argument("--out", required=True)
+    p.add_argument("--force", action="store_true"); p.set_defaults(func=cmd_validation_plan)
+    p = sub.add_parser("validation-finish"); p.add_argument("--plan", required=True)
+    p.add_argument("--results", required=True); p.add_argument("--run-id", required=True)
+    p.add_argument("--url", default=""); p.add_argument("--out", default="run.json")
+    p.set_defaults(func=cmd_validation_finish)
+    p = sub.add_parser("lkg"); p.add_argument("action", choices=["latest"]); p.add_argument("--out")
+    p.set_defaults(func=cmd_lkg)
+    p = sub.add_parser("sync-main"); p.set_defaults(func=cmd_sync_main)
+    p = sub.add_parser("promotion-cut"); p.set_defaults(func=cmd_promotion_cut)
+    p = sub.add_parser("promotion-monitor"); p.set_defaults(func=cmd_promotion_monitor)
+    p = sub.add_parser("probe-plan"); p.add_argument("--incident", required=True); p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_probe_plan)
+    p = sub.add_parser("probe-record"); p.add_argument("--incident", required=True); p.add_argument("--sha", required=True)
+    p.add_argument("--result", required=True, choices=["pass", "fail", "unbuildable"]); p.set_defaults(func=cmd_probe_record)
+    p = sub.add_parser("review-decide"); p.add_argument("--primary", required=True); p.add_argument("--verifier")
+    p.add_argument("--head", required=True); p.add_argument("--base", required=True); p.add_argument("--started-at")
+    p.set_defaults(func=cmd_review_decide)
+    p = sub.add_parser("command"); p.add_argument("--text", required=True); p.add_argument("--actor", required=True)
+    p.add_argument("--source", default="github-comment"); p.add_argument("--pr", type=int)
+    p.set_defaults(func=cmd_command)
+    p = sub.add_parser("revert-execute"); p.add_argument("--incident", required=True)
+    p.add_argument("--rollback", action="store_true"); p.add_argument("--actor", default="gatekeeper")
+    p.set_defaults(func=cmd_revert_execute)
+    p = sub.add_parser("process-requests"); p.set_defaults(func=cmd_process_requests)
+    p = sub.add_parser("bvt-admission"); p.add_argument("--stats", required=True); p.add_argument("--frozen")
+    p.add_argument("--out", required=True); p.set_defaults(func=cmd_bvt_admission)
+    p = sub.add_parser("audit-export"); p.add_argument("--since", required=True); p.add_argument("--until", required=True)
+    p.add_argument("--out", required=True); p.set_defaults(func=cmd_audit_export)
+    for subparser in sub.choices.values():
+        subparser.add_argument("--store", dest="store", default=argparse.SUPPRESS)
+        subparser.add_argument("--repo", dest="repo", default=argparse.SUPPRESS)
+        subparser.add_argument("--dry-run", dest="dry_run", action="store_true", default=argparse.SUPPRESS)
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    return args.func(args)

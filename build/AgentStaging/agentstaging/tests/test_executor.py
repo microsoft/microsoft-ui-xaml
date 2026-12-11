@@ -1,0 +1,102 @@
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from agentstaging import config, promotion  # noqa: E402
+from agentstaging.executor import Executor, STATUS_MARKER, UnknownActionError  # noqa: E402
+from agentstaging.models import LkgRecord, PipelineState, utc_iso  # noqa: E402
+from agentstaging.store import FileStore  # noqa: E402
+
+NOW = datetime(2026, 12, 11, 4, 0, tzinfo=timezone.utc)
+
+
+class Recorder:
+    def __init__(self):
+        self.calls = []
+
+    def __getattr__(self, name):
+        def call(*args, **kwargs):
+            self.calls.append((name, args, kwargs))
+            if name in ("create_work_item", "create_pr"):
+                return {"id": 900, "number": 900}
+            if name == "get_pr":
+                return {"head": {"sha": "abc"}}
+            return {}
+        return call
+
+    def names(self):
+        return [c[0] for c in self.calls]
+
+
+class ExecutorTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = FileStore(self.tmp.name)
+        self.github, self.ado, self.teams = Recorder(), Recorder(), Recorder()
+        self.executor = Executor(False, self.github, self.ado, self.teams, self.store, config.load_owners(), NOW,
+                                 {"culprit": 7}, log=lambda *_: None)
+        self.store.create("promotions", "promote/20261211-0230", {"pr": 55, "state": "open", "lkgSha": "s2"})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_every_promotion_failure_action_has_a_handler(self):
+        record = {"pr": 55, "attempts": 0, "lkgSha": "s2"}
+        for kind in ("infra", "pre-existing-on-main", "batch-caused", "flaky"):
+            _, actions = promotion.on_promotion_failure(dict(record), kind, NOW)
+            self.executor.run(actions)
+        _, actions = promotion.on_promotion_failure(dict(record, attempts=2), "batch-caused", NOW)
+        self.executor.run(actions)
+        self.assertTrue(PipelineState.from_dict(self.store.get("state", "pipeline").value).promotionPaused)
+
+    def test_unknown_action_is_rejected(self):
+        with self.assertRaises(UnknownActionError):
+            self.executor.run([{"type": "push-to-promotion-pr"}])
+
+    def test_ado_task_is_created_once_then_updated(self):
+        action = {"type": "create-ado-task", "key": "INC-1", "tags": ["staging-break", "product"], "runId": "1"}
+        self.executor.run([action, dict(action)])
+        self.assertEqual(self.ado.names(), ["create_work_item", "update_work_item"])
+
+    def test_rerun_counts_are_recorded_on_the_promotion(self):
+        self.executor.run([{"type": "rerun-failed-jobs", "pr": 55, "buildId": 1234}] * 2)
+        self.assertEqual(self.store.get("promotions", "promote/20261211-0230").value["reruns"], {"1234": 2})
+
+    def test_status_comment_is_upserted_with_marker(self):
+        self.executor.run([{"type": "update-status-comment", "pr": 55, "summary": "Approvals 1/2."}])
+        name, args, _ = self.github.calls[-1]
+        self.assertEqual(name, "upsert_marked_comment")
+        self.assertEqual(args[1], STATUS_MARKER)
+
+    def test_mark_lkgs_not_promotable_from_promoted_lkg(self):
+        for i, sha in enumerate(("s1", "s2", "s3")):
+            self.store.create("lkg", f"staging-lkg/2026121{i}-0000", LkgRecord(
+                sha=sha, tag=f"staging-lkg/2026121{i}-0000", runId=str(i),
+                createdAt=utc_iso(NOW + timedelta(hours=i))).to_dict())
+        self.executor.run([{"type": "mark-lkgs-not-promotable", "pr": 55, "fromLkgSha": "s2"}])
+        flags = {s.value["sha"]: s.value["promotable"] for _, s in self.store.list("lkg")}
+        self.assertEqual(flags, {"s1": True, "s2": False, "s3": False})
+
+    def test_revert_needs_approval_by_default(self):
+        self.executor.run([{"type": "revert", "incident": None, "approvalRequired": True, "pr": 10}])
+        self.assertIn("post_card", self.teams.names())
+        self.assertNotIn("queue_build", self.ado.names())
+
+    def test_culprit_search_queues_pipeline(self):
+        self.executor.run([{"type": "culprit-search", "incident": "INC-1", "lkgSha": "s1"}])
+        self.assertEqual(self.ado.calls[-1][0], "queue_build")
+        self.assertEqual(self.ado.calls[-1][1][0], 7)
+
+    def test_dry_run_sends_nothing_but_updates_scratch_state(self):
+        dry = Executor(True, self.github, self.ado, self.teams, self.store, {}, NOW, log=lambda *_: None)
+        dry.run([{"type": "merge", "pr": 55, "sha": "abc"}, {"type": "freeze"}])
+        self.assertEqual(self.github.calls, [])
+        self.assertTrue(PipelineState.from_dict(self.store.get("state", "pipeline").value).frozen)
+
+
+if __name__ == "__main__":
+    unittest.main()
