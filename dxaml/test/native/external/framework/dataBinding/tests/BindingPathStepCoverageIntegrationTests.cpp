@@ -609,16 +609,10 @@ void BindingPathStepCoverageIntegrationTests::VerifyMapLookupFailureReportsBindi
     {
         BindingFailedRecorder recorder;
 
+        // A failing map lookup is reported through the binding (fallback/last value, BindingFailed), never to the caller.
         auto setDataContext = [](TextBlock^ target, Object^ dataContext)
         {
-            try
-            {
-                target->DataContext = dataContext;
-            }
-            catch (Platform::Exception^ e)
-            {
-                LOG_OUTPUT(L"Setting DataContext surfaced 0x%08X", static_cast<unsigned int>(e->HResult));
-            }
+            VERIFY_ARE_EQUAL(S_OK, Helpers::CaptureHResult([&]() { target->DataContext = dataContext; }));
         };
 
         auto goodMap = ref new PropertySet();

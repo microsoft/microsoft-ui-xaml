@@ -762,11 +762,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_NOT_NULL(flyout);
             newCalendarView = dynamic_cast<xaml_controls::CalendarView^>(flyout->Content);
             VERIFY_IS_NOT_NULL(newCalendarView);
-            Microsoft::WRL::ComPtr<IUnknown> oldIdentity;
-            Microsoft::WRL::ComPtr<IUnknown> newIdentity;
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(oldCalendarView)->QueryInterface(IID_PPV_ARGS(&oldIdentity)));
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(newCalendarView)->QueryInterface(IID_PPV_ARGS(&newIdentity)));
-            VERIFY_ARE_NOT_EQUAL(oldIdentity.Get(), newIdentity.Get());
+            VERIFY_IS_FALSE(AreSameObject(oldCalendarView, newCalendarView));
 
             LOG_OUTPUT(L"Selecting a date in the replaced template's CalendarView does not change Date.");
             VERIFY_ARE_EQUAL(static_cast<int>(xaml_controls::CalendarViewSelectionMode::Single), static_cast<int>(oldCalendarView->SelectionMode));

@@ -12,7 +12,7 @@
 #include "TestCleanupWrapper.h"
 #include <WUCRenderingScopeGuard.h>
 #include <Collection.h>
-#include "..\..\..\framework\FrameworkTestHelpers.h"
+#include <ControlHelper.h>
 
 using namespace Platform;
 using namespace Microsoft::UI::Composition;
@@ -172,8 +172,8 @@ void XamlLightTests::LightsCollectionIsCreatedOnFirstRead()
         auto border = ref new Border();
         auto lights = border->Lights;
         firstReadIsEmpty = lights != nullptr && lights->Size == 0;
-        secondReadIsSameCollection = Microsoft::UI::Xaml::Tests::Framework::Helpers::AreSameObject(border->Lights, lights);
-        otherElementHasOwnCollection = !Microsoft::UI::Xaml::Tests::Framework::Helpers::AreSameObject((ref new Border())->Lights, lights);
+        secondReadIsSameCollection = ControlHelper::AreSameObject(border->Lights, lights);
+        otherElementHasOwnCollection = !ControlHelper::AreSameObject((ref new Border())->Lights, lights);
     });
 
     VERIFY_IS_TRUE(firstReadIsEmpty);

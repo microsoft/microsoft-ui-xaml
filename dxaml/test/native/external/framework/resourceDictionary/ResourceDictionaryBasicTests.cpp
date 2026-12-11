@@ -6448,7 +6448,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
             // RDExtendingSource.xaml merges a dictionary whose Source is this Source string followed by ".xaml".
             const std::wstring extendingUri = std::wstring(c_rdResourceFolderUri) + L"RDExtendingSource.xaml";
 
-                        ForEachParserRoute([&]()
+            ForEachParserRoute([&]()
             {
                 struct
                 {
@@ -6539,7 +6539,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
                 Microsoft::UI::Colors::Purple, Microsoft::UI::Colors::Yellow, Microsoft::UI::Colors::Cyan, Microsoft::UI::Colors::Magenta };
             const std::wstring largeUri = std::wstring(c_rdResourceFolderUri) + L"RDLargeKeyed.xaml";
 
-                        ForEachParserRoute([&]()
+            ForEachParserRoute([&]()
             {
                 struct
                 {
@@ -6684,7 +6684,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
                         if (brokenDictionary)
                         {
                             r.brokenLookup = CaptureHResult([&]() { brokenDictionary->Lookup(L"Broken1"); });
-                                                        r.brokenLookupAgain = CaptureHResult([&]() { brokenDictionary->Lookup(L"Broken2"); });
+                            r.brokenLookupAgain = CaptureHResult([&]() { brokenDictionary->Lookup(L"Broken2"); });
                         }
                         // Release the dictionaries whose nested dictionary could not be replayed.
                         brokenDictionary = nullptr;
@@ -6753,7 +6753,7 @@ namespace Microsoft { namespace UI { namespace Xaml {
                     L"</StackPanel></Grid>";
             };
 
-                                ForEachParserRoute([&]()
+            ForEachParserRoute([&]()
             {
                 for (bool deferredChildDictionary : { true, false })
                 {

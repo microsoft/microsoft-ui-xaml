@@ -336,7 +336,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyLargeDeferredDictionariesUndeferOnSizeAndNestedKeyedDictionary)
-                TEST_METHOD_PROPERTY(L"Description", L"Large deferred dictionaries (a root dictionary, one with an x:ConnectionId item, and a theme dictionary with a nested keyed dictionary) resolve every key, report all items in Size, and return the nested dictionary with its own resource, on both parser routes; a nested dictionary whose Source is missing makes the load fail on the XBFv2 route, and every lookup in its deferred theme dictionary fail on the text route.")
+                TEST_METHOD_PROPERTY(L"Description", L"Large deferred dictionaries (a root dictionary, one with an x:ConnectionId item, and a theme dictionary with a nested keyed dictionary) resolve keys looked up before and after Size, report all items in Size, and return the nested dictionary with its own resource, on both parser routes; a nested dictionary whose Source is missing makes the load fail on the XBFv2 route, and lookups in its deferred theme dictionary fail on the text route.")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyDeferredDictionaryResolvesNonShareableOuterResource)

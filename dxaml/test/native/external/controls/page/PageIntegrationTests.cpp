@@ -14,7 +14,6 @@
 
 #include "FileLoader.h"
 #include "WUCRenderingScopeGuard.h"
-#include "..\..\framework\FrameworkTestHelpers.h"
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Media;
@@ -397,20 +396,29 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             auto grid = ref new xaml_controls::Grid();
             auto rejectedPanel = ref new xaml_controls::SwapChainBackgroundPanel();
-            gridAppendResult = Framework::Helpers::CaptureHResult([&]()
+            try
             {
                 grid->Children->Append(rejectedPanel);
-            });
+            }
+            catch (Platform::Exception^ e)
+            {
+                gridAppendResult = e->HResult;
+            }
             gridChildCount = grid->Children->Size;
             rejectedPanelHasParent = rejectedPanel->Parent != nullptr;
 
             auto page = ref new xaml_controls::Page();
             auto acceptedPanel = ref new xaml_controls::SwapChainBackgroundPanel();
-            pageContentResult = Framework::Helpers::CaptureHResult([&]()
+            try
             {
                 page->Content = acceptedPanel;
-            });
-            pageHasPanelContent = Framework::Helpers::AreSameObject(page->Content, acceptedPanel);
+                pageContentResult = S_OK;
+            }
+            catch (Platform::Exception^ e)
+            {
+                pageContentResult = e->HResult;
+            }
+            pageHasPanelContent = ControlHelper::AreSameObject(page->Content, acceptedPanel);
         });
 
         LOG_OUTPUT(L"A SwapChainBackgroundPanel can't be a child of a Grid: the append fails and leaves the panel without a parent.");
