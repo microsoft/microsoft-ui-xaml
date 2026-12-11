@@ -43,7 +43,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ScrollViewShared
             int value = 0;
             if (!SystemParametersInfoGet(SPI_GETCLIENTAREAANIMATION, 0, ref value, 0))
             {
-                Verify.Fail($"SystemParametersInfo(SPI_GETCLIENTAREAANIMATION) failed: {Marshal.GetLastWin32Error()}");
+                // Stop here even where Verify failures do not throw (MUXControlsTestApp): continuing with a wrong original
+                // value would leave the OS animations setting off after the toggling test.
+                ThrowSystemParametersInfoFailure("SPI_GETCLIENTAREAANIMATION");
             }
             return value != 0;
         }
@@ -57,8 +59,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ScrollViewShared
             Log.Comment("SystemParametersInfo(SPI_SETCLIENTAREAANIMATION, False)");
             if (!SystemParametersInfoSet(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(0), SPIF_SENDCHANGE))
             {
-                Verify.Fail($"SystemParametersInfo(SPI_SETCLIENTAREAANIMATION) failed: {Marshal.GetLastWin32Error()}");
+                ThrowSystemParametersInfoFailure("SPI_SETCLIENTAREAANIMATION");
             }
+        }
+
+        private static void ThrowSystemParametersInfoFailure(string action)
+        {
+            string message = $"SystemParametersInfo({action}) failed: {Marshal.GetLastWin32Error()}";
+            Verify.Fail(message);
+            throw new InvalidOperationException(message);
         }
 
         public static void RestoreClientAreaAnimationIfNeeded()
