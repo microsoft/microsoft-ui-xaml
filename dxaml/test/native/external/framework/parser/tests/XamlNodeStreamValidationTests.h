@@ -94,12 +94,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(LooseTextWithoutContentWrapperIsRejectedOnBothRoutes)
-            TEST_METHOD_PROPERTY(L"Description", L"Loose text loads as TextBlock content, while loose text in a native collection content property (StackPanel) and in a ResourceDictionary fails with a positioned parse error.")
+            TEST_METHOD_PROPERTY(L"Description", L"Loose text loads as TextBlock content, while loose text in a native collection content property (StackPanel) and in a ResourceDictionary fails with a positioned parse error (StackPanel errors also name the type).")
         END_TEST_METHOD()
 
 
         BEGIN_TEST_METHOD(ExtensionEnumAcceptsNumericAndEmptyTokensOnBothRoutes)
-            TEST_METHOD_PROPERTY(L"Description", L"An enum property of a type from the extension metadata provider (Pivot.HeaderFocusVisualPlacement) accepts a member name, a numeric value and comma-separated flags with an empty token.")
+            TEST_METHOD_PROPERTY(L"Description", L"An enum property of a type from the extension metadata provider (Pivot.HeaderFocusVisualPlacement) accepts a member name, a numeric value and comma-separated flags (combined with OR, in either order) with an empty token.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(LegacyXbfWithUnresolvableTypeIsRejectedOnBinaryRoute)

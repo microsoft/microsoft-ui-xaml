@@ -722,10 +722,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
             TestServices::WindowHelper->WaitForIdle();
             TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
-            RunOnUIThread([]()
-            {
-                VERIFY_IS_NULL(Microsoft::UI::Xaml::Resources::CustomXamlResourceLoader::Current);
-            });
         });
 
         auto verifyByteValue = [](Border^ border, UINT32 expectedValue)

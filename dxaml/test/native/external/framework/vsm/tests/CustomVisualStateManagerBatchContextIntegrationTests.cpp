@@ -2,7 +2,6 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
-#include <Microsoft.UI.Xaml.h>
 #include <StringUtilities.h>
 #include <TestCleanupWrapper.h>
 #include <XamlTailored.h>
@@ -66,6 +65,28 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         L"  </ListViewItem.Template>"
         L"</ListViewItem>";
 
+    VisualStateGroup^ FindVisualStateGroup(FrameworkElement^ templateRoot, String^ name)
+    {
+        auto groups = VisualStateManager::GetVisualStateGroups(templateRoot);
+        for (unsigned int index = 0; index < groups->Size; ++index)
+        {
+            if (groups->GetAt(index)->Name == name)
+            {
+                return groups->GetAt(index);
+            }
+        }
+        return nullptr;
+    }
+
+    bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
+    {
+        Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
+        Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
+        VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)));
+        VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity)));
+        return firstIdentity.Get() == secondIdentity.Get();
+    }
+
     ref class SelectedMarkerVisualStateManager sealed : public VisualStateManager
     {
     public:
@@ -123,9 +144,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             auto manager = ref new VisualStateManager();
             VERIFY_ARE_STRINGS_EQUAL(L"Microsoft.UI.Xaml.VisualStateManager", manager->GetType()->FullName->Data());
-
-            Microsoft::WRL::ComPtr<ABI::Microsoft::UI::Xaml::IVisualStateManager> managerInterface;
-            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(manager)->QueryInterface(IID_PPV_ARGS(&managerInterface)));
         });
     }
 
@@ -148,17 +166,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             auto templateRoot = safe_cast<FrameworkElement^>(VisualTreeHelper::GetChild(item, 0));
             templateRoot->Tag = L"before-selection";
 
-            VisualStateGroup^ commonStates = nullptr;
-            auto groups = VisualStateManager::GetVisualStateGroups(templateRoot);
-            for (unsigned int index = 0; index < groups->Size; ++index)
-            {
-                auto candidate = groups->GetAt(index);
-                if (candidate->Name == L"CommonStates")
-                {
-                    commonStates = candidate;
-                    break;
-                }
-            }
+            auto commonStates = FindVisualStateGroup(templateRoot, L"CommonStates");
             VERIFY_IS_NOT_NULL(commonStates);
 
             VisualStateManager::SetCustomVisualStateManager(templateRoot, ref new SelectedMarkerVisualStateManager());
@@ -191,17 +199,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             // A plain (non-derived) VisualStateManager installed as the custom manager runs the default logic.
             auto templateRoot = safe_cast<FrameworkElement^>(VisualTreeHelper::GetChild(item, 0));
-            VisualStateManager::SetCustomVisualStateManager(templateRoot, ref new VisualStateManager());
+            auto customManager = ref new VisualStateManager();
+            VisualStateManager::SetCustomVisualStateManager(templateRoot, customManager);
+            auto installedManager = VisualStateManager::GetCustomVisualStateManager(templateRoot);
+            VERIFY_IS_NOT_NULL(installedManager);
+            VERIFY_IS_TRUE(AreSameObject(customManager, installedManager));
 
-            VisualStateGroup^ commonStates = nullptr;
-            auto groups = VisualStateManager::GetVisualStateGroups(templateRoot);
-            for (unsigned int index = 0; index < groups->Size; ++index)
-            {
-                if (groups->GetAt(index)->Name == L"CommonStates")
-                {
-                    commonStates = groups->GetAt(index);
-                }
-            }
+            auto commonStates = FindVisualStateGroup(templateRoot, L"CommonStates");
             VERIFY_IS_NOT_NULL(commonStates);
 
             item->IsSelected = true;

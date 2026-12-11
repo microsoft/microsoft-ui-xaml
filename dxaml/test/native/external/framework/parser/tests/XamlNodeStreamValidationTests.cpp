@@ -444,7 +444,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             // Native collection content property (UIElementCollection) without a text content wrapper.
             VerifyLoadFailsWithMessage(
                 L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>loose text</StackPanel>",
-                { L"StackPanel" });
+                { L"StackPanel", L"[Line: 1 Position: 79]" });
             // Dictionary content.
             VerifyLoadFailsWithMessage(
                 L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>loose text</ResourceDictionary>",
@@ -460,10 +460,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             // Pivot is described by the extension metadata provider; its enum text accepts names, numbers and
             // comma-separated flags, skipping empty tokens.
-            const wchar_t* values[] = { L"ItemHeaders", L"1", L"ItemHeaders,,SelectedItemHeader", L"SelectedItemHeader" };
+            const wchar_t* values[] = { L"ItemHeaders", L"1", L"ItemHeaders,,SelectedItemHeader", L"SelectedItemHeader,,ItemHeaders", L"SelectedItemHeader" };
             const PivotHeaderFocusVisualPlacement expected[] =
             {
                 PivotHeaderFocusVisualPlacement::ItemHeaders,
+                PivotHeaderFocusVisualPlacement::SelectedItemHeader,
                 PivotHeaderFocusVisualPlacement::SelectedItemHeader,
                 PivotHeaderFocusVisualPlacement::SelectedItemHeader,
                 PivotHeaderFocusVisualPlacement::SelectedItemHeader,
