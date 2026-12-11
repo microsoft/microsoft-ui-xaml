@@ -42,8 +42,11 @@ public static void InvalidateViewport(UIElement element)
 |---|---|
 | `ArgumentException` | `element` is `null`. |
 | `COMException` (`E_FAIL`) | `element` hasn't been registered with `RegisterAsScrollPort`. |
+| `COMException` (`RPC_E_WRONG_THREAD`) | The calling thread does not own `element`. |
 
 ### Remarks
+
+Call this method on the UI thread that owns `element`.
 
 Call this method after content inside a scroll port moves without a layout pass. You don't need
 to call it for `ScrollViewer`, `ScrollView`, or `ScrollPresenter`.
