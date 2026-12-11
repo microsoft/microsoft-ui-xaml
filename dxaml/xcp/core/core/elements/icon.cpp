@@ -20,7 +20,7 @@ bool IsFontIconNoGridOptimizationEnabled()
 
 bool IsSymbolIconNoGridOptimizationEnabled()
 {
-    return OptionalChangeState::IsIconNoGridOptimizationEnabled();
+    return OptionalChangeState::IsSymbolIconNoGridOptimizationEnabled();
 }
 
 bool IsBitmapIconNoGridOptimizationEnabled()

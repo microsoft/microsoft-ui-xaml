@@ -89,7 +89,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         WEX::Common::String perfOptIn;
         VERIFY_SUCCEEDED(WEX::TestExecution::TestData::TryGetValue(L"PerfOptIn", perfOptIn));
         const bool noGrid = perfOptIn.CompareNoCase(L"true") == 0 ||
-            xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::IconNoGridOptimization);
+            xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::SymbolIconNoGridOptimization);
 
         RunOnUIThread([&]()
         {
