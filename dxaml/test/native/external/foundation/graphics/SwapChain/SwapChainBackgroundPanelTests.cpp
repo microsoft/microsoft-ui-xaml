@@ -54,8 +54,8 @@ namespace
             return swapChain;
         }
 
-        // A hardware D3D device is an environment precondition: without one the test is skipped, not failed. Returns false
-        // (after logging Skipped) when no device can be created.
+        // A hardware D3D device is an environment precondition: when the machine has none the test is skipped, not failed.
+        // Returns false (after logging Skipped) in that case; any other device creation failure fails the test.
         bool HasDeviceOrSkip()
         {
             if (m_d3dDevice == nullptr)
@@ -71,12 +71,13 @@ namespace
                     &m_d3dDevice,
                     nullptr,
                     nullptr);
-                if (FAILED(hr))
+                if (hr == DXGI_ERROR_UNSUPPORTED || hr == DXGI_ERROR_SDK_COMPONENT_MISSING || hr == DXGI_ERROR_NOT_CURRENTLY_AVAILABLE)
                 {
                     LOG_OUTPUT(L"No hardware D3D11 device on this machine (0x%08x); skipping.", hr);
                     WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped);
                     return false;
                 }
+                LogThrow_IfFailed(hr);
             }
             return true;
         }
@@ -328,7 +329,8 @@ void SwapChainBackgroundPanelTests::SetSwapChainOffUIThreadFails()
     VERIFY_ARE_EQUAL(baseline + 1, ReferenceCount(swapChain.Get()));
 
     // The work item owns everything it touches, so a late worker never references destroyed stack state.
-    // The worker releases its reference to the panel before it signals, so the panel is never released off the UI thread.
+    // The worker releases its reference to the panel before it signals, so on the normal path the panel is not released
+    // off the UI thread (if the wait timed out, the late worker would still release it on the thread pool).
     struct OffThreadResult
     {
         Microsoft::WRL::ComPtr<ISwapChainBackgroundPanelNative> native;

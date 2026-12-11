@@ -173,77 +173,61 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        // Collected on the UIA client thread and verified on the test thread.
-        struct SiblingWalk
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
         {
-            bool found = false;
-            HRESULT walkerResult = E_PENDING;
-            HRESULT previousResults[3] = { E_PENDING, E_PENDING, E_PENDING };
-            HRESULT nextResults[3] = { E_PENDING, E_PENDING, E_PENDING };
-            bool previousOfLastIsMiddle = false;
-            bool previousOfMiddleIsFirst = false;
-            bool previousOfFirstIsNull = false;
-            bool nextOfFirstIsMiddle = false;
-            bool nextOfMiddleIsLast = false;
-            bool nextOfLastIsNull = false;
-        };
-        SiblingWalk walk;
-        UiaClientScope client;
-        client.Run([&](IUIAutomation* automation, IUIAutomationElement* host, RecordingUiaEventHandler*)
-        {
+            auto automation = CreateUiaClient();
+            auto host = GetHostElement(automation.Get());
             wrl::ComPtr<IUIAutomationTreeWalker> walker;
-            walk.walkerResult = automation->get_RawViewWalker(&walker);
+            VERIFY_SUCCEEDED(automation->get_RawViewWalker(&walker));
 
-            auto first = FindByAutomationId(automation, host, L"RootSiblingFirst");
-            auto middle = FindByAutomationId(automation, host, L"RootSiblingMiddle");
-            auto last = FindByAutomationId(automation, host, L"RootSiblingLast");
-            walk.found = walker && first && middle && last;
-            if (!walk.found)
+            LOG_OUTPUT(L"The last child of the list is its last item, and its first child is its first item.");
+            auto list = FindByAutomationId(automation.Get(), host.Get(), L"NavigationList");
+            VERIFY_IS_NOT_NULL(list.Get());
+            if (list)
             {
-                return;
+                wrl::ComPtr<IUIAutomationElement> last;
+                VERIFY_SUCCEEDED(walker->GetLastChildElement(list.Get(), &last));
+                VerifyTextEquals(L"Item3", GetCurrentName(last.Get()));
+                wrl::ComPtr<IUIAutomationElement> first;
+                VERIFY_SUCCEEDED(walker->GetFirstChildElement(list.Get(), &first));
+                VerifyTextEquals(L"Item1", GetCurrentName(first.Get()));
+                if (last)
+                {
+                    wrl::ComPtr<IUIAutomationElement> afterLast;
+                    VERIFY_SUCCEEDED(walker->GetNextSiblingElement(last.Get(), &afterLast));
+                    VERIFY_IS_NULL(afterLast.Get());
+                }
             }
 
-            wrl::ComPtr<IUIAutomationElement> previousOfLast;
-            walk.previousResults[0] = walker->GetPreviousSiblingElement(last.Get(), &previousOfLast);
-            walk.previousOfLastIsMiddle = AreSameElement(automation, previousOfLast.Get(), middle.Get());
-            wrl::ComPtr<IUIAutomationElement> previousOfMiddle;
-            walk.previousResults[1] = walker->GetPreviousSiblingElement(middle.Get(), &previousOfMiddle);
-            walk.previousOfMiddleIsFirst = AreSameElement(automation, previousOfMiddle.Get(), first.Get());
-            wrl::ComPtr<IUIAutomationElement> previousOfFirst;
-            walk.previousResults[2] = walker->GetPreviousSiblingElement(first.Get(), &previousOfFirst);
-            walk.previousOfFirstIsNull = previousOfFirst.Get() == nullptr;
+            LOG_OUTPUT(L"An element without children has no last child.");
+            auto leaf = FindByAutomationId(automation.Get(), host.Get(), L"LeafButton");
+            VERIFY_IS_NOT_NULL(leaf.Get());
+            if (leaf)
+            {
+                wrl::ComPtr<IUIAutomationElement> leafLast;
+                VERIFY_SUCCEEDED(walker->GetLastChildElement(leaf.Get(), &leafLast));
+                VERIFY_IS_NULL(leafLast.Get());
+            }
 
-            wrl::ComPtr<IUIAutomationElement> nextOfFirst;
-            walk.nextResults[0] = walker->GetNextSiblingElement(first.Get(), &nextOfFirst);
-            walk.nextOfFirstIsMiddle = AreSameElement(automation, nextOfFirst.Get(), middle.Get());
-            wrl::ComPtr<IUIAutomationElement> nextOfMiddle;
-            walk.nextResults[1] = walker->GetNextSiblingElement(middle.Get(), &nextOfMiddle);
-            walk.nextOfMiddleIsLast = AreSameElement(automation, nextOfMiddle.Get(), last.Get());
-            wrl::ComPtr<IUIAutomationElement> nextOfLast;
-            walk.nextResults[2] = walker->GetNextSiblingElement(last.Get(), &nextOfLast);
-            walk.nextOfLastIsNull = nextOfLast.Get() == nullptr;
+            LOG_OUTPUT(L"A TextBox, whose text is provided by a windowless control, has a last child with no next sibling.");
+            auto textBox = FindByAutomationId(automation.Get(), host.Get(), L"NavigationTextBox");
+            VERIFY_IS_NOT_NULL(textBox.Get());
+            if (textBox)
+            {
+                wrl::ComPtr<IUIAutomationElement> textLast;
+                VERIFY_SUCCEEDED(walker->GetLastChildElement(textBox.Get(), &textLast));
+                VERIFY_IS_NOT_NULL(textLast.Get());
+                if (textLast)
+                {
+                    wrl::ComPtr<IUIAutomationElement> afterTextLast;
+                    VERIFY_SUCCEEDED(walker->GetNextSiblingElement(textLast.Get(), &afterTextLast));
+                    VERIFY_IS_NULL(afterTextLast.Get());
+                    wrl::ComPtr<IUIAutomationElement> textLastParent;
+                    VERIFY_SUCCEEDED(walker->GetParentElement(textLast.Get(), &textLastParent));
+                    VERIFY_IS_TRUE(AreSameElement(automation.Get(), textLastParent.Get(), textBox.Get()));
+                }
+            }
         });
-
-        VERIFY_SUCCEEDED(walk.walkerResult);
-        VERIFY_IS_TRUE(walk.found);
-
-        LOG_OUTPUT(L"Previous siblings walk from the last button back to the first one.");
-        for (const HRESULT result : walk.previousResults)
-        {
-            VERIFY_SUCCEEDED(result);
-        }
-        VERIFY_IS_TRUE(walk.previousOfLastIsMiddle);
-        VERIFY_IS_TRUE(walk.previousOfMiddleIsFirst);
-        VERIFY_IS_TRUE(walk.previousOfFirstIsNull);
-
-        LOG_OUTPUT(L"Next siblings walk the other way, and the last button has no next sibling.");
-        for (const HRESULT result : walk.nextResults)
-        {
-            VERIFY_SUCCEEDED(result);
-        }
-        VERIFY_IS_TRUE(walk.nextOfFirstIsMiddle);
-        VERIFY_IS_TRUE(walk.nextOfMiddleIsLast);
-        VERIFY_IS_TRUE(walk.nextOfLastIsNull);
     }
 
     void UIAWrapperNavigationIntegrationTests::VerifyTextBoxChildrenWalkBackToFirstChild()
@@ -664,42 +648,77 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        // Collected on the UIA client thread and verified on the test thread.
+        struct SiblingWalk
         {
-            auto automation = CreateUiaClient();
-            auto host = GetHostElement(automation.Get());
+            bool found = false;
+            HRESULT walkerResult = E_PENDING;
+            HRESULT previousResults[3] = { E_PENDING, E_PENDING, E_PENDING };
+            HRESULT nextResults[3] = { E_PENDING, E_PENDING, E_PENDING };
+            bool previousOfLastIsMiddle = false;
+            bool previousOfMiddleIsFirst = false;
+            bool previousOfFirstIsNull = false;
+            bool nextOfFirstIsMiddle = false;
+            bool nextOfMiddleIsLast = false;
+            bool nextOfLastIsNull = false;
+        };
+        SiblingWalk walk;
+        UiaClientScope client;
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement* host, RecordingUiaEventHandler*)
+        {
             wrl::ComPtr<IUIAutomationTreeWalker> walker;
-            VERIFY_SUCCEEDED(automation->get_RawViewWalker(&walker));
+            walk.walkerResult = automation->get_RawViewWalker(&walker);
 
-            auto first = FindByAutomationId(automation.Get(), host.Get(), L"RootSiblingFirst");
-            auto middle = FindByAutomationId(automation.Get(), host.Get(), L"RootSiblingMiddle");
-            auto last = FindByAutomationId(automation.Get(), host.Get(), L"RootSiblingLast");
-            VERIFY_IS_NOT_NULL(first.Get());
-            VERIFY_IS_NOT_NULL(middle.Get());
-            VERIFY_IS_NOT_NULL(last.Get());
+            auto first = FindByAutomationId(automation, host, L"RootSiblingFirst");
+            auto middle = FindByAutomationId(automation, host, L"RootSiblingMiddle");
+            auto last = FindByAutomationId(automation, host, L"RootSiblingLast");
+            walk.found = walker && first && middle && last;
+            if (!walk.found)
+            {
+                return;
+            }
 
-            LOG_OUTPUT(L"Previous siblings walk from the last button back to the first one.");
             wrl::ComPtr<IUIAutomationElement> previousOfLast;
-            VERIFY_SUCCEEDED(walker->GetPreviousSiblingElement(last.Get(), &previousOfLast));
-            VERIFY_IS_TRUE(AreSameElement(automation.Get(), previousOfLast.Get(), middle.Get()));
+            walk.previousResults[0] = walker->GetPreviousSiblingElement(last.Get(), &previousOfLast);
+            walk.previousOfLastIsMiddle = AreSameElement(automation, previousOfLast.Get(), middle.Get());
             wrl::ComPtr<IUIAutomationElement> previousOfMiddle;
-            VERIFY_SUCCEEDED(walker->GetPreviousSiblingElement(middle.Get(), &previousOfMiddle));
-            VERIFY_IS_TRUE(AreSameElement(automation.Get(), previousOfMiddle.Get(), first.Get()));
+            walk.previousResults[1] = walker->GetPreviousSiblingElement(middle.Get(), &previousOfMiddle);
+            walk.previousOfMiddleIsFirst = AreSameElement(automation, previousOfMiddle.Get(), first.Get());
             wrl::ComPtr<IUIAutomationElement> previousOfFirst;
-            VERIFY_SUCCEEDED(walker->GetPreviousSiblingElement(first.Get(), &previousOfFirst));
-            VERIFY_IS_NULL(previousOfFirst.Get());
+            walk.previousResults[2] = walker->GetPreviousSiblingElement(first.Get(), &previousOfFirst);
+            walk.previousOfFirstIsNull = previousOfFirst.Get() == nullptr;
 
-            LOG_OUTPUT(L"Next siblings walk the other way, and the last button has no next sibling.");
             wrl::ComPtr<IUIAutomationElement> nextOfFirst;
-            VERIFY_SUCCEEDED(walker->GetNextSiblingElement(first.Get(), &nextOfFirst));
-            VERIFY_IS_TRUE(AreSameElement(automation.Get(), nextOfFirst.Get(), middle.Get()));
+            walk.nextResults[0] = walker->GetNextSiblingElement(first.Get(), &nextOfFirst);
+            walk.nextOfFirstIsMiddle = AreSameElement(automation, nextOfFirst.Get(), middle.Get());
             wrl::ComPtr<IUIAutomationElement> nextOfMiddle;
-            VERIFY_SUCCEEDED(walker->GetNextSiblingElement(middle.Get(), &nextOfMiddle));
-            VERIFY_IS_TRUE(AreSameElement(automation.Get(), nextOfMiddle.Get(), last.Get()));
+            walk.nextResults[1] = walker->GetNextSiblingElement(middle.Get(), &nextOfMiddle);
+            walk.nextOfMiddleIsLast = AreSameElement(automation, nextOfMiddle.Get(), last.Get());
             wrl::ComPtr<IUIAutomationElement> nextOfLast;
-            VERIFY_SUCCEEDED(walker->GetNextSiblingElement(last.Get(), &nextOfLast));
-            VERIFY_IS_NULL(nextOfLast.Get());
+            walk.nextResults[2] = walker->GetNextSiblingElement(last.Get(), &nextOfLast);
+            walk.nextOfLastIsNull = nextOfLast.Get() == nullptr;
         });
+
+        VERIFY_SUCCEEDED(walk.walkerResult);
+        VERIFY_IS_TRUE(walk.found);
+
+        LOG_OUTPUT(L"Previous siblings walk from the last button back to the first one.");
+        for (const HRESULT result : walk.previousResults)
+        {
+            VERIFY_SUCCEEDED(result);
+        }
+        VERIFY_IS_TRUE(walk.previousOfLastIsMiddle);
+        VERIFY_IS_TRUE(walk.previousOfMiddleIsFirst);
+        VERIFY_IS_TRUE(walk.previousOfFirstIsNull);
+
+        LOG_OUTPUT(L"Next siblings walk the other way, and the last button has no next sibling.");
+        for (const HRESULT result : walk.nextResults)
+        {
+            VERIFY_SUCCEEDED(result);
+        }
+        VERIFY_IS_TRUE(walk.nextOfFirstIsMiddle);
+        VERIFY_IS_TRUE(walk.nextOfMiddleIsLast);
+        VERIFY_IS_TRUE(walk.nextOfLastIsNull);
     }
 
 } } } } } }
