@@ -270,9 +270,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         // Expected: a large step selects the middle of the next colour name's hue range. That range has (360 - upper) +
         //     (lower + 1) hues; when its part above 0 is the longer one (checked as a precondition) its middle lies past
         //     359 and wraps to upper + length / 2 - 360 (within 2 hues: the step works in whole hues), which is inside
-        //     0..lower and has the wrapped colour name. Saturation and value stay 40%.
+        //     0..lower and has the wrapped colour name. Saturation and value stay 40%. Ctrl+Left then steps back out of that
+        //     range, across 0, to the previous colour name: a hue between lower and upper with a different name.
         // Failure means: ColorHelpers FindNextNamedColor no longer brings a middle that lies past the maximum hue back into
-        //     the 0..359 range (it would select a hue above 359), or no longer finds the middle of a range that wraps around 0.
+        //     the 0..359 range (it would select a hue above 359), no longer finds the middle of a range that wraps around 0,
+        //     or stops a large step before it reaches a different colour name.
         [TestMethod]
         public void VerifyLargeHueStepIntoRangeWrappingZeroSelectsItsMiddle()
         {
@@ -323,6 +325,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual(wrapName, resultValues["name"], "The selected colour has the wrapped colour name.");
                 Verify.AreEqual("40", resultValues["saturation"], "Saturation is not on the stepped axis.");
                 Verify.AreEqual("40", resultValues["value"], "Value is not displayed by a (Hue, Saturation) spectrum.");
+
+                Log.Comment("Ctrl+Left steps back out of the wrapped range, across 0, to the previous colour name.");
+                KeyboardHelper.PressKey(Key.Left, ModifierKey.Control, 1);
+                Wait.ForIdle();
+
+                result = resultText.DocumentText;
+                Log.Comment("Result: " + result);
+                resultValues = ParseKeyValues(result);
+                Verify.IsTrue(resultValues.ContainsKey("hue") && resultValues.ContainsKey("name"), "Ctrl+Left must report the new colour: " + result);
+                if (!resultValues.ContainsKey("hue") || !resultValues.ContainsKey("name"))
+                {
+                    return;
+                }
+
+                hue = int.Parse(resultValues["hue"], CultureInfo.InvariantCulture);
+                Verify.AreNotEqual(wrapName, resultValues["name"], "Ctrl+Left selects the previous colour name, not another colour of the wrapped range.");
+                Verify.IsTrue(hue > lower && hue < upper, "The previous colour name lies outside the wrapped range " + upper + "..359, 0.." + lower + ": " + hue);
+                Verify.AreEqual("40", resultValues["saturation"], "Saturation is not on the stepped axis.");
             }
         }
 
