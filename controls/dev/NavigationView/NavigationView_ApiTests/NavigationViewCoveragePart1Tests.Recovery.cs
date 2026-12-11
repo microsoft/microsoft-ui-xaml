@@ -49,8 +49,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.IsNull(nav.SelectedItem, "Removing a subtree before its preselection scan must not select a retired item.");
                 Verify.IsTrue(retired.IsSelected, "The old menu must not overwrite an app-owned retired item's selection flag.");
-                nav.SelectedItem = remaining;
-                Verify.AreSame(remaining, nav.SelectedItem, "The remaining item can still be selected.");
+                remaining.IsSelected = true;
+                Verify.AreSame(remaining, nav.SelectedItem, "Item-originated selection still works in the live menu.");
                 Verify.IsTrue(remaining.IsSelected);
             });
         }
@@ -161,7 +161,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var primaryItems = PartitionItems(settledPrimary).ToArray();
                     var overflowItems = PartitionItems(settledOverflow).ToArray();
                     Verify.IsTrue(primaryItems.Contains(promoted), "The selected item becomes a primary entry.");
-                    Verify.IsTrue(overflowItems.Length > 0, "Other items remain in overflow.");
+                    Verify.IsFalse(primaryItems.Contains(wide), "The wide previous selection no longer fits beside the promoted item.");
+                    Verify.IsTrue(overflowItems.Contains(wide), "The displaced item moves to overflow.");
+                    Verify.IsTrue(source.Where(item => primaryItems.Contains(item)).SequenceEqual(primaryItems),
+                        "The remaining primary items keep their source order.");
+                    Verify.IsTrue(source.Where(item => overflowItems.Contains(item)).SequenceEqual(overflowItems),
+                        "The displaced item joins the other overflow entries in source order.");
                     var all = primaryItems.Concat(overflowItems).ToArray();
                     Verify.AreEqual(source.Count, all.Length, "The two menus must partition the source.");
                     foreach (var item in source)
