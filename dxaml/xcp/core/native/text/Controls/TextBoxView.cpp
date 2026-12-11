@@ -1617,6 +1617,9 @@ _Check_return_ HRESULT CTextBoxView::D2DRenderCommon(
 
     IFC_RETURN(pAcceleratedRender->SetTransform(&localTransform));
 
+    // Refresh before drawing, not from inside RichEdit's system-color callback.
+    IFC_RETURN(m_pTextControl->UpdateTextServicesSystemColors());
+
     // Render the content.
     IFC_RETURN(m_pTextControl->IsFrozen(frozen));
     if (!frozen)
@@ -2285,6 +2288,9 @@ _Check_return_ HRESULT CTextBoxView::HWNWRenderCommon(
         m_pRenderTarget->SetForegroundAlpha(m_foregroundAlpha);
         m_pRenderTarget->SetBackPlateConfiguration(IsHighContrastAdjustmentActive(), false /*useHyperlinkForeground*/);
     }
+
+    // Palette changes invalidate RichEdit and must precede the redraw decision.
+    IFC(m_pTextControl->UpdateTextServicesSystemColors());
 
     m_pRenderTarget->SetIsColorFontEnabled(m_pTextControl->m_isColorFontEnabled);
 

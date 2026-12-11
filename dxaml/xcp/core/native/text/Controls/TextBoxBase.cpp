@@ -1409,6 +1409,18 @@ void CTextBoxBase::InvalidateViewAndForceRedraw()
     InvalidateView();
 }
 
+void CTextBoxBase::OnContentDirty()
+{
+    CControl::OnContentDirty();
+    if (GetTypeIndex() == KnownTypeIndex::RichEditBox && m_pView)
+    {
+        // Background brush subproperty changes dirty the control, not its
+        // templated text view. Visit the view so it can refresh its palette
+        // before deciding whether cached RichEdit glyphs can be reused.
+        CUIElement::NWSetContentDirty(m_pView, DirtyFlags::Render);
+    }
+}
+
 //---------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -2915,6 +2927,7 @@ _Check_return_ HRESULT CTextBoxBase::NotifyThemeChangedCore(
         IFC_RETURN(m_pHost->UpdateGripperColors());
     }
 
+    OnContentDirty();
     return S_OK;
 }
 
@@ -3702,6 +3715,15 @@ _Check_return_ HRESULT CTextBoxBase::SetTextServicesBuffer(
 //      Creates and initializes a new TextServices instance.
 //
 //------------------------------------------------------------------------
+_Check_return_ HRESULT CTextBoxBase::UpdateTextServicesSystemColors()
+{
+    if (m_pHost && m_pTextServices)
+    {
+        IFC_RETURN(m_pHost->UpdateSystemColors());
+    }
+    return S_OK;
+}
+
 _Check_return_ HRESULT CTextBoxBase::InitializeTextServices()
 {
     HMODULE winUIEdit = LoadLibraryExWAbs(L"WinUIEdit.dll", nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
