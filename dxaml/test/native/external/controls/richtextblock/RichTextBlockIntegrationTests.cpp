@@ -10,6 +10,7 @@
 #include <SafeEventRegistration.h>
 #include <TestCleanupWrapper.h>
 #include <TextControlHelper.h>
+#include <ElementPixelCapture.h>
 
 #include <algorithm>
 #include <cmath>
@@ -1292,81 +1293,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 word.push_back(letter);
             }
             return word;
-        }
-
-        struct CapturedPixels
-        {
-            std::vector<uint32_t> pixels;
-            int width = 0;
-            int height = 0;
-
-            uint32_t At(int x, int y) const
-            {
-                return pixels[static_cast<size_t>(y) * width + x];
-            }
-        };
-
-        struct CaptureState
-        {
-            Microsoft::UI::Xaml::Media::Imaging::RenderTargetBitmap^ bitmap = nullptr;
-            ::Windows::Storage::Streams::IBuffer^ buffer = nullptr;
-            bool rendered = false;
-        };
-
-        CapturedPixels CaptureElement(xaml::UIElement^ element)
-        {
-            auto state = std::make_shared<CaptureState>();
-            auto renderedEvent = std::make_shared<Event>();
-            auto pixelsEvent = std::make_shared<Event>();
-
-            RunOnUIThread([&]()
-            {
-                state->bitmap = ref new Microsoft::UI::Xaml::Media::Imaging::RenderTargetBitmap();
-                auto renderOperation = state->bitmap->RenderAsync(element);
-                renderOperation->Completed = ref new wf::AsyncActionCompletedHandler(
-                    [state, renderedEvent](wf::IAsyncAction^, wf::AsyncStatus status)
-                    {
-                        state->rendered = (status == wf::AsyncStatus::Completed);
-                        renderedEvent->Set();
-                    });
-            });
-            renderedEvent->WaitForDefault();
-            VERIFY_IS_TRUE(state->rendered);
-
-            RunOnUIThread([&]()
-            {
-                auto pixelsOperation = state->bitmap->GetPixelsAsync();
-                pixelsOperation->Completed = ref new wf::AsyncOperationCompletedHandler<::Windows::Storage::Streams::IBuffer^>(
-                    [state, pixelsEvent](wf::IAsyncOperation<::Windows::Storage::Streams::IBuffer^>^ operation, wf::AsyncStatus status)
-                    {
-                        if (status == wf::AsyncStatus::Completed)
-                        {
-                            state->buffer = operation->GetResults();
-                        }
-                        pixelsEvent->Set();
-                    });
-            });
-            pixelsEvent->WaitForDefault();
-
-            CapturedPixels captured;
-            RunOnUIThread([&]()
-            {
-                VERIFY_IS_NOT_NULL(state->buffer);
-                captured.width = state->bitmap->PixelWidth;
-                captured.height = state->bitmap->PixelHeight;
-                VERIFY_ARE_EQUAL(static_cast<unsigned int>(captured.width * captured.height * 4), state->buffer->Length);
-
-                auto bytes = ref new Platform::Array<byte>(state->buffer->Length);
-                ::Windows::Storage::Streams::DataReader::FromBuffer(state->buffer)->ReadBytes(bytes);
-                captured.pixels.resize(bytes->Length / 4);
-                for (unsigned int i = 0; i < bytes->Length; i += 4)
-                {
-                    captured.pixels[i / 4] = (bytes[i + 3] << 24) | (bytes[i + 2] << 16) | (bytes[i + 1] << 8) | bytes[i];
-                }
-                state->bitmap = nullptr;
-                state->buffer = nullptr;
-            });
-            return captured;
         }
 
         // Pixel rectangle (in capture pixels) of the text of a hyperlink, transformed into the coordinate space of

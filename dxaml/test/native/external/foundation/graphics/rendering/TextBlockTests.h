@@ -157,6 +157,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TextDecorationsTakeBrushOpacity)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that underlines and strikethroughs in a TextBlock and a RichTextBlock take the Opacity of the text's brush")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(ChangeTextDecorations)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify textblocks redraw when the TextDecorations property changes.")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
