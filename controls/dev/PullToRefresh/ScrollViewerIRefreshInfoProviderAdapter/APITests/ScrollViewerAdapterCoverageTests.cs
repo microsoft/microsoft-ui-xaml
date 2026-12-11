@@ -111,6 +111,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 AdaptFromTree(noScrollViewerRoot),
             };
 
+            string[] caseNames = { "ScrollViewer root", "shallow ScrollViewer", "ScrollViewer at the depth limit", "ScrollViewer beyond the depth limit", "no ScrollViewer" };
+            for (int i = 0; i < cases.Count; i++)
+            {
+                VerifyNoExceptions(cases[i].Exceptions, "AdaptFromTree and SetAnimations do not throw for the tree with a " + caseNames[i] + ".");
+            }
+
             Verify.IsNotNull(cases[0].Provider, "A ScrollViewer root is adapted itself.");
             Verify.IsTrue(ReferenceEquals(rootContent, cases[0].AnimatedContent), "The adapter animates the root ScrollViewer's content.");
 
@@ -144,8 +150,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             int firstCompletedAnimations = -1;
             int secondStartedAnimations = -1;
             int secondCompletedAnimations = -1;
+            var exceptions = new List<string>();
 
-            RunOnUIThread.Execute(() =>
+            RunOnUIThreadCatching(() =>
             {
                 loaded = CreateScrollViewer();
                 loadedContent = (UIElement)loaded.Content;
@@ -173,8 +180,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 second.OnRefreshCompleted();
                 secondStartedAnimations = handler.RefreshRequestedAnimationCalls;
                 secondCompletedAnimations = handler.RefreshCompletedAnimationCalls;
-            });
+            }, exceptions);
 
+            VerifyNoExceptions(exceptions, "Adapting twice and refreshing through both providers does not throw.");
             Verify.IsNotNull(first, "Adapting an unloaded ScrollViewer returns a provider.");
             Verify.IsNotNull(second, "Adapting again returns a provider.");
             Verify.IsFalse(sameProvider, "Adapting again creates a new provider.");
@@ -188,20 +196,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             // interaction source to the new tracker.
             var oldLoaded = new ManualResetEvent(false);
             RoutedEventHandler oldLoadedHandler = (s, e) => oldLoaded.Set();
-            RunOnUIThread.Execute(() =>
-            {
-                unloaded.Loaded += oldLoadedHandler;
-                host.Children.Add(unloaded);
-            });
-            Verify.IsTrue(oldLoaded.WaitOne(c_timeout), "Waiting for the replaced ScrollViewer's Loaded event.");
-            IdleSynchronizer.Wait();
-
             int interactionSources = -1;
-            RunOnUIThread.Execute(() =>
+            using (var unhandledErrors = new UnhandledErrorRecorder())
             {
-                unloaded.Loaded -= oldLoadedHandler;
-                interactionSources = handler.Tracker.InteractionSources.Count;
-            });
+                RunOnUIThread.Execute(() =>
+                {
+                    unloaded.Loaded += oldLoadedHandler;
+                    host.Children.Add(unloaded);
+                });
+                Verify.IsTrue(oldLoaded.WaitOne(c_timeout), "Waiting for the replaced ScrollViewer's Loaded event.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    unloaded.Loaded -= oldLoadedHandler;
+                    interactionSources = handler.Tracker?.InteractionSources.Count ?? -1;
+                });
+                unhandledErrors.VerifyNone("Loading the replaced ScrollViewer raises no error in the adapter.");
+            }
             Verify.AreEqual(1, interactionSources, "Loading the replaced ScrollViewer does not add an interaction source to the new tracker.");
             GC.KeepAlive(adapter);
         }
@@ -445,59 +457,64 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
 
             var results = new List<TranslationResult>();
-            for (int i = 0; i < c_allPullDirections.Length; i++)
+            using (var unhandledErrors = new UnhandledErrorRecorder())
             {
-                var result = new TranslationResult { Direction = c_allPullDirections[i] };
-                results.Add(result);
-                var visualizer = visualizers[i];
-                var scrollViewer = scrollViewers[i];
-                UIElement scrollContent = null;
-
-                IRefreshInfoProvider provider = null;
-                ScrollViewerIRefreshInfoProviderAdapter adapter = null;
-                RunOnUIThread.Execute(() =>
+                for (int i = 0; i < c_allPullDirections.Length; i++)
                 {
-                    scrollContent = (UIElement)scrollViewer.Content;
-                    result.VisualizerWidth = visualizer.ActualWidth;
-                    result.VisualizerHeight = visualizer.ActualHeight;
+                    var result = new TranslationResult { Direction = c_allPullDirections[i] };
+                    results.Add(result);
+                    var visualizer = visualizers[i];
+                    var scrollViewer = scrollViewers[i];
+                    UIElement scrollContent = null;
 
-                    adapter = new ScrollViewerIRefreshInfoProviderAdapter(c_allPullDirections[i], null);
-                    provider = adapter.Adapt(scrollViewer, c_visualizerSize);
-                    result.ProviderCreated = provider != null;
-                    if (provider == null)
+                    IRefreshInfoProvider provider = null;
+                    ScrollViewerIRefreshInfoProviderAdapter adapter = null;
+                    RunOnUIThreadCatching(() =>
                     {
-                        return;
+                        scrollContent = (UIElement)scrollViewer.Content;
+                        result.VisualizerWidth = visualizer.ActualWidth;
+                        result.VisualizerHeight = visualizer.ActualHeight;
+
+                        adapter = new ScrollViewerIRefreshInfoProviderAdapter(c_allPullDirections[i], null);
+                        provider = adapter.Adapt(scrollViewer, c_visualizerSize);
+                        result.ProviderCreated = provider != null;
+                        if (provider == null)
+                        {
+                            return;
+                        }
+
+                        // The default handler adopts both elements and resets their translation.
+                        SeedTranslation(visualizer, scrollViewer);
+                        adapter.SetAnimations(visualizer);
+                        result.AfterSetAnimations = ReadTranslations(visualizer, scrollViewer);
+                    }, result.Exceptions);
+                    if (!result.ProviderCreated)
+                    {
+                        continue;
                     }
 
-                    // The default handler adopts both elements and resets their translation.
-                    SeedTranslation(visualizer, scrollViewer);
-                    adapter.SetAnimations(visualizer);
-                    result.AfterSetAnimations = ReadTranslations(visualizer, scrollViewer);
-                });
-                if (!result.ProviderCreated)
-                {
-                    continue;
+                    result.AtRest = ReadAnimatedTranslations(visualizer, scrollContent);
+
+                    // The refresh-requested animation moves the visualizer into view and the content out of its way.
+                    RunOnUIThreadCatching(() => provider.OnRefreshStarted(), result.Exceptions);
+                    WaitForAnimationBatch(compositor);
+                    result.AfterRefreshRequested = ReadAnimatedTranslations(visualizer, scrollContent);
+
+                    // Completing the refresh leaves the tracker animation detached until the completion animation has finished.
+                    RunOnUIThreadCatching(() =>
+                    {
+                        SeedTranslation(visualizer, scrollViewer);
+                        provider.OnRefreshCompleted();
+                        result.RightAfterRefreshCompleted = ReadTranslations(visualizer, scrollViewer);
+                    }, result.Exceptions);
+                    WaitForAnimationBatch(compositor);
+                    result.AfterRefreshCompleted = ReadAnimatedTranslations(visualizer, scrollContent);
+
+                    // The handler (owned by the adapter) has to stay alive until the animations have finished.
+                    GC.KeepAlive(adapter);
                 }
 
-                result.AtRest = ReadAnimatedTranslations(visualizer, scrollContent);
-
-                // The refresh-requested animation moves the visualizer into view and the content out of its way.
-                RunOnUIThread.Execute(() => provider.OnRefreshStarted());
-                WaitForAnimationBatch(compositor);
-                result.AfterRefreshRequested = ReadAnimatedTranslations(visualizer, scrollContent);
-
-                // Completing the refresh leaves the tracker animation detached until the completion animation has finished.
-                RunOnUIThread.Execute(() =>
-                {
-                    SeedTranslation(visualizer, scrollViewer);
-                    provider.OnRefreshCompleted();
-                    result.RightAfterRefreshCompleted = ReadTranslations(visualizer, scrollViewer);
-                });
-                WaitForAnimationBatch(compositor);
-                result.AfterRefreshCompleted = ReadAnimatedTranslations(visualizer, scrollContent);
-
-                // The handler (owned by the adapter) has to stay alive until the animations have finished.
-                GC.KeepAlive(adapter);
+                unhandledErrors.VerifyNone("The default animation handler raises no error from its animation callbacks.");
             }
 
             // The execution ratio of the provider that the adapter creates.
@@ -505,6 +522,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             foreach (var result in results)
             {
                 string when = Inv($"pull direction {result.Direction}");
+                VerifyNoExceptions(result.Exceptions, "Adapting, SetAnimations and the refresh notifications do not throw, " + when);
                 Verify.IsTrue(result.ProviderCreated, "Adapting the ScrollViewer returned a provider, " + when);
                 if (!result.ProviderCreated)
                 {
@@ -535,6 +553,116 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // Hidden and in place again, with the translation reset by the re-attachment on the axis that does not animate.
                 VerifyAnimated(OnAxis(sign * size), result.AfterRefreshCompleted.Visualizer, "After the refresh the visualizer is hidden again, " + when);
                 VerifyAnimated(Vector3.Zero, result.AfterRefreshCompleted.Content, "After the refresh the content is back in place, " + when);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "With the default animation handler, SetAnimations may be called before a ScrollViewer was adapted: the handler then has no InteractionTracker to follow, the refresh animations still move the visualizer and the content, and the refresh-completed animation leaves the visualizer hidden beside the content and the content in place.")]
+        public void DefaultAnimationHandlerWithoutTrackerEndsRefreshWithVisualizerHidden()
+        {
+            var visualizers = new List<Border>();
+            var scrollViewers = new List<ScrollViewer>();
+            Compositor compositor = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var host = new StackPanel();
+                foreach (var direction in c_allPullDirections)
+                {
+                    // Not square, so that a wrong axis or sign moves the visualizer by a different amount.
+                    var visualizer = new Border { Width = 160, Height = 60 };
+                    var scrollViewer = new ScrollViewer { Width = 160, Height = 60, Content = new Border { Height = 1000 } };
+                    visualizers.Add(visualizer);
+                    scrollViewers.Add(scrollViewer);
+                    host.Children.Add(visualizer);
+                    host.Children.Add(scrollViewer);
+                }
+                Content = host;
+                Content.UpdateLayout();
+                compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
+            });
+            IdleSynchronizer.Wait();
+
+            var results = new List<TranslationResult>();
+            using (var unhandledErrors = new UnhandledErrorRecorder())
+            {
+                for (int i = 0; i < c_allPullDirections.Length; i++)
+                {
+                    var result = new TranslationResult { Direction = c_allPullDirections[i] };
+                    results.Add(result);
+                    var visualizer = visualizers[i];
+                    var scrollViewer = scrollViewers[i];
+                    UIElement scrollContent = null;
+                    IRefreshInfoProvider provider = null;
+                    ScrollViewerIRefreshInfoProviderAdapter adapter = null;
+
+                    RunOnUIThreadCatching(() =>
+                    {
+                        scrollContent = (UIElement)scrollViewer.Content;
+                        result.VisualizerWidth = visualizer.ActualWidth;
+                        result.VisualizerHeight = visualizer.ActualHeight;
+
+                        // The visualizer is handed over before anything was adapted: there is no tracker yet.
+                        adapter = new ScrollViewerIRefreshInfoProviderAdapter(c_allPullDirections[i], null);
+                        adapter.SetAnimations(visualizer);
+                        provider = adapter.Adapt(scrollViewer, c_visualizerSize);
+                        result.ProviderCreated = provider != null;
+                    }, result.Exceptions);
+                    if (!result.ProviderCreated)
+                    {
+                        continue;
+                    }
+
+                    // The animations read the size of the visualizer's visual, which XAML sets when it renders the
+                    // element after its visual was first requested.
+                    CompositionPropertySpy.SynchronouslyTickUIThread(5);
+
+                    RunOnUIThreadCatching(() => provider.OnRefreshStarted(), result.Exceptions);
+                    WaitForAnimationBatch(compositor);
+                    result.AfterRefreshRequested = ReadAnimatedTranslations(visualizer, scrollContent);
+
+                    // Nothing re-attaches a tracker animation when the refresh-completed animation has finished, so its end
+                    // values stay in effect.
+                    RunOnUIThreadCatching(() => provider.OnRefreshCompleted(), result.Exceptions);
+                    WaitForAnimationBatch(compositor);
+                    result.AfterRefreshCompleted = ReadAnimatedTranslations(visualizer, scrollContent);
+
+                    GC.KeepAlive(adapter);
+                }
+
+                unhandledErrors.VerifyNone("The default animation handler raises no error from its animation callbacks.");
+            }
+
+            // The execution ratio of the provider that the adapter creates.
+            const float executionRatio = 0.8f;
+            foreach (var result in results)
+            {
+                Log.Comment(Inv($"Observed pull direction {result.Direction}: visualizer {result.VisualizerWidth}x{result.VisualizerHeight}, after the refresh request {result.AfterRefreshRequested?.Visualizer} / {result.AfterRefreshRequested?.Content}, after the refresh completed {result.AfterRefreshCompleted?.Visualizer} / {result.AfterRefreshCompleted?.Content}"));
+            }
+
+            foreach (var result in results)
+            {
+                string when = Inv($"pull direction {result.Direction}");
+                VerifyNoExceptions(result.Exceptions, "SetAnimations before Adapt, Adapt and the refresh notifications do not throw, " + when);
+                Verify.IsTrue(result.ProviderCreated, "Adapting the ScrollViewer returned a provider, " + when);
+                if (!result.ProviderCreated)
+                {
+                    continue;
+                }
+
+                bool far = result.Direction == RefreshPullDirection.BottomToTop || result.Direction == RefreshPullDirection.RightToLeft;
+                bool vertical = result.Direction == RefreshPullDirection.TopToBottom || result.Direction == RefreshPullDirection.BottomToTop;
+                float size = (float)(vertical ? result.VisualizerHeight : result.VisualizerWidth);
+                float sign = far ? 1.0f : -1.0f;
+                Vector3 OnAxis(float value) => vertical ? new Vector3(0.0f, value, 0.0f) : new Vector3(value, 0.0f, 0.0f);
+
+                VerifyAnimated(OnAxis(sign * size * (1.0f - executionRatio)), result.AfterRefreshRequested.Visualizer, "The refresh-requested animation reveals the visualizer, " + when);
+                VerifyAnimated(OnAxis(-sign * size * executionRatio), result.AfterRefreshRequested.Content, "The refresh-requested animation makes room for the visualizer, " + when);
+
+                // The refresh-completed animation's own end values: the visualizer hidden on the side the pull starts from,
+                // the content back in place.
+                VerifyAnimated(OnAxis(sign * size), result.AfterRefreshCompleted.Visualizer, "The refresh-completed animation hides the visualizer beside the content, " + when);
+                VerifyAnimated(Vector3.Zero, result.AfterRefreshCompleted.Content, "The refresh-completed animation moves the content back in place, " + when);
             }
         }
 
@@ -653,6 +781,144 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return new ScrollViewer { Width = 200, Height = 100, Content = new Border { Height = 1000 } };
         }
 
+        [TestMethod]
+        [TestProperty("Description", "An adapter that is destroyed while the provider it created lives on stops handling the provider's refresh notifications: they no longer reach its animation handler.")]
+        public void DestroyedAdapterNoLongerForwardsItsProviderRefreshes()
+        {
+            ScrollViewer scrollViewer = null;
+            RunOnUIThread.Execute(() =>
+            {
+                scrollViewer = CreateScrollViewer();
+                Content = scrollViewer;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            var calls = new AnimationCallCounts();
+            var exceptions = new List<string>();
+            WeakReference handlerReference = AdaptWithCountingHandler(scrollViewer, calls, exceptions, out IRefreshInfoProvider provider);
+            int requestedWhileAlive = calls.Requested;
+            int completedWhileAlive = calls.Completed;
+
+            // The animation handler is only referenced by the adapter: once it is collected, the adapter was destroyed.
+            bool destroyed = false;
+            for (int attempt = 0; attempt < 20 && !destroyed; attempt++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                IdleSynchronizer.Wait();
+                destroyed = !handlerReference.IsAlive;
+            }
+
+            if (provider != null)
+            {
+                RunOnUIThreadCatching(() =>
+                {
+                    provider.OnRefreshStarted();
+                    provider.OnRefreshCompleted();
+                }, exceptions);
+            }
+
+            VerifyNoExceptions(exceptions, "Adapting, refreshing and refreshing after the adapter was destroyed do not throw.");
+            Verify.IsNotNull(provider, "Adapting the ScrollViewer returned a provider.");
+            Verify.AreEqual(1, requestedWhileAlive, "While the adapter lives, the provider's refresh start reaches its animation handler.");
+            Verify.AreEqual(1, completedWhileAlive, "While the adapter lives, the provider's refresh completion reaches its animation handler.");
+            Verify.IsTrue(destroyed, "The released adapter was destroyed (its animation handler was collected).");
+            Verify.AreEqual(1, calls.Requested, "After the adapter was destroyed, the provider's refresh start no longer reaches the animation handler.");
+            Verify.AreEqual(1, calls.Completed, "After the adapter was destroyed, the provider's refresh completion no longer reaches the animation handler.");
+            GC.KeepAlive(provider);
+        }
+
+        // Not inlined, so that no local of the test method keeps the adapter or its animation handler alive.
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static WeakReference AdaptWithCountingHandler(ScrollViewer scrollViewer, AnimationCallCounts calls, List<string> exceptions, out IRefreshInfoProvider provider)
+        {
+            WeakReference reference = null;
+            IRefreshInfoProvider adapted = null;
+            RunOnUIThreadCatching(() =>
+            {
+                var handler = new CountingAnimationHandler(calls);
+                reference = new WeakReference(handler);
+                var adapter = new ScrollViewerIRefreshInfoProviderAdapter(RefreshPullDirection.TopToBottom, handler);
+                adapted = adapter.Adapt(scrollViewer, c_visualizerSize);
+                adapter.SetAnimations(new Border());
+                adapted.OnRefreshStarted();
+                adapted.OnRefreshCompleted();
+            }, exceptions);
+            provider = adapted;
+            return reference;
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "An adapter that waits for its ScrollViewer to load reports an invalid argument when the ScrollViewer loads with content that is no longer a UIElement, or with content that its template does not place in the tree.")]
+        public void ScrollViewerLoadingWithUnusableContentReportsAnError()
+        {
+            ScrollViewer textContent = null;
+            ScrollViewer noPresenter = null;
+            StackPanel host = null;
+            var adapters = new List<ScrollViewerIRefreshInfoProviderAdapter>();
+            var providers = new List<IRefreshInfoProvider>();
+            var exceptions = new List<string>();
+            var textContentLoaded = new ManualResetEvent(false);
+            var noPresenterLoaded = new ManualResetEvent(false);
+            RoutedEventHandler textContentLoadedHandler = (s, e) => textContentLoaded.Set();
+            RoutedEventHandler noPresenterLoadedHandler = (s, e) => noPresenterLoaded.Set();
+
+            RunOnUIThreadCatching(() =>
+            {
+                host = new StackPanel();
+                Content = host;
+                Content.UpdateLayout();
+
+                // Neither ScrollViewer is loaded yet: both adapters wait for the Loaded event. The test's own Loaded
+                // handlers are added first, so that they run before the adapters' handlers fail.
+                textContent = CreateScrollViewer();
+                noPresenter = CreateScrollViewer();
+                noPresenter.Template = (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                    "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ScrollViewer'><Border /></ControlTemplate>");
+                textContent.Loaded += textContentLoadedHandler;
+                noPresenter.Loaded += noPresenterLoadedHandler;
+                foreach (var scrollViewer in new[] { textContent, noPresenter })
+                {
+                    var adapter = new ScrollViewerIRefreshInfoProviderAdapter(RefreshPullDirection.TopToBottom, new RecordingAnimationHandler());
+                    adapters.Add(adapter);
+                    providers.Add(adapter.Adapt(scrollViewer, c_visualizerSize));
+                }
+
+                // Before loading, the content is replaced by something that is not a UIElement.
+                textContent.Content = "Not an element";
+            }, exceptions);
+            VerifyNoExceptions(exceptions, "Adapting the unloaded ScrollViewers does not throw.");
+            Verify.AreEqual(2, providers.Count(p => p != null), "Adapting an unloaded ScrollViewer returns a provider.");
+
+            List<string> textContentErrors = LoadAndCollectErrors(host, textContent, textContentLoaded);
+            List<string> noPresenterErrors = LoadAndCollectErrors(host, noPresenter, noPresenterLoaded);
+            RunOnUIThread.Execute(() =>
+            {
+                textContent.Loaded -= textContentLoadedHandler;
+                noPresenter.Loaded -= noPresenterLoadedHandler;
+            });
+            GC.KeepAlive(adapters);
+
+            Verify.AreEqual(1, textContentErrors.Count, "Loading the ScrollViewer whose content is a string reports one error: " + string.Join(" | ", textContentErrors));
+            Verify.IsTrue(textContentErrors.All(e => e.Contains("content property must be a UIElement")), "The error says that the content must be a UIElement: " + string.Join(" | ", textContentErrors));
+            Verify.AreEqual(1, noPresenterErrors.Count, "Loading the ScrollViewer whose template has no presenter reports one error: " + string.Join(" | ", noPresenterErrors));
+            Verify.IsTrue(noPresenterErrors.All(e => e.Contains("Adaptee cannot be null")), "The error says that the adaptee (the content's parent) is missing: " + string.Join(" | ", noPresenterErrors));
+        }
+
+        // Adds the ScrollViewer to the host and returns the errors reported while it loads.
+        private static List<string> LoadAndCollectErrors(Panel host, ScrollViewer scrollViewer, ManualResetEvent loaded)
+        {
+            using (var unhandledErrors = new UnhandledErrorRecorder())
+            {
+                RunOnUIThread.Execute(() => host.Children.Add(scrollViewer));
+                Verify.IsTrue(loaded.WaitOne(c_timeout), "Waiting for the ScrollViewer's Loaded event.");
+                IdleSynchronizer.Wait();
+                return unhandledErrors.TakeErrors();
+            }
+        }
+
         private static UIElement NestInBorders(UIElement innermost, int borderCount)
         {
             UIElement current = innermost;
@@ -667,15 +933,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static AdaptedTree AdaptFromTree(UIElement root)
         {
             var result = new AdaptedTree();
-            RunOnUIThread.Execute(() =>
+            RunOnUIThreadCatching(() =>
             {
                 var handler = new RecordingAnimationHandler();
                 var adapter = new ScrollViewerIRefreshInfoProviderAdapter(RefreshPullDirection.TopToBottom, handler);
                 result.Provider = adapter.AdaptFromTree(root, c_visualizerSize);
                 adapter.SetAnimations(new Border());
                 result.AnimatedContent = handler.LastInfoProvider;
-            });
+            }, result.Exceptions);
             return result;
+        }
+
+        // An exception that escapes a UI-thread callback ends the test host: product calls that may throw run through
+        // this helper, which records the exception for the test thread to verify.
+        private static void RunOnUIThreadCatching(Action action, List<string> exceptions)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception e)
+                {
+                    exceptions.Add(e.GetType().Name + ": " + e.Message);
+                }
+            });
+        }
+
+        private static void VerifyNoExceptions(List<string> exceptions, string message)
+        {
+            Verify.AreEqual(0, exceptions.Count, message + (exceptions.Count == 0 ? "" : " Exceptions: " + string.Join(" | ", exceptions)));
         }
 
         // Must be called on the UI thread.
@@ -799,12 +1087,59 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             public IRefreshInfoProvider Provider;
             public UIElement AnimatedContent;
+            public List<string> Exceptions = new List<string>();
+        }
+
+        // Errors that product code raises from XAML or composition callbacks (Loaded, animation batch completion) are
+        // reported through Application.UnhandledException; they are recorded and marked handled so that the test can
+        // fail on them instead of the test host terminating.
+        private sealed class UnhandledErrorRecorder : IDisposable
+        {
+            private readonly Microsoft.UI.Xaml.UnhandledExceptionEventHandler handler;
+            private readonly List<string> errors = new List<string>();
+
+            public UnhandledErrorRecorder()
+            {
+                handler = (s, e) =>
+                {
+                    lock (errors)
+                    {
+                        errors.Add(e.Message);
+                    }
+                    e.Handled = true;
+                };
+                RunOnUIThread.Execute(() => Application.Current.UnhandledException += handler);
+            }
+
+            public void VerifyNone(string message)
+            {
+                lock (errors)
+                {
+                    Verify.AreEqual(0, errors.Count, message + (errors.Count == 0 ? "" : " Errors: " + string.Join(" | ", errors)));
+                }
+            }
+
+            public List<string> TakeErrors()
+            {
+                lock (errors)
+                {
+                    var taken = new List<string>(errors);
+                    errors.Clear();
+                    return taken;
+                }
+            }
+
+            public void Dispose()
+            {
+                RunOnUIThread.Execute(() => Application.Current.UnhandledException -= handler);
+            }
         }
 
         private sealed class TranslationResult
         {
             public RefreshPullDirection Direction;
             public bool ProviderCreated;
+            public List<string> Exceptions = new List<string>();
             public double VisualizerWidth;
             public double VisualizerHeight;
             public Translations AfterSetAnimations;
@@ -848,6 +1183,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public float MinScale;
             public float MaxScale;
             public int InteractionSourceCount;
+        }
+
+        private sealed class AnimationCallCounts
+        {
+            public int Requested;
+            public int Completed;
+        }
+
+        // Counts the refresh animations into counts that outlive the handler, so that the test does not keep it alive.
+        private sealed partial class CountingAnimationHandler : IAdapterAnimationHandler
+        {
+            private readonly AnimationCallCounts calls;
+
+            public CountingAnimationHandler(AnimationCallCounts calls)
+            {
+                this.calls = calls;
+            }
+
+            public void InteractionTrackerAnimation(UIElement refreshVisualizer, UIElement infoProvider, InteractionTracker interactionTracker)
+            {
+            }
+
+            public void RefreshRequestedAnimation(UIElement refreshVisualizer, UIElement infoProvider, double executionRatio)
+            {
+                calls.Requested++;
+            }
+
+            public void RefreshCompletedAnimation(UIElement refreshVisualizer, UIElement infoProvider)
+            {
+                calls.Completed++;
+            }
         }
 
         // Records the calls that ScrollViewerIRefreshInfoProviderAdapter makes on its animation handler.

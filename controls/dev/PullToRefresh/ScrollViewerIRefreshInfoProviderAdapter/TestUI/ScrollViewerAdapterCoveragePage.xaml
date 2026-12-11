@@ -33,6 +33,19 @@
                 <TextBlock x:Name="StateLogLabel" Text="States:" VerticalAlignment="Center" />
                 <TextBox x:Name="StateLog" IsReadOnly="True" Text="" Width="300"
                          AutomationProperties.LabeledBy="{Binding ElementName=StateLogLabel}" />
+                <!-- Sampled on every rendered frame while the visualizer is Interacting or Pending (see the code behind). -->
+                <TextBlock x:Name="VisualizerSizeLabel" Text="Visualizer size:" VerticalAlignment="Center" />
+                <TextBox x:Name="VisualizerSize" IsReadOnly="True" Text="" Width="60"
+                         AutomationProperties.LabeledBy="{Binding ElementName=VisualizerSizeLabel}" />
+                <TextBlock x:Name="VisualizerTranslationLabel" Text="Visualizer translation (min;max):" VerticalAlignment="Center" />
+                <TextBox x:Name="VisualizerTranslation" IsReadOnly="True" Text="" Width="100"
+                         AutomationProperties.LabeledBy="{Binding ElementName=VisualizerTranslationLabel}" />
+                <TextBlock x:Name="ContentTranslationLabel" Text="Content translation (min;max):" VerticalAlignment="Center" />
+                <TextBox x:Name="ContentTranslation" IsReadOnly="True" Text="" Width="100"
+                         AutomationProperties.LabeledBy="{Binding ElementName=ContentTranslationLabel}" />
+                <TextBlock x:Name="InteractingForRefreshLabel" Text="Interacting for refresh:" VerticalAlignment="Center" />
+                <TextBox x:Name="InteractingForRefresh" IsReadOnly="True" Text="" Width="60"
+                         AutomationProperties.LabeledBy="{Binding ElementName=InteractingForRefreshLabel}" />
             </StackPanel>
         </StackPanel>
 

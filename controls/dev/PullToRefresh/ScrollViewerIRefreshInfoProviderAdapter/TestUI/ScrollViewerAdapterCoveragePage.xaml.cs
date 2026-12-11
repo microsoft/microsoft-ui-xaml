@@ -1,16 +1,23 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System;
 using System.Globalization;
+using Microsoft.UI.Composition;
+using Microsoft.UI.Private.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
+using MUXControlsTestApp.Utilities;
 
 namespace MUXControlsTestApp
 {
     // Hosts a RefreshContainer around a scrollable ScrollViewer, created for the pull direction of the clicked button.
     // The page reports the number of refreshes, the ScrollViewer's offsets and the visualizer's states so that touch
-    // gestures can be verified through UIA.
+    // gestures can be verified through UIA. While the visualizer is Interacting or Pending, every rendered frame samples
+    // the translation that the ScrollViewer adapter's animations give the visualizer and the content along the pull
+    // axis, so that their range during a pull can be verified after the gesture.
     [TopLevelTestPage(Name = "ScrollViewerAdapterCoverage", Icon = "ScrollViewer.png")]
     public sealed partial class ScrollViewerAdapterCoveragePage : TestPage
     {
@@ -18,6 +25,16 @@ namespace MUXControlsTestApp
         private const double c_farEnd = 100000.0;
 
         private int refreshCount;
+
+        private RefreshContainer sampledContainer;
+        private Visual sampledVisualizerVisual;
+        private Visual sampledContentVisual;
+        private string sampledPropertyName;
+        private float minVisualizerTranslation;
+        private float maxVisualizerTranslation;
+        private float minContentTranslation;
+        private float maxContentTranslation;
+        private bool hasSamples;
 
         public ScrollViewerAdapterCoveragePage()
         {
@@ -29,6 +46,13 @@ namespace MUXControlsTestApp
             RightToLeftButton.Click += (s, e) => Configure(RefreshPullDirection.RightToLeft, Scenario.Pull);
             ScrollAwayButton.Click += (s, e) => Configure(RefreshPullDirection.TopToBottom, Scenario.ScrollAwayWhenPullStarts);
             ScrolledAwayButton.Click += (s, e) => Configure(RefreshPullDirection.TopToBottom, Scenario.StartScrolledAway);
+
+            Loaded += (s, e) => Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += OnRendering;
+            Unloaded += (s, e) =>
+            {
+                Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnRendering;
+                StopSampling();
+            };
         }
 
         private enum Scenario
@@ -100,6 +124,8 @@ namespace MUXControlsTestApp
 
             container.Loaded += (s, e) =>
             {
+                StartSampling(container, scrollViewer, direction);
+
                 container.Visualizer.RefreshStateChanged += (v, args) =>
                 {
                     StateLog.Text += args.NewState + ">";
@@ -126,6 +152,94 @@ namespace MUXControlsTestApp
             StateLog.Text = "";
             Host.Children.Clear();
             Host.Children.Add(container);
+        }
+
+        private void StartSampling(RefreshContainer container, ScrollViewer scrollViewer, RefreshPullDirection direction)
+        {
+            StopSampling();
+
+            bool verticalPull = direction == RefreshPullDirection.TopToBottom || direction == RefreshPullDirection.BottomToTop;
+            sampledContainer = container;
+            sampledPropertyName = verticalPull ? "Translation.Y" : "Translation.X";
+
+            // The adapter's animations target the visual of the container's visualizer and of the ScrollViewer's content.
+            sampledVisualizerVisual = ElementCompositionPreview.GetElementVisual(container.Visualizer);
+            sampledContentVisual = ElementCompositionPreview.GetElementVisual((UIElement)scrollViewer.Content);
+            CompositionPropertySpy.StartSpyingScalarProperty(sampledVisualizerVisual, sampledPropertyName, float.NaN);
+            CompositionPropertySpy.StartSpyingScalarProperty(sampledContentVisual, sampledPropertyName, float.NaN);
+
+            hasSamples = false;
+            VisualizerSize.Text = "";
+            VisualizerTranslation.Text = "";
+            ContentTranslation.Text = "";
+            InteractingForRefresh.Text = "";
+        }
+
+        private void StopSampling()
+        {
+            if (sampledContainer != null)
+            {
+                CompositionPropertySpy.StopSpyingProperty(sampledVisualizerVisual, sampledPropertyName);
+                CompositionPropertySpy.StopSpyingProperty(sampledContentVisual, sampledPropertyName);
+                sampledContainer = null;
+            }
+        }
+
+        private void OnRendering(object sender, object e)
+        {
+            // An exception escaping a Rendering handler would end the test app: report it on the page instead.
+            try
+            {
+                RefreshVisualizer visualizer = sampledContainer?.Visualizer;
+                if (visualizer == null)
+                {
+                    return;
+                }
+
+                IRefreshInfoProvider provider = ((IRefreshVisualizerPrivate)visualizer).InfoProvider;
+                string interacting = provider == null ? "None" : provider.IsInteractingForRefresh.ToString(CultureInfo.InvariantCulture);
+                if (InteractingForRefresh.Text != interacting)
+                {
+                    InteractingForRefresh.Text = interacting;
+                }
+
+                if (visualizer.State != RefreshVisualizerState.Interacting && visualizer.State != RefreshVisualizerState.Pending)
+                {
+                    return;
+                }
+
+                if (CompositionPropertySpy.TryGetScalar(sampledVisualizerVisual, sampledPropertyName, out float visualizerTranslation) != CompositionGetValueStatus.Succeeded ||
+                    CompositionPropertySpy.TryGetScalar(sampledContentVisual, sampledPropertyName, out float contentTranslation) != CompositionGetValueStatus.Succeeded ||
+                    float.IsNaN(visualizerTranslation) || float.IsNaN(contentTranslation))
+                {
+                    return;
+                }
+
+                if (!hasSamples)
+                {
+                    hasSamples = true;
+                    minVisualizerTranslation = maxVisualizerTranslation = visualizerTranslation;
+                    minContentTranslation = maxContentTranslation = contentTranslation;
+                    bool verticalPull = sampledPropertyName == "Translation.Y";
+                    VisualizerSize.Text = (verticalPull ? visualizer.ActualHeight : visualizer.ActualWidth).ToString("0.##", CultureInfo.InvariantCulture);
+                }
+
+                minVisualizerTranslation = Math.Min(minVisualizerTranslation, visualizerTranslation);
+                maxVisualizerTranslation = Math.Max(maxVisualizerTranslation, visualizerTranslation);
+                minContentTranslation = Math.Min(minContentTranslation, contentTranslation);
+                maxContentTranslation = Math.Max(maxContentTranslation, contentTranslation);
+                VisualizerTranslation.Text = FormatRange(minVisualizerTranslation, maxVisualizerTranslation);
+                ContentTranslation.Text = FormatRange(minContentTranslation, maxContentTranslation);
+            }
+            catch (Exception ex)
+            {
+                InteractingForRefresh.Text = "Error: " + ex.Message;
+            }
+        }
+
+        private static string FormatRange(float min, float max)
+        {
+            return min.ToString("0.##", CultureInfo.InvariantCulture) + ";" + max.ToString("0.##", CultureInfo.InvariantCulture);
         }
     }
 }

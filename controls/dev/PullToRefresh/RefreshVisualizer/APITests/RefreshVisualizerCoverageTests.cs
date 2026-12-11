@@ -804,6 +804,117 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.AreEqual(1, deferralCompletions, "Completing the deferral runs the supplied handler once.");
         }
 
+        [TestMethod]
+        [TestProperty("Description", "A visualizer without a template (so without a root panel) still follows its info provider: a first ratio beyond the execution ratio goes straight to Pending, and while Interacting the indicator turns with the ratio but does not drift, since there is no root to drift within.")]
+        public void VisualizerWithoutTemplateFollowsTheInfoProvider()
+        {
+            RefreshVisualizer visualizer = null;
+            UIElement indicator = null;
+            RunOnUIThread.Execute(() =>
+            {
+                indicator = new Border { Width = 20, Height = 20 };
+
+                // A local null Template wins over the default style: OnApplyTemplate never runs.
+                visualizer = new RefreshVisualizer
+                {
+                    Template = null,
+                    Content = indicator,
+                    Width = c_visualizerWidth,
+                    Height = c_visualizerHeight,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                };
+                Content = visualizer;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            var provider = AttachProvider(visualizer);
+            var steps = new List<Step>();
+            int templateChildren = -1;
+            RunOnUIThread.Execute(() =>
+            {
+                templateChildren = VisualTreeHelper.GetChildrenCount(visualizer);
+                Record(steps, visualizer, "initial", RefreshVisualizerState.Idle);
+                SetInteracting(provider, true);
+
+                // The first change already passes the execution ratio.
+                RaiseRatio(provider, 0.9f);
+                Record(steps, visualizer, "0.9 from zero", RefreshVisualizerState.Pending);
+                RaiseRatio(provider, c_halfExecutionRatio);
+                Record(steps, visualizer, "back to half of the execution ratio", RefreshVisualizerState.Interacting);
+            });
+
+            Vector3 translation = ReadAnimatedTranslation(indicator);
+            float rotation = ReadAnimatedRotation(indicator);
+            RunOnUIThread.Execute(() => SetInteracting(provider, false));
+
+            Verify.AreEqual(0, templateChildren, "A visualizer without a template has no root panel.");
+            VerifySteps(steps);
+
+            // Top-to-bottom pull: the indicator starts at angle 0 and makes a full turn per execution ratio.
+            const float progress = (float)(c_halfExecutionRatio / c_providerExecutionRatio);
+            VerifyAnimated(Vector3.Zero, translation, "Without a root the indicator does not drift along the pull axis");
+            VerifyAnimatedAngle(2.0f * (float)Math.PI * progress, rotation, "The indicator has turned in proportion to the interaction ratio");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A visualizer that is destroyed while its info provider lives on unsubscribes from the provider's notifications.")]
+        public void DestroyedVisualizerUnsubscribesFromItsInfoProvider()
+        {
+            SubscriptionCountingProvider provider = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var element = new Border();
+                Content = element;
+                provider = new SubscriptionCountingProvider(ElementCompositionPreview.GetElementVisual(element).Compositor);
+            });
+
+            WeakReference visualizerReference = CreateVisualizerSubscribedTo(provider, out int subscriptionsWhileAlive);
+
+            // The test keeps the provider alive, so that only the visualizer goes away.
+            bool collected = WaitUntilCollected(visualizerReference, () => provider.Subscriptions == 0);
+            Log.Comment(Inv($"Visualizer collected: {collected}, subscriptions left: {provider.Subscriptions}"));
+
+            Verify.AreEqual(2, subscriptionsWhileAlive, "The visualizer subscribes to the provider's interaction ratio and interaction state.");
+            Verify.IsTrue(collected, "The released visualizer was collected.");
+            Verify.AreEqual(0, provider.Subscriptions, "The destroyed visualizer unsubscribed from its info provider.");
+            GC.KeepAlive(provider);
+        }
+
+        // Not inlined, so that no local of the test method keeps the visualizer alive.
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static WeakReference CreateVisualizerSubscribedTo(SubscriptionCountingProvider provider, out int subscriptions)
+        {
+            WeakReference reference = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var visualizer = new RefreshVisualizer();
+                ((IRefreshVisualizerPrivate)visualizer).InfoProvider = provider;
+                reference = new WeakReference(visualizer);
+            });
+            subscriptions = provider.Subscriptions;
+            return reference;
+        }
+
+        // Collects garbage until the object is gone and the condition (its destructor's effect, which may run later on
+        // the UI thread) holds, or the attempts are used up.
+        private static bool WaitUntilCollected(WeakReference reference, Func<bool> destroyed)
+        {
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                IdleSynchronizer.Wait();
+                if (!reference.IsAlive && destroyed())
+                {
+                    return true;
+                }
+            }
+            return !reference.IsAlive;
+        }
+
         private RefreshVisualizer LoadVisualizer(Action<RefreshVisualizer> beforeLoad = null)
         {
             RefreshVisualizer visualizer = null;
@@ -1019,6 +1130,72 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             public float Opacity;
             public Vector3 Translation;
             public bool HasTranslation;
+        }
+
+        // An info provider that counts the handlers subscribed to the two notifications that drive a visualizer.
+        private sealed partial class SubscriptionCountingProvider : IRefreshInfoProvider
+        {
+            private int subscriptions;
+            private TypedEventHandler<IRefreshInfoProvider, RefreshInteractionRatioChangedEventArgs> interactionRatioChanged;
+            private TypedEventHandler<IRefreshInfoProvider, object> isInteractingForRefreshChanged;
+
+            public SubscriptionCountingProvider(Compositor compositor)
+            {
+                CompositionProperties = compositor.CreatePropertySet();
+                CompositionProperties.InsertScalar(InteractionRatioCompositionProperty, 0.0f);
+            }
+
+            public int Subscriptions => Volatile.Read(ref subscriptions);
+
+            public bool IsInteractingForRefresh => false;
+
+            public CompositionPropertySet CompositionProperties { get; }
+
+            public string InteractionRatioCompositionProperty => "InteractionRatio";
+
+            public double ExecutionRatio => c_providerExecutionRatio;
+
+            public event TypedEventHandler<IRefreshInfoProvider, object> IsInteractingForRefreshChanged
+            {
+                add
+                {
+                    isInteractingForRefreshChanged += value;
+                    Interlocked.Increment(ref subscriptions);
+                }
+                remove
+                {
+                    isInteractingForRefreshChanged -= value;
+                    Interlocked.Decrement(ref subscriptions);
+                }
+            }
+
+            public event TypedEventHandler<IRefreshInfoProvider, RefreshInteractionRatioChangedEventArgs> InteractionRatioChanged
+            {
+                add
+                {
+                    interactionRatioChanged += value;
+                    Interlocked.Increment(ref subscriptions);
+                }
+                remove
+                {
+                    interactionRatioChanged -= value;
+                    Interlocked.Decrement(ref subscriptions);
+                }
+            }
+
+            public event TypedEventHandler<IRefreshInfoProvider, object> RefreshStarted;
+
+            public event TypedEventHandler<IRefreshInfoProvider, object> RefreshCompleted;
+
+            public void OnRefreshStarted()
+            {
+                RefreshStarted?.Invoke(this, null);
+            }
+
+            public void OnRefreshCompleted()
+            {
+                RefreshCompleted?.Invoke(this, null);
+            }
         }
 
         private sealed class RotationResult

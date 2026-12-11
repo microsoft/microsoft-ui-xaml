@@ -93,7 +93,58 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 // A fast pull may jump straight from Idle to Pending: Interacting is optional.
                 Verify.IsTrue(Regex.IsMatch(states, "^(Interacting>)?Pending>Refreshing>Idle>"), "The pull went through Pending and Refreshing, actual states: " + states);
+
+                VerifyTranslationsWhilePulling(pullStartsAtFarEnd: gesture == Direction.North || gesture == Direction.West);
+                WaitForEditValue("InteractingForRefresh", "False");
             }
+        }
+
+        // The adapter's tracker animations move the visualizer from its hidden position beside the content towards the
+        // content, and the content away from the edge that the pull starts at, by the distance pulled up to the
+        // visualizer's size; the content gives way by at most 40% of that size in the other direction. A pull that
+        // refreshed went beyond the execution ratio of that size. The page samples both translations on every frame
+        // while the visualizer is Interacting or Pending.
+        private static void VerifyTranslationsWhilePulling(bool pullStartsAtFarEnd)
+        {
+            const double executionRatio = 0.8;
+            const double contentGiveWayRatio = 0.4;
+            const double tolerance = 1.0;
+
+            double size = ReadEditNumber("VisualizerSize");
+            double[] visualizer = ReadEditRange("VisualizerTranslation");
+            double[] content = ReadEditRange("ContentTranslation");
+
+            // A pull from the far end mirrors the values: in this frame the visualizer is hidden at -size and fully
+            // revealed at 0, and the content moves towards positive values.
+            double sign = pullStartsAtFarEnd ? -1.0 : 1.0;
+            double visualizerMin = Math.Min(sign * visualizer[0], sign * visualizer[1]);
+            double visualizerMax = Math.Max(sign * visualizer[0], sign * visualizer[1]);
+            double contentMin = Math.Min(sign * content[0], sign * content[1]);
+            double contentMax = Math.Max(sign * content[0], sign * content[1]);
+            string values = string.Format(CultureInfo.InvariantCulture, " (size {0}, visualizer {1};{2}, content {3};{4}, pull direction mirrored: {5})",
+                size, visualizer[0], visualizer[1], content[0], content[1], pullStartsAtFarEnd);
+
+            Verify.IsTrue(size > 0, "The visualizer has a size along the pull" + values);
+            Verify.IsTrue(visualizerMin >= -size - tolerance, "The visualizer never moves further away than its hidden position" + values);
+            Verify.IsTrue(visualizerMax <= tolerance, "The visualizer never moves past its fully revealed position" + values);
+            Verify.IsTrue(visualizerMax >= -size * (1.0 - executionRatio) - tolerance, "The pull revealed the visualizer beyond the execution ratio" + values);
+            Verify.IsTrue(contentMin >= -size * contentGiveWayRatio - tolerance, "The content gives way by at most 40% of the visualizer's size" + values);
+            Verify.IsTrue(contentMax <= size + tolerance, "The content moves at most by the visualizer's size" + values);
+            Verify.IsTrue(contentMax >= size * executionRatio - tolerance, "The pull moved the content beyond the execution ratio of the visualizer's size" + values);
+        }
+
+        private static double[] ReadEditRange(string editName)
+        {
+            Wait.ForIdle();
+            string value = new Edit(FindElement.ById(editName)).Value;
+            Log.Comment("Current value for " + editName + ": " + value);
+            string[] parts = value.Split(';');
+            Verify.AreEqual(2, parts.Length, "The page sampled " + editName + " while the visualizer was Interacting or Pending, actual: '" + value + "'");
+            if (parts.Length != 2)
+            {
+                return new[] { double.NaN, double.NaN };
+            }
+            return new[] { double.Parse(parts[0], CultureInfo.InvariantCulture), double.Parse(parts[1], CultureInfo.InvariantCulture) };
         }
 
         // Drags from near the edge that the pull starts at, so that the whole gesture stays inside the ScrollViewer.
@@ -190,12 +241,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Verify.IsTrue(ReadEditNumber("HorizontalOffset") < horizontalBefore, "The horizontal swipe scrolled the ScrollViewer.");
                 Verify.AreEqual("0", new Edit(FindElement.ById("RefreshCount")).Value, "A swipe along the other axis does not refresh.");
+
+                // The swipe ends with the ScrollViewer's own manipulation: the provider is not left interacting.
+                WaitForEditValue("InteractingForRefresh", "False");
             }
         }
 
         private static void LogEdits()
         {
-            foreach (var name in new[] { "RefreshCount", "VerticalOffset", "HorizontalOffset", "StateLog" })
+            foreach (var name in new[] { "RefreshCount", "VerticalOffset", "HorizontalOffset", "StateLog", "VisualizerSize", "VisualizerTranslation", "ContentTranslation", "InteractingForRefresh" })
             {
                 Log.Comment("Page state " + name + " = " + new Edit(FindElement.ById(name)).Value);
             }
