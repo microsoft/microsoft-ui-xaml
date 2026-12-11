@@ -182,6 +182,19 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual(self.state().consecutiveFailures, 0)
 
 
+    def test_concurrent_run_is_skipped_until_lock_released(self):
+        head = commit(self.repo, "docs/a.md", "Docs (#701)")
+        path = Path(self.tmp.name) / "p1.json"
+        self.cli("validation-plan", "--head", head, "--out", str(path), "--run-id", "100")
+        self.assertTrue(json.loads(path.read_text())["run"])
+        other = Path(self.tmp.name) / "p2.json"
+        self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "101", "--force")
+        self.assertFalse(json.loads(other.read_text())["run"])
+        self.finish(path, 100)
+        self.cli("validation-plan", "--head", head, "--out", str(other), "--run-id", "102", "--force")
+        self.assertTrue(json.loads(other.read_text())["run"])
+
+
 class ReviewPrepareTests(unittest.TestCase):
     def test_request_matches_cortex_contract(self):
         from agentstaging import config

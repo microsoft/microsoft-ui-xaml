@@ -186,12 +186,51 @@ def cmd_intake(args):
     return 0 if verdict.conclusion == "success" else 1
 
 
+LOCK_KEY = "validation"
+LOCK_STALE_HOURS = 6
+
+
+def acquire_validation_lock(store, run_id, now):
+    """One validation run at a time across stages (ADO exclusive locks are released between stages)."""
+    from datetime import timedelta
+    from .models import parse_iso
+    from .store import ConflictError
+
+    stored = store.get("locks", LOCK_KEY)
+    record = {"runId": str(run_id), "at": utc_iso(now), "released": False}
+    if stored is None:
+        try:
+            store.create("locks", LOCK_KEY, record)
+            return True, ""
+        except ConflictError:
+            return False, "another validation run took the lock"
+    held = stored.value
+    stale = parse_iso(held["at"]) + timedelta(hours=LOCK_STALE_HOURS) < now
+    if held.get("released") or stale or held.get("runId") == str(run_id):
+        try:
+            store.replace("locks", LOCK_KEY, record, stored.etag)
+            return True, "took over a stale lock" if stale and not held.get("released") else ""
+        except ConflictError:
+            return False, "another validation run took the lock"
+    return False, f"validation run {held.get('runId')} is in progress"
+
+
+def release_validation_lock(store, run_id, now):
+    stored = store.get("locks", LOCK_KEY)
+    if stored and stored.value.get("runId") == str(run_id):
+        store.update("locks", LOCK_KEY, lambda v: dict(v, released=True, releasedAt=utc_iso(now)))
+
+
 def cmd_validation_plan(args):
     from . import area_tests, controller
 
     store = _store(args)
     state = load_state(store)
     run, reason = controller.should_run(state, args.head, now_utc(), force=args.force)
+    if run and args.run_id:
+        locked, why = acquire_validation_lock(store, args.run_id, now_utc())
+        if not locked:
+            run, reason = False, why
     commits = window(state.lkgSha, args.head) if run else []
     selectors = set()
     if commits:
@@ -281,6 +320,7 @@ def cmd_validation_finish(args):
                          lambda v, k=note.dedupeKey: dict(v, notifications=sorted(set(v.get("notifications", []) + [k]))))
     store.update("runs", run.runId, lambda _: run.to_dict(), default={})
     save_state(store, new_state)
+    release_validation_lock(store, run.runId, now)
     actions.append({"type": "set-variable", "name": "STAGING_FROZEN", "value": "true" if new_state.frozen else "false"})
     _write_json(args.out, run.to_dict())
     _executor(args, store, owners, now).run(actions)
@@ -829,7 +869,9 @@ def build_parser():
 
     p = sub.add_parser("intake"); p.add_argument("--event", required=True); p.set_defaults(func=cmd_intake)
     p = sub.add_parser("validation-plan"); p.add_argument("--head", required=True); p.add_argument("--out", required=True)
-    p.add_argument("--force", action="store_true"); p.set_defaults(func=cmd_validation_plan)
+    p.add_argument("--force", action="store_true")
+    p.add_argument("--run-id", default=os.environ.get("BUILD_BUILDID", ""), help="takes the validation lock")
+    p.set_defaults(func=cmd_validation_plan)
     p = sub.add_parser("validation-finish"); p.add_argument("--plan", required=True)
     p.add_argument("--results", required=True); p.add_argument("--run-id", required=True)
     p.add_argument("--url", default=""); p.add_argument("--out", default="run.json")
