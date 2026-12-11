@@ -2682,6 +2682,35 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 animation->Duration = DurationHelper::FromTimeSpan(twoSeconds);
                 animation->SetValue(Timeline::DurationProperty, nullptr);
                 VERIFY_ARE_EQUAL(DurationType::Automatic, animation->Duration.Type);
+
+                LOG_OUTPUT(L"Setting a null Duration again is not a change, so no change notification is raised.");
+                auto durationChanges = std::make_shared<int>(0);
+                auto durationToken = animation->RegisterPropertyChangedCallback(
+                    Timeline::DurationProperty,
+                    ref new DependencyPropertyChangedCallback([durationChanges](DependencyObject^, DependencyProperty^)
+                    {
+                        ++(*durationChanges);
+                    }));
+                animation->SetValue(Timeline::DurationProperty, nullptr);
+                animation->UnregisterPropertyChangedCallback(Timeline::DurationProperty, durationToken);
+                VERIFY_ARE_EQUAL(0, *durationChanges);
+                VERIFY_ARE_EQUAL(DurationType::Automatic, animation->Duration.Type);
+
+                LOG_OUTPUT(L"A Setter for a Duration property with a null value reports a null Value.");
+                auto durationSetter = ref new Setter();
+                durationSetter->Property = Timeline::DurationProperty;
+                durationSetter->Value = nullptr;
+                VERIFY_IS_NULL(durationSetter->Value);
+
+                LOG_OUTPUT(L"Setting ControlTemplate.TargetType to a TypeName without a name clears the target type.");
+                auto controlTemplate = ref new ControlTemplate();
+                controlTemplate->TargetType = Button::typeid;
+                VERIFY_ARE_STRINGS_EQUAL(Button::typeid->FullName->Data(), controlTemplate->TargetType.Name->Data());
+                ::Windows::UI::Xaml::Interop::TypeName unnamedType = {};
+                controlTemplate->TargetType = unnamedType;
+                auto clearedTargetTypeName = controlTemplate->TargetType.Name;
+                LOG_OUTPUT(L"Cleared TargetType name: '%s'", clearedTargetTypeName ? clearedTargetTypeName->Data() : L"<null>");
+                VERIFY_IS_TRUE(clearedTargetTypeName == nullptr || clearedTargetTypeName->Length() == 0);
             });
         }
 
@@ -2760,7 +2789,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     Platform::String^ markup =
                         ref new Platform::String(
                             L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
-                            L"  <Grid.Resources><x:Double x:Key='d'>5</x:Double><x:String x:Key='s'>abc</x:String></Grid.Resources>")
+                            L"  <Grid.Resources><x:Double x:Key='d'>5</x:Double><x:String x:Key='s'>abc</x:String><SolidColorBrush x:Key='b' Color='Red' /></Grid.Resources>")
                         + ref new Platform::String(childMarkup)
                         + ref new Platform::String(L"</Grid>");
                     auto grid = safe_cast<Grid^>(XamlReader::Load(markup));
@@ -2778,6 +2807,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 LOG_OUTPUT(L"A Double ThemeResource on a String property and a String ThemeResource on a DateTime property fail to load.");
                 VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<TextBlock Text='{ThemeResource d}' />"); }));
                 VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<CalendarDatePicker Date='{ThemeResource s}' />"); }));
+
+                LOG_OUTPUT(L"A Brush ThemeResource on a Thickness, CornerRadius or String property fails to load.");
+                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<Border Margin='{ThemeResource b}' />"); }));
+                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<Border CornerRadius='{ThemeResource b}' />"); }));
+                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<TextBlock Text='{ThemeResource b}' />"); }));
             });
         }
 
@@ -3128,6 +3162,151 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_IS_TRUE(AreSameObject(child, firstParent->Child));
                 VERIFY_IS_NULL(secondParent->Child);
             });
+        }
+
+        void PropertySystemIntegrationTests::LocalThemeResourceNewerThanAnimatedValueSurvivesAnimationStop()
+        {
+            TestCleanupWrapper cleanup;
+            Grid^ root = nullptr;
+            Border^ target = nullptr;
+            Storyboard^ storyboard = nullptr;
+            SolidColorBrush^ themeBrush = nullptr;
+            SolidColorBrush^ animatedBrush = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                root = safe_cast<Grid^>(XamlReader::Load(
+                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <Grid.Resources>"
+                    L"    <SolidColorBrush x:Key='themeBrush' Color='Green' />"
+                    L"    <SolidColorBrush x:Key='animatedBrush' Color='Red' />"
+                    L"    <Storyboard x:Key='storyboard'>"
+                    L"      <ObjectAnimationUsingKeyFrames Storyboard.TargetName='target' Storyboard.TargetProperty='Background'>"
+                    L"        <DiscreteObjectKeyFrame KeyTime='0' Value='{StaticResource animatedBrush}' />"
+                    L"      </ObjectAnimationUsingKeyFrames>"
+                    L"    </Storyboard>"
+                    L"  </Grid.Resources>"
+                    L"  <Border x:Name='target' Width='50' Height='50' Background='{ThemeResource themeBrush}' />"
+                    L"</Grid>"));
+                target = safe_cast<Border^>(root->FindName(L"target"));
+                storyboard = safe_cast<Storyboard^>(root->Resources->Lookup(L"storyboard"));
+                themeBrush = safe_cast<SolidColorBrush^>(root->Resources->Lookup(L"themeBrush"));
+                animatedBrush = safe_cast<SolidColorBrush^>(root->Resources->Lookup(L"animatedBrush"));
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            bool themeBrushInitially = false;
+            HRESULT beginResult = E_FAIL;
+            RunOnUIThread([&]()
+            {
+                themeBrushInitially = AreSameObject(themeBrush, target->Background);
+                beginResult = Helpers::CaptureHResult([&]() { storyboard->Begin(); });
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_IS_TRUE(themeBrushInitially);
+            VERIFY_ARE_EQUAL(S_OK, beginResult);
+
+            bool animatedApplied = false;
+            bool localWinsAfterStyle = false;
+            RunOnUIThread([&]()
+            {
+                animatedApplied = AreSameObject(animatedBrush, target->Background);
+
+                // Applying a Style that sets Background re-evaluates the property; the local ThemeResource value is
+                // then newer than the animated value and takes precedence.
+                auto style = ref new Style(Border::typeid);
+                style->Setters->Append(ref new Setter(Border::BackgroundProperty, ref new SolidColorBrush(Colors::Blue)));
+                target->Style = style;
+                localWinsAfterStyle = AreSameObject(themeBrush, target->Background);
+
+                storyboard->Stop();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            bool themeBrushAfterStop = false;
+            bool hasLocalValueAfterStop = false;
+            RunOnUIThread([&]()
+            {
+                themeBrushAfterStop = AreSameObject(themeBrush, target->Background);
+                hasLocalValueAfterStop = target->ReadLocalValue(Border::BackgroundProperty) != DependencyProperty::UnsetValue;
+                TestServices::WindowHelper->WindowContent = nullptr;
+                root = nullptr;
+                target = nullptr;
+                storyboard = nullptr;
+            });
+
+            LOG_OUTPUT(L"Animated: %d, local value after Style: %d, theme brush after Stop: %d, local value after Stop: %d",
+                animatedApplied, localWinsAfterStyle, themeBrushAfterStop, hasLocalValueAfterStop);
+            VERIFY_IS_TRUE(animatedApplied);
+            VERIFY_IS_TRUE(localWinsAfterStyle);
+            VERIFY_IS_TRUE(themeBrushAfterStop);
+            VERIFY_IS_TRUE(hasLocalValueAfterStop);
+        }
+
+        void PropertySystemIntegrationTests::ReadLocalValueOfAnimatedTimeSpanPropertyReturnsLocalThemeResourceValue()
+        {
+            TestCleanupWrapper cleanup;
+            Grid^ root = nullptr;
+            TimePicker^ picker = nullptr;
+            Storyboard^ storyboard = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                root = safe_cast<Grid^>(XamlReader::Load(
+                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <Grid.Resources>"
+                    L"    <x:String x:Key='localTime'>01:02:00</x:String>"
+                    L"    <Storyboard x:Key='storyboard'>"
+                    L"      <ObjectAnimationUsingKeyFrames Storyboard.TargetName='picker' Storyboard.TargetProperty='Time'>"
+                    L"        <DiscreteObjectKeyFrame KeyTime='0' Value='05:06:00' />"
+                    L"      </ObjectAnimationUsingKeyFrames>"
+                    L"    </Storyboard>"
+                    L"  </Grid.Resources>"
+                    L"  <TimePicker x:Name='picker' Time='{ThemeResource localTime}' />"
+                    L"</Grid>"));
+                picker = safe_cast<TimePicker^>(root->FindName(L"picker"));
+                storyboard = safe_cast<Storyboard^>(root->Resources->Lookup(L"storyboard"));
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            const long long oneHourTwoMinutes = 37200000000LL;
+            const long long fiveHoursSixMinutes = 183600000000LL;
+            long long initialTime = 0;
+            HRESULT beginResult = E_FAIL;
+            RunOnUIThread([&]()
+            {
+                initialTime = picker->Time.Duration;
+                beginResult = Helpers::CaptureHResult([&]() { storyboard->Begin(); });
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            long long animatedTime = 0;
+            HRESULT readLocalResult = E_FAIL;
+            long long localTime = 0;
+            RunOnUIThread([&]()
+            {
+                animatedTime = picker->Time.Duration;
+                readLocalResult = Helpers::CaptureHResult([&]()
+                {
+                    localTime = safe_cast<TimeSpan>(picker->ReadLocalValue(TimePicker::TimeProperty)).Duration;
+                });
+
+                storyboard->Stop();
+                TestServices::WindowHelper->WindowContent = nullptr;
+                root = nullptr;
+                picker = nullptr;
+                storyboard = nullptr;
+            });
+
+            LOG_OUTPUT(L"Initial %lld, animated %lld, ReadLocalValue 0x%08X %lld", initialTime, animatedTime, readLocalResult, localTime);
+            LOG_OUTPUT(L"The ThemeResource string sets the time, the animation overrides it, and ReadLocalValue still returns the local value.");
+            VERIFY_ARE_EQUAL(oneHourTwoMinutes, initialTime);
+            VERIFY_ARE_EQUAL(S_OK, beginResult);
+            VERIFY_ARE_EQUAL(fiveHoursSixMinutes, animatedTime);
+            VERIFY_ARE_EQUAL(S_OK, readLocalResult);
+            VERIFY_ARE_EQUAL(oneHourTwoMinutes, localTime);
         }
 
 } } } } } }

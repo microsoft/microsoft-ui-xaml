@@ -241,7 +241,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SetValueNullOnValueTypePropertiesKeepsPreviousValue)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that SetValue(null) on Point, Size and CornerRadius properties keeps the previous value.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that SetValue(null) on Point, Size and CornerRadius properties keeps the previous value, that a null Duration reads back as Automatic and setting it to null again raises no change notification, that a Setter for Duration with a null value reports a null Value, and that setting ControlTemplate.TargetType to a TypeName without a name clears the target type.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(XamlStructValueObjectsUnboxThroughResourcesAndTypedProperties)
@@ -249,7 +249,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(XamlThemeResourceOfOtherTypeIsConvertedOrRejected)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that a Double ThemeResource on a Thickness property is applied to every side, and that a ThemeResource whose value cannot be converted to the target property type fails XamlReader.Load with E_XAMLPARSEFAILED.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a Double ThemeResource on a Thickness property is applied to every side, and that a ThemeResource whose value cannot be converted to the target property type (including a Brush on Thickness, CornerRadius and String properties) fails XamlReader.Load with E_XAMLPARSEFAILED.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SetValueWithUnsetValueClearsAndAssociatedBindingExpressionIsRejected)
@@ -278,6 +278,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         BEGIN_TEST_METHOD(FieldPropertiesHandleNullClearAndMismatchedObjects)
             TEST_METHOD_PROPERTY(L"Description", L"Validates null/ClearValue on field-backed String and time-value properties, and that a mismatched or already-parented object value is rejected without changing the property.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(LocalThemeResourceNewerThanAnimatedValueSurvivesAnimationStop)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an animated Background replaces a local ThemeResource Background, that applying a Style setting Background while the animation holds lets the local ThemeResource value take precedence again, and that after the Storyboard stops Background is still the local ThemeResource brush.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ReadLocalValueOfAnimatedTimeSpanPropertyReturnsLocalThemeResourceValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a String ThemeResource sets TimePicker.Time, that an ObjectAnimationUsingKeyFrames overrides it, and that ReadLocalValue during the animation returns the local ThemeResource time.")
         END_TEST_METHOD()
     };
 

@@ -34,7 +34,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyConvertValueFlagsEnumColorAndPointEdgeCases)
-            TEST_METHOD_PROPERTY(L"Description", L"XamlBindingHelper.ConvertValue combines space-padded flags enum members and parses short hex colors and decimal enum values; a leading or doubled comma in a flags enum, a bare '#' color, a Point with a third value or a trailing NUL character and out-of-range decimal enum values fail with E_INVALIDARG.")
+            TEST_METHOD_PROPERTY(L"Description", L"XamlBindingHelper.ConvertValue combines space-padded flags enum members and parses short hex colors and decimal enum values; a leading or doubled comma in a flags enum, a bare '#' color, a Point with a third value, non-numeric text or a trailing NUL character and out-of-range decimal enum values fail with E_INVALIDARG.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyStoryboardTargetPropertyWithEmptyNameSegmentFailsToBegin)

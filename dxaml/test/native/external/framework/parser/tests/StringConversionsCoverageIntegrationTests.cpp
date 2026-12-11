@@ -358,6 +358,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 addFailure(L"ManipulationModes 'TranslateX,,TranslateY'", ManipulationModes::typeid, L"TranslateX,,TranslateY");
                 addFailure(L"Color '#'", ::Windows::UI::Color::typeid, L"#");
                 addFailure(L"Point '1,2,3'", ::Windows::Foundation::Point::typeid, L"1,2,3");
+                addFailure(L"Point 'ab'", ::Windows::Foundation::Point::typeid, L"ab");
                 addFailure(L"Visibility '2147483648'", Visibility::typeid, L"2147483648");
                 addFailure(L"Visibility '4294967296'", Visibility::typeid, L"4294967296");
                 addFailure(L"Visibility '99999999999'", Visibility::typeid, L"99999999999");
@@ -390,7 +391,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         VERIFY_IS_TRUE(r.decimalEnumValue == Visibility::Collapsed);
 
         // ConvertValue reports every converter failure as E_INVALIDARG.
-        VERIFY_ARE_EQUAL(9u, static_cast<unsigned int>(r.failures.size()));
+        VERIFY_ARE_EQUAL(10u, static_cast<unsigned int>(r.failures.size()));
         for (const auto& failure : r.failures)
         {
             LOG_OUTPUT(L"%s returned 0x%08X", failure.first.c_str(), failure.second);

@@ -6367,6 +6367,16 @@ namespace Microsoft { namespace UI { namespace Xaml {
             };
 
             std::vector<HRESULT> results(missingSources.size(), S_OK);
+
+            // Keys of a scheme no other Source uses: the second key ends exactly where the first key's leading
+            // nine-character block ends.
+            const std::vector<std::wstring> boundarySources =
+            {
+                L"zstrmap:///abcdefgxyz",
+                L"zstrmap:///abcdefg",
+            };
+            std::vector<HRESULT> boundaryResults(boundarySources.size(), S_OK);
+            std::vector<std::wstring> boundaryAbsoluteUris(boundarySources.size());
             HRESULT realSource = E_FAIL;
             unsigned int realThemeDictionaryCount = 0;
             bool realHasDark = false;
@@ -6380,6 +6390,14 @@ namespace Microsoft { namespace UI { namespace Xaml {
                     {
                         auto dictionary = ref new ResourceDictionary();
                         results[i] = CaptureHResult([&]() { dictionary->Source = ref new Uri(ref new Platform::String(missingSources[i].c_str())); });
+                    }
+
+                    for (size_t i = 0; i < boundarySources.size(); ++i)
+                    {
+                        auto uri = ref new Uri(ref new Platform::String(boundarySources[i].c_str()));
+                        boundaryAbsoluteUris[i] = uri->AbsoluteUri->Data();
+                        auto dictionary = ref new ResourceDictionary();
+                        boundaryResults[i] = CaptureHResult([&]() { dictionary->Source = uri; });
                     }
 
                     realSource = CaptureHResult([&]()
@@ -6407,6 +6425,13 @@ namespace Microsoft { namespace UI { namespace Xaml {
                 VERIFY_ARE_EQUAL(E_FAIL, results[i]);
             }
 
+            for (size_t i = 0; i < boundarySources.size(); ++i)
+            {
+                LOG_OUTPUT(L"Source '%s' (absolute '%s') returned 0x%08X", boundarySources[i].c_str(), boundaryAbsoluteUris[i].c_str(), boundaryResults[i]);
+                VERIFY_ARE_EQUAL(boundarySources[i], boundaryAbsoluteUris[i]);
+                VERIFY_ARE_EQUAL(E_FAIL, boundaryResults[i]);
+            }
+
             LOG_OUTPUT(L"Real Source returned 0x%08X with %u theme dictionaries", realSource, realThemeDictionaryCount);
             VERIFY_ARE_EQUAL(S_OK, realSource);
             VERIFY_ARE_EQUAL(2u, realThemeDictionaryCount);
@@ -6420,6 +6445,8 @@ namespace Microsoft { namespace UI { namespace Xaml {
 
             const std::wstring selfMergingUri = std::wstring(c_rdResourceFolderUri) + L"RDSelfMerging.xaml";
             const std::wstring nestedPrefixUri = std::wstring(c_rdResourceFolderUri) + L"RDNestedPrefix.xaml.xaml";
+            // RDExtendingSource.xaml merges a dictionary whose Source is this Source string followed by ".xaml".
+            const std::wstring extendingUri = std::wstring(c_rdResourceFolderUri) + L"RDExtendingSource.xaml";
 
                         ForEachParserRoute([&]()
             {
@@ -6433,6 +6460,12 @@ namespace Microsoft { namespace UI { namespace Xaml {
                     Color outerColor{};
                     bool hasInnerBrush = false;
                     Color innerColor{};
+                    HRESULT extending = E_FAIL;
+                    unsigned int extendingMergedCount = 0;
+                    bool hasExtendingOuterBrush = false;
+                    Color extendingOuterColor{};
+                    bool hasExtendingInnerBrush = false;
+                    Color extendingInnerColor{};
                 } r;
 
                 {
@@ -6457,11 +6490,20 @@ namespace Microsoft { namespace UI { namespace Xaml {
                             r.hasOuterBrush = TryGetBrushColor(dictionary, L"NestedPrefixOuterBrush", r.outerColor);
                             r.hasInnerBrush = TryGetBrushColor(dictionary, L"NestedPrefixInnerBrush", r.innerColor);
                         });
+
+                        r.extending = CaptureHResult([&]()
+                        {
+                            auto dictionary = safe_cast<ResourceDictionary^>(XamlReader::Load(ref new Platform::String(
+                                (L"<ResourceDictionary" + std::wstring(c_rdXmlns) + L" Source='" + extendingUri + L"'/>").c_str())));
+                            r.extendingMergedCount = dictionary->MergedDictionaries->Size;
+                            r.hasExtendingOuterBrush = TryGetBrushColor(dictionary, L"ExtendingSourceOuterBrush", r.extendingOuterColor);
+                            r.hasExtendingInnerBrush = TryGetBrushColor(dictionary, L"ExtendingSourceInnerBrush", r.extendingInnerColor);
+                        });
                     });
                 }
 
-                LOG_OUTPUT(L"Self-merging Source: markup 0x%08X, code 0x%08X. Nested prefix Source: 0x%08X, %u merged",
-                    r.selfMarkup, r.selfCode, r.nested, r.nestedMergedCount);
+                LOG_OUTPUT(L"Self-merging Source: markup 0x%08X, code 0x%08X. Nested prefix Source: 0x%08X, %u merged. Extending Source: 0x%08X, %u merged",
+                    r.selfMarkup, r.selfCode, r.nested, r.nestedMergedCount, r.extending, r.extendingMergedCount);
 
                 // The nested load finds the Source it is loading in the cycle cache and fails instead of recursing; the
                 // failed parse of the outer file surfaces as E_XAMLPARSEFAILED from XamlReader.Load and as E_FAIL from
@@ -6476,6 +6518,14 @@ namespace Microsoft { namespace UI { namespace Xaml {
                 VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Blue, r.outerColor);
                 VERIFY_IS_TRUE(r.hasInnerBrush);
                 VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Green, r.innerColor);
+
+                // A different Source that extends the loading Source is not a cycle either.
+                VERIFY_ARE_EQUAL(S_OK, r.extending);
+                VERIFY_ARE_EQUAL(1u, r.extendingMergedCount);
+                VERIFY_IS_TRUE(r.hasExtendingOuterBrush);
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Orange, r.extendingOuterColor);
+                VERIFY_IS_TRUE(r.hasExtendingInnerBrush);
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Purple, r.extendingInnerColor);
             });
         }
 

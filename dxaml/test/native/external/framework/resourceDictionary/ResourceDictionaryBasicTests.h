@@ -324,11 +324,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifySourceUriCacheHandlesPrefixAndExtensionKeys)
-                TEST_METHOD_PROPERTY(L"Description", L"Setting ResourceDictionary.Source to missing URIs that are prefixes, extensions and near-misses of each other (including the same URI twice) fails the same way every time, and a real Source still loads afterwards.")
+                TEST_METHOD_PROPERTY(L"Description", L"Setting ResourceDictionary.Source to missing URIs that are prefixes, extensions and near-misses of each other (including the same URI twice, and a URI that ends where a longer one's leading block ends) fails the same way every time, and a real Source still loads afterwards.")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifySelfReferencingSourceIsReportedAsCycle)
-                TEST_METHOD_PROPERTY(L"Description", L"A Source dictionary that merges itself through the same Source string fails to load (from markup and from code) instead of recursing, while a Source dictionary that merges a dictionary whose Source string is a prefix of its own loads both dictionaries' resources.")
+                TEST_METHOD_PROPERTY(L"Description", L"A Source dictionary that merges itself through the same Source string fails to load (from markup and from code) instead of recursing, while Source dictionaries that merge a dictionary whose Source string is a prefix or an extension of their own load both dictionaries' resources.")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyLargeSourceDictionaryResolvesDeferredKeys)
