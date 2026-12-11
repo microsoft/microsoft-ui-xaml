@@ -7611,7 +7611,8 @@ namespace Framework { namespace DataBinding {
             auto target = m_target.Resolve<FrameworkElement>();
             if (m_convertCount == 1 && target)
             {
-                target->Tag = m_valueToSet;
+                // The untyped DependencyObject.SetValue goes through the framework's local-value path, which finds the entry that the binding being attached has already created.
+                target->SetValue(FrameworkElement::TagProperty, m_valueToSet);
                 m_targetTagWasSet = Helpers::AreSameObject(target->Tag, m_valueToSet);
             }
             return value;
