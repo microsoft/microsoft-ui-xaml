@@ -53,6 +53,7 @@ jobs:
         displayName: Gatekeeper token
         env:
           GATEKEEPER_PRIVATE_KEY: $(GATEKEEPER_PRIVATE_KEY)
+          STAGING_GITHUB_PAT: $(STAGING_GITHUB_PAT)
 
       - pwsh: |
           $head = "$(System.PullRequest.SourceCommitId)"

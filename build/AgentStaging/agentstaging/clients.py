@@ -58,6 +58,8 @@ class _Http:
 
 class GitHub:
     def __init__(self, token, repo, opener=None, dry_run=False, api="https://api.github.com"):
+        # GitHub App installation tokens start with ghs_; PATs (and OAuth tokens) cannot create check runs.
+        self.app_token = str(token or "").startswith("ghs_")
         self.repo = repo
         self.base = f"{api.rstrip('/')}/repos/{repo}"
         self.api = api.rstrip("/")
@@ -98,6 +100,31 @@ class GitHub:
         if details_url:
             body["details_url"] = details_url
         return self.http.request("POST", f"{self.base}/check-runs", body)
+
+    def create_status(self, sha, context, state, description="", target_url=None):
+        body = {"state": state, "context": context, "description": (description or "")[:140]}
+        if target_url:
+            body["target_url"] = target_url
+        return self.http.request("POST", f"{self.base}/statuses/{sha}", body)
+
+    STATUS_FOR = {"success": "success", "neutral": "success", "skipped": "success", "failure": "failure",
+                  "action_required": "failure", "cancelled": "error", "timed_out": "error", "pending": "pending",
+                  "in_progress": "pending", "queued": "pending"}
+
+    def publish_result(self, head_sha, name, conclusion=None, status=None, title="", summary="", details_url=None):
+        """Check run with an App token; commit status (main's pattern) with a PAT or OAuth token.
+
+        Statuses have no action_required: it is reported as failure with an "Action required" description.
+        """
+        if self.app_token:
+            return self.create_check_run(head_sha, name, conclusion=conclusion, status=status, title=title,
+                                         summary=summary, details_url=details_url)
+        state = self.STATUS_FOR.get(conclusion or status or "pending", "pending")
+        prefix = "Action required: " if conclusion == "action_required" else ""
+        return self.create_status(head_sha, name, state, prefix + (title or summary), details_url)
+
+    def list_issue_comments_since(self, since_iso):
+        return self._paged(f"{self.base}/issues/comments?sort=created&direction=asc&since={quote(since_iso, safe='')}")
 
     def create_comment(self, number, body):
         return self.http.request("POST", f"{self.base}/issues/{number}/comments", {"body": body})
