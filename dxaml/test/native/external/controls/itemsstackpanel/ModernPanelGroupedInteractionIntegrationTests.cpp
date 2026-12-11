@@ -661,6 +661,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         PressAndCheck(scene.list, true, 13);
     }
 
+    void ModernPanelGroupedInteractionIntegrationTests::PageKeysInSelfScrollingListPartlyHiddenByScrollViewerAreUnchanged()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ScrollViewer^ outer = nullptr;
+        auto scene = LoadInOuterScrollViewer(false /*horizontal*/, L"Height='600'", &outer);
+        if (!scene.list || !outer)
+        {
+            return;
+        }
+        RunOnUIThread([&]()
+        {
+            // The outer ScrollViewer shows only the top half of the list, but the list scrolls itself.
+            LOG_OUTPUT(L"List height %.1f, list scrollable height %.1f, outer viewport %.1f", scene.list->ActualHeight, scene.viewer->ScrollableHeight, outer->ViewportHeight);
+            VERIFY_ARE_EQUAL(600.0, scene.list->ActualHeight);
+            VERIFY_IS_GREATER_THAN(scene.viewer->ScrollableHeight, 0.0);
+            VERIFY_ARE_EQUAL(c_pagingViewportSize, outer->ViewportHeight);
+        });
+
+        FocusItem(scene.list, 2);
+        VERIFY_ARE_EQUAL(2, FocusedIndex(scene.list));
+        VERIFY_ARE_EQUAL(0.0, ScrollOffset(outer, false));
+        VERIFY_ARE_EQUAL(0.0, ScrollOffset(scene.viewer, false));
+
+        // As before: the page is the list's own 600px viewport, whose last fully visible item is 11.
+        PressAndCheck(scene.list, true, 11);
+    }
     void ModernPanelGroupedInteractionIntegrationTests::PageKeysInFullWidthHorizontalListInsideScrollViewerMoveOneVisiblePage()
     {
         TestCleanupWrapper cleanup;

@@ -58,6 +58,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"In a full-height ListView inside an outer ScrollViewer, PageDown from a focused item that the outer ScrollViewer scrolled out of view pages from that item, as it does when the list scrolls itself (GitHub #11351).")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(PageKeysInSelfScrollingListPartlyHiddenByScrollViewerAreUnchanged)
+            TEST_METHOD_PROPERTY(L"Description", L"A ListView that scrolls itself keeps paging by its own viewport when an outer ScrollViewer hides part of it.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(PageKeysInFullWidthHorizontalListInsideScrollViewerMoveOneVisiblePage)
             TEST_METHOD_PROPERTY(L"Description", L"A horizontal ListView laid out at its full width inside a horizontal outer ScrollViewer pages by what the outer ScrollViewer shows (GitHub #11351).")
         END_TEST_METHOD()

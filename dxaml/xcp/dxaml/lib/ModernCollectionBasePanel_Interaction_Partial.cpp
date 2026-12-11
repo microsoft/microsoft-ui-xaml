@@ -3,7 +3,6 @@
 
 #include "precomp.h"
 #include "ModernCollectionBasePanel.g.h"
-#include "ScrollViewer.g.h"
 #include "InputServices.h"
 
 using namespace DirectUI;
@@ -249,8 +248,8 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GetTargetIndexFromNavigationAc
     *computedTargetIndex = sourceIndex;
 
     {
-        // When outer scrollers show only part of our visible window (for example, the ListView is laid out at its
-        // full height inside another ScrollViewer), a page is the part that is on screen.
+        // When our ScrollViewer has nothing to scroll and outer scrollers show only part of our visible window (for
+        // example, the ListView is laid out at its full height inside another ScrollViewer), a page is the part on screen.
         wf::Rect pageWindow = {};
         bool isClipped = false;
         IFC(GetPageWindowClippedByOuterScrollers(&pageWindow, &isClipped));
@@ -349,11 +348,10 @@ Cleanup:
     RRETURN(hr);
 }
 
-// GetTargetIndexFromNavigationActionByPage when outer scrollers clip the visible window to pageWindow.
-// It follows the same rules, with pageWindow as the page: PgDn goes to the last fully visible item of pageWindow
-// or, from that item, to the last fully visible item one page further. A source item that is not on screen starts
-// the page at its leading edge before moving one page. Our ScrollViewer only scrolls if it has not realized the
-// page; that scroll is undone afterwards, like the unclipped case does.
+// GetTargetIndexFromNavigationActionByPage when outer scrollers clip the visible window to pageWindow (our
+// ScrollViewer has nothing to scroll). It follows the same rules, with pageWindow as the page: PgDn goes to the
+// last fully visible item of pageWindow or, from that item, to the last fully visible item one page further.
+// A source item that is not on screen starts the page at its leading edge before moving one page.
 _Check_return_ HRESULT ModernCollectionBasePanel::GetTargetIndexFromNavigationActionByClippedPage(
     _In_ UINT sourceIndex,
     _In_ BOOLEAN isPageDown,
@@ -374,7 +372,7 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GetTargetIndexFromNavigationAc
     const wf::Rect originalVisibleWindow = m_windowState.GetVisibleWindow();
     bool modifiedVisibleWindow = false;
 
-    // Undoes any scroll made to look one page further, as GetTargetIndexFromNavigationActionByPage does.
+    // Undoes the scroll made to realize the source item, as GetTargetIndexFromNavigationActionByPage does.
     auto restoreVisibleWindow = [&]() -> HRESULT
     {
         if (modifiedVisibleWindow)
@@ -392,8 +390,10 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GetTargetIndexFromNavigationAc
         IFC_RETURN(sourceObject.As(&sourceElement));
     }
 
+    // A focused container kept after it was virtualized away has no layout bounds; only use laid out containers.
+    const bool sourceIsLaidOut = sourceElement && m_containerManager.IsItemIndexWithinValidRange(sourceIndex);
     wf::Rect targetPage = pageWindow;
-    if (sourceElement &&
+    if (sourceIsLaidOut &&
         !RectUtil::AreDisjoint(GetBoundsFromElement(sourceElement), pageWindow))
     {
         UINT lastVisibleItemIndex = 0;
@@ -412,12 +412,12 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GetTargetIndexFromNavigationAc
     }
     else
     {
-        if (!sourceElement)
+        if (!sourceIsLaidOut)
         {
             IFC_RETURN(ScrollItemIntoView(sourceIndex, xaml_controls::ScrollIntoViewAlignment_Leading, 0.0, TRUE /* forceSynchronous */));
             modifiedVisibleWindow = true;
             IFC_RETURN(ContainerFromIndexImpl(sourceIndex, &sourceObject));
-            if (!sourceObject)
+            if (!sourceObject || !m_containerManager.IsItemIndexWithinValidRange(sourceIndex))
             {
                 return restoreVisibleWindow();
             }
@@ -444,50 +444,6 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GetTargetIndexFromNavigationAc
     else
     {
         targetPage.Y += pageMovement * targetPage.Height;
-    }
-
-    // If the page is not all inside our visible window and our ScrollViewer can scroll there, scroll it as little as
-    // possible to realize the page. A ListView laid out at its full extent has nothing to scroll.
-    const wf::Rect visibleWindow = m_windowState.GetVisibleWindow();
-    const FLOAT pageStart = isHorizontal ? targetPage.X : targetPage.Y;
-    const FLOAT pageEnd = pageStart + (isHorizontal ? targetPage.Width : targetPage.Height);
-    const FLOAT visibleStart = isHorizontal ? visibleWindow.X : visibleWindow.Y;
-    const FLOAT visibleSize = isHorizontal ? visibleWindow.Width : visibleWindow.Height;
-    bool canScrollBack = false;
-    bool canScrollForward = false;
-    if (auto scrollViewer = m_wrScrollViewer.AsOrNull<IScrollViewer>())
-    {
-        DOUBLE offset = 0.0;
-        DOUBLE scrollableSize = 0.0;
-        if (isHorizontal)
-        {
-            IFC_RETURN(scrollViewer->get_HorizontalOffset(&offset));
-            IFC_RETURN(scrollViewer->get_ScrollableWidth(&scrollableSize));
-        }
-        else
-        {
-            IFC_RETURN(scrollViewer->get_VerticalOffset(&offset));
-            IFC_RETURN(scrollViewer->get_ScrollableHeight(&scrollableSize));
-        }
-        canScrollBack = offset > 0.5;
-        canScrollForward = offset < scrollableSize - 0.5;
-    }
-    const bool scrollBack = pageStart < visibleStart && canScrollBack;
-    const bool scrollForward = pageEnd > visibleStart + visibleSize && canScrollForward;
-    if (scrollBack || scrollForward)
-    {
-        wf::Rect scrollTarget = visibleWindow;
-        const FLOAT scrollTargetStart = scrollBack ? pageStart : pageEnd - visibleSize;
-        if (isHorizontal)
-        {
-            scrollTarget.X = scrollTargetStart;
-        }
-        else
-        {
-            scrollTarget.Y = scrollTargetStart;
-        }
-        IFC_RETURN(ScrollRectIntoView(scrollTarget, TRUE /* forceSynchronous */));
-        modifiedVisibleWindow = true;
     }
 
     UINT lastVisibleItemIndex = 0;
