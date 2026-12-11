@@ -10,6 +10,15 @@
 #include "RuntimeProfiler.h"
 #include "ResourceAccessor.h"
 
+namespace
+{
+    bool IsKeyDown(winrt::VirtualKey key)
+    {
+        const winrt::CoreVirtualKeyStates keyState = winrt::InputKeyboardSource::GetKeyStateForCurrentThread(key);
+        return (keyState & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
+    }
+}
+
 SplitButton::SplitButton()
 {
     __RP_Marker_ClassById(RuntimeProfiler::ProfId_SplitButton);
@@ -329,6 +338,16 @@ void SplitButton::OnSplitButtonKeyDown(const winrt::IInspectable& sender, const 
         m_isKeyDown = true;
         UpdateVisualStates();
     }
+    else if (key == winrt::VirtualKey::Down)
+    {
+        // The flyout opens on the Alt+Down KeyUp. Handle the KeyDown so that a parent such as a ListView
+        // does not treat it as arrow navigation and move focus away before that KeyUp arrives.
+        // Shift+Alt+Down is left unhandled because ListView uses it for keyboard reordering.
+        if (IsEnabled() && Flyout() && IsKeyDown(winrt::VirtualKey::Menu) && !IsKeyDown(winrt::VirtualKey::Shift))
+        {
+            args.Handled(true);
+        }
+    }
 }
 
 void SplitButton::OnSplitButtonKeyUp(const winrt::IInspectable& sender, const winrt::KeyRoutedEventArgs& args)
@@ -349,10 +368,7 @@ void SplitButton::OnSplitButtonKeyUp(const winrt::IInspectable& sender, const wi
     }
     else if (key == winrt::VirtualKey::Down)
     {
-        const winrt::CoreVirtualKeyStates menuState = winrt::InputKeyboardSource::GetKeyStateForCurrentThread(winrt::VirtualKey::Menu);
-        const bool menuKeyDown = (menuState & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
-
-        if (IsEnabled() && menuKeyDown)
+        if (IsEnabled() && IsKeyDown(winrt::VirtualKey::Menu))
         {
             // Open the menu on alt-down
             OpenFlyout();
