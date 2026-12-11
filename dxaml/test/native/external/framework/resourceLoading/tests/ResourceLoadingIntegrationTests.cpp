@@ -277,7 +277,91 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_ARE_STRINGS_EQUAL(L"authored text", block->Text->Data());
                 VERIFY_ARE_STRINGS_EQUAL(L"authored tag", safe_cast<String^>(block->Tag)->Data());
             }
+
+            // For a nested component the first path segment names the component; an empty segment is invalid.
+            HRESULT hr = S_OK;
+            try
+            {
+                Application::LoadComponent(
+                    ref new ResourceDictionary(),
+                    ref new ::Windows::Foundation::Uri(L"ms-appx:////resources/native/framework/resourceLoading/NestedUidLeaf.xaml"),
+                    Primitives::ComponentResourceLocation::Nested);
+            }
+            catch (Exception^ e)
+            {
+                hr = static_cast<HRESULT>(e->HResult);
+            }
+            LOG_OUTPUT(L"LoadComponent(ms-appx:////..., Nested) -> 0x%08x", hr);
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), hr);
         });
+    }
+
+    // Loads the package-root-relative test dictionary and verifies its token.
+    static void VerifyPackagedDictionaryLoads()
+    {
+        auto grid = safe_cast<Grid^>(XamlReader::Load(
+            L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid.Resources>"
+            L"<ResourceDictionary Source='ms-appx:///resources/native/framework/resourceLoading/ResourceManagerUriLeaf.xaml'/>"
+            L"</Grid.Resources></Grid>"));
+        VERIFY_ARE_EQUAL(5u, grid->Resources->Size);
+        VERIFY_ARE_STRINGS_EQUAL(L"loaded through package-root Source",
+            safe_cast<String^>(grid->Resources->Lookup(L"ResourceManagerPathToken"))->Data());
+    }
+
+    void ResourceLoadingIntegrationTests::ResourceDictionarySourceLoadsAtLowDisplayScale()
+    {
+        TestCleanupWrapper cleanup;
+
+        // A 25% scale is below the smallest MRT scale qualifier; packaged resources must still resolve.
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(::Windows::Foundation::Size(400, 300), 0.25f);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VerifyPackagedDictionaryLoads();
+        });
+    }
+
+    static void ResourceDictionarySourceLoadsForAppLanguage(Platform::String^ languageTag, ::Windows::Globalization::LanguageLayoutDirection expectedDirection)
+    {
+        // The resource provider reads the app language when the XAML core starts, so restart it after the override.
+        auto language = ref new ::Windows::Globalization::Language(languageTag);
+        LOG_OUTPUT(L"%s layout direction: %d", languageTag->Data(), static_cast<int>(language->LayoutDirection));
+        VERIFY_IS_TRUE(expectedDirection == language->LayoutDirection);
+
+        ::Windows::Globalization::ApplicationLanguages::PrimaryLanguageOverride = languageTag;
+        TestServices::WindowHelper->ShutdownXaml();
+        TestServices::WindowHelper->InitializeXaml();
+        RunOnUIThread([&]()
+        {
+            VerifyPackagedDictionaryLoads();
+        });
+    }
+
+    void ResourceLoadingIntegrationTests::ResourceDictionarySourceLoadsForRightToLeftAndVerticalAppLanguages()
+    {
+        TestCleanupWrapper cleanup;
+        auto originalOverride = ::Windows::Globalization::ApplicationLanguages::PrimaryLanguageOverride;
+        auto restoreLanguage = wil::scope_exit([originalOverride]()
+        {
+            try
+            {
+                ::Windows::Globalization::ApplicationLanguages::PrimaryLanguageOverride = originalOverride;
+                TestServices::WindowHelper->ShutdownXaml();
+                TestServices::WindowHelper->InitializeXaml();
+            }
+            catch (...)
+            {
+            }
+        });
+
+        ResourceDictionarySourceLoadsForAppLanguage(L"ar-SA", ::Windows::Globalization::LanguageLayoutDirection::Rtl);
+        ResourceDictionarySourceLoadsForAppLanguage(L"mn-Mong-CN", ::Windows::Globalization::LanguageLayoutDirection::TtbLtr);
+
+        for (auto tag : { L"mn-Mong-MN", L"ja-JP", L"zh-Hant-TW", L"ug-Arab-CN", L"he-IL" })
+        {
+            LOG_OUTPUT(L"%s layout direction: %d", tag, static_cast<int>((ref new ::Windows::Globalization::Language(ref new Platform::String(tag)))->LayoutDirection));
+        }
     }
 
     void LoadCustomResources(CustomResourceLoader^ loader)

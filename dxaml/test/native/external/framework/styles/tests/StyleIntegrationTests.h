@@ -317,6 +317,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"Verifies a valid x:String object cannot be inserted into a custom IVector<DependencyObject> (parse error), while a valid item still loads into the same property afterwards.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(CustomColorAndGridLengthPropertySettersApply)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies code-created Style Setters for app-registered attached properties of type Color and GridLength apply their values.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomPropertyValueOfOtherTypeKeepsIdentityInObjectProperty)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies an app-implemented IPropertyValue of PropertyType OtherType stored in an Object-typed property reads back as the same object.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(DefaultStyleResourceUriWithEmptyDefaultStyleKey)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Tests a custom control with a valid DefaultStyleResourceUri and an empty DefaultStyleKey")

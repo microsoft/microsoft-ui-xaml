@@ -54,6 +54,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"A component file with a relative x:Uid loads through Application::LoadComponent with both Nested and Application resource locations, and keeps its authored values when the package has no matching resources.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ResourceDictionarySourceLoadsAtLowDisplayScale)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"A packaged ResourceDictionary.Source still resolves when the display scale (25%) is below the smallest resource scale qualifier.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ResourceDictionarySourceLoadsForRightToLeftAndVerticalAppLanguages)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"A packaged ResourceDictionary.Source still resolves after the XAML core starts with a right-to-left (ar-SA) or vertical (mn-Mong-CN) primary app language.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CanLoadCustomResourcesFromXaml)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Load a Xaml snippet containing custom resources, and verify the values are hooked up correctly")

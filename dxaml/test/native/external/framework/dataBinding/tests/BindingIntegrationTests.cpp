@@ -4147,6 +4147,83 @@ namespace Framework { namespace DataBinding {
         VerifyBindingTraceHelper(xamlString, expectedMessage);
     }
 
+    void BindingIntegrationTests::VerifyBindingTraceNamesCustomPropertyProviderSource()
+    {
+        TestCleanupWrapper cleanup;
+        DebugSettings^ debugSettings = nullptr;
+        bool originalTracing = false;
+        auto bindingFailedRegistration = CreateSafeEventRegistration(DebugSettings, BindingFailed);
+        auto messages = std::make_shared<std::vector<std::wstring>>();
+
+        TestServices::Utilities->SetForceDebugSettingsTracingEvents(TRUE);
+        auto restoreTracing = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    if (bindingFailedRegistration.IsAttached())
+                    {
+                        bindingFailedRegistration.Detach();
+                    }
+                    if (debugSettings != nullptr)
+                    {
+                        debugSettings->IsBindingTracingEnabled = originalTracing;
+                    }
+                });
+                TestServices::Utilities->SetForceDebugSettingsTracingEvents(FALSE);
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            debugSettings = Application::Current->DebugSettings;
+            originalTracing = debugSettings->IsBindingTracingEnabled;
+            debugSettings->IsBindingTracingEnabled = TRUE;
+            bindingFailedRegistration.Attach(
+                debugSettings,
+                ref new xaml::BindingFailedEventHandler([messages](Platform::Object^, xaml::BindingFailedEventArgs^ eventArgs)
+                {
+                    messages->push_back(eventArgs->Message->Data());
+                }));
+
+            // Each source is an ICustomPropertyProvider without the bound property. The trace names the source by
+            // its provider TypeName when that is a public XAML type, else by its runtime class name.
+            auto panel = ref new StackPanel();
+            Platform::Object^ sources[] = { ref new PublicTypeNameSource(), ref new FailingRepresentationSource() };
+            for (auto source : sources)
+            {
+                auto textBlock = ref new TextBlock();
+                auto binding = ref new Binding();
+                binding->Path = ref new PropertyPath(L"Unit36aMissingProperty");
+                textBlock->DataContext = source;
+                textBlock->SetBinding(TextBlock::TextProperty, binding);
+                panel->Children->Append(textBlock);
+            }
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            bindingFailedRegistration.Detach();
+        });
+
+        bool foundPublicTypeName = false;
+        bool foundRuntimeClassName = false;
+        for (const auto& message : *messages)
+        {
+            LOG_OUTPUT(L"BindingFailed: %s", message.c_str());
+            foundPublicTypeName |= message.find(L"'Unit36aMissingProperty' property not found on 'Microsoft.UI.Xaml.Controls.Button'") != std::wstring::npos;
+            foundRuntimeClassName |= message.find(L"FailingRepresentationSource'") != std::wstring::npos;
+        }
+        VERIFY_IS_TRUE(foundPublicTypeName);
+        VERIFY_IS_TRUE(foundRuntimeClassName);
+    }
+
     void BindingIntegrationTests::VerifyBindingTraceStringIndexerConnectionFailed()
     {
         Platform::String^ xamlString =

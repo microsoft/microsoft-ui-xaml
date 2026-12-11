@@ -2995,6 +2995,51 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TestServices::Utilities->VerifyUIElementTree();
     }
 
+    // An app-implemented IPropertyValue of PropertyType::OtherType (its runtime class name is not an IReference).
+    private ref class OtherTypePropertyValue sealed : public ::Windows::Foundation::IPropertyValue
+    {
+    public:
+        virtual property ::Windows::Foundation::PropertyType Type { ::Windows::Foundation::PropertyType get() { return ::Windows::Foundation::PropertyType::OtherType; } }
+        virtual property bool IsNumericScalar { bool get() { return false; } }
+        virtual uint8 GetUInt8() { throw ref new Platform::NotImplementedException(); }
+        virtual int16 GetInt16() { throw ref new Platform::NotImplementedException(); }
+        virtual uint16 GetUInt16() { throw ref new Platform::NotImplementedException(); }
+        virtual int32 GetInt32() { throw ref new Platform::NotImplementedException(); }
+        virtual uint32 GetUInt32() { throw ref new Platform::NotImplementedException(); }
+        virtual int64 GetInt64() { throw ref new Platform::NotImplementedException(); }
+        virtual uint64 GetUInt64() { throw ref new Platform::NotImplementedException(); }
+        virtual float32 GetSingle() { throw ref new Platform::NotImplementedException(); }
+        virtual float64 GetDouble() { throw ref new Platform::NotImplementedException(); }
+        virtual char16 GetChar16() { throw ref new Platform::NotImplementedException(); }
+        virtual bool GetBoolean() { throw ref new Platform::NotImplementedException(); }
+        virtual Platform::String^ GetString() { throw ref new Platform::NotImplementedException(); }
+        virtual Platform::Guid GetGuid() { throw ref new Platform::NotImplementedException(); }
+        virtual ::Windows::Foundation::DateTime GetDateTime() { throw ref new Platform::NotImplementedException(); }
+        virtual ::Windows::Foundation::TimeSpan GetTimeSpan() { throw ref new Platform::NotImplementedException(); }
+        virtual ::Windows::Foundation::Point GetPoint() { throw ref new Platform::NotImplementedException(); }
+        virtual ::Windows::Foundation::Size GetSize() { throw ref new Platform::NotImplementedException(); }
+        virtual ::Windows::Foundation::Rect GetRect() { throw ref new Platform::NotImplementedException(); }
+        virtual void GetUInt8Array(Platform::Array<uint8>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetInt16Array(Platform::Array<int16>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetUInt16Array(Platform::Array<uint16>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetInt32Array(Platform::Array<int32>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetUInt32Array(Platform::Array<uint32>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetInt64Array(Platform::Array<int64>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetUInt64Array(Platform::Array<uint64>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetSingleArray(Platform::Array<float32>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetDoubleArray(Platform::Array<float64>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetChar16Array(Platform::Array<char16>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetBooleanArray(Platform::Array<bool>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetStringArray(Platform::Array<Platform::String^>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetInspectableArray(Platform::Array<Platform::Object^>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetGuidArray(Platform::Array<Platform::Guid>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetDateTimeArray(Platform::Array<::Windows::Foundation::DateTime>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetTimeSpanArray(Platform::Array<::Windows::Foundation::TimeSpan>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetPointArray(Platform::Array<::Windows::Foundation::Point>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetSizeArray(Platform::Array<::Windows::Foundation::Size>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetRectArray(Platform::Array<::Windows::Foundation::Rect>^*) { throw ref new Platform::NotImplementedException(); }
+    };
+
     // Loads a TextBlock with the given x:Uid and returns the load's HRESULT and error message (S_OK if it loaded).
     static HRESULT LoadXUidTextBlockExpectingFailure(const wchar_t* uid, std::wstring& message)
     {
@@ -3226,6 +3271,54 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             auto item = dynamic_cast<Border^>(control->CustomUserCollection->GetAt(0));
             VERIFY_IS_NOT_NULL(item);
             VERIFY_ARE_EQUAL(17.0, item->Width);
+        });
+    }
+
+    void StyleIntegrationTests::CustomColorAndGridLengthPropertySettersApply()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            // App-registered attached properties of type Color and GridLength, set through code-created Setters.
+            static DependencyProperty^ s_colorProperty = DependencyProperty::RegisterAttached(
+                L"Unit36aColor", ::Windows::UI::Color::typeid, CustomControl::typeid, nullptr);
+            static DependencyProperty^ s_gridLengthProperty = DependencyProperty::RegisterAttached(
+                L"Unit36aGridLength", GridLength::typeid, CustomControl::typeid, nullptr);
+
+            ::Windows::UI::Color color = { 255, 12, 34, 56 };
+            auto style = ref new Style(Border::typeid);
+            style->Setters->Append(ref new Setter(s_colorProperty, color));
+            style->Setters->Append(ref new Setter(s_gridLengthProperty, GridLengthHelper::FromValueAndType(2.5, GridUnitType::Star)));
+
+            auto border = ref new Border();
+            border->Style = style;
+
+            auto appliedColor = safe_cast<::Windows::UI::Color>(border->GetValue(s_colorProperty));
+            VERIFY_ARE_EQUAL(255, appliedColor.A);
+            VERIFY_ARE_EQUAL(12, appliedColor.R);
+            VERIFY_ARE_EQUAL(34, appliedColor.G);
+            VERIFY_ARE_EQUAL(56, appliedColor.B);
+            auto appliedLength = safe_cast<GridLength>(border->GetValue(s_gridLengthProperty));
+            VERIFY_ARE_EQUAL(2.5, appliedLength.Value);
+            VERIFY_IS_TRUE(appliedLength.GridUnitType == GridUnitType::Star);
+        });
+    }
+
+    void StyleIntegrationTests::CustomPropertyValueOfOtherTypeKeepsIdentityInObjectProperty()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto first = ref new OtherTypePropertyValue();
+            auto second = ref new OtherTypePropertyValue();
+            auto border = ref new Border();
+
+            border->Tag = first;
+            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->Tag, first));
+            border->Tag = second;
+            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->Tag, second));
         });
     }
 
