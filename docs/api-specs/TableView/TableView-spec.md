@@ -787,6 +787,8 @@ Grouping itself is declared on the data (`CollectionViewSource.GroupDescriptions
 | `GroupHeaderTemplate` | `DataTemplate` DP | Content template for the group-header band. The data context is a `TableViewGroupInfo`. |
 | `ExpandGroup(Object groupKey)` | method | Expands the named group. A group object — such as `TableViewGroupInfo.Group`, `Group` from the group events, or an element of the view's `CollectionGroups` — names exactly that group, at any level, so it reaches one of several subgroups that share a key, or a subgroup whose key a top-level group also has. An `ICollectionViewGroup` that is not a group of the current rows (one the view replaced on a refresh, or from another view) is a no-op and raises no event. A `TableViewGroupInfo` names its group by its key and its parents' keys, so it still names the group after the view re-creates its group objects. Any other value is a key: the group whose key matches. A scalar key (a string, number, `Boolean`, `Char16`, `DateTime`, `TimeSpan` or `Guid`) matches by type and value, so `1` and `"1"` differ; `Single` and `Double` keys compare at full precision, with `-0` equal to `0` and every NaN equal. A null key matches a group whose key is null (items whose group value is null), never one keyed `""`. Any other key matches by object identity, except that a key exposing a readable `Key` property (the `IGrouping` idiom, through `ICustomPropertyProvider`, as a `CollectionViewSource` group's `Group` does) whose value is a scalar or null is matched by that value; when that value is an object, pass the value itself. A top-level group with the key wins (the first one, if several share it), even when a subgroup has the same key; otherwise a subgroup at any depth matches when it is the only subgroup with that key. An unknown key, a key two or more subgroups share (and no top-level group has), or a group already expanded, is a no-op and raises no event. |
 | `CollapseGroup(Object groupKey)` | method | Collapses the named group, on the same terms. |
+| `SetInitialGroupExpansionByKey(Object groupKey, Boolean isExpanded)` | method | **Experimental (preview), startup-only.** Sets the expansion a group with this key takes when it first appears in the rows of an `ItemsSource`. See *Initial group expansion* below. |
+| `ClearInitialGroupExpansion()` | method | **Experimental (preview).** Removes every entry set by `SetInitialGroupExpansionByKey`; groups that appear afterwards take the default state. Groups already shown are not changed. |
 | `ExpandAllGroups()` | method | Expands every group, including groups that do not exist yet — it moves the default rather than looping over the realized headers. No-op when the source is not grouped. |
 | `CollapseAllGroups()` | method | Collapses every group, on the same terms. No-op when the source is not grouped. |
 | `GroupExpanding` | event (`TableViewGroupExpandingEventArgs`: `GroupKey`, `Group`) | Raised synchronously before a group expands. Not cancellable. Once raised, the direction is pinned: a handler that calls `ExpandGroup` on the same group is a no-op. |
@@ -797,6 +799,23 @@ Both event args carry `GroupKey`, the group's key (`TableViewGroupInfo.Key`), an
 `GroupExpanding` and `GroupCollapsed` are raised for every group whose state changes, from any source: pointer, keyboard, UI Automation, `ExpandGroup`/`CollapseGroup`, and the bulk methods (once per group that changes). A request made during layout is posted whole to the next turn, so the events are never raised during measure or arrange or after the state has already changed. A bulk request made during layout or from a `GroupExpanding` handler is posted the same way, and an `ExpandGroup` or `CollapseGroup` made while it is still posted is posted behind it, so requests apply in the order they were made. An `ExpandGroup` or `CollapseGroup` for another group, made by a `GroupExpanding` handler of `ExpandAllGroups`, is applied after the bulk expansion, in the order made, so the bulk expansion does not undo it. Handlers may change the source (for example to load the group's rows lazily). An exception thrown by a group-event handler propagates, as `Sorting`'s and `Sorted`'s do: to the caller of `ExpandGroup`/`CollapseGroup` or the bulk methods, and, for a request posted to the next turn (from layout or UI Automation), out of the `DispatcherQueue` callback, which ends the app as an exception from any `DispatcherQueue` callback does (it is not raised as `Application.UnhandledException`). A throwing `GroupExpanding` handler stops that expansion (a bulk expansion expands nothing); a throwing `GroupCollapsed` handler is raised after the group collapsed, and the later groups of a bulk collapse are not reported.
 
 Expansion is stored as intent keyed by a group's **key path** (its key and its parents' keys), so it survives a reshape (sort, filter, or refresh) that re-creates every group object, whether the group was named by key or by group object. Setting the bulk state also resets per-group exceptions, which is what makes "collapse all, then expand two, then re-sort" behave the way the user expects.
+
+### Initial group expansion (experimental)
+
+`SetInitialGroupExpansionByKey` lets an app restore saved group expansion (for example *Apps* collapsed, *Background* and *Services* expanded) before the first layout, without a second layout pass or a round trip through the group headers' automation peers.
+
+- The table keeps each entry until `ClearInitialGroupExpansion`. A later call with the same key replaces its entry. Keys match as `ExpandGroup`'s do (a scalar by type and value, a null key, an `IGrouping`-style `Key` property): an entry names the first top-level group with the key, otherwise a subgroup when it is the only subgroup with the key and no top-level group has it.
+- An entry applies when a group first appears in the rows of the current `ItemsSource`: on the first projection of every new `ItemsSource`, and to a group that appears later (data that arrives after the source is set, a group added on a later turn), even one that was absent or removed before. A subgroup hidden under a collapsed group first appears when its header is first shown. Entries set or cleared while the rows are being built (for example by app code that the view runs while an `ItemsSource` is adopted) apply to that build. It does not apply to a group already shown when the entry is set (use `ExpandGroup`/`CollapseGroup`), to a group that was shown before and comes back, to a group expanded or collapsed explicitly (by `ExpandGroup`/`CollapseGroup`, pointer, keyboard or UI Automation), or after `ExpandAllGroups`/`CollapseAllGroups` was called for the current `ItemsSource`.
+- The state is applied while the rows are built, before measure and synchronously: it raises no `GroupExpanding`/`GroupCollapsed`, no UI Automation events, posts nothing to the `DispatcherQueue` and causes no additional rows reset. Calling it from a layout callback or a `GroupExpanding` handler is safe.
+- With no entry set, every other grouping behavior is unchanged.
+
+```csharp
+// Restore the saved sections before the data is shown.
+ProcessTable.SetInitialGroupExpansionByKey("Apps", false);
+ProcessTable.SetInitialGroupExpansionByKey("Background processes", true);
+ProcessTable.SetInitialGroupExpansionByKey("Windows processes", true);
+ProcessTable.ItemsSource = processesView;
+```
 
 ## TableViewGroupInfo class
 
@@ -1911,6 +1930,10 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
         void CollapseGroup(Object groupKey);
         void ExpandAllGroups();
         void CollapseAllGroups();
+
+        // Experimental (preview), startup-only; appended after the existing members.
+        void SetInitialGroupExpansionByKey(Object groupKey, Boolean isExpanded);
+        void ClearInitialGroupExpansion();
 
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.Tabular.TableView, Microsoft.UI.Xaml.Controls.Tabular.TableViewGroupExpandingEventArgs> GroupExpanding;
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.Tabular.TableView, Microsoft.UI.Xaml.Controls.Tabular.TableViewGroupCollapsedEventArgs> GroupCollapsed;

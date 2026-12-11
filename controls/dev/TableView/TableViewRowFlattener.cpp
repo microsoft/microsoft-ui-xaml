@@ -615,6 +615,13 @@ uint32_t TableViewRowFlattener::SourceRowCount() const
 // group is identified by its key value rather than by the group object's address.
 winrt::hstring TableViewRowFlattener::IdentityForKey(winrt::IInspectable const& key)
 {
+    winrt::IInspectable identityObject{ nullptr };
+    return IdentityForKey(key, identityObject);
+}
+
+winrt::hstring TableViewRowFlattener::IdentityForKey(winrt::IInspectable const& key, winrt::IInspectable& identityObject)
+{
+    identityObject = nullptr;
     if (!key)
     {
         return L"cvgroup:null";
@@ -642,6 +649,7 @@ winrt::hstring TableViewRowFlattener::IdentityForKey(winrt::IInspectable const& 
                 }
                 wchar_t buffer[48];
                 swprintf_s(buffer, L"cvgroup:k%p", reinterpret_cast<void*>(CanonicalAddress(value)));
+                identityObject = value;
                 return winrt::hstring{ buffer };
             }
         }
@@ -652,6 +660,7 @@ winrt::hstring TableViewRowFlattener::IdentityForKey(winrt::IInspectable const& 
 
     wchar_t buffer[48];
     swprintf_s(buffer, L"cvgroup:%p", reinterpret_cast<void*>(CanonicalAddress(key)));
+    identityObject = key;
     return winrt::hstring{ buffer };
 }
 
@@ -1187,6 +1196,48 @@ void TableViewRowFlattener::RebuildGroupRows()
             }
         }
 
+        // Initial expansion applies to a header shown for the first time. A group object that moves to another identity
+        // takes its own history (shown or explicitly requested, or not) to it, not that of the group which had the
+        // identity before. A duplicate-key slot (an identity with a "#n" suffix) that its group left keeps no history: a
+        // group that takes the slot later did not have it. All are read before any is changed. Part of this build: no
+        // event, no extra Reset.
+        {
+            std::vector<std::pair<winrt::hstring, bool>> carriedHistory;
+            for (size_t i = 0; i + 1 < reassigned.size(); i += 2)
+            {
+                carriedHistory.emplace_back(reassigned[i], m_seenGroupIdentities.find(reassigned[i + 1]) != m_seenGroupIdentities.end());
+            }
+            std::unordered_set<winrt::hstring> sliceIdentities;
+            sliceIdentities.reserve(slices.size());
+            for (auto const& slice : slices)
+            {
+                sliceIdentities.insert(slice.Identity);
+            }
+            for (auto const& live : m_liveGroups)
+            {
+                std::wstring_view const identity{ live.Identity };
+                std::wstring_view const keyIdentity{ live.KeyIdentity };
+                const bool isDuplicateSlot = identity.size() > keyIdentity.size() &&
+                    identity.substr(identity.size() - keyIdentity.size()) != keyIdentity;
+                if (isDuplicateSlot && sliceIdentities.find(live.Identity) == sliceIdentities.end())
+                {
+                    m_seenGroupIdentities.erase(live.Identity);
+                }
+            }
+            for (auto const& [identity, wasSeen] : carriedHistory)
+            {
+                if (wasSeen)
+                {
+                    m_seenGroupIdentities.insert(identity);
+                }
+                else
+                {
+                    m_seenGroupIdentities.erase(identity);
+                }
+            }
+        }
+        auto const initialStates = InitialGroupExpansionFor(slices);
+
         // One Reset for the whole set: per-item Adds during a known full rebuild cost one layout pass each.
         std::vector<winrt::IInspectable> built;
         std::unordered_set<winrt::hstring> liveKeys;
@@ -1195,16 +1246,23 @@ void TableViewRowFlattener::RebuildGroupRows()
         int32_t collapsedLevel = (std::numeric_limits<int32_t>::max)();
         bool hasSubgroupRows = false;
 
-        for (auto& slice : slices)
+        for (size_t sliceIndex = 0; sliceIndex < slices.size(); ++sliceIndex)
         {
+            auto& slice = slices[sliceIndex];
             auto const intentKey = GroupIntentKey(slice.Identity);
             liveKeys.insert(intentKey);
             liveGroups.push_back({ slice.Identity, slice.Key, slice.KeyIdentity, slice.Level, slice.Group, slice.InnerGroup });
             hasSubgroupRows = hasSubgroupRows || slice.Level > 0;
 
-            const bool isExpanded = m_groupExpansion.IsExpanded(intentKey);
             if (slice.Level <= collapsedLevel)
             {
+                // The header is shown: the first time, it takes its initial expansion. A subgroup hidden under a
+                // collapsed group waits until its header is shown.
+                if (m_seenGroupIdentities.insert(slice.Identity).second && sliceIndex < initialStates.size() && initialStates[sliceIndex])
+                {
+                    m_groupExpansion.SetExpandedSilently(intentKey, *initialStates[sliceIndex]);
+                }
+                const bool isExpanded = m_groupExpansion.IsExpanded(intentKey);
                 collapsedLevel = isExpanded ? (std::numeric_limits<int32_t>::max)() : slice.Level;
 
                 // An empty group keeps its header: it stays targetable.
@@ -1235,6 +1293,55 @@ void TableViewRowFlattener::RebuildGroupRows()
     } while (runPending);
 
     RunPendingAttachViewGroups();
+}
+
+// A key names the first top-level group with it, else the only subgroup with it (as TryResolveGroupForKey). Reads only
+// the slices already read and the current entries: runs no app code.
+std::vector<std::optional<bool>> TableViewRowFlattener::InitialGroupExpansionFor(std::vector<GroupSlice> const& slices)
+{
+    std::vector<std::optional<bool>> states;
+    auto const entries = m_initialGroupExpansion;
+    if (!entries || entries->empty() || m_bulkExpansionRequested)
+    {
+        return states;
+    }
+    states.resize(slices.size());
+
+    std::unordered_set<winrt::hstring> topLevelKeys;
+    std::unordered_map<winrt::hstring, uint32_t> subgroupCounts;
+    for (auto const& slice : slices)
+    {
+        if (slice.Level <= 0)
+        {
+            topLevelKeys.insert(slice.KeyIdentity);
+        }
+        else
+        {
+            ++subgroupCounts[slice.KeyIdentity];
+        }
+    }
+
+    for (size_t i = 0; i < slices.size(); ++i)
+    {
+        auto const& slice = slices[i];
+        if (m_seenGroupIdentities.find(slice.Identity) != m_seenGroupIdentities.end())
+        {
+            continue;
+        }
+        auto const entry = entries->find(slice.KeyIdentity);
+        if (entry == entries->end())
+        {
+            continue;
+        }
+        const bool matches = slice.Level <= 0
+            ? slice.Identity == slice.KeyIdentity
+            : topLevelKeys.find(slice.KeyIdentity) == topLevelKeys.end() && subgroupCounts[slice.KeyIdentity] == 1;
+        if (matches)
+        {
+            states[i] = entry->second;
+        }
+    }
+    return states;
 }
 
 // Any change inside a view group rebuilds the rows.
@@ -1302,6 +1409,8 @@ void TableViewRowFlattener::SetGroupExpanded(winrt::hstring const& groupIdentity
         return;
     }
 
+    // An explicit request: initial expansion never applies to this group afterwards.
+    m_seenGroupIdentities.insert(groupIdentity);
     auto const key = GroupIntentKey(groupIdentity);
     if (m_groupExpansion.IsExpanded(key) != isExpanded)
     {
@@ -1312,11 +1421,13 @@ void TableViewRowFlattener::SetGroupExpanded(winrt::hstring const& groupIdentity
 
 void TableViewRowFlattener::ExpandAllGroups()
 {
+    m_bulkExpansionRequested = true;
     m_groupExpansion.SetAllExpanded(true);
 }
 
 void TableViewRowFlattener::CollapseAllGroups()
 {
+    m_bulkExpansionRequested = true;
     m_groupExpansion.SetAllExpanded(false);
 }
 
