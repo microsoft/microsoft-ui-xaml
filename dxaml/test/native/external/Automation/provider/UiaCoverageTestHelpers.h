@@ -24,6 +24,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         FocusChanged,
         Notification,
         TextEditTextChanged,
+        StructureChanged,
     };
 
     // One event as seen by the UIA client. The value fields hold the payload of property, notification and
@@ -67,7 +68,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         public IUIAutomationPropertyChangedEventHandler,
         public IUIAutomationFocusChangedEventHandler,
         public IUIAutomationNotificationEventHandler,
-        public IUIAutomationTextEditTextChangedEventHandler
+        public IUIAutomationTextEditTextChangedEventHandler,
+        public IUIAutomationStructureChangedEventHandler
     {
     public:
         static wrl::ComPtr<RecordingUiaEventHandler> Create()
@@ -120,6 +122,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             else if (riid == __uuidof(IUIAutomationTextEditTextChangedEventHandler))
             {
                 *ppInterface = static_cast<IUIAutomationTextEditTextChangedEventHandler*>(this);
+            }
+            else if (riid == __uuidof(IUIAutomationStructureChangedEventHandler))
+            {
+                *ppInterface = static_cast<IUIAutomationStructureChangedEventHandler*>(this);
             }
             else
             {
@@ -218,6 +224,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return S_OK;
         }
 
+        // IUIAutomationStructureChangedEventHandler. The sender is the added element for ChildAdded and the element that lost
+        // the child for ChildRemoved; changeType holds the StructureChangeType.
+        IFACEMETHODIMP HandleStructureChangedEvent(_In_ IUIAutomationElement* sender, StructureChangeType changeType, _In_ SAFEARRAY*) override
+        {
+            UiaEventRecord record;
+            record.kind = UiaEventKind::StructureChanged;
+            record.changeType = static_cast<int>(changeType);
+            FillSender(sender, record);
+            Add(std::move(record));
+            return S_OK;
+        }
+
         std::vector<UiaEventRecord> Snapshot()
         {
             std::lock_guard<std::mutex> lock(m_mutex);
@@ -287,6 +305,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             if (record.kind == kind &&
                 (kind == UiaEventKind::FocusChanged || kind == UiaEventKind::Notification || kind == UiaEventKind::TextEditTextChanged || recordId == id) &&
                 (senderAutomationId == nullptr || record.senderAutomationId == senderAutomationId))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // True when a StructureChanged event of the given StructureChangeType was received from the sender.
+    inline bool HasStructureChange(const std::vector<UiaEventRecord>& records, StructureChangeType changeType, const wchar_t* senderAutomationId)
+    {
+        for (const auto& record : records)
+        {
+            if (record.kind == UiaEventKind::StructureChanged && record.changeType == static_cast<int>(changeType) &&
+                record.senderAutomationId == senderAutomationId)
             {
                 return true;
             }

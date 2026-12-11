@@ -12,6 +12,7 @@
 #include <TreeHelper.h>
 #include <RuntimeEnabledFeaturesEnum.h>
 #include <UIAutomationHelper.h>
+#include <UiaCoverageTestHelpers.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Tests::Automation;
@@ -501,6 +502,151 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 spAutomationStructureChangeHandler->ConfirmAndUnregister();
             });
         }
+    }
+
+    void StructureChangeIntegrationTests::VerifyRemoveAndReinsertInSameTurnRaisesNoStructureChange()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            RunOnUIThread([&]()
+            {
+                TestServices::Utilities->ClearMockUIAClientsListening();
+            });
+
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        // Two parents with a Button peer each. ParentA's child ChildA1 is removed and inserted again in one turn; ParentB's
+        // child ChildB1 is removed in the same turn (the positive control). ChildA2 and ChildB2 are bystanders.
+        xaml_controls::StackPanel^ panelA = nullptr;
+        xaml_controls::StackPanel^ panelB = nullptr;
+        xaml_controls::Button^ childA1 = nullptr;
+        xaml_controls::Button^ childA2 = nullptr;
+        wrl::ComPtr<IUIAutomation> automation;
+        auto handler = UiaCoverage::RecordingUiaEventHandler::Create();
+        auto releaseObjects = wil::scope_exit([&]()
+        {
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                if (automation)
+                {
+                    automation->RemoveAllEventHandlers();
+                }
+                automation = nullptr;
+            });
+            RunOnUIThread([&]()
+            {
+                panelA = nullptr;
+                panelB = nullptr;
+                childA1 = nullptr;
+                childA2 = nullptr;
+            });
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto makeButton = [](const wchar_t* automationId)
+            {
+                auto button = ref new xaml_controls::Button();
+                button->Width = 100;
+                button->Height = 30;
+                xaml_automation::AutomationProperties::SetAutomationId(button, ref new Platform::String(automationId));
+                return button;
+            };
+
+            auto root = ref new xaml_controls::StackPanel();
+
+            auto parentA = makeButton(L"ParentA");
+            panelA = ref new xaml_controls::StackPanel();
+            childA1 = makeButton(L"ChildA1");
+            childA2 = makeButton(L"ChildA2");
+            panelA->Children->Append(childA1);
+            panelA->Children->Append(childA2);
+            parentA->Content = panelA;
+            parentA->Width = 200;
+            parentA->Height = 120;
+            root->Children->Append(parentA);
+
+            auto parentB = makeButton(L"ParentB");
+            panelB = ref new xaml_controls::StackPanel();
+            panelB->Children->Append(makeButton(L"ChildB1"));
+            panelB->Children->Append(makeButton(L"ChildB2"));
+            parentB->Content = panelB;
+            parentB->Width = 200;
+            parentB->Height = 120;
+            root->Children->Append(parentB);
+
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            Platform::Object^ uiaWindow = nullptr;
+            TestServices::WindowHelper->GetUIAWindow(&uiaWindow);
+            TestServices::Utilities->SetMockUIAClientsListening();
+        });
+
+        LOG_OUTPUT(L"A UIA client walks to every element, which creates the peers and records their parents, then listens for StructureChanged events.");
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            automation = UiaCoverage::CreateUiaClient();
+            auto host = UiaCoverage::GetHostElement(automation.Get());
+            for (auto automationId : { L"ParentA", L"ChildA1", L"ChildA2", L"ParentB", L"ChildB1", L"ChildB2" })
+            {
+                VERIFY_IS_NOT_NULL(UiaCoverage::FindByAutomationId(automation.Get(), host.Get(), automationId).Get());
+            }
+
+            auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation.Get());
+            VERIFY_SUCCEEDED(automation->AddStructureChangedEventHandler(host.Get(), TreeScope_Subtree, cacheRequest.Get(), handler.Get()));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        handler->Clear();
+
+        LOG_OUTPUT(L"One turn: remove ChildA1 and insert it again at the same index (under test), and remove ChildB1 (positive control).");
+        RunOnUIThread([&]()
+        {
+            panelA->Children->RemoveAt(0);
+            panelA->Children->InsertAt(0, childA1);
+            panelB->Children->RemoveAt(0);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // What the control proves: the structure changes of one turn are registered while that turn's tree changes and
+        // render walk run, and they are raised together from the same UI-thread flush at the end of the walk
+        // (`RaiseStructureChangedEvents`). Receiving ChildRemoved from ParentB therefore means the flush happened, so a
+        // ChildRemoved from ParentA or a ChildAdded from ChildA1 of this turn would have been raised in it too; the
+        // checks below only look at what the client has received, and a regression that stops the cancellation would
+        // be raised in that same flush (the separate-turns part shows both events are reported when not cancelled).
+        const std::chrono::milliseconds timeout(15000);
+        const bool controlReceived = handler->WaitFor([](const std::vector<UiaCoverage::UiaEventRecord>& records)
+        {
+            return UiaCoverage::HasStructureChange(records, StructureChangeType_ChildRemoved, L"ParentB");
+        }, timeout);
+        VERIFY_IS_TRUE(controlReceived);
+
+        const auto records = handler->Snapshot();
+        LOG_OUTPUT(L"Received %u StructureChanged event(s).", static_cast<unsigned int>(records.size()));
+        VERIFY_IS_FALSE(UiaCoverage::HasStructureChange(records, StructureChangeType_ChildRemoved, L"ParentA"));
+        VERIFY_IS_FALSE(UiaCoverage::HasStructureChange(records, StructureChangeType_ChildAdded, L"ChildA1"));
+
+        LOG_OUTPUT(L"In separate turns the same removal and insertion of ChildA1 are reported: ChildRemoved from ParentA, then ChildAdded from ChildA1.");
+        RunOnUIThread([&]()
+        {
+            panelA->Children->RemoveAt(0);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            panelA->Children->InsertAt(0, childA1);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        const bool separateTurnsReceived = handler->WaitFor([](const std::vector<UiaCoverage::UiaEventRecord>& afterSeparateTurns)
+        {
+            return UiaCoverage::HasStructureChange(afterSeparateTurns, StructureChangeType_ChildRemoved, L"ParentA") &&
+                UiaCoverage::HasStructureChange(afterSeparateTurns, StructureChangeType_ChildAdded, L"ChildA1");
+        }, timeout);
+        VERIFY_IS_TRUE(separateTurnsReceived);
     }
 
 } } } } } }

@@ -158,6 +158,7 @@
     <ClInclude Include="graphics\rendering\UIElementWeakCollectionTests.h" />
     <ClInclude Include="graphics\rendering\VSISTests.h" />
     <ClInclude Include="graphics\SwapChain\SCPTestHelper.h" />
+    <ClInclude Include="graphics\SwapChain\SwapChainBackgroundPanelTests.h" />
     <ClInclude Include="graphics\SwapChain\SwapChainPanelTests.h" />
     <ClInclude Include="hosting\XamlIslandTests.h" />
     <ClInclude Include="hosting\ApplicationCoverageHostingTests.h" />
@@ -333,6 +334,7 @@
     <ClCompile Include="graphics\rendering\PlaneProjectionTests.cpp" />
     <ClCompile Include="graphics\rendering\FontFamilyModelTests.cpp" />
     <ClCompile Include="graphics\SwapChain\SwapChainPanelTests.cpp" />
+    <ClCompile Include="graphics\SwapChain\SwapChainBackgroundPanelTests.cpp" />
     <ClCompile Include="graphics\SwapChain\SCPTestHelper.cpp" />
     <ClCompile Include="hosting\XamlIslandTests.cpp" />
     <ClCompile Include="hosting\WindowlessXamlIslandTests.cpp" />

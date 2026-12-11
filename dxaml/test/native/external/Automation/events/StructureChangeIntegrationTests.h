@@ -31,6 +31,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies XAML fires the StructureChanged events automatically.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRemoveAndReinsertInSameTurnRaisesNoStructureChange)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that removing and re-inserting a child with a peer in the same turn raises no StructureChanged event for it, while a child that is only removed does.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
     };
 
 } } } } } }

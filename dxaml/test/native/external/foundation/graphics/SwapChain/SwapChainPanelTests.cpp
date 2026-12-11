@@ -15,6 +15,7 @@
 #include <WUCRenderingScopeGuard.h>
 #include <D3D12.h>
 #include <DXGI1_4.h>
+#include "../GraphicsCoverageTestHelpers.h"
 
 using namespace Platform;
 using namespace ::Windows::UI;
@@ -1957,6 +1958,314 @@ SwapChainPanelTests::CompositionScaleObservation SwapChainPanelTests::ObserveCom
     LOG_OUTPUT(L"CompositionScaleX: getter %f, property %f; CompositionScaleY: getter %f, property %f.",
         observation.scaleXFromGetter, observation.scaleXFromProperty, observation.scaleYFromGetter, observation.scaleYFromProperty);
     return observation;
+}
+
+void SwapChainPanelTests::BackgroundPropertyIsRejected()
+{
+    TestCleanupWrapper cleanup;
+
+    SwapChainPanel^ scp;
+    HRESULT setBackgroundResult = S_OK;
+    HRESULT setBackgroundPropertyResult = S_OK;
+    bool backgroundIsNull = false;
+    bool backgroundPropertyValueIsNull = false;
+    double widthAfterFailure = 0.0;
+
+    auto releaseObjects = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]() { scp = nullptr; });
+    });
+
+    RunOnUIThread([&]()
+    {
+        scp = ref new SwapChainPanel();
+
+        try
+        {
+            scp->Background = ref new xaml_media::SolidColorBrush(mu::Colors::Red);
+        }
+        catch (Platform::Exception^ ex)
+        {
+            setBackgroundResult = ex->HResult;
+        }
+
+        // The generic property route must be rejected the same way.
+        try
+        {
+            scp->SetValue(Panel::BackgroundProperty, ref new xaml_media::SolidColorBrush(mu::Colors::Blue));
+        }
+        catch (Platform::Exception^ ex)
+        {
+            setBackgroundPropertyResult = ex->HResult;
+        }
+
+        backgroundIsNull = (scp->Background == nullptr);
+        backgroundPropertyValueIsNull = (scp->GetValue(Panel::BackgroundProperty) == nullptr);
+
+        // A rejected property must not poison the panel: other properties still apply.
+        scp->Width = 123;
+        widthAfterFailure = scp->Width;
+    });
+
+    VERIFY_ARE_EQUAL(E_FAIL, setBackgroundResult);
+    VERIFY_ARE_EQUAL(E_FAIL, setBackgroundPropertyResult);
+    VERIFY_IS_TRUE(backgroundIsNull);
+    VERIFY_IS_TRUE(backgroundPropertyValueIsNull);
+    VERIFY_ARE_EQUAL(123.0, widthAfterFailure);
+}
+
+// Window is 400x400 and unscaled; the panel occupies x in [50, 150) and y in [60, 140) of the root grid.
+void SwapChainPanelTests::BuildHitTestScene(SwapChainHitTestScene& scene)
+{
+    TestServices::WindowHelper->SetWindowSizeOverrideWithScale(::Windows::Foundation::Size(400, 400), 1.0f);
+
+    RunOnUIThread([&]()
+    {
+        scene.root = ref new Grid();
+        scene.scp = ref new SwapChainPanel();
+        scene.scp->Width = 100;
+        scene.scp->Height = 80;
+        scene.scp->HorizontalAlignment = HorizontalAlignment::Left;
+        scene.scp->VerticalAlignment = VerticalAlignment::Top;
+        scene.scp->Margin = Thickness({50, 60, 0, 0});
+        scene.root->Children->Append(scene.scp);
+        TestServices::WindowHelper->WindowContent = scene.root;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    double actualWidth = 0;
+    double actualHeight = 0;
+    RunOnUIThread([&]()
+    {
+        actualWidth = scene.scp->ActualWidth;
+        actualHeight = scene.scp->ActualHeight;
+    });
+    VERIFY_ARE_EQUAL(100.0, actualWidth);
+    VERIFY_ARE_EQUAL(80.0, actualHeight);
+}
+
+bool SwapChainPanelTests::PointHitsPanel(const SwapChainHitTestScene& scene, ::Windows::Foundation::Point point, bool includeAllElements)
+{
+    bool hit = false;
+    RunOnUIThread([&]()
+    {
+        hit = ContainsElement(VisualTreeHelper::FindElementsInHostCoordinates(point, scene.root, includeAllElements), scene.scp);
+    });
+    LOG_OUTPUT(L"Point (%.1f, %.1f) includeAllElements=%d hits the panel: %d", point.X, point.Y, includeAllElements ? 1 : 0, hit ? 1 : 0);
+    return hit;
+}
+
+bool SwapChainPanelTests::RectHitsPanel(const SwapChainHitTestScene& scene, ::Windows::Foundation::Rect rect, bool includeAllElements)
+{
+    bool hit = false;
+    RunOnUIThread([&]()
+    {
+        hit = ContainsElement(VisualTreeHelper::FindElementsInHostCoordinates(rect, scene.root, includeAllElements), scene.scp);
+    });
+    LOG_OUTPUT(L"Rect (%.1f, %.1f, %.1f, %.1f) includeAllElements=%d hits the panel: %d", rect.X, rect.Y, rect.Width, rect.Height, includeAllElements ? 1 : 0, hit ? 1 : 0);
+    return hit;
+}
+
+void SwapChainPanelTests::FindElementsInHostCoordinatesPointHitsSwapChainContent()
+{
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+    TestCleanupWrapper cleanup;
+
+    SwapChainPanelTestWrapper swapChainTestWrapper;
+    SwapChainHitTestScene scene;
+    auto releaseObjects = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            swapChainTestWrapper.ReleaseSwapChainPanel();
+            scene.scp = nullptr;
+            scene.root = nullptr;
+        });
+    });
+
+    BuildHitTestScene(scene);
+
+    const ::Windows::Foundation::Point inside(100, 100);
+    const ::Windows::Foundation::Point lastInsideCorner(149, 139);
+    const ::Windows::Foundation::Point justRight(151, 100);
+    const ::Windows::Foundation::Point justLeft(49, 100);
+    const ::Windows::Foundation::Point justBelow(100, 141);
+    const ::Windows::Foundation::Point justAbove(100, 59);
+    const ::Windows::Foundation::Point farAway(300, 300);
+
+    LOG_OUTPUT(L"Without a swap chain the panel has no content: only invisible hit testing reports it, and only inside its layout rect.");
+    VERIFY_IS_FALSE(PointHitsPanel(scene, inside, false));
+    VERIFY_IS_FALSE(PointHitsPanel(scene, farAway, false));
+    VERIFY_IS_TRUE(PointHitsPanel(scene, inside, true));
+    VERIFY_IS_TRUE(PointHitsPanel(scene, lastInsideCorner, true));
+    VERIFY_IS_FALSE(PointHitsPanel(scene, justRight, true));
+    VERIFY_IS_FALSE(PointHitsPanel(scene, justLeft, true));
+    VERIFY_IS_FALSE(PointHitsPanel(scene, justBelow, true));
+    VERIFY_IS_FALSE(PointHitsPanel(scene, justAbove, true));
+    VERIFY_IS_FALSE(PointHitsPanel(scene, farAway, true));
+
+    LOG_OUTPUT(L"With a swap chain the panel has content: it is hit by regular hit testing inside its bounds.");
+    RunOnUIThread([&]()
+    {
+        swapChainTestWrapper.CreateSwapChain(scene.scp, 200, 160, DXGI_ALPHA_MODE::DXGI_ALPHA_MODE_PREMULTIPLIED);
+        swapChainTestWrapper.SetSwapChain();
+        swapChainTestWrapper.Update(D2D1::ColorF(D2D1::ColorF::Green, 1));
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    VERIFY_IS_TRUE(PointHitsPanel(scene, inside, false));
+    VERIFY_IS_TRUE(PointHitsPanel(scene, lastInsideCorner, false));
+    VERIFY_IS_FALSE(PointHitsPanel(scene, justRight, false));
+    VERIFY_IS_FALSE(PointHitsPanel(scene, justBelow, false));
+    VERIFY_IS_FALSE(PointHitsPanel(scene, farAway, false));
+
+    // Invisible hit testing (includeAllElements=true) is only checked before the panel has a swap chain element: once
+    // SetSwapChain created it, VisualTreeHelper.FindElementsInHostCoordinates(includeAllElements=true) terminates the
+    // host process. Restore the invisible hit-test assertions for a panel with a swap chain once that is fixed.
+    LOG_OUTPUT(L"Clearing the swap chain removes the content again.");
+    RunOnUIThread([&]()
+    {
+        swapChainTestWrapper.SetSwapChainNull();
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    VERIFY_IS_FALSE(PointHitsPanel(scene, inside, false));
+    VERIFY_IS_FALSE(PointHitsPanel(scene, lastInsideCorner, false));
+}
+
+void SwapChainPanelTests::FindElementsInHostCoordinatesRectHitsSwapChainContent()
+{
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+    TestCleanupWrapper cleanup;
+
+    SwapChainPanelTestWrapper swapChainTestWrapper;
+    SwapChainHitTestScene scene;
+    auto releaseObjects = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            swapChainTestWrapper.ReleaseSwapChainPanel();
+            scene.scp = nullptr;
+            scene.root = nullptr;
+        });
+    });
+
+    BuildHitTestScene(scene);
+
+    const ::Windows::Foundation::Rect inside(80, 80, 20, 20);
+    const ::Windows::Foundation::Rect overlappingCorner(140, 130, 30, 30);
+    const ::Windows::Foundation::Rect containingPanel(0, 0, 400, 400);
+    const ::Windows::Foundation::Rect justRight(155, 80, 20, 20);
+    const ::Windows::Foundation::Rect justBelow(80, 145, 20, 20);
+    const ::Windows::Foundation::Rect farAway(250, 250, 20, 20);
+
+    LOG_OUTPUT(L"Without a swap chain the panel has no content: only invisible hit testing reports it, and only for rects intersecting its layout rect.");
+    VERIFY_IS_FALSE(RectHitsPanel(scene, inside, false));
+    VERIFY_IS_FALSE(RectHitsPanel(scene, containingPanel, false));
+    VERIFY_IS_TRUE(RectHitsPanel(scene, inside, true));
+    VERIFY_IS_TRUE(RectHitsPanel(scene, overlappingCorner, true));
+    VERIFY_IS_TRUE(RectHitsPanel(scene, containingPanel, true));
+    VERIFY_IS_FALSE(RectHitsPanel(scene, justRight, true));
+    VERIFY_IS_FALSE(RectHitsPanel(scene, justBelow, true));
+    VERIFY_IS_FALSE(RectHitsPanel(scene, farAway, true));
+
+    LOG_OUTPUT(L"With a swap chain the panel has content: regular rect hit testing reports it.");
+    RunOnUIThread([&]()
+    {
+        swapChainTestWrapper.CreateSwapChain(scene.scp, 200, 160, DXGI_ALPHA_MODE::DXGI_ALPHA_MODE_PREMULTIPLIED);
+        swapChainTestWrapper.SetSwapChain();
+        swapChainTestWrapper.Update(D2D1::ColorF(D2D1::ColorF::Green, 1));
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    VERIFY_IS_TRUE(RectHitsPanel(scene, inside, false));
+    VERIFY_IS_TRUE(RectHitsPanel(scene, overlappingCorner, false));
+    VERIFY_IS_TRUE(RectHitsPanel(scene, containingPanel, false));
+    VERIFY_IS_FALSE(RectHitsPanel(scene, justRight, false));
+    VERIFY_IS_FALSE(RectHitsPanel(scene, justBelow, false));
+    VERIFY_IS_FALSE(RectHitsPanel(scene, farAway, false));
+
+    // See the point test: includeAllElements=true is not used once the panel has a swap chain element.
+    LOG_OUTPUT(L"Clearing the swap chain removes the content again.");
+    RunOnUIThread([&]()
+    {
+        swapChainTestWrapper.SetSwapChainNull();
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    VERIFY_IS_FALSE(RectHitsPanel(scene, inside, false));
+    VERIFY_IS_FALSE(RectHitsPanel(scene, overlappingCorner, false));
+}
+
+void SwapChainPanelTests::SwapChainPanelSurvivesDeviceLostAndReset()
+{
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+    TestCleanupWrapper cleanup;
+
+    auto wh = TestServices::WindowHelper;
+    SwapChainPanelTestWrapper swapChainTestWrapper;
+    SwapChainHitTestScene scene;
+    auto releaseObjects = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            swapChainTestWrapper.ReleaseSwapChainPanel();
+            scene.scp = nullptr;
+            scene.root = nullptr;
+        });
+    });
+
+    BuildHitTestScene(scene);
+
+    RunOnUIThread([&]()
+    {
+        swapChainTestWrapper.CreateSwapChain(scene.scp, 200, 160, DXGI_ALPHA_MODE::DXGI_ALPHA_MODE_PREMULTIPLIED);
+        swapChainTestWrapper.SetSwapChain();
+        swapChainTestWrapper.Update(D2D1::ColorF(D2D1::ColorF::Green, 1));
+    });
+    wh->WaitForIdle();
+    VERIFY_IS_TRUE(PointHitsPanel(scene, ::Windows::Foundation::Point(100, 100), false));
+
+    auto verifyPanelStillWorks = [&](const wchar_t* stage)
+    {
+        LOG_OUTPUT(L"Verifying the panel after %s.", stage);
+
+        // Layout and the swap chain content (hit testing without includeAllElements needs it) are intact.
+        double actualWidth = 0;
+        double actualHeight = 0;
+        float scaleX = 0;
+        float scaleY = 0;
+        RunOnUIThread([&]()
+        {
+            actualWidth = scene.scp->ActualWidth;
+            actualHeight = scene.scp->ActualHeight;
+            scaleX = scene.scp->CompositionScaleX;
+            scaleY = scene.scp->CompositionScaleY;
+        });
+        VERIFY_ARE_EQUAL(100.0, actualWidth);
+        VERIFY_ARE_EQUAL(80.0, actualHeight);
+        VERIFY_ARE_EQUAL(1.0f, scaleX);
+        VERIFY_ARE_EQUAL(1.0f, scaleY);
+        VERIFY_IS_TRUE(PointHitsPanel(scene, ::Windows::Foundation::Point(100, 100), false));
+        VERIFY_IS_FALSE(PointHitsPanel(scene, ::Windows::Foundation::Point(300, 300), false));
+
+        // The app-owned swap chain is still usable and can be redrawn and presented without failure.
+        RunOnUIThread([&]()
+        {
+            swapChainTestWrapper.Update(D2D1::ColorF(D2D1::ColorF::Red, 1));
+        });
+        wh->WaitForIdle();
+    };
+
+    LOG_OUTPUT(L"Simulating a device loss.");
+    wh->SimulateDeviceLost();
+    wh->WaitForIdle();
+    verifyPanelStillWorks(L"device lost");
+
+    LOG_OUTPUT(L"Resetting the device and visuals.");
+    wh->ResetDeviceAndVisuals();
+    wh->WaitForIdle();
+    verifyPanelStillWorks(L"device and visuals reset");
 }
 
 // Helper class to implement IUnknown

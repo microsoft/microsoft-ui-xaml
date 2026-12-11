@@ -12,6 +12,7 @@
 #include <ControlHelper.h>
 #include <FocusTestHelper.h>
 #include <ItemsCoverageTestHelpers.h>
+#include <ModernPanelGeometryTestHelpers.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -23,35 +24,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Note: grouped GetInsertionIndexes may only be probed inside an empty group. For a non-empty group the
         // panel reaches IsLayoutBoundary, which asserts that it is not grouping (chk builds terminate there).
 
-        struct Scene
-        {
-            xaml::FrameworkElement^ root = nullptr;
-            xaml_controls::ListView^ list = nullptr;
-            xaml_controls::Panel^ panel = nullptr;
-            xaml_controls::ScrollViewer^ viewer = nullptr;
-        };
+        // Shared with the estimation/navigation coverage tests (controls\inc\ModernPanelGeometryTestHelpers.h).
+        using ModernPanelGeometry::Scene;
+        using ModernPanelGeometry::FindHeader;
+        using ModernPanelGeometry::InsertionResult;
+        using ModernPanelGeometry::FocusItem;
 
         Scene Finish(xaml::FrameworkElement^ root)
         {
-            Scene scene;
-            scene.root = root;
-            if (!root)
-            {
-                return scene;
-            }
-            RunOnUIThread([&]()
-            {
-                scene.list = safe_cast<xaml_controls::ListView^>(root->FindName(L"list"));
-                scene.panel = scene.list->ItemsPanelRoot;
-                scene.viewer = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(scene.list);
-                VERIFY_IS_NOT_NULL(scene.panel);
-                VERIFY_IS_NOT_NULL(scene.viewer);
-            });
-            if (!scene.panel || !scene.viewer)
-            {
-                scene.list = nullptr;
-            }
-            return scene;
+            return ModernPanelGeometry::FinishScene(root);
         }
 
         // A grouped ListView over a CollectionViewSource (set before the list enters the tree) with fixed-size
@@ -60,30 +41,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             const std::wstring& itemSize, const std::wstring& headerSize, bool hidesIfEmpty)
         {
             TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(600, 600));
-            auto root = ItemsCoverage::LoadContent(ref new Platform::String((std::wstring(
-                L"<Grid " ITEMS_COVERAGE_XMLNS L" Width='600' Height='600' HorizontalAlignment='Left' VerticalAlignment='Top' UseLayoutRounding='False'>"
-                L"  <Grid.Resources><CollectionViewSource x:Name='cvs' IsSourceGrouped='True'/></Grid.Resources>"
-                L"  <ListView x:Name='list' HorizontalAlignment='Left' VerticalAlignment='Top' SelectionMode='None' ItemsSource='{Binding Source={StaticResource cvs}}' ") + listAttributes + L">"
-                L"    <ListView.ItemContainerStyle><Style TargetType='ListViewItem'>" + itemSize +
-                L"      <Setter Property='MinHeight' Value='0'/><Setter Property='MinWidth' Value='0'/><Setter Property='Padding' Value='0'/><Setter Property='Margin' Value='0'/>"
-                L"    </Style></ListView.ItemContainerStyle>"
-                L"    <ListView.ItemTemplate><DataTemplate><TextBlock Text='{Binding}'/></DataTemplate></ListView.ItemTemplate>"
-                L"    <ListView.GroupStyle><GroupStyle HidesIfEmpty='" + (hidesIfEmpty ? L"True" : L"False") + L"'>"
-                L"      <GroupStyle.HeaderContainerStyle><Style TargetType='ListViewHeaderItem'>" + headerSize +
-                L"        <Setter Property='MinHeight' Value='0'/><Setter Property='MinWidth' Value='0'/><Setter Property='Padding' Value='0'/><Setter Property='Margin' Value='0'/>"
-                L"      </Style></GroupStyle.HeaderContainerStyle>"
-                L"      <GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text='hdr'/></DataTemplate></GroupStyle.HeaderTemplate>"
-                L"    </GroupStyle></ListView.GroupStyle>"
-                L"    <ListView.ItemsPanel><ItemsPanelTemplate>" + panel + L"</ItemsPanelTemplate></ListView.ItemsPanel>"
-                L"  </ListView>"
-                L"</Grid>").c_str()),
-                [groups](xaml::FrameworkElement^ root)
-                {
-                    safe_cast<xaml_data::CollectionViewSource^>(root->FindName(L"cvs"))->Source = groups;
-                });
-            return Finish(root);
+            return ModernPanelGeometry::LoadGrouped(groups, listAttributes, panel, itemSize, headerSize, hidesIfEmpty);
         }
-
         // An ungrouped ListView of strings with fixed-height item containers.
         Scene LoadFlat(unsigned int itemCount, const std::wstring& listAttributes, const std::wstring& panel, const std::wstring& itemHeight, const std::wstring& extra = L"")
         {
@@ -107,23 +66,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return Finish(root);
         }
 
-        // Must run on the UI thread. The header container showing the given source group, or null.
-        xaml_controls::ListViewHeaderItem^ FindHeader(xaml_controls::ListView^ list, Platform::Object^ sourceGroup)
-        {
-            auto candidates = ref new Platform::Collections::Vector<xaml::FrameworkElement^>();
-            TreeHelper::GetVisualChildrenByType<xaml::FrameworkElement>(list, candidates);
-            for (xaml::FrameworkElement^ element : candidates)
-            {
-                auto header = dynamic_cast<xaml_controls::ListViewHeaderItem^>(element);
-                if (header && (ControlHelper::AreSameObject(header->Content, sourceGroup) || ItemsCoverage::IsGroupOf(header->Content, sourceGroup) ||
-                    ItemsCoverage::IsGroupOf(header->DataContext, sourceGroup) || ControlHelper::AreSameObject(header->DataContext, sourceGroup)))
-                {
-                    return header;
-                }
-            }
-            return nullptr;
-        }
-
         // Must run on the UI thread. Number of items in the group shown by a header (-1 when unknown).
         int GroupSizeOf(xaml_controls::ListViewHeaderItem^ header)
         {
@@ -139,22 +81,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 }
             }
             return -1;
-        }
-
-        // Must run on the UI thread.
-        HRESULT InsertionResult(xaml_controls::Panel^ panel, wf::Point point, int* first, int* second)
-        {
-            *first = -2;
-            *second = -2;
-            try
-            {
-                safe_cast<xaml_controls::IInsertionPanel^>(panel)->GetInsertionIndexes(point, first, second);
-            }
-            catch (Platform::Exception^ e)
-            {
-                return e->HResult;
-            }
-            return S_OK;
         }
 
         // Must run on the UI thread.
@@ -217,23 +143,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             TestServices::WindowHelper->WaitForIdle();
             VERIFY_ARE_EQUAL(expectedIndex, FocusedIndex(list));
-        }
-
-        void FocusItem(xaml_controls::ListView^ list, int index)
-        {
-            xaml_controls::Control^ container = nullptr;
-            RunOnUIThread([&]()
-            {
-                list->ScrollIntoView(list->Items->GetAt(index));
-            });
-            TestServices::WindowHelper->WaitForIdle();
-            RunOnUIThread([&]() { container = dynamic_cast<xaml_controls::Control^>(list->ContainerFromIndex(index)); });
-            VERIFY_IS_NOT_NULL(container);
-            if (container)
-            {
-                FocusTestHelper::EnsureFocus(container, xaml::FocusState::Keyboard, 3);
-            }
-            TestServices::WindowHelper->WaitForIdle();
         }
 
         void ScrollTo(xaml_controls::ScrollViewer^ viewer, double horizontal, double vertical)

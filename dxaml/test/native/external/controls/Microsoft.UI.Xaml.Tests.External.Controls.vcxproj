@@ -171,9 +171,11 @@
     <ClInclude Include="itemscontrol\ItemsControlIntegrationTests.h" />
     <ClInclude Include="itemscontrol\ItemsCoverageIntegrationTests.h" />
     <ClInclude Include="itemsstackpanel\ItemsStackPanelIntegrationTests.h" />
+    <ClInclude Include="itemsstackpanel\ItemsStackPanelEstimationNavigationIntegrationTests.h" />
     <ClInclude Include="itemspresenter\ItemsPresenterCoverageIntegrationTests.h" />
     <ClInclude Include="itemsstackpanel\ModernPanelGroupedInteractionIntegrationTests.h" />
     <ClInclude Include="itemswrapgrid\ItemsWrapGridIntegrationTests.h" />
+    <ClInclude Include="itemswrapgrid\ItemsWrapGridEstimationNavigationIntegrationTests.h" />
     <ClInclude Include="listbox\ListBoxAutomationIntegrationTests.h" />
     <ClInclude Include="listbox\ListBoxIntegrationTests.h" />
     <ClInclude Include="listbox\SelectorAutomationCoverageIntegrationTests.h" />
@@ -221,6 +223,7 @@
     <ClInclude Include="radiobutton\RadioButtonIntegrationTests.h" />
     <ClInclude Include="relativepanel\RelativePanelConstraintIntegrationTests.h" />
     <ClInclude Include="relativepanel\RelativePanelIntegrationTests.h" />
+    <ClInclude Include="relativepanel\RelativePanelGraphAccumulationIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxAutomationIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxCoverageIntegrationTests.h" />
@@ -341,9 +344,11 @@
     <ClCompile Include="itemscontrol\ItemsControlIntegrationTests.cpp" />
     <ClCompile Include="itemscontrol\ItemsCoverageIntegrationTests.cpp" />
     <ClCompile Include="itemsstackpanel\ItemsStackPanelIntegrationTests.cpp" />
+    <ClCompile Include="itemsstackpanel\ItemsStackPanelEstimationNavigationIntegrationTests.cpp" />
     <ClCompile Include="itemspresenter\ItemsPresenterCoverageIntegrationTests.cpp" />
     <ClCompile Include="itemsstackpanel\ModernPanelGroupedInteractionIntegrationTests.cpp" />
     <ClCompile Include="itemswrapgrid\ItemsWrapGridIntegrationTests.cpp" />
+    <ClCompile Include="itemswrapgrid\ItemsWrapGridEstimationNavigationIntegrationTests.cpp" />
     <ClCompile Include="listbox\ListBoxIntegrationTests.cpp" />
     <ClCompile Include="listbox\ListBoxAutomationIntegrationTests.cpp" />
     <ClCompile Include="listbox\SelectorAutomationCoverageIntegrationTests.cpp" />
@@ -390,6 +395,7 @@
     <ClCompile Include="radiobutton\RadioButtonIntegrationTests.cpp" />
     <ClCompile Include="relativepanel\RelativePanelConstraintIntegrationTests.cpp" />
     <ClCompile Include="relativepanel\RelativePanelIntegrationTests.cpp" />
+    <ClCompile Include="relativepanel\RelativePanelGraphAccumulationIntegrationTests.cpp" />
     <ClCompile Include="richeditbox\RichEditBoxIntegrationTests.cpp" />
     <ClCompile Include="richeditbox\RichEditBoxCoverageIntegrationTests.cpp" />
     <ClCompile Include="richeditbox\RichEditBoxAutomationIntegrationTests.cpp" />
