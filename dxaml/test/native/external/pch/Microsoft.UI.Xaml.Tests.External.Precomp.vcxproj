@@ -6,18 +6,6 @@
     <PropertyGroup Label="Globals">
         <ConfigurationType>StaticLibrary</ConfigurationType>
         <ProjectGuid>{c34f3204-817a-4715-83ad-173f686adb5a}</ProjectGuid>
-        
-        <!-- LNK4264 is the following warning:
-        
-            warning LNK4264: archiving object file compiled with /ZW into a static library;
-            note that when authoring Windows Runtime types it is not recommended to link
-            with a static library that contains Windows Runtime metadata unless /WHOLEARCHIVE
-            is specified to include everything from the static library
-            
-            We've specified /WHOLEARCHIVE:Microsoft.UI.Xaml.Tests.External.Precomp.lib
-            in $(NativeExternalTestPath)\common.props, so we've handled the case this warning
-            is telling us about.  As such, we'll suppress this warning. -->
-        <MSBuildWarningsAsMessages>LNK4264</MSBuildWarningsAsMessages>
     </PropertyGroup>
 
     <ItemDefinitionGroup>
@@ -33,6 +21,14 @@
     <Import Project="$([MSBuild]::GetPathOfFileAbove(Xaml.Cpp.props))"/>
     <Import Project="$(XamlSourcePath)\test\common.props"/>
     <Import Project="$(NativeExternalTestPath)\base.props"/>
+
+    <PropertyGroup>
+        <!-- LNK4264 warns unconditionally whenever lib.exe archives /ZW object files into a static library,
+            advising consumers to link with /WHOLEARCHIVE to retain all metadata and object files.
+            $(NativeExternalTestPath)\common.props specifies /WHOLEARCHIVE:Microsoft.UI.Xaml.Tests.External.Precomp.lib,
+            so downgrade LNK4264 to a message. -->
+        <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);LNK4264</MSBuildWarningsAsMessages>
+    </PropertyGroup>
 
     <!-- This is a shared precompiled header. We do this so we can have multiple  -->
     <!-- isolated test DLLs without causing the obj output to grow 50MB+ per DLL. -->

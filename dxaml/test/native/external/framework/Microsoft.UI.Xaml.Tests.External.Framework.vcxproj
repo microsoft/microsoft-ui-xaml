@@ -105,6 +105,9 @@
     <ClInclude Include="customTypes\DataItem.h">
       <DependentUpon>customTypes\DummyIdlForInclusionInXamlTypeinfo.idl</DependentUpon>
     </ClInclude>
+    <ClInclude Include="customTypes\ReentrantResourceTemplateSelector.h">
+      <DependentUpon>customTypes\DummyIdlForInclusionInXamlTypeinfo.idl</DependentUpon>
+    </ClInclude>
     <ClInclude Include="customTypes\DataSource.h">
       <DependentUpon>customTypes\DummyIdlForInclusionInXamlTypeinfo.idl</DependentUpon>
     </ClInclude>
@@ -194,6 +197,7 @@
     <ClInclude Include="parser\tests\MarkupExtensionParsingIntegrationTests.h" />
     <ClInclude Include="parser\tests\XamlTextRouteParsingIntegrationTests.h" />
     <ClInclude Include="parser\tests\XamlBinaryWriterIntegrationTests.h" />
+    <ClInclude Include="parser\tests\XamlSchemaContextCoverageIntegrationTests.h" />
     <ClInclude Include="peers\tests\PeerIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\MyButton.h" />
     <ClInclude Include="propertySystem\Tests\PropertySystemIntegrationTests.h" />
@@ -291,6 +295,7 @@
     <ClCompile Include="parser\tests\MarkupExtensionParsingIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\XamlTextRouteParsingIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\XamlBinaryWriterIntegrationTests.cpp" />
+    <ClCompile Include="parser\tests\XamlSchemaContextCoverageIntegrationTests.cpp" />
     <ClCompile Include="peers\tests\PeerIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertySystemIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertyMetadataFactoryIntegrationTests.cpp" />
@@ -330,6 +335,11 @@
     <Page Include="customTypes\XDeferCustomPageNested.xaml" />
     <Page Include="customTypes\XDeferCustomPageResourcesDT.xaml" />
     <Page Include="customTypes\ResourceReferenceTraceDeferredTemplates.xaml" />
+    <Page Include="customTypes\ReentrantSelectorResources.xaml" />
+    <Page Include="customTypes\ReentrantSectionResources.xaml" />
+    <Page Include="customTypes\ReentrantNestedProviderResources.xaml" />
+    <Page Include="customTypes\ReentrantNestedBackReferenceResources.xaml" />
+    <Page Include="customTypes\ReentrantThemeProviderResources.xaml" />
     <Page Include="customTypes\DuplicateDefaultStyle.xaml" />
   </ItemGroup>
   <Import Project="$(DetoursPath)\build\native\Detours.targets" />
