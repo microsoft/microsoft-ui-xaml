@@ -13,6 +13,24 @@
                 <TextBlock Text="Group" />
             </Border>
         </DataTemplate>
+        <DataTemplate x:Key="KeyboardScrollingListTemplate">
+            <ListView Width="600" Height="150" HorizontalAlignment="Left"
+                      Padding="0" BorderThickness="0"
+                      ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                      ScrollViewer.HorizontalScrollMode="Auto"
+                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                      ScrollViewer.VerticalScrollMode="Disabled"
+                      ShowsScrollingPlaceholders="False">
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsWrapGrid Orientation="Vertical" MaximumRowsOrColumns="1"
+                                       ItemWidth="200" ItemHeight="100" CacheLength="0"
+                                       GroupPadding="0"
+                                       AreStickyGroupHeadersEnabled="True" GroupHeaderPlacement="Top" />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+            </ListView>
+        </DataTemplate>
     </local:TestPage.Resources>
     <StackPanel x:Name="KeyboardScrollingRoot" Spacing="8">
         <TextBlock Text="Reset, then use arrow, Page Up/Down, or Home/End keys. Extended selection enables Ctrl/Shift combinations. Diagnostics report work for the last key. Layout probing deliberately invalidates an unrelated control. Callback actions run once during navigation; nested focus and zoom exercise focus bounds."
@@ -88,23 +106,7 @@
                       HorizontalScrollMode="Disabled" VerticalScrollMode="Auto"
                       HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden"
                       HorizontalContentAlignment="Left" VerticalContentAlignment="Top">
-            <ListView x:Name="KeyboardScrollingList" Width="600" Height="150" HorizontalAlignment="Left"
-                      Padding="0" BorderThickness="0"
-                      ScrollViewer.HorizontalScrollBarVisibility="Hidden"
-                      ScrollViewer.HorizontalScrollMode="Auto"
-                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                      ScrollViewer.VerticalScrollMode="Disabled"
-                      ShowsScrollingPlaceholders="False"
-                      PreviewKeyDown="KeyboardScrollingList_PreviewKeyDown">
-                <ListView.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <ItemsWrapGrid Orientation="Vertical" MaximumRowsOrColumns="1"
-                                       ItemWidth="200" ItemHeight="100" CacheLength="0"
-                                       GroupPadding="0"
-                                       AreStickyGroupHeadersEnabled="True" GroupHeaderPlacement="Top" />
-                    </ItemsPanelTemplate>
-                </ListView.ItemsPanel>
-            </ListView>
+            <Border x:Name="KeyboardScrollingListHost" HorizontalAlignment="Left" VerticalAlignment="Top" />
         </ScrollViewer>
         <Button x:Name="AfterListFocusTarget" Content="Tab navigation target" />
         <local:KeyboardScrollingLayoutProbe x:Name="LayoutProbe" Width="1" Height="1" HorizontalAlignment="Left" />
@@ -140,6 +142,7 @@
             <TextBlock x:Name="KeyboardScrollFirstContainerRealizedNow" Text="" />
             <TextBlock x:Name="KeyboardScrollLastContainerRealizedNow" Text="" />
             <TextBlock x:Name="KeyboardScrollFocusSequence" Text="" />
+            <TextBlock x:Name="KeyboardScrollSnapshot" Text="0|0|0|0|0|Item|0|0|0" />
         </StackPanel>
     </StackPanel>
 </local:TestPage>

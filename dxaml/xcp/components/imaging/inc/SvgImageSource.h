@@ -49,8 +49,8 @@ protected:
 
     CSvgImageSource(_In_ CCoreServices* pCore);
 
-    XUINT32 GetDecodeWidth() override;
-    XUINT32 GetDecodeHeight() override;
+    XUINT32 GetDecodeWidth() const override;
+    XUINT32 GetDecodeHeight() const override;
 
     _Check_return_ HRESULT OnDownloadImageAvailableImpl(
         _In_ IImageAvailableResponse* pResponse

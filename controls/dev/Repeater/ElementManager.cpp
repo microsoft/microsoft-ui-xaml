@@ -9,11 +9,19 @@
 void ElementManager::SetContext(const winrt::VirtualizingLayoutContext& virtualContext)
 {
     m_context = virtualContext;
+    m_isVirtualizingContext.reset();
+}
+
+void ElementManager::ResetIsVirtualizingContextCache()
+{
+    m_isVirtualizingContext.reset();
 }
 
 void ElementManager::OnBeginMeasure(const ScrollOrientation& orientation)
 {
     MUX_ASSERT(m_useLayoutBounds);
+
+    m_isVirtualizingContext.reset();
 
     if (m_context)
     {
@@ -500,13 +508,21 @@ void ElementManager::OnItemsRemoved(int index, int count)
 
 bool ElementManager::IsVirtualizingContext() const
 {
-    if (m_context)
+    if (!m_isVirtualizingContext.has_value())
     {
-        const auto rect = m_context.RealizationRect();
-        const bool hasInfiniteSize = (rect.Height == std::numeric_limits<float>::infinity() || rect.Width == std::numeric_limits<float>::infinity());
-        return !hasInfiniteSize;
+        if (m_context)
+        {
+            const auto rect = m_context.RealizationRect();
+            const bool hasInfiniteSize = (rect.Height == std::numeric_limits<float>::infinity() || rect.Width == std::numeric_limits<float>::infinity());
+            m_isVirtualizingContext = !hasInfiniteSize;
+        }
+        else
+        {
+            m_isVirtualizingContext = false;
+        }
     }
-    return false;
+
+    return *m_isVirtualizingContext;
 }
 
 #ifdef DBG

@@ -47,6 +47,8 @@ internal static partial class CliApplication
                                                  [--texture <address>] [--texture-object <id>]
                                                  [--offset <count>] [--count <count>] [--json]
           WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
+          WinUIProfiler.Cli compare-runs <session.sqlite> --list [--json]
+          WinUIProfiler.Cli compare-runs <before.sqlite> <after.sqlite> --before-region ID[,ID...] --after-region ID[,ID...] [--json]
 
           processes  Counts the events of each process with XAML events, to find the target PID.
                      A session file shows its process.
@@ -90,6 +92,8 @@ internal static partial class CliApplication
                      TextureGraphicsObjectId. --count defaults to 1000; 0 reads all.
           latency    Lists existing frame/scenario intervals or analyzes a selected interval on its UI thread.
                      CPU Precise is public; CPA requires the internal module. See latency --help.
+          compare-runs  Compares explicitly selected regions or ticks in saved SQLite recordings, retaining each run.
+                     Use --before-tick/--after-tick for ticks; see compare-runs --help for repeated captures.
 
           WinUIProfiler.Cli events <session.sqlite> (--frame <id> | --region <id> | --row <start-seq> --thread <id> |
                                                    --thread <id> --first-seq <seq> --last-seq <seq>)
@@ -137,6 +141,10 @@ internal static partial class CliApplication
 
     internal static int Run(string[] args, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
+        if (args is ["compare-runs", ..])
+        {
+            return CompareRunsCommand.Run(args, output, error, cancellationToken);
+        }
         if (args is ["--help"] or ["-h"] or ["help"])
         {
             output.WriteLine(Usage);

@@ -424,18 +424,14 @@
                 <VisualState x:Name="OffContent">
                   <VisualState.Setters>
                     <Setter Target="OffContentPresenter.IsHitTestVisible" Value="True" />
+                    <Setter Target="OffContentPresenter.Opacity" Value="1" />
                   </VisualState.Setters>
-                  <Storyboard>
-                    <DoubleAnimation Storyboard.TargetName="OffContentPresenter" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
-                  </Storyboard>
                 </VisualState>
                 <VisualState x:Name="OnContent">
                   <VisualState.Setters>
                     <Setter Target="OnContentPresenter.IsHitTestVisible" Value="True" />
+                    <Setter Target="OnContentPresenter.Opacity" Value="1" />
                   </VisualState.Setters>
-                  <Storyboard>
-                    <DoubleAnimation Storyboard.TargetName="OnContentPresenter" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
-                  </Storyboard>
                 </VisualState>
               </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>

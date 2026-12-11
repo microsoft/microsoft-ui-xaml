@@ -23,6 +23,10 @@ public:
     BEGIN_TEST_METHOD(RemoveAtEndRemovesLastChild)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies TreeViewNode.Children.RemoveAtEnd removes the last node.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ReplaceAllGivesChildrenToNodeWithoutChildren)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies TreeViewNode.Children.ReplaceAll replaces the children of a node with or without children.")
+    END_TEST_METHOD()
 };
 
 } } } } } }

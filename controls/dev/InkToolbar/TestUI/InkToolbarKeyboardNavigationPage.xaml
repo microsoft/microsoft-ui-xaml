@@ -1,0 +1,85 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.InkToolbarKeyboardNavigationPage"
+    x:Name="InkToolbarKeyboardNavigationTestPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!-- Toolbars for keyboard tests: NavToolbar (built-in buttons plus an app toggle, with switches that collapse or
+         disable single buttons or let disabled buttons keep accepting focus), a toolbar with a single button, and toolbars
+         with a one-stencil (whose protractor can be offered with a switch) and a two-stencil stencil button. -->
+    <StackPanel Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Padding="12" Spacing="8">
+        <!-- Two rows of four switches, so every switch fits the test window; document order is the tab order. -->
+        <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <CheckBox x:Name="CollapsePencilCheckBox" AutomationProperties.AutomationId="CollapsePencilCheckBox" Content="Collapse pencil"
+                          Checked="OnNavigationSwitchChanged" Unchecked="OnNavigationSwitchChanged" />
+                <CheckBox x:Name="DisableBallpointCheckBox" AutomationProperties.AutomationId="DisableBallpointCheckBox" Content="Disable ballpoint"
+                          Checked="OnNavigationSwitchChanged" Unchecked="OnNavigationSwitchChanged" />
+                <CheckBox x:Name="DisableHighlighterCheckBox" AutomationProperties.AutomationId="DisableHighlighterCheckBox" Content="Disable highlighter"
+                          Checked="OnNavigationSwitchChanged" Unchecked="OnNavigationSwitchChanged" />
+                <CheckBox x:Name="DisableEraserCheckBox" AutomationProperties.AutomationId="DisableEraserCheckBox" Content="Disable eraser"
+                          Checked="OnNavigationSwitchChanged" Unchecked="OnNavigationSwitchChanged" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <CheckBox x:Name="CollapseStencilCheckBox" AutomationProperties.AutomationId="CollapseStencilCheckBox" Content="Collapse stencil"
+                          Checked="OnNavigationSwitchChanged" Unchecked="OnNavigationSwitchChanged" />
+                <CheckBox x:Name="DisableStencilCheckBox" AutomationProperties.AutomationId="DisableStencilCheckBox" Content="Disable stencil"
+                          Checked="OnNavigationSwitchChanged" Unchecked="OnNavigationSwitchChanged" />
+                <CheckBox x:Name="DisableNavToggleCheckBox" AutomationProperties.AutomationId="DisableNavToggleCheckBox" Content="Disable app toggle"
+                          Checked="OnNavigationSwitchChanged" Unchecked="OnNavigationSwitchChanged" />
+                <CheckBox x:Name="FocusWhenDisabledCheckBox" AutomationProperties.AutomationId="FocusWhenDisabledCheckBox" Content="Focus when disabled"
+                          Checked="OnNavigationSwitchChanged" Unchecked="OnNavigationSwitchChanged" />
+            </StackPanel>
+        </StackPanel>
+
+        <controls:InkToolbar x:Name="NavToolbar" AutomationProperties.Name="NavToolbar" TargetInkCanvas="{x:Bind NavCanvas}">
+            <controls:InkToolbarCustomToggleButton x:Name="NavCustomToggle"
+                                                   AutomationProperties.AutomationId="NavCustomToggle"
+                                                   AutomationProperties.Name="Navigation app toggle"
+                                                   Content="T" />
+        </controls:InkToolbar>
+        <StackPanel Orientation="Horizontal" Spacing="16">
+            <TextBlock x:Name="NavActiveToolText" AutomationProperties.AutomationId="NavActiveToolText" Text="None" />
+            <TextBlock x:Name="NavKeyText" AutomationProperties.AutomationId="NavKeyText" Text="0" />
+        </StackPanel>
+        <Border BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}" BorderThickness="1" Height="80">
+            <controls:InkCanvas x:Name="NavCanvas" AutomationProperties.Name="NavCanvas" />
+        </Border>
+
+        <controls:InkToolbar x:Name="SingleButtonToolbar" AutomationProperties.Name="SingleButtonToolbar" InitialControls="None">
+            <controls:InkToolbarCustomToggleButton x:Name="SingleCustomToggle"
+                                                   AutomationProperties.AutomationId="SingleCustomToggle"
+                                                   AutomationProperties.Name="Only app toggle"
+                                                   Content="S" />
+        </controls:InkToolbar>
+        <TextBlock x:Name="SingleKeyText" AutomationProperties.AutomationId="SingleKeyText" Text="0" />
+
+        <StackPanel Orientation="Horizontal" Spacing="16">
+            <controls:InkToolbar x:Name="SingleStencilToolbar" AutomationProperties.Name="SingleStencilToolbar" InitialControls="None">
+                <controls:InkToolbarStencilButton x:Name="SingleStencilButton"
+                                                  AutomationProperties.AutomationId="SingleStencilButton"
+                                                  IsProtractorItemVisible="False" />
+            </controls:InkToolbar>
+            <TextBlock x:Name="SingleStencilStateText" AutomationProperties.AutomationId="SingleStencilStateText" VerticalAlignment="Center" Text="none" />
+            <CheckBox x:Name="SingleStencilProtractorCheckBox" AutomationProperties.AutomationId="SingleStencilProtractorCheckBox" Content="Offer protractor"
+                      Checked="OnSingleStencilProtractorChanged" Unchecked="OnSingleStencilProtractorChanged" />
+            <TextBlock x:Name="SingleStencilGlyphText" AutomationProperties.AutomationId="SingleStencilGlyphText" VerticalAlignment="Center" Text="none" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="16">
+            <controls:InkToolbar x:Name="DualStencilToolbar" AutomationProperties.Name="DualStencilToolbar" InitialControls="None">
+                <controls:InkToolbarStencilButton x:Name="DualStencilButton"
+                                                  AutomationProperties.AutomationId="DualStencilButton" />
+            </controls:InkToolbar>
+            <TextBlock x:Name="DualStencilStateText" AutomationProperties.AutomationId="DualStencilStateText" VerticalAlignment="Center" Text="none" />
+            <CheckBox x:Name="RemoveDualStencilDropDownCheckBox" AutomationProperties.AutomationId="RemoveDualStencilDropDownCheckBox" Content="Remove dropdown"
+                      Checked="OnRemoveDualStencilDropDownChanged" Unchecked="OnRemoveDualStencilDropDownChanged" />
+        </StackPanel>
+    </StackPanel>
+</local:TestPage>
