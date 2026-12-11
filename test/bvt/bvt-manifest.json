@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "maxTests": 50,
+  "os": "Win11-25H2",
+  "architectures": [
+    "x64fre",
+    "arm64fre"
+  ],
+  "selection": "0 failures and 0 retries across 80 Win11 runs of WinUI-GitHub-PR (195405)",
+  "tests": [
+    {
+      "name": "Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.WinUICsDesktopSampleAppTests.SimpleLaunchTest",
+      "scenario": "App launch (C#)",
+      "priority": "P0",
+      "sourceSuite": "ScenarioTestSuiteWin11-25H2x64fre",
+      "medianDurationMs": 3367
+    },
+    {
+      "name": "Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.DisableXamlGeneratedMainCsAppTests.LaunchAndVerifyCustomEntryPointTest",
+      "scenario": "App launch (C# custom Main)",
+      "priority": "P0",
+      "sourceSuite": "ScenarioTestSuiteWin11-25H2x64fre",
+      "medianDurationMs": 3300
+    },
+    {
+      "name": "Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.DisableXamlGeneratedMainCppAppTests.LaunchAndVerifyCustomEntryPointTest",
+      "scenario": "App launch (C++ custom Main)",
+      "priority": "P0",
+      "sourceSuite": "ScenarioTestSuiteWin11-25H2x64fre",
+      "medianDurationMs": 3387
+    },
+    {
+      "name": "Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.WinUICsDesktopSampleAppTests.TestFirstControlHasFocusOnAppLaunch",
+      "scenario": "App launch: initial focus",
+      "priority": "P0",
+      "sourceSuite": "ScenarioTestSuiteWin11-25H2x64fre",
+      "medianDurationMs": 1267
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::Window::WindowIntegrationTests::CanGetSetTitle",
+      "scenario": "Window: title",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 107
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::Window::WindowIntegrationTests::WindowPlacementActivateRestoresAfterAppWindowShow",
+      "scenario": "Window: activation",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 250
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Automation::Window::WindowIntegrationTests::CanRaiseWindowEvents",
+      "scenario": "Window: events",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 410
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::Window::WindowChromeCoverageTitleBarTests::WindowChromeFactoryCreatesDetachedChromeForWindow",
+      "scenario": "TitleBar/window chrome",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 334
+    },
+    {
+      "name": "Win32Explicit.Microsoft::UI::Xaml::Tests::Foundation::Hosting::ApplicationCoverageHostingTests::DerivedApplicationReceivesEachTypedActivationThroughOverrides",
+      "scenario": "Win32 hosting: app activation",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 217
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::Parser::ParserIntegrationTests::AddingElementsToPanelTest",
+      "scenario": "XAML parse: panel children",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 237
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::Parser::ParserIntegrationTests::UserControlNamescopeTest",
+      "scenario": "XAML parse: namescope",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 230
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::Parser::ParserIntegrationTests::CanDefineNamespaceOnMergedDictionary",
+      "scenario": "XAML parse: merged dictionary ns",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 260
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::Grid::GridIntegrationTests::CanStarSizedCellsEquallyDivideAllocatedSpace",
+      "scenario": "Layout: Grid star sizing",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 180
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::Grid::GridIntegrationTests::CanSpanRowsAndColumns",
+      "scenario": "Layout: Grid spans",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 173
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::DataBinding::BindingIntegrationTests::VerifySyncUpdatesFromBinding",
+      "scenario": "Binding: sync updates",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 170
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::DataBinding::BindingIntegrationTests::CanCreateTwoWayBindingToTextBlocks",
+      "scenario": "Binding: two-way",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 207
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::Styles::StyleWithXBindTests::BasicXBind_Simulated",
+      "scenario": "x:Bind basic",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 377
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::ResourceDictionaryBasicTests::CanAccessMultiLevelResources",
+      "scenario": "Resources: lookup",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 130
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::ResourceDictionaryBasicTests::ActualThemeBasic",
+      "scenario": "Theme: ActualTheme",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 433
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::ScopedResourcesTests::ThemeChange",
+      "scenario": "Theme: change at runtime",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 663
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::Styles::StyleIntegrationTests::CanUseStyleWithThemeResource",
+      "scenario": "Styles: ThemeResource",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 170
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::ControlTemplates::ControlTemplateIntegrationTests::CanApplyTemplateToTargetType",
+      "scenario": "Templates: apply",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 120
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::ControlTemplates::ControlTemplateIntegrationTests::CanGetTemplateChildFindControlTemplateChildren",
+      "scenario": "Templates: GetTemplateChild",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 127
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::VsmIntegrationTests::GoToStateWithRunningTransitionStoryboard",
+      "scenario": "VisualStateManager",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 270
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Foundation::Graphics::TextBlockTests::FindTextInTextRange",
+      "scenario": "Text: TextBlock",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 213
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::TextBox::TextBoxIntegrationTests::ClearButton",
+      "scenario": "Text input: TextBox",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 2467
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Foundation::Text::TextBoxKeyInputTests::CheckTextBoxTextChanging",
+      "scenario": "Text input: key events",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 634
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Foundation::Input::Focus::BasicFocusTests::FindNextFocusableElementReturnsCorrectElement",
+      "scenario": "Focus: navigation",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 320
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Foundation::Input::Focus::BasicFocusTests::FireEventWhenFocusedElementLeavesTree",
+      "scenario": "Focus: tree removal",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 254
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Foundation::Graphics::PointerPositionPropertySetTests::Basic",
+      "scenario": "Pointer: position",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 537
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Foundation::Graphics::CompositionTargetTests::RenderingEvent1",
+      "scenario": "Rendering: Rendering event",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 310
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Foundation::Graphics::CompositionTargetTests::RenderedEvent1",
+      "scenario": "Rendering: Rendered event",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 264
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Foundation::Graphics::BorderTests::RasterizationScale",
+      "scenario": "Rendering: DPI scale",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 760
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Foundation::Graphics::Image::LoadedImageSurfaceTests::CloseAfterLoadCompleted",
+      "scenario": "Imaging",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 290
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Foundation::Graphics::AnimationTimingCoverageIntegrationTests::VerifyStoryboardGetCurrentTime",
+      "scenario": "Animation: storyboard",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 356
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::Button::ButtonIntegrationTests::CanEnterAndLeaveLiveTree",
+      "scenario": "Controls: Button",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 307
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::CheckBox::CheckBoxIntegrationTests::CanEnterAndLeaveLiveTree",
+      "scenario": "Controls: CheckBox",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 333
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::Slider::SliderIntegrationTests::IsRangeValueKeptBetweenMaxAndMin",
+      "scenario": "Controls: Slider",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 513
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::Primitives::Popup::PopupIntegrationTests::ChangeOffsetWhenShown",
+      "scenario": "Popup",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 263
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::Flyout::FlyoutIntegrationTests::ValidateHideInOpeningCancelsOpening",
+      "scenario": "Flyout",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 224
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::ContentDialog::ContentDialogClosingDeferralIntegrationTests::VerifyClosingDeferralsHoldCloseUntilAllComplete",
+      "scenario": "ContentDialog",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 820
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Enterprise::ListView::ListViewIntegrationTests::VerifyContainerFromItemAfterScrollIntoView",
+      "scenario": "Items: ListView",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 1873
+    },
+    {
+      "name": "Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.EffectiveViewportScrollPresenterTests.ValidateOneScrollPresenterScenario",
+      "scenario": "Scrolling: ScrollPresenter+repeater",
+      "priority": "P0",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 223
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Controls::Frame::FrameIntegrationTests::CanRaiseNavigationEvents",
+      "scenario": "Navigation: Frame",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 204
+    },
+    {
+      "name": "Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.ExpanderTests.ExpanderAutomationPeerTest",
+      "scenario": "Accessibility: UIA peer",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 150
+    },
+    {
+      "name": "Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.InfoBarTests.VerifyIconVisibilityVisualStates",
+      "scenario": "MUXC control: InfoBar",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 104
+    },
+    {
+      "name": "WPF.Microsoft::UI::Xaml::Tests::Framework::Lifetime::CoreShutdownTests::OffThreadReleaseBeforeIslandCreation",
+      "scenario": "Lifetime: shutdown",
+      "priority": "P1",
+      "sourceSuite": "DevTestSuiteWin11-25H2x86chk",
+      "medianDurationMs": 433
+    }
+  ]
+}
