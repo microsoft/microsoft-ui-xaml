@@ -167,6 +167,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_hosting::XamlIslandRoot^ islandFromPanelA = nullptr;
         xaml_hosting::XamlIslandRoot^ islandB = nullptr;
         xaml_hosting::XamlIslandRoot^ islandFromGridB = nullptr;
+        auto releaseElements = ReleaseOnUIThreadNoThrow([&]()
+        {
+            islandA = nullptr;
+            islandFromPanelA = nullptr;
+            islandB = nullptr;
+            islandFromGridB = nullptr;
+            buttonB = nullptr;
+            gridB = nullptr;
+            buttonA = nullptr;
+            panelA = nullptr;
+        });
         bool detachedResolvesToNull = false;
         HRESULT nullElementHr = S_OK;
         bool contentIsGridB = false;
@@ -254,6 +265,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
 
         xaml_hosting::XamlIslandRoot^ islandC = nullptr;
+        auto releaseC = ReleaseOnUIThreadNoThrow([&]()
+        {
+            islandC = nullptr;
+            buttonC = nullptr;
+        });
         bool distinctRoot = false;
         RunOnUIThread([&]()
         {
@@ -286,7 +302,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         IslandHost host;
         xaml_primitives::Popup^ popup = nullptr;
         xaml_hosting::XamlIslandRoot^ island = nullptr;
-        auto closeAll = wil::scope_exit([&]() { CloseIslandHostNoThrow(host, { popup }); });
+        auto closeAll = wil::scope_exit([&]()
+        {
+            CloseIslandHostNoThrow(host, { popup });
+            try { RunOnUIThread([&]() { popup = nullptr; }); } catch (...) { LOG_OUTPUT(L"Cleanup: releasing the popup failed."); }
+        });
         auto releaseIsland = ReleaseOnUIThreadNoThrow([&]() { island = nullptr; });
 
         xaml_controls::Grid^ islandRoot = nullptr;
@@ -414,6 +434,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 LOG_OUTPUT(L"Cleanup: hiding the flyout failed.");
             }
             CloseIslandHostNoThrow(host, { popup });
+            try { RunOnUIThread([&]() { popup = nullptr; }); } catch (...) { LOG_OUTPUT(L"Cleanup: releasing the popup failed."); }
         });
 
         xaml_controls::Button^ buttonB = nullptr;
@@ -430,6 +451,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         bool attachedRootWasNull = false, attachedRootStillNull = false;
         xaml_controls::Border^ popupChild = nullptr;
         std::shared_ptr<int> popupChildLoaded;
+        auto releasePopupChild = ReleaseOnUIThreadNoThrow([&]() { popupChild = nullptr; });
         {
             DisableErrorReportingScopeGuard expectedErrors;
             RunOnUIThread([&]()

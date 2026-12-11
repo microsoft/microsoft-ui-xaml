@@ -902,6 +902,12 @@ namespace
         xaml::FrameworkElement^ adjustedLink = nullptr;
         xaml::FrameworkElement^ plainText = nullptr;
         xaml::FrameworkElement^ unadjustedLink = nullptr;
+        auto releaseElements = ReleaseOnUIThreadNoThrow([&]()
+        {
+            adjustedLink = nullptr;
+            plainText = nullptr;
+            unadjustedLink = nullptr;
+        });
         RunOnUIThread([&]()
         {
             auto root = safe_cast<xaml::FrameworkElement^>(xaml_markup::XamlReader::Load(
@@ -1007,6 +1013,14 @@ namespace
             { L"disabledText", c_hcGrayText, nullptr },
             { L"link", c_hcHotlight, nullptr },
         };
+        auto releaseElements = ReleaseOnUIThreadNoThrow([&]()
+        {
+            for (auto& expectation : expectations)
+            {
+                expectation.element = nullptr;
+            }
+            root = nullptr;
+        });
         size_t countsBefore[ARRAYSIZE(expectations)] = {};
         bool beforeDeviceLost = true;
         RunOnUIThread([&]()

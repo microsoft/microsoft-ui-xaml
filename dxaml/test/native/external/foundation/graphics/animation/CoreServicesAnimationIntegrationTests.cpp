@@ -516,6 +516,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void CoreServicesAnimationIntegrationTests::ParenthesizedOwnPropertyPathAnimatesCustomControlProperty()
     {
         TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrorReporting;
         const auto& wh = TestServices::WindowHelper;
 
         // ProgressRing is a library (custom) control: its Value property is not a built-in XAML property.

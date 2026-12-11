@@ -111,6 +111,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
 
         xaml_controls::Border^ host = nullptr;
+        auto releaseHost = ReleaseOnUIThreadNoThrow([&]() { host = nullptr; });
         RunOnUIThread([&]()
         {
             auto root = ref new xaml_controls::StackPanel();
@@ -270,6 +271,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         xaml_controls::Grid^ grid = nullptr;
         xaml_controls::Button^ button = nullptr;
+        auto releaseElements = ReleaseOnUIThreadNoThrow([&]() { button = nullptr; grid = nullptr; });
         HWND bridgeHwnd = nullptr;
         RunOnUIThread([&]()
         {
@@ -354,6 +356,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
 
         xaml_controls::Grid^ root = nullptr;
+        auto releaseRoot = ReleaseOnUIThreadNoThrow([&]() { root = nullptr; });
         LoadMainWindowContent([&]() { root = ref new xaml_controls::Grid(); return root; });
         VERIFY_IS_NOT_NULL(root);
 
@@ -472,9 +475,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         xaml_controls::Grid^ root = nullptr;
+        auto releaseRoot = ReleaseOnUIThreadNoThrow([&]() { root = nullptr; });
         LoadMainWindowContent([&]() { root = ref new xaml_controls::Grid(); return root; });
         VERIFY_IS_NOT_NULL(root);
         xaml_controls::TextBlock^ text = nullptr;
+        auto releaseText = ReleaseOnUIThreadNoThrow([&]() { text = nullptr; });
         RunOnUIThread([&]()
         {
             text = ref new xaml_controls::TextBlock();
@@ -617,11 +622,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 grid->Children->Append(border);
             }
             xaml_controls::Grid::SetColumn(right, 1);
-            auto leftBorder = left;
-            left->PointerMoved += ref new xaml_input::PointerEventHandler([leftMoves, leftX, leftBorder](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+            left->PointerMoved += ref new xaml_input::PointerEventHandler([leftMoves, leftX](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^ args)
             {
                 ++*leftMoves;
-                *leftX = args->GetCurrentPoint(leftBorder)->Position.X;
+                *leftX = args->GetCurrentPoint(safe_cast<xaml::UIElement^>(sender))->Position.X;
             });
             right->PointerMoved += ref new xaml_input::PointerEventHandler([rightMoves](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
             {
@@ -673,10 +677,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(moveMouse(targetX - 6, targetY));
         Sleep(100);
         VERIFY_IS_TRUE(moveMouse(targetX, targetY));
-        const bool moved = WaitUntil([&]() { return leftMoves->load() > 0 || rightMoves->load() > 0; });
-        TestServices::WindowHelper->WaitForIdle();
-
+        // Wait for the move to the target (the earlier move lands 6 px short) or for any move on the mirrored side.
         const float expectedX = static_cast<float>((windowRect.right - windowRect.left) / 4 / scale);
+        const bool moved = WaitUntil([&]() { return rightMoves->load() > 0 || (leftMoves->load() > 0 && std::abs(leftX->load() - expectedX) <= 2.0f); });
+        TestServices::WindowHelper->WaitForIdle();
         LOG_OUTPUT(L"moved=%d leftMoves=%d rightMoves=%d leftX=%.1f expected=%.1f", moved, leftMoves->load(), rightMoves->load(), leftX->load(), expectedX);
         VERIFY_IS_TRUE(moved, L"Pointer moves over the caption region reach XAML.");
         VERIFY_IS_GREATER_THAN(leftMoves->load(), 0, L"The element under the pointer gets the move.");
