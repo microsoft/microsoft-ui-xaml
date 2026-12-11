@@ -35,6 +35,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"With the core window marked hidden, a visibility notification re-enables rendering because the hosting island is visible; forcing XAML invisible stops it again and a later visible notification restores it.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(HiddenHostStopsRenderingOnlyWhenCoreWindowAlsoHidden)
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+            TEST_METHOD_PROPERTY(L"Description", L"Hiding the island's host window keeps rendering while the core window is visible; with the core window marked hidden, hiding the host window as well stops rendering, and showing it again resumes rendering.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(IntlSettingChangeRemeasuresWholeTree)
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
             TEST_METHOD_PROPERTY(L"Description", L"A WM_SETTINGCHANGE 'intl' notification to the host window re-measures the whole tree (an element directly below the root and one nested deeper) on the next frames and not again on later frames; idle ticks and an unrelated setting name re-measure nothing.")

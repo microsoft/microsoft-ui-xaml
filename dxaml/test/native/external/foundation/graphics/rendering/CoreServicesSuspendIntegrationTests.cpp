@@ -419,6 +419,87 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_GREATER_THAN(CountFramesWhileChanging(rect, frames), 0);
     }
 
+    void CoreServicesSuspendIntegrationTests::HiddenHostStopsRenderingOnlyWhenCoreWindowAlsoHidden()
+    {
+        TestCleanupWrapper cleanup;
+        const auto& wh = TestServices::WindowHelper;
+
+        xaml_shapes::Rectangle^ rect = nullptr;
+        CompositionTargetEventCounter frames(false);
+        HWND topLevel = nullptr;
+        // The app hides and shows the window that hosts the test island.
+        const auto setHostShown = [&](bool shown)
+        {
+            RunOnUIThread([&]() { ::ShowWindow(topLevel, shown ? SW_SHOWNA : SW_HIDE); });
+        };
+        auto restore = wil::scope_exit([&]()
+        {
+            if (topLevel)
+            {
+                try { setHostShown(true); } catch (...) { LOG_OUTPUT(L"Cleanup: showing the host window failed."); }
+            }
+            try { wh->SetIsRenderEnabled(true); } catch (...) { LOG_OUTPUT(L"Cleanup: SetIsRenderEnabled failed."); }
+            try { wh->SimulateXamlVisibilityChanged(true); } catch (...) { LOG_OUTPUT(L"Cleanup: visibility restore failed."); }
+            frames.DetachNoThrow();
+            try { RunOnUIThread([&]() { rect = nullptr; }); } catch (...) { LOG_OUTPUT(L"Cleanup: releasing elements failed."); }
+        });
+
+        wh->SimulateDisplayStatusChanged(true);
+        RunOnUIThread([&]()
+        {
+            rect = ref new xaml_shapes::Rectangle();
+            rect->Width = 80;
+            rect->Height = 50;
+            rect->Fill = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+            auto root = ref new xaml_controls::Canvas();
+            root->Children->Append(rect);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+        RunOnUIThread([&]() { topLevel = HwndOf(rect->XamlRoot->ContentIslandEnvironment->AppWindowId); });
+        VERIFY_IS_NOT_NULL(topLevel);
+        frames.Attach();
+
+        // XamlRoot.IsHostVisible follows the hosting window asynchronously.
+        const auto waitHostVisible = [&](bool expected)
+        {
+            for (int attempt = 0; attempt < 50; ++attempt)
+            {
+                bool visible = !expected;
+                RunOnUIThread([&]() { visible = rect->XamlRoot->IsHostVisible; });
+                if (visible == expected)
+                {
+                    return true;
+                }
+                wh->SynchronouslyTickUIThread(1);
+                Sleep(50);
+            }
+            return false;
+        };
+
+        LOG_OUTPUT(L"> Control: the host window hidden while the core window is visible keeps rendering");
+        setHostShown(false);
+        VERIFY_IS_TRUE(waitHostVisible(false), L"Hiding the host window hides the island's host.");
+        VERIFY_IS_GREATER_THAN(CountFramesWhileChanging(rect, frames), 0);
+        setHostShown(true);
+        VERIFY_IS_TRUE(waitHostVisible(true));
+
+        LOG_OUTPUT(L"> Core window hidden, island visible: rendering continues");
+        wh->SetIsRenderEnabled(false);
+        wh->SimulateXamlVisibilityChanged(true);
+        VERIFY_IS_GREATER_THAN(CountFramesWhileChanging(rect, frames), 0);
+
+        LOG_OUTPUT(L"> Core window hidden and island host hidden: nothing is visible, rendering stops");
+        setHostShown(false);
+        VERIFY_IS_TRUE(waitHostVisible(false));
+        VERIFY_ARE_EQUAL(0, CountFramesWhileChanging(rect, frames));
+
+        LOG_OUTPUT(L"> Island host shown again: rendering resumes");
+        setHostShown(true);
+        VERIFY_IS_TRUE(waitHostVisible(true));
+        VERIFY_IS_GREATER_THAN(CountFramesWhileChanging(rect, frames), 0);
+    }
+
     void CoreServicesSuspendIntegrationTests::IntlSettingChangeRemeasuresWholeTree()
     {
         TestCleanupWrapper cleanup;

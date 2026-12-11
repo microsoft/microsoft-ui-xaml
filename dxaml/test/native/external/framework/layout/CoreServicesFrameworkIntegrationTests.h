@@ -36,6 +36,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(RejectsNonPackageAndRootOnlyComponentUris)
             TEST_METHOD_PROPERTY(L"Description", L"Application.LoadComponent rejects http and file URIs with XamlParseFailed and leaves the component empty, while a package URI loads; a ResourceDictionary Source of '/' or a missing root-relative file fails to load, and an existing root-relative file resolves from the package root, with its elements reporting a BaseUri that names that file, as with an absolute package-URI Source.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(InvalidatePeerRecalculatesPeerPropertiesOnTheUIThread)
+            TEST_METHOD_PROPERTY(L"Description", L"AutomationPeer.InvalidatePeer makes XAML query the peer's Name, ItemStatus and IsEnabled again once the UI thread processes the request, for every call, while an idle UI thread does not query the peer.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

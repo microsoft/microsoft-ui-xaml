@@ -513,4 +513,101 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_FALSE(wh->IsStoryboardActive(storyboard));
     }
 
+    void CoreServicesAnimationIntegrationTests::ParenthesizedOwnPropertyPathAnimatesCustomControlProperty()
+    {
+        TestCleanupWrapper cleanup;
+        const auto& wh = TestServices::WindowHelper;
+
+        // ProgressRing is a library (custom) control: its Value property is not a built-in XAML property.
+        xaml_controls::ProgressRing^ ring = nullptr;
+        Storyboard^ parenthesized = nullptr;
+        Storyboard^ plain = nullptr;
+        auto release = ReleaseOnUIThreadNoThrow([&]()
+        {
+            for (auto storyboard : { parenthesized, plain })
+            {
+                if (storyboard)
+                {
+                    storyboard->Stop();
+                }
+            }
+            parenthesized = nullptr;
+            plain = nullptr;
+            ring = nullptr;
+        });
+        RunOnUIThread([&]()
+        {
+            ring = ref new xaml_controls::ProgressRing();
+            ring->IsIndeterminate = false;
+            ring->Minimum = 0;
+            ring->Maximum = 100;
+            ring->Value = 5;
+            auto root = ref new xaml_controls::Canvas();
+            root->Children->Append(ring);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+
+        const auto makeStoryboard = [&](double to, Platform::String^ path)
+        {
+            auto animation = MakeDoubleAnimation(to);
+            animation->EnableDependentAnimation = true;
+            auto storyboard = ref new Storyboard();
+            Storyboard::SetTarget(animation, ring);
+            Storyboard::SetTargetProperty(animation, path);
+            storyboard->Children->Append(animation);
+            return storyboard;
+        };
+        const auto readValue = [&]()
+        {
+            double value = -1;
+            RunOnUIThread([&]() { value = ring->Value; });
+            return value;
+        };
+
+        LOG_OUTPUT(L"> '(Value)' names the target's own property.");
+        HRESULT parenthesizedBegin = E_PENDING;
+        RunOnUIThread([&]()
+        {
+            parenthesized = makeStoryboard(42, L"(Value)");
+            parenthesizedBegin = CaptureHResult([&]() { parenthesized->Begin(); });
+        });
+        wh->SynchronouslyTickUIThread(2);
+        const double parenthesizedValue = readValue();
+        RunOnUIThread([&]() { parenthesized->Stop(); });
+        wh->SynchronouslyTickUIThread(2);
+        const double afterStop = readValue();
+
+        LOG_OUTPUT(L"> 'Value' names it too.");
+        HRESULT plainBegin = E_PENDING;
+        RunOnUIThread([&]()
+        {
+            plain = makeStoryboard(17, L"Value");
+            plainBegin = CaptureHResult([&]() { plain->Begin(); });
+        });
+        wh->SynchronouslyTickUIThread(2);
+        const double plainValue = readValue();
+        RunOnUIThread([&]() { plain->Stop(); });
+
+        LOG_OUTPUT(L"> Control: an unknown parenthesized name fails.");
+        BeginResult unknown;
+        RunOnUIThread([&]()
+        {
+            auto animation = MakeDoubleAnimation(1);
+            animation->EnableDependentAnimation = true;
+            unknown = TryBegin(animation, ring, L"(Bogus)");
+        });
+        wh->WaitForIdle();
+        const double finalValue = readValue();
+
+        LOG_OUTPUT(L"Values: '(Value)' %f, after Stop %f, 'Value' %f, final %f", parenthesizedValue, afterStop, plainValue, finalValue);
+        VERIFY_SUCCEEDED(parenthesizedBegin);
+        VERIFY_ARE_EQUAL(42.0, parenthesizedValue, L"'(Value)' animates the ProgressRing's Value.");
+        VERIFY_ARE_EQUAL(5.0, afterStop, L"Stop restores the base value.");
+        VERIFY_SUCCEEDED(plainBegin);
+        VERIFY_ARE_EQUAL(17.0, plainValue, L"'Value' animates the ProgressRing's Value.");
+        VerifyBeginFailed(unknown, L"(Bogus)");
+        VERIFY_ARE_EQUAL(5.0, finalValue);
+    }
+
 } } } } } }

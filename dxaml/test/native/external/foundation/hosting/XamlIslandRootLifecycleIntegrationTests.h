@@ -39,6 +39,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"With the system app theme read through a RegGetValueW detour, WM_THEMECHANGED on the host window (reported by the ContentIslandEnvironment as ThemeChanged) makes XAML re-evaluate the system theme: nothing changes while the theme is unchanged or before the notification, then Application.RequestedTheme follows light and back to dark with exactly one ActualThemeChanged per switch.")
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRtlHostCaptionPointerReachesElementUnderPointer)
+            TEST_METHOD_PROPERTY(L"Description", L"In a right-to-left app window with a caption non-client region over the island, a mouse move over the left part of the caption reaches the XAML element under the pointer at the pointer's position, not the element at the mirrored position.")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
     };
 
 } } } } } }

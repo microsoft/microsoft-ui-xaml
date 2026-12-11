@@ -37,6 +37,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"An unconstrained Popup inside a XamlIsland that the app connected to its own DesktopChildSiteBridge opens in its own visible window placed relative to the island's screen origin, follows offset and host moves, and hides when closed.")
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(InjectedBackPressDismissesRegisteredLightDismissPopup)
+            TEST_METHOD_PROPERTY(L"Description", L"An open light-dismiss Popup registered as a back-button listener handles an injected back press by closing, and once closed it no longer handles back presses.")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
     };
 
 } } } } } }

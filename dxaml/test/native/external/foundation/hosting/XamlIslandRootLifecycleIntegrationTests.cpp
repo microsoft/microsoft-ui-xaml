@@ -9,6 +9,7 @@
 #include <IslandCoreTestHelpers.h>
 #include <detours.h>
 #include <atomic>
+#include <cmath>
 #include <memory>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -546,4 +547,141 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(becameDark);
         VERIFY_ARE_EQUAL(2, changesAfterDark);
     }
+    void XamlIslandRootLifecycleIntegrationTests::VerifyRtlHostCaptionPointerReachesElementUnderPointer()
+    {
+        TestCleanupWrapper cleanup;
+        LoadMainWindowContent([]() { return ref new xaml_controls::Grid(); });
+
+        constexpr int c_width = 400;
+        constexpr int c_height = 200;
+        constexpr int c_captionHeight = 40;
+
+        IslandHost host;
+        Microsoft::UI::Input::InputNonClientPointerSource^ nonClient = nullptr;
+        xaml_controls::Border^ left = nullptr;
+        xaml_controls::Border^ right = nullptr;
+        auto leftMoves = std::make_shared<std::atomic<int>>(0);
+        auto rightMoves = std::make_shared<std::atomic<int>>(0);
+        auto leftX = std::make_shared<std::atomic<float>>(-1.0f);
+        auto closeAll = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    try
+                    {
+                        if (nonClient)
+                        {
+                            nonClient->ClearRegionRects(Microsoft::UI::Input::NonClientRegionKind::Caption);
+                        }
+                    }
+                    catch (...) { LOG_OUTPUT(L"Cleanup: clearing the caption region failed."); }
+                    nonClient = nullptr;
+                    left = nullptr;
+                    right = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: releasing the caption region failed.");
+            }
+            CloseIslandHostNoThrow(host);
+        });
+
+        RunOnUIThread([&]()
+        {
+            // The app's own top-level window is right-to-left; XAML content is laid out left-to-right.
+            host.hwnd = CreateHostWindow(64, 48, c_width, c_height);
+            if (!host.hwnd)
+            {
+                return;
+            }
+            ::SetWindowLongW(host.hwnd, GWL_EXSTYLE, ::GetWindowLongW(host.hwnd, GWL_EXSTYLE) | WS_EX_LAYOUTRTL);
+            ::SetWindowPos(host.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+
+            auto grid = ref new xaml_controls::Grid();
+            grid->FlowDirection = xaml::FlowDirection::LeftToRight;
+            grid->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::White);
+            auto leftColumn = ref new xaml_controls::ColumnDefinition();
+            auto rightColumn = ref new xaml_controls::ColumnDefinition();
+            grid->ColumnDefinitions->Append(leftColumn);
+            grid->ColumnDefinitions->Append(rightColumn);
+            left = ref new xaml_controls::Border();
+            right = ref new xaml_controls::Border();
+            for (auto border : { left, right })
+            {
+                border->Height = c_captionHeight;
+                border->VerticalAlignment = xaml::VerticalAlignment::Top;
+                border->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Green);
+                grid->Children->Append(border);
+            }
+            xaml_controls::Grid::SetColumn(right, 1);
+            auto leftBorder = left;
+            left->PointerMoved += ref new xaml_input::PointerEventHandler([leftMoves, leftX, leftBorder](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+            {
+                ++*leftMoves;
+                *leftX = args->GetCurrentPoint(leftBorder)->Position.X;
+            });
+            right->PointerMoved += ref new xaml_input::PointerEventHandler([rightMoves](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            {
+                ++*rightMoves;
+            });
+
+            host.source = ref new xaml_hosting::DesktopWindowXamlSource();
+            host.source->Initialize(WindowIdOf(host.hwnd));
+            host.source->SiteBridge->MoveAndResize({ 0, 0, c_width, c_height });
+            host.source->Content = grid;
+            host.initialized = true;
+
+            // A full-width caption strip: XAML receives the pointer input of this non-client region.
+            nonClient = Microsoft::UI::Input::InputNonClientPointerSource::GetForWindowId(WindowIdOf(host.hwnd));
+            auto rects = ref new Platform::Array<::Windows::Graphics::RectInt32>(1);
+            rects[0] = ::Windows::Graphics::RectInt32{ 0, 0, c_width, c_captionHeight };
+            nonClient->SetRegionRects(Microsoft::UI::Input::NonClientRegionKind::Caption, rects);
+        });
+        VERIFY_IS_TRUE(host.initialized);
+        VERIFY_IS_NOT_NULL(nonClient);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RECT windowRect = {};
+        LONG exStyle = 0;
+        double scale = 0;
+        RunOnUIThread([&]()
+        {
+            ::GetWindowRect(host.hwnd, &windowRect);
+            exStyle = ::GetWindowLongW(host.hwnd, GWL_EXSTYLE);
+            scale = left->XamlRoot->RasterizationScale;
+        });
+        LOG_OUTPUT(L"windowRect=(%d,%d,%d,%d) exStyle=0x%08x scale=%.2f", windowRect.left, windowRect.top, windowRect.right, windowRect.bottom, static_cast<unsigned>(exStyle), scale);
+        VERIFY_IS_TRUE((exStyle & WS_EX_LAYOUTRTL) != 0, L"Precondition: the host window is right-to-left.");
+        VERIFY_IS_GREATER_THAN(scale, 0.0);
+
+        // Hover the left quarter of the caption strip (screen coordinates are not mirrored).
+        const int targetX = windowRect.left + (windowRect.right - windowRect.left) / 4;
+        const int targetY = windowRect.top + c_captionHeight / 2;
+        const auto moveMouse = [](int x, int y)
+        {
+            INPUT input = {};
+            input.type = INPUT_MOUSE;
+            input.mi.dx = static_cast<LONG>((x - ::GetSystemMetrics(SM_XVIRTUALSCREEN)) * 65535 / (::GetSystemMetrics(SM_CXVIRTUALSCREEN) - 1));
+            input.mi.dy = static_cast<LONG>((y - ::GetSystemMetrics(SM_YVIRTUALSCREEN)) * 65535 / (::GetSystemMetrics(SM_CYVIRTUALSCREEN) - 1));
+            input.mi.dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
+            return ::SendInput(1, &input, sizeof(input)) == 1;
+        };
+        auto parkMouse = wil::scope_exit([&]() { moveMouse(0, 0); });
+        VERIFY_IS_TRUE(moveMouse(targetX - 6, targetY));
+        Sleep(100);
+        VERIFY_IS_TRUE(moveMouse(targetX, targetY));
+        const bool moved = WaitUntil([&]() { return leftMoves->load() > 0 || rightMoves->load() > 0; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        const float expectedX = static_cast<float>((windowRect.right - windowRect.left) / 4 / scale);
+        LOG_OUTPUT(L"moved=%d leftMoves=%d rightMoves=%d leftX=%.1f expected=%.1f", moved, leftMoves->load(), rightMoves->load(), leftX->load(), expectedX);
+        VERIFY_IS_TRUE(moved, L"Pointer moves over the caption region reach XAML.");
+        VERIFY_IS_GREATER_THAN(leftMoves->load(), 0, L"The element under the pointer gets the move.");
+        VERIFY_ARE_EQUAL(0, rightMoves->load(), L"The mirrored position's element gets nothing.");
+        VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(leftX->load() - expectedX), 2.0f, L"The move is reported at the pointer's position.");
+    }
+
 } } } } } }

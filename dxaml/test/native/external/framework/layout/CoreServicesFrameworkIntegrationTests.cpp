@@ -43,6 +43,46 @@ namespace {
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Framework { namespace Layout {
 
+namespace CoreServicesFrameworkDetail
+{
+    // Counts the queries of the properties that AutomationPeer.InvalidatePeer recalculates. Touched on the UI thread only.
+    ref class QueryCountingPeer sealed : public Automation::Peers::FrameworkElementAutomationPeer
+    {
+    public:
+        QueryCountingPeer(FrameworkElement^ owner) : FrameworkElementAutomationPeer(owner)
+        {
+        }
+
+        property int NameQueries { int get() { return m_nameQueries; } }
+        property int ItemStatusQueries { int get() { return m_itemStatusQueries; } }
+        property int IsEnabledQueries { int get() { return m_isEnabledQueries; } }
+
+    protected:
+        Platform::String^ GetNameCore() override
+        {
+            ++m_nameQueries;
+            return L"Counting peer";
+        }
+
+        Platform::String^ GetItemStatusCore() override
+        {
+            ++m_itemStatusQueries;
+            return L"Idle";
+        }
+
+        bool IsEnabledCore() override
+        {
+            ++m_isEnabledQueries;
+            return true;
+        }
+
+    private:
+        int m_nameQueries = 0;
+        int m_itemStatusQueries = 0;
+        int m_isEnabledQueries = 0;
+    };
+}
+
     bool CoreServicesFrameworkIntegrationTests::ClassSetup()
     {
         CommonTestSetupHelper::CommonTestClassSetup();
@@ -488,6 +528,87 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         };
         VERIFY_IS_TRUE(namesSourceFile(r.rootRelativeBaseUri), L"A root-relative Source gives its elements a BaseUri that ends with the file's path.");
         VERIFY_IS_TRUE(namesSourceFile(r.absoluteBaseUri), L"Control: an absolute package Source does the same.");
+    }
+
+    void CoreServicesFrameworkIntegrationTests::InvalidatePeerRecalculatesPeerPropertiesOnTheUIThread()
+    {
+        TestCleanupWrapper cleanup;
+
+        Border^ owner = nullptr;
+        CoreServicesFrameworkDetail::QueryCountingPeer^ peer = nullptr;
+        auto release = ReleaseOnUIThreadNoThrow([&]()
+        {
+            peer = nullptr;
+            owner = nullptr;
+        });
+        LoadMainWindowContent([&]()
+        {
+            owner = ref new Border();
+            owner->Width = 80;
+            owner->Height = 40;
+            auto root = ref new StackPanel();
+            root->Children->Append(owner);
+            return root;
+        });
+
+        struct Counts
+        {
+            int name = 0;
+            int itemStatus = 0;
+            int isEnabled = 0;
+        };
+        const auto read = [&]()
+        {
+            Counts counts;
+            RunOnUIThread([&]()
+            {
+                counts.name = peer->NameQueries;
+                counts.itemStatus = peer->ItemStatusQueries;
+                counts.isEnabled = peer->IsEnabledQueries;
+            });
+            return counts;
+        };
+
+        // The peer is not the owner's own peer, so nothing but InvalidatePeer asks it for its properties.
+        RunOnUIThread([&]()
+        {
+            peer = ref new CoreServicesFrameworkDetail::QueryCountingPeer(owner);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        const Counts before = read();
+        TestServices::WindowHelper->WaitForIdle();
+        const Counts idle = read();
+
+        RunOnUIThread([&]()
+        {
+            peer->InvalidatePeer();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        const Counts afterFirst = read();
+
+        RunOnUIThread([&]()
+        {
+            peer->InvalidatePeer();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        const Counts afterSecond = read();
+
+        LOG_OUTPUT(L"Name queries: %d / %d / %d / %d; item status: %d / %d / %d / %d; IsEnabled: %d / %d / %d / %d",
+            before.name, idle.name, afterFirst.name, afterSecond.name,
+            before.itemStatus, idle.itemStatus, afterFirst.itemStatus, afterSecond.itemStatus,
+            before.isEnabled, idle.isEnabled, afterFirst.isEnabled, afterSecond.isEnabled);
+
+        VERIFY_ARE_EQUAL(before.name, idle.name, L"Control: an idle UI thread does not query the peer.");
+        VERIFY_ARE_EQUAL(before.itemStatus, idle.itemStatus);
+        VERIFY_ARE_EQUAL(before.isEnabled, idle.isEnabled);
+
+        VERIFY_IS_GREATER_THAN(afterFirst.name, idle.name, L"InvalidatePeer recalculates the peer's Name.");
+        VERIFY_IS_GREATER_THAN(afterFirst.itemStatus, idle.itemStatus, L"InvalidatePeer recalculates the peer's ItemStatus.");
+        VERIFY_IS_GREATER_THAN(afterFirst.isEnabled, idle.isEnabled, L"InvalidatePeer recalculates the peer's IsEnabled.");
+
+        VERIFY_IS_GREATER_THAN(afterSecond.name, afterFirst.name, L"Every InvalidatePeer call triggers a new recalculation.");
+        VERIFY_IS_GREATER_THAN(afterSecond.itemStatus, afterFirst.itemStatus);
+        VERIFY_IS_GREATER_THAN(afterSecond.isEnabled, afterFirst.isEnabled);
     }
 
 } } } } } }

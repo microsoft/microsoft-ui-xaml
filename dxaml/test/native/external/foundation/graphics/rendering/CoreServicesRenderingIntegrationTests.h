@@ -51,8 +51,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ApplyElevationSetsTieredDepthAndThemeShadow)
-            TEST_METHOD_PROPERTY(L"Description", L"Test hook ApplyElevationEffect raises an element in Z (a deeper level strictly higher, the same level the same Z whatever the previous Z), keeps its X/Y translation and attaches a ThemeShadow.")
+            TEST_METHOD_PROPERTY(L"Description", L"Test hook ApplyElevationEffect raises an element in Z (a deeper level strictly higher, the same level the same Z whatever the previous Z), keeps its X/Y translation and attaches a ThemeShadow; level 0 equals the elevation the product gives an open Flyout's presenter root.")
         END_TEST_METHOD()
+
+                    BEGIN_TEST_METHOD(DottedLineHyperlinkFocusRectIsRenderedWithItsTextBlock)
+                        TEST_METHOD_PROPERTY(L"Description", L"With Application.FocusVisualKind DottedLine, a keyboard-focused Hyperlink's focus rectangle is rendered as extra visuals of its TextBlock, which go away when focus moves to a pointer-focused Button.")
+                    END_TEST_METHOD()
     };
 
 } } } } } }

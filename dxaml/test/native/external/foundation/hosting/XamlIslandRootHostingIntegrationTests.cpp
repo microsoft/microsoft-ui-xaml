@@ -10,6 +10,8 @@
 #include <DisableErrorReportingScopeGuard.h>
 #include <IslandCoreTestHelpers.h>
 #include <Microsoft.UI.Xaml.h>
+#include <BackButtonIntegration.h>
+#include <wrl/client.h>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -630,6 +632,86 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(reopened.visible);
         VERIFY_ARE_EQUAL(moved.rect.left + 70, reopened.rect.left);
         VERIFY_ARE_EQUAL(moved.rect.top + 30, reopened.rect.top);
+    }
+
+    void XamlIslandRootHostingIntegrationTests::InjectedBackPressDismissesRegisteredLightDismissPopup()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Islands hosts never register XAML's back-button listeners (that integration is UWP-only), so the test registers
+        // the light-dismiss Popup with the back-button integration itself, as the product does in UWP.
+        using RegisterFn = HRESULT(STDAPICALLTYPE*)(ABI::Microsoft::Internal::FrameworkUdk::IBackButtonPressedListener*);
+        HMODULE udk = ::GetModuleHandleW(L"Microsoft.Internal.FrameworkUdk.dll");
+        VERIFY_IS_NOT_NULL(udk);
+        const auto registerListener = reinterpret_cast<RegisterFn>(::GetProcAddress(udk, "BackButtonIntegration_RegisterListener"));
+        const auto unregisterListener = reinterpret_cast<RegisterFn>(::GetProcAddress(udk, "BackButtonIntegration_UnregisterListener"));
+        VERIFY_IS_NOT_NULL(registerListener);
+        VERIFY_IS_NOT_NULL(unregisterListener);
+
+        xaml_primitives::Popup^ popup = nullptr;
+        Microsoft::WRL::ComPtr<ABI::Microsoft::Internal::FrameworkUdk::IBackButtonPressedListener> listener;
+        auto closedCount = std::make_shared<int>(0);
+        auto closed = std::make_shared<Event>();
+        auto release = ReleaseOnUIThreadNoThrow([&]()
+        {
+            if (listener)
+            {
+                unregisterListener(listener.Get());
+                listener.Reset();
+            }
+            if (popup)
+            {
+                popup->IsOpen = false;
+            }
+            popup = nullptr;
+        });
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::Grid();
+            popup = ref new xaml_primitives::Popup();
+            popup->IsLightDismissEnabled = true;
+            popup->Child = MakeBorder(60, 40);
+            root->Children->Append(popup);
+            popup->Closed += ref new wf::EventHandler<Platform::Object^>([closedCount, closed](Platform::Object^, Platform::Object^)
+            {
+                ++*closedCount;
+                closed->Set();
+            });
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        HRESULT queryListener = E_FAIL;
+        HRESULT registered = E_FAIL;
+        RunOnUIThread([&]()
+        {
+            popup->IsOpen = true;
+            queryListener = reinterpret_cast<IInspectable*>(popup)->QueryInterface(IID_PPV_ARGS(&listener));
+            if (SUCCEEDED(queryListener))
+            {
+                registered = registerListener(listener.Get());
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        LOG_OUTPUT(L"Popup back-button listener QI 0x%08X, register 0x%08X", static_cast<unsigned int>(queryListener), static_cast<unsigned int>(registered));
+        VERIFY_SUCCEEDED(queryListener);
+        VERIFY_SUCCEEDED(registered);
+
+        bool handled = false;
+        TestServices::Utilities->InjectBackButtonPress(&handled);
+        VERIFY_IS_TRUE(closed->WaitForNoThrow(std::chrono::milliseconds(10000)), L"The back press closed the light-dismiss popup.");
+        TestServices::WindowHelper->WaitForIdle();
+        bool openAfterFirst = true;
+        RunOnUIThread([&]() { openAfterFirst = popup->IsOpen; });
+        VERIFY_IS_TRUE(handled, L"The open light-dismiss popup handles the back press.");
+        VERIFY_IS_FALSE(openAfterFirst);
+
+        // The closed popup no longer consumes back presses.
+        bool handledAgain = true;
+        TestServices::Utilities->InjectBackButtonPress(&handledAgain);
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_FALSE(handledAgain, L"A closed popup does not handle the back press.");
+        VERIFY_ARE_EQUAL(1, *closedCount);
     }
 
 } } } } } }

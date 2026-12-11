@@ -31,6 +31,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(PausedStoryboardIsInactiveWhilePublicStateStaysActive)
             TEST_METHOD_PROPERTY(L"Description", L"The IsStoryboardActive test hook reports a running storyboard active, a paused one inactive (GetCurrentState stays Active, GetCurrentTime is frozen), a resumed one active again (time advances), and a completed (Filling, Completed raised, HoldEnd value) or stopped (Stopped, base value) storyboard inactive.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ParenthesizedOwnPropertyPathAnimatesCustomControlProperty)
+            TEST_METHOD_PROPERTY(L"Description", L"A TargetProperty of '(Value)' or 'Value' on a library control (ProgressRing) animates the control's own Value property, Stop restores the base value, and an unknown parenthesized name fails Begin.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

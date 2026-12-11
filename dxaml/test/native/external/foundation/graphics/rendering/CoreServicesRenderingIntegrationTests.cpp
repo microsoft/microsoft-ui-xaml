@@ -1267,8 +1267,16 @@ namespace
         xaml_controls::Border^ first = nullptr;
         xaml_controls::Border^ second = nullptr;
         xaml_controls::Border^ untouched = nullptr;
+        xaml_controls::Button^ flyoutTarget = nullptr;
+        xaml_controls::Flyout^ flyout = nullptr;
         auto release = ReleaseOnUIThreadNoThrow([&]()
         {
+            if (flyout)
+            {
+                flyout->Hide();
+            }
+            flyout = nullptr;
+            flyoutTarget = nullptr;
             first = nullptr;
             second = nullptr;
             untouched = nullptr;
@@ -1289,6 +1297,14 @@ namespace
             first->Translation = float3(5, 7, 0);
             second->Translation = float3(-3, 11, 20);
             untouched->Translation = float3(2, 4, 6);
+            flyoutTarget = ref new xaml_controls::Button();
+            flyoutTarget->Content = L"Target";
+            panel->Children->Append(flyoutTarget);
+            flyout = ref new xaml_controls::Flyout();
+            auto flyoutContent = ref new xaml_controls::Border();
+            flyoutContent->Width = 80;
+            flyoutContent->Height = 40;
+            flyout->Content = flyoutContent;
             TestServices::WindowHelper->WindowContent = panel;
         });
         TestServices::WindowHelper->WaitForIdle();
@@ -1345,6 +1361,139 @@ namespace
         VERIFY_ARE_EQUAL(4.0f, untouchedTranslation.y);
         VERIFY_ARE_EQUAL(6.0f, untouchedTranslation.z);
         VERIFY_IS_FALSE(untouchedHasShadow);
+
+        // The hook's level 0 is the tier the product itself gives a top-level popup: FlyoutPresenter elevates its
+        // template root with the default depth when its template is applied. Compare with that instead of the
+        // private depth constants.
+        RunOnUIThread([&]()
+        {
+            flyout->ShowAt(flyoutTarget);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool presenterFound = false;
+        bool presenterShadowEnabled = false;
+        bool presenterRootHasThemeShadow = false;
+        float3 presenterRootTranslation{};
+        RunOnUIThread([&]()
+        {
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(flyoutTarget->XamlRoot);
+            for (unsigned int i = 0; i < popups->Size; ++i)
+            {
+                auto presenter = dynamic_cast<xaml_controls::FlyoutPresenter^>(popups->GetAt(i)->Child);
+                if (presenter == nullptr || xaml_media::VisualTreeHelper::GetChildrenCount(presenter) == 0)
+                {
+                    continue;
+                }
+                auto presenterRoot = dynamic_cast<xaml::UIElement^>(xaml_media::VisualTreeHelper::GetChild(presenter, 0));
+                if (presenterRoot == nullptr)
+                {
+                    continue;
+                }
+                presenterFound = true;
+                presenterShadowEnabled = presenter->IsDefaultShadowEnabled;
+                presenterRootHasThemeShadow = dynamic_cast<xaml_media::ThemeShadow^>(presenterRoot->Shadow) != nullptr;
+                presenterRootTranslation = presenterRoot->Translation;
+            }
+        });
+        LOG_OUTPUT(L"Open flyout presenter root Z = %f (hook level 0 Z = %f)", presenterRootTranslation.z, firstLevel0.z);
+
+        VERIFY_IS_TRUE(presenterFound);
+        VERIFY_IS_TRUE(presenterShadowEnabled);
+        VERIFY_IS_TRUE(presenterRootHasThemeShadow, L"The product elevated the flyout presenter's root.");
+        VERIFY_ARE_EQUAL(presenterRootTranslation.z, firstLevel0.z, L"Hook level 0 matches the product's top-level popup elevation.");
+        VERIFY_IS_GREATER_THAN(secondLevel1.z, presenterRootTranslation.z, L"Level 1 sits above a top-level popup.");
+    }
+
+    void CoreServicesRenderingIntegrationTests::DottedLineHyperlinkFocusRectIsRenderedWithItsTextBlock()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml::FocusVisualKind previousKind = xaml::FocusVisualKind::HighVisibility;
+        RunOnUIThread([&]()
+        {
+            previousKind = xaml::Application::Current->FocusVisualKind;
+            xaml::Application::Current->FocusVisualKind = xaml::FocusVisualKind::DottedLine;
+        });
+        auto restoreKind = wil::scope_exit([previousKind]()
+        {
+            try
+            {
+                RunOnUIThread([previousKind]() { xaml::Application::Current->FocusVisualKind = previousKind; });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: restoring Application.FocusVisualKind failed.");
+            }
+        });
+
+        xaml_controls::Button^ start = nullptr;
+        xaml_controls::TextBlock^ textBlock = nullptr;
+        xaml_docs::Hyperlink^ link = nullptr;
+        auto release = ReleaseOnUIThreadNoThrow([&]()
+        {
+            link = nullptr;
+            textBlock = nullptr;
+            start = nullptr;
+        });
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            start = ref new xaml_controls::Button();
+            start->Content = L"start";
+            textBlock = ref new xaml_controls::TextBlock();
+            auto before = ref new xaml_docs::Run();
+            before->Text = L"before ";
+            auto linkRun = ref new xaml_docs::Run();
+            linkRun->Text = L"link";
+            link = ref new xaml_docs::Hyperlink();
+            link->Inlines->Append(linkRun);
+            textBlock->Inlines->Append(before);
+            textBlock->Inlines->Append(link);
+            root->Children->Append(start);
+            root->Children->Append(textBlock);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Each read uses a fresh vector: the hook appends.
+        const auto countVisuals = [&]()
+        {
+            auto visuals = ref new Platform::Collections::Vector<Platform::Object^>();
+            TestServices::WindowHelper->GetElementRenderedVisuals(textBlock, visuals);
+            return visuals->Size;
+        };
+
+        // Start from a pointer-focused Button, which shows no focus visual.
+        bool startFocused = false;
+        RunOnUIThread([&]() { startFocused = start->Focus(xaml::FocusState::Pointer); });
+        TestServices::WindowHelper->WaitForIdle();
+        const unsigned int unfocused = countVisuals();
+
+        bool linkFocused = false;
+        xaml::FocusState linkFocusState = xaml::FocusState::Unfocused;
+        RunOnUIThread([&]()
+        {
+            linkFocused = link->Focus(xaml::FocusState::Keyboard);
+            linkFocusState = link->FocusState;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        const unsigned int focused = countVisuals();
+
+        bool startRefocused = false;
+        RunOnUIThread([&]() { startRefocused = start->Focus(xaml::FocusState::Pointer); });
+        TestServices::WindowHelper->WaitForIdle();
+        const unsigned int unfocusedAgain = countVisuals();
+
+        LOG_OUTPUT(L"TextBlock rendered visuals: unfocused %u, Hyperlink keyboard-focused %u, unfocused again %u", unfocused, focused, unfocusedAgain);
+        VERIFY_IS_TRUE(startFocused);
+        VERIFY_IS_TRUE(linkFocused);
+        VERIFY_ARE_EQUAL(static_cast<int>(xaml::FocusState::Keyboard), static_cast<int>(linkFocusState));
+        VERIFY_IS_TRUE(startRefocused);
+
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(unfocused, 1u, L"The TextBlock's text is rendered.");
+        VERIFY_IS_GREATER_THAN(focused, unfocused, L"The dotted focus rectangle of the keyboard-focused Hyperlink is rendered with its TextBlock.");
+        VERIFY_ARE_EQUAL(unfocused, unfocusedAgain, L"The focus rectangle goes away when focus leaves the Hyperlink.");
     }
 
 } } } } } }
