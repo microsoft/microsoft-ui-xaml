@@ -180,7 +180,8 @@
     <ClInclude Include="input\Focus\XYFocusTests.h" />
     <ClInclude Include="input\Focus\XYFocusCacheInputCoverageIntegrationTests.h" />
     <ClInclude Include="input\Focus\IslandFocusNavigationInputCoverageIntegrationTests.h" />
-    <ClInclude Include="input\Focus\ChildIslandTestHelpers.h" />
+    <ClInclude Include="input\ChildIslandTestHelpers.h" />
+    <ClInclude Include="input\InputCoverageTestHelpers.h" />
     <ClInclude Include="input\Gestures\BasicGestureTests.h" />
     <ClInclude Include="input\Gestures\BasicGestureManipulationTests.h" />
     <ClInclude Include="input\Gestures\ManipulationArgsInputCoverageIntegrationTests.h" />

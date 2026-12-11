@@ -10,6 +10,8 @@
 #include <SafeEventRegistration.h>
 #include <RuntimeEnabledFeatureOverride.h>
 
+#include "../InputCoverageTestHelpers.h"
+
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -179,17 +181,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 RunStep(runner, step);
             }
-        }
-
-        xaml_shapes::Rectangle^ CreateRectangle(double width, double height, ::Windows::UI::Color color)
-        {
-            auto rectangle = ref new xaml_shapes::Rectangle();
-            rectangle->Width = width;
-            rectangle->Height = height;
-            rectangle->HorizontalAlignment = xaml::HorizontalAlignment::Left;
-            rectangle->VerticalAlignment = xaml::VerticalAlignment::Top;
-            rectangle->Fill = ref new xaml_media::SolidColorBrush(color);
-            return rectangle;
         }
 
         xaml_controls::Grid^ CreateContentGrid(double height)
@@ -453,17 +444,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             return accepted;
         }
 
-        void GetView(const std::shared_ptr<ObservedScrollViewer>& observed, double& horizontalOffset, double& verticalOffset, float& zoomFactor)
-        {
-            RunOnUIThread([&]()
-            {
-                horizontalOffset = observed->scrollViewer->HorizontalOffset;
-                verticalOffset = observed->scrollViewer->VerticalOffset;
-                zoomFactor = observed->scrollViewer->ZoomFactor;
-            });
-            LOG_OUTPUT(L"View: HorizontalOffset=%f VerticalOffset=%f ZoomFactor=%f", horizontalOffset, verticalOffset, zoomFactor);
-        }
-
         // Waits, for a bounded time, until a final view change leaves the vertical offset at the expected value, and
         // returns the last offset read.
         double WaitForVerticalOffset(const std::shared_ptr<ObservedScrollViewer>& observed, double expected)
@@ -484,29 +464,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             }
             LOG_OUTPUT(L"VerticalOffset=%f (expected %f).", verticalOffset, expected);
             return verticalOffset;
-        }
-
-        // Waits, for a bounded time, until the vertical offset stops changing (three identical reads 100 ms apart),
-        // and returns it.
-        double WaitForStableVerticalOffset(const std::shared_ptr<ObservedScrollViewer>& observed)
-        {
-            double previous = -1.0;
-            double current = -1.0;
-            int identicalReads = 0;
-            for (int attempt = 0; attempt < 50 && identicalReads < 3; ++attempt)
-            {
-                TestServices::WindowHelper->WaitForIdle();
-                ::Sleep(100);
-                RunOnUIThread([&]()
-                {
-                    current = observed->scrollViewer->VerticalOffset;
-                });
-                identicalReads = (current == previous) ? identicalReads + 1 : 0;
-                previous = current;
-            }
-            LOG_OUTPUT(L"VerticalOffset settled at %f (%d identical reads).", current, identicalReads);
-            VERIFY_ARE_EQUAL(3, identicalReads);
-            return current;
         }
 
         // Starts an animated vertical ChangeView and runs the steps, in order, from its intermediate view changes.
@@ -547,11 +504,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             return results;
         }
 
-        wf::Point GetPositionIn(xaml::UIElement^ element, xaml::UIElement^ ancestor)
-        {
-            return element->TransformToVisual(ancestor)->TransformPoint(wf::Point{ 0, 0 });
-        }
-
+        // Header helpers stay local: the top header may be absent in these scenes.
         struct HeaderPositions
         {
             wf::Point top{};
@@ -566,10 +519,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 if (headers.top)
                 {
-                    positions.top = GetPositionIn(headers.top, scrollViewer);
+                    positions.top = GetPositionInScrollViewer(headers.top, scrollViewer);
                 }
-                positions.left = GetPositionIn(headers.left, scrollViewer);
-                positions.topLeft = GetPositionIn(headers.topLeft, scrollViewer);
+                positions.left = GetPositionInScrollViewer(headers.left, scrollViewer);
+                positions.topLeft = GetPositionInScrollViewer(headers.topLeft, scrollViewer);
             });
             LOG_OUTPUT(L"Headers: top (%f, %f) left (%f, %f) top-left (%f, %f)",
                 positions.top.X, positions.top.Y, positions.left.X, positions.left.Y, positions.topLeft.X, positions.topLeft.Y);
@@ -594,22 +547,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             // Exact DIP positions are asserted.
             TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(width, 600), 1.0f);
-        }
-
-        bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
-        {
-            if (first == nullptr || second == nullptr)
-            {
-                return false;
-            }
-            Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
-            Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
-            if (FAILED(reinterpret_cast<IInspectable*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity))) ||
-                FAILED(reinterpret_cast<IInspectable*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity))))
-            {
-                return false;
-            }
-            return firstIdentity.Get() == secondIdentity.Get();
         }
 
         // Removes the ScrollViewer from its parent panel and inserts it back at the same index, with no frame in
@@ -712,7 +649,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             } },
         });
 
-        const double clampedOffset = WaitForStableVerticalOffset(observed);
+        const double clampedOffset = WaitForStableVerticalOffset(observed->scrollViewer);
         double scrollableHeight = 0;
         double extentHeight = 0;
         RunOnUIThread([&]()
@@ -732,7 +669,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double horizontalOffset = 0;
         double verticalOffset = 0;
         float zoomFactor = 0;
-        GetView(observed, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(observed->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VERIFY_ARE_EQUAL(1.0f, zoomFactor);
         VerifyHeadersFollowOffsets(initialHeaders, GetHeaderPositions(observed->scrollViewer, headers), horizontalOffset, verticalOffset, true /*hasTopHeader*/);
         VerifyRelationshipsFollowVerticalOffset(targets, verticalOffset, true /*updatedByCompletedManipulation*/);
@@ -751,7 +688,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 true /*runFromDispatcherQueue*/ },
         });
 
-        const double settledOffset = WaitForStableVerticalOffset(observed);
+        const double settledOffset = WaitForStableVerticalOffset(observed->scrollViewer);
         TestServices::WindowHelper->WaitForIdle();
         double removalOffset = -1.0;
         double laterOffset = 0;
@@ -771,13 +708,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         // and the view stays where it was when the ScrollViewer left the tree.
         VERIFY_IS_LESS_THAN(std::abs(settledOffset - removalOffset), c_offsetTolerance);
         VERIFY_IS_LESS_THAN(std::abs(laterOffset - settledOffset), c_offsetTolerance);
-        GetView(observed, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(observed->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VerifyHeadersFollowOffsets(initialHeaders, GetHeaderPositions(observed->scrollViewer, headers), horizontalOffset, verticalOffset, true /*hasTopHeader*/);
 
         LOG_OUTPUT(L"The re-added ScrollViewer scrolls normally: animated ChangeView to (100, 200).");
         VERIFY_IS_TRUE(ChangeView(observed, ref new Platform::Box<double>(100.0), ref new Platform::Box<double>(200.0), false /*disableAnimation*/));
         WaitForVerticalOffset(observed, 200.0);
-        GetView(observed, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(observed->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(verticalOffset - 200.0), c_offsetTolerance);
         VERIFY_IS_LESS_THAN(std::abs(horizontalOffset - 100.0), c_offsetTolerance);
         VERIFY_ARE_EQUAL(1.0f, zoomFactor);
@@ -830,7 +767,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             } },
         });
 
-        const double swappedOffset = WaitForStableVerticalOffset(first);
+        const double swappedOffset = WaitForStableVerticalOffset(first->scrollViewer);
         double extentHeight = 0;
         double scrollableHeight = 0;
         wf::Point contentPosition{};
@@ -838,7 +775,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             extentHeight = first->scrollViewer->ExtentHeight;
             scrollableHeight = first->scrollViewer->ScrollableHeight;
-            contentPosition = GetPositionIn(shortContent, first->scrollViewer);
+            contentPosition = GetPositionInScrollViewer(shortContent, first->scrollViewer);
         });
         LOG_OUTPUT(L"After the swap: VerticalOffset=%f ScrollableHeight=%f ExtentHeight=%f content top=%f",
             swappedOffset, scrollableHeight, extentHeight, contentPosition.Y);
@@ -893,7 +830,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             firstIsEmpty = first->scrollViewer->Content == nullptr;
             firstExtentHeight = first->scrollViewer->ExtentHeight;
             firstVerticalOffset = first->scrollViewer->VerticalOffset;
-            secondHostsContent = AreSameObject(second->scrollViewer->Content, tallContent);
+            secondHostsContent = IsSameObject(second->scrollViewer->Content, tallContent);
             contentIsInTree = xaml_media::VisualTreeHelper::GetParent(tallContent) != nullptr;
             secondExtentHeight = second->scrollViewer->ExtentHeight;
             secondVerticalOffset = second->scrollViewer->VerticalOffset;
@@ -915,7 +852,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         VERIFY_IS_LESS_THAN(std::abs(WaitForVerticalOffset(second, 300.0) - 300.0), c_offsetTolerance);
         RunOnUIThread([&]()
         {
-            contentPosition = GetPositionIn(tallContent, second->scrollViewer);
+            contentPosition = GetPositionInScrollViewer(tallContent, second->scrollViewer);
             firstVerticalOffset = first->scrollViewer->VerticalOffset;
         });
         LOG_OUTPUT(L"Moved content top in the second ScrollViewer: %f; first VerticalOffset=%f", contentPosition.Y, firstVerticalOffset);
@@ -933,7 +870,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             unrelatedHorizontal = unrelated->scrollViewer->HorizontalOffset;
             unrelatedVertical = unrelated->scrollViewer->VerticalOffset;
             unrelatedViewChangesAfterMove = unrelated->view->viewChangedCount;
-            unrelatedContentPosition = GetPositionIn(unrelatedContent, unrelated->scrollViewer);
+            unrelatedContentPosition = GetPositionInScrollViewer(unrelatedContent, unrelated->scrollViewer);
         });
         LOG_OUTPUT(L"Unrelated: offsets (%f, %f), content at (%f, %f), view changes %d (before the move %d)",
             unrelatedHorizontal, unrelatedVertical, unrelatedContentPosition.X, unrelatedContentPosition.Y, unrelatedViewChangesAfterMove, unrelatedViewChangesBeforeMove);
@@ -1043,7 +980,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double horizontalOffset = 0;
         double verticalOffset = 0;
         float zoomFactor = 0;
-        GetView(observed, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(observed->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(verticalOffset - 300.0), c_offsetTolerance);
         VERIFY_IS_LESS_THAN(std::abs(horizontalOffset - 100.0), c_offsetTolerance);
         VerifyHeadersFollowOffsets(originHeaders, GetHeaderPositions(observed->scrollViewer, remainingHeaders), horizontalOffset, verticalOffset, false /*hasTopHeader*/);
@@ -1136,16 +1073,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TestServices::WindowHelper->WaitForIdle();
         const auto initialHeaders = GetHeaderPositions(observed->scrollViewer, headers);
 
-        // A relationship whose ScrollViewer never enters the tree has no viewport to attach to; it stays pending
-        // until XAML shuts down at the end of the test.
-        RunOnUIThreadAndVerifyNoException([&]()
-        {
-            auto pendingContent = CreateContentGrid(c_tallContentHeight);
-            auto pendingScrollViewer = ref new xaml_controls::ScrollViewer();
-            pendingScrollViewer->Content = pendingContent;
-            CreateStaticElementTarget(pendingScrollViewer, pendingContent, 0, false /*collapsed*/, L"Pending").relationship->Apply();
-        });
-
         LOG_OUTPUT(L"Collapse the ScrollViewer to zero width, then restore it.");
         double collapsedViewportWidth = -1;
         double restoredViewportWidth = -1;
@@ -1175,12 +1102,84 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double horizontalOffset = 0;
         double verticalOffset = 0;
         float zoomFactor = 0;
-        GetView(observed, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(observed->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(verticalOffset - 200.0), c_offsetTolerance);
         VERIFY_IS_LESS_THAN(std::abs(horizontalOffset - 100.0), c_offsetTolerance);
         VERIFY_ARE_EQUAL(1.0f, zoomFactor);
         VerifyHeadersFollowOffsets(initialHeaders, GetHeaderPositions(observed->scrollViewer, headers), horizontalOffset, verticalOffset, true /*hasTopHeader*/);
         VerifyRelationshipsFollowVerticalOffset(targets, verticalOffset, true /*updatedByCompletedManipulation*/);
+    }
+
+    void ScrollViewerViewportLifecycleInputCoverageIntegrationTests::RelationshipAppliedToScrollViewerOutOfTreeHasNoEffect()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride enableAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
+        SetUpWindow();
+
+        // Values no relationship update produces here, so that any update of the secondary element is observable.
+        const double sentinelTranslateX = 7.0;
+        const double sentinelTranslateY = -13.0;
+
+        xaml_controls::Grid^ root = nullptr;
+        RunOnUIThread([&]()
+        {
+            root = ref new xaml_controls::Grid();
+        });
+        auto observed = LoadInWindow(root, [&]()
+        {
+            return CreateObservedScrollViewer(CreateContentGrid(c_tallContentHeight));
+        });
+        auto detach = wil::scope_exit([observed]() { DetachViewChanged(observed); });
+
+        LOG_OUTPUT(L"Apply a static element relationship to a ScrollViewer that is not in the tree.");
+        // The relationship is deliberately not removed: with no viewport to attach to, it stays pending until XAML shuts
+        // down at the end of the test, which releases it.
+        xaml_controls::ScrollViewer^ outOfTreeScrollViewer = nullptr;
+        RelationshipTarget pending;
+        RunOnUIThreadAndVerifyNoException([&]()
+        {
+            auto outOfTreeContent = CreateContentGrid(c_tallContentHeight);
+            outOfTreeScrollViewer = ref new xaml_controls::ScrollViewer();
+            outOfTreeScrollViewer->Content = outOfTreeContent;
+            pending = CreateStaticElementTarget(outOfTreeScrollViewer, outOfTreeContent, 0, false /*collapsed*/, L"Out of tree");
+            pending.transform->TranslateX = sentinelTranslateX;
+            pending.transform->TranslateY = sentinelTranslateY;
+            pending.auxiliaryTransform->TranslateX = sentinelTranslateX;
+            pending.auxiliaryTransform->TranslateY = sentinelTranslateY;
+            pending.relationship->Apply();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Animated ChangeView to 600 on the ScrollViewer in the tree.");
+        VERIFY_IS_TRUE(ChangeView(observed, nullptr, ref new Platform::Box<double>(600.0), false /*disableAnimation*/));
+        VERIFY_IS_LESS_THAN(std::abs(WaitForVerticalOffset(observed, 600.0) - 600.0), c_offsetTolerance);
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool isOutOfTree = false;
+        double translateX = 0;
+        double translateY = 0;
+        double auxiliaryTranslateX = 0;
+        double auxiliaryTranslateY = 0;
+        double outOfTreeVerticalOffset = -1;
+        RunOnUIThread([&]()
+        {
+            isOutOfTree = xaml_media::VisualTreeHelper::GetParent(outOfTreeScrollViewer) == nullptr && outOfTreeScrollViewer->XamlRoot == nullptr;
+            translateX = pending.transform->TranslateX;
+            translateY = pending.transform->TranslateY;
+            auxiliaryTranslateX = pending.auxiliaryTransform->TranslateX;
+            auxiliaryTranslateY = pending.auxiliaryTransform->TranslateY;
+            outOfTreeVerticalOffset = outOfTreeScrollViewer->VerticalOffset;
+        });
+        LOG_OUTPUT(L"Out of tree=%d, VerticalOffset=%f; secondary element transform (%f, %f), auxiliary transform (%f, %f).",
+            isOutOfTree, outOfTreeVerticalOffset, translateX, translateY, auxiliaryTranslateX, auxiliaryTranslateY);
+        VERIFY_IS_TRUE(isOutOfTree);
+        VERIFY_ARE_EQUAL(0.0, outOfTreeVerticalOffset);
+        // The relationship has no effect: neither the secondary element's transform nor the dependency property holder
+        // was updated, although a ScrollViewer in the tree went through a whole manipulation.
+        VERIFY_ARE_EQUAL(sentinelTranslateX, translateX);
+        VERIFY_ARE_EQUAL(sentinelTranslateY, translateY);
+        VERIFY_ARE_EQUAL(sentinelTranslateX, auxiliaryTranslateX);
+        VERIFY_ARE_EQUAL(sentinelTranslateY, auxiliaryTranslateY);
     }
 
     } } }

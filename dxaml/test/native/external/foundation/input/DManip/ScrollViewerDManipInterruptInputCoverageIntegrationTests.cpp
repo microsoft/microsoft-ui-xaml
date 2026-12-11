@@ -11,6 +11,8 @@
 #include <TreeHelper.h>
 #include <RuntimeEnabledFeatureOverride.h>
 
+#include "../InputCoverageTestHelpers.h"
+
 #include <cmath>
 #include <functional>
 
@@ -36,6 +38,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             std::function<void(xaml_controls::ScrollViewer^)> intermediateViewAction;
             bool intermediateViewActionFailed = false;
             double offsetAtIntermediateViewAction = -1.0;
+            double horizontalOffsetAtIntermediateViewAction = -1.0;
             std::shared_ptr<Event> intermediateViewActionDoneEvent = std::make_shared<Event>();
 
             // Offsets of every view change, as text, for logging.
@@ -50,17 +53,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             std::shared_ptr<ViewObservation> view = std::make_shared<ViewObservation>();
             wf::EventRegistrationToken viewChangedToken{};
         };
-
-        xaml_shapes::Rectangle^ CreateRectangle(double width, double height, ::Windows::UI::Color color)
-        {
-            auto rectangle = ref new xaml_shapes::Rectangle();
-            rectangle->Width = width;
-            rectangle->Height = height;
-            rectangle->HorizontalAlignment = xaml::HorizontalAlignment::Left;
-            rectangle->VerticalAlignment = xaml::VerticalAlignment::Top;
-            rectangle->Fill = ref new xaml_media::SolidColorBrush(color);
-            return rectangle;
-        }
 
         // A 300x300 ScrollViewer, scrollable and zoomable, over the content returned by createContent. configure runs on the
         // UI thread before the ScrollViewer enters the tree.
@@ -115,6 +107,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                             view->intermediateViewAction = nullptr;
                             auto scrollViewer = safe_cast<xaml_controls::ScrollViewer^>(sender);
                             view->offsetAtIntermediateViewAction = scrollViewer->VerticalOffset;
+                            view->horizontalOffsetAtIntermediateViewAction = scrollViewer->HorizontalOffset;
                             try
                             {
                                 action(scrollViewer);
@@ -178,17 +171,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             return accepted;
         }
 
-        void GetView(const std::shared_ptr<Scene>& scene, double& horizontalOffset, double& verticalOffset, float& zoomFactor)
-        {
-            RunOnUIThread([&]()
-            {
-                horizontalOffset = scene->scrollViewer->HorizontalOffset;
-                verticalOffset = scene->scrollViewer->VerticalOffset;
-                zoomFactor = scene->scrollViewer->ZoomFactor;
-            });
-            LOG_OUTPUT(L"View: HorizontalOffset=%f VerticalOffset=%f ZoomFactor=%f", horizontalOffset, verticalOffset, zoomFactor);
-        }
-
         // Logs and clears the view changes recorded since the previous call.
         void LogViewChanges(const std::shared_ptr<Scene>& scene)
         {
@@ -225,50 +207,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             LOG_OUTPUT(L"Offsets (%f, %f) did not settle at (%f, %f).", horizontalOffset, verticalOffset, expectedHorizontal, expectedVertical);
         }
 
-        // Waits, for a bounded time, until the vertical offset stops changing (three identical reads 100 ms apart),
-        // and returns it. Used where the final value is not known in advance.
-        double WaitForStableVerticalOffset(xaml_controls::ScrollViewer^ scrollViewer)
-        {
-            double previous = -1.0;
-            double current = -1.0;
-            int identicalReads = 0;
-            for (int attempt = 0; attempt < 50 && identicalReads < 3; ++attempt)
-            {
-                TestServices::WindowHelper->WaitForIdle();
-                ::Sleep(100);
-                RunOnUIThread([&]()
-                {
-                    current = scrollViewer->VerticalOffset;
-                });
-                identicalReads = (current == previous) ? identicalReads + 1 : 0;
-                previous = current;
-            }
-            LOG_OUTPUT(L"VerticalOffset settled at %f (%d identical reads).", current, identicalReads);
-            VERIFY_ARE_EQUAL(3, identicalReads);
-            return current;
-        }
-
-        // Position of an element's origin in the ScrollViewer's coordinate space.
-        wf::Point GetPositionInScrollViewer(xaml::UIElement^ element, xaml_controls::ScrollViewer^ scrollViewer)
-        {
-            return element->TransformToVisual(scrollViewer)->TransformPoint(wf::Point{ 0, 0 });
-        }
-
-        bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
-        {
-            if (first == nullptr || second == nullptr)
-            {
-                return false;
-            }
-            Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
-            Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
-            if (FAILED(reinterpret_cast<IInspectable*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity))) ||
-                FAILED(reinterpret_cast<IInspectable*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity))))
-            {
-                return false;
-            }
-            return firstIdentity.Get() == secondIdentity.Get();
-        }
     }
 
     bool ScrollViewerDManipInterruptInputCoverageIntegrationTests::ClassSetup()
@@ -384,13 +322,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             double horizontalOffset = 0;
             double verticalOffset = 0;
             float zoomFactor = 0;
-            GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+            GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
             if (verticalOffset != 0.0)
             {
                 VERIFY_IS_TRUE(ChangeView(scene, nullptr, ref new Platform::Box<double>(0.0), nullptr, true));
                 WaitForOffsets(scene, 0.0, 0.0);
             }
-            GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+            GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
             VERIFY_ARE_EQUAL(0.0, verticalOffset);
 
             int finalViewChangesAtStart = 0;
@@ -516,7 +454,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double horizontalOffset = 0;
         double verticalOffset = 0;
         float zoomFactor = 0;
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         int dragStartings = -1;
         bool canDrag = false;
         RunOnUIThread([&]()
@@ -570,7 +508,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double horizontalOffset = 0;
         double verticalOffset = 0;
         float zoomFactor = 0;
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         LOG_OUTPUT(L"Zoom requested at vertical offset %f (accepted=%d, failed=%d); offset after the wheel and zoom=%f", offsetAtAction, accepted, actionFailed, offsetAfterZoom);
         VERIFY_IS_TRUE(actionRan);
         // Premise: the zoom was requested once the wheel scroll had started moving the view.
@@ -584,7 +522,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TestServices::InputHelper->ScrollMouseWheel(scene->scrollViewer, -1);
         scene->view->finalViewChangedEvent->WaitForDefault();
         const double offsetAfterSecondWheel = WaitForStableVerticalOffset(scene->scrollViewer);
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VERIFY_IS_GREATER_THAN(offsetAfterSecondWheel, offsetAfterZoom + 1.0);
         VERIFY_IS_LESS_THAN(std::abs(zoomFactor - 1.5f), 0.001f);
     }
@@ -765,7 +703,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 auto focusedElement = xaml_input::FocusManager::GetFocusedElement(listView->XamlRoot);
                 auto container = listView->ContainerFromIndex(index);
-                focused = container != nullptr && AreSameObject(focusedElement, container);
+                focused = container != nullptr && IsSameObject(focusedElement, container);
             });
             return focused;
         };
@@ -930,7 +868,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             double horizontalOffset = 0;
             double verticalOffset = 0;
             float zoomFactor = 0;
-            GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+            GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
             VERIFY_IS_LESS_THAN(std::abs(horizontalOffset - expectedHorizontal), c_offsetTolerance);
             VERIFY_IS_LESS_THAN(std::abs(verticalOffset - expectedVertical), c_offsetTolerance);
             VERIFY_ARE_EQUAL(1.0f, zoomFactor);
@@ -998,6 +936,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         struct RunResult
         {
             bool resized = false;
+            // Offset along the axis of the ChangeView when the content was resized.
             double offsetAtResize = -1.0;
             double horizontalOffset = -1.0;
             double verticalOffset = -1.0;
@@ -1066,7 +1005,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             {
                 scene->view->intermediateViewAction = nullptr;
                 actionFailed = scene->view->intermediateViewActionFailed;
-                result.offsetAtResize = scene->view->offsetAtIntermediateViewAction;
+                result.offsetAtResize = scrollVertically ? scene->view->offsetAtIntermediateViewAction : scene->view->horizontalOffsetAtIntermediateViewAction;
                 auto sv = scene->scrollViewer;
                 result.horizontalOffset = sv->HorizontalOffset;
                 result.verticalOffset = sv->VerticalOffset;
@@ -1075,8 +1014,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 result.contentPosition = GetPositionInScrollViewer(content, sv);
             });
             VERIFY_IS_FALSE(actionFailed);
-            LOG_OUTPUT(L"Resize %s to %f at vertical offset %f (resized=%d): offsets (%f, %f), extent %f x %f, content position (%f, %f)",
-                horizontalResize ? L"width" : L"height", newSize, result.offsetAtResize, result.resized, result.horizontalOffset, result.verticalOffset,
+            LOG_OUTPUT(L"Resize %s to %f at %s offset %f (resized=%d): offsets (%f, %f), extent %f x %f, content position (%f, %f)",
+                horizontalResize ? L"width" : L"height", newSize, scrollVertically ? L"vertical" : L"horizontal", result.offsetAtResize, result.resized, result.horizontalOffset, result.verticalOffset,
                 result.extentWidth, result.extentHeight, result.contentPosition.X, result.contentPosition.Y);
             return result;
         };
@@ -1111,6 +1050,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             const auto result = run(false /*horizontalResize*/, 600.0);
             VERIFY_IS_TRUE(result.resized);
+            VERIFY_IS_GREATER_THAN(result.offsetAtResize, 0.0);
+            VERIFY_IS_LESS_THAN(result.offsetAtResize, 500.0 - 1.0);
             VERIFY_IS_LESS_THAN(std::abs(result.horizontalOffset - 500.0), c_offsetTolerance);
             VERIFY_IS_LESS_THAN(std::abs(result.extentHeight - 600.0), c_offsetTolerance);
             // Taller than the viewport: the content scrolls vertically and starts at the viewport origin.

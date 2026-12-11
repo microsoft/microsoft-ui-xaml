@@ -8,6 +8,9 @@
 #include <TestEvent.h>
 #include <TestCleanupWrapper.h>
 #include <SafeEventRegistration.h>
+#include <RuntimeEnabledFeatureOverride.h>
+
+#include "../InputCoverageTestHelpers.h"
 
 #include <cmath>
 
@@ -44,17 +47,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             std::shared_ptr<ViewObservation> view = std::make_shared<ViewObservation>();
             wf::EventRegistrationToken viewChangedToken{};
         };
-
-        xaml_shapes::Rectangle^ CreateRectangle(double width, double height, ::Windows::UI::Color color)
-        {
-            auto rectangle = ref new xaml_shapes::Rectangle();
-            rectangle->Width = width;
-            rectangle->Height = height;
-            rectangle->HorizontalAlignment = xaml::HorizontalAlignment::Left;
-            rectangle->VerticalAlignment = xaml::VerticalAlignment::Top;
-            rectangle->Fill = ref new xaml_media::SolidColorBrush(color);
-            return rectangle;
-        }
 
         // A 300x300 ScrollViewer over 900 px wide content (900 px tall unless specified), optionally with top, left and
         // top-left headers.
@@ -177,35 +169,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             LOG_OUTPUT(L"VerticalOffset %f did not settle at %f.", verticalOffset, expected);
         }
 
-        // Waits, for a bounded time, until the vertical offset stops changing (three identical reads 100 ms apart),
-        // and returns it. Used where the final value is not known in advance.
-        double WaitForStableVerticalOffset(const std::shared_ptr<Scene>& scene)
-        {
-            double previous = -1.0;
-            double current = -1.0;
-            int identicalReads = 0;
-            for (int attempt = 0; attempt < 50 && identicalReads < 3; ++attempt)
-            {
-                TestServices::WindowHelper->WaitForIdle();
-                ::Sleep(100);
-                RunOnUIThread([&]()
-                {
-                    current = scene->scrollViewer->VerticalOffset;
-                });
-                identicalReads = (current == previous) ? identicalReads + 1 : 0;
-                previous = current;
-            }
-            LOG_OUTPUT(L"VerticalOffset settled at %f (%d identical reads).", current, identicalReads);
-            VERIFY_ARE_EQUAL(3, identicalReads);
-            return current;
-        }
-
-        // Position of an element's origin in the ScrollViewer's coordinate space.
-        wf::Point GetPositionInScrollViewer(xaml::UIElement^ element, xaml_controls::ScrollViewer^ scrollViewer)
-        {
-            return element->TransformToVisual(scrollViewer)->TransformPoint(wf::Point{ 0, 0 });
-        }
-
+        // Header helpers stay local: they read the headers of this file's Scene.
         struct HeaderPositions
         {
             wf::Point top{};
@@ -238,16 +202,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_IS_LESS_THAN(std::abs(current.topLeft.Y - initial.topLeft.Y), c_offsetTolerance);
         }
 
-        void GetView(const std::shared_ptr<Scene>& scene, double& horizontalOffset, double& verticalOffset, float& zoomFactor)
-        {
-            RunOnUIThread([&]()
-            {
-                horizontalOffset = scene->scrollViewer->HorizontalOffset;
-                verticalOffset = scene->scrollViewer->VerticalOffset;
-                zoomFactor = scene->scrollViewer->ZoomFactor;
-            });
-            LOG_OUTPUT(L"View: HorizontalOffset=%f VerticalOffset=%f ZoomFactor=%f", horizontalOffset, verticalOffset, zoomFactor);
-        }
     }
 
     bool ScrollViewerDManipInputCoverageIntegrationTests::ClassSetup()
@@ -272,6 +226,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     void ScrollViewerDManipInputCoverageIntegrationTests::HeadersStayPinnedDuringAnimatedChangeViewAndMouseWheel()
     {
         TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride globalAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
 
         auto scene = CreateScene(true /*withHeaders*/);
         auto detach = wil::scope_exit([scene]() { DetachViewChanged(scene); });
@@ -285,7 +240,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double horizontalOffset = 0;
         double verticalOffset = 0;
         float zoomFactor = 0;
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(horizontalOffset - 200.0), c_offsetTolerance);
         VERIFY_IS_LESS_THAN(std::abs(verticalOffset - 150.0), c_offsetTolerance);
         VERIFY_ARE_EQUAL(1.0f, zoomFactor);
@@ -295,11 +250,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         scene->view->finalViewChangedEvent->Reset();
         TestServices::InputHelper->ScrollMouseWheel(scene->scrollViewer, -3);
         WaitForFinalView(scene);
-        WaitForStableVerticalOffset(scene);
+        WaitForStableVerticalOffset(scene->scrollViewer);
 
         double wheelHorizontalOffset = 0;
         double wheelVerticalOffset = 0;
-        GetView(scene, wheelHorizontalOffset, wheelVerticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, wheelHorizontalOffset, wheelVerticalOffset, zoomFactor);
         // The wheel scrolls vertically only, further down the content.
         VERIFY_IS_LESS_THAN(std::abs(wheelHorizontalOffset - horizontalOffset), c_offsetTolerance);
         VERIFY_IS_GREATER_THAN(wheelVerticalOffset, verticalOffset + 1.0);
@@ -309,6 +264,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     void ScrollViewerDManipInputCoverageIntegrationTests::HeaderRemovalAndContentSwapWhileViewportActive()
     {
         TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride globalAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
 
         auto scene = CreateScene(true /*withHeaders*/);
         auto detach = wil::scope_exit([scene]() { DetachViewChanged(scene); });
@@ -328,7 +284,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double horizontalOffset = 0;
         double verticalOffset = 0;
         float zoomFactor = 0;
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(verticalOffset - 400.0), c_offsetTolerance);
         RunOnUIThread([&]()
         {
@@ -380,6 +336,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     void ScrollViewerDManipInputCoverageIntegrationTests::AnimatedChangeViewRedirectedBySecondChangeView()
     {
         TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride globalAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
 
         auto scene = CreateScene(false /*withHeaders*/);
         auto detach = wil::scope_exit([scene]() { DetachViewChanged(scene); });
@@ -396,7 +353,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double horizontalOffset = 0;
         double verticalOffset = 0;
         float zoomFactor = 0;
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         // The latest request wins.
         VERIFY_IS_LESS_THAN(std::abs(verticalOffset - 100.0), c_offsetTolerance);
         VERIFY_IS_LESS_THAN(std::abs(horizontalOffset), c_offsetTolerance);
@@ -404,7 +361,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         // The redirected animation does not resume later.
         TestServices::WindowHelper->WaitForIdle();
         double laterVerticalOffset = 0;
-        GetView(scene, horizontalOffset, laterVerticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, laterVerticalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(laterVerticalOffset - 100.0), c_offsetTolerance);
 
         LOG_OUTPUT(L"Start an animated ChangeView to 500 and cancel direct manipulations on the content.");
@@ -420,7 +377,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TestServices::WindowHelper->WaitForIdle();
 
         double settledOffset = 0;
-        GetView(scene, horizontalOffset, settledOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, settledOffset, zoomFactor);
         LOG_OUTPUT(L"CancelDirectManipulations returned %d", canceled);
         // The in-flight animation is canceled: the view stops on the path of the animation, short of its target,
         // and stays there.
@@ -429,13 +386,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         VERIFY_IS_LESS_THAN(settledOffset, 500.0 - 1.0);
         TestServices::WindowHelper->WaitForIdle();
         double finalOffset = 0;
-        GetView(scene, horizontalOffset, finalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, finalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(finalOffset - settledOffset), c_offsetTolerance);
     }
 
     void ScrollViewerDManipInputCoverageIntegrationTests::ZoomFactorFollowsZoomLimitChangesAfterAnimatedZoom()
     {
         TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride globalAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
 
         auto scene = CreateScene(false /*withHeaders*/);
         auto detach = wil::scope_exit([scene]() { DetachViewChanged(scene); });
@@ -447,7 +405,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double horizontalOffset = 0;
         double verticalOffset = 0;
         float zoomFactor = 0;
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(zoomFactor - 2.0f), 0.001f);
 
         LOG_OUTPUT(L"Lower MaxZoomFactor to 1.5 below the current zoom.");
@@ -458,7 +416,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
         scene->view->finalViewChangedEvent->WaitForNoThrow(std::chrono::milliseconds(5000));
         TestServices::WindowHelper->WaitForIdle();
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(zoomFactor - 1.5f), 0.001f);
 
         LOG_OUTPUT(L"Raise MinZoomFactor to 1.25 and request zoom 1: the zoom clamps to the minimum.");
@@ -470,7 +428,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         VERIFY_IS_TRUE(ChangeView(scene, nullptr, nullptr, ref new Platform::Box<float>(1.0f), true));
         scene->view->finalViewChangedEvent->WaitForNoThrow(std::chrono::milliseconds(5000));
         TestServices::WindowHelper->WaitForIdle();
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(zoomFactor - 1.25f), 0.001f);
 
         RunOnUIThread([&]()
@@ -483,6 +441,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     void ScrollViewerDManipInputCoverageIntegrationTests::ScrollViewerRemovedDuringAnimatedChangeView()
     {
         TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride globalAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
 
         auto scene = CreateScene(false /*withHeaders*/);
         auto detach = wil::scope_exit([scene]() { DetachViewChanged(scene); });
@@ -525,7 +484,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double horizontalOffset = 0;
         double verticalOffset = 0;
         float zoomFactor = 0;
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         // The animation was abandoned before its first frame: the view did not move, and the animation neither
         // completes nor resumes once the ScrollViewer is back in the tree.
         VERIFY_IS_LESS_THAN(std::abs(verticalOffset), c_offsetTolerance);
@@ -533,7 +492,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         VERIFY_IS_TRUE(ChangeView(scene, nullptr, ref new Platform::Box<double>(200.0), nullptr, true));
         WaitForFinalView(scene);
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(verticalOffset - 200.0), c_offsetTolerance);
         VERIFY_IS_LESS_THAN(std::abs(horizontalOffset), c_offsetTolerance);
         VERIFY_ARE_EQUAL(1.0f, zoomFactor);
@@ -542,6 +501,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     void ScrollViewerDManipInputCoverageIntegrationTests::MouseWheelDuringAnimatedBringIntoViewScrollsFromItsTarget()
     {
         TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride globalAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
 
         // Tall content and a distant target make the bring-into-view animation long compared to the time it takes
         // to inject a wheel notch.
@@ -555,11 +515,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TestServices::InputHelper->ScrollMouseWheel(scene->scrollViewer, -1);
         WaitForFinalView(scene);
         // The wheel scroll is animated; read the distance only once the view has come to rest.
-        WaitForStableVerticalOffset(scene);
+        WaitForStableVerticalOffset(scene->scrollViewer);
         double horizontalOffset = 0;
         double notchDistance = 0;
         float zoomFactor = 0;
-        GetView(scene, horizontalOffset, notchDistance, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, notchDistance, zoomFactor);
         VERIFY_IS_GREATER_THAN(notchDistance, 1.0);
         VERIFY_IS_LESS_THAN(notchDistance, 300.0);
 
@@ -660,7 +620,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         // notch is applied from there.
         WaitForVerticalOffset(scene, target + notchDistance);
         double verticalOffset = 0;
-        GetView(scene, horizontalOffset, verticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, verticalOffset, zoomFactor);
         LOG_OUTPUT(L"Offset before the wheel=%f, final offset=%f, one notch=%f", offsetBeforeWheel, verticalOffset, notchDistance);
         VERIFY_IS_LESS_THAN(std::abs(verticalOffset - (target + notchDistance)), 1.0);
         VERIFY_IS_LESS_THAN(std::abs(horizontalOffset), c_offsetTolerance);
@@ -682,7 +642,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         // The view stays there.
         TestServices::WindowHelper->WaitForIdle();
         double laterVerticalOffset = 0;
-        GetView(scene, horizontalOffset, laterVerticalOffset, zoomFactor);
+        GetView(scene->scrollViewer, horizontalOffset, laterVerticalOffset, zoomFactor);
         VERIFY_IS_LESS_THAN(std::abs(laterVerticalOffset - verticalOffset), c_offsetTolerance);
     }
     } } }

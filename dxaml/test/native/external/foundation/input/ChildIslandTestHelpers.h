@@ -10,6 +10,8 @@
 #endif
 #include <Microsoft.UI.Interop.h>
 
+#include "InputCoverageTestHelpers.h"
+
 #include <functional>
 #include <memory>
 
@@ -50,12 +52,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 {
                     if (island->source)
                     {
-                        try
+                        // A failing beforeClose must not keep the island open.
+                        if (island->beforeClose)
                         {
-                            if (island->beforeClose)
+                            try
                             {
                                 island->beforeClose(island->source);
                             }
+                            catch (...)
+                            {
+                            }
+                        }
+                        try
+                        {
                             delete island->source;
                         }
                         catch (...)
@@ -129,21 +138,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             bool contentIsHosted = false;
             ::Microsoft::UI::Xaml::Tests::Common::RunOnUIThread([&]()
             {
-                Platform::Object^ hostedContent = island->source->Content;
-                if (content == nullptr || hostedContent == nullptr)
-                {
-                    contentIsHosted = content == nullptr && hostedContent == nullptr;
-                }
-                else
-                {
-                    ::Microsoft::WRL::ComPtr<IUnknown> hostedIdentity;
-                    ::Microsoft::WRL::ComPtr<IUnknown> contentIdentity;
-                    contentIsHosted =
-                        SUCCEEDED(reinterpret_cast<IInspectable*>(hostedContent)->QueryInterface(IID_PPV_ARGS(&hostedIdentity))) &&
-                        SUCCEEDED(reinterpret_cast<IInspectable*>(content)->QueryInterface(IID_PPV_ARGS(&contentIdentity))) &&
-                        hostedIdentity.Get() == contentIdentity.Get() &&
-                        content->XamlRoot != nullptr;
-                }
+                contentIsHosted = IsSameObject(island->source->Content, content) && (content == nullptr || content->XamlRoot != nullptr);
             });
             VERIFY_IS_TRUE(contentIsHosted);
 

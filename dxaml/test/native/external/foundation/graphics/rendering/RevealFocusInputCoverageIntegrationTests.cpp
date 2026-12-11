@@ -10,6 +10,8 @@
 #include <SafeEventRegistration.h>
 #include <FocusTestHelper.h>
 
+#include "../../input/InputCoverageTestHelpers.h"
+
 #include <map>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -20,18 +22,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
     namespace
     {
-        bool IsSameObject(Platform::Object^ first, Platform::Object^ second)
-        {
-            if (first == nullptr || second == nullptr)
-            {
-                return first == second;
-            }
-            wrl::ComPtr<IUnknown> firstIdentity;
-            wrl::ComPtr<IUnknown> secondIdentity;
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)));
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity)));
-            return firstIdentity.Get() == secondIdentity.Get();
-        }
+        using ::Microsoft::UI::Xaml::Tests::Foundation::Input::IsSameObject;
 
         // Switches the application to Reveal focus visuals and returns a guard that restores the previous kind on the
         // UI thread. The guard must not throw while the stack unwinds.
@@ -205,7 +196,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             LOG_OUTPUT(L"Press %d: hold Space.", press);
             clickEvent->Reset();
-            TestServices::KeyboardHelper->PressKeySequence(L"$d$_ ");
+            // Created before the press, so Space is not left held for later tests if the press itself fails.
             auto releaseSpace = wil::scope_exit([]()
             {
                 try
@@ -216,6 +207,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 {
                 }
             });
+            TestServices::KeyboardHelper->PressKeySequence(L"$d$_ ");
             TestServices::WindowHelper->WaitForIdle();
 
             RunOnUIThread([&]()

@@ -9,6 +9,8 @@
 #include <TestCleanupWrapper.h>
 #include <SafeEventRegistration.h>
 
+#include "../InputCoverageTestHelpers.h"
+
 #undef GetCurrentTime
 #include <Microsoft.UI.Xaml.h>
 
@@ -32,33 +34,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         // A mouse manipulation starts only after the pointer has moved a few pixels; the translation before that point
         // is not part of the cumulative delta.
         const double c_manipulationStartThreshold = 10.0;
-
-        uintptr_t GetIdentity(Platform::Object^ object)
-        {
-            wrl::ComPtr<IUnknown> identity;
-            if (object == nullptr || FAILED(reinterpret_cast<IInspectable*>(object)->QueryInterface(IID_PPV_ARGS(&identity))))
-            {
-                return 0;
-            }
-
-            return reinterpret_cast<uintptr_t>(identity.Get());
-        }
-
-        // Releases the left mouse button over the element if the test leaves the pressed interval early. It must not
-        // throw while the stack unwinds.
-        auto ReleaseMouseOnExit(xaml::FrameworkElement^ element)
-        {
-            return wil::scope_exit([element]()
-            {
-                try
-                {
-                    TestServices::InputHelper->MouseButtonUp(element, 0, 0, MouseButton::Left);
-                }
-                catch (...)
-                {
-                }
-            });
-        }
 
         struct ManipulationObservation
         {
@@ -114,8 +89,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         // Presses the left mouse button on the element's center, moves right in two steps and releases.
         void DragRightWithMouse(xaml::FrameworkElement^ element, int distance)
         {
-            TestServices::InputHelper->MouseButtonDown(element, 0, 0, MouseButton::Left);
             auto mouseReleaseGuard = ReleaseMouseOnExit(element);
+            TestServices::InputHelper->MouseButtonDown(element, 0, 0, MouseButton::Left);
             TestServices::WindowHelper->WaitForIdle();
 
             TestServices::InputHelper->MoveMouse(element, distance / 2, 0);

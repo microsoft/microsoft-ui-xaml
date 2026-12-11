@@ -8,7 +8,7 @@
 #include <TestEvent.h>
 #include <TestCleanupWrapper.h>
 
-#include "ChildIslandTestHelpers.h"
+#include "../ChildIslandTestHelpers.h"
 
 #include <cmath>
 
@@ -39,19 +39,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             int count = 0;
             xaml_input::FocusInputDeviceKind inputDevice = xaml_input::FocusInputDeviceKind::None;
         };
-
-        bool IsSameObject(Platform::Object^ first, Platform::Object^ second)
-        {
-            if (first == nullptr || second == nullptr)
-            {
-                return first == second;
-            }
-            wrl::ComPtr<IUnknown> firstIdentity;
-            wrl::ComPtr<IUnknown> secondIdentity;
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)));
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity)));
-            return firstIdentity.Get() == secondIdentity.Get();
-        }
 
         const RECT c_childWindowRect{ c_childWindowOffset, c_childWindowOffset, c_childWindowOffset + 320, c_childWindowOffset + 220 };
 

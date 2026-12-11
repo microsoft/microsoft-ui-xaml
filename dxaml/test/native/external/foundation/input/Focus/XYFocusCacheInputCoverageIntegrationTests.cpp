@@ -11,7 +11,7 @@
 #include <FocusTestHelper.h>
 #include <RuntimeEnabledFeatureOverride.h>
 
-#include "ChildIslandTestHelpers.h"
+#include "../ChildIslandTestHelpers.h"
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -21,19 +21,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
     namespace
     {
-        bool IsSameObject(Platform::Object^ first, Platform::Object^ second)
-        {
-            if (first == nullptr || second == nullptr)
-            {
-                return first == second;
-            }
-            wrl::ComPtr<IUnknown> firstIdentity;
-            wrl::ComPtr<IUnknown> secondIdentity;
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)));
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity)));
-            return firstIdentity.Get() == secondIdentity.Get();
-        }
-
         const wchar_t* GetDirectionName(xaml_input::FocusNavigationDirection direction)
         {
             switch (direction)

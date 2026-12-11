@@ -10,6 +10,8 @@
 #include <SafeEventRegistration.h>
 #include <FocusTestHelper.h>
 
+#include "../InputCoverageTestHelpers.h"
+
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -27,19 +29,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         // 0x00000000FFFFFFFF on x64 and is not the LPARAM -1 a keyboard-raised WM_CONTEXTMENU carries; XAML does not
         // read the lParam of WM_CONTEXTMENU (it raises RightTapped on the focused element), so the value is immaterial.
         const UINT c_injectedContextMenuLParam = 0xFFFFFFFF;
-
-        bool IsSameObject(Platform::Object^ first, Platform::Object^ second)
-        {
-            if (first == nullptr || second == nullptr)
-            {
-                return first == second;
-            }
-            wrl::ComPtr<IUnknown> firstIdentity;
-            wrl::ComPtr<IUnknown> secondIdentity;
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)));
-            VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity)));
-            return firstIdentity.Get() == secondIdentity.Get();
-        }
 
         struct RightTappedObservation
         {

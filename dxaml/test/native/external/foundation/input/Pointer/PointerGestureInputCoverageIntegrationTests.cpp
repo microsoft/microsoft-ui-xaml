@@ -10,7 +10,7 @@
 #include <SafeEventRegistration.h>
 #include <RuntimeEnabledFeatureOverride.h>
 
-#include "../Focus/ChildIslandTestHelpers.h"
+#include "../ChildIslandTestHelpers.h"
 
 #include <cmath>
 
@@ -27,33 +27,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         // A mouse manipulation starts only after the pointer has moved a few pixels.
         const float c_manipulationStartThreshold = 10.0f;
-
-        uintptr_t GetIdentity(Platform::Object^ object)
-        {
-            wrl::ComPtr<IUnknown> identity;
-            if (object == nullptr || FAILED(reinterpret_cast<IInspectable*>(object)->QueryInterface(IID_PPV_ARGS(&identity))))
-            {
-                return 0;
-            }
-
-            return reinterpret_cast<uintptr_t>(identity.Get());
-        }
-
-        // Releases the left mouse button at the given window point if the test leaves the pressed interval early. It
-        // must not throw while the stack unwinds.
-        auto ReleaseMouseOnExit(wf::Point point)
-        {
-            return wil::scope_exit([point]()
-            {
-                try
-                {
-                    TestServices::InputHelper->MouseButtonUp(point, MouseButton::Left);
-                }
-                catch (...)
-                {
-                }
-            });
-        }
 
         // Waits longer than the system double-click time, so that the next click is a new single tap.
         void WaitForDoubleTapTimeout()

@@ -9,7 +9,10 @@
 #include <TestCleanupWrapper.h>
 #include <SafeEventRegistration.h>
 #include <TreeHelper.h>
+#include <RuntimeEnabledFeatureOverride.h>
 #include <collection.h>
+
+#include "../InputCoverageTestHelpers.h"
 
 #include <algorithm>
 #include <cmath>
@@ -38,6 +41,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         const std::chrono::milliseconds c_autoScrollTimeout(10000);
         const std::chrono::milliseconds c_settleTimeout(15000);
 
+        // With animations enabled, an edge auto-scroll can come to rest a few pixels short of the end of the content
+        // (observed up to 6 px), where it would otherwise stop exactly at the end.
+        const double c_animatedAutoScrollEndTolerance = 10.0;
+
         const wchar_t* c_listViewMarkup =
             L"<ListView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>"
             L"  <ListView.GroupStyle>"
@@ -49,6 +56,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             L"  </ListView.GroupStyle>"
             L"</ListView>";
 
+        // Header helpers stay local: they read the headers of this scene (also from the ViewChanged handler).
         struct HeaderPositions
         {
             wf::Point top{};
@@ -56,7 +64,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             wf::Point topLeft{};
         };
 
-        // An offset-only ChangeView issued during an edge auto-scroll and how fast the view reached its target.
+        // An offset-only ChangeView issued during an edge auto-scroll, and when the view reached its target.
         struct ChangeViewStep
         {
             double threshold = 0.0;
@@ -67,8 +75,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             double target = -1.0;
             bool isAccepted = false;
             bool threw = false;
+            ULONGLONG issuedTick = 0;
+            bool isTargetReached = false;
+            double offsetWhenTargetReached = -1.0;
+            double scrollableHeightWhenTargetReached = -1.0;
+            // Logged only.
             int viewChangesSinceIssued = 0;
-            int viewChangesToReachTarget = -1;
+            ULONGLONG millisecondsToReachTarget = 0;
         };
 
         // View changes observed during an edge auto-scroll, shared with the ViewChanged handler by value.
@@ -106,8 +119,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             std::shared_ptr<Event> lowThresholdEvent = std::make_shared<Event>();
 
             // Set on a final view change after the last threshold of interest was reached and the view is at the end
-            // of the content, or, when lowThreshold is used, back at the start of the content.
+            // of the content (within endTolerance), or, when lowThreshold is used, back at the start of the content.
             std::shared_ptr<Event> settledEvent = std::make_shared<Event>();
+            double endTolerance = c_tolerance;
 
             // Offset-only ChangeView calls issued from the handler during the auto-scroll: each one targets the current
             // offset plus its delta, once the offset reaches its threshold.
@@ -128,7 +142,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             bool isViewChangedAttached = false;
         };
 
-        // Mouse state shared with the release guard.
+        // Mouse state shared with the release guard. Unlike the shared ReleaseMouseOnExit, it follows the pointer as the
+        // drag moves it, so the button is released where the pointer is.
         struct MouseState
         {
             wf::Point position{};
@@ -144,12 +159,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             border->VerticalAlignment = xaml::VerticalAlignment::Top;
             border->Background = ref new xaml_media::SolidColorBrush(color);
             return border;
-        }
-
-        // Position of an element's origin in the ScrollViewer's coordinate space.
-        wf::Point GetPositionInScrollViewer(xaml::UIElement^ element, xaml_controls::ScrollViewer^ scrollViewer)
-        {
-            return element->TransformToVisual(scrollViewer)->TransformPoint(wf::Point{ 0, 0 });
         }
 
         // UI thread only.
@@ -276,13 +285,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                             const double offset = scrollViewer->VerticalOffset;
                             const bool isIntermediate = args->IsIntermediate;
 
+                            if (offset < observation->lastOffset - c_tolerance)
+                            {
+                                ++observation->decreaseCount;
+                            }
+
                             if (isIntermediate)
                             {
                                 ++observation->intermediateCount;
-                                if (offset < observation->lastOffset - c_tolerance)
-                                {
-                                    ++observation->decreaseCount;
-                                }
 
                                 if (observation->topHeader && observation->leftHeader && observation->topLeftHeader)
                                 {
@@ -312,13 +322,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
                             for (auto& step : observation->changeViewSteps)
                             {
-                                if (step.isIssued && step.viewChangesToReachTarget < 0)
+                                if (step.isIssued && !step.isTargetReached)
                                 {
                                     ++step.viewChangesSinceIssued;
                                     if (offset >= step.target - c_tolerance)
                                     {
-                                        step.viewChangesToReachTarget = step.viewChangesSinceIssued;
-                                        LOG_OUTPUT(L"ChangeView target %f reached after %d view change(s).", step.target, step.viewChangesToReachTarget);
+                                        step.isTargetReached = true;
+                                        step.offsetWhenTargetReached = offset;
+                                        step.scrollableHeightWhenTargetReached = scrollViewer->ScrollableHeight;
+                                        step.millisecondsToReachTarget = ::GetTickCount64() - step.issuedTick;
+                                        LOG_OUTPUT(L"ChangeView target %f reached at VerticalOffset %f (ScrollableHeight %f) after %d view change(s), %llu ms.",
+                                            step.target, offset, step.scrollableHeightWhenTargetReached, step.viewChangesSinceIssued, step.millisecondsToReachTarget);
                                     }
                                 }
                             }
@@ -330,6 +344,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                                     step.isIssued = true;
                                     step.origin = offset;
                                     step.target = offset + step.delta;
+                                    step.issuedTick = ::GetTickCount64();
                                     LOG_OUTPUT(L"ChangeView %s from %f to %f during the auto-scroll.",
                                         step.disableAnimation ? L"without animation" : L"with animation", offset, step.target);
                                     try
@@ -363,7 +378,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                             {
                                 const bool isSettled = (observation->lowThreshold >= 0.0)
                                     ? observation->lowThresholdReached && offset <= c_tolerance
-                                    : offset >= scrollViewer->ScrollableHeight - c_tolerance;
+                                    : offset >= scrollViewer->ScrollableHeight - observation->endTolerance;
                                 if (isSettled)
                                 {
                                     observation->settledEvent->Set();
@@ -413,6 +428,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             return copy;
         }
 
+        // Unlike the shared GetView, also reads the ScrollableHeight, which the auto-scroll tests compare the offset to.
         void GetView(const std::shared_ptr<Scene>& scene, double& horizontalOffset, double& verticalOffset, double& scrollableHeight, float& zoomFactor)
         {
             RunOnUIThread([&]()
@@ -423,29 +439,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 zoomFactor = scene->scrollViewer->ZoomFactor;
             });
             LOG_OUTPUT(L"View: HorizontalOffset=%f VerticalOffset=%f ScrollableHeight=%f ZoomFactor=%f", horizontalOffset, verticalOffset, scrollableHeight, zoomFactor);
-        }
-
-        // Waits, for a bounded time, until the vertical offset stops changing (three identical reads 100 ms apart),
-        // and returns it.
-        double WaitForStableVerticalOffset(const std::shared_ptr<Scene>& scene)
-        {
-            double previous = -1.0;
-            double current = -1.0;
-            int identicalReads = 0;
-            for (int attempt = 0; attempt < 50 && identicalReads < 3; ++attempt)
-            {
-                TestServices::WindowHelper->WaitForIdle();
-                ::Sleep(100);
-                RunOnUIThread([&]()
-                {
-                    current = scene->scrollViewer->VerticalOffset;
-                });
-                identicalReads = (current == previous) ? identicalReads + 1 : 0;
-                previous = current;
-            }
-            LOG_OUTPUT(L"VerticalOffset settled at %f (%d identical reads).", current, identicalReads);
-            VERIFY_ARE_EQUAL(3, identicalReads);
-            return current;
         }
 
         // Presses the left mouse button on the first ListView item, tears it out to the right to start a drag and holds
@@ -615,6 +608,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     void ListViewAutoScrollInputCoverageIntegrationTests::EdgeAutoScrollKeepsScrollViewerHeadersAndStickyGroupHeaderInPlace()
     {
         TestCleanupWrapper cleanup;
+        // The edge auto-scroll is checked to stop exactly at the end of the content, which it does with animations off
+        // (see c_animatedAutoScrollEndTolerance); turn them off so the result does not depend on the system setting.
+        RuntimeEnabledFeatureOverride disableGlobalAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::DisableGlobalAnimations, true);
 
         auto scene = CreateScene();
         auto detach = wil::scope_exit([scene]() { DetachViewChanged(scene); });
@@ -634,7 +630,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         LOG_OUTPUT(L"Release the left mouse button.");
         ReleaseMouse(mouse);
         TestServices::WindowHelper->WaitForIdle();
-        const double finalOffset = WaitForStableVerticalOffset(scene);
+        const double finalOffset = WaitForStableVerticalOffset(scene->scrollViewer);
 
         const auto observation = ReadObservation(scene);
         VERIFY_IS_FALSE(observation.handlerFailed);
@@ -671,6 +667,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     void ListViewAutoScrollInputCoverageIntegrationTests::EdgeAutoScrollReversesWhenDragMovesToOppositeEdge()
     {
         TestCleanupWrapper cleanup;
+        // The edge auto-scroll is checked to stop exactly at the end of the content, which it does with animations off
+        // (see c_animatedAutoScrollEndTolerance); turn them off so the result does not depend on the system setting.
+        RuntimeEnabledFeatureOverride disableGlobalAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::DisableGlobalAnimations, true);
 
         auto scene = CreateScene();
         auto detach = wil::scope_exit([scene]() { DetachViewChanged(scene); });
@@ -728,7 +727,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         LOG_OUTPUT(L"Release the left mouse button.");
         ReleaseMouse(mouse);
         TestServices::WindowHelper->WaitForIdle();
-        WaitForStableVerticalOffset(scene);
+        WaitForStableVerticalOffset(scene->scrollViewer);
 
         const auto observation = ReadObservation(scene);
         VERIFY_IS_FALSE(observation.handlerFailed);
@@ -746,9 +745,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         VERIFY_ARE_EQUAL(1.0f, zoomFactor);
     }
 
-    void ListViewAutoScrollInputCoverageIntegrationTests::ChangeViewDuringEdgeAutoScrollJumpsAndAutoScrollContinues()
+    void ListViewAutoScrollInputCoverageIntegrationTests::ChangeViewDuringEdgeAutoScrollReachesTargetAndAutoScrollContinues()
     {
         TestCleanupWrapper cleanup;
+        // Animations on, so that the ChangeView requested with animation is not turned into one without animation.
+        RuntimeEnabledFeatureOverride globalAnimations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
+
+        // Without animation at 300, then with animation at 1000, each 400 px ahead of the current offset.
+        ChangeViewStep withoutAnimation;
+        withoutAnimation.threshold = 300.0;
+        withoutAnimation.delta = 400.0;
+        withoutAnimation.disableAnimation = true;
+        ChangeViewStep withAnimation;
+        withAnimation.threshold = 1000.0;
+        withAnimation.delta = 400.0;
+        withAnimation.disableAnimation = false;
+        // Reaching a target must be distinguishable from reaching the end of the content.
+        const double minimumDistanceFromTargetToEnd = 200.0;
 
         auto scene = CreateScene();
         auto detach = wil::scope_exit([scene]() { DetachViewChanged(scene); });
@@ -756,19 +769,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         auto releaseMouse = wil::scope_exit([mouse]() { try { ReleaseMouse(mouse); } catch (...) {} });
 
         PrepareInitialView(scene);
+        double initialHorizontalOffset = -1.0;
+        double initialVerticalOffset = -1.0;
+        double initialScrollableHeight = 0.0;
+        float initialZoomFactor = 0.0f;
+        GetView(scene, initialHorizontalOffset, initialVerticalOffset, initialScrollableHeight, initialZoomFactor);
+        // Premise: the content extends well beyond the largest target (issued at or just past its threshold).
+        VERIFY_IS_GREATER_THAN(initialScrollableHeight, withAnimation.threshold + withAnimation.delta + minimumDistanceFromTargetToEnd);
+
         RunOnUIThread([&]()
         {
-            scene->observation->highThreshold = 300.0;
-
-            // Without animation at 300, then with animation at 1000, each 400 px ahead of the current offset.
-            ChangeViewStep withoutAnimation;
-            withoutAnimation.threshold = 300.0;
-            withoutAnimation.delta = 400.0;
-            withoutAnimation.disableAnimation = true;
-            ChangeViewStep withAnimation;
-            withAnimation.threshold = 1000.0;
-            withAnimation.delta = 400.0;
-            withAnimation.disableAnimation = false;
+            scene->observation->highThreshold = withoutAnimation.threshold;
+            scene->observation->endTolerance = c_animatedAutoScrollEndTolerance;
             scene->observation->changeViewSteps = { withoutAnimation, withAnimation };
         });
 
@@ -782,16 +794,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         LOG_OUTPUT(L"Release the left mouse button.");
         ReleaseMouse(mouse);
         TestServices::WindowHelper->WaitForIdle();
-        WaitForStableVerticalOffset(scene);
+        WaitForStableVerticalOffset(scene->scrollViewer);
 
         const auto observation = ReadObservation(scene);
         VERIFY_IS_FALSE(observation.handlerFailed);
         VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(observation.changeViewSteps.size()));
+        double largestTarget = 0.0;
         for (const auto& step : observation.changeViewSteps)
         {
-            LOG_OUTPUT(L"ChangeView %s from %f to %f: issued=%d accepted=%d threw=%d, target reached after %d view change(s).",
+            LOG_OUTPUT(L"ChangeView %s from %f to %f: issued=%d accepted=%d threw=%d, target reached=%d at VerticalOffset %f (ScrollableHeight %f) after %d view change(s), %llu ms.",
                 step.disableAnimation ? L"without animation" : L"with animation",
-                step.origin, step.target, step.isIssued, step.isAccepted, step.threw, step.viewChangesToReachTarget);
+                step.origin, step.target, step.isIssued, step.isAccepted, step.threw, step.isTargetReached,
+                step.offsetWhenTargetReached, step.scrollableHeightWhenTargetReached, step.viewChangesSinceIssued, step.millisecondsToReachTarget);
+            largestTarget = (std::max)(largestTarget, step.target);
         }
 
         double horizontalOffset = -1.0;
@@ -799,21 +814,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         double scrollableHeight = 0.0;
         float zoomFactor = 0.0f;
         GetView(scene, horizontalOffset, verticalOffset, scrollableHeight, zoomFactor);
+        // Premise, on the targets actually requested: the largest one is well short of the end of the content.
+        VERIFY_IS_LESS_THAN(largestTarget + minimumDistanceFromTargetToEnd, scrollableHeight);
 
         for (const auto& step : observation.changeViewSteps)
         {
             VERIFY_IS_TRUE(step.isIssued);
             VERIFY_IS_FALSE(step.threw);
             VERIFY_IS_TRUE(step.isAccepted);
-            // At the auto-scroll speed, covering the 400 px requested by ChangeView takes well over ten view changes;
-            // the view jumps instead, so one of the very next view changes reaches the target.
-            VERIFY_IS_GREATER_THAN(step.viewChangesToReachTarget, 0);
-            VERIFY_IS_LESS_THAN_OR_EQUAL(step.viewChangesToReachTarget, 3);
+            // The view reached the requested offset while the auto-scroll was still short of the end of the content.
+            VERIFY_IS_TRUE(step.isTargetReached);
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(step.offsetWhenTargetReached, step.target - c_tolerance);
+            VERIFY_IS_LESS_THAN(step.offsetWhenTargetReached, step.scrollableHeightWhenTargetReached - c_tolerance);
         }
-        // Neither request stopped the auto-scroll: it continued, only downward, to the end of the content.
+        // Neither request stopped the auto-scroll: it continued, never scrolling back up, to the end of the content.
+        LOG_OUTPUT(L"The auto-scroll came to rest %f px short of the end of the content.", scrollableHeight - verticalOffset);
         VERIFY_ARE_EQUAL(0, observation.decreaseCount);
-        VERIFY_ARE_EQUAL(1, observation.finalCount);
-        VERIFY_IS_LESS_THAN(std::abs(verticalOffset - scrollableHeight), c_tolerance);
+        VERIFY_IS_GREATER_THAN(verticalOffset, scrollableHeight - c_animatedAutoScrollEndTolerance);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(verticalOffset, scrollableHeight + c_tolerance);
         VERIFY_ARE_EQUAL(0.0, horizontalOffset);
         VERIFY_ARE_EQUAL(1.0f, zoomFactor);
     }

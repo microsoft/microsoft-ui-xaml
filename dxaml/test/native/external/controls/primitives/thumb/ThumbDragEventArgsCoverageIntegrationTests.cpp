@@ -533,8 +533,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"Pressing at (%d, %d) from the Thumb center; expected DragStarted offsets (%f, %f).",
                 press.first, press.second, expected.X, expected.Y);
 
-            TestServices::InputHelper->MouseButtonDown(thumb, press.first, press.second, MouseButton::Left);
             auto mouseReleaseGuard = ReleaseMouseOnExit(thumb);
+            TestServices::InputHelper->MouseButtonDown(thumb, press.first, press.second, MouseButton::Left);
             TestServices::WindowHelper->WaitForIdle();
 
             TestServices::InputHelper->MoveMouse(thumb, press.first + 30, press.second + 20);

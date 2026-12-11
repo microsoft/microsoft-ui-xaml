@@ -10,7 +10,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         // ScrollViewer DirectManipulation viewport lifecycle while an animated ChangeView is in flight: content shrink,
         // content replacement and move, removal and re-insertion in the tree, headers and secondary content
-        // relationships added or removed, and manipulability toggled by a zero width.
+        // relationships added or removed, manipulability toggled by a zero width, and a relationship on a ScrollViewer out of the tree.
         class ScrollViewerViewportLifecycleInputCoverageIntegrationTests : public WEX::TestClass<ScrollViewerViewportLifecycleInputCoverageIntegrationTests>
         {
         public:
@@ -42,6 +42,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             BEGIN_TEST_METHOD(SecondaryContentsFollowViewAfterZeroWidthToggle)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that after a ScrollViewer with headers and secondary content relationships is collapsed to zero width and restored, an animated ChangeView reaches its target with headers pinned and relationships following the offsets.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(RelationshipAppliedToScrollViewerOutOfTreeHasNoEffect)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that a secondary content relationship applied to a ScrollViewer that is not in the tree is accepted and has no effect: the secondary element's transform and dependency property holder keep their values while a ScrollViewer in the tree completes an animated ChangeView. The relationship is left pending until XAML shuts down.")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
         };
