@@ -12,5 +12,6 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)InkCanvasTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)InkPresenterCoverageTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)InkCanvasCoverageTests.cs" />
   </ItemGroup>
 </Project>
