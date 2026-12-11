@@ -189,10 +189,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 LogEdits();
 
                 string states = new Edit(FindElement.ById("StateLog")).Value;
+                Verify.AreEqual(100.0, ReadEditNumber("VerticalOffset"), "The page scrolled the ScrollViewer away from the start twice (50, then 100).");
+                WaitForEditValue("InteractingForRefresh", "False");
+
+                if (states.StartsWith("Pending>", StringComparison.Ordinal))
+                {
+                    // The pull jumped straight to Pending (the visualizer allows that when the first ratio is already
+                    // beyond the execution ratio). Ending the interaction while Pending counts as letting go: it refreshes.
+                    Log.Comment("The pull jumped from Idle to Pending: verifying that the scroll-away ended it like a release.");
+                    Verify.IsTrue(states.StartsWith("Pending>[offset 50: Pending]Refreshing>Idle>", StringComparison.Ordinal), "The pull went on after the first scroll and the second one ended it, which refreshes from Pending, actual states: " + states);
+                    WaitForEditValue("RefreshCount", "1");
+                    return;
+                }
+
                 Verify.IsTrue(states.StartsWith("Interacting>[offset 50: Interacting]Idle>", StringComparison.Ordinal), "The pull went on after the first scroll and was ended by the second one, without becoming Pending, actual states: " + states);
                 Verify.IsFalse(states.Contains("Pending") || states.Contains("Refreshing"), "A pull that is ended by scrolling does not refresh, actual states: " + states);
                 Verify.AreEqual("0", new Edit(FindElement.ById("RefreshCount")).Value, "Scrolling away from the start does not refresh.");
-                Verify.AreEqual(100.0, ReadEditNumber("VerticalOffset"), "The page scrolled the ScrollViewer away from the start twice (50, then 100).");
             }
         }
 

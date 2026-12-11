@@ -126,14 +126,18 @@ namespace MUXControlsTestApp
             {
                 StartSampling(container, scrollViewer, direction);
 
+                bool scrolledAway = false;
                 container.Visualizer.RefreshStateChanged += (v, args) =>
                 {
                     StateLog.Text += args.NewState + ">";
 
-                    // Scrolling away from the start while a pull is under way ends the pull. The scroll is repeated
-                    // once the first one was applied: the adapter checks the offset the ScrollViewer has at that time.
-                    if (args.NewState == RefreshVisualizerState.Interacting && scenario == Scenario.ScrollAwayWhenPullStarts)
+                    // Scrolling away from the start while a pull is under way ends the pull. The scroll starts on the
+                    // first state that shows a pull (a pull may jump straight from Idle to Pending) and is repeated once
+                    // the first one was applied: the adapter checks the offset the ScrollViewer has at that time.
+                    if (!scrolledAway && scenario == Scenario.ScrollAwayWhenPullStarts &&
+                        (args.NewState == RefreshVisualizerState.Interacting || args.NewState == RefreshVisualizerState.Pending))
                     {
+                        scrolledAway = true;
                         scrollViewer.ChangeView(null, 50.0, null, true);
                     }
                 };

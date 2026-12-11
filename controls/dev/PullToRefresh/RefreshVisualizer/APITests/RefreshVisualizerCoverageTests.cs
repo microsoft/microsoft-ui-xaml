@@ -887,13 +887,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static WeakReference CreateVisualizerSubscribedTo(SubscriptionCountingProvider provider, out int subscriptions)
         {
             WeakReference reference = null;
+            int count = -1;
             RunOnUIThread.Execute(() =>
             {
                 var visualizer = new RefreshVisualizer();
                 ((IRefreshVisualizerPrivate)visualizer).InfoProvider = provider;
+                count = provider.Subscriptions;
                 reference = new WeakReference(visualizer);
+                GC.KeepAlive(visualizer);
             });
-            subscriptions = provider.Subscriptions;
+            subscriptions = count;
             return reference;
         }
 
