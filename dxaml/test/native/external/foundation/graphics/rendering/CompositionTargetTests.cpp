@@ -656,10 +656,14 @@ void CompositionTargetTests::NestedTimerDispatchDuringRendering()
     const auto& wh = TestServices::WindowHelper;
     RuntimeEnabledFeatureOverride reentrancyChecks(
         RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableReentrancyChecks, false);
+    // Fail-fasts on the first nested pump unless XAML dispatch is paused, directly asserting the Rendering raise is paused.
     RuntimeEnabledFeatureOverride reentrancyChecksAllowPaused(
-        RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableReentrancyChecksAllowPaused, false);
+        RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableReentrancyChecksAllowPaused, true);
     ::Windows::Foundation::EventRegistrationToken renderingEventToken = {};
     auto renderingCompleted = std::make_shared<Event>();
+    auto renderingResumed = std::make_shared<Event>();
+    bool nestedTimerFired = false;
+    int renderingCount = 0;
 
     TestCleanupWrapper cleanup([&]()
     {
@@ -684,8 +688,14 @@ void CompositionTargetTests::NestedTimerDispatchDuringRendering()
         renderingEventToken = CompositionTarget::Rendering::add(
             ref new ::Windows::Foundation::EventHandler<Platform::Object^>([&](Platform::Object^, Platform::Object^)
         {
-            CompositionTarget::Rendering::remove(renderingEventToken);
-            renderingEventToken = {};
+            if (++renderingCount > 1)
+            {
+                // A later frame can only tick if dispatch resumed and the XAML timer was restarted.
+                CompositionTarget::Rendering::remove(renderingEventToken);
+                renderingEventToken = {};
+                renderingResumed->Set();
+                return;
+            }
 
             // Queue protected work after this tick was dequeued, so its hasMoreWork may still be false.
             wh->RequestExecuteImageTaskDispatcher();
@@ -725,14 +735,17 @@ void CompositionTargetTests::NestedTimerDispatchDuringRendering()
                     ::Sleep(1);
                 }
             }
-            VERIFY_IS_TRUE(timerFired);
+            // Don't VERIFY inside the event handler; report the result to the test thread instead.
+            nestedTimerFired = timerFired;
             renderingCompleted->Set();
         }));
     });
 
     renderingCompleted->WaitForDefault();
+    VERIFY_IS_TRUE(nestedTimerFired);
 
-    // This also verifies that the consumed single-shot timer was restarted instead of stranding its queue.
+    // Verify the work held while paused wasn't stranded.
+    renderingResumed->WaitForDefault();
     wh->WaitForIdle();
 }
 
