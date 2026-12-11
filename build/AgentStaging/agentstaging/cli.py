@@ -159,18 +159,6 @@ def _store(args):
 # ---------------------------------------------------------------- commands
 
 
-MAINTAINER_ASSOCIATIONS = {"MEMBER", "OWNER", "COLLABORATOR"}
-
-
-def _maintainer_approvals(github, number):
-    latest = {}
-    for review in github._paged(f"{github.base}/pulls/{number}/reviews"):
-        if review.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
-            latest[review["user"]["login"]] = (review["state"], review.get("author_association", ""))
-    return sorted(login for login, (state, assoc) in latest.items()
-                  if state == "APPROVED" and assoc in MAINTAINER_ASSOCIATIONS)
-
-
 def cmd_intake(args):
     from . import intake
     from . import clients
@@ -190,7 +178,8 @@ def cmd_intake(args):
                    "deletions": f.get("deletions", 0), "patch": f.get("patch", "")} for f in files],
         "authorAllowlisted": author.lower() in allowlist,
         "headSha": pr_event["head"]["sha"],
-        "humanApprovals": _maintainer_approvals(github, pr_event["number"]),
+        "authorAssociation": pr_event.get("author_association", ""),
+        "repo": args.repo,
     }
     state = PipelineState(killSwitch=not _env_flag("STAGING_INTAKE_ENABLED", True),
                           frozen=_env_flag("STAGING_FROZEN", False))

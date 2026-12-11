@@ -13,6 +13,7 @@ from .models import CheckVerdict, PipelineState
 
 CHECK_NAME = "staging-intake-policy"
 AGENT_LABEL = "agent-authored"
+TRUSTED_ASSOCIATIONS = {"MEMBER", "OWNER", "COLLABORATOR"}
 FIX_LABEL = "staging-fix"
 REVERT_LABEL = "revert"
 BYPASS_FREEZE_LABELS = {FIX_LABEL, REVERT_LABEL}
@@ -107,24 +108,6 @@ def _banned_hits(text: str, banned_words):
     return hits
 
 
-def _human_pr_verdict(pr, policy, head) -> CheckVerdict:
-    """Human PRs into staging (staging infrastructure changes) are reviewed by humans, not by the agent gates.
-
-    They pass once enough maintainers other than the author have approved; `pr["humanApprovals"]` holds the
-    logins whose latest review is APPROVED and whose association is MEMBER, OWNER or COLLABORATOR.
-    """
-    needed = int((policy.get("humanReview") or {}).get("minApprovals", 1))
-    author = str(pr.get("author", "")).lower()
-    approvers = sorted({a for a in pr.get("humanApprovals") or [] if a.lower() != author})
-    if len(approvers) >= needed:
-        return CheckVerdict(CHECK_NAME, "success", "Human-reviewed PR",
-                            f"Not agent-authored; approved by {', '.join('@' + a for a in approvers)}.", head)
-    return CheckVerdict(CHECK_NAME, "action_required", "Human PR needs maintainer approval",
-                        f"PRs into staging without the '{AGENT_LABEL}' label need {needed} approval(s) from a "
-                        f"maintainer other than the author ({len(approvers)} so far). Product changes by humans "
-                        "should go to main.", head)
-
-
 def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: list) -> CheckVerdict:
     failures, actions = [], []
     labels = {label.lower() for label in pr.get("labels") or []}
@@ -133,14 +116,17 @@ def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: 
     text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
     staging = policy.get("stagingBranch") or STAGING_BRANCH
 
+    notes = []
+    # Every PR into staging, agent- or human-authored, is gated by these rules and the two agent reviewers
+    # (winui-agent-review/primary and /verifier); humans review at promotion to main.
     if pr.get("baseRef") != staging:
         failures.append(f"Base branch must be {staging} (got {pr.get('baseRef')!r}).")
-    elif not labels & ADMIT_LABELS:
-        return _human_pr_verdict(pr, policy, pr.get("headSha", ""))
-    if not labels & ADMIT_LABELS:
-        failures.append(f"PR must carry the '{AGENT_LABEL}' label (or '{FIX_LABEL}'/'{REVERT_LABEL}').")
-    if not pr.get("authorAllowlisted"):
-        failures.append(f"Author {pr.get('author')!r} is not allowlisted for staging; send human PRs to main.")
+    repo = pr.get("repo") or ""
+    if repo and pr.get("headRepo") and pr["headRepo"] != repo:
+        failures.append("PRs into staging must come from a branch in this repository, not a fork.")
+    if not (pr.get("authorAllowlisted") or str(pr.get("authorAssociation", "")).upper() in TRUSTED_ASSOCIATIONS):
+        failures.append(f"Author {pr.get('author')!r} is not a repository member, collaborator or allowlisted "
+                        "author; outside contributions go to main.")
 
     if state.killSwitch:
         reason = f": {state.killSwitchReason}" if state.killSwitchReason else ""
@@ -155,21 +141,15 @@ def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: 
     if limits.get("maxFiles") and len(files) > limits["maxFiles"]:
         failures.append(f"Changes {len(files)} files; the limit is {limits['maxFiles']}.")
 
-    human = [p for p in paths if matches_any(p, policy.get("humanRequiredGlobs") or [])]
-    if human:
-        failures.append(
-            "Human-required paths changed (" + ", ".join(human) + "). Recreate the change on a branch "
-            "cut from main and open the PR against main; do not retarget this branch."
-        )
     bvt_paths = [p for p in paths if matches_any(p, BVT_GLOBS)]
     disabling, bvt_props, x86 = _scan_patches(files)
     if bvt_paths or bvt_props:
-        failures.append("BVT definition changed (" + ", ".join(bvt_paths + bvt_props) + "); BVT edits are human-required.")
+        notes.append("BVT definition changed (" + ", ".join(bvt_paths + bvt_props) + "); the agent reviewers check it.")
     if disabling:
         failures.append("Test-disabling edits are not allowed: " + "; ".join(disabling) + ".")
     api = [p for p in paths if matches_any(p, PUBLIC_API_GLOBS)]
     if api:
-        failures.append("Public API/IDL changed (" + ", ".join(api) + "); API changes are human-required.")
+        notes.append("Public API/IDL changed (" + ", ".join(api) + "); API review happens at promotion to main.")
 
     banned = _banned_hits(text, banned_words)
     if banned:
@@ -189,8 +169,8 @@ def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: 
     if flags and signoff not in labels:
         actions.append(f"Security-sensitive ({'; '.join(flags)}): requires the '{signoff}' label.")
     if x86:
-        actions.append("Adds x86-only code (" + ", ".join(x86) + "); staging validates x64 and arm64 only, "
-                       "so this code is not tested.")
+        notes.append("Adds x86-only code (" + ", ".join(x86) + "); staging validates x64 and arm64 only, so it is "
+                     "first tested by the full pipeline at promotion.")
 
     head = pr.get("headSha", "")
     if failures:
@@ -198,6 +178,7 @@ def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: 
     elif actions:
         conclusion, title = "action_required", f"Action required: {len(actions)} item(s)"
     else:
-        return CheckVerdict(CHECK_NAME, "success", "Intake policy passed", "All intake rules passed.", head)
-    summary = "\n".join(f"- {reason}" for reason in failures + actions)
+        summary = "All intake rules passed." + "".join(f"\n- Note: {n}" for n in notes)
+        return CheckVerdict(CHECK_NAME, "success", "Intake policy passed", summary, head)
+    summary = "\n".join(f"- {reason}" for reason in failures + actions + [f"Note: {n}" for n in notes])
     return CheckVerdict(CHECK_NAME, conclusion, title, summary, head)

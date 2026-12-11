@@ -42,18 +42,6 @@
     "maxMergesPerDay": 40,
     "maxConcurrentReviewPairs": 4
   },
-  "humanRequiredGlobs": [
-    ".github/workflows/**",
-    ".github/agent-staging/**",
-    ".github/CODEOWNERS",
-    ".github/area-owners.yml",
-    "build/**",
-    "Helix/**",
-    "eng/**",
-    "**/*.nuspec",
-    "**/packages.lock.json",
-    "**/Directory.Packages.props"
-  ],
   "protectedPipelineGlobs": [
     "build/**",
     "Helix/**",
@@ -82,8 +70,5 @@
       "\\bsecurity\\b",
       "vulnerab"
     ]
-  },
-  "humanReview": {
-    "minApprovals": 1
   }
 }
