@@ -36,6 +36,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that removing and re-inserting a child with a peer in the same turn raises no StructureChanged event for it, while a child that is only removed does.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRemovalsFromSeveralParentsInOneTurnRaiseChildRemovedFromEach)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that removing a child reports ChildRemoved from its parent, that adding children to several parents in one turn (including to a newly added parent) reports ChildAdded for each new child, and that removing children of two parents in one turn reports ChildRemoved from both.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
     };
 
 } } } } } }

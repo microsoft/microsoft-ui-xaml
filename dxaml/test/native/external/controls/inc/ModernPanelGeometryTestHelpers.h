@@ -340,12 +340,9 @@ namespace ModernPanelGeometry
         VERIFY_ARE_EQUAL(0, static_cast<int>(check.failures.size()));
     }
 
-    // Brings the item into view with ScrollIntoView and verifies that it is fully visible and, like everything else in the
-    // viewport, at its logical position.
-    inline void ScrollIntoViewAndVerify(const Scene& scene, const GroupedGeometry& geometry, int group, int indexInGroup, double viewportExtent)
+    // Brings the item into view with ScrollIntoView and waits (bounded) for the scroll viewer to report a final view.
+    inline void ScrollIntoViewAndWait(const Scene& scene, int globalIndex)
     {
-        const int globalIndex = geometry.FirstItemIndex(group) + indexInGroup;
-
         // ScrollIntoView animates: wait (bounded) for the scroll viewer to report a final view.
         auto settled = std::make_shared<Event>();
         auto viewChangedRegistration = CreateSafeEventRegistration(xaml_controls::ScrollViewer, ViewChanged);
@@ -363,6 +360,14 @@ namespace ModernPanelGeometry
         });
         const bool completed = settled->WaitForNoThrow(std::chrono::milliseconds(10000));
         LOG_OUTPUT(L"ScrollIntoView reported a final view: %s", completed ? L"yes" : L"no");
+    }
+
+    // Brings the item into view with ScrollIntoView and verifies that it is fully visible and, like everything else in the
+    // viewport, at its logical position.
+    inline void ScrollIntoViewAndVerify(const Scene& scene, const GroupedGeometry& geometry, int group, int indexInGroup, double viewportExtent)
+    {
+        const int globalIndex = geometry.FirstItemIndex(group) + indexInGroup;
+        ScrollIntoViewAndWait(scene, globalIndex);
 
         // Realization may adjust the view a few more times: wait (bounded) until the item is fully inside the viewport.
         const double itemStart = geometry.ItemVirtStart(group, indexInGroup);
@@ -392,6 +397,40 @@ namespace ModernPanelGeometry
         VERIFY_IS_LESS_THAN_OR_EQUAL(itemStart + geometry.itemVirt, offset + viewportExtent + 0.5);
         VERIFY_IS_GREATER_THAN(check.itemsChecked, 0);
         VERIFY_ARE_EQUAL(0, static_cast<int>(check.failures.size()));
+    }
+
+    // Brings the item into view with ScrollIntoView and verifies that its container is realized and fully inside the
+    // viewport (where the container actually is, not where the logical geometry puts it).
+    inline void ScrollIntoViewAndVerifyFullyVisible(const Scene& scene, int globalIndex, bool vertical, double viewportExtent, double itemExtent)
+    {
+        ScrollIntoViewAndWait(scene, globalIndex);
+
+        bool realized = false;
+        double offset = 0;
+        double itemStart = 0;
+        for (int attempt = 0; attempt < 20; ++attempt)
+        {
+            test_infra::TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                offset = Offset(scene.viewer, vertical);
+                auto container = dynamic_cast<xaml::UIElement^>(scene.list->ContainerFromIndex(globalIndex));
+                realized = container != nullptr;
+                if (realized)
+                {
+                    const auto origin = ItemsCoverage::Origin(container, scene.panel);
+                    itemStart = vertical ? origin.Y : origin.X;
+                }
+            });
+            if (realized && itemStart >= offset - 0.5 && itemStart + itemExtent <= offset + viewportExtent + 0.5)
+            {
+                break;
+            }
+        }
+        LOG_OUTPUT(L"ScrollIntoView(item %d): realized %d, offset %.1f, container spans %.1f - %.1f, viewport %.1f", globalIndex, realized, offset, itemStart, itemStart + itemExtent, viewportExtent);
+        VERIFY_IS_TRUE(realized);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(itemStart, offset - 0.5);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(itemStart + itemExtent, offset + viewportExtent + 0.5);
     }
     struct ZoomScene
     {

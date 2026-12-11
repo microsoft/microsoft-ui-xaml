@@ -33,6 +33,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"ScrollIntoView of items that are far from the realized range in a grouped ItemsWrapGrid with equal groups brings them fully into view, with the viewport laid out at the logical positions.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyScrollIntoViewOfFarItemsInGroupsWithZeroHeightHeaders)
+            TEST_METHOD_PROPERTY(L"Description", L"ScrollIntoView of far items in a grouped ItemsWrapGrid whose group headers take no space realizes them and brings them fully into view.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyZoomOutAtGroupHeaderResolvesTheItemBelowThePoint)
             TEST_METHOD_PROPERTY(L"Description", L"Zooming out with Ctrl+wheel over the header of a group in a grouped ItemsWrapGrid reports the item of that group in the column under the point as the source item.")
         END_TEST_METHOD()

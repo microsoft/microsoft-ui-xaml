@@ -42,6 +42,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"ScrollIntoView of items that are far from the realized range in a grouped ItemsStackPanel with equal groups and headers beside their items brings them fully into view, with the viewport laid out at the logical positions.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyScrollIntoViewOfFarItemsInGroupsWithZeroHeightHeaders)
+            TEST_METHOD_PROPERTY(L"Description", L"ScrollIntoView of far items in a grouped ItemsStackPanel whose group headers take no space realizes them and brings them fully into view.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyGroupedJumpsWithParallelHeadersTallerThanTheirItems)
+            TEST_METHOD_PROPERTY(L"Description", L"In a grouped ItemsStackPanel whose headers sit beside their items and are taller than them, every group is as high as its header: the estimated extent matches that after load and after jumps, and the jumps lay out the viewport at the logical positions.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyStickyHeaderStaysPinnedAfterJumps)
             TEST_METHOD_PROPERTY(L"Description", L"With sticky group headers the header of the group at the top of the viewport stays at the top, until the next group pushes it up, also right after jumps over many groups.")
         END_TEST_METHOD()
@@ -52,6 +60,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifyEmptiedGroupIsHiddenAndLaterGroupsMoveUp)
             TEST_METHOD_PROPERTY(L"Description", L"When the last item of a group is removed and empty groups are hidden, the group takes no space and the following groups are laid out right after the previous one, also after a jump.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCollapsedGroupHeaderLeavesTheEstimatedExtentOfOtherGroupsUnchanged)
+            TEST_METHOD_PROPERTY(L"Description", L"Collapsing the realized header of the first group of a long grouped ItemsStackPanel moves that group's items and the next group up by the header's height, and the scrollable extent loses exactly that height: the estimated extent of the unrealized groups is unchanged.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyKeyboardNavigationAtTheEndOfTheLastGroups)

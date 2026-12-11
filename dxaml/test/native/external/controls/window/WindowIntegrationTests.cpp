@@ -4850,5 +4850,77 @@ void WindowIntegrationTests::ContentSetInMarkupIsReleasedWhenCleared()
         });
     }
 
+    void WindowIntegrationTests::VerifyPageContentFollowsWindowClientResize()
+    {
+        TestCleanupWrapper cleanup;
+
+        WindowAutoCloser window1;
+        xaml_controls::Page^ page = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { page = nullptr; }); } catch (...) {}
+        });
+
+        // A Page that fills its window tracks the window's layout bounds.
+        RunOnUIThread([&]()
+        {
+            window1.Attach(ref new xaml::Window());
+            page = ref new xaml_controls::Page();
+            page->Content = ref new xaml_controls::Grid();
+            window1->Content = page;
+            window1->Activate();
+            window1->AppWindow->ResizeClient({ 500, 400 });
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        struct Sizes
+        {
+            wf::Rect bounds = {};
+            double pageWidth = 0;
+            double pageHeight = 0;
+        };
+        auto readSizes = [&]()
+        {
+            Sizes sizes;
+            RunOnUIThread([&]()
+            {
+                sizes.bounds = window1->Bounds;
+                sizes.pageWidth = page->ActualWidth;
+                sizes.pageHeight = page->ActualHeight;
+            });
+            return sizes;
+        };
+        // Waits (bounded) until the page has been laid out to the window's current size.
+        auto waitForPageToFillWindow = [&]()
+        {
+            Sizes sizes;
+            for (int attempt = 0; attempt < 20; ++attempt)
+            {
+                TestServices::WindowHelper->WaitForIdle();
+                sizes = readSizes();
+                if (sizes.bounds.Width > 0 && std::abs(sizes.pageWidth - sizes.bounds.Width) < 0.5 && std::abs(sizes.pageHeight - sizes.bounds.Height) < 0.5)
+                {
+                    break;
+                }
+                Sleep(100);
+            }
+            LOG_OUTPUT(L"Window bounds %.1f x %.1f, page %.1f x %.1f", sizes.bounds.Width, sizes.bounds.Height, sizes.pageWidth, sizes.pageHeight);
+            return sizes;
+        };
+
+        const Sizes before = waitForPageToFillWindow();
+        VERIFY_IS_GREATER_THAN(before.bounds.Width, 0.0f);
+        VERIFY_ARE_EQUAL(static_cast<double>(before.bounds.Width), before.pageWidth);
+        VERIFY_ARE_EQUAL(static_cast<double>(before.bounds.Height), before.pageHeight);
+
+        // Resize the window from outside XAML, as a user or AppWindow caller would: the page follows the new size.
+        RunOnUIThread([&]() { window1->AppWindow->ResizeClient({ 640, 300 }); });
+        const Sizes after = waitForPageToFillWindow();
+        VERIFY_ARE_NOT_EQUAL(before.bounds.Width, after.bounds.Width);
+        VERIFY_ARE_NOT_EQUAL(before.bounds.Height, after.bounds.Height);
+        VERIFY_ARE_EQUAL(static_cast<double>(after.bounds.Width), after.pageWidth);
+        VERIFY_ARE_EQUAL(static_cast<double>(after.bounds.Height), after.pageHeight);
+    }
+
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Window

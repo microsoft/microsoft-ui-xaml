@@ -226,6 +226,38 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ScrollIntoViewAndVerify(scene, geometry, 0, 0, viewport);
     }
 
+    void ItemsWrapGridEstimationNavigationIntegrationTests::VerifyScrollIntoViewOfFarItemsInGroupsWithZeroHeightHeaders()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(600, 600));
+
+        // Eight groups of 30 items (10 lines of 50) whose headers take no space: every group is 500 high.
+        GroupedGeometry geometry;
+        geometry.groupSizes = { 30, 30, 30, 30, 30, 30, 30, 30 };
+        geometry.stackingLines = 3;
+        geometry.itemVirt = 50;
+        geometry.itemStack = 100;
+        geometry.headerVirt = 0;
+        geometry.inlineHeaders = true;
+        geometry.scrollsVertically = true;
+
+        auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='320' Height='300'", c_verticallyScrolledPanel, c_itemSetters,
+            L"<Setter Property='Height' Value='0'/>");
+
+        double viewport = 0;
+        RunOnUIThread([&]() { viewport = scene.viewer->ViewportHeight; });
+        VERIFY_ARE_EQUAL(300.0, viewport);
+
+        // The anchor item is estimated from its group's header, which has no height. Only "the item is realized and fully
+        // in view" is checked: WrappingLayoutStrategyImpl::EstimateContainerLocation replaces a header extent of 0 by the
+        // average header extent, which is not 0 when no header has a size, so a group reached by ScrollIntoView is laid out
+        // below its logical position. Once fixed, ScrollIntoViewAndVerify (every realized container at its logical
+        // position) should hold here too.
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(5) + 17, true, viewport, geometry.itemVirt);
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(2) + 4, true, viewport, geometry.itemVirt);
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(7) + 29, true, viewport, geometry.itemVirt);
+    }
+
     void ItemsWrapGridEstimationNavigationIntegrationTests::VerifyZoomOutAtGroupHeaderResolvesTheItemBelowThePoint()
     {
         TestCleanupWrapper cleanup;

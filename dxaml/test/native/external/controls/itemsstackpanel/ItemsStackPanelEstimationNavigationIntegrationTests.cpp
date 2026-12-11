@@ -209,6 +209,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ScrollIntoViewAndVerify(scene, geometry, 7, 29, viewport);
         ScrollIntoViewAndVerify(scene, geometry, 3, 0, viewport);
         ScrollIntoViewAndVerify(scene, geometry, 0, 0, viewport);
+        // Only the first group's header is realized now: the target group is the one right after it, so its header is
+        // placed one group extent after the realized header.
+        ScrollIntoViewAndVerify(scene, geometry, 1, 10, viewport);
     }
 
     void ItemsStackPanelEstimationNavigationIntegrationTests::VerifyScrollIntoViewOfFarItemsInEqualGroupsWithParallelHeaders()
@@ -241,6 +244,86 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ScrollIntoViewAndVerify(scene, geometry, 7, 29, viewport);
         ScrollIntoViewAndVerify(scene, geometry, 3, 0, viewport);
         ScrollIntoViewAndVerify(scene, geometry, 0, 0, viewport);
+    }
+
+    void ItemsStackPanelEstimationNavigationIntegrationTests::VerifyScrollIntoViewOfFarItemsInGroupsWithZeroHeightHeaders()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(600, 600));
+
+        // Eight groups of 30 items of 40 whose headers take no space: every group is 1200 high.
+        GroupedGeometry geometry;
+        geometry.groupSizes = { 30, 30, 30, 30, 30, 30, 30, 30 };
+        geometry.stackingLines = 1;
+        geometry.itemVirt = 40;
+        geometry.itemStack = 0;
+        geometry.headerVirt = 0;
+        geometry.inlineHeaders = true;
+        geometry.scrollsVertically = true;
+
+        auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='300' Height='300'", c_verticalPanel, c_verticalItemSetters,
+            L"<Setter Property='Height' Value='0'/>");
+
+        double viewport = 0;
+        RunOnUIThread([&]() { viewport = scene.viewer->ViewportHeight; });
+        VERIFY_ARE_EQUAL(300.0, viewport);
+
+        // The anchor item is estimated from its group's header, which has no height. Only "the item is realized and fully
+        // in view" is checked: when no header has a size, StackingLayoutStrategyImpl::GetAverageHeaderSize falls back to a
+        // non-zero default, and both the estimated header positions and EstimateContainerLocation (which replaces a header
+        // extent of 0 by that average) use it, so a group reached by ScrollIntoView is laid out below its logical position.
+        // Once fixed, ScrollIntoViewAndVerify (every realized container at its logical position) should hold here too.
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(5) + 17, true, viewport, geometry.itemVirt);
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(2) + 3, true, viewport, geometry.itemVirt);
+        ScrollIntoViewAndVerifyFullyVisible(scene, geometry.FirstItemIndex(7) + 29, true, viewport, geometry.itemVirt);
+    }
+
+    void ItemsStackPanelEstimationNavigationIntegrationTests::VerifyGroupedJumpsWithParallelHeadersTallerThanTheirItems()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(600, 600));
+
+        // 80 wide, 100 high headers beside groups of one or two items of 40: every group is as high as its header (100).
+        GroupedGeometry geometry;
+        geometry.groupSizes = std::vector<int>(40, 1);
+        for (size_t group = 1; group < geometry.groupSizes.size(); group += 2)
+        {
+            geometry.groupSizes[group] = 2;
+        }
+        geometry.stackingLines = 1;
+        geometry.itemVirt = 40;
+        geometry.itemStack = 0;
+        geometry.headerVirt = 100;
+        geometry.headerStack = 80;
+        geometry.inlineHeaders = false;
+        geometry.scrollsVertically = true;
+
+        auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='300' Height='300'",
+            L"<ItemsStackPanel GroupHeaderPlacement='Left' CacheLength='0'/>",
+            c_verticalItemSetters,
+            L"<Setter Property='Width' Value='80'/><Setter Property='Height' Value='100'/>");
+
+        double viewport = 0;
+        double extent = 0;
+        RunOnUIThread([&]()
+        {
+            viewport = scene.viewer->ViewportHeight;
+            extent = scene.viewer->ExtentHeight;
+        });
+        VERIFY_ARE_EQUAL(300.0, viewport);
+
+        // The last realized group ends with its header, not with its items: the groups after it start after the header.
+        LOG_OUTPUT(L"Extent %.1f, expected %.1f", extent, static_cast<double>(geometry.TotalExtent()));
+        VERIFY_ARE_EQUAL(static_cast<double>(geometry.TotalExtent()), extent);
+
+        JumpAndVerify(scene, geometry, 0, viewport);
+        JumpAndVerify(scene, geometry, 1250, viewport);
+        JumpAndVerify(scene, geometry, 3700, viewport);
+        JumpAndVerify(scene, geometry, 2020, viewport);
+
+        RunOnUIThread([&]() { extent = scene.viewer->ExtentHeight; });
+        LOG_OUTPUT(L"Extent %.1f, expected %.1f", extent, static_cast<double>(geometry.TotalExtent()));
+        VERIFY_ARE_EQUAL(static_cast<double>(geometry.TotalExtent()), extent);
     }
 
     void ItemsStackPanelEstimationNavigationIntegrationTests::VerifyStickyHeaderStaysPinnedAfterJumps()
@@ -373,6 +456,81 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]() { extent = scene.viewer->ExtentHeight; });
         LOG_OUTPUT(L"Extent %.1f, expected %.1f", extent, static_cast<double>(geometry.TotalExtent()));
         VERIFY_ARE_EQUAL(static_cast<double>(geometry.TotalExtent()), extent);
+    }
+
+    void ItemsStackPanelEstimationNavigationIntegrationTests::VerifyCollapsedGroupHeaderLeavesTheEstimatedExtentOfOtherGroupsUnchanged()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(600, 600));
+
+        // 20 equal groups: header 30 + 5 items of 40 = 230 each, 4600 in total. Only the first groups are realized; the
+        // extent of the others is estimated from the sizes of the realized headers and items.
+        GroupedGeometry geometry;
+        geometry.groupSizes = std::vector<int>(20, 5);
+        geometry.stackingLines = 1;
+        geometry.itemVirt = 40;
+        geometry.itemStack = 0;
+        geometry.headerVirt = 30;
+        geometry.inlineHeaders = true;
+        geometry.scrollsVertically = true;
+
+        auto scene = LoadGrouped(MakeNumberedGroups(geometry.groupSizes), L"Width='300' Height='300'", c_verticalPanel, c_verticalItemSetters, c_verticalHeaderSetters);
+
+        double viewport = 0;
+        double extentBefore = 0;
+        RunOnUIThread([&]()
+        {
+            viewport = scene.viewer->ViewportHeight;
+            extentBefore = scene.viewer->ExtentHeight;
+        });
+        VERIFY_ARE_EQUAL(300.0, viewport);
+        LOG_OUTPUT(L"Extent before %.1f, expected %.1f", extentBefore, static_cast<double>(geometry.TotalExtent()));
+        VERIFY_ARE_EQUAL(static_cast<double>(geometry.TotalExtent()), extentBefore);
+
+        // Collapse the (realized) header of the first group: it no longer takes any space.
+        bool collapsed = false;
+        RunOnUIThread([&]()
+        {
+            auto header = FindHeader(scene.list, scene.groups->GetAt(0));
+            if (header)
+            {
+                header->Visibility = xaml::Visibility::Collapsed;
+                collapsed = true;
+            }
+        });
+        VERIFY_IS_TRUE(collapsed);
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The first group's items move up by the header's height, the second group follows right after them.
+        double extentAfter = 0;
+        wf::Point firstItem = {};
+        wf::Point secondHeader = {};
+        wf::Point firstItemOfSecondGroup = {};
+        bool realized = false;
+        RunOnUIThread([&]()
+        {
+            extentAfter = scene.viewer->ExtentHeight;
+            auto item0 = dynamic_cast<xaml::UIElement^>(scene.list->ContainerFromIndex(0));
+            auto item5 = dynamic_cast<xaml::UIElement^>(scene.list->ContainerFromIndex(5));
+            auto header1 = FindHeader(scene.list, scene.groups->GetAt(1));
+            realized = item0 && item5 && header1;
+            if (realized)
+            {
+                firstItem = ItemsCoverage::Origin(item0, scene.panel);
+                secondHeader = ItemsCoverage::Origin(header1, scene.panel);
+                firstItemOfSecondGroup = ItemsCoverage::Origin(item5, scene.panel);
+            }
+        });
+        VERIFY_IS_TRUE(realized);
+        LOG_OUTPUT(L"Item 0 at %.1f, header 1 at %.1f, item 5 at %.1f", firstItem.Y, secondHeader.Y, firstItemOfSecondGroup.Y);
+        VERIFY_ARE_EQUAL(0.0f, firstItem.Y);
+        VERIFY_ARE_EQUAL(200.0f, secondHeader.Y);
+        VERIFY_ARE_EQUAL(230.0f, firstItemOfSecondGroup.Y);
+
+        // The collapsed header has no size, so it must not count as a header size when the extent of the unrealized groups
+        // is estimated: they keep their 230, and the extent only loses the collapsed header's 30.
+        LOG_OUTPUT(L"Extent after %.1f, expected %.1f", extentAfter, static_cast<double>(geometry.TotalExtent() - geometry.headerVirt));
+        VERIFY_ARE_EQUAL(static_cast<double>(geometry.TotalExtent() - geometry.headerVirt), extentAfter);
     }
 
     void ItemsStackPanelEstimationNavigationIntegrationTests::VerifyKeyboardNavigationAtTheEndOfTheLastGroups()
