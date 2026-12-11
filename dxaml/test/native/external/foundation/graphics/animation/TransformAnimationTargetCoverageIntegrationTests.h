@@ -53,7 +53,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(VerifyColorAnimationOfAnotherColorAnimationsToRunsToCompletion)
-        TEST_METHOD_PROPERTY(L"Description", L"A ColorAnimation that animates the To value of another ColorAnimation (one with a local To value and one without) begins and completes, and stopping it gives the animated animation back its own To value (or none).")
+        TEST_METHOD_PROPERTY(L"Description", L"A ColorAnimation that animates the To value of another ColorAnimation (one with a To value set in code, one with a To value given as a Color object element in markup, and one without) begins and completes, and stopping it gives the animated animation back its own To value (or none).")
     END_TEST_METHOD()
 };
 

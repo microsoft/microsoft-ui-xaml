@@ -84,6 +84,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(VerifyDragUIContentFromDisplayedBitmapImage)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that a drag still completes with the requested operation when DragUI content is set from a BitmapImage that is already displayed by an Image element")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(ValidateDragOperationDeferral)
                 TEST_METHOD_PROPERTY(L"Description", L"Validate DragOperationDeferral working correctly")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")

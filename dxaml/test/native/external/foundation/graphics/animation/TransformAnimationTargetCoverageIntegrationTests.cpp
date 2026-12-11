@@ -1053,26 +1053,31 @@ void TransformAnimationTargetCoverageIntegrationTests::VerifyColorAnimationOfAno
     TestCleanupWrapper cleanup;
     const auto& wh = TestServices::WindowHelper;
 
-    // The To value of a ColorAnimation is itself an animatable Color property. An animation of it (with and without a local
-    // To value) runs to completion, and stopping it gives the animated animation back its own To value.
+    // The To value of a ColorAnimation is itself an animatable Color property. An animation of it (with a To value set in code,
+    // with a To value given as a Color object element in markup, and without a To value) runs to completion, and stopping it
+    // gives the animated animation back its own To value.
     Border^ border = nullptr;
     ColorAnimation^ withTo = nullptr;
     ColorAnimation^ withoutTo = nullptr;
+    ColorAnimation^ withMarkupTo = nullptr;
     Storyboard^ animatesWithTo = nullptr;
     Storyboard^ animatesWithoutTo = nullptr;
+    Storyboard^ animatesWithMarkupTo = nullptr;
     auto completed = std::make_shared<std::atomic<int>>(0);
     auto release = wil::scope_exit([&]()
     {
         ReleaseOnUIThread([&]()
         {
-            for (Storyboard^ storyboard : { animatesWithTo, animatesWithoutTo })
+            for (Storyboard^ storyboard : { animatesWithTo, animatesWithoutTo, animatesWithMarkupTo })
             {
                 if (storyboard != nullptr) { storyboard->Stop(); }
             }
             animatesWithTo = nullptr;
             animatesWithoutTo = nullptr;
+            animatesWithMarkupTo = nullptr;
             withTo = nullptr;
             withoutTo = nullptr;
+            withMarkupTo = nullptr;
             border = nullptr;
             wh->WindowContent = nullptr;
         });
@@ -1090,8 +1095,13 @@ void TransformAnimationTargetCoverageIntegrationTests::VerifyColorAnimationOfAno
         withTo = MakeColorAnimation(brush, 10 * c_oneSecond);
         withTo->To = Argb(0xFF, 0, 0x80, 0);
         withoutTo = MakeColorAnimation(brush, 10 * c_oneSecond);
+        withMarkupTo = safe_cast<ColorAnimation^>(xaml_markup::XamlReader::Load(
+            L"<ColorAnimation xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Duration='0:0:10'>"
+            L"<ColorAnimation.To><Color>#FF008000</Color></ColorAnimation.To></ColorAnimation>"));
+        Storyboard::SetTarget(withMarkupTo, brush);
+        Storyboard::SetTargetProperty(withMarkupTo, L"Color");
 
-        for (ColorAnimation^ target : { withTo, withoutTo })
+        for (ColorAnimation^ target : { withTo, withoutTo, withMarkupTo })
         {
             auto animation = ref new ColorAnimation();
             animation->Duration = DurationHelper::FromTimeSpan(Ticks(c_oneSecond / 4));
@@ -1101,32 +1111,39 @@ void TransformAnimationTargetCoverageIntegrationTests::VerifyColorAnimationOfAno
             Storyboard::SetTargetProperty(animation, L"To");
             auto storyboard = MakeStoryboard({ animation });
             storyboard->Completed += ref new wf::EventHandler<Platform::Object^>([completed](Platform::Object^, Platform::Object^) { ++*completed; });
-            (target == withTo ? animatesWithTo : animatesWithoutTo) = storyboard;
+            (target == withTo ? animatesWithTo : (target == withoutTo ? animatesWithoutTo : animatesWithMarkupTo)) = storyboard;
         }
     });
     wh->WaitForIdle();
 
     HRESULT beginWithTo = E_FAIL;
     HRESULT beginWithoutTo = E_FAIL;
+    HRESULT beginWithMarkupTo = E_FAIL;
     RunOnUIThread([&]()
     {
         beginWithTo = HResultOf([&]() { animatesWithTo->Begin(); });
         beginWithoutTo = HResultOf([&]() { animatesWithoutTo->Begin(); });
+        beginWithMarkupTo = HResultOf([&]() { animatesWithMarkupTo->Begin(); });
     });
     VERIFY_ARE_EQUAL(S_OK, beginWithTo);
     VERIFY_ARE_EQUAL(S_OK, beginWithoutTo);
-    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return completed->load() >= 2; }, 600), L"Both animations of a To value complete.");
+    VERIFY_ARE_EQUAL(S_OK, beginWithMarkupTo);
+    VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return completed->load() >= 3; }, 600), L"The three animations of a To value complete.");
 
     bool withToRestored = false;
     bool withoutToRestored = false;
+    bool withMarkupToRestored = false;
     RunOnUIThread([&]()
     {
         animatesWithTo->Stop();
         animatesWithoutTo->Stop();
+        animatesWithMarkupTo->Stop();
         withToRestored = withTo->To != nullptr && ColorIs(withTo->To->Value, Argb(0xFF, 0, 0x80, 0));
         withoutToRestored = withoutTo->To == nullptr;
+        withMarkupToRestored = withMarkupTo->To != nullptr && ColorIs(withMarkupTo->To->Value, Argb(0xFF, 0, 0x80, 0));
     });
     VERIFY_IS_TRUE(withToRestored, L"Stopping the animation restores the local To value.");
+    VERIFY_IS_TRUE(withMarkupToRestored, L"Stopping the animation restores the To value given in markup.");
     VERIFY_IS_TRUE(withoutToRestored, L"Stopping the animation leaves an unset To unset.");
 }
 
