@@ -43,7 +43,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(VerifyBareThemeAnimationBaseFromMarkupHasNoTimelinesToBegin)
-        TEST_METHOD_PROPERTY(L"Description", L"A ThemeAnimationBase created by its activation factory or from markup reports every interface it lists and its runtime class name, keeps attached property values set on it, and a storyboard that contains one cannot begin because the base class creates no timelines (Begin fails); the storyboard stays stopped.")
+        TEST_METHOD_PROPERTY(L"Description", L"A ThemeAnimationBase created by its activation factory or from markup reports every interface it lists and its runtime class name, keeps attached property values set on it, and a storyboard that contains one cannot begin (Begin fails); the storyboard stays stopped.")
     END_TEST_METHOD()
 };
 

@@ -998,7 +998,7 @@ void TransformAnimationTargetCoverageIntegrationTests::VerifyDoubleAnimationWith
     wh->WaitForIdle();
     VERIFY_IS_NOT_NULL(bar);
 
-    LOG_OUTPUT(L"An object animation holds the double value 30 for a minute.");
+    LOG_OUTPUT(L"An object animation holds the double value 30 for ten minutes.");
     RunOnUIThread([&]()
     {
         auto discrete = ref new ObjectAnimationUsingKeyFrames();

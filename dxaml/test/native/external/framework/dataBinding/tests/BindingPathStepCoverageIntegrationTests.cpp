@@ -24,7 +24,6 @@ using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 
 using InteropTypeName = ::Windows::UI::Xaml::Interop::TypeName;
-using InteropTypeKind = ::Windows::UI::Xaml::Interop::TypeKind;
 using ::Windows::Foundation::Collections::PropertySet;
 
 namespace

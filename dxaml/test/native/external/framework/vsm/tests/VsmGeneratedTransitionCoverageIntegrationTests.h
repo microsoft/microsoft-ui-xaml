@@ -43,7 +43,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyVisualTransitionStoryboardDurationDecidesWhetherTransitionIsInstant)
-            TEST_METHOD_PROPERTY(L"Description", L"A VisualTransition whose storyboard has a zero duration, also with AutoReverse, completes the state change synchronously; one with a non-zero Duration, AutoReverse, RepeatBehavior of Forever or a duration, or a Forever Duration, does not complete until its storyboard ends or is interrupted.")
+            TEST_METHOD_PROPERTY(L"Description", L"A VisualTransition whose storyboard has a zero duration (also with AutoReverse) or a repeat count of zero completes the state change synchronously; one with a non-zero Duration, AutoReverse, a RepeatBehavior of Forever, of a duration or of a huge count of a tiny duration, or a Forever Duration with an animation, does not complete synchronously.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyGoToCurrentStateWithoutTransitionsStopsInfiniteStateStoryboard)

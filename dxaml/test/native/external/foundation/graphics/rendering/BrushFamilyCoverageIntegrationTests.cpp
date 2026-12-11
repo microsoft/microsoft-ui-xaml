@@ -92,19 +92,12 @@ namespace
     void VerifyBrushOrder(BrushCollection^ brushes, const std::vector<Brush^>& expected)
     {
         VERIFY_ARE_EQUAL(static_cast<unsigned int>(expected.size()), brushes->Size);
-        if (brushes->Size != expected.size())
-        {
-            return;
-        }
 
         unsigned int iterated = 0;
         for (Brush^ brush : brushes)
         {
             VERIFY_IS_TRUE(iterated < expected.size());
-            if (iterated < expected.size())
-            {
-                VERIFY_IS_TRUE(ControlHelper::AreSameObject(expected[iterated], brush));
-            }
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(expected[iterated], brush));
             ++iterated;
         }
         VERIFY_ARE_EQUAL(static_cast<unsigned int>(expected.size()), iterated);
@@ -122,13 +115,10 @@ namespace
     {
         auto solid = dynamic_cast<SolidColorBrush^>(brush);
         VERIFY_IS_NOT_NULL(solid);
-        if (solid != nullptr)
-        {
-            VERIFY_ARE_EQUAL(0xFF, solid->Color.A);
-            VERIFY_ARE_EQUAL(r, solid->Color.R);
-            VERIFY_ARE_EQUAL(g, solid->Color.G);
-            VERIFY_ARE_EQUAL(b, solid->Color.B);
-        }
+        VERIFY_ARE_EQUAL(0xFF, solid->Color.A);
+        VERIFY_ARE_EQUAL(r, solid->Color.R);
+        VERIFY_ARE_EQUAL(g, solid->Color.G);
+        VERIFY_ARE_EQUAL(b, solid->Color.B);
     }
 
     ComPtr<abi_comp::ICompositionBrush> AsAbiCompositionBrush(Platform::Object^ brush)
@@ -189,10 +179,6 @@ void BrushFamilyCoverageIntegrationTests::VerifyLinearGradientBrushAngleFactoryS
     });
 
     VERIFY_ARE_EQUAL(ARRAYSIZE(angles), brushes.size());
-    if (brushes.size() != ARRAYSIZE(angles))
-    {
-        return;
-    }
 
     RunOnUIThread([&]()
     {
@@ -356,10 +342,7 @@ void BrushFamilyCoverageIntegrationTests::VerifyBrushCollectionInsertAtOrderingA
         VerifySolidColor(brushes->GetAt(1), 0xFF, 0x00, 0x00);
         auto insertedGradient = dynamic_cast<LinearGradientBrush^>(brushes->GetAt(2));
         VERIFY_IS_NOT_NULL(insertedGradient);
-        if (insertedGradient != nullptr)
-        {
-            VERIFY_ARE_EQUAL(2u, insertedGradient->GradientStops->Size);
-        }
+        VERIFY_ARE_EQUAL(2u, insertedGradient->GradientStops->Size);
         VerifySolidColor(brushes->GetAt(3), 0x00, 0xFF, 0x00);
         VerifySolidColor(brushes->GetAt(4), 0x00, 0x00, 0xFF);
     });
@@ -481,15 +464,7 @@ void BrushFamilyCoverageIntegrationTests::VerifyXamlCompositionBrushBaseOnElemen
     {
         VERIFY_SUCCEEDED(::Microsoft::WRL::MakeAndInitialize<PrivateOverridesCompositionBrush>(&outer));
         ComPtr<abi_media::IBrush> abiBrush;
-        if (outer)
-        {
-            VERIFY_SUCCEEDED(outer.As(&abiBrush));
-        }
-        if (!abiBrush)
-        {
-            outer.Reset();
-            return;
-        }
+        VERIFY_SUCCEEDED(outer.As(&abiBrush));
         brush = reinterpret_cast<Brush^>(abiBrush.Get());
         failing = MakeBorder(nullptr, 40);
         succeeding = MakeBorder(nullptr, 40);
@@ -501,10 +476,6 @@ void BrushFamilyCoverageIntegrationTests::VerifyXamlCompositionBrushBaseOnElemen
     wh->WaitForIdle();
     VERIFY_IS_NOT_NULL(outer.Get());
     VERIFY_IS_NOT_NULL(panel);
-    if (!outer || panel == nullptr)
-    {
-        return;
-    }
 
     LOG_OUTPUT(L"OnElementConnected fails: painting a live element with the brush fails with that error.");
     HRESULT failedHr = S_OK;
@@ -589,10 +560,7 @@ void BrushFamilyCoverageIntegrationTests::VerifyXamlCompositionBrushBasePerXamlR
         VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(perRootBrush)->QueryInterface(IID_PPV_ARGS(&privates)));
         auto xamlRoot = host->XamlRoot;
         VERIFY_IS_NOT_NULL(xamlRoot);
-        if (!privates || !redBrush || xamlRoot == nullptr)
-        {
-            return;
-        }
+        VERIFY_IS_NOT_NULL(redBrush.Get());
         VERIFY_SUCCEEDED(privates->SetBrushForXamlRoot(reinterpret_cast<IInspectable*>(xamlRoot), redBrush.Get()));
 
         perRootBorder = MakeBorder(perRootBrush, c_size);
@@ -604,10 +572,6 @@ void BrushFamilyCoverageIntegrationTests::VerifyXamlCompositionBrushBasePerXamlR
     wh->WaitForIdle();
     VERIFY_IS_NOT_NULL(perRootBorder);
     VERIFY_IS_TRUE(privates.Get() != nullptr);
-    if (perRootBorder == nullptr || !privates)
-    {
-        return;
-    }
 
     RunOnUIThread([&]()
     {
@@ -683,12 +647,9 @@ void BrushFamilyCoverageIntegrationTests::VerifyAnimatedSharedXamlCompositionBru
         LOG_OUTPUT(L"The animated element has its own brush with the animated opacity.");
         auto copy = animatedBorder->Background;
         VERIFY_IS_NOT_NULL(copy);
-        if (copy != nullptr)
-        {
-            VERIFY_IS_FALSE(ControlHelper::AreSameObject(shared, copy));
-            VERIFY_IS_NOT_NULL(dynamic_cast<XamlCompositionBrushBase^>(copy));
-            VERIFY_ARE_EQUAL(0.5, copy->Opacity);
-        }
+        VERIFY_IS_FALSE(ControlHelper::AreSameObject(shared, copy));
+        VERIFY_IS_NOT_NULL(dynamic_cast<XamlCompositionBrushBase^>(copy));
+        VERIFY_ARE_EQUAL(0.5, copy->Opacity);
 
         LOG_OUTPUT(L"The other element still uses the shared brush, which is unchanged.");
         VERIFY_IS_TRUE(ControlHelper::AreSameObject(shared, untouchedBorder->Background));
@@ -794,7 +755,8 @@ void BrushFamilyCoverageIntegrationTests::VerifyImageBrushWithNanTransformStillL
 
     RunOnUIThread([&]() { brush->Transform = ref new MatrixTransform(); });
     wh->WaitForIdle();
-    auto capture = CaptureElement(border, 1.0);
+    // The image may be decoded again for the new transform: capture until the brush is drawn.
+    auto capture = CaptureElementWhen(border, 100, 25, 25, [](uint32_t pixel) { return IsOpaque(pixel); });
     VERIFY_ARE_EQUAL(100, capture->width);
     VERIFY_ARE_EQUAL(100, capture->height);
     for (int y : { 25, 75 })
@@ -803,9 +765,21 @@ void BrushFamilyCoverageIntegrationTests::VerifyImageBrushWithNanTransformStillL
         {
             const uint32_t pixel = capture->pixels[static_cast<size_t>(y) * capture->width + x];
             LOG_OUTPUT(L"Pixel (%d, %d) = %08x", x, y, pixel);
-            VERIFY_IS_TRUE((pixel >> 24) == 0xFF);
+            VERIFY_IS_TRUE(IsOpaque(pixel));
         }
     }
+    // The checker image has two tones, so a row across the element shows at least two different colors.
+    std::vector<uint32_t> colors;
+    for (int x = 0; x < capture->width; ++x)
+    {
+        const uint32_t pixel = capture->pixels[static_cast<size_t>(50) * capture->width + x];
+        if (std::find(colors.begin(), colors.end(), pixel) == colors.end())
+        {
+            colors.push_back(pixel);
+        }
+    }
+    LOG_OUTPUT(L"%d different colors in row 50", static_cast<int>(colors.size()));
+    VERIFY_IS_TRUE(colors.size() >= 2);
 }
 
 void BrushFamilyCoverageIntegrationTests::VerifyElementWithTransform3DKeepsRenderingAfterADeviceReset()

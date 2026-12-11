@@ -7,6 +7,7 @@
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <GuardedUIThreadHelpers.h>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -107,7 +108,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             xaml_shapes::Rectangle^ target = nullptr;
             xaml_media::SolidColorBrush^ brush = nullptr;
             xaml::VisualStateGroup^ group = nullptr;
-            std::shared_ptr<int> changedCount = std::make_shared<int>(0);
+            std::shared_ptr<std::atomic<int>> changedCount = std::make_shared<std::atomic<int>>(0);
         };
 
         struct Sample
@@ -412,7 +413,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             return s.originX == 1.0 && s.originY == 0.5;
         });
         VERIFY_IS_TRUE(applied);
-        VERIFY_ARE_EQUAL(0, *h.changedCount);
+        VERIFY_ARE_EQUAL(0, h.changedCount->load());
 
         GoToState(h, L"Base", true);
         const bool restored = WaitForConditionOnUIThread([&]()
@@ -454,7 +455,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_ARE_EQUAL(0.0, s.originY);
             VERIFY_IS_TRUE(IsColor(s.color, 0x80, 0x80, 0x80));
         }
-        VERIFY_ARE_EQUAL(0, *h.changedCount);
+        VERIFY_ARE_EQUAL(0, h.changedCount->load());
 
         LOG_OUTPUT(L"The transition completes into the state, and still nothing was animated.");
         const bool reachedState = WaitForConditionOnUIThread([&]() { return CurrentStateName(h) == L"EmptyKeyFrames"; }, c_longPollTicks);
@@ -551,8 +552,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             // A repeat count of zero makes the storyboard last no time at all.
             { L"RepeatZeroCount", L"Duration='0:0:1' RepeatBehavior='0x'", L"", true },
             // The total length is the iteration length times the repeat count: the shortest representable duration repeated a
-            // the shortest representable duration repeated a huge number of times is far from zero, where dividing by the
-            // count would make it vanish.
+            // huge number of times is far from zero, where dividing by the count would make it vanish.
             { L"RepeatHugeCount", L"Duration='0:0:0.0000001' RepeatBehavior='300000000000000000000000000000000000000x'", L"", false },
             // An empty storyboard of unlimited duration may be completed at once; one with an animation is not.
             { L"DurationForever", L"Duration='Forever'",

@@ -132,12 +132,13 @@ void StoryboardLifecycleCoverageIntegrationTests::VerifyNestedStoryboardRejectsC
     wh->WaitForIdle();
     VERIFY_IS_NOT_NULL(rect);
 
-    // The parent starts one second after Begin; the nested storyboard then needs 0.3 s to reach its end value.
+    // The parent starts three seconds after Begin (a margin for the checks made before it starts); the nested storyboard then
+    // needs 0.3 s to reach its end value.
     RunOnUIThread([&]()
     {
         inner = MakeWidthStoryboard(rect, 3000000);
         outer = ref new Storyboard();
-        outer->BeginTime = Ticks(10000000);
+        outer->BeginTime = Ticks(30000000);
         outer->Children->Append(inner);
         outer->Begin();
     });
@@ -283,18 +284,19 @@ void StoryboardLifecycleCoverageIntegrationTests::VerifyRunningStoryboardKeepsAd
         });
     });
 
-    // One dependent animation (the width) and one independent one (a translation) of three seconds in one storyboard.
+    // One dependent animation (the width) and one independent one (a translation) of six seconds in one storyboard, long
+    // enough that it is still running when it is paused.
     auto completedCount = std::make_shared<std::atomic<int>>(0);
     RunOnUIThread([&]()
     {
         rect = MakeRectangle();
         translate = ref new TranslateTransform();
         rect->RenderTransform = translate;
-        storyboard = MakeWidthStoryboard(rect, 30000000);
+        storyboard = MakeWidthStoryboard(rect, 60000000);
         auto slide = ref new DoubleAnimation();
         slide->From = 0.0;
         slide->To = 100.0;
-        slide->Duration = DurationHelper::FromTimeSpan(Ticks(30000000));
+        slide->Duration = DurationHelper::FromTimeSpan(Ticks(60000000));
         Storyboard::SetTarget(slide, translate);
         Storyboard::SetTargetProperty(slide, L"X");
         storyboard->Children->Append(slide);

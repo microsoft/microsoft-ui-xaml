@@ -374,7 +374,12 @@ void StrokeHitTestCoverageIntegrationTests::VerifyRoundJoinStrokeHitTestFollowsC
         }
     });
     Canvas^ root = ShowShapes(shapes);
-    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+    auto release = wil::scope_exit([&]()
+    {
+        // The cases hold handles of the shapes too; the shapes vector keeps them alive until they are released on the UI thread.
+        for (auto& item : corners) { item.shape = nullptr; }
+        ReleaseShapes(root, shapes);
+    });
 
     HitChecker checker;
     RunOnUIThread([&]()
@@ -482,7 +487,12 @@ void StrokeHitTestCoverageIntegrationTests::VerifyStartAndEndLineCapsStrokeHitTe
         }
     });
     Canvas^ root = ShowShapes(shapes);
-    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+    auto release = wil::scope_exit([&]()
+    {
+        // The cases hold handles of the shapes too; the shapes vector keeps them alive until they are released on the UI thread.
+        for (auto& item : lines) { item.shape = nullptr; }
+        ReleaseShapes(root, shapes);
+    });
 
     // Points beyond the end of the line: outward distance u and sideways distance v, with the pen radius 20.
     struct Probe { double u; double v; };
@@ -556,7 +566,12 @@ void StrokeHitTestCoverageIntegrationTests::VerifyDashCapsStrokeHitTestShapes()
         }
     });
     Canvas^ root = ShowShapes(shapes);
-    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+    auto release = wil::scope_exit([&]()
+    {
+        // The cases hold handles of the shapes too; the shapes vector keeps them alive until they are released on the UI thread.
+        for (auto& item : lines) { item.shape = nullptr; }
+        ReleaseShapes(root, shapes);
+    });
 
     // Dashes cover [100, 120], [160, 180], [220, 240], ... Points beyond the end of the dash at 180 (outward u,
     // sideways v), and before the start of the dash at 220.
@@ -632,7 +647,12 @@ void StrokeHitTestCoverageIntegrationTests::VerifyHairpinJoinsStrokeHitTestExten
         }
     });
     Canvas^ root = ShowShapes(shapes);
-    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+    auto release = wil::scope_exit([&]()
+    {
+        // The cases hold handles of the shapes too; the shapes vector keeps them alive until they are released on the UI thread.
+        for (auto& item : hairpins) { item.shape = nullptr; }
+        ReleaseShapes(root, shapes);
+    });
 
     HitChecker checker;
     RunOnUIThread([&]()
@@ -763,7 +783,12 @@ void StrokeHitTestCoverageIntegrationTests::VerifyDashedClosedFiguresStrokeHitTe
         }
     });
     Canvas^ root = ShowShapes(shapes);
-    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+    auto release = wil::scope_exit([&]()
+    {
+        // The cases hold handles of the shapes too; the shapes vector keeps them alive until they are released on the UI thread.
+        for (auto& item : figures) { item.shape = nullptr; }
+        ReleaseShapes(root, shapes);
+    });
 
     HitChecker checker;
     RunOnUIThread([&]()
@@ -845,7 +870,12 @@ void StrokeHitTestCoverageIntegrationTests::VerifyCurvedStrokeHitTestMatchesDist
         }
     });
     Canvas^ root = ShowShapes(shapes);
-    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+    auto release = wil::scope_exit([&]()
+    {
+        // The cases hold handles of the shapes too; the shapes vector keeps them alive until they are released on the UI thread.
+        for (auto& item : curves) { item.shape = nullptr; }
+        ReleaseShapes(root, shapes);
+    });
 
     HitChecker checker;
     std::vector<int> comparedPerCurve;
@@ -915,7 +945,12 @@ void StrokeHitTestCoverageIntegrationTests::VerifyCuspedLoopedAndSCurvedCubicStr
         }
     });
     Canvas^ root = ShowShapes(shapes);
-    auto release = wil::scope_exit([&]() { ReleaseShapes(root, shapes); });
+    auto release = wil::scope_exit([&]()
+    {
+        // The cases hold handles of the shapes too; the shapes vector keeps them alive until they are released on the UI thread.
+        for (auto& item : curves) { item.shape = nullptr; }
+        ReleaseShapes(root, shapes);
+    });
 
     HitChecker checker;
     std::vector<int> comparedPerCurve;
@@ -1062,12 +1097,13 @@ void StrokeHitTestCoverageIntegrationTests::VerifyThinAndDegenerateStrokesStroke
     xaml_shapes::Path^ thinCurved = nullptr;
     xaml_shapes::Path^ tinyDashes = nullptr;
     xaml_shapes::Path^ point = nullptr;
+    xaml_shapes::Path^ pointSegment = nullptr;
     xaml_shapes::Path^ zeroRadiusArc = nullptr;
     auto release = wil::scope_exit([&]()
     {
         ReleaseOnUIThread([&]()
         {
-            thin = thinCurved = tinyDashes = point = zeroRadiusArc = nullptr;
+            thin = thinCurved = tinyDashes = point = pointSegment = zeroRadiusArc = nullptr;
             root = nullptr;
             wh->WindowContent = nullptr;
         });
@@ -1080,12 +1116,14 @@ void StrokeHitTestCoverageIntegrationTests::VerifyThinAndDegenerateStrokesStroke
             L"  <Path x:Name='thinCurved' Data='M 300,50 L 500,50 Q 550,100 600,50' Stroke='Red' StrokeThickness='0.3'/>"
             L"  <Path x:Name='tinyDashes' Data='M 50,250 L 350,250' Stroke='Red' StrokeThickness='20' StrokeDashArray='0.001 0.001'/>"
             L"  <Path x:Name='point' Data='M 450,250' Stroke='Red' StrokeThickness='10'/>"
+            L"  <Path x:Name='pointSegment' Data='M 450,350 L 460,350' Stroke='Red' StrokeThickness='10'/>"
             L"  <Path x:Name='zeroRadiusArc' Data='M 50,400 A 0,0 0 0 1 150,400' Stroke='Red' StrokeThickness='10'/>"
             L"</Canvas>").c_str())));
         thin = safe_cast<Path^>(root->FindName(L"thin"));
         thinCurved = safe_cast<Path^>(root->FindName(L"thinCurved"));
         tinyDashes = safe_cast<Path^>(root->FindName(L"tinyDashes"));
         point = safe_cast<Path^>(root->FindName(L"point"));
+        pointSegment = safe_cast<Path^>(root->FindName(L"pointSegment"));
         zeroRadiusArc = safe_cast<Path^>(root->FindName(L"zeroRadiusArc"));
         wh->WindowContent = root;
     });
@@ -1105,22 +1143,26 @@ void StrokeHitTestCoverageIntegrationTests::VerifyThinAndDegenerateStrokesStroke
         checker.Expect(IsPointHit(root, thinCurved, 550, 75), true, L"0.3 thick line, along the curve");
         checker.Expect(IsPointHit(root, thinCurved, 400, 55), false, L"0.3 thick line, 5 from the line");
 
-        // Dashes much shorter than the tolerance leave no gaps.
+        // Dashes much shorter than the tolerance leave no gaps: points at several fractions of a dash period apart all hit.
         for (double x : { 60.0, 120.0, 200.0, 280.0, 340.0 })
         {
-            checker.Expect(IsPointHit(root, tinyDashes, static_cast<float>(x), 250), true, DescribePoint(L"tiny dashes, on the line", x, 250));
+            for (double fraction : { 0.0, 0.025, 0.05, 0.075 })
+            {
+                checker.Expect(IsPointHit(root, tinyDashes, static_cast<float>(x + fraction), 250), true, DescribePoint(L"tiny dashes, on the line", x + fraction, 250));
+            }
             checker.Expect(IsPointHit(root, tinyDashes, static_cast<float>(x), 265), false, DescribePoint(L"tiny dashes, 15 from the line", x, 265));
         }
 
-        // A figure with a single point has no stroke.
+        // A figure with a single point has no stroke, while a figure with one short segment and the same pen is hit.
         checker.Expect(IsPointHit(root, point, 450, 250), false, L"single point figure");
+        checker.Expect(IsPointHit(root, pointSegment, 455, 350), true, L"single short segment figure");
 
         // An arc with a zero radius is drawn as a straight line from its start to its end.
         checker.Expect(IsPointHit(root, zeroRadiusArc, 100, 400), true, L"zero radius arc, middle");
         checker.Expect(IsPointHit(root, zeroRadiusArc, 60, 400), true, L"zero radius arc, near the start");
         checker.Expect(IsPointHit(root, zeroRadiusArc, 100, 407), false, L"zero radius arc, 7 from the line");
     });
-    checker.Verify(20);
+    checker.Verify(36);
 }
 
 void StrokeHitTestCoverageIntegrationTests::VerifyFourEntryDashArrayAndNegligibleDashOffsetsStrokeHitTestFollowDashPattern()
