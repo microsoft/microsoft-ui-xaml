@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "GeometryCoverageIntegrationTests.h"
 #include "../GraphicsCoverageTestHelpers.h"
+#include "../HitTestCoverageHelpers.h"
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <cmath>
@@ -169,18 +170,6 @@ namespace
         VERIFY_IS_TRUE(std::abs(matrix.M11 - m11) <= tolerance && std::abs(matrix.M12) <= tolerance
             && std::abs(matrix.M21) <= tolerance && std::abs(matrix.M22 - m22) <= tolerance
             && std::abs(matrix.OffsetX - offsetX) <= tolerance && std::abs(matrix.OffsetY - offsetY) <= tolerance);
-    }
-
-    bool IsPointHit(UIElement^ subtree, UIElement^ element, float x, float y)
-    {
-        const wf::Point hostPoint = element->TransformToVisual(nullptr)->TransformPoint(wf::Point(x, y));
-        return ContainsElement(VisualTreeHelper::FindElementsInHostCoordinates(hostPoint, subtree), element);
-    }
-
-    bool IsRectHit(UIElement^ subtree, UIElement^ element, float x, float y, float size)
-    {
-        const wf::Point hostPoint = element->TransformToVisual(nullptr)->TransformPoint(wf::Point(x, y));
-        return ContainsElement(VisualTreeHelper::FindElementsInHostCoordinates(wf::Rect(hostPoint.X, hostPoint.Y, size, size), subtree), element);
     }
 
     void VerifyFinite(const wf::Point& point)

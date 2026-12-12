@@ -194,6 +194,7 @@
     <ClInclude Include="listbox\SelectorCoverageIntegrationTests.h" />
     <ClInclude Include="listpickerflyout\ListPickerFlyoutIntegrationTests.h" />
     <ClInclude Include="listviewbaseconnectedanimations\ListViewBaseConnectedAnimationTests.h" />
+    <ClInclude Include="listviewbaseconnectedanimations\TryStartConnectedAnimationOperationCoverageIntegrationTests.h" />
     <ClInclude Include="listviewbaseheaderitem\ListViewBaseHeaderItemIntegrationTests.h" />
     <ClInclude Include="listviewbaseheaderitem\ListViewHeaderItemCoverageIntegrationTests.h" />
     <ClInclude Include="listviewbaseheaderitem\ListViewBaseHeaderItemPeerCoverageIntegrationTests.h" />
@@ -408,6 +409,7 @@
     <ClCompile Include="listbox\SelectorCoverageIntegrationTests.cpp" />
     <ClCompile Include="listpickerflyout\ListPickerFlyoutIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseconnectedanimations\ListViewBaseConnectedAnimationTests.cpp" />
+    <ClCompile Include="listviewbaseconnectedanimations\TryStartConnectedAnimationOperationCoverageIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseheaderitem\ListViewBaseHeaderItemIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseheaderitem\ListViewHeaderItemCoverageIntegrationTests.cpp" />
     <ClCompile Include="listviewbaseheaderitem\ListViewBaseHeaderItemPeerCoverageIntegrationTests.cpp" />
