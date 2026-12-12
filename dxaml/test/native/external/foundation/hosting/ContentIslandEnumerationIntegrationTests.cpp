@@ -287,6 +287,60 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return ReadIslandsUntil(ih, scene, [expected](const IslandList& list) { return list.count == expected; });
         }
 
+        // A windowed popup's island is enumerated as soon as the popup opens, but its window, and so the island, is only
+        // sized by a later render walk, which can come after Opened (e.g. on RS5). Waits (bounded) for the popup island's
+        // StateChanged reporting at least the given size, then polls for it in case the event wait timed out.
+        IslandList ReadIslandsUntilPopupSized(IslandHelper^ ih, const std::shared_ptr<PopupScene>& scene, float minWidth, float minHeight)
+        {
+            using Microsoft::UI::Content::ContentIsland;
+            using Microsoft::UI::Content::ContentIslandStateChangedEventArgs;
+
+            auto isSized = [minWidth, minHeight](ContentIsland^ island)
+            {
+                return island->ActualSize.x >= minWidth && island->ActualSize.y >= minHeight;
+            };
+            auto sized = std::make_shared<Event>();
+            ContentIsland^ popupIsland = nullptr;
+            wf::EventRegistrationToken token = {};
+            ReadIslandsUntilCount(ih, scene, 2u);
+            RunOnIsland(ih, [&]()
+            {
+                auto islands = ih->GetAllContentIslands();
+                popupIsland = islands->Size > 1 ? dynamic_cast<ContentIsland^>(islands->GetAt(1)) : nullptr;
+                if (popupIsland != nullptr)
+                {
+                    token = popupIsland->StateChanged += ref new wf::TypedEventHandler<ContentIsland^, ContentIslandStateChangedEventArgs^>(
+                        [sized, isSized](ContentIsland^ island, ContentIslandStateChangedEventArgs^ args)
+                        {
+                            if (args->DidActualSizeChange && isSized(island))
+                            {
+                                sized->Set();
+                            }
+                        });
+                    // Subscribed and checked on the UI thread, which raises StateChanged, so no size change is missed.
+                    if (isSized(popupIsland))
+                    {
+                        sized->Set();
+                    }
+                }
+            });
+            bool signaled = false;
+            if (popupIsland != nullptr)
+            {
+                signaled = sized->WaitForNoThrow(std::chrono::milliseconds(5000));
+                RunOnIsland(ih, [&]()
+                {
+                    popupIsland->StateChanged -= token;
+                    popupIsland = nullptr;
+                });
+            }
+            LOG_OUTPUT(L"Popup island sized (StateChanged): %d", signaled);
+            return ReadIslandsUntil(ih, scene, [minWidth, minHeight](const IslandList& list)
+            {
+                return list.count == 2 && list.secondWidth >= minWidth && list.secondHeight >= minHeight;
+            });
+        }
+
         struct Resolution
         {
             bool hasIsland = false;
@@ -383,7 +437,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"(3) A windowed popup adds its own island after the main one.");
         VERIFY_IS_TRUE(SetPopupOpen(ih, scene->windowedPopup, true));
-        list = ReadIslandsUntilCount(ih, scene, 2u);
+        list = ReadIslandsUntilPopupSized(ih, scene, c_popupChildWidth, c_popupChildHeight);
         VERIFY_ARE_EQUAL(2u, list.count);
         VERIFY_IS_TRUE(list.firstIsMainIsland);
         VERIFY_IS_TRUE(list.secondDiffersFromFirst);
@@ -488,7 +542,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         VERIFY_IS_TRUE(SetPopupOpen(ih, scene->constrainedPopup, true));
         VERIFY_IS_TRUE(SetPopupOpen(ih, scene->windowedPopup, true));
-        VERIFY_ARE_EQUAL(2u, ReadIslandsUntilCount(ih, scene, 2u).count);
+        VERIFY_ARE_EQUAL(2u, ReadIslandsUntilPopupSized(ih, scene, c_popupChildWidth, c_popupChildHeight).count);
 
         Resolution inMain, inPopup, inPopupNotFollowed, inConstrained, detached;
         HWND mainRoot = nullptr;
