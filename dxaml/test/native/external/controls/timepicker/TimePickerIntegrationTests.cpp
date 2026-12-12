@@ -703,6 +703,84 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void TimePickerIntegrationTests::ValidateAutomationNameDoesNotDuplicateParentLabel()
+    {
+        TestCleanupWrapper cleanup;
+
+        // TimePickerAutomationPeer must remain in the UIA Control/Content views so that
+        // AutomationProperties (Name, LabeledBy, HelpText, AutomationId, etc.) and IsEnabled()
+        // work properly on the picker peer. The inner FlyoutButton must not repeat the parent
+        // label so Narrator announces the label once (GitHub issue #8296).
+        auto timePicker = SetupTimePickerTest();
+
+        auto verifyFlyoutButtonName = [](xaml_controls::Button^ flyoutButton, const wchar_t* excludedLabel, bool expectSelectedTime)
+        {
+            auto flyoutButtonPeer = Microsoft::UI::Xaml::Automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(flyoutButton);
+            Platform::String^ flyoutButtonName = flyoutButtonPeer->GetName();
+            LOG_OUTPUT(L"FlyoutButton automation name: \"%s\"", flyoutButtonName != nullptr ? flyoutButtonName->Data() : L"");
+            VERIFY_IS_NOT_NULL(flyoutButtonName);
+            VERIFY_IS_TRUE(flyoutButtonName->Length() > 0);
+            VERIFY_IS_TRUE(flyoutButtonName->Data()[0] != L' ');
+            VERIFY_IS_TRUE(flyoutButtonName->Data()[flyoutButtonName->Length() - 1] != L' ');
+            VERIFY_IS_TRUE(wcsstr(flyoutButtonName->Data(), excludedLabel) == nullptr);
+            if (!expectSelectedTime)
+            {
+                VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"time picker", flyoutButtonName) == 0);
+            }
+            else
+            {
+                VERIFY_IS_TRUE(wcsstr(flyoutButtonName->Data(), L"30") != nullptr);
+            }
+        };
+
+        RunOnUIThread([&]()
+        {
+            auto timePickerPeer = Microsoft::UI::Xaml::Automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(timePicker);
+            auto flyoutButton = GetFlyoutButtonFromTimePicker(timePicker);
+            VERIFY_IS_NOT_NULL(flyoutButton);
+
+            // Picker peer remains in UIA Control/Content views and accurately reports IsEnabled.
+            VERIFY_IS_TRUE(timePickerPeer->IsControlElement());
+            VERIFY_IS_TRUE(timePickerPeer->IsContentElement());
+            VERIFY_IS_TRUE(timePickerPeer->IsEnabled());
+            timePicker->IsEnabled = false;
+            VERIFY_IS_FALSE(timePickerPeer->IsEnabled());
+            timePicker->IsEnabled = true;
+            VERIFY_IS_TRUE(timePickerPeer->IsEnabled());
+
+            // SetupTimePickerTest sets Header = "TimePickerTest". Verify null vs non-null time and dynamic Header updates.
+            timePicker->SelectedTime = nullptr;
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"TimePickerTest", timePickerPeer->GetName()) == 0);
+            verifyFlyoutButtonName(flyoutButton, L"TimePickerTest", false);
+
+            wf::TimeSpan selectedTime = {};
+            selectedTime.Duration = (11LL * 60 + 30) * 60 * 10000000LL;
+            timePicker->SelectedTime = ref new Platform::Box<wf::TimeSpan>(selectedTime);
+            verifyFlyoutButtonName(flyoutButton, L"TimePickerTest", true);
+
+            timePicker->Header = L"UpdatedTimeHeader";
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"UpdatedTimeHeader", timePickerPeer->GetName()) == 0);
+            verifyFlyoutButtonName(flyoutButton, L"UpdatedTimeHeader", true);
+
+            // Verify AutomationProperties.LabeledBy takes precedence over Header and updates dynamically.
+            auto labelTextBlock = ref new xaml_controls::TextBlock();
+            labelTextBlock->Text = L"TimePickerLabel";
+            safe_cast<xaml_controls::Grid^>(TestServices::WindowHelper->WindowContent)->Children->Append(labelTextBlock);
+            xaml_automation::AutomationProperties::SetLabeledBy(timePicker, labelTextBlock);
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"TimePickerLabel", timePickerPeer->GetName()) == 0);
+            verifyFlyoutButtonName(flyoutButton, L"TimePickerLabel", true);
+
+            // Verify AutomationProperties.Name takes precedence and updates dynamically without stale button names.
+            xaml_automation::AutomationProperties::SetName(timePicker, L"TimePickerName");
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"TimePickerName", timePickerPeer->GetName()) == 0);
+            verifyFlyoutButtonName(flyoutButton, L"TimePickerName", true);
+
+            xaml_automation::AutomationProperties::SetName(timePicker, L"UpdatedTimePickerName");
+            VERIFY_IS_TRUE(Platform::String::CompareOrdinal(L"UpdatedTimePickerName", timePickerPeer->GetName()) == 0);
+            verifyFlyoutButtonName(flyoutButton, L"UpdatedTimePickerName", true);
+        });
+    }
+
     void TimePickerIntegrationTests::SetTime(xaml_controls::TimePicker^ timePicker, wf::TimeSpan time)
     {
 #if WI_IS_FEATURE_PRESENT(Feature_DateTimePickerNullVisualization)

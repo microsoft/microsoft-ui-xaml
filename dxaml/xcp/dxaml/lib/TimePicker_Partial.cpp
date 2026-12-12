@@ -1927,19 +1927,10 @@ _Check_return_ HRESULT TimePicker::RefreshFlyoutButtonAutomationName()
 {
     if (m_tpFlyoutButton.Get())
     {
-        wrl_wrappers::HString strParentAutomationName;
-        IFC_RETURN(DirectUI::AutomationProperties::GetNameStatic(this, strParentAutomationName.ReleaseAndGetAddressOf()));
-        if (strParentAutomationName.Length() == 0)
-        {
-            ctl::ComPtr<IInspectable> spHeaderAsInspectable;
-            IFC_RETURN(get_Header(&spHeaderAsInspectable));
-            if (spHeaderAsInspectable)
-            {
-                IFC_RETURN(FrameworkElement::GetStringFromObject(spHeaderAsInspectable.Get(), strParentAutomationName.ReleaseAndGetAddressOf()));
-            }
-        }
-        LPCWSTR pszParent = strParentAutomationName.GetRawBuffer(NULL);
-
+        // Do not duplicate the parent's label (AutomationProperties.Name / LabeledBy / Header)
+        // on the inner FlyoutButton: TimePickerAutomationPeer stays in UIA Control View and
+        // dynamically resolves the label via GetNameCore(), so repeating it here causes Narrator
+        // to announce the label twice (GitHub issue #8296).
         wrl_wrappers::HString strSelectedValue;
         IFC_RETURN(GetSelectedTimeAsString(strSelectedValue.GetAddressOf()));
         LPCWSTR pszSelectedValue = strSelectedValue.GetRawBuffer(NULL);
@@ -1949,24 +1940,51 @@ _Check_return_ HRESULT TimePicker::RefreshFlyoutButtonAutomationName()
         LPCWSTR pszMsgFormat = strMsgFormat.GetRawBuffer(NULL);
 
         WCHAR szBuffer[MAX_PATH] = {};
-        int cchBuffer = 0;
+        DWORD cchBuffer = 0;
         
         ctl::ComPtr<wf::IReference<wf::TimeSpan>> selectedTime;
         IFC_RETURN(get_SelectedTime(&selectedTime));
 
         if (selectedTime)
         {
-            cchBuffer = FormatMsg(szBuffer, pszMsgFormat, pszParent, pszSelectedValue);
+            cchBuffer = FormatMsg(szBuffer, pszMsgFormat, L"", pszSelectedValue);
         }
         else
         {
-            cchBuffer = FormatMsg(szBuffer, pszMsgFormat, pszParent, L"");
+            cchBuffer = FormatMsg(szBuffer, pszMsgFormat, L"", L"");
         }
 
-        // no charater wrote, szBuffer is blank don't update NameProperty
-        if (cchBuffer > 0)
+        // Normalize ASCII spaces left behind by empty placeholders (trim leading/trailing
+        // spaces and collapse consecutive spaces) while preserving locale formatting characters.
+        unsigned int writeIndex = 0;
+        bool prevWasSpace = true;
+        for (DWORD readIndex = 0; readIndex < cchBuffer; ++readIndex)
         {
-            IFC_RETURN(DirectUI::AutomationProperties::SetNameStatic(m_tpFlyoutButton.Cast<Button>(), wrl_wrappers::HStringReference(szBuffer).Get()));
+            const WCHAR ch = szBuffer[readIndex];
+            if (ch == L' ')
+            {
+                if (!prevWasSpace)
+                {
+                    szBuffer[writeIndex++] = ch;
+                    prevWasSpace = true;
+                }
+            }
+            else
+            {
+                szBuffer[writeIndex++] = ch;
+                prevWasSpace = false;
+            }
+        }
+        if (writeIndex > 0 && szBuffer[writeIndex - 1] == L' ')
+        {
+            --writeIndex;
+        }
+        szBuffer[writeIndex] = L'\0';
+
+        // no charater wrote, szBuffer is blank don't update NameProperty
+        if (writeIndex > 0)
+        {
+            IFC_RETURN(DirectUI::AutomationProperties::SetNameStatic(m_tpFlyoutButton.Cast<Button>(), wrl_wrappers::HStringReference(szBuffer, writeIndex).Get()));
         }
     }
     return S_OK;
