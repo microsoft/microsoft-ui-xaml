@@ -1452,6 +1452,301 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" + content + "</DataTemplate>");
         }
 
+        // Scenario: remove an ItemsRepeater from the visual tree and run GC before mutating its ItemsSource across
+        //           Clear (Reset), RemoveAt (Remove), Insert (Add), count-changing Replace, WinRT IObservableVector
+        //           (VectorChanged), a rooted shared ItemsSourceView, a C# ItemsRepeater subclass (live mutation plus
+        //           detached GC against a rooted ItemsSourceView), and an unrooted SelectionModel sharing a rooted
+        //           ItemsSourceView; also verify a strongly referenced detached repeater stays synchronized on re-attach.
+        // Expected: none of the collection mutations throw E_FAIL (0x80004005), live C# subclass mutations update
+        //           elements, rooted shared ItemsSourceViews still track collection updates, and a strongly referenced
+        //           detached repeater reflects mutations cleanly once re-attached.
+        // A failure means: InspectingDataSource, ItemsRepeater, or SelectionNode delivered collection changes through a
+        //                  raw-this delegate to a GC-unreachable peer whose realized children fail GetPeerPrivate with E_FAIL.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that mutating an ItemsSource after detaching an ItemsRepeater and running GC does not throw E_FAIL.")]
+        public void VerifyDetachedRepeaterItemsSourceChangesAfterGCDoNotThrow()
+        {
+            Border host = null;
+            DataTemplate template = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                host = new Border();
+                template = CreateDataTemplate("<TextBlock Text='{Binding}' Height='20'/>");
+                Content = host;
+            });
+            IdleSynchronizer.Wait();
+
+            static void CollectUntilCollected(params WeakReference[] targets)
+            {
+                const int maxAttempts = 5;
+                for (int attempt = 0; attempt < maxAttempts; ++attempt)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+
+                    bool anyAlive = false;
+                    foreach (var target in targets)
+                    {
+                        if (target.IsAlive)
+                        {
+                            anyAlive = true;
+                            break;
+                        }
+                    }
+
+                    if (!anyAlive)
+                    {
+                        return;
+                    }
+                }
+            }
+
+            void AttachDetachGCAndMutate(object source, Action mutateAfterGC, bool useDerivedRepeater = false, Action<ItemsRepeater> verifyWhileLive = null)
+            {
+                WeakReference weakRepeater = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    ItemsRepeater repeater = useDerivedRepeater ? new DerivedItemsRepeater() : new ItemsRepeater();
+                    repeater.ItemsSource = source;
+                    repeater.ItemTemplate = template;
+                    weakRepeater = new WeakReference(repeater);
+                    host.Child = repeater;
+                    Content.UpdateLayout();
+                    Verify.IsNotNull(repeater.TryGetElement(0), "Initial items should be realized before detach.");
+                    verifyWhileLive?.Invoke(repeater);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    host.Child = null;
+                });
+                IdleSynchronizer.Wait();
+
+                // Force GC and immediately mutate on the same UI-thread tick while ReferenceTrackerManager
+                // has marked the detached peers unreachable and DeleteInstanceOnUIThread has not yet drained.
+                RunOnUIThread.Execute(() =>
+                {
+                    CollectUntilCollected(weakRepeater);
+                    Verify.IsFalse(weakRepeater.IsAlive,
+                        "Detached ItemsRepeater must not be kept alive by collection-change subscriptions.");
+                    mutateAfterGC();
+                });
+                IdleSynchronizer.Wait();
+            }
+
+            // Case 1: ObservableCollection Clear() (Reset) after detach + GC.
+            var itemsClear = new ObservableCollection<string> { "Item 1", "Item 2", "Item 3" };
+            AttachDetachGCAndMutate(itemsClear, () =>
+            {
+                Verify.AreEqual(0, CaptureHResult(() => itemsClear.Clear()),
+                    "Clear() after detaching ItemsRepeater and running GC must not throw E_FAIL.");
+            });
+
+            // Case 2: ObservableCollection RemoveAt and Insert, plus count-changing Replace (ViewManager Replace children loop).
+            var itemsMutate = new ObservableCollection<string> { "Item 1", "Item 2", "Item 3" };
+            AttachDetachGCAndMutate(itemsMutate, () =>
+            {
+                Verify.AreEqual(0, CaptureHResult(() => itemsMutate.RemoveAt(0)),
+                    "RemoveAt(0) after detach + GC must not throw E_FAIL.");
+                Verify.AreEqual(0, CaptureHResult(() => itemsMutate.Insert(0, "Inserted")),
+                    "Insert(0) after detach + GC must not throw E_FAIL.");
+            });
+
+            var customReplaceSource = new Common.CustomItemsSource(new List<int> { 0, 1, 2, 3 });
+            AttachDetachGCAndMutate(customReplaceSource, () =>
+            {
+                Verify.AreEqual(0, CaptureHResult(() => customReplaceSource.Replace(index: 0, oldCount: 2, newCount: 1, reset: false)),
+                    "Count-changing Replace after detach + GC must not throw E_FAIL.");
+            });
+
+            // Case 3: Rooted shared ItemsSourceView while detached ItemsRepeater becomes GC-unreachable.
+            var itemsSharedView = new ObservableCollection<string> { "Item 1", "Item 2", "Item 3" };
+            ItemsSourceView sharedView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                sharedView = new ItemsSourceView(itemsSharedView);
+            });
+            AttachDetachGCAndMutate(sharedView, () =>
+            {
+                Verify.AreEqual(0, CaptureHResult(() => itemsSharedView.Clear()),
+                    "Clear() with rooted ItemsSourceView and GC-unreachable ItemsRepeater must not throw E_FAIL.");
+                Verify.AreEqual(0, sharedView.Count, "Rooted ItemsSourceView must still observe collection updates.");
+            });
+            GC.KeepAlive(sharedView);
+
+            // Case 4: WinRT IObservableVector<object> (InspectingDataSource::OnVectorChanged) after detach + GC.
+            var observableVector = new Common.WinRTCollection(new object[] { "Vec 1", "Vec 2", "Vec 3" });
+            AttachDetachGCAndMutate(observableVector, () =>
+            {
+                Verify.AreEqual(0, CaptureHResult(() => observableVector.RemoveAt(0)),
+                    "IObservableVector.RemoveAt(0) after detach + GC must not throw E_FAIL.");
+                Verify.AreEqual(0, CaptureHResult(() => observableVector.Clear()),
+                    "IObservableVector.Clear() after detach + GC must not throw E_FAIL.");
+            });
+
+            // Case 5: C# subclass (DerivedItemsRepeater) with a rooted ItemsSourceView exercises both live
+            //         make_weak + get_self delivery and weak-expired skipping on a composed managed subclass.
+            var itemsDerived = new ObservableCollection<string> { "Sub 1", "Sub 2", "Sub 3" };
+            ItemsSourceView derivedView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                derivedView = new ItemsSourceView(itemsDerived);
+            });
+            AttachDetachGCAndMutate(
+                derivedView,
+                () =>
+                {
+                    Verify.AreEqual(0, CaptureHResult(() => itemsDerived.Clear()),
+                        "Clear() after detaching a C# ItemsRepeater subclass with a rooted ItemsSourceView must not throw E_FAIL.");
+                    Verify.AreEqual(0, derivedView.Count, "Rooted ItemsSourceView for C# subclass must still observe Clear().");
+                },
+                useDerivedRepeater: true,
+                verifyWhileLive: (repeater) =>
+                {
+                    itemsDerived.Insert(0, "LiveInsert");
+                    Content.UpdateLayout();
+                    var first = repeater.TryGetElement(0) as TextBlock;
+                    Verify.IsNotNull(first, "Live C# subclass should realize newly inserted item.");
+                    Verify.AreEqual("LiveInsert", first.Text, "Live C# subclass should deliver CollectionChanged via weak handler.");
+                });
+            GC.KeepAlive(derivedView);
+
+            // Case 6: Unrooted SelectionModel sharing a rooted ItemsSourceView must not touch dead tracker refs
+            //         or raise SelectionChanged after GC marks it unreachable.
+            var itemsSelection = new ObservableCollection<string> { "Sel 1", "Sel 2", "Sel 3" };
+            ItemsSourceView selectionView = null;
+            WeakReference weakSelectionModel = null;
+            bool expectNoSelectionCallback = false;
+            bool selectionChangedAfterGC = false;
+            RunOnUIThread.Execute(() =>
+            {
+                selectionView = new ItemsSourceView(itemsSelection);
+                var selectionModel = new SelectionModel { Source = selectionView };
+                selectionModel.SelectionChanged += (_, _) =>
+                {
+                    if (expectNoSelectionCallback)
+                    {
+                        selectionChangedAfterGC = true;
+                    }
+                };
+                selectionModel.Select(0);
+                weakSelectionModel = new WeakReference(selectionModel);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                CollectUntilCollected(weakSelectionModel);
+                Verify.IsFalse(weakSelectionModel.IsAlive,
+                    "Unrooted SelectionModel should be collected before mutating the shared ItemsSourceView.");
+                expectNoSelectionCallback = true;
+
+                Verify.AreEqual(0, CaptureHResult(() => itemsSelection.Clear()),
+                    "Clear() with rooted ItemsSourceView and GC-unreachable SelectionModel must not throw.");
+                Verify.IsFalse(selectionChangedAfterGC,
+                    "GC-unreachable SelectionModel must not raise SelectionChanged from a rooted ItemsSourceView.");
+                Verify.AreEqual(0, selectionView.Count, "Rooted ItemsSourceView must still observe Clear() after SelectionModel GC.");
+            });
+            IdleSynchronizer.Wait();
+            GC.KeepAlive(selectionView);
+
+            // Case 7: Standalone unrooted ItemsSourceView (INotifyCollectionChanged and IObservableVector) must not
+            //         raise CollectionChanged into managed handlers after GC marks the view unreachable.
+            var standaloneIncc = new ObservableCollection<string> { "A", "B" };
+            var standaloneVector = new Common.WinRTCollection(new object[] { "X", "Y" });
+            WeakReference weakInccView = null;
+            WeakReference weakVectorView = null;
+            bool expectNoViewCallback = false;
+            bool viewCallbackAfterGC = false;
+            RunOnUIThread.Execute(() =>
+            {
+                var inccView = new ItemsSourceView(standaloneIncc);
+                inccView.CollectionChanged += (_, _) =>
+                {
+                    if (expectNoViewCallback)
+                    {
+                        viewCallbackAfterGC = true;
+                    }
+                };
+                weakInccView = new WeakReference(inccView);
+
+                var vectorView = new ItemsSourceView(standaloneVector);
+                vectorView.CollectionChanged += (_, _) =>
+                {
+                    if (expectNoViewCallback)
+                    {
+                        viewCallbackAfterGC = true;
+                    }
+                };
+                weakVectorView = new WeakReference(vectorView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                CollectUntilCollected(weakInccView, weakVectorView);
+                Verify.IsFalse(weakInccView.IsAlive, "Unrooted INotifyCollectionChanged ItemsSourceView should be collected.");
+                Verify.IsFalse(weakVectorView.IsAlive, "Unrooted IObservableVector ItemsSourceView should be collected.");
+                expectNoViewCallback = true;
+
+                Verify.AreEqual(0, CaptureHResult(() => standaloneIncc.Clear()),
+                    "Clear() after unrooted ItemsSourceView GC must not throw.");
+                Verify.AreEqual(0, CaptureHResult(() => standaloneVector.Clear()),
+                    "IObservableVector.Clear() after unrooted ItemsSourceView GC must not throw.");
+                Verify.IsFalse(viewCallbackAfterGC,
+                    "GC-unreachable ItemsSourceView must not raise CollectionChanged after GC.");
+            });
+            IdleSynchronizer.Wait();
+
+            // Case 8: Strongly referenced detached ItemsRepeater stays synchronized across GC and re-attach.
+            var itemsKept = new ObservableCollection<string> { "Item 1", "Item 2", "Item 3" };
+            ItemsRepeater keptRepeater = null;
+            RunOnUIThread.Execute(() =>
+            {
+                keptRepeater = new ItemsRepeater
+                {
+                    ItemsSource = itemsKept,
+                    ItemTemplate = template,
+                };
+                host.Child = keptRepeater;
+                Content.UpdateLayout();
+                Verify.IsNotNull(keptRepeater.TryGetElement(0));
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                host.Child = null;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                Verify.AreEqual(0, CaptureHResult(() => itemsKept.Clear()),
+                    "Clear() while detached repeater is strongly referenced must not throw.");
+                itemsKept.Add("Updated");
+
+                host.Child = keptRepeater;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(1, keptRepeater.ItemsSourceView.Count);
+                var elem = keptRepeater.TryGetElement(0) as TextBlock;
+                Verify.IsNotNull(elem, "Re-attached repeater should realize the updated item.");
+                Verify.AreEqual("Updated", elem.Text);
+                Verify.IsNull(keptRepeater.TryGetElement(1), "Cleared stale elements must not remain realized after re-attach.");
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
         private static int CaptureHResult(Action action)
         {
             try
@@ -1464,6 +1759,135 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 return e.HResult;
             }
             return 0;
+        }
+
+        // Scenario: scroll a repeater and then shrink its viewport so that its children include recycled containers and
+        //           realized containers whose child order differs from their item order; get the children in tab focus
+        //           order (the list the framework walks for Tab navigation) and walk it with C# and with the native
+        //           IIterator (GetMany batches, then past the end).
+        // Expected: the sequence is exactly the realized containers sorted by item index, without the recycled ones;
+        //           GetMany(0) does not advance, batches return the next elements, and at the end GetMany returns 0,
+        //           HasCurrent is false and MoveNext/Current fail with E_BOUNDS.
+        // A failure means: Tab navigation could visit recycled containers or items out of order.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ItemsRepeater's children in tab focus order are its realized children sorted by index, and the native iterator's GetMany batching and E_BOUNDS past the end.")]
+        public void VerifyChildrenInTabFocusOrderIteratorReturnsRealizedChildrenInIndexOrder()
+        {
+            TabOrderProbeRepeater repeater = null;
+            ScrollViewer scrollViewer = null;
+            var viewChanged = new ManualResetEvent(false);
+            EventHandler<ScrollViewerViewChangedEventArgs> onViewChanged = (sender, args) =>
+            {
+                if (!args.IsIntermediate)
+                {
+                    viewChanged.Set();
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new TabOrderProbeRepeater() {
+                    ItemsSource = Enumerable.Range(0, 50).Select(i => "Item #" + i).ToList(),
+                    ItemTemplate = CreateDataTemplateWithContent(@"<Button Height='50' Content='{Binding}'/>"),
+                    Layout = new StackLayout(),
+                    HorizontalCacheLength = 0,
+                    VerticalCacheLength = 0
+                };
+                scrollViewer = new ScrollViewer() { Content = repeater, Width = 200, Height = 400 };
+                scrollViewer.ViewChanged += onViewChanged;
+                Content = scrollViewer;
+                Content.UpdateLayout();
+                scrollViewer.ChangeView(null, 300, null, disableAnimation: true);
+            });
+
+            Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                scrollViewer.Height = 150;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var children = Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(repeater)).Select(i => (UIElement)VisualTreeHelper.GetChild(repeater, i)).ToList();
+                var expected = children.Where(c => repeater.GetElementIndex(c) >= 0).OrderBy(c => repeater.GetElementIndex(c)).ToList();
+                var expectedIndexes = expected.Select(c => repeater.GetElementIndex(c)).ToList();
+                var childOrderIndexes = children.Select(c => repeater.GetElementIndex(c)).Where(index => index >= 0).ToList();
+                Log.Comment($"Children: {children.Count}, realized: {expected.Count} [{string.Join(",", expectedIndexes)}], realized child order [{string.Join(",", childOrderIndexes)}]");
+                Verify.IsGreaterThan(children.Count, expected.Count, "Some children are recycled containers.");
+                Verify.IsGreaterThanOrEqual(expected.Count, 3, "Several containers are realized.");
+                // Precondition: the containers created first (for items 0..7) were recycled by the scroll and reused for
+                // higher items, so the realized children are NOT in index order. Without this, a tab order that just
+                // returned the children in child order would pass too.
+                Verify.IsFalse(childOrderIndexes.SequenceEqual(expectedIndexes), "The realized children are not already in index order.");
+                for (int i = 0; i < expected.Count; i++)
+                {
+                    Verify.AreEqual(expectedIndexes[0] + i, expectedIndexes[i], "The realized range is contiguous.");
+                    Verify.AreSame(expected[i], repeater.TryGetElement(expectedIndexes[i]));
+                }
+
+                var tabOrder = repeater.CallGetChildrenInTabFocusOrder();
+                Verify.IsNotNull(tabOrder);
+
+                var managed = tabOrder.ToList();
+                Verify.AreEqual(expected.Count, managed.Count, "C# enumeration returns only the realized children.");
+                for (int i = 0; i < expected.Count; i++)
+                {
+                    Verify.AreSame(expected[i], managed[i], $"Position {i} holds item {expectedIndexes[i]}.");
+                }
+
+                IntPtr iterator = Common.NativeIterator.First(tabOrder);
+                try
+                {
+                    var batch = new List<DependencyObject>();
+                    Verify.AreEqual(0, Common.NativeIterator.GetMany(iterator, 0, batch, out int hr), "GetMany(0)");
+                    Verify.AreEqual(0, hr);
+                    Verify.AreSame(expected[0], Common.NativeIterator.Current<DependencyObject>(iterator, out hr), "GetMany(0) does not advance.");
+                    Verify.AreEqual(0, hr);
+
+                    Verify.AreEqual(2, Common.NativeIterator.GetMany(iterator, 2, batch, out hr), "GetMany(2)");
+                    Verify.AreEqual(0, hr);
+                    Verify.AreSame(expected[0], batch[0]);
+                    Verify.AreSame(expected[1], batch[1]);
+
+                    batch.Clear();
+                    Verify.AreEqual(expected.Count - 2, Common.NativeIterator.GetMany(iterator, 100, batch, out hr), "GetMany returns the remaining children.");
+                    Verify.AreEqual(0, hr);
+                    for (int i = 2; i < expected.Count; i++)
+                    {
+                        Verify.AreSame(expected[i], batch[i - 2]);
+                    }
+
+                    batch.Clear();
+                    Verify.AreEqual(0, Common.NativeIterator.GetMany(iterator, 1, batch, out hr), "GetMany at the end.");
+                    Verify.AreEqual(0, hr);
+                    Verify.IsFalse(Common.NativeIterator.HasCurrent(iterator), "HasCurrent at the end.");
+                    Verify.AreEqual(E_BOUNDS, Common.NativeIterator.MoveNext(iterator, out _), "MoveNext at the end.");
+                    Verify.IsNull(Common.NativeIterator.Current<DependencyObject>(iterator, out hr), "Current at the end.");
+                    Verify.AreEqual(E_BOUNDS, hr);
+                }
+                finally
+                {
+                    if (iterator != IntPtr.Zero)
+                    {
+                        Marshal.Release(iterator);
+                    }
+                }
+
+                scrollViewer.ViewChanged -= onViewChanged;
+                Content = null;
+            });
+        }
+
+        private partial class TabOrderProbeRepeater : ItemsRepeater
+        {
+            public IEnumerable<DependencyObject> CallGetChildrenInTabFocusOrder()
+            {
+                return GetChildrenInTabFocusOrder();
+            }
         }
 
         private static void VerifyThrowsWithHResult(int expectedHResult, Action action, string context)

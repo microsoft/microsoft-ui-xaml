@@ -574,7 +574,7 @@
     "match": ["test infrastructure", "TAEF", "Helix", "flaky test", "test harness"]
   },
   "area-TextBlocks": {
-    "team": "team-Rendering",
+    "team": "team-Controls",
     "confidence": "medium",
     "match": ["TextBlock", "RichTextBlock", "text wrapping", "text trimming", "font fallback", "glyph"]
   },

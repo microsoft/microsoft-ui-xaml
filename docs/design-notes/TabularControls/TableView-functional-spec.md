@@ -25,7 +25,7 @@ full `DataGrid` replacement.
 |---|---|
 | PR 1 | Empty `Microsoft.UI.Xaml.Controls.Tabular.dll` scaffolding |
 | **PR 2 (this)** | Display-only baseline: columns/cells/headers, gridlines, density, row virtualization, leading-frozen columns, keyboard row-focus nav, read-only UIA peers |
-| PR 3 | Selection, single-column sort, filtering, grouping, hierarchical rows, column resize/reorder, nav-state; themed rendering. Shipped incrementally: selection, then the shaping engine with filter + sort, then grouping. |
+| PR 3 | Selection, single-column sort, filtering, grouping, column resize/reorder, nav-state; themed rendering. Shipped incrementally: selection, then the shaping engine with filter + sort, then grouping. |
 | PR 4 | Tests + `TableViewSamples` e2e app |
 
 ## Functional requirements
@@ -35,9 +35,11 @@ Each item notes the MLP/v1 vs deferred status and the delivering PR.
 ### Core control & data model
 - Explicit column model (no auto-generation). — **PR2**
 - `ObservableCollection`-backed `ItemsSource`; incremental add/remove/update. — **PR2** render · **PR3** shaped (sort/group)
-- Read-only by default (`IsReadOnly` = `true`). — **PR2**
+- Read-only: cells are display-only and there is no edit mode in V1 (see [Editing](#editing)). — **PR2**
 - Custom cell templates (`TableViewTemplateColumn`). — **PR2**
-- Grouped/banded sections, declared on the data source as `TableViewSource.GroupBy(keySelector)` rather than as a separate `GroupedItemsSource` property. — **PR3, shipped**
+- Built-in text column (`TableViewTextColumn`); a text cell is a `TableViewTemplateColumn` with a bound `TextBlock` and `SortMemberPath`. — *deferred to V2*
+- Grouped/banded sections, declared on the data as `CollectionViewSource.GroupDescriptions` rather than as a separate `GroupedItemsSource` property. (The table-specific `TableViewSource` of earlier previews is removed.) — **PR3, shipped**
+- `ICollectionView` / `CollectionViewSource.View` as `ItemsSource`, shown read-only as the view shapes it, including `CollectionGroups` (see [Grouping](#grouping)). — **implemented**
 
 ### Column capabilities
 - Width + `MinWidth`/`MaxWidth` (`Pixel` exact; `Auto` grows to the widest realized cell within a data set; `*` shares the viewport). — **PR2** · UI resize **PR3**
@@ -53,63 +55,79 @@ Each item notes the MLP/v1 vs deferred status and the delivering PR.
 - Leading-prefix frozen columns; trailing reserved. — **PR2** (leading) · trailing deferred
 - Multi-column sort. — *deferred (P2 / vNext)*
 
-### Row & hierarchy
+### Rows
 - Single + multi selection (Ctrl/Shift). — **PR3**
 - Per-row/cell context menus, column-header menus, and table fallback. See [Context menus](#context-menus). — **implemented**
 - Checkbox selection (File-Explorer-specific). — **PR3** / surface
-- Single-level grouping with expand/collapse group headers. — **PR3, shipped** (see [Grouping](#grouping))
-- Hierarchical rows from a flat source via `TableViewSource.ParentBy(keySelector, parentKeySelector)` / `ClearParentBy()`, no depth limit; row expand/collapse, `TableView.ExpandAllRows()` / `CollapseAllRows()`; per-row programmatic expand/collapse is out of scope for v1. See [Hierarchical data rows design](Hierarchical-Data-Rows-Parent-Key-Design.md). — **PR3**
-- Opt-in live shaping (`TableViewSource.IsLiveShaping`): reshapes when an item's `PropertyChanged` moves a sort, filter, group or parent value. — **PR3**
+- Grouping with expand/collapse group headers. — **PR3, shipped** (see [Grouping](#grouping))
+- Live shaping (reshaping when an item's `PropertyChanged` moves a sort, filter or group value). — *deferred: needs CVS live shaping; call `Refresh()`*
 - Row drag-drop, marquee selection. — *out of scope*
 
 ### Grouping
 
-Grouping is declared on the data source, not on the control: the control renders whatever shape
-the source publishes, so the same engine serves an app that never touches `TableView`.
+Grouping is declared on the data, not on the control: the control renders the groups a
+`CollectionViewSource` view publishes.
 
-- Single-level grouping via `TableViewSource.GroupBy(keySelector)`; `ClearGroupBy()` removes it.
-  A second `GroupBy` replaces the first — grouping axes never stack. — **shipped**
-- The group key is any object. Its **identity** is what buckets rows, and it must be a stable,
-  non-empty string. Value-typed keys (`String`, `Int32`, `Int64`, `Guid`, `Boolean`, enums) get a
-  built-in identity; a reference-typed key needs the
-  `GroupBy(keySelector, groupIdentitySelector)` overload. — **shipped**
-- An unresolvable or colliding group identity **fails fast** (`hresult_invalid_argument` on the
-  call that builds the projection). It does not silently fall back to an ungrouped table: a
-  grouping request that quietly did nothing is the harder bug to find. A `null` key and an
-  empty-string key are both unresolvable — `String` is a supported key type, but `""` is not a
-  usable identity — so an app grouping on a nullable or blank-able property supplies its own
-  fallback label. — **shipped**
-- Composition with the other shaping verbs is order-sensitive and deliberate: a sort declared
-  **before** `GroupBy` orders the groups themselves; a sort declared **after** `GroupBy` orders
-  rows **within** each group. A filter always runs first, and a group whose last row is filtered
-  out disappears. — **shipped**
+- Grouping via `CollectionViewSource.GroupDescriptions` (a `PropertyGroupDescription` path); each
+  further description nests subgroup headers. Clearing the descriptions removes it. — **shipped**
+- Groups are keyed by the **value** at the group path. — **shipped**
+- Composition: the view's `Filter` runs first, and a group whose last row is filtered out
+  disappears; `SortDescriptions` order rows within each group. The view regroups on `Refresh()`,
+  not on `PropertyChanged`. — **shipped**
 - Every group header is expand/collapse-capable: click or tap the band, or use the
   `ExpandCollapse` UIA pattern. `TableView.ExpandAllGroups()` / `CollapseAllGroups()` are the
   bulk programmatic counterparts and are no-ops when the source is not grouped. — **shipped**
-- Expansion is **intent keyed by group identity**, not state on a group object, so a collapse
-  survives a re-sort, a re-filter and a regroup that re-mints every group. Newly arriving groups
+- Expansion is **intent keyed by group key**, not state on a group object, so a collapse
+  survives a re-sort, a re-filter and a refresh that re-mints every group. Newly arriving groups
   inherit the current default rather than an intent nobody expressed. — **shipped**
 - Header presentation: `TableView.GroupHeaderTemplate` fills the content region of the
   control-owned `TableViewGroupHeader`, which keeps the chevron and the themed band. The template
-  binds against a `TableViewGroupInfo` projection (`Key`, `ItemCount`, `Level`, `IsExpandable`,
+  binds against a `TableViewGroupInfo` projection (`Key`, `ItemCount`, `IsExpandable`,
   `IsExpanded`, and the culture-formatted `KeyText` / `ItemCountText`). — **shipped**
 - Accessibility: `TableViewGroupHeaderAutomationPeer` exposes `ExpandCollapse` and `GridItem`; a
   non-expandable group reports `LeafNode` rather than dropping the pattern. — **shipped**
-- Per-group programmatic expand/collapse (by key, from app code), multi-level grouping, and
-  group-level aggregates/summaries. — *deferred*
+- Per-group programmatic expand/collapse (by key, from app code) and group-level
+  aggregates/summaries. — *deferred*
+- Pre-grouped data from an `ICollectionView`: when `ItemsSource` is a view with non-null
+  `CollectionGroups` (for example a `CollectionViewSource` with `IsSourceGrouped="True"`), each
+  `ICollectionViewGroup` becomes a group header over its `GroupItems`, in the view's order, and
+  item and group changes are followed. The view owns its shaping: TableView does not filter or
+  regroup it. A column sort writes the view's `SortDescriptions` when the view implements
+  `ICollectionViewShaping` (any `CollectionViewSource` view); for other views it raises `Sorting`
+  only so the app can sort the view.
+  Current-item synchronization is out of scope. — **implemented**
+
+  ```xml
+  <CollectionViewSource x:Name="PeopleByTeam" Source="{x:Bind ViewModel.Teams}" IsSourceGrouped="True"/>
+  <tabular:TableView ItemsSource="{x:Bind PeopleByTeam.View}">
+      <tabular:TableViewTemplateColumn Header="Name" SortMemberPath="Name">
+          <tabular:TableViewTemplateColumn.CellTemplate>
+              <DataTemplate>
+                  <TextBlock Text="{Binding Name}" Style="{StaticResource TableCellTextStyle}" />
+              </DataTemplate>
+          </tabular:TableViewTemplateColumn.CellTemplate>
+      </tabular:TableViewTemplateColumn>
+  </tabular:TableView>
+  ```
 - Incremental (non-rebuild) maintenance of a grouped projection: a source change under grouping
   currently rebuilds rather than splicing. Correct, but O(N) per change. — *deferred*
 
 ### Editing
-- Opt-in cell editing (`IsReadOnly = false` on the control; per-column `IsReadOnly`). — **cell editing**
-- Editors supplied by the column: `TableViewTextColumn` produces a `TextBox`; `TableViewTemplateColumn` uses `CellEditingTemplate`. — **cell editing**
-- Gestures: double-click / double-tap and `F2` begin an edit; `Enter` commits; `Tab` / `Shift+Tab` commit and edit the next / previous editable cell (a vetoed commit keeps the editor; selection follows a row wrap); `Esc` cancels unless consumed by the editor or used to dismiss its own menu. Focus leaving the editor and its owned flyouts/popups attempts a commit after focus settles; focus within that editing interaction keeps the edit open. Commit is re-evaluated after an editor-owned flyout/popup closes, and validation or an edit-ending veto can keep the edit open. — **cell editing**
-- Programmatic API: `CommitEdit()` and `CancelEdit()` close the open cell edit and return `false` when it stays open (veto or failed validation); read-only `IsEditing` reports whether a cell editor is open. Editing **starts only from user gestures**: there is no public `BeginEdit` and no public current-cell surface (`CurrentItem` / `CurrentColumn` / `SetCurrentCell`) in this release. — **cell editing** · programmatic begin + current cell *deferred* (land together when a scenario such as a context menu or view-model command needs them)
-- Vetoable lifecycle events `BeginningEdit` and `CellEditEnding`. Both are synchronous: a handler sets `Cancel` before it returns, and there is no `GetDeferral()`. `CellEditEnding` reports the outcome through `EditAction` and is raised for every close, so there is no separate post-close event. — **cell editing** · `RowEditEnding`, `EditEnded` and async deferrals *deferred*
-- Rollback: the built-in text editor uses `UpdateSourceTrigger=Explicit`, so a cancelled edit never reaches the data item; application editing templates must buffer the same way. — **cell editing** · item-owned transactions (`ITableViewEditableItem`, the WinRT counterpart of `IEditableObject`) *deferred* with row editing
-- Validation: `INotifyDataErrorInfo` on the data item, scoped to the property the column edits, blocks a commit. — **cell editing**
-- Multi-cell row transactions (`CancelEdit(Row)` rolling back siblings already committed). — *deferred*
-- Editing a11y announcements (live-region/UIA notification on begin/commit/cancel). — *deferred, needs localized strings*
+
+Deferred to V2 / future DataGrid. TableView V1 has no editing API and no edit mode: no
+`IsReadOnly`, `IsEditing`, `CommitEdit`/`CancelEdit`, `BeginningEdit`/`CellEditEnding`/
+`CellEditEnded` (and their args and `TableViewEditAction`), `CellEditingTemplate` or
+`CommitCellEditCore`, and no built-in text column or `TextBox` editor. The named
+scenarios need at most an app-owned rename of one field, which composes from a
+`TableViewTemplateColumn` and app code; see
+[Rename-in-place guidance](../../api-specs/TableView/TableView-spec.md#rename-in-place-guidance).
+
+- Live controls inside a `CellTemplate` (check box, picker, combo box) are supported and are
+  bound by the app. — **v1**
+- Cell editing: gestures (double-click / double-tap, `F2`, `Enter`, `Esc`, focus-loss commit),
+  a programmatic `BeginEdit` and current-cell surface, vetoable and async-deferrable edit events,
+  `INotifyDataErrorInfo` validation, buffered rollback, per-row editors, row transactions, and
+  editing a11y announcements. — *deferred to V2 / future DataGrid*
 
 ### Virtualization & performance
 - Row virtualization (realize only visible rows + cache). — **PR2**
@@ -118,10 +136,10 @@ the source publishes, so the same engine serves an app that never touches `Table
 
 ### Styling & theming
 - Light / Dark / High Contrast theme tokens + inline fallbacks (`DividerStrokeColorDefault` gridlines, `CardStrokeColorDefault` outer border). — **PR2** (full self-themed Theme-XBF emission deferred)
-- Cell-level styling: custom cells via `TableViewTemplateColumn` + built-in text-cell defaults (left, vertically centered). A public per-column alignment/weight API — **deferred (PR3+)**.
+- Cell-level styling: cells via `TableViewTemplateColumn`; text cells use an app `TextBlock` style (left, vertically centered, trimmed). A public per-column alignment/weight API — **deferred (PR3+)**.
 
 ### Tooltips
-- Cell: opt-in via `TableViewColumn.CellToolTipBinding`; the binding is evaluated against each row's data item and its value is the tooltip content. No binding means no tooltip and no per-cell cost. Needed because text cells render with `CharacterEllipsis` and no wrapping, so over-wide values are otherwise unreadable. — **PR3**
+- Cell: opt-in via `TableViewColumn.CellToolTipBinding`; the binding is evaluated against each row's data item and its value is the tooltip content. No binding means no tooltip and no per-cell cost. Needed because text cells typically render with `CharacterEllipsis` and no wrapping, so over-wide values are otherwise unreadable. — **PR3**
 - Author precedence: a tooltip set inside a cell's own content template opens over that content; the control's tooltip covers the rest of the cell, and the control never touches a tooltip it did not attach.
 - Content: a string, or any content a `ToolTip` can host. A `UIElement` is parented by that cell's `ToolTip`, so a converter returns a fresh element per evaluation. Computed content is authored with an `IValueConverter`.
 - Accessibility: string tooltip text is published as the cell's `AutomationProperties.HelpText`, and `TableViewCellAutomationPeer` suppresses it at UIA query time when it merely repeats the cell's own text, so the value is not announced twice. Suppression is gated on the ownership record, so text the app set is never dropped.
@@ -139,8 +157,7 @@ the source publishes, so the same engine serves an app that never touches `Table
 - Row-only requests resolve menus along the ancestor path from the cells host through the template root and row, then table fallback, in addition to native template routing; lookup does not descend into arbitrary cells and column menus do not apply. Group headers use their own/style `ContextFlyout`, then table fallback. Empty table space uses table fallback.
 - Data context: cell menu items inherit the requested row's item, not `SelectedItem` or the column object. Header menus do not automatically receive a row item or column object. Group-header menus inherit `TableViewGroupInfo`; a header reused for another group gets a fresh projection, preserving the original identity in already-open menus. Same-group metadata updates remain observable in place. Table fallback uses the table's data context. Explicit application binding sources retain precedence.
 - Input and placement: right-click and press-and-hold use pointer position; Shift+F10, Menu key, and UIA `ShowContextMenu` use the focused element or peer target. Column menus target the cell/header wrapper; content menus retain their owning element as target. A row-owned or table-fallback menu resolved for a non-pointer cell/header request uses the requested cell bounds for placement while keeping its owner as target.
-- Focus and selection: TableView-routed requests focus the target cell, row, or header without changing selection; a body-cell request also sets the current cell. This remains intentional when no menu resolves: focus follows interaction, not menu availability. Normal focus-driven bring-into-view behavior remains applicable to partially visible cells. An unhandled mouse/pen right-button press reaching a data row establishes cell focus/current-cell state before a native template menu opens, without handling the press or arming selection. This respects editing suppression, nested-table ownership, and child-handled presses, and preserves focus already inside the target cell. Other native template-menu input can still bypass the context-request focus move; touch/hold, keyboard, and UIA behavior are unchanged.
-- Editing: TableView suppresses its cell/header routing, native row/group-header-owned menus, and table fallback while editing or awaiting an edit-ending deferral, including after a vetoed commit. Native owner suppression cancels opening before visibility without replacing application property values; `Opening`/`Closing` may run, but a `Closing` veto cannot override this policy. Shared flyouts remain usable by unrelated targets. Editor-owned menus remain available and do not themselves commit the edit; cancelled `Closing` retains the subscription until actual closure, preserving later Escape handling.
+- Focus and selection: TableView-routed requests focus the target cell, row, or header without changing selection; a body-cell request also sets the current cell. This remains intentional when no menu resolves: focus follows interaction, not menu availability. Normal focus-driven bring-into-view behavior remains applicable to partially visible cells. An unhandled mouse/pen right-button press reaching a data row establishes cell focus/current-cell state before a native template menu opens, without handling the press or arming selection. This respects nested-table ownership and child-handled presses, and preserves focus already inside the target cell. Other native template-menu input can still bypass the context-request focus move; touch/hold, keyboard, and UIA behavior are unchanged.
 - Virtualization: unavailable pooled group-header peers reject `ShowContextMenu` with `ElementNotAvailable`. Open group menus retain their original group projection rather than retargeting when a header is recycled.
 - Full resolution, binding, and targeting: [API specification: Context menus](../../api-specs/TableView/TableView-spec.md#context-menus).
 
@@ -167,14 +184,13 @@ Takes keyboard focus:
   reorder (while `CanUserReorderColumns` is true and the column has a position it may move to), context menu,
   tooltip, or interactive content.
 - Rows.
-- Actionable cells: editable (a `CellEditingTemplate`, or a text column with a `Binding`, in an
-  editable table and column), interactive content (a control, an inline `Hyperlink`, or a nested
-  `TableView`), context menu, or tooltip.
+- Actionable cells: interactive content (a control, an inline `Hyperlink`, or a nested
+  `TableView`), context menu, or tooltip. A plain text cell is not actionable.
 
 Nothing else: `Focus()` on an inactive header or cell does not move focus there, and UIA `SetFocus`
 fails with `UIA_E_INVALIDOPERATION`.
 
-Controls in a cell: `Enter` moves into them, `Esc` returns to the cell; `F2` edits.
+Controls in a cell: `Enter` moves into them, `Esc` returns to the cell.
 
 Screen readers still reach inactive headers and cells: they stay in the UIA grid (`GridItem`,
 `TableItem`, header association), so the row name, scan mode, and Narrator table navigation

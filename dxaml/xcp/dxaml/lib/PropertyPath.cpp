@@ -183,12 +183,21 @@ PropertyPathListener::PropertyPathStepChanged(_In_ PropertyPathStep *pStep)
         // Get the current value of the step that changed
         IFC(pStep->GetValue(spValue.ReleaseAndGetAddressOf()));
 
+        // The getter may have cleared the owner: nothing listens anymore.
+        if (!m_pOwner)
+        {
+            goto Cleanup;
+        }
+
         // Connect the step starting with the next step to the one that changed
         IFC(ConnectPathStep(pStep->GetNextStep(), spValue.Get()));
     }
 
-    // Notify the expression that the source has changed
-    IFC(m_pOwner->SourceChanged());
+    // Notify the expression that the source has changed. A getter the reconnect ran may have cleared the owner.
+    if (m_pOwner)
+    {
+        IFC(m_pOwner->SourceChanged());
+    }
 
 Cleanup:    
 

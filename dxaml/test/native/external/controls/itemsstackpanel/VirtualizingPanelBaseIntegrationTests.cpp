@@ -1,0 +1,438 @@
+﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#include "pch.h"
+#include "VirtualizingPanelBaseIntegrationTests.h"
+
+#include <collection.h>
+#include <CommonTestSetupHelper.h>
+#include <XamlTailored.h>
+#include <TestCleanupWrapper.h>
+#include <TreeHelper.h>
+#include <ControlHelper.h>
+
+using namespace Microsoft::UI::Xaml::Tests::Common;
+using namespace test_infra;
+using ::Windows::UI::Xaml::Interop::TypeKind;
+using ::Windows::UI::Xaml::Interop::TypeName;
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace ItemsStackPanel {
+
+    // A CarouselPanel subclass that logs the VirtualizingPanel notifications it receives (then lets the base handle
+    // them) and exposes the protected base BringIndexIntoView.
+    ref class AppCarouselPanel sealed : public xaml_primitives::CarouselPanel
+    {
+    internal:
+        std::wstring Log() { return m_log; }
+        void ClearLog() { m_log.clear(); }
+        void Request(int index) { BringIndexIntoView(index); }
+
+    protected:
+        virtual void OnItemsChanged(Platform::Object^ sender, xaml_primitives::ItemsChangedEventArgs^ args) override
+        {
+            // Action, then (except for a reset) the inserted item's index or the removed generator position, and the
+            // item and container counts.
+            const auto position = args->Position;
+            m_log += L"A" + std::to_wstring(args->Action);
+            if (args->Action == 1)
+            {
+                m_log += L" I" + std::to_wstring(ItemContainerGenerator->IndexFromGeneratorPosition(position));
+            }
+            else if (args->Action != 0)
+            {
+                m_log += L" P" + std::to_wstring(position.Index) + L"," + std::to_wstring(position.Offset);
+            }
+            m_log += (args->Action == 0) ? std::wstring() : L" N" + std::to_wstring(args->ItemCount) + L" U" + std::to_wstring(args->ItemUICount);
+            m_log += L";";
+            __super::OnItemsChanged(sender, args);
+        }
+
+        virtual void OnClearChildren() override
+        {
+            m_log += L"Clear;";
+            __super::OnClearChildren();
+        }
+
+    private:
+        std::wstring m_log;
+    };
+
+    // XAML type information for AppCarouselPanel (and a name-only stand-in for its built-in base type).
+    ref class AppPanelXamlType sealed : public xaml_markup::IXamlType
+    {
+    internal:
+        AppPanelXamlType(Platform::String^ name, TypeKind kind, xaml_markup::IXamlType^ baseType) : m_name(name), m_kind(kind), m_base(baseType) {}
+
+    public:
+        virtual property xaml_markup::IXamlType^ BaseType { xaml_markup::IXamlType^ get() { return m_base; } }
+        virtual property xaml_markup::IXamlMember^ ContentProperty { xaml_markup::IXamlMember^ get() { return nullptr; } }
+        virtual property Platform::String^ FullName { Platform::String^ get() { return m_name; } }
+        virtual property bool IsArray { bool get() { return false; } }
+        virtual property bool IsCollection { bool get() { return false; } }
+        virtual property bool IsConstructible { bool get() { return m_kind == TypeKind::Custom; } }
+        virtual property bool IsDictionary { bool get() { return false; } }
+        virtual property bool IsMarkupExtension { bool get() { return false; } }
+        virtual property bool IsBindable { bool get() { return false; } }
+        virtual property xaml_markup::IXamlType^ ItemType { xaml_markup::IXamlType^ get() { return nullptr; } }
+        virtual property xaml_markup::IXamlType^ KeyType { xaml_markup::IXamlType^ get() { return nullptr; } }
+        virtual property xaml_markup::IXamlType^ BoxedType { xaml_markup::IXamlType^ get() { return nullptr; } }
+
+        virtual property TypeName UnderlyingType
+        {
+            TypeName get()
+            {
+                TypeName type;
+                type.Name = m_name;
+                type.Kind = m_kind;
+                return type;
+            }
+        }
+
+        virtual Platform::Object^ ActivateInstance()
+        {
+            if (m_kind != TypeKind::Custom)
+            {
+                throw ref new Platform::NotImplementedException();
+            }
+            return ref new AppCarouselPanel();
+        }
+
+        virtual Platform::Object^ CreateFromString(Platform::String^) { throw ref new Platform::NotImplementedException(); }
+        virtual xaml_markup::IXamlMember^ GetMember(Platform::String^) { return nullptr; }
+        virtual void AddToVector(Platform::Object^, Platform::Object^) { throw ref new Platform::NotImplementedException(); }
+        virtual void AddToMap(Platform::Object^, Platform::Object^, Platform::Object^) { throw ref new Platform::NotImplementedException(); }
+        virtual void RunInitializer() {}
+
+    private:
+        Platform::String^ m_name;
+        TypeKind m_kind;
+        xaml_markup::IXamlType^ m_base;
+    };
+
+    // The default (WinUI controls) metadata provider plus AppCarouselPanel, so markup can use it as an items panel.
+    ref class AppPanelMetadataProvider sealed : public xaml_markup::IXamlMetadataProvider
+    {
+    public:
+        AppPanelMetadataProvider()
+            : m_fallback(ref new ::Microsoft::UI::Xaml::XamlTypeInfo::XamlControlsXamlMetaDataProvider())
+            , m_panelType(ref new AppPanelXamlType(AppCarouselPanel::typeid->FullName, TypeKind::Custom,
+                ref new AppPanelXamlType(L"Microsoft.UI.Xaml.Controls.Primitives.CarouselPanel", TypeKind::Metadata, nullptr)))
+        {
+        }
+
+        virtual xaml_markup::IXamlType^ GetXamlType(TypeName type)
+        {
+            return (type.Name == m_panelType->FullName) ? m_panelType : m_fallback->GetXamlType(type);
+        }
+
+        virtual xaml_markup::IXamlType^ GetXamlType(Platform::String^ fullName)
+        {
+            return (fullName == m_panelType->FullName) ? m_panelType : m_fallback->GetXamlType(fullName);
+        }
+
+        virtual Platform::Array<xaml_markup::XmlnsDefinition>^ GetXmlnsDefinitions() { return m_fallback->GetXmlnsDefinitions(); }
+
+    private:
+        xaml_markup::IXamlMetadataProvider^ m_fallback;
+        xaml_markup::IXamlType^ m_panelType;
+    };
+
+    namespace
+    {
+        Platform::Collections::Vector<Platform::Object^>^ MakeItems(const wchar_t* prefix, int count)
+        {
+            auto items = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < count; ++i)
+            {
+                items->Append(ref new Platform::String((prefix + std::to_wstring(i)).c_str()));
+            }
+            return items;
+        }
+
+        // Must run on the UI thread: the string content of the realized container at index, or "" when not realized.
+        std::wstring ContainerText(xaml_controls::ItemsControl^ host, int index)
+        {
+            auto container = host->ContainerFromIndex(index);
+            auto contentControl = dynamic_cast<xaml_controls::ContentControl^>(container);
+            auto presenter = dynamic_cast<xaml_controls::ContentPresenter^>(container);
+            auto content = dynamic_cast<Platform::String^>(contentControl ? contentControl->Content : (presenter ? presenter->Content : nullptr));
+            return content ? std::wstring(content->Data()) : std::wstring();
+        }
+
+        // A 200x200 ComboBox re-templated as a ScrollViewer around its ItemsPresenter (CarouselPanel is only valid as a
+        // ComboBox items panel), with an AppCarouselPanel items panel and 40-pixel items. The items source is set before
+        // the control enters the tree, so the panel is never measured empty inside the ScrollViewer.
+        xaml_controls::ComboBox^ LoadComboBox(Platform::Object^ items)
+        {
+            xaml_controls::ComboBox^ host = nullptr;
+            RunOnUIThread([&]()
+            {
+                auto root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                    L" xmlns:local='using:Microsoft.UI.Xaml.Tests.Controls.ItemsStackPanel' Width='400' Height='400' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                    L"<ComboBox x:Name='host' Width='200' Height='200' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                    L"<ComboBox.Template><ControlTemplate TargetType='ComboBox'><ScrollViewer><ItemsPresenter/></ScrollViewer></ControlTemplate></ComboBox.Template>"
+                    L"<ComboBox.ItemContainerStyle><Style TargetType='ComboBoxItem'><Setter Property='MinHeight' Value='0'/><Setter Property='Padding' Value='0'/>"
+                    L"<Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ComboBoxItem'><ContentPresenter/></ControlTemplate></Setter.Value></Setter>"
+                    L"</Style></ComboBox.ItemContainerStyle>"
+                    L"<ComboBox.ItemsPanel><ItemsPanelTemplate><local:AppCarouselPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>"
+                    L"<ComboBox.ItemTemplate><DataTemplate><Border Height='40' Width='150'><TextBlock Text='{Binding}'/></Border></DataTemplate></ComboBox.ItemTemplate>"
+                    L"</ComboBox></Grid>"));
+                host = dynamic_cast<xaml_controls::ComboBox^>(root->FindName(L"host"));
+                if (host)
+                {
+                    host->ItemsSource = items;
+                }
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            return host;
+        }
+    }
+
+    bool VirtualizingPanelBaseIntegrationTests::ClassSetup()
+    {
+        CommonTestSetupHelper::CommonTestClassSetup();
+        return true;
+    }
+
+    bool VirtualizingPanelBaseIntegrationTests::TestSetup()
+    {
+        TestServices::WindowHelper->InitializeXaml(ref new AppPanelMetadataProvider());
+        return true;
+    }
+
+    bool VirtualizingPanelBaseIntegrationTests::TestCleanup()
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+        TestServices::WindowHelper->VerifyTestCleanup();
+        return true;
+    }
+
+    void VirtualizingPanelBaseIntegrationTests::VerifyDerivedCarouselPanelBaseBringIndexIntoViewIsNoOp()
+    {
+        TestCleanupWrapper cleanup;
+        auto host = LoadComboBox(MakeItems(L"item", 40));
+        VERIFY_IS_NOT_NULL(host);
+        if (!host)
+        {
+            return;
+        }
+        AppCarouselPanel^ panel = nullptr;
+        xaml_controls::ScrollViewer^ viewer = nullptr;
+        unsigned int childrenBefore = 0;
+        bool lastRealizedBefore = true;
+        RunOnUIThread([&]()
+        {
+            panel = dynamic_cast<AppCarouselPanel^>(host->ItemsPanelRoot);
+            viewer = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(host);
+            if (panel && viewer)
+            {
+                childrenBefore = panel->Children->Size;
+                lastRealizedBefore = host->ContainerFromIndex(39) != nullptr;
+            }
+        });
+        VERIFY_IS_NOT_NULL(panel);
+        VERIFY_IS_NOT_NULL(viewer);
+        if (!panel || !viewer)
+        {
+            return;
+        }
+        // Precondition: the list virtualizes, so the last item starts unrealized.
+        VERIFY_IS_GREATER_THAN(childrenBefore, 0u);
+        VERIFY_IS_FALSE(lastRealizedBefore);
+
+        // The base class does not implement bringing an item into view: requests for the last item and for indexes
+        // outside the collection neither throw, scroll, nor realize anything.
+        int failedRequests = 0;
+        RunOnUIThread([&]()
+        {
+            for (int index : { 39, -1, 40 })
+            {
+                try { panel->Request(index); } catch (Platform::Exception^) { ++failedRequests; }
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        double verticalOffset = -1, horizontalOffset = -1;
+        unsigned int childrenAfter = 0;
+        bool lastRealizedAfter = true, isItemsHost = false;
+        RunOnUIThread([&]()
+        {
+            verticalOffset = viewer->VerticalOffset;
+            horizontalOffset = viewer->HorizontalOffset;
+            childrenAfter = panel->Children->Size;
+            lastRealizedAfter = host->ContainerFromIndex(39) != nullptr;
+            isItemsHost = panel->IsItemsHost;
+        });
+        VERIFY_ARE_EQUAL(0, failedRequests);
+        VERIFY_ARE_EQUAL(0.0, verticalOffset);
+        VERIFY_ARE_EQUAL(0.0, horizontalOffset);
+        VERIFY_ARE_EQUAL(childrenBefore, childrenAfter);
+        VERIFY_IS_FALSE(lastRealizedAfter);
+        VERIFY_IS_TRUE(isItemsHost);
+
+        // Positive control: scrolling to the end does realize the last item.
+        RunOnUIThread([&]() { viewer->ChangeView(nullptr, ref new Platform::Box<double>(100000.0), nullptr, true /* disableAnimation */); });
+        TestServices::WindowHelper->WaitForIdle();
+        std::wstring lastText;
+        RunOnUIThread([&]() { lastText = ContainerText(host, 39); });
+        VERIFY_ARE_EQUAL(std::wstring(L"item39"), lastText);
+    }
+
+    void VirtualizingPanelBaseIntegrationTests::VerifyReplacedItemsPanelIgnoresLaterItemChanges()
+    {
+        TestCleanupWrapper cleanup;
+        auto items = MakeItems(L"i", 5);
+        xaml_controls::ItemsControl^ host = nullptr;
+        RunOnUIThread([&]()
+        {
+            host = safe_cast<xaml_controls::ItemsControl^>(xaml_markup::XamlReader::Load(
+                L"<ItemsControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='300' Height='300'>"
+                L"<ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>"));
+            host->ItemsSource = items;
+            TestServices::WindowHelper->WindowContent = host;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_controls::VirtualizingStackPanel^ oldPanel = nullptr;
+        unsigned int oldChildrenBefore = 0;
+        RunOnUIThread([&]()
+        {
+            oldPanel = dynamic_cast<xaml_controls::VirtualizingStackPanel^>(host->ItemsPanelRoot);
+            if (oldPanel)
+            {
+                oldChildrenBefore = oldPanel->Children->Size;
+                host->ItemsPanel = safe_cast<xaml_controls::ItemsPanelTemplate^>(xaml_markup::XamlReader::Load(
+                    L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>"
+                    L"<WrapGrid Orientation='Horizontal' ItemWidth='100' ItemHeight='40'/></ItemsPanelTemplate>"));
+            }
+        });
+        VERIFY_IS_NOT_NULL(oldPanel);
+        if (!oldPanel)
+        {
+            return;
+        }
+        VERIFY_ARE_EQUAL(5u, oldChildrenBefore);
+        TestServices::WindowHelper->WaitForIdle();
+
+        struct PanelState { bool oldIsHost = true; unsigned int oldChildren = 99, newChildren = 0; };
+        auto readState = [&]()
+        {
+            PanelState state;
+            RunOnUIThread([&]()
+            {
+                auto newPanel = dynamic_cast<xaml_controls::WrapGrid^>(host->ItemsPanelRoot);
+                state.oldIsHost = oldPanel->IsItemsHost;
+                state.oldChildren = oldPanel->Children->Size;
+                state.newChildren = newPanel ? newPanel->Children->Size : 0;
+            });
+            return state;
+        };
+        const auto replaced = readState();
+        VERIFY_IS_FALSE(replaced.oldIsHost);
+        VERIFY_ARE_EQUAL(0u, replaced.oldChildren);
+        VERIFY_ARE_EQUAL(5u, replaced.newChildren);
+
+        // The old panel still listens to the shared generator, but only the current items host handles the change.
+        RunOnUIThread([&]() { items->Append(ref new Platform::String(L"i5")); });
+        TestServices::WindowHelper->WaitForIdle();
+        const auto appended = readState();
+        bool appendedInNewPanel = false;
+        std::wstring appendedText;
+        RunOnUIThread([&]()
+        {
+            auto container = dynamic_cast<xaml::UIElement^>(host->ContainerFromIndex(5));
+            appendedInNewPanel = container && ControlHelper::AreSameObject(xaml_media::VisualTreeHelper::GetParent(container), host->ItemsPanelRoot);
+            appendedText = ContainerText(host, 5);
+        });
+        VERIFY_IS_FALSE(appended.oldIsHost);
+        VERIFY_ARE_EQUAL(0u, appended.oldChildren);
+        VERIFY_ARE_EQUAL(6u, appended.newChildren);
+        VERIFY_IS_TRUE(appendedInNewPanel);
+        VERIFY_ARE_EQUAL(std::wstring(L"i5"), appendedText);
+    }
+
+    void VirtualizingPanelBaseIntegrationTests::VerifyDerivedCarouselPanelInComboBoxReceivesItemChanges()
+    {
+        TestCleanupWrapper cleanup;
+        auto items = MakeItems(L"a", 4);
+        auto host = LoadComboBox(items);
+        VERIFY_IS_NOT_NULL(host);
+        if (!host)
+        {
+            return;
+        }
+        AppCarouselPanel^ panel = nullptr;
+        RunOnUIThread([&]()
+        {
+            panel = dynamic_cast<AppCarouselPanel^>(host->ItemsPanelRoot);
+            if (panel)
+            {
+                panel->ClearLog();
+            }
+        });
+        VERIFY_IS_NOT_NULL(panel);
+        if (!panel)
+        {
+            return;
+        }
+
+        // Insert a new item at index 1, then remove the realized item now at index 3 ("a2").
+        std::wstring changeLog;
+        RunOnUIThread([&]()
+        {
+            items->InsertAt(1, ref new Platform::String(L"n1"));
+            items->RemoveAt(3);
+            changeLog = panel->Log();
+            panel->ClearLog();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        std::wstring shown;
+        RunOnUIThread([&]()
+        {
+            for (int i = 0; i < 4; ++i)
+            {
+                shown += ContainerText(host, i) + L";";
+            }
+        });
+        LOG_OUTPUT(L"Item change log: %s", changeLog.c_str());
+        VERIFY_ARE_EQUAL(std::wstring(L"A1 I1 N1 U0;A2 P3,0 N1 U1;"), changeLog);
+        VERIFY_ARE_EQUAL(std::wstring(L"a0;n1;a1;a3;"), shown);
+
+        // Replacing the items source resets the panel: its children are cleared once, then the new items are shown.
+        RunOnUIThread([&]()
+        {
+            panel->ClearLog();
+            host->ItemsSource = MakeItems(L"b", 3);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        std::wstring resetLog;
+        shown.clear();
+        RunOnUIThread([&]()
+        {
+            resetLog = panel->Log();
+            for (int i = 0; i < 3; ++i)
+            {
+                shown += ContainerText(host, i) + L";";
+            }
+        });
+        LOG_OUTPUT(L"Reset log: %s", resetLog.c_str());
+        // The children are cleared exactly once and one or more Reset notifications arrive; nothing is inserted or removed.
+        // The relative order of OnClearChildren and OnItemsChanged(Reset) is not part of the public contract.
+        int clears = 0, resetCount = 0, others = 0;
+        for (size_t start = 0; start < resetLog.size();)
+        {
+            const size_t end = resetLog.find(L';', start);
+            const std::wstring entry = resetLog.substr(start, end == std::wstring::npos ? std::wstring::npos : end - start);
+            clears += entry == L"Clear" ? 1 : 0;
+            resetCount += entry == L"A0" ? 1 : 0;
+            others += (entry != L"Clear" && entry != L"A0") ? 1 : 0;
+            start = end == std::wstring::npos ? resetLog.size() : end + 1;
+        }
+        VERIFY_ARE_EQUAL(1, clears);
+        VERIFY_IS_GREATER_THAN(resetCount, 0);
+        VERIFY_ARE_EQUAL(0, others);
+        VERIFY_ARE_EQUAL(std::wstring(L"b0;b1;b2;"), shown);
+    }
+
+} } } } } }

@@ -674,10 +674,10 @@ _Check_return_ HRESULT CConnectedAnimation::StartSpriteAnimations()
         IFC_RETURN(StartCustomAnimation(hostVisualObject.Get(), L"Opacity", ConnectedAnimationComponent::ConnectedAnimationComponent_CrossFade, startValue, startValue == 0 ? 1.0f : 0.0f, duration, easingFunction.Get(), compositorNoRef));
     }
 
-    // The ThemeShadow feature doesn't do the runtime check and we don't want to
-    // call if it is disabled.
     // If the configuration requests a shadow, then make our host visual a caster.
-    if (configuration != nullptr && configuration->ShouldShadowBeCast())
+    // Projected shadow casters are only processed outside drop shadow mode (see UpdateShadowScenes); a caster
+    // added in drop shadow mode is never removed and keeps the host visual and its snapshot brushes alive.
+    if (configuration != nullptr && configuration->ShouldShadowBeCast() && !CThemeShadow::IsDropShadowMode())
     {
         CREATEPARAMETERS cp(GetContext());
         xref_ptr<CThemeShadow> shadow;

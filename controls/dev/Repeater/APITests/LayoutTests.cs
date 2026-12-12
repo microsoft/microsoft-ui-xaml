@@ -174,6 +174,586 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "UniformGridLayout must preserve a focused scroller-selected anchor when switching layouts before async GotFocus arrives, without leaking a focus pin.")]
+        public void UniformGridLayoutReusesFocusedAnchorWhenLayoutSwitchesBeforeGotFocus()
+        {
+            ItemsRepeater repeater = null;
+            ScrollView scrollView = null;
+            Button outsideButton = null;
+            Button anchor = null;
+            int anchorRequestedCount = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater()
+                {
+                    ItemsSource = Enumerable.Range(0, 100).ToList(),
+                    Layout = new StackLayout(),
+                    ItemTemplate = GetDataTemplate("<Button Width='170' Height='68' Content='{Binding}'/>")
+                };
+                scrollView = new ScrollView()
+                {
+                    Width = 620,
+                    Height = 450,
+                    VerticalAnchorRatio = 0.5,
+                    Content = repeater
+                };
+                outsideButton = new Button() { Content = "Outside" };
+                var root = new StackPanel();
+                root.Children.Add(outsideButton);
+                root.Children.Add(scrollView);
+                Content = root;
+            });
+
+            IdleSynchronizer.Wait();
+
+            using (var anchorGotFocus = new AutoResetEvent(false))
+            using (var outsideGotFocus = new AutoResetEvent(false))
+            using (var scrollCompleted = new AutoResetEvent(false))
+            {
+                int scrollId = -1;
+                RoutedEventHandler anchorGotFocusHandler = (sender, args) => anchorGotFocus.Set();
+                RoutedEventHandler outsideGotFocusHandler = (sender, args) => outsideGotFocus.Set();
+                TypedEventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+                {
+                    if (args.CorrelationId == scrollId)
+                    {
+                        scrollCompleted.Set();
+                    }
+                };
+
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        anchor = (Button)repeater.TryGetElement(0);
+                        Verify.IsNotNull(anchor);
+                        Verify.AreNotSame(anchor, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                        anchor.GotFocus += anchorGotFocusHandler;
+                        Verify.IsTrue(anchor.Focus(FocusState.Programmatic));
+
+                        TypedEventHandler<ScrollView, ScrollingAnchorRequestedEventArgs> anchorRequestedHandler = (sender, args) =>
+                        {
+                            args.AnchorElement = anchor;
+                            anchorRequestedCount++;
+                        };
+                        scrollView.AnchorRequested += anchorRequestedHandler;
+
+                        // Switch layout synchronously on the same UI tick before queued GotFocus is dispatched.
+                        try
+                        {
+                            repeater.Layout = new UniformGridLayout() { MinItemWidth = 180, MinItemHeight = 84 };
+
+                            repeater.InvalidateMeasure();
+                            Content.UpdateLayout();
+                        }
+                        finally
+                        {
+                            scrollView.AnchorRequested -= anchorRequestedHandler;
+                        }
+
+                        Verify.IsGreaterThan(anchorRequestedCount, 0, "The scroller must have supplied the recommended anchor.");
+                        Verify.AreSame(anchor, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                        Verify.AreSame(anchor, repeater.TryGetElement(0));
+                        Verify.AreEqual(0, repeater.GetElementIndex(anchor));
+                        int containersForFirstItem = 0;
+                        for (int childIndex = 0; childIndex < VisualTreeHelper.GetChildrenCount(repeater); childIndex++)
+                        {
+                            var child = (UIElement)VisualTreeHelper.GetChild(repeater, childIndex);
+                            if (repeater.GetElementIndex(child) == 0)
+                            {
+                                containersForFirstItem++;
+                            }
+                        }
+                        Verify.AreEqual(1, containersForFirstItem, "Only one container may represent item zero.");
+                        var bounds = LayoutInformation.GetLayoutSlot(anchor);
+                        Verify.IsGreaterThan(bounds.Width, 0.0);
+                        Verify.IsGreaterThan(bounds.Height, 0.0);
+                        Verify.IsLessThan(Math.Abs(bounds.Y), 1.0, "The focused anchor must be arranged in the first row.");
+                    });
+
+                    // Wait explicitly for the queued async GotFocus on anchor before moving focus away,
+                    // so a double-pin bug would keep item zero pinned when scrolling away below.
+                    Verify.IsTrue(anchorGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for queued anchor GotFocus to flush.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        outsideButton.GotFocus += outsideGotFocusHandler;
+                        Verify.IsTrue(outsideButton.Focus(FocusState.Programmatic));
+                    });
+
+                    Verify.IsTrue(outsideGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for focus to leave the repeater.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        scrollView.ScrollCompleted += scrollCompletedHandler;
+                        scrollId = scrollView.ScrollTo(0, 2000, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
+                    });
+
+                    Verify.IsTrue(scrollCompleted.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for scroll away from item zero.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsNull(repeater.TryGetElement(0), "Unfocused item zero must be recycled after scrolling away (no leaked pin).");
+                    });
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (anchor != null)
+                        {
+                            anchor.GotFocus -= anchorGotFocusHandler;
+                        }
+                        outsideButton.GotFocus -= outsideGotFocusHandler;
+                        scrollView.ScrollCompleted -= scrollCompletedHandler;
+                    });
+                }
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Switching Layout twice before measure on a keyed source must not drop focus tracking and leak the focused item's pin.")]
+        public void KeyedLayoutSwitchTwiceBeforeMeasureDoesNotLeakFocusedPin()
+        {
+            ItemsRepeater repeater = null;
+            ScrollView scrollView = null;
+            Button outsideButton = null;
+            Button anchor = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var data = new WinRTCollection(Enumerable.Range(0, 100).Select(i => $"Item {i}"));
+                repeater = new ItemsRepeater()
+                {
+                    ItemsSource = MockItemsSource.CreateDataSource(data, supportsUniqueIds: true),
+                    Layout = new StackLayout(),
+                    ItemTemplate = GetDataTemplate("<Button Width='170' Height='68' Content='{Binding}'/>")
+                };
+                Verify.IsTrue(repeater.ItemsSourceView.HasKeyIndexMapping, "Test requires a keyed ItemsSourceView.");
+                scrollView = new ScrollView()
+                {
+                    Width = 620,
+                    Height = 450,
+                    Content = repeater
+                };
+                outsideButton = new Button() { Content = "Outside" };
+                var root = new StackPanel();
+                root.Children.Add(outsideButton);
+                root.Children.Add(scrollView);
+                Content = root;
+            });
+
+            IdleSynchronizer.Wait();
+
+            using (var anchorGotFocus = new AutoResetEvent(false))
+            using (var outsideGotFocus = new AutoResetEvent(false))
+            using (var scrollCompleted = new AutoResetEvent(false))
+            {
+                int scrollId = -1;
+                RoutedEventHandler anchorGotFocusHandler = (sender, args) => anchorGotFocus.Set();
+                RoutedEventHandler outsideGotFocusHandler = (sender, args) => outsideGotFocus.Set();
+                TypedEventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+                {
+                    if (args.CorrelationId == scrollId)
+                    {
+                        scrollCompleted.Set();
+                    }
+                };
+
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        anchor = (Button)repeater.TryGetElement(0);
+                        Verify.IsNotNull(anchor);
+                        anchor.GotFocus += anchorGotFocusHandler;
+                        Verify.IsTrue(anchor.Focus(FocusState.Programmatic));
+                    });
+
+                    Verify.IsTrue(anchorGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for initial anchor GotFocus.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        // Switch Layout twice before measure so item zero is already in UniqueIdResetPool
+                        // when the second OnLayoutChanging runs.
+                        repeater.Layout = new UniformGridLayout() { MinItemWidth = 180, MinItemHeight = 84 };
+                        repeater.Layout = new StackLayout();
+                        Content.UpdateLayout();
+
+                        Verify.AreSame(anchor, repeater.TryGetElement(0), "Keyed item zero must be reused after double layout switch.");
+                        Verify.AreSame(anchor, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                    });
+
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        outsideButton.GotFocus += outsideGotFocusHandler;
+                        Verify.IsTrue(outsideButton.Focus(FocusState.Programmatic));
+                    });
+
+                    Verify.IsTrue(outsideGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for focus to leave the repeater.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        scrollView.ScrollCompleted += scrollCompletedHandler;
+                        scrollId = scrollView.ScrollTo(0, 2000, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
+                    });
+
+                    Verify.IsTrue(scrollCompleted.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for scroll away from item zero.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsNull(repeater.TryGetElement(0), "Unfocused keyed item zero must be recycled after scrolling away (no leaked pin).");
+                    });
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (anchor != null)
+                        {
+                            anchor.GotFocus -= anchorGotFocusHandler;
+                        }
+                        outsideButton.GotFocus -= outsideGotFocusHandler;
+                        scrollView.ScrollCompleted -= scrollCompletedHandler;
+                    });
+                }
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Focusing an inner repeater item from its group header and switching the outer Layout in the same tick must keep the group pinned until inner GotFocus and balance pins when focus leaves.")]
+        public void OuterLayoutSwitchBeforeInnerRepeaterGotFocusPreservesGroupAndBalancesPins()
+        {
+            ItemsRepeater outerRepeater = null;
+            ScrollView scrollView = null;
+            Button outsideButton = null;
+            StackPanel group0 = null;
+            Button headerButton = null;
+            Button innerItem0 = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var groups = Enumerable.Range(0, 50)
+                    .Select(g => Enumerable.Range(0, 2).Select(i => $"G{g}-I{i}").ToList())
+                    .ToList();
+
+                outerRepeater = new ItemsRepeater()
+                {
+                    ItemsSource = groups,
+                    Layout = new StackLayout(),
+                    ItemTemplate = GetDataTemplate(
+                        "<StackPanel Height='120'>" +
+                            "<Button Height='36' Content='Header'/>" +
+                            "<ItemsRepeater ItemsSource='{Binding}'>" +
+                                "<ItemsRepeater.ItemTemplate>" +
+                                    "<DataTemplate>" +
+                                        "<Button Height='36' Content='{Binding}'/>" +
+                                    "</DataTemplate>" +
+                                "</ItemsRepeater.ItemTemplate>" +
+                            "</ItemsRepeater>" +
+                        "</StackPanel>")
+                };
+                scrollView = new ScrollView()
+                {
+                    Width = 620,
+                    Height = 450,
+                    Content = outerRepeater
+                };
+                outsideButton = new Button() { Content = "Outside" };
+                var root = new StackPanel();
+                root.Children.Add(outsideButton);
+                root.Children.Add(scrollView);
+                Content = root;
+            });
+
+            IdleSynchronizer.Wait();
+
+            using (var headerGotFocus = new AutoResetEvent(false))
+            using (var innerGotFocus = new AutoResetEvent(false))
+            using (var outsideGotFocus = new AutoResetEvent(false))
+            using (var scrollCompleted = new AutoResetEvent(false))
+            {
+                int scrollId = -1;
+                RoutedEventHandler headerGotFocusHandler = (sender, args) => headerGotFocus.Set();
+                RoutedEventHandler innerGotFocusHandler = (sender, args) => innerGotFocus.Set();
+                RoutedEventHandler outsideGotFocusHandler = (sender, args) => outsideGotFocus.Set();
+                TypedEventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+                {
+                    if (args.CorrelationId == scrollId)
+                    {
+                        scrollCompleted.Set();
+                    }
+                };
+
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        group0 = (StackPanel)outerRepeater.TryGetElement(0);
+                        Verify.IsNotNull(group0);
+                        headerButton = (Button)group0.Children[0];
+                        var innerRepeater = (ItemsRepeater)group0.Children[1];
+                        innerItem0 = (Button)innerRepeater.TryGetElement(0);
+                        Verify.IsNotNull(headerButton);
+                        Verify.IsNotNull(innerItem0);
+
+                        headerButton.GotFocus += headerGotFocusHandler;
+                        Verify.IsTrue(headerButton.Focus(FocusState.Programmatic));
+                    });
+
+                    Verify.IsTrue(headerGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for group header GotFocus.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        bool group0Cleared = false;
+                        TypedEventHandler<ItemsRepeater, ItemsRepeaterElementClearingEventArgs> clearingHandler = (sender, args) =>
+                        {
+                            if (object.ReferenceEquals(args.Element, group0))
+                            {
+                                group0Cleared = true;
+                            }
+                        };
+                        outerRepeater.ElementClearing += clearingHandler;
+
+                        try
+                        {
+                            innerItem0.GotFocus += innerGotFocusHandler;
+                            Verify.IsTrue(innerItem0.Focus(FocusState.Programmatic));
+
+                            // Switch the outer layout on the same tick before queued LostFocus/inner GotFocus runs.
+                            outerRepeater.Layout = new UniformGridLayout() { MinItemWidth = 300, MinItemHeight = 120 };
+                            outerRepeater.InvalidateMeasure();
+                            Content.UpdateLayout();
+                        }
+                        finally
+                        {
+                            outerRepeater.ElementClearing -= clearingHandler;
+                        }
+
+                        Verify.IsFalse(group0Cleared, "Outer group container must not be cleared/recycled before inner GotFocus.");
+                        Verify.AreSame(group0, outerRepeater.TryGetElement(0), "Outer group container must stay pinned and not be recycled before inner GotFocus.");
+                        Verify.AreSame(innerItem0, FocusManager.GetFocusedElement(outerRepeater.XamlRoot));
+                    });
+
+                    Verify.IsTrue(innerGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for inner item GotFocus.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreSame(group0, outerRepeater.TryGetElement(0));
+                        outsideButton.GotFocus += outsideGotFocusHandler;
+                        Verify.IsTrue(outsideButton.Focus(FocusState.Programmatic));
+                    });
+
+                    Verify.IsTrue(outsideGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for focus to leave the outer repeater.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        scrollView.ScrollCompleted += scrollCompletedHandler;
+                        scrollId = scrollView.ScrollTo(0, 2500, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
+                    });
+
+                    Verify.IsTrue(scrollCompleted.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for scroll away from group zero.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsNull(outerRepeater.TryGetElement(0), "Unfocused group zero must be recycled after scrolling away (no leaked pin).");
+                    });
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (headerButton != null)
+                        {
+                            headerButton.GotFocus -= headerGotFocusHandler;
+                        }
+                        if (innerItem0 != null)
+                        {
+                            innerItem0.GotFocus -= innerGotFocusHandler;
+                        }
+                        outsideButton.GotFocus -= outsideGotFocusHandler;
+                        scrollView.ScrollCompleted -= scrollCompletedHandler;
+                    });
+                }
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Switching Layout on the same tick focus moves between items must retain the old item's pin until LostFocus commits a two-way TextBox binding while preserving the newly focused item and balancing all pins.")]
+        public void LayoutSwitchBeforeLostFocusCommitsTextBoxTwoWayBindingAndPreservesNewAnchor()
+        {
+            ItemsRepeater repeater = null;
+            ScrollView scrollView = null;
+            Button outsideButton = null;
+            TextBox textBox0 = null;
+            TextBox textBox1 = null;
+            List<RepeaterEditableTextItem> items = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                items = Enumerable.Range(0, 100)
+                    .Select(i => new RepeaterEditableTextItem { Text = $"Item {i}" })
+                    .ToList();
+
+                repeater = new ItemsRepeater()
+                {
+                    ItemsSource = items,
+                    Layout = new StackLayout(),
+                    ItemTemplate = GetDataTemplate("<TextBox Width='170' Height='68' Text='{Binding Text, Mode=TwoWay}'/>")
+                };
+                scrollView = new ScrollView()
+                {
+                    Width = 620,
+                    Height = 450,
+                    Content = repeater
+                };
+                outsideButton = new Button() { Content = "Outside" };
+                var root = new StackPanel();
+                root.Children.Add(outsideButton);
+                root.Children.Add(scrollView);
+                Content = root;
+            });
+
+            IdleSynchronizer.Wait();
+
+            using (var item0GotFocus = new AutoResetEvent(false))
+            using (var item1GotFocus = new AutoResetEvent(false))
+            using (var outsideGotFocus = new AutoResetEvent(false))
+            using (var scrollCompleted = new AutoResetEvent(false))
+            {
+                int scrollId = -1;
+                RoutedEventHandler item0GotFocusHandler = (sender, args) => item0GotFocus.Set();
+                RoutedEventHandler item1GotFocusHandler = (sender, args) => item1GotFocus.Set();
+                RoutedEventHandler outsideGotFocusHandler = (sender, args) => outsideGotFocus.Set();
+                TypedEventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+                {
+                    if (args.CorrelationId == scrollId)
+                    {
+                        scrollCompleted.Set();
+                    }
+                };
+
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        textBox0 = (TextBox)repeater.TryGetElement(0);
+                        textBox1 = (TextBox)repeater.TryGetElement(1);
+                        Verify.IsNotNull(textBox0);
+                        Verify.IsNotNull(textBox1);
+
+                        textBox0.GotFocus += item0GotFocusHandler;
+                        Verify.IsTrue(textBox0.Focus(FocusState.Programmatic));
+                    });
+
+                    Verify.IsTrue(item0GotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for item zero TextBox GotFocus.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        textBox0.Text = "EditedValue";
+                        Verify.AreEqual("Item 0", items[0].Text, "Two-way TextBox.Text binding should not commit before LostFocus.");
+
+                        bool item0Cleared = false;
+                        bool item1Cleared = false;
+                        TypedEventHandler<ItemsRepeater, ItemsRepeaterElementClearingEventArgs> clearingHandler = (sender, args) =>
+                        {
+                            if (object.ReferenceEquals(args.Element, textBox0))
+                            {
+                                item0Cleared = true;
+                            }
+                            else if (object.ReferenceEquals(args.Element, textBox1))
+                            {
+                                item1Cleared = true;
+                            }
+                        };
+                        repeater.ElementClearing += clearingHandler;
+
+                        try
+                        {
+                            textBox1.GotFocus += item1GotFocusHandler;
+                            Verify.IsTrue(textBox1.Focus(FocusState.Programmatic));
+
+                            // Switch Layout on the same tick before queued LostFocus(item 0) and GotFocus(item 1) run.
+                            // OnLayoutChanged clears all realized elements before measuring the new layout, so item 0
+                            // would be recycled (clearing its DataContext) if its pin were dropped before LostFocus.
+                            repeater.Layout = new UniformGridLayout() { MinItemWidth = 180, MinItemHeight = 84 };
+                            repeater.InvalidateMeasure();
+                            Content.UpdateLayout();
+                        }
+                        finally
+                        {
+                            repeater.ElementClearing -= clearingHandler;
+                        }
+
+                        Verify.IsFalse(item0Cleared, "Previous focused item zero must stay pinned through layout switch until LostFocus runs.");
+                        Verify.IsFalse(item1Cleared, "Newly focused item one must stay pinned through layout switch.");
+                        Verify.AreSame(textBox1, repeater.TryGetElement(1), "Newly focused item one must stay pinned as the anchor.");
+                        Verify.AreSame(textBox1, FocusManager.GetFocusedElement(repeater.XamlRoot));
+                    });
+
+                    Verify.IsTrue(item1GotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for item one TextBox GotFocus.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual("EditedValue", items[0].Text, "Item zero's DataContext must remain intact until LostFocus commits the two-way binding.");
+
+                        outsideButton.GotFocus += outsideGotFocusHandler;
+                        Verify.IsTrue(outsideButton.Focus(FocusState.Programmatic));
+                    });
+
+                    Verify.IsTrue(outsideGotFocus.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for focus to leave the repeater.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        scrollView.ScrollCompleted += scrollCompletedHandler;
+                        scrollId = scrollView.ScrollTo(0, 2000, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
+                    });
+
+                    Verify.IsTrue(scrollCompleted.WaitOne(TimeSpan.FromSeconds(5)), "Waiting for scroll away from items zero and one.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsNull(repeater.TryGetElement(0), "Unfocused item zero must be recycled after scrolling away (no leaked pin).");
+                        Verify.IsNull(repeater.TryGetElement(1), "Unfocused item one must be recycled after scrolling away (no leaked pin).");
+                    });
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (textBox0 != null)
+                        {
+                            textBox0.GotFocus -= item0GotFocusHandler;
+                        }
+                        if (textBox1 != null)
+                        {
+                            textBox1.GotFocus -= item1GotFocusHandler;
+                        }
+                        outsideButton.GotFocus -= outsideGotFocusHandler;
+                        scrollView.ScrollCompleted -= scrollCompletedHandler;
+                    });
+                }
+            }
+        }
+
+        [TestMethod]
         public void ValidateMappingAndAutoRecycling()
         {
             ItemsRepeater repeater = null;
@@ -1534,5 +2114,966 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                            {0}
                         </DataTemplate>", content));
         }
+
+        // Scenario: force each IndexBasedLayoutOrientation value on built-in and custom layouts through the
+        //           LayoutsTestHooks, then reset the forced value.
+        // Expected: nothing is forced by default; a forced value (None included) is what Get returns and what the public
+        //           IndexBasedLayoutOrientation reports; Reset restores the layout's own orientation; forcing one layout
+        //           does not affect another.
+        // A failure means: tests and tools that force an item orientation (for example for keyboard navigation) would
+        //                  see the layout's own value or a value left over from another layout.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LayoutsTestHooks Get/Set/ResetLayoutForcedIndexBasedLayoutOrientation and their effect on Layout.IndexBasedLayoutOrientation.")]
+        public void VerifyForcedIndexBasedLayoutOrientationTestHook()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var verticalStack = new StackLayout();
+                var horizontalStack = new StackLayout() { Orientation = Orientation.Horizontal };
+                var layouts = new List<Tuple<string, Layout>>()
+                {
+                    Tuple.Create("Vertical StackLayout", (Layout)verticalStack),
+                    Tuple.Create("Horizontal StackLayout", (Layout)horizontalStack),
+                    Tuple.Create("UniformGridLayout", (Layout)new UniformGridLayout()),
+                    Tuple.Create("FlowLayout", (Layout)new FlowLayout()),
+                    Tuple.Create("Custom VirtualizingLayout", (Layout)new ProbeVirtualizingLayout()),
+                };
+                var natural = layouts.ToDictionary(l => l.Item2, l => l.Item2.IndexBasedLayoutOrientation);
+                Verify.AreEqual(IndexBasedLayoutOrientation.TopToBottom, natural[verticalStack]);
+                Verify.AreEqual(IndexBasedLayoutOrientation.LeftToRight, natural[horizontalStack]);
+
+                try
+                {
+                    foreach (var entry in layouts)
+                    {
+                        var layout = entry.Item2;
+                        Log.Comment($"{entry.Item1}: natural orientation {natural[layout]}");
+                        Verify.AreEqual(IndexBasedLayoutOrientation.None, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutForcedIndexBasedLayoutOrientation(layout), "Nothing is forced by default.");
+
+                        foreach (IndexBasedLayoutOrientation forced in Enum.GetValues(typeof(IndexBasedLayoutOrientation)))
+                        {
+                            global::Microsoft.UI.Private.Controls.LayoutsTestHooks.SetLayoutForcedIndexBasedLayoutOrientation(layout, forced);
+                            Verify.AreEqual(forced, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutForcedIndexBasedLayoutOrientation(layout), $"{entry.Item1}: forced {forced} is read back.");
+                            Verify.AreEqual(forced, layout.IndexBasedLayoutOrientation, $"{entry.Item1}: IndexBasedLayoutOrientation reports the forced {forced}.");
+                            foreach (var other in layouts.Where(l => l.Item2 != layout))
+                            {
+                                Verify.AreEqual(natural[other.Item2], other.Item2.IndexBasedLayoutOrientation, $"{other.Item1} is not affected.");
+                            }
+                        }
+
+                        global::Microsoft.UI.Private.Controls.LayoutsTestHooks.ResetLayoutForcedIndexBasedLayoutOrientation(layout);
+                        Verify.AreEqual(IndexBasedLayoutOrientation.None, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutForcedIndexBasedLayoutOrientation(layout), $"{entry.Item1}: reset clears the forced value.");
+                        Verify.AreEqual(natural[layout], layout.IndexBasedLayoutOrientation, $"{entry.Item1}: reset restores the natural orientation.");
+                    }
+
+                    // Forcing None hides the layout's own orientation until reset, even when the orientation changes.
+                    global::Microsoft.UI.Private.Controls.LayoutsTestHooks.SetLayoutForcedIndexBasedLayoutOrientation(verticalStack, IndexBasedLayoutOrientation.None);
+                    verticalStack.Orientation = Orientation.Horizontal;
+                    Verify.AreEqual(IndexBasedLayoutOrientation.None, verticalStack.IndexBasedLayoutOrientation);
+                    global::Microsoft.UI.Private.Controls.LayoutsTestHooks.ResetLayoutForcedIndexBasedLayoutOrientation(verticalStack);
+                    Verify.AreEqual(IndexBasedLayoutOrientation.LeftToRight, verticalStack.IndexBasedLayoutOrientation, "After the reset the current orientation is reported.");
+                }
+                finally
+                {
+                    foreach (var entry in layouts)
+                    {
+                        global::Microsoft.UI.Private.Controls.LayoutsTestHooks.ResetLayoutForcedIndexBasedLayoutOrientation(entry.Item2);
+                    }
+                }
+            });
+        }
+
+        // Scenario: set and read the per-layout item log index through LayoutsTestHooks, then read the layout anchor
+        //           index/offset hooks and their change events while a StackLayout repeater scrolls.
+        // Expected: the log index defaults to -1 and is stored per layout instance; the anchor is -1/-1.0 before the first
+        //           measure; in DBG builds the anchor is item 0 at offset 0 after the first layout and, after scrolling,
+        //           LayoutAnchorIndexChanged/LayoutAnchorOffsetChanged report a realized anchor item whose offset is its
+        //           position; removed handlers are not called again.
+        // A failure means: the layout debugging hooks used by test pages and tools would report wrong anchors.
+        [TestMethod]
+        [TestProperty("Description", "Verifies LayoutsTestHooks Set/GetLayoutLogItemIndex, GetLayoutAnchorIndex/Offset and the LayoutAnchorIndexChanged/LayoutAnchorOffsetChanged events for a scrolling StackLayout.")]
+        public void VerifyLayoutLogItemIndexAndAnchorInfoTestHooks()
+        {
+            const double itemHeight = 50.0;
+            StackLayout layout = null;
+            ItemsRepeater repeater = null;
+            ScrollViewer scrollViewer = null;
+            bool isDebugBuild = false;
+            var anchorIndexChanges = new List<int>();
+            var anchorOffsetChanges = new List<double>();
+            var viewChanged = new AutoResetEvent(false);
+            TypedEventHandler<object, object> onAnchorIndexChanged = (sender, args) =>
+            {
+                if (sender == layout)
+                {
+                    anchorIndexChanges.Add(global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorIndex(sender));
+                }
+            };
+            TypedEventHandler<object, object> onAnchorOffsetChanged = (sender, args) =>
+            {
+                if (sender == layout)
+                {
+                    anchorOffsetChanges.Add(global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorOffset(sender));
+                }
+            };
+            EventHandler<ScrollViewerViewChangedEventArgs> onViewChanged = (sender, args) =>
+            {
+                if (!args.IsIntermediate)
+                {
+                    viewChanged.Set();
+                }
+            };
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    isDebugBuild = IsRepeaterDebugBuild();
+                    Log.Comment("DBG build: " + isDebugBuild);
+
+                    layout = new StackLayout();
+                    var otherLayout = new StackLayout();
+                    Verify.AreEqual(-1, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutLogItemIndex(layout), "The log index defaults to -1.");
+                    global::Microsoft.UI.Private.Controls.LayoutsTestHooks.SetLayoutLogItemIndex(layout, 7);
+                    Verify.AreEqual(7, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutLogItemIndex(layout));
+                    Verify.AreEqual(-1, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutLogItemIndex(otherLayout), "The log index is per layout.");
+                    global::Microsoft.UI.Private.Controls.LayoutsTestHooks.SetLayoutLogItemIndex(otherLayout, 3);
+                    Verify.AreEqual(7, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutLogItemIndex(layout));
+                    Verify.AreEqual(3, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutLogItemIndex(otherLayout));
+                    global::Microsoft.UI.Private.Controls.LayoutsTestHooks.SetLayoutLogItemIndex(layout, -1);
+                    Verify.AreEqual(-1, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutLogItemIndex(layout));
+                    Verify.AreEqual(3, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutLogItemIndex(otherLayout));
+
+                    Verify.AreEqual(-1, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorIndex(layout), "No anchor before the first measure.");
+                    Verify.AreEqual(-1.0, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorOffset(layout), "No anchor offset before the first measure.");
+
+                    global::Microsoft.UI.Private.Controls.LayoutsTestHooks.LayoutAnchorIndexChanged += onAnchorIndexChanged;
+                    global::Microsoft.UI.Private.Controls.LayoutsTestHooks.LayoutAnchorOffsetChanged += onAnchorOffsetChanged;
+
+                    repeater = new ItemsRepeater() {
+                        ItemsSource = Enumerable.Range(0, 200).ToList(),
+                        ItemTemplate = GetDataTemplate("<Border Height='50' Width='100'/>"),
+                        Layout = layout,
+                        HorizontalCacheLength = 0,
+                        VerticalCacheLength = 0
+                    };
+                    scrollViewer = new ScrollViewer() { Content = repeater, Width = 200, Height = 200 };
+                    scrollViewer.ViewChanged += onViewChanged;
+                    Content = scrollViewer;
+                    Content.UpdateLayout();
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    int anchorIndex = global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorIndex(layout);
+                    double anchorOffset = global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorOffset(layout);
+                    Log.Comment($"Initial anchor: index {anchorIndex}, offset {anchorOffset}; index events {anchorIndexChanges.Count}, offset events {anchorOffsetChanges.Count}");
+                    if (isDebugBuild)
+                    {
+                        Verify.AreEqual(0, anchorIndex, "The first layout anchors at item 0.");
+                        Verify.AreEqual(0.0, anchorOffset);
+                        Verify.IsGreaterThan(anchorIndexChanges.Count, 0, "LayoutAnchorIndexChanged was raised for the first anchor.");
+                        Verify.AreEqual(0, anchorIndexChanges.Last());
+                    }
+                    else
+                    {
+                        Verify.AreEqual(-1, anchorIndex);
+                        Verify.AreEqual(0, anchorIndexChanges.Count);
+                    }
+
+                    anchorIndexChanges.Clear();
+                    anchorOffsetChanges.Clear();
+                    scrollViewer.ChangeView(null, 2000, null, disableAnimation: true);
+                });
+
+                Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    int anchorIndex = global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorIndex(layout);
+                    double anchorOffset = global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorOffset(layout);
+                    Log.Comment($"Anchor after scrolling: index {anchorIndex}, offset {anchorOffset}; index events [{string.Join(",", anchorIndexChanges)}], offset events [{string.Join(",", anchorOffsetChanges)}]");
+                    Verify.IsNull(repeater.TryGetElement(0), "Item 0 was recycled.");
+                    if (isDebugBuild)
+                    {
+                        Verify.IsGreaterThan(anchorIndexChanges.Count, 0, "LayoutAnchorIndexChanged was raised.");
+                        Verify.IsGreaterThan(anchorOffsetChanges.Count, 0, "LayoutAnchorOffsetChanged was raised.");
+                        Verify.AreEqual(anchorIndex, anchorIndexChanges.Last(), "The last event reports the current anchor index.");
+                        Verify.AreEqual(anchorOffset, anchorOffsetChanges.Last(), "The last event reports the current anchor offset.");
+                        Verify.IsGreaterThan(anchorIndex, 0);
+                        var anchorElement = repeater.TryGetElement(anchorIndex);
+                        Verify.IsNotNull(anchorElement, "The anchor is a realized item.");
+                        Verify.AreEqual(anchorIndex * itemHeight, anchorOffset, "The anchor offset is the anchor item's position.");
+                        Verify.AreEqual(anchorIndex * itemHeight, anchorElement.TransformToVisual(repeater).TransformPoint(new Point(0, 0)).Y);
+                    }
+                    else
+                    {
+                        Verify.AreEqual(-1, anchorIndex);
+                        Verify.AreEqual(-1.0, anchorOffset);
+                    }
+
+                    global::Microsoft.UI.Private.Controls.LayoutsTestHooks.LayoutAnchorIndexChanged -= onAnchorIndexChanged;
+                    global::Microsoft.UI.Private.Controls.LayoutsTestHooks.LayoutAnchorOffsetChanged -= onAnchorOffsetChanged;
+                    anchorIndexChanges.Clear();
+                    anchorOffsetChanges.Clear();
+                    scrollViewer.ChangeView(null, 0, null, disableAnimation: true);
+                });
+
+                Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNotNull(repeater.TryGetElement(0), "Item 0 is realized again.");
+                    if (isDebugBuild)
+                    {
+                        int anchorIndex = global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorIndex(layout);
+                        Log.Comment("Anchor after scrolling back: " + anchorIndex);
+                        Verify.IsNotNull(repeater.TryGetElement(anchorIndex), "The anchor is a realized item.");
+                        Verify.AreEqual(anchorIndex * itemHeight, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorOffset(layout));
+                    }
+                    Verify.AreEqual(0, anchorIndexChanges.Count, "Removed LayoutAnchorIndexChanged handlers are not called.");
+                    Verify.AreEqual(0, anchorOffsetChanges.Count, "Removed LayoutAnchorOffsetChanged handlers are not called.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    global::Microsoft.UI.Private.Controls.LayoutsTestHooks.LayoutAnchorIndexChanged -= onAnchorIndexChanged;
+                    global::Microsoft.UI.Private.Controls.LayoutsTestHooks.LayoutAnchorOffsetChanged -= onAnchorOffsetChanged;
+                    if (scrollViewer != null)
+                    {
+                        scrollViewer.ViewChanged -= onViewChanged;
+                    }
+                    Content = null;
+                });
+            }
+        }
+
+        // Scenario: set a StackLayout's log item index (LayoutsTestHooks) to 2, then to 4, then back to -1, for a repeater
+        //           placed with margin and padding in a Border, and re-run layout each time.
+        // Expected: the hook round-trips each value; enabling the DBG-only per-item arrange diagnostics (which look up the
+        //           repeater's parent and transform the element to it) does not change any item position within the
+        //           repeater or within the repeater's parent. The diagnostic text is not part of the contract.
+        // A failure means: enabling per-item layout diagnostics would move items or fail during arrange.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the layout log item index test hook round-trips and that the per-item arrange diagnostics it enables do not change the layout.")]
+        public void VerifyArrangePositionsUnchangedWithLayoutLogItemIndexSet()
+        {
+            StackLayout layout = null;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    layout = new StackLayout();
+                    Verify.AreEqual(-1, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutLogItemIndex(layout), "The layout log item index is off by default.");
+                    var repeater = new ItemsRepeater() {
+                        ItemsSource = Enumerable.Range(0, 5).ToList(),
+                        ItemTemplate = GetDataTemplate("<Border Height='20' Width='50'/>"),
+                        Layout = layout,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        Margin = new Thickness(7, 11, 0, 0)
+                    };
+                    var parent = new Border() { Padding = new Thickness(3, 5, 0, 0), Child = repeater };
+                    Content = parent;
+
+                    foreach (int loggedIndex in new int[] { 2, 4, -1 })
+                    {
+                        Log.Comment("Layout log item index: " + loggedIndex);
+                        global::Microsoft.UI.Private.Controls.LayoutsTestHooks.SetLayoutLogItemIndex(layout, loggedIndex);
+                        Verify.AreEqual(loggedIndex, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutLogItemIndex(layout));
+                        repeater.InvalidateMeasure();
+                        Content.UpdateLayout();
+
+                        for (int i = 0; i < 5; i++)
+                        {
+                            var element = repeater.TryGetElement(i);
+                            Verify.IsNotNull(element, $"Item {i} is realized.");
+                            Verify.AreEqual(i, repeater.GetElementIndex(element));
+                            var offset = element.TransformToVisual(repeater).TransformPoint(new Point(0, 0));
+                            Verify.AreEqual(new Point(0, 20 * i), offset, $"Item {i} position is not affected by the log index.");
+                            var parentOffset = element.TransformToVisual(parent).TransformPoint(new Point(0, 0));
+                            Verify.AreEqual(new Point(10, 16 + 20 * i), parentOffset, $"Item {i} offset within the repeater's parent (padding + margin).");
+                        }
+                        Verify.AreEqual(50.0, repeater.ActualWidth, "The repeater keeps its width.");
+                        Verify.AreEqual(100.0, repeater.ActualHeight, "The repeater keeps its height.");
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (layout != null)
+                    {
+                        global::Microsoft.UI.Private.Controls.LayoutsTestHooks.SetLayoutLogItemIndex(layout, -1);
+                        Verify.AreEqual(-1, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutLogItemIndex(layout), "The layout log item index is restored.");
+                    }
+                    Content = null;
+                });
+            }
+        }
+
+        // Scenario: in a layout wrapping StackLayout, UniformGridLayout and FlowLayout, uninitialize the built-in layout
+        //           with a freshly created state of its own type before it was ever initialized, then initialize it.
+        // Expected: the uninitialization does not fail and clears the context's LayoutState; the following initialization
+        //           creates a new state and the items are laid out normally; switching away later uninitializes cleanly.
+        // A failure means: composed layouts that tear down a built-in layout's state out of order could crash.
+        [TestMethod]
+        [TestProperty("Description", "Verifies built-in layouts can be uninitialized with a never-initialized state of their own type and then initialized and used normally.")]
+        public void VerifyUninitializingNeverInitializedLayoutStateClearsContextState()
+        {
+            var cases = new List<Tuple<string, Func<VirtualizingLayout>, Func<object>, Type, Point[]>>()
+            {
+                Tuple.Create<string, Func<VirtualizingLayout>, Func<object>, Type, Point[]>("StackLayout",
+                    () => new StackLayout(), () => new StackLayoutState(), typeof(StackLayoutState),
+                    new Point[] { new Point(75, 0), new Point(75, 20), new Point(75, 40) }),
+                Tuple.Create<string, Func<VirtualizingLayout>, Func<object>, Type, Point[]>("UniformGridLayout",
+                    () => new UniformGridLayout() { MinItemWidth = 50, MinItemHeight = 20 }, () => new UniformGridLayoutState(), typeof(UniformGridLayoutState),
+                    new Point[] { new Point(0, 0), new Point(50, 0), new Point(100, 0) }),
+                Tuple.Create<string, Func<VirtualizingLayout>, Func<object>, Type, Point[]>("FlowLayout",
+                    () => new FlowLayout(), () => new FlowLayoutState(), typeof(FlowLayoutState),
+                    new Point[] { new Point(0, 0), new Point(50, 0), new Point(100, 0) }),
+            };
+
+            foreach (var testCase in cases)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment(testCase.Item1);
+                    var layout = new UninitializeBeforeInitializeLayout(testCase.Item2(), testCase.Item3);
+                    var repeater = CreateFixedItemsRepeater(layout);
+                    Content = repeater;
+                    Content.UpdateLayout();
+
+                    Verify.IsNotNull(layout.SeededState);
+                    Verify.AreEqual(0, layout.UninitializeHResult, "Uninitializing a never-initialized state does not fail.");
+                    Verify.IsNull(layout.StateAfterUninitialize, "Uninitializing clears the context's LayoutState.");
+                    Verify.IsNotNull(layout.StateAfterInitialize, "Initializing creates a state.");
+                    Verify.AreNotSame(layout.SeededState, layout.StateAfterInitialize, "The cleared seed is not reused.");
+                    Verify.IsTrue(testCase.Item4.IsInstanceOfType(layout.StateAfterInitialize), "The new state has the layout's state type.");
+
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var offset = repeater.TryGetElement(i).TransformToVisual(repeater).TransformPoint(new Point());
+                        Log.Comment($"Item {i}: {offset}");
+                        Verify.IsLessThan(Math.Abs(offset.X - testCase.Item5[i].X), 1.0, $"Item {i} X");
+                        Verify.IsLessThan(Math.Abs(offset.Y - testCase.Item5[i].Y), 1.0, $"Item {i} Y");
+                    }
+
+                    repeater.Layout = new StackLayout();
+                    Content.UpdateLayout();
+                    Verify.AreEqual(1, layout.UninitializeCount);
+                    Verify.IsNotNull(repeater.TryGetElement(2), "The next layout lays the items out.");
+                    Content = null;
+                });
+            }
+        }
+
+        // Scenario: measure an ItemsRepeater that is not in the live tree, with a StackLayout behind a non-virtualizing
+        //           wrapper (so every item is realized and measured), then add it to the tree.
+        // Expected: off the tree every item is realized and measured although the items have no XamlRoot, and the desired
+        //           height is the sum of the item heights; in the tree the items are placed one below the other.
+        // A failure means: measuring a repeater before it is shown (for example to size a popup) would fail or report a
+        //                  wrong size.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a built-in layout measures the items of an ItemsRepeater that is not in the live tree (no XamlRoot) and lays them out once the repeater is shown.")]
+        public void VerifyBuiltInLayoutMeasuresRepeaterOutsideLiveTree()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = new ItemsRepeater() {
+                    ItemsSource = Enumerable.Range(0, 3).Select(i => "Item #" + i).ToList(),
+                    ItemTemplate = GetDataTemplate("<TextBlock Text='{Binding}' Width='60' Height='20'/>"),
+                    Layout = new WrappingNonVirtualizingLayout(new StackLayout()),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                Verify.IsNull(repeater.XamlRoot, "The repeater is not in the live tree.");
+
+                repeater.Measure(new Size(200, double.PositiveInfinity));
+
+                double sumOfHeights = 0;
+                for (int i = 0; i < 3; i++)
+                {
+                    var element = repeater.TryGetElement(i) as TextBlock;
+                    Verify.IsNotNull(element, $"Item {i} is realized off the tree.");
+                    Verify.IsNull(element.XamlRoot, $"Item {i} has no XamlRoot.");
+                    Verify.IsTrue(element.UseLayoutRounding);
+                    Verify.AreEqual("Item #" + i, element.Text);
+                    Verify.AreEqual(20.0, element.DesiredSize.Height, $"Item {i} was measured.");
+                    sumOfHeights += element.DesiredSize.Height;
+                }
+                Log.Comment($"Off-tree DesiredSize: {repeater.DesiredSize}");
+                Verify.AreEqual(sumOfHeights, repeater.DesiredSize.Height, "The desired height is the sum of the item heights.");
+                Verify.IsGreaterThanOrEqual(repeater.DesiredSize.Width, 60.0);
+
+                Content = repeater;
+                Content.UpdateLayout();
+                Verify.IsNotNull(repeater.XamlRoot);
+                Verify.AreEqual(60.0, repeater.ActualHeight);
+                for (int i = 0; i < 3; i++)
+                {
+                    var element = (TextBlock)repeater.TryGetElement(i);
+                    Verify.IsNotNull(element.XamlRoot);
+                    Verify.AreEqual("Item #" + i, element.Text);
+                    var offset = element.TransformToVisual(repeater).TransformPoint(new Point(0, 0));
+                    Verify.AreEqual(20.0 * i, offset.Y, $"Item {i} Y");
+                }
+                Content = null;
+            });
+        }
+
+        // Scenario: measure an ItemsRepeater that is not in the live tree with a StackLayout whose Spacing is fractional
+        //           (three 20px items, Spacing 0.375, so the exact extent is 60.75px), behind a non-virtualizing wrapper
+        //           that records the size the StackLayout returns; then add the repeater to the tree.
+        // Expected: off the tree the items have no XamlRoot, so there is no rasterization scale to round to and the
+        //           StackLayout returns the exact extent (60.75 x 60). In the tree the extent is rounded to the XamlRoot's
+        //           RasterizationScale (round(60.75 * scale) / scale), the repeater gets that height and the items are
+        //           placed 20.375px apart (within layout rounding).
+        // A failure means: measuring a repeater before it is shown would report a size rounded to an arbitrary scale
+        //                  instead of the size of its content.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a built-in layout returns its exact (unrounded) extent when the ItemsRepeater is measured outside the live tree, and rounds it to the RasterizationScale once in the tree.")]
+        public void VerifyBuiltInLayoutKeepsFractionalExtentOutsideLiveTree()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                const int itemCount = 3;
+                const double itemHeight = 20.0;
+                const double spacing = 0.375;
+                // 60.75 and 20.375 are exactly representable as float, so the comparisons below are exact.
+                const double exactExtent = itemCount * itemHeight + (itemCount - 1) * spacing;
+                var invariant = global::System.Globalization.CultureInfo.InvariantCulture;
+
+                var recorder = new MeasureRecordingNonVirtualizingLayout(new StackLayout() { Spacing = spacing });
+                var repeater = new ItemsRepeater() {
+                    ItemsSource = Enumerable.Range(0, itemCount).Select(i => "Item #" + i).ToList(),
+                    ItemTemplate = GetDataTemplate("<TextBlock Text='{Binding}' Width='60' Height='20'/>"),
+                    Layout = recorder,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                Verify.IsNull(repeater.XamlRoot, "The repeater is not in the live tree.");
+
+                repeater.Measure(new Size(200, double.PositiveInfinity));
+
+                for (int i = 0; i < itemCount; i++)
+                {
+                    var element = repeater.TryGetElement(i) as TextBlock;
+                    Verify.IsNotNull(element, $"Item {i} is realized off the tree.");
+                    Verify.IsNull(element.XamlRoot, $"Item {i} has no XamlRoot.");
+                    Verify.IsTrue(element.UseLayoutRounding, $"Item {i} uses layout rounding.");
+                    Verify.AreEqual("Item #" + i, element.Text);
+                    Verify.AreEqual(itemHeight, element.DesiredSize.Height, $"Item {i} was measured.");
+                }
+                Verify.IsGreaterThan(recorder.MeasuredSizes.Count, 0, "The StackLayout was measured off the tree.");
+                var offTree = recorder.MeasuredSizes[recorder.MeasuredSizes.Count - 1];
+                Log.Comment(string.Format(invariant, "Off-tree StackLayout size: {0} x {1}; repeater DesiredSize: {2} x {3}",
+                    offTree.Width, offTree.Height, repeater.DesiredSize.Width, repeater.DesiredSize.Height));
+                Verify.AreEqual(exactExtent, offTree.Height, "Off the tree the StackLayout returns the exact, unrounded extent.");
+                Verify.AreEqual(60.0, offTree.Width, "The extent is as wide as the widest item.");
+
+                int measuresBeforeTree = recorder.MeasuredSizes.Count;
+                Content = repeater;
+                Content.UpdateLayout();
+                Verify.IsNotNull(repeater.XamlRoot);
+                Verify.IsGreaterThan(recorder.MeasuredSizes.Count, measuresBeforeTree, "The StackLayout was measured in the tree.");
+
+                double scale = repeater.XamlRoot.RasterizationScale;
+                double roundedExtent = Math.Round(exactExtent * scale, MidpointRounding.AwayFromZero) / scale;
+                var inTree = recorder.MeasuredSizes[recorder.MeasuredSizes.Count - 1];
+                Log.Comment(string.Format(invariant, "RasterizationScale {0}; in-tree StackLayout size: {1} x {2}; expected height {3}; ActualHeight {4}",
+                    scale, inTree.Width, inTree.Height, roundedExtent, repeater.ActualHeight));
+                Verify.IsLessThan(Math.Abs(inTree.Height - roundedExtent), 0.001, "In the tree the extent is rounded to the RasterizationScale.");
+                Verify.AreEqual(60.0, inTree.Width);
+                Verify.IsLessThan(Math.Abs(repeater.ActualHeight - roundedExtent), 0.001, "The repeater gets the rounded extent.");
+
+                double placementTolerance = 0.5 / scale + 0.001;
+                for (int i = 0; i < itemCount; i++)
+                {
+                    var element = (TextBlock)repeater.TryGetElement(i);
+                    Verify.IsNotNull(element.XamlRoot);
+                    Verify.AreEqual("Item #" + i, element.Text);
+                    var offset = element.TransformToVisual(repeater).TransformPoint(new Point(0, 0));
+                    Log.Comment(string.Format(invariant, "Item {0} Y: {1}", i, offset.Y));
+                    Verify.IsLessThan(Math.Abs(offset.Y - i * (itemHeight + spacing)), placementTolerance, $"Item {i} is placed after the previous item and the spacing.");
+                }
+                Content = null;
+            });
+        }
+
+        // Scenario: read the items of an ItemsRepeater's ObservableCollection through VirtualizingLayoutContext.GetItemAt in
+        //           a custom layout, before and after an insert, and read one index past the end.
+        // Expected: GetItemAt(i) returns the source's item i (the same object ItemsSourceView.GetAt returns) for every
+        //           index and reflects the insert at the next measure; an index past the end fails without breaking the
+        //           layout.
+        // A failure means: custom layouts that size items from their data would read the wrong items.
+        [TestMethod]
+        [TestProperty("Description", "Verifies VirtualizingLayoutContext.GetItemAt in an ItemsRepeater returns the items source's items, follows inserts and rejects an index past the end.")]
+        public void VerifyRepeaterLayoutContextGetItemAtReturnsSourceItems()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new ObservableCollection<LayoutContextItem>(Enumerable.Range(0, 4).Select(i => new LayoutContextItem(i)));
+                var probe = new ProbeVirtualizingLayout();
+                List<object> snapshot = null;
+                int itemCount = -1;
+                int pastEndHResult = 0;
+                probe.MeasureProbe = (context) =>
+                {
+                    itemCount = context.ItemCount;
+                    snapshot = Enumerable.Range(0, context.ItemCount).Select(i => context.GetItemAt(i)).ToList();
+                    pastEndHResult = CaptureHResult(() => context.GetItemAt(context.ItemCount));
+                };
+                var repeater = new ItemsRepeater() {
+                    ItemsSource = items,
+                    ItemTemplate = GetDataTemplate("<Border Height='10'/>"),
+                    Layout = probe,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                Content = repeater;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(4, itemCount);
+                Verify.AreEqual(4, snapshot.Count);
+                for (int i = 0; i < 4; i++)
+                {
+                    Verify.AreSame(items[i], snapshot[i], $"GetItemAt({i}) is the source's item.");
+                    Verify.AreSame(repeater.ItemsSourceView.GetAt(i), snapshot[i]);
+                }
+                Log.Comment($"GetItemAt(ItemCount): HResult=0x{pastEndHResult:X8}");
+                Verify.AreNotEqual(0, pastEndHResult, "GetItemAt past the end fails.");
+                Verify.AreEqual(40.0, repeater.ActualHeight, "The layout still measured every item.");
+
+                var inserted = new LayoutContextItem(100);
+                items.Insert(1, inserted);
+                Content.UpdateLayout();
+
+                Verify.AreEqual(5, itemCount);
+                Verify.AreSame(items[0], snapshot[0]);
+                Verify.AreSame(inserted, snapshot[1], "The inserted item is read at its index.");
+                for (int i = 2; i < 5; i++)
+                {
+                    Verify.AreSame(items[i], snapshot[i], $"Item {i} moved down.");
+                    Verify.AreEqual(i - 1, ((LayoutContextItem)snapshot[i]).Value);
+                }
+                Content = null;
+            });
+        }
+
+        // Scenario: in a custom NonVirtualizingLayout hosted by an ItemsRepeater, walk NonVirtualizingLayoutContext.Children
+        //           through its native IIterator: GetMany with 0, 2 and more than the remaining items, then past the end.
+        // Expected: GetMany(0) returns nothing and does not advance; the batches return the children in order (the same
+        //           elements as Children[i]); at the end GetMany returns 0, HasCurrent is false and MoveNext/Current fail
+        //           with E_BOUNDS. The layout still lays out all children.
+        // A failure means: native consumers enumerating a layout's children in batches would get missing, repeated or
+        //                  out-of-range elements.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the IIterator of NonVirtualizingLayoutContext.Children in an ItemsRepeater: GetMany batching and E_BOUNDS past the end.")]
+        public void VerifyNonVirtualizingLayoutChildrenIteratorBatchesAndBounds()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var layout = new ChildrenProbeNonVirtualizingLayout();
+                bool probed = false;
+                layout.Probe = (children) =>
+                {
+                    if (probed)
+                    {
+                        return;
+                    }
+                    probed = true;
+
+                    Verify.AreEqual(5, children.Count);
+                    var expected = Enumerable.Range(0, 5).Select(i => children[i]).ToList();
+                    IntPtr iterator = NativeIterator.First(children);
+                    try
+                    {
+                        var batch = new List<UIElement>();
+                        Verify.AreEqual(0, NativeIterator.GetMany(iterator, 0, batch, out int hr), "GetMany(0)");
+                        Verify.AreEqual(0, hr);
+                        Verify.AreSame(expected[0], NativeIterator.Current<UIElement>(iterator, out hr), "GetMany(0) does not advance.");
+                        Verify.AreEqual(0, hr);
+
+                        Verify.AreEqual(2, NativeIterator.GetMany(iterator, 2, batch, out hr), "GetMany(2)");
+                        Verify.AreEqual(0, hr);
+                        Verify.AreSame(expected[0], batch[0]);
+                        Verify.AreSame(expected[1], batch[1]);
+
+                        batch.Clear();
+                        Verify.AreEqual(3, NativeIterator.GetMany(iterator, 10, batch, out hr), "GetMany(10) returns the remaining children.");
+                        Verify.AreEqual(0, hr);
+                        for (int i = 0; i < 3; i++)
+                        {
+                            Verify.AreSame(expected[i + 2], batch[i]);
+                        }
+
+                        batch.Clear();
+                        Verify.AreEqual(0, NativeIterator.GetMany(iterator, 1, batch, out hr), "GetMany at the end.");
+                        Verify.AreEqual(0, hr);
+                        Verify.IsFalse(NativeIterator.HasCurrent(iterator), "HasCurrent at the end.");
+                        Verify.AreEqual(E_BOUNDS, NativeIterator.MoveNext(iterator, out _), "MoveNext at the end.");
+                        Verify.IsNull(NativeIterator.Current<UIElement>(iterator, out hr), "Current at the end.");
+                        Verify.AreEqual(E_BOUNDS, hr);
+                    }
+                    finally
+                    {
+                        global::System.Runtime.InteropServices.Marshal.Release(iterator);
+                    }
+                };
+
+                var repeater = new ItemsRepeater() {
+                    ItemsSource = Enumerable.Range(0, 5).ToList(),
+                    ItemTemplate = GetDataTemplate("<Border Height='20' Width='40'/>"),
+                    Layout = layout,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                Content = repeater;
+                Content.UpdateLayout();
+
+                Verify.IsTrue(probed, "The layout was measured.");
+                Verify.AreEqual(100.0, repeater.ActualHeight, "The layout measured all five children.");
+                for (int i = 0; i < 5; i++)
+                {
+                    var offset = repeater.TryGetElement(i).TransformToVisual(repeater).TransformPoint(new Point(0, 0));
+                    Verify.AreEqual(20.0 * i, offset.Y);
+                }
+                Content = null;
+            });
+        }
+
+        // Scenario: keep the VirtualizingLayoutContext of a custom virtualizing layout and the NonVirtualizingLayoutContext
+        //           of a custom non-virtualizing layout, then remove both ItemsRepeaters and let them be collected.
+        // Expected: while the repeaters live, the contexts return the state the layouts stored; after the repeaters are
+        //           collected, reading LayoutState from the kept contexts returns null instead of failing.
+        // A failure means: a layout that outlives its ItemsRepeater (for example shared or cached by the app) could crash
+        //                  or see another repeater's state.
+        [TestMethod]
+        [TestProperty("Description", "Verifies layout contexts kept by layouts return a null LayoutState once their ItemsRepeater has been collected.")]
+        public void VerifyLayoutContextsReportNoStateAfterRepeaterIsCollected()
+        {
+            ContextCapturingVirtualizingLayout virtualizingLayout = null;
+            ContextCapturingNonVirtualizingLayout nonVirtualizingLayout = null;
+            WeakReference virtualizingRepeaterRef = null;
+            WeakReference nonVirtualizingRepeaterRef = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                virtualizingLayout = new ContextCapturingVirtualizingLayout();
+                nonVirtualizingLayout = new ContextCapturingNonVirtualizingLayout();
+                var panel = new StackPanel();
+                foreach (Layout layout in new Layout[] { virtualizingLayout, nonVirtualizingLayout })
+                {
+                    var repeater = new ItemsRepeater() {
+                        ItemsSource = Enumerable.Range(0, 3).ToList(),
+                        ItemTemplate = GetDataTemplate("<Border Height='10' Width='10'/>"),
+                        Layout = layout
+                    };
+                    panel.Children.Add(repeater);
+                    if (layout == virtualizingLayout)
+                    {
+                        virtualizingRepeaterRef = new WeakReference(repeater);
+                    }
+                    else
+                    {
+                        nonVirtualizingRepeaterRef = new WeakReference(repeater);
+                    }
+                }
+                Content = panel;
+                Content.UpdateLayout();
+
+                Verify.IsNotNull(virtualizingLayout.Context);
+                Verify.IsNotNull(nonVirtualizingLayout.Context);
+                Verify.AreSame(virtualizingLayout.State, virtualizingLayout.Context.LayoutState, "The virtualizing context returns the stored state.");
+                Verify.AreSame(nonVirtualizingLayout.State, nonVirtualizingLayout.Context.LayoutState, "The non-virtualizing context returns the stored state.");
+            });
+
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => Content = null);
+            IdleSynchronizer.Wait();
+
+            for (int i = 0; i < 10 && (virtualizingRepeaterRef.IsAlive || nonVirtualizingRepeaterRef.IsAlive); i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                IdleSynchronizer.Wait();
+            }
+
+            Verify.IsFalse(virtualizingRepeaterRef.IsAlive, "The ItemsRepeater with the virtualizing layout was collected.");
+            Verify.IsFalse(nonVirtualizingRepeaterRef.IsAlive, "The ItemsRepeater with the non-virtualizing layout was collected.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(virtualizingLayout.Context.LayoutState, "The virtualizing context has no state without its ItemsRepeater.");
+                Verify.IsNull(nonVirtualizingLayout.Context.LayoutState, "The non-virtualizing context has no state without its ItemsRepeater.");
+            });
+        }
+
+        // Scenario: initialize a custom non-virtualizing layout with an app-defined VirtualizingLayoutContext (the layout
+        //           receives the context's non-virtualizing adapter), then drop the app context and let it be collected.
+        // Expected: two layouts initialized with the same app context get the same NonVirtualizingLayoutContext adapter;
+        //           after the app context is collected, reading LayoutState from the adapter kept by the layout returns
+        //           null instead of failing.
+        //           LayoutState is not read or written while the app context lives: the adapter forwards to the context,
+        //           which ignores the app's LayoutStateCore override (product concern PC-CONTEXT-PROPERTY-OVERRIDES).
+        // A failure means: a non-virtualizing layout that outlives the virtualizing context it was initialized with could
+        //                  crash or read stale state.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the non-virtualizing adapter of an app-defined VirtualizingLayoutContext returns a null LayoutState once that context has been collected.")]
+        public void VerifyNonVirtualizingAdapterReportsNoStateAfterAppContextIsCollected()
+        {
+            AdapterCapturingNonVirtualizingLayout layout = null;
+            AdapterCapturingNonVirtualizingLayout secondLayout = null;
+            WeakReference appContextRef = null;
+            Exception initializeException = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                layout = new AdapterCapturingNonVirtualizingLayout();
+                secondLayout = new AdapterCapturingNonVirtualizingLayout();
+                try
+                {
+                    appContextRef = InitializeWithAppVirtualizingContext(layout, secondLayout);
+                }
+                catch (Exception e)
+                {
+                    initializeException = e;
+                }
+            });
+
+            Verify.IsNull(initializeException, "InitializeForContext with an app-defined VirtualizingLayoutContext succeeds: " + initializeException?.Message);
+            Verify.IsNotNull(layout.Context, "The layout received a non-virtualizing context.");
+            Verify.AreSame(layout.Context, secondLayout.Context, "Both layouts received the context's one non-virtualizing adapter.");
+
+            IdleSynchronizer.Wait();
+            for (int i = 0; i < 10 && appContextRef.IsAlive; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                IdleSynchronizer.Wait();
+            }
+
+            Verify.IsFalse(appContextRef.IsAlive, "The app-defined VirtualizingLayoutContext was collected.");
+
+            object stateAfterCollection = null;
+            Exception readException = null;
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    stateAfterCollection = layout.Context.LayoutState;
+                }
+                catch (Exception e)
+                {
+                    readException = e;
+                }
+            });
+
+            Verify.IsNull(readException, "Reading LayoutState from the adapter does not fail: " + readException?.Message);
+            Verify.IsNull(stateAfterCollection, "The adapter has no state without its virtualizing context.");
+        }
+
+        // Kept out of the caller so that no local keeps the app context alive.
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static WeakReference InitializeWithAppVirtualizingContext(AdapterCapturingNonVirtualizingLayout layout, AdapterCapturingNonVirtualizingLayout secondLayout)
+        {
+            var appContext = new CustomVirtualizingLayoutContext(0);
+            layout.InitializeForContext(appContext);
+            secondLayout.InitializeForContext(appContext);
+            return new WeakReference(appContext);
+        }
+
+        private partial class AdapterCapturingNonVirtualizingLayout : NonVirtualizingLayout
+        {
+            public NonVirtualizingLayoutContext Context { get; private set; }
+
+            protected override void InitializeForContextCore(NonVirtualizingLayoutContext context)
+            {
+                Context = context;
+            }
+
+            protected override void UninitializeForContextCore(NonVirtualizingLayoutContext context)
+            {
+            }
+        }
+
+        // The item log index and layout anchor info hooks are only implemented in DBG builds.
+        private static bool IsRepeaterDebugBuild()
+        {
+            global::Microsoft.UI.Private.Controls.RepeaterTestHooks.SetLogItemIndex(int.MaxValue);
+            bool isDebugBuild = global::Microsoft.UI.Private.Controls.RepeaterTestHooks.GetLogItemIndex() == int.MaxValue;
+            global::Microsoft.UI.Private.Controls.RepeaterTestHooks.SetLogItemIndex(-1);
+            return isDebugBuild;
+        }
+
+        private sealed partial class LayoutContextItem
+        {
+            public LayoutContextItem(int value)
+            {
+                Value = value;
+            }
+
+            public int Value { get; }
+
+            public override string ToString()
+            {
+                return "Item " + Value;
+            }
+        }
+
+        private partial class UninitializeBeforeInitializeLayout : VirtualizingLayout
+        {
+            private readonly VirtualizingLayout _inner;
+            private readonly Func<object> _seed;
+
+            public UninitializeBeforeInitializeLayout(VirtualizingLayout inner, Func<object> seed)
+            {
+                _inner = inner;
+                _seed = seed;
+            }
+
+            public object SeededState { get; private set; }
+            public int UninitializeHResult { get; private set; } = -1;
+            public object StateAfterUninitialize { get; private set; }
+            public object StateAfterInitialize { get; private set; }
+            public int UninitializeCount { get; private set; }
+
+            protected override void InitializeForContextCore(VirtualizingLayoutContext context)
+            {
+                SeededState = _seed();
+                context.LayoutState = SeededState;
+                UninitializeHResult = CaptureHResult(() => _inner.UninitializeForContext(context));
+                StateAfterUninitialize = context.LayoutState;
+                _inner.InitializeForContext(context);
+                StateAfterInitialize = context.LayoutState;
+            }
+
+            protected override void UninitializeForContextCore(VirtualizingLayoutContext context)
+            {
+                UninitializeCount++;
+                _inner.UninitializeForContext(context);
+            }
+
+            protected override Size MeasureOverride(VirtualizingLayoutContext context, Size availableSize)
+            {
+                return _inner.Measure(context, availableSize);
+            }
+
+            protected override Size ArrangeOverride(VirtualizingLayoutContext context, Size finalSize)
+            {
+                return _inner.Arrange(context, finalSize);
+            }
+        }
+
+        private partial class ChildrenProbeNonVirtualizingLayout : NonVirtualizingLayout
+        {
+            public Action<IReadOnlyList<UIElement>> Probe { get; set; }
+
+            protected override Size MeasureOverride(NonVirtualizingLayoutContext context, Size availableSize)
+            {
+                var children = context.Children;
+                Probe?.Invoke(children);
+                double height = 0;
+                foreach (var child in children)
+                {
+                    child.Measure(availableSize);
+                    height += child.DesiredSize.Height;
+                }
+                return new Size(40, height);
+            }
+
+            protected override Size ArrangeOverride(NonVirtualizingLayoutContext context, Size finalSize)
+            {
+                double offset = 0;
+                foreach (var child in context.Children)
+                {
+                    child.Arrange(new Rect(0, offset, finalSize.Width, child.DesiredSize.Height));
+                    offset += child.DesiredSize.Height;
+                }
+                return finalSize;
+            }
+        }
+
+        private partial class ContextCapturingVirtualizingLayout : ProbeVirtualizingLayout
+        {
+            public VirtualizingLayoutContext Context { get; private set; }
+            public object State { get; } = new object();
+
+            protected override void InitializeForContextCore(VirtualizingLayoutContext context)
+            {
+                Context = context;
+                context.LayoutState = State;
+            }
+
+            protected override void UninitializeForContextCore(VirtualizingLayoutContext context)
+            {
+            }
+        }
+
+        private partial class ContextCapturingNonVirtualizingLayout : NonVirtualizingLayout
+        {
+            public NonVirtualizingLayoutContext Context { get; private set; }
+            public object State { get; } = new object();
+
+            protected override void InitializeForContextCore(NonVirtualizingLayoutContext context)
+            {
+                Context = context;
+                context.LayoutState = State;
+            }
+
+            protected override void UninitializeForContextCore(NonVirtualizingLayoutContext context)
+            {
+            }
+
+            protected override Size MeasureOverride(NonVirtualizingLayoutContext context, Size availableSize)
+            {
+                foreach (var child in context.Children)
+                {
+                    child.Measure(availableSize);
+                }
+                return new Size(10, 10 * context.Children.Count);
+            }
+
+            protected override Size ArrangeOverride(NonVirtualizingLayoutContext context, Size finalSize)
+            {
+                double offset = 0;
+                foreach (var child in context.Children)
+                {
+                    child.Arrange(new Rect(0, offset, 10, 10));
+                    offset += 10;
+                }
+                return finalSize;
+            }
+        }
+
+        // Forwards to another layout (through WrappingNonVirtualizingLayout) and records the size that layout returns from
+        // each Measure.
+        private partial class MeasureRecordingNonVirtualizingLayout : WrappingNonVirtualizingLayout
+        {
+            public MeasureRecordingNonVirtualizingLayout(Layout inner) : base(inner)
+            {
+            }
+
+            public List<Size> MeasuredSizes { get; } = new List<Size>();
+
+            protected override Size MeasureOverride(NonVirtualizingLayoutContext context, Size availableSize)
+            {
+                var size = base.MeasureOverride(context, availableSize);
+                MeasuredSizes.Add(size);
+                return size;
+            }
+        }
+    }
+
+    [Microsoft.UI.Xaml.Data.Bindable]
+    public sealed partial class RepeaterEditableTextItem
+    {
+        public string Text { get; set; }
     }
 }

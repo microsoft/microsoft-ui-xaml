@@ -27,6 +27,7 @@ public sealed partial class MainWindow : Window
     private static readonly TimeSpan TraceScanDelay = TimeSpan.FromMilliseconds(400);
     private readonly LiveSessionViewModel model = new();
     private readonly SessionSource session = new();
+    private readonly MetricHistoryViewModel metricViewer = new();
     private readonly Microsoft.Windows.ApplicationModel.Resources.ResourceLoader strings = new();
     private MetricHistory? renderedHistory;
     private long renderedSamples = -1;
@@ -37,6 +38,7 @@ public sealed partial class MainWindow : Window
     private bool closeAllowed;
     private bool refreshing;
     private bool? settingsFoldedFor;
+    private object? selectedWorkspaceTab;
     private bool initialSnapshotPending;
     private CancellationTokenSource? snapshotOperation;
     // The trace named in the target box, once its processes are listed; the list's items are traceProcesses.
@@ -58,6 +60,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Bindings.Initialize();
         Title = Text("AppTitle");
         AppWindow.Resize(new SizeInt32(1280, 1050));
         Root.Loaded += SizeToDisplay;
@@ -74,11 +77,21 @@ public sealed partial class MainWindow : Window
         LaunchPanel.Source = session;
         CpuPanel.Source = session;
         session.Opened += Session_Opened;
+        metricViewer.Changed += (_, _) => ShowMetricCharts();
+        metricViewer.SetSource(session, () => model.History, Stopwatch.Frequency);
         if (UsageTelemetry.TakeNotice() is { } notice)
         {
             TelemetryNotice.Message = notice;
             TelemetryNotice.IsOpen = true;
         }
+        LatencyPanel.Source = session;
+        selectedWorkspaceTab = Tabs.SelectedItem;
+        Tabs.SelectionChanged += (_, args) =>
+        {
+            if (ReferenceEquals(selectedWorkspaceTab, Tabs.SelectedItem)) return;
+            selectedWorkspaceTab = Tabs.SelectedItem;
+            FocusAnalysis.IsChecked = ReferenceEquals(Tabs.SelectedItem, LatencyTab) && model.Recording is not null;
+        };
         FramesPanel.ObjectRequested += (_, mention) =>
         {
             Tabs.SelectedItem = ObjectsTab;
@@ -87,6 +100,8 @@ public sealed partial class MainWindow : Window
         UpdateTargetSummary();
         Refresh();
     }
+
+    private Visibility UnfocusedVisibility(bool? value) => value == true ? Visibility.Collapsed : Visibility.Visible;
 
     // Resize takes physical pixels, so at the display's scaling the window is 1280 x 1050, within the work area.
     private void SizeToDisplay(object sender, RoutedEventArgs args)
@@ -157,6 +172,7 @@ public sealed partial class MainWindow : Window
         closing = true;
         snapshotOperation?.Cancel();
         traceScan?.Cancel();
+        await LatencyPanel.StopAsync();
         connectionGeneration++;
         model.PropertyChanged -= Model_PropertyChanged;
         foreach (var viewer in snapshotWindows.Values.ToArray()) viewer.Close();
@@ -345,11 +361,12 @@ public sealed partial class MainWindow : Window
         {
             _ = EndRecordingUsage(force: false);
             var idle = model.CanConnect && !initialSnapshotPending && snapshotOperation is null;
-            if (settingsFoldedFor != model.CanConnect)
+            var expandSettings = model.CanConnect && model.Recording is null;
+            if (settingsFoldedFor != expandSettings)
             {
                 // The settings can't change while connecting or connected, so they fold away to give the tabs room.
-                TargetSettings.IsExpanded = model.CanConnect;
-                settingsFoldedFor = model.CanConnect;
+                TargetSettings.IsExpanded = expandSettings;
+                settingsFoldedFor = expandSettings;
             }
 
             foreach (var control in new Control[]
@@ -373,6 +390,7 @@ public sealed partial class MainWindow : Window
             SnapshotButton.IsEnabled = model.State == "Connected" && !model.IsBusy &&
                 !initialSnapshotPending && snapshotOperation is null;
             CompareSnapshotsButton.IsEnabled = Snapshots.Count >= 2;
+            SnapshotHistorySection.Visibility = Snapshots.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             SnapshotStatus.Visibility = snapshotOperation is null ? Visibility.Collapsed : Visibility.Visible;
             SnapshotStatus.Text = snapshotOperation is not null ? Text("SnapshotCapturing") :
                 snapshot is null ? "" : Format("SnapshotSavedFormat", snapshot.XamlNodes, snapshot.CompositionNodes, snapshot.Path);
@@ -446,6 +464,7 @@ public sealed partial class MainWindow : Window
 
             Error.IsOpen = model.ErrorMessage.Length > 0;
             Error.Message = model.ErrorMessage;
+            if (Error.IsOpen) FocusAnalysis.IsChecked = false;
             var etw = model.Etw;
             EtwSummary.Visibility = model.TracePath is not null || model.EtwError is not null ||
                 etw is { LostEvents: > 0 } or { DroppedEvents: > 0 } ? Visibility.Visible : Visibility.Collapsed;
@@ -490,22 +509,25 @@ public sealed partial class MainWindow : Window
 
             var (cpuText, cpuDetails) = CpuLine();
             CpuSummary.Visibility = cpuText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            RecordingDetailsPanel.Visibility = EtwSummary.Visibility == Visibility.Visible ||
+                RecordingSummary.Visibility == Visibility.Visible || CpuSummary.Visibility == Visibility.Visible
+                ? Visibility.Visible : Visibility.Collapsed;
             SetLine(CpuSummary, cpuText, cpuDetails);
 
             // The CPU tab names a recording's functions from the symbol path while it records, and reads the session file
             // again once the symbol path has named them in it; it doesn't read a file while that file is being named.
             CpuPanel.SymbolPath = model.SymbolPath;
+            LatencyPanel.SymbolPath = model.SymbolPath;
             CpuPanel.SymbolizingPath = model.SymbolizingPath;
 
             // A trace's session file grows while it is read, so the tabs follow it as they follow a connection's.
             session.ShowRecording(recording?.Path, model.State is "Connected" or "TraceReading" or "TraceStopping");
-            TraceMetricsNote.Visibility = model.TracePath is null ? Visibility.Collapsed : Visibility.Visible;
+            TraceMetricsNote.Visibility = model.TracePath is null || metricViewer.IsSaved ? Visibility.Collapsed : Visibility.Visible;
             var history = model.History;
             var samples = history?.TotalSamples ?? 0;
-            if (!ReferenceEquals(history, renderedHistory) || samples != renderedSamples)
+            if (!metricViewer.IsSaved && (!ReferenceEquals(history, renderedHistory) || samples != renderedSamples))
             {
-                UtilizationChart.ShowSeries(history, true, Stopwatch.Frequency);
-                MemoryChart.ShowSeries(history, false, Stopwatch.Frequency);
+                metricViewer.ShowLive(history, Stopwatch.Frequency);
                 renderedHistory = history;
                 renderedSamples = samples;
             }
@@ -714,6 +736,7 @@ PrivateRuntime);
             _ = EndFileUsage();
             recordingUsage = UsageSession.Start("online", () => TelemetryTarget.ForTarget(options.Kind, options.Target));
             session.BeginRecording();
+            ResetMetricCharts();
             await model.ConnectAsync(options, progress);
             if (!closing && generation == connectionGeneration && model.Connection?.State == "Connected")
             {
@@ -745,6 +768,7 @@ PrivateRuntime);
             _ = EndFileUsage();
             recordingUsage = UsageSession.Start("offline", () => TelemetryTarget.ForProcessName(process.Name));
             session.BeginRecording();
+            ResetMetricCharts();
             await model.OpenTraceAsync(path, process, SessionsDirectory, LaunchPanel.LoadConfig().Providers);
         }
         catch (Exception error)
@@ -793,6 +817,39 @@ PrivateRuntime);
         _ = EndFileUsage();
         fileUsage = UsageSession.Start("offline", () => TelemetryTarget.ForSessionFile(path));
     }
+
+    private void ResetMetricCharts()
+    {
+        renderedHistory = null;
+        renderedSamples = -1;
+        metricViewer.ShowLive(null, Stopwatch.Frequency);
+    }
+
+    private void ShowMetricCharts()
+    {
+        if (closing) return;
+        UtilizationChart.ShowSeries(metricViewer.Data, true, metricViewer.EmptyStateResourceKey);
+        MemoryChart.ShowSeries(metricViewer.Data, false, metricViewer.EmptyStateResourceKey);
+        MetricNavigation.Visibility = metricViewer.IsSaved ? Visibility.Visible : Visibility.Collapsed;
+        PreviousMetrics.IsEnabled = metricViewer.CanPrevious;
+        NextMetrics.IsEnabled = metricViewer.CanNext;
+        LatestMetrics.IsEnabled = !metricViewer.IsLoading;
+        TraceMetricsNote.Visibility = !metricViewer.IsSaved && model.TracePath is not null ? Visibility.Visible : Visibility.Collapsed;
+        MetricReadError.Message = metricViewer.Error ?? "";
+        MetricReadError.IsOpen = metricViewer.Error is not null;
+        MetricHistoryStatus.Text = !metricViewer.IsSaved ? "" : metricViewer.IsLoading ? Text("MetricsLoading") :
+            metricViewer.Error is not null ? "" : metricViewer.Window is not { } window ? Text("MetricsNotRecorded") :
+            window.FirstSampleId is null ? Text("MetricsNoRetainedSamples") :
+            Format(window.Info.Trimmed ? "MetricsRetainedFormat" : "MetricsRecordedFormat",
+                (window.StartQpc - window.Info.FirstTimestampQpc) / (double)window.Info.QpcFrequency,
+                (window.StartQpc - window.Info.FirstTimestampQpc) / (double)window.Info.QpcFrequency + MetricHistory.WindowSeconds,
+                window.Series[0].Points.Count, window.Info.TotalSamples,
+                (window.Info.FirstRetainedQpc - window.Info.FirstTimestampQpc) / (double)window.Info.QpcFrequency);
+    }
+
+    private async void PreviousMetrics_Click(object sender, RoutedEventArgs args) => await metricViewer.PreviousAsync();
+    private async void NextMetrics_Click(object sender, RoutedEventArgs args) => await metricViewer.NextAsync();
+    private async void LatestMetrics_Click(object sender, RoutedEventArgs args) => await metricViewer.LatestAsync();
 
     // Ends the usage session of the connection or trace reading once the model is idle again, or when the window closes.
     private Task EndRecordingUsage(bool force)

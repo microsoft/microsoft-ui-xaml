@@ -4751,5 +4751,203 @@ void WindowIntegrationTests::ContentSetInMarkupIsReleasedWhenCleared()
 #endif
     }
 
+    void WindowIntegrationTests::SetTitleBarBeforeLoadedWithNonZeroSize()
+    {
+        // Regression test for GitHub issue #11352: calling SetTitleBar in the Window constructor with a
+        // Rectangle crashed the app. A Rectangle with Width/Height reports a non-zero ActualWidth/ActualHeight
+        // before it is in the live tree, so SetTitleBar went past the "size is 0" skip and tried to compute the
+        // drag region of an element that isn't in the tree yet. A Grid reports 0 until layout and didn't crash.
+        TestCleanupWrapper cleanup;
+
+        WindowAutoCloser window1;
+        xaml_shapes::Rectangle^ titleBar = nullptr;
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_shapes::Rectangle, Loaded);
+
+        RunOnUIThread([&]()
+        {
+            window1.Attach(safe_cast<xaml::Window^>(xaml_markup::XamlReader::Load(
+                L"<Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <Grid>"
+                L"    <Rectangle x:Name='Bar' Width='500' Height='500' HorizontalAlignment='Left' VerticalAlignment='Top' Fill='Red'/>"
+                L"    <TextBox HorizontalAlignment='Center' VerticalAlignment='Center' Width='200'/>"
+                L"  </Grid>"
+                L"</Window>")));
+
+            titleBar = safe_cast<xaml_shapes::Rectangle^>(safe_cast<xaml::FrameworkElement^>(window1->Content)->FindName(L"Bar"));
+            VERIFY_IS_NOT_NULL(titleBar);
+            loadedRegistration.Attach(titleBar, ref new xaml::RoutedEventHandler([loadedEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                loadedEvent->Set();
+            }));
+
+            // Same state as a Window constructor: not loaded, but already reporting a non-zero size.
+            VERIFY_IS_FALSE(titleBar->IsLoaded);
+            LOG_OUTPUT(L"Before SetTitleBar: ActualWidth=%f ActualHeight=%f", titleBar->ActualWidth, titleBar->ActualHeight);
+            VERIFY_ARE_EQUAL(500.0, titleBar->ActualWidth);
+            VERIFY_ARE_EQUAL(500.0, titleBar->ActualHeight);
+
+            window1->ExtendsContentIntoTitleBar = true;
+            LOG_OUTPUT(L"Calling SetTitleBar on the not-yet-loaded Rectangle. Before the fix, this crashes the process.");
+            window1->SetTitleBar(titleBar);
+            LOG_OUTPUT(L"SetTitleBar returned.");
+
+            window1->Activate();
+        });
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(titleBar->IsLoaded);
+            VERIFY_IS_TRUE(window1->AppWindow->IsVisible);
+
+            // Once the Rectangle is laid out, the window's caption (drag) region should cover it.
+            const double scale = titleBar->XamlRoot->RasterizationScale;
+            const wf::Rect bounds = titleBar->TransformToVisual(nullptr)->TransformBounds(
+                wf::Rect(0, 0, static_cast<float>(titleBar->ActualWidth), static_cast<float>(titleBar->ActualHeight)));
+            const int expectedX = static_cast<int>(std::round(bounds.X * scale));
+            const int expectedY = static_cast<int>(std::round(bounds.Y * scale));
+            const int expectedWidth = static_cast<int>(std::round(bounds.Width * scale));
+            const int expectedHeight = static_cast<int>(std::round(bounds.Height * scale));
+            LOG_OUTPUT(L"Expected caption rect: (%d, %d, %d, %d), scale=%f", expectedX, expectedY, expectedWidth, expectedHeight, scale);
+
+            auto nonClientSource = Microsoft::UI::Input::InputNonClientPointerSource::GetForWindowId(window1->AppWindow->Id);
+            auto captionRects = nonClientSource->GetRegionRects(Microsoft::UI::Input::NonClientRegionKind::Caption);
+
+            bool found = false;
+            for (const auto& rect : captionRects)
+            {
+                LOG_OUTPUT(L"Caption rect: (%d, %d, %d, %d)", rect.X, rect.Y, rect.Width, rect.Height);
+                if (std::abs(rect.X - expectedX) <= 1 &&
+                    std::abs(rect.Y - expectedY) <= 1 &&
+                    std::abs(rect.Width - expectedWidth) <= 1 &&
+                    std::abs(rect.Height - expectedHeight) <= 1)
+                {
+                    found = true;
+                }
+            }
+            VERIFY_IS_TRUE(found);
+
+            // Swapping from a live title bar to another sized element that isn't in the tree used to crash
+            // the same way. It should now clear the old drag region without crashing.
+            auto detachedBar = ref new xaml_shapes::Rectangle();
+            detachedBar->Width = 300;
+            detachedBar->Height = 300;
+            VERIFY_IS_FALSE(detachedBar->IsLoaded);
+            LOG_OUTPUT(L"Calling SetTitleBar on a sized Rectangle that isn't in the tree.");
+            window1->SetTitleBar(detachedBar);
+            LOG_OUTPUT(L"SetTitleBar returned.");
+
+            captionRects = nonClientSource->GetRegionRects(Microsoft::UI::Input::NonClientRegionKind::Caption);
+            for (const auto& rect : captionRects)
+            {
+                LOG_OUTPUT(L"Caption rect after swap: (%d, %d, %d, %d)", rect.X, rect.Y, rect.Width, rect.Height);
+                VERIFY_IS_FALSE(std::abs(rect.Width - expectedWidth) <= 1 && std::abs(rect.Height - expectedHeight) <= 1);
+            }
+
+            window1->SetTitleBar(nullptr);
+        });
+    }
+
+    void WindowIntegrationTests::VerifyPageContentFollowsWindowClientResize()
+    {
+        TestCleanupWrapper cleanup;
+
+        WindowAutoCloser window1;
+        xaml_controls::Page^ page = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]() { page = nullptr; });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the page failed.");
+            }
+        });
+
+        struct Sizes
+        {
+            int clientWidth = 0;
+            int clientHeight = 0;
+            wf::Rect bounds = {};
+            double pageWidth = 0;
+            double pageHeight = 0;
+        };
+        auto readSizes = [&]()
+        {
+            Sizes sizes;
+            RunOnUIThread([&]()
+            {
+                const auto client = window1->AppWindow->ClientSize;
+                sizes.clientWidth = client.Width;
+                sizes.clientHeight = client.Height;
+                sizes.bounds = window1->Bounds;
+                sizes.pageWidth = page->ActualWidth;
+                sizes.pageHeight = page->ActualHeight;
+            });
+            return sizes;
+        };
+        const double tolerance = 0.5;
+        // Resizes the client area and waits (bounded) until the window reports the requested client size and the page has
+        // been laid out to the window's bounds. Returns false (and logs Skipped) when the OS does not apply the size.
+        auto resizeAndWait = [&](int width, int height, Sizes* result)
+        {
+            RunOnUIThread([&]() { window1->AppWindow->ResizeClient({ width, height }); });
+            Sizes sizes;
+            for (int attempt = 0; attempt < 30; ++attempt)
+            {
+                TestServices::WindowHelper->WaitForIdle();
+                sizes = readSizes();
+                if (sizes.clientWidth == width && sizes.clientHeight == height &&
+                    std::abs(sizes.pageWidth - sizes.bounds.Width) < tolerance && std::abs(sizes.pageHeight - sizes.bounds.Height) < tolerance)
+                {
+                    break;
+                }
+                Sleep(100);
+            }
+            LOG_OUTPUT(L"Client %d x %d (requested %d x %d), window bounds %.1f x %.1f, page %.1f x %.1f",
+                sizes.clientWidth, sizes.clientHeight, width, height, sizes.bounds.Width, sizes.bounds.Height, sizes.pageWidth, sizes.pageHeight);
+            *result = sizes;
+            if (sizes.clientWidth != width || sizes.clientHeight != height)
+            {
+                LOG_OUTPUT(L"The window did not get the requested client size on this machine; skipping.");
+                WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped);
+                return false;
+            }
+            return true;
+        };
+
+        // A Page that fills its window tracks the window's layout bounds.
+        RunOnUIThread([&]()
+        {
+            window1.Attach(ref new xaml::Window());
+            page = ref new xaml_controls::Page();
+            page->Content = ref new xaml_controls::Grid();
+            window1->Content = page;
+            window1->Activate();
+        });
+
+        Sizes before;
+        if (!resizeAndWait(500, 400, &before))
+        {
+            return;
+        }
+        VERIFY_IS_LESS_THAN(std::abs(before.pageWidth - before.bounds.Width), tolerance);
+        VERIFY_IS_LESS_THAN(std::abs(before.pageHeight - before.bounds.Height), tolerance);
+
+        // Resize the window from outside XAML, as a user or AppWindow caller would: the page follows the new size.
+        Sizes after;
+        if (!resizeAndWait(640, 300, &after))
+        {
+            return;
+        }
+        VERIFY_IS_GREATER_THAN(after.bounds.Width, before.bounds.Width);
+        VERIFY_IS_LESS_THAN(after.bounds.Height, before.bounds.Height);
+        VERIFY_IS_LESS_THAN(std::abs(after.pageWidth - after.bounds.Width), tolerance);
+        VERIFY_IS_LESS_THAN(std::abs(after.pageHeight - after.bounds.Height), tolerance);
+    }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Window

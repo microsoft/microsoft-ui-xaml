@@ -1,0 +1,69 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.InkPresenterCoveragePage"
+    x:Name="InkPresenterCoverageTestPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Padding="12" RowSpacing="4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- InkPresenter configuration. -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="4">
+            <Button x:Name="ModeInkingButton" AutomationProperties.AutomationId="ModeInkingButton" Content="Inking" Click="OnModeInkingClick" />
+            <Button x:Name="ModeErasingButton" AutomationProperties.AutomationId="ModeErasingButton" Content="Erasing" Click="OnModeErasingClick" />
+            <Button x:Name="ModeNoneButton" AutomationProperties.AutomationId="ModeNoneButton" Content="No processing" Click="OnModeNoneClick" />
+            <Button x:Name="AllowRightDragButton" AutomationProperties.AutomationId="AllowRightDragButton" Content="Ink right drag" Click="OnAllowRightDragClick" />
+            <Button x:Name="LeaveRightDragButton" AutomationProperties.AutomationId="LeaveRightDragButton" Content="Leave right drag" Click="OnLeaveRightDragClick" />
+            <Button x:Name="DisableInputButton" AutomationProperties.AutomationId="DisableInputButton" Content="Disable input" Click="OnDisableInputClick" />
+            <Button x:Name="EnableInputButton" AutomationProperties.AutomationId="EnableInputButton" Content="Enable input" Click="OnEnableInputClick" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4">
+            <Button x:Name="RefreshStrokeCountButton" AutomationProperties.AutomationId="RefreshStrokeCountButton" Content="Count strokes" Click="OnRefreshStrokeCountClick" />
+            <Button x:Name="UnsubscribeStrokeInputButton" AutomationProperties.AutomationId="UnsubscribeStrokeInputButton" Content="Stop StrokeInput" Click="OnUnsubscribeStrokeInputClick" />
+            <Button x:Name="UnsubscribeUnprocessedInputButton" AutomationProperties.AutomationId="UnsubscribeUnprocessedInputButton" Content="Stop UnprocessedInput" Click="OnUnsubscribeUnprocessedInputClick" />
+            <Button x:Name="QueryFromWetStrokeHandlerButton" AutomationProperties.AutomationId="QueryFromWetStrokeHandlerButton" Content="Query from wet-stroke handler" Click="OnQueryFromWetStrokeHandlerClick" />
+            <Button x:Name="AddCustomDryCanvasButton" AutomationProperties.AutomationId="AddCustomDryCanvasButton" Content="Add custom-dry canvas" Click="OnAddCustomDryCanvasClick" />
+            <Button x:Name="SimpleSinglePointerButton" AutomationProperties.AutomationId="SimpleSinglePointerButton" Content="Single pointer" Click="OnSimpleSinglePointerClick" />
+        </StackPanel>
+
+        <!-- State read by the interaction tests through UIA. -->
+        <StackPanel Grid.Row="2" Spacing="2">
+            <TextBlock x:Name="CountersText" AutomationProperties.AutomationId="CountersText" TextWrapping="Wrap" />
+            <TextBlock x:Name="StrokeCountText" AutomationProperties.AutomationId="StrokeCountText" Text="unknown" />
+            <TextBlock x:Name="WetStrokeQueryStatus" AutomationProperties.AutomationId="WetStrokeQueryStatus" Text="" TextWrapping="Wrap" />
+            <TextBlock x:Name="CustomDryStatus" AutomationProperties.AutomationId="CustomDryStatus" Text="" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="12">
+            <Border BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}" BorderThickness="1">
+                <controls:InkCanvas x:Name="CoverageInkCanvas" AutomationProperties.Name="CoverageInkCanvas" Width="400" Height="240" />
+            </Border>
+            <!-- Receives a canvas whose presenter activated custom drying before it was first sized. -->
+            <Border x:Name="CustomDryHost" BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}" BorderThickness="1" Width="302" Height="242" />
+        </StackPanel>
+
+        <!-- A canvas whose InputDeviceTypes the page never sets (presenter default: pen only) until the button opts in to mouse. -->
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="12" Margin="0,4,0,0" VerticalAlignment="Top">
+            <Border BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}" BorderThickness="1">
+                <controls:InkCanvas x:Name="DefaultDevicesInkCanvas" AutomationProperties.Name="DefaultDevicesInkCanvas" Width="400" Height="120" />
+            </Border>
+            <StackPanel Spacing="4">
+                <Button x:Name="EnableMouseOnDefaultDevicesButton" AutomationProperties.AutomationId="EnableMouseOnDefaultDevicesButton" Content="Enable mouse" Click="OnEnableMouseOnDefaultDevicesClick" />
+                <Button x:Name="RefreshDefaultDevicesButton" AutomationProperties.AutomationId="RefreshDefaultDevicesButton" Content="Count strokes" Click="OnRefreshDefaultDevicesClick" />
+                <TextBlock x:Name="DefaultDevicesStatus" AutomationProperties.AutomationId="DefaultDevicesStatus" Text="" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</local:TestPage>

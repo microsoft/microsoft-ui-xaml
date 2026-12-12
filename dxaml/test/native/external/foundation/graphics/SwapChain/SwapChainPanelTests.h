@@ -163,7 +163,29 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that the CompositionScaleX/Y dependency properties report the same values as the CompositionScaleX/Y getters.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(BackgroundPropertyIsRejected)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that setting the Background of a SwapChainPanel is rejected with E_FAIL (the HRESULT of the product's invalid-operation error) and leaves the Background unset.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(FindElementsInHostCoordinatesPointHitsSwapChainContent)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates point hit testing of a SwapChainPanel: with includeAllElements for a panel without a swap chain, and without it for a panel with a swap chain and after the swap chain is cleared.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(FindElementsInHostCoordinatesRectHitsSwapChainContent)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates rect (polygon) hit testing of a SwapChainPanel: with includeAllElements for a panel without a swap chain, and without it for a panel with a swap chain and after the swap chain is cleared.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(SwapChainPanelSurvivesDeviceLostAndReset)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a SwapChainPanel with a swap chain keeps working after a simulated device loss and a device and visuals reset.")
+    END_TEST_METHOD()
+
 private:
+    struct SwapChainHitTestScene
+    {
+        Microsoft::UI::Xaml::Controls::Grid^ root;
+        Microsoft::UI::Xaml::Controls::SwapChainPanel^ scp;
+    };
+
     struct IndependentInputSourceThreadingObservation
     {
         HRESULT uiThreadCallResult;
@@ -190,6 +212,9 @@ private:
     void HitTestChildWUCInternal();
     void HitTestTransparentBrushInternal();
     Microsoft::UI::Xaml::Controls::SwapChainPanel^ CreateSizedSwapChainPanel();
+    void BuildHitTestScene(SwapChainHitTestScene& scene);
+    bool PointHitsPanel(const SwapChainHitTestScene& scene, ::Windows::Foundation::Point point, bool includeAllElements);
+    bool RectHitsPanel(const SwapChainHitTestScene& scene, ::Windows::Foundation::Rect rect, bool includeAllElements);
 
     xaml_controls::SwapChainPanel^ m_swapChainPanel;
     xaml_controls::Button^ m_button;

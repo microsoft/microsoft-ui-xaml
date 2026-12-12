@@ -229,6 +229,239 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: an active indeterminate ring and an active determinate ring (Value 50) load into the tree,
+        //           deactivate, update Foreground/Background brushes and brush colors, reactivate, and switch
+        //           IsIndeterminate both while active and while inactive.
+        // Expected: Loaded keeps the built-in source created during OnApplyTemplate; reactivating reuses that same
+        //           source for both modes with IsAnimatedVisualLoaded true, Value 50 and AccessibilityView restored
+        //           from Raw to Content; switching IsIndeterminate (active or inactive) selects a different built-in
+        //           source for the new mode, which subsequent reactivation then reuses.
+        // A failure means: ProgressRing would rebuild its built-in Lottie animation on load or reactivation, or fail
+        //                  to switch animations when IsIndeterminate changes.
+        [TestMethod]
+        public void BuiltInSourcesAreReusedAcrossLoadAndReactivation()
+        {
+            ProgressRing indeterminateRing = null;
+            ProgressRing determinateRing = null;
+            IAnimatedVisualSource indeterminateSource = null;
+            IAnimatedVisualSource determinateSource = null;
+            var indeterminateLoaded = new AutoResetEvent(false);
+            var determinateLoaded = new AutoResetEvent(false);
+            bool loadedFiredDuringLayout = false;
+
+            RunOnUIThread.Execute(() =>
+            {
+                indeterminateRing = new ProgressRing { IsActive = true, IsIndeterminate = true };
+                determinateRing = new ProgressRing { IsActive = true, IsIndeterminate = false, Value = 50 };
+                indeterminateRing.Loaded += (sender, args) => indeterminateLoaded.Set();
+                determinateRing.Loaded += (sender, args) => determinateLoaded.Set();
+
+                Content = new StackPanel { Children = { indeterminateRing, determinateRing } };
+                Content.UpdateLayout();
+
+                loadedFiredDuringLayout = indeterminateLoaded.WaitOne(0) || determinateLoaded.WaitOne(0);
+                indeterminateSource = GetLottiePlayer(indeterminateRing).Source;
+                determinateSource = GetLottiePlayer(determinateRing).Source;
+                Verify.IsNotNull(indeterminateSource);
+                Verify.IsNotNull(determinateSource);
+            });
+            TestUtilities.WaitForEvent(indeterminateLoaded);
+            TestUtilities.WaitForEvent(determinateLoaded);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(loadedFiredDuringLayout, "Loaded should fire after UpdateLayout so the load check covers OnLoaded.");
+                Verify.AreSame(indeterminateSource, GetLottiePlayer(indeterminateRing).Source,
+                    "Loaded must keep the built-in indeterminate source created during OnApplyTemplate.");
+                Verify.AreSame(determinateSource, GetLottiePlayer(determinateRing).Source,
+                    "Loaded must keep the built-in determinate source created during OnApplyTemplate.");
+
+                indeterminateRing.IsActive = false;
+                determinateRing.IsActive = false;
+                Verify.AreEqual(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(indeterminateRing));
+                Verify.AreEqual(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(determinateRing));
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var foreground = new SolidColorBrush(Colors.Red);
+                indeterminateRing.Foreground = foreground;
+                foreground.Color = Colors.Blue;
+                var background = new SolidColorBrush(Colors.Green);
+                determinateRing.Background = background;
+                background.Color = Colors.Yellow;
+
+                indeterminateRing.IsActive = true;
+                determinateRing.IsActive = true;
+                Content.UpdateLayout();
+
+                Verify.AreSame(indeterminateSource, GetLottiePlayer(indeterminateRing).Source,
+                    "Reactivation must not replace the retained built-in indeterminate source.");
+                Verify.AreSame(determinateSource, GetLottiePlayer(determinateRing).Source,
+                    "Reactivation must not replace the retained built-in determinate source.");
+                Verify.IsTrue(GetLottiePlayer(indeterminateRing).IsAnimatedVisualLoaded);
+                Verify.IsTrue(GetLottiePlayer(determinateRing).IsAnimatedVisualLoaded);
+                Verify.AreEqual(50.0, determinateRing.Value);
+                Verify.AreEqual(AccessibilityView.Content, AutomationProperties.GetAccessibilityView(indeterminateRing));
+                Verify.AreEqual(AccessibilityView.Content, AutomationProperties.GetAccessibilityView(determinateRing));
+
+                // Switching mode while active selects a different built-in source and reuses it on reactivation.
+                indeterminateRing.IsIndeterminate = false;
+                determinateRing.IsIndeterminate = true;
+                var switchedDeterminate = GetLottiePlayer(indeterminateRing).Source;
+                var switchedIndeterminate = GetLottiePlayer(determinateRing).Source;
+                Verify.IsNotNull(switchedDeterminate);
+                Verify.IsNotNull(switchedIndeterminate);
+                Verify.AreNotSame(indeterminateSource, switchedDeterminate, "A mode change must select its own built-in source.");
+                Verify.AreNotSame(determinateSource, switchedIndeterminate, "A mode change must select its own built-in source.");
+
+                indeterminateRing.IsActive = false;
+                determinateRing.IsActive = false;
+                indeterminateRing.IsActive = true;
+                determinateRing.IsActive = true;
+                Verify.AreSame(switchedDeterminate, GetLottiePlayer(indeterminateRing).Source);
+                Verify.AreSame(switchedIndeterminate, GetLottiePlayer(determinateRing).Source);
+                Verify.AreEqual(50.0, determinateRing.Value);
+
+                // Switching mode while inactive selects the new mode's built-in source on activation and reuses it.
+                indeterminateRing.IsActive = false;
+                determinateRing.IsActive = false;
+                indeterminateRing.IsIndeterminate = true;
+                determinateRing.IsIndeterminate = false;
+                indeterminateRing.IsActive = true;
+                determinateRing.IsActive = true;
+
+                var reactivatedIndeterminate = GetLottiePlayer(indeterminateRing).Source;
+                var reactivatedDeterminate = GetLottiePlayer(determinateRing).Source;
+                Verify.IsNotNull(reactivatedIndeterminate);
+                Verify.IsNotNull(reactivatedDeterminate);
+                Verify.AreNotSame(switchedDeterminate, reactivatedIndeterminate,
+                    "Changing mode while inactive must select a matching built-in indeterminate source on activation.");
+                Verify.AreNotSame(switchedIndeterminate, reactivatedDeterminate,
+                    "Changing mode while inactive must select a matching built-in determinate source on activation.");
+                Verify.IsTrue(GetLottiePlayer(indeterminateRing).IsAnimatedVisualLoaded);
+                Verify.IsTrue(GetLottiePlayer(determinateRing).IsAnimatedVisualLoaded);
+
+                indeterminateRing.IsActive = false;
+                determinateRing.IsActive = false;
+                indeterminateRing.IsActive = true;
+                determinateRing.IsActive = true;
+                Verify.AreSame(reactivatedIndeterminate, GetLottiePlayer(indeterminateRing).Source);
+                Verify.AreSame(reactivatedDeterminate, GetLottiePlayer(determinateRing).Source);
+                Verify.AreEqual(50.0, determinateRing.Value);
+
+                indeterminateRing.IsActive = false;
+                determinateRing.IsActive = false;
+            });
+        }
+
+        // Scenario: active indeterminate and determinate rings receive a foreign IAnimatedVisualSource directly on
+        //           LottiePlayer.Source, have custom IndeterminateSource/DeterminateSource set and cleared back to
+        //           null, and have their ControlTemplate cleared and restored.
+        // Expected: a foreign source on LottiePlayer.Source is replaced with a newly owned default on activation and
+        //           reused thereafter; clearing custom sources restores owned defaults that are reused on
+        //           reactivation; reapplying Template replaces the player and source cleanly and reuses the new
+        //           template's built-in default on reactivation.
+        // A failure means: ProgressRing could keep a foreign source, fail to track restored defaults, or hold stale
+        //                  source tracking across template reapplication.
+        [TestMethod]
+        public void BuiltInSourceOwnershipResetsForForeignCustomAndRetemplatedPlayers()
+        {
+            ProgressRing indeterminateRing = null;
+            ProgressRing otherIndeterminateRing = null;
+            ProgressRing determinateRing = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                indeterminateRing = new ProgressRing { IsActive = true, IsIndeterminate = true };
+                otherIndeterminateRing = new ProgressRing { IsActive = true, IsIndeterminate = true };
+                determinateRing = new ProgressRing { IsActive = true, IsIndeterminate = false, Value = 50 };
+            });
+            LoadInHost(() => new StackPanel { Children = { indeterminateRing, otherIndeterminateRing, determinateRing } }, indeterminateRing);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var indeterminatePlayer = GetLottiePlayer(indeterminateRing);
+                var otherIndeterminatePlayer = GetLottiePlayer(otherIndeterminateRing);
+                var determinatePlayer = GetLottiePlayer(determinateRing);
+
+                // A built-in source owned by another ring shares the same runtime type and interface, but must not be reused here.
+                var foreignSource = otherIndeterminatePlayer.Source;
+                Verify.IsNotNull(foreignSource);
+                indeterminateRing.IsActive = false;
+                indeterminatePlayer.Source = foreignSource;
+                indeterminateRing.IsActive = true;
+                Verify.AreNotSame(foreignSource, indeterminatePlayer.Source,
+                    "A foreign source sharing IAnimatedVisualSource must not be mistaken for this ring's default.");
+                var ownedAfterForeign = indeterminatePlayer.Source;
+                Verify.IsNotNull(ownedAfterForeign);
+                Verify.IsTrue(indeterminatePlayer.IsAnimatedVisualLoaded);
+
+                indeterminateRing.IsActive = false;
+                indeterminateRing.IsActive = true;
+                Verify.AreSame(ownedAfterForeign, indeterminatePlayer.Source,
+                    "After replacing a foreign source, subsequent reactivation must reuse the newly owned default.");
+
+                // Clearing custom IndeterminateSource and DeterminateSource restores owned defaults that are reused.
+                var customIndeterminate = new global::AnimatedVisuals.ProgressRingDeterminate();
+                var customDeterminate = new global::AnimatedVisuals.ProgressRingDeterminate();
+
+                indeterminateRing.IndeterminateSource = customIndeterminate;
+                Verify.AreSame(customIndeterminate, indeterminatePlayer.Source);
+                indeterminateRing.IndeterminateSource = null;
+                var restoredIndeterminate = indeterminatePlayer.Source;
+                Verify.IsNotNull(restoredIndeterminate);
+                Verify.AreNotSame(customIndeterminate, restoredIndeterminate);
+
+                indeterminateRing.IsActive = false;
+                indeterminateRing.IsActive = true;
+                Verify.AreSame(restoredIndeterminate, indeterminatePlayer.Source,
+                    "Clearing IndeterminateSource must restore an owned default that is reused on reactivation.");
+                Verify.IsTrue(indeterminatePlayer.IsAnimatedVisualLoaded);
+
+                determinateRing.DeterminateSource = customDeterminate;
+                Verify.AreSame(customDeterminate, determinatePlayer.Source);
+                determinateRing.DeterminateSource = null;
+                var restoredDeterminate = determinatePlayer.Source;
+                Verify.IsNotNull(restoredDeterminate);
+                Verify.AreNotSame(customDeterminate, restoredDeterminate);
+
+                determinateRing.IsActive = false;
+                determinateRing.IsActive = true;
+                Verify.AreSame(restoredDeterminate, determinatePlayer.Source,
+                    "Clearing DeterminateSource must restore an owned default that is reused on reactivation.");
+                Verify.IsTrue(determinatePlayer.IsAnimatedVisualLoaded);
+                Verify.AreEqual(50.0, determinateRing.Value);
+
+                // Reapplying the control template clears stale tracking and reuses the new template's default source.
+                var originalTemplate = indeterminateRing.Template;
+                Verify.IsNotNull(originalTemplate);
+                indeterminateRing.Template = null;
+                indeterminateRing.UpdateLayout();
+                indeterminateRing.Template = originalTemplate;
+                indeterminateRing.UpdateLayout();
+
+                var retemplatedPlayer = GetLottiePlayer(indeterminateRing);
+                var retemplatedSource = retemplatedPlayer.Source;
+                Verify.AreNotSame(indeterminatePlayer, retemplatedPlayer);
+                Verify.IsNotNull(retemplatedSource);
+                Verify.AreNotSame(restoredIndeterminate, retemplatedSource);
+                Verify.IsTrue(retemplatedPlayer.IsAnimatedVisualLoaded);
+
+                indeterminateRing.IsActive = false;
+                indeterminateRing.IsActive = true;
+                Verify.AreSame(retemplatedSource, retemplatedPlayer.Source,
+                    "Reactivating after template reapplication must reuse the new template's built-in default.");
+                Verify.IsTrue(retemplatedPlayer.IsAnimatedVisualLoaded);
+
+                indeterminateRing.IsActive = false;
+                otherIndeterminateRing.IsActive = false;
+                determinateRing.IsActive = false;
+            });
+        }
+
         // Scenario: a ring named "Ring" (range 10-20, value 15) toggles IsActive and IsIndeterminate while its peer is
         //           read; SetValue(250) is called on the provider.
         // Expected: class name ProgressRing, control type ProgressBar, a localized type; the name is "Ring" except

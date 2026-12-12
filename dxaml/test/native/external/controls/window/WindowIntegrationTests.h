@@ -528,6 +528,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(SetTitleBarBeforeLoadedWithNonZeroSize)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that SetTitleBar on a not-yet-loaded element that already reports a non-zero size (a sized Rectangle) does not crash, and the caption region matches the element once it loads.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPageContentFollowsWindowClientResize)
+            TEST_METHOD_PROPERTY(L"Description", L"A Page that is the content of a Window fills the window, and after the window's client area is resized through its AppWindow the page is laid out to the new size.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
     };
 
 } } } } } }

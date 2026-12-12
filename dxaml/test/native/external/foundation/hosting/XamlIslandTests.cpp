@@ -3040,6 +3040,140 @@ void XamlIslandTests::EnsureDwxsEventOrderDuringTabTraversal()
     VERIFY_IS_TRUE(areEventLogsSame);
 }
 
+namespace
+{
+    std::wstring FocusedElementName(::Microsoft::UI::Xaml::XamlRoot^ xamlRoot)
+    {
+        auto focused = dynamic_cast<::Microsoft::UI::Xaml::FrameworkElement^>(FocusManager::GetFocusedElement(xamlRoot));
+        if (focused == nullptr)
+        {
+            return L"<none>";
+        }
+        return focused->Name != nullptr ? std::wstring(focused->Name->Data()) : std::wstring(L"<unnamed>");
+    }
+
+    HRESULT GetSiteBridgeHwnd(DesktopWindowXamlSource^ dwxs, HWND* hwnd)
+    {
+        return ABI::Microsoft::UI::GetWindowFromWindowId(ABI::Microsoft::UI::WindowId{ dwxs->SiteBridge->WindowId.Value }, hwnd);
+    }
+}
+
+void XamlIslandTests::NavigateFocusDirectionalUsesHintRect()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.StartAppOnCurrentThread();
+
+    auto ih = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    // Island scene in DIPs; both hint rects lie above the island (Down requests) and are as wide as the buttons:
+    //   hint 1 x 130..190: alignedRight (130,140) is fully under it, nearPartlyRight (172,10) 30% under it.
+    //   hint 2 x 10..70:   alignedLeft  (10,140)  is fully under it, nearPartlyLeft  (52,10)  30% under it.
+    // The near and the aligned candidate are both in the hint's shadow, so on distance alone the near one wins. The
+    // manifold seeded from the hint rect adds its overlap (1.0 vs 0.3) times the manifold weight: the aligned one wins.
+    DesktopWindowXamlSource^ dwxs;
+    Canvas^ root;
+    HRESULT setupHr = S_OK;
+    auto loadedEvent = std::make_shared<Event>();
+    wf::EventRegistrationToken loadedToken{};
+
+    auto detachLoaded = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnIslandUIThread(ih, [&]()
+            {
+                if (loadedToken.Value != 0)
+                {
+                    root->Loaded -= loadedToken;
+                }
+                root = nullptr;
+                dwxs = nullptr;
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Failed to detach the Loaded handler.");
+        }
+    });
+
+    RunOnIslandUIThread(ih, [&]()
+    {
+        try
+        {
+            dwxs = safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource);
+            HWND bridgeHwnd = nullptr;
+            setupHr = GetSiteBridgeHwnd(dwxs, &bridgeHwnd);
+            if (SUCCEEDED(setupHr))
+            {
+                const HWND hostHwnd = ::GetAncestor(bridgeHwnd, GA_ROOT);
+                ::SetWindowPos(hostHwnd, nullptr, 0, 0, 640, 520, SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
+                dwxs->SiteBridge->MoveAndResize({ 0, 0, 600, 460 });
+
+                root = safe_cast<Canvas^>(XamlReader::Load(
+                    L"<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <Button x:Name='nearPartlyLeft' Canvas.Left='52' Canvas.Top='10' Width='60' Height='30'/>"
+                    L"  <Button x:Name='nearPartlyRight' Canvas.Left='172' Canvas.Top='10' Width='60' Height='30'/>"
+                    L"  <Button x:Name='alignedLeft' Canvas.Left='10' Canvas.Top='140' Width='60' Height='30'/>"
+                    L"  <Button x:Name='alignedRight' Canvas.Left='130' Canvas.Top='140' Width='60' Height='30'/>"
+                    L"</Canvas>"));
+                loadedToken = root->Loaded += ref new RoutedEventHandler([loadedEvent](Platform::Object^, RoutedEventArgs^)
+                {
+                    loadedEvent->Set();
+                });
+                dwxs->Content = root;
+
+                // Keyboard focus starts on the host, outside the island.
+                ::SetFocus(hostHwnd);
+            }
+        }
+        catch (Platform::Exception^ e)
+        {
+            setupHr = e->HResult;
+        }
+    });
+    VERIFY_SUCCEEDED(setupHr);
+    loadedEvent->WaitForDefault();
+    LowBudgetWaitForIdle(ih);
+
+    struct NavigateResult
+    {
+        HRESULT hr = S_OK;
+        bool moved = false;
+        std::wstring focused;
+    };
+    auto navigateDown = [&](::Windows::Foundation::Rect hintRect)
+    {
+        NavigateResult result;
+        RunOnIslandUIThread(ih, [&]()
+        {
+            try
+            {
+                auto navigation = dwxs->NavigateFocus(ref new XamlSourceFocusNavigationRequest(XamlSourceFocusNavigationReason::Down, hintRect));
+                result.moved = navigation->WasFocusMoved;
+                result.focused = FocusedElementName(root->XamlRoot);
+            }
+            catch (Platform::Exception^ e)
+            {
+                result.hr = e->HResult;
+            }
+        });
+        LowBudgetWaitForIdle(ih);
+        LOG_OUTPUT(L"NavigateFocus(Down, x=%d) -> moved=%d focused=%s", static_cast<int>(hintRect.X), result.moved, result.focused.c_str());
+        return result;
+    };
+
+    const NavigateResult intoRightColumn = navigateDown(::Windows::Foundation::Rect(130, -40, 60, 30));
+    VERIFY_SUCCEEDED(intoRightColumn.hr);
+    VERIFY_IS_TRUE(intoRightColumn.moved);
+    VERIFY_ARE_EQUAL(std::wstring(L"alignedRight"), intoRightColumn.focused);
+
+    // Each request reseeds the manifold from its own hint rect, replacing the one left by the previous move.
+    const NavigateResult intoLeftColumn = navigateDown(::Windows::Foundation::Rect(10, -40, 60, 30));
+    VERIFY_SUCCEEDED(intoLeftColumn.hr);
+    VERIFY_IS_TRUE(intoLeftColumn.moved);
+    VERIFY_ARE_EQUAL(std::wstring(L"alignedLeft"), intoLeftColumn.focused);
+}
+
 void XamlIslandTests::CommandBarFlyoutTest_VerifyCBFOverflowPopup(ContentIsland^ secondaryItemsContentIsland)
 {
     VisualTreeVerifier^ verifier = VisualTreeVerifier::CreateFromVisual(secondaryItemsContentIsland->Root);
@@ -4086,6 +4220,89 @@ void XamlIslandTests::ValidateDispatcherShutdownModeInDesktopApp()
     WaitForSingleObjectWithTimeout(uiThread);
 }
 
+void XamlIslandTests::ValidateExitClosesAllWindowsInDesktopApp()
+{
+    constexpr int windowCount = 3;
+    std::array<HWND, windowCount> hwnds {};
+    int windowsVisibleBeforeExit = 0;
+    int closedEventCount = 0;
+    int closedEventCountAfterExit = -1;
+    int windowsAliveAfterExit = -1;
+    bool exitQueued = false;
+
+    auto uiThread = RunOnNewThread([&]() {
+        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+
+        Application::Start(ref new ApplicationInitializationCallback(
+            [&](ApplicationInitializationCallbackParams^) {
+                ref new Application();
+
+                auto windows = std::make_shared<std::vector<Window^>>();
+                for (int i = 0; i < windowCount; i++)
+                {
+                    Window^ window = ref new Window();
+                    window->Closed += ref new TypedEventHandler<Platform::Object^, WindowEventArgs^>(
+                        [&](Platform::Object^, WindowEventArgs^) { closedEventCount++; });
+                    window->Activate();
+
+                    HWND hwnd {};
+                    if (SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+                        ABI::Microsoft::UI::WindowId { window->AppWindow->Id.Value }, &hwnd)))
+                    {
+                        hwnds[i] = hwnd;
+                    }
+                    windows->push_back(window);
+                }
+
+                // Call Exit later from the message loop, the way an app does from a button click.
+                exitQueued = DispatcherQueue::GetForCurrentThread()->TryEnqueue(ref new DispatcherQueueHandler([&, windows]
+                {
+                    for (HWND hwnd : hwnds)
+                    {
+                        if (::IsWindow(hwnd) && ::IsWindowVisible(hwnd))
+                        {
+                            windowsVisibleBeforeExit++;
+                        }
+                    }
+
+                    Application::Current->Exit();
+
+                    closedEventCountAfterExit = closedEventCount;
+                    windowsAliveAfterExit = 0;
+                    for (HWND hwnd : hwnds)
+                    {
+                        if (::IsWindow(hwnd))
+                        {
+                            windowsAliveAfterExit++;
+                        }
+                    }
+
+                    // If Exit left a window open, close it so the message loop ends and the test reports
+                    // a failure instead of hanging. This is a no-op for windows that are already closed.
+                    for (Window^ window : *windows)
+                    {
+                        window->Close();
+                    }
+                }));
+                if (!exitQueued)
+                {
+                    for (Window^ window : *windows)
+                    {
+                        window->Close();
+                    }
+                }
+            }));
+    });
+    WaitForSingleObjectWithTimeout(uiThread);
+
+    VERIFY_IS_TRUE(exitQueued);
+    LOG_OUTPUT(L"Windows visible before Exit: %d, Closed events during Exit: %d, HWNDs alive after Exit: %d",
+        windowsVisibleBeforeExit, closedEventCountAfterExit, windowsAliveAfterExit);
+    VERIFY_ARE_EQUAL(windowCount, windowsVisibleBeforeExit);
+    VERIFY_ARE_EQUAL(windowCount, closedEventCountAfterExit);
+    VERIFY_ARE_EQUAL(0, windowsAliveAfterExit);
+}
+
 struct ApplicationBehaviorState
 {
     Application^ application = nullptr;
@@ -4285,6 +4502,65 @@ void XamlIslandTests::ApplicationBehaviorAtCoreShutdown()
         CloseObject(windowsXamlManager);
     });
     WaitForSingleObjectWithTimeout(uiThread);
+}
+
+// Application.FocusVisualKind is one value per process, but each UI thread's Xaml core keeps its own copy, which backs
+// the IsApplicationFocusVisualKindReveal theme resource.
+void XamlIslandTests::FocusVisualKindUpdatesEachUIThreadCore()
+{
+    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+
+    auto isRevealResourceSet = []()
+    {
+        auto button = safe_cast<Button^>(XamlReader::Load(
+            L"<Button xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"UseSystemFocusVisuals='{ThemeResource IsApplicationFocusVisualKindReveal}'/>"));
+        return button->UseSystemFocusVisuals;
+    };
+
+    auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+    auto ih2 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        Application::Current->FocusVisualKind = FocusVisualKind::Reveal;
+        VERIFY_IS_TRUE(isRevealResourceSet());
+    });
+
+    LOG_OUTPUT(L"The other UI thread's core must pick up the value without setting it.");
+    LowBudgetWaitForIdle(ih2);
+    RunOnIslandUIThread(ih2, [&]()
+    {
+        VERIFY_IS_TRUE(isRevealResourceSet());
+    });
+
+    LOG_OUTPUT(L"A set from a thread without a Xaml core must reach every UI thread's core.");
+    Application::Current->FocusVisualKind = FocusVisualKind::HighVisibility;
+    LowBudgetWaitForIdle(ih1);
+    LowBudgetWaitForIdle(ih2);
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        VERIFY_IS_FALSE(isRevealResourceSet());
+    });
+    RunOnIslandUIThread(ih2, [&]()
+    {
+        VERIFY_IS_FALSE(isRevealResourceSet());
+    });
+
+    LOG_OUTPUT(L"A core created after the value was set must start from it.");
+    Application::Current->FocusVisualKind = FocusVisualKind::Reveal;
+    auto ih3 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
+
+    RunOnIslandUIThread(ih3, [&]()
+    {
+        VERIFY_IS_TRUE(isRevealResourceSet());
+    });
+
+    ih1 = nullptr;
+    ih2 = nullptr;
+    ih3 = nullptr;
+
+    ::RoUninitialize();
 }
 
 void XamlIslandTests::ValidateCallbackErrorPropagatesInDesktopApp()

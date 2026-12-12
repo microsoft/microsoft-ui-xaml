@@ -8,6 +8,7 @@
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
 #include <TestCleanupWrapper.h>
+#include <DisableErrorReportingScopeGuard.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Tests::Automation;
@@ -195,6 +196,99 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             iterator->MoveNext();
             VERIFY_IS_NOT_NULL(dynamic_cast<xaml_primitives::Thumb^>(iterator->Current));
         });
+    }
+
+    void ToggleSwitchAutomationIntegrationTests::VerifyTogglePatternTogglesAndRejectsDisabled()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrorReporting;
+
+        // UIA_E_ELEMENTNOTENABLED from UIAutomationCoreApi.h.
+        const int uiaElementNotEnabled = static_cast<int>(0x80040200);
+
+        xaml_controls::ToggleSwitch^ toggleSwitch = nullptr;
+        xaml_automation::Provider::IToggleProvider^ toggleProvider = nullptr;
+        auto toggledCount = std::make_shared<int>(0);
+        auto toggledRegistration = CreateSafeEventRegistration(xaml_controls::ToggleSwitch, Toggled);
+
+        RunOnUIThread([&]()
+        {
+            toggleSwitch = ref new xaml_controls::ToggleSwitch();
+            toggledRegistration.Attach(toggleSwitch, [toggledCount]() { ++*toggledCount; });
+            TestServices::WindowHelper->WindowContent = toggleSwitch;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        struct Observation
+        {
+            bool isOn = false;
+            xaml_automation::ToggleState state = xaml_automation::ToggleState::Indeterminate;
+            int toggledCount = -1;
+        };
+        auto observe = [&]()
+        {
+            Observation observation;
+            RunOnUIThread([&]()
+            {
+                observation.isOn = toggleSwitch->IsOn;
+                observation.state = toggleProvider->ToggleState;
+                observation.toggledCount = *toggledCount;
+            });
+            return observation;
+        };
+        auto invokeToggle = [&]()
+        {
+            int hr = -1;
+            RunOnUIThread([&]()
+            {
+                try
+                {
+                    toggleProvider->Toggle();
+                    hr = 0;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    hr = e->HResult;
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            return hr;
+        };
+
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(toggleSwitch);
+            toggleProvider = safe_cast<xaml_automation::Provider::IToggleProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Toggle));
+        });
+        VERIFY_IS_NOT_NULL(toggleProvider);
+
+        auto initial = observe();
+        VERIFY_IS_FALSE(initial.isOn);
+        VERIFY_ARE_EQUAL(xaml_automation::ToggleState::Off, initial.state);
+        VERIFY_ARE_EQUAL(0, initial.toggledCount);
+
+        LOG_OUTPUT(L"Toggle() turns an enabled ToggleSwitch on and raises Toggled once.");
+        VERIFY_ARE_EQUAL(0, invokeToggle());
+        auto turnedOn = observe();
+        VERIFY_IS_TRUE(turnedOn.isOn);
+        VERIFY_ARE_EQUAL(xaml_automation::ToggleState::On, turnedOn.state);
+        VERIFY_ARE_EQUAL(1, turnedOn.toggledCount);
+
+        LOG_OUTPUT(L"Toggle() on a disabled ToggleSwitch fails and leaves it on.");
+        RunOnUIThread([&]() { toggleSwitch->IsEnabled = false; });
+        VERIFY_ARE_EQUAL(uiaElementNotEnabled, invokeToggle());
+        auto disabled = observe();
+        VERIFY_IS_TRUE(disabled.isOn);
+        VERIFY_ARE_EQUAL(xaml_automation::ToggleState::On, disabled.state);
+        VERIFY_ARE_EQUAL(1, disabled.toggledCount);
+
+        LOG_OUTPUT(L"After re-enabling, Toggle() turns the ToggleSwitch off and raises Toggled again.");
+        RunOnUIThread([&]() { toggleSwitch->IsEnabled = true; });
+        VERIFY_ARE_EQUAL(0, invokeToggle());
+        auto turnedOff = observe();
+        VERIFY_IS_FALSE(turnedOff.isOn);
+        VERIFY_ARE_EQUAL(xaml_automation::ToggleState::Off, turnedOff.state);
+        VERIFY_ARE_EQUAL(2, turnedOff.toggledCount);
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::ToggleSwitch

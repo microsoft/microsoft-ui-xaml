@@ -6,7 +6,6 @@
 #include "TableViewGroupHeader.h"
 #include "TableView.h"
 #include "TableViewFocusHelpers.h"
-#include "TableViewGroupHeaderToggleRequestedEventArgs.h"
 #include "TableViewGroupInfo.h"
 #include "TableViewGroupHeaderAutomationPeer.h"
 #include "TableViewAutomationHelpers.h"
@@ -41,24 +40,23 @@ TableViewGroupHeader::TableViewGroupHeader()
                 header->RefreshGridLines();
             }
         });
-
-    RegisterPropertyChangedCallback(winrt::UIElement::ContextFlyoutProperty(),
-        [weakThis = get_weak()](auto&&, auto&&)
-        {
-            if (auto const strongThis = weakThis.get())
-            {
-                strongThis->m_contextFlyoutOpeningRevoker = TableViewDetails::HookContextFlyoutSuppression(*strongThis);
-            }
-        });
 }
 
 namespace
 {
     class TableViewGroupBindingAutomationPeer :
-        public TableViewBindingAutomationPeerT<TableViewGroupBindingAutomationPeer, winrt::IExpandCollapseProvider, winrt::IGridItemProvider, winrt::IScrollItemProvider>
+        public TableViewBindingAutomationPeerT<TableViewGroupBindingAutomationPeer, winrt::IExpandCollapseProvider, winrt::IGridItemProvider, winrt::IScrollItemProvider,
+            ITableViewItemAutomationPeerAccess>
     {
     public:
         explicit TableViewGroupBindingAutomationPeer(winrt::TableViewGroupHeader const& header) : m_header(winrt::make_weak(header)) {}
+
+        TableViewGroupBindingAutomationPeer(winrt::TableViewGroupHeader const& header, winrt::TableView const& table, winrt::hstring const& identity)
+            : m_header(winrt::make_weak(header))
+            , m_table(winrt::make_weak(table))
+            , m_identity(identity)
+        {
+        }
 
         // Served here so a held pattern object follows the group, not whichever group the header shows later.
         winrt::IInspectable GetPatternCore(winrt::PatternInterface const& pattern)
@@ -106,6 +104,13 @@ namespace
 
         void Retarget(winrt::TableViewGroupHeader const& header) { m_header = winrt::make_weak(header); }
 
+        void Retire()
+        {
+            m_header = nullptr;
+            m_table = nullptr;
+            m_identity = {};
+        }
+
         template <typename Forward, typename T>
         T ForwardToContainerPeer(Forward&& forward, T const&)
         {
@@ -113,6 +118,27 @@ namespace
         }
 
         winrt::UIElement TryBoundContainer() { return TryBoundHeader().first; }
+
+        // A detached group element still names its group: once its header recycles, it resolves by identity.
+        int32_t __stdcall GetSourceIndex(::IUnknown* table) noexcept override
+        {
+            try
+            {
+                if (auto const header = TryBoundHeader().first)
+                {
+                    auto const owner = winrt::get_self<TableViewGroupHeader>(header)->GetOwningTableView();
+                    return owner.as<::IUnknown>().get() == table
+                        ? winrt::get_self<TableView>(owner)->GetRowsRepeaterInternal().GetElementIndex(header) : -1;
+                }
+                auto const owner = m_table.get();
+                return owner && owner.as<::IUnknown>().get() == table
+                    ? winrt::get_self<TableView>(owner)->GetGroupHeaderIndexInternal(m_identity) : -1;
+            }
+            catch (...)
+            {
+                return -1;
+            }
+        }
 
     private:
         winrt::AutomationPeer HeaderPeer()
@@ -139,7 +165,17 @@ namespace
         }
 
         winrt::weak_ref<winrt::TableViewGroupHeader> m_header{ nullptr };
+        winrt::weak_ref<winrt::TableView> m_table{ nullptr };
+        winrt::hstring m_identity;
     };
+}
+
+void TableViewGroupHeader::RetireGroupAutomationElementInternal(winrt::AutomationPeer const& element)
+{
+    if (auto const provider = element ? element.try_as<winrt::IExpandCollapseProvider>() : nullptr)
+    {
+        winrt::get_self<TableViewGroupBindingAutomationPeer>(provider)->Retire();
+    }
 }
 
 winrt::AutomationPeer TableViewGroupHeader::OnCreateAutomationPeer()
@@ -173,7 +209,7 @@ void TableViewGroupHeader::SyncGroupAutomationPeerInternal(
         }
         else
         {
-            binding = winrt::make<TableViewGroupBindingAutomationPeer>(*this);
+            binding = winrt::make<TableViewGroupBindingAutomationPeer>(*this, owner, groupIdentity);
             tableView->SetGroupAutomationElementInternal(groupIdentity, binding);
         }
         m_groupBinding = winrt::make_weak(binding);
@@ -240,6 +276,7 @@ bool TableViewGroupHeader::IsExpanderPartInternal(winrt::DependencyObject elemen
 
 winrt::Size TableViewGroupHeader::MeasureOverride(winrt::Size const& availableSize)
 {
+    TableView::ElementLayoutScope const layoutScope;
     RefreshDensity();
     auto const desired = MeasureBand(availableSize);
 
@@ -354,26 +391,11 @@ void TableViewGroupHeader::OnApplyTemplate()
     __super::OnApplyTemplate();
 
     m_isEnabledChangedRevoker.revoke();
-    m_templateRootContextRequestedRevoker.revoke();
     m_gridLineBorder.set(GetTemplateChild(hstring{ s_GridLineBorderPartName }).try_as<winrt::Border>());
     m_rowChrome.set(GetTemplateChild(L"PART_RowChrome").try_as<winrt::FrameworkElement>());
     m_contentHost.set(GetTemplateChild(L"PART_ContentHost").try_as<winrt::Border>());
     m_contentPresenter.set(GetTemplateChild(L"PART_ContentPresenter").try_as<winrt::ContentPresenter>());
     m_expanderGutter.set(GetTemplateChild(hstring{ s_ExpanderGutterPartName }).try_as<winrt::Border>());
-
-    // A group header's ContextFlyout (set through a TableViewGroupHeader Style) stays closed while
-    // a cell is editing.
-    m_templateRootContextRequestedRevoker = TableViewDetails::HookTemplateRootContextRequested(*this,
-        [weakThis = get_weak()](auto&&, winrt::ContextRequestedEventArgs const& args)
-        {
-            if (auto strongThis = weakThis.get())
-            {
-                if (auto const owner = strongThis->GetOwningTableView())
-                {
-                    winrt::get_self<TableView>(owner)->SuppressContextRequestWhileEditing(args);
-                }
-            }
-        });
 
     // Keep CommonStates in sync with IsEnabled so Disabled activates when a consumer toggles it
     // at runtime, not only when it happens to be false at template time.
@@ -536,11 +558,38 @@ void TableViewGroupHeader::OnPropertyChanged(const winrt::DependencyPropertyChan
 
     if (property == s_IsExpandedProperty || property == s_IsExpandableProperty)
     {
-        // The DPs are authoritative: they drive the VisualStates and are mirrored onto the
-        // projection here, so there is a single write path for expansion state.
-        SyncExpansionToContent();
-        UpdateVisualStates(true /* useTransitions */);
+        if (m_isSettingExpansionInternal)
+        {
+            return;
+        }
+        // Read-only to the app: restore the control's value.
+        SetExpansionStateInternal(m_internalIsExpandable, m_internalIsExpanded);
     }
+}
+
+void TableViewGroupHeader::SetExpansionStateInternal(bool isExpandable, bool isExpanded, bool syncContent, bool useTransitions)
+{
+    m_internalIsExpandable = isExpandable;
+    m_internalIsExpanded = isExpanded;
+    {
+        m_isSettingExpansionInternal = true;
+        auto const reset = wil::scope_exit([this]() noexcept { m_isSettingExpansionInternal = false; });
+        if (IsExpandable() != isExpandable)
+        {
+            IsExpandable(isExpandable);
+        }
+        if (IsExpanded() != isExpanded)
+        {
+            IsExpanded(isExpanded);
+        }
+    }
+
+    // Both written first, then the projection synced once, so it never reports a mixed state.
+    if (syncContent)
+    {
+        SyncExpansionToContent();
+    }
+    UpdateVisualStates(useTransitions);
 }
 
 void TableViewGroupHeader::RaiseExpandCollapseStateChanged(winrt::ExpandCollapseState oldState, winrt::ExpandCollapseState newState)
@@ -608,27 +657,14 @@ void TableViewGroupHeader::RequestToggle()
         return;
     }
 
-    auto const info = Content().try_as<winrt::TableViewGroupInfo>();
-    auto const args = winrt::make<TableViewGroupHeaderToggleRequestedEventArgs>(info ? info.Key() : nullptr);
-
-    // Raised inline, deliberately. The owner resolves the target group synchronously and
-    // defers only the structural reshape, so nothing is destroyed while XAML is still
-    // unwinding pointer dispatch.
-    //
-    // Posting HERE is what created the bug it appeared to prevent: by the time a queued raise
-    // ran, a scroll could have recycled this header onto another group, so the toggle hit
-    // the wrong one -- or the header had left the viewport and it was dropped. Resolution has to
-    // happen while the gesture's row index is still current, which means the raise cannot be
-    // deferred; only the reshape can.
-    //
-    // Strong self across the raise keeps THIS object alive if a handler releases it mid-invoke.
-    // It does not protect XAML's in-flight pointer dispatch -- that safety comes from the owner
-    // deferring the reshape, and from RequestToggle being the last statement in
-    // OnPointerReleased so nothing here touches a member after the raise.
-    auto const strongThis = get_strong();
-    auto const self = strongThis.as<winrt::TableViewGroupHeader>();
-
-    m_toggleRequestedEventSource(self, args);
+    // Inline, deliberately: the owner resolves the target group while the gesture's row index is
+    // still current and defers only the structural reshape. Deferring the resolution would let a
+    // scroll recycle this header onto another group first.
+    if (auto const owner = GetOwningTableView())
+    {
+        auto const self = get_strong().as<winrt::TableViewGroupHeader>();
+        winrt::get_self<TableView>(owner)->ToggleGroupExpansion(self);
+    }
 }
 
 void TableViewGroupHeader::RequestExpansion(bool expand)
@@ -774,7 +810,7 @@ void TableViewGroupHeader::OnPointerReleased(winrt::PointerRoutedEventArgs const
     }
 
     // Focus before the toggle so the toggle captures it for the restore after the reshape.
-    // Focus on release, not press: leaving an open editor commits it and can reshape mid-gesture.
+    // Focus on release, not press: moving focus runs app code that can reshape mid-gesture.
     if (Focus(winrt::FocusState::Pointer))
     {
         if (auto const owner = GetOwningTableView())
@@ -783,7 +819,7 @@ void TableViewGroupHeader::OnPointerReleased(winrt::PointerRoutedEventArgs const
         }
     }
 
-    // The editor commit inside Focus() can reshape and recycle this header onto another group.
+    // App code run by Focus() can reshape and recycle this header onto another group.
     if (pressedIdentity != GetGroupIdentity())
     {
         if (IsExpandable())

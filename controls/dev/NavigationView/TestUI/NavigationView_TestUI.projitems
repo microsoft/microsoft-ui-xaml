@@ -10,6 +10,15 @@
     <Import_RootNamespace>NavigationView_TestUI</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1InputPage.cs">
+      <DependentUpon>NavigationViewCoveragePart1InputPage.xaml</DependentUpon>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Page Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1InputPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="$(MSBuildThisFileDirectory)Common\NavigationViewDragPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -79,6 +88,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="$(MSBuildThisFileDirectory)Common\NavigationViewFooterMenuItemsSourcePage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="$(MSBuildThisFileDirectory)Common\NavigationViewMenuOnlyTabStopPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -201,6 +214,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)Common\NavigationViewFooterMenuItemsSourcePage.xaml.cs">
       <DependentUpon>NavigationViewFooterMenuItemsSourcePage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)Common\NavigationViewMenuOnlyTabStopPage.xaml.cs">
+      <DependentUpon>NavigationViewMenuOnlyTabStopPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)Regression\NavigationViewRS3Page.xaml.cs">
       <DependentUpon>NavigationViewRS3Page.xaml</DependentUpon>
     </Compile>
@@ -256,6 +272,13 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
+    <Page Include="$(MSBuildThisFileDirectory)NavigationView41BKeyboardPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BKeyboardPage.cs">
+      <DependentUpon>NavigationView41BKeyboardPage.xaml</DependentUpon>
+    </Compile>
     <Folder Include="$(MSBuildThisFileDirectory)CustomResources\" />
     <Folder Include="$(MSBuildThisFileDirectory)Regression\" />
     <Folder Include="$(MSBuildThisFileDirectory)TopMode\" />
