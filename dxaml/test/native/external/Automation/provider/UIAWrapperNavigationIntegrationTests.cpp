@@ -626,4 +626,146 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void UIAWrapperNavigationIntegrationTests::VerifyRootLevelPeersNavigateAsSiblings()
+    {
+        TestCleanupWrapper cleanup;
+
+        // A StackPanel has no peer, so the Buttons' peers have no parent peer: UIA finds their parent and siblings among the
+        // children of the XAML window. The panel is the whole window content, so the window has no other children.
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            for (auto automationId : { L"RootSiblingFirst", L"RootSiblingMiddle", L"RootSiblingLast" })
+            {
+                auto button = ref new xaml_controls::Button();
+                button->Width = 80;
+                button->Height = 30;
+                button->Content = ref new Platform::String(automationId);
+                xaml_automation::AutomationProperties::SetAutomationId(button, ref new Platform::String(automationId));
+                panel->Children->Append(button);
+            }
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Collected on the UIA client thread and verified on the test thread. Each comparison records the HRESULT of
+        // IUIAutomation::CompareElements and its result; a missing element counts as "not the same".
+        struct Comparison
+        {
+            HRESULT result = E_PENDING;
+            BOOL same = FALSE;
+        };
+        struct SiblingWalk
+        {
+            bool found = false;
+            HRESULT walkerResult = E_PENDING;
+            HRESULT parentResults[3] = { E_PENDING, E_PENDING, E_PENDING };
+            bool parentsFound = false;
+            Comparison middleHasParentOfFirst;
+            Comparison lastHasParentOfFirst;
+            HRESULT previousResults[3] = { E_PENDING, E_PENDING, E_PENDING };
+            HRESULT nextResults[3] = { E_PENDING, E_PENDING, E_PENDING };
+            Comparison previousOfLastIsMiddle;
+            Comparison previousOfMiddleIsFirst;
+            bool previousOfFirstIsNull = false;
+            Comparison nextOfFirstIsMiddle;
+            Comparison nextOfMiddleIsLast;
+            bool nextOfLastIsNull = false;
+        };
+        SiblingWalk walk;
+        UiaClientScope client;
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement* host, RecordingUiaEventHandler*)
+        {
+            auto compare = [automation](IUIAutomationElement* first, IUIAutomationElement* second)
+            {
+                Comparison comparison;
+                if (first == nullptr || second == nullptr)
+                {
+                    comparison.result = S_OK;
+                    return comparison;
+                }
+                comparison.result = automation->CompareElements(first, second, &comparison.same);
+                return comparison;
+            };
+
+            wrl::ComPtr<IUIAutomationTreeWalker> walker;
+            walk.walkerResult = automation->get_RawViewWalker(&walker);
+
+            auto first = FindByAutomationId(automation, host, L"RootSiblingFirst");
+            auto middle = FindByAutomationId(automation, host, L"RootSiblingMiddle");
+            auto last = FindByAutomationId(automation, host, L"RootSiblingLast");
+            walk.found = walker && first && middle && last;
+            if (!walk.found)
+            {
+                return;
+            }
+
+            wrl::ComPtr<IUIAutomationElement> parentOfFirst;
+            wrl::ComPtr<IUIAutomationElement> parentOfMiddle;
+            wrl::ComPtr<IUIAutomationElement> parentOfLast;
+            walk.parentResults[0] = walker->GetParentElement(first.Get(), &parentOfFirst);
+            walk.parentResults[1] = walker->GetParentElement(middle.Get(), &parentOfMiddle);
+            walk.parentResults[2] = walker->GetParentElement(last.Get(), &parentOfLast);
+            walk.parentsFound = parentOfFirst && parentOfMiddle && parentOfLast;
+            walk.middleHasParentOfFirst = compare(parentOfMiddle.Get(), parentOfFirst.Get());
+            walk.lastHasParentOfFirst = compare(parentOfLast.Get(), parentOfFirst.Get());
+
+            wrl::ComPtr<IUIAutomationElement> previousOfLast;
+            walk.previousResults[0] = walker->GetPreviousSiblingElement(last.Get(), &previousOfLast);
+            walk.previousOfLastIsMiddle = compare(previousOfLast.Get(), middle.Get());
+            wrl::ComPtr<IUIAutomationElement> previousOfMiddle;
+            walk.previousResults[1] = walker->GetPreviousSiblingElement(middle.Get(), &previousOfMiddle);
+            walk.previousOfMiddleIsFirst = compare(previousOfMiddle.Get(), first.Get());
+            wrl::ComPtr<IUIAutomationElement> previousOfFirst;
+            walk.previousResults[2] = walker->GetPreviousSiblingElement(first.Get(), &previousOfFirst);
+            walk.previousOfFirstIsNull = previousOfFirst.Get() == nullptr;
+
+            wrl::ComPtr<IUIAutomationElement> nextOfFirst;
+            walk.nextResults[0] = walker->GetNextSiblingElement(first.Get(), &nextOfFirst);
+            walk.nextOfFirstIsMiddle = compare(nextOfFirst.Get(), middle.Get());
+            wrl::ComPtr<IUIAutomationElement> nextOfMiddle;
+            walk.nextResults[1] = walker->GetNextSiblingElement(middle.Get(), &nextOfMiddle);
+            walk.nextOfMiddleIsLast = compare(nextOfMiddle.Get(), last.Get());
+            wrl::ComPtr<IUIAutomationElement> nextOfLast;
+            walk.nextResults[2] = walker->GetNextSiblingElement(last.Get(), &nextOfLast);
+            walk.nextOfLastIsNull = nextOfLast.Get() == nullptr;
+        });
+
+        auto verifyResults = [](const HRESULT (&results)[3], const wchar_t* what)
+        {
+            for (int i = 0; i < 3; ++i)
+            {
+                LOG_OUTPUT(L"%s %d: 0x%08x", what, i, results[i]);
+                VERIFY_SUCCEEDED(results[i]);
+            }
+        };
+        auto verifySame = [](const Comparison& comparison, const wchar_t* what)
+        {
+            LOG_OUTPUT(L"%s: CompareElements 0x%08x, same %d", what, comparison.result, comparison.same);
+            VERIFY_SUCCEEDED(comparison.result);
+            VERIFY_IS_TRUE(!!comparison.same);
+        };
+
+        VERIFY_SUCCEEDED(walk.walkerResult);
+        VERIFY_IS_TRUE(walk.found);
+
+        LOG_OUTPUT(L"The three buttons have the same parent.");
+        verifyResults(walk.parentResults, L"GetParentElement");
+        VERIFY_IS_TRUE(walk.parentsFound);
+        verifySame(walk.middleHasParentOfFirst, L"Parent of the middle button is the parent of the first one");
+        verifySame(walk.lastHasParentOfFirst, L"Parent of the last button is the parent of the first one");
+
+        LOG_OUTPUT(L"Previous siblings walk from the last button back to the first one.");
+        verifyResults(walk.previousResults, L"GetPreviousSiblingElement");
+        verifySame(walk.previousOfLastIsMiddle, L"Previous sibling of the last button is the middle one");
+        verifySame(walk.previousOfMiddleIsFirst, L"Previous sibling of the middle button is the first one");
+        VERIFY_IS_TRUE(walk.previousOfFirstIsNull);
+
+        LOG_OUTPUT(L"Next siblings walk the other way, and the last button has no next sibling.");
+        verifyResults(walk.nextResults, L"GetNextSiblingElement");
+        verifySame(walk.nextOfFirstIsMiddle, L"Next sibling of the first button is the middle one");
+        verifySame(walk.nextOfMiddleIsLast, L"Next sibling of the middle button is the last one");
+        VERIFY_IS_TRUE(walk.nextOfLastIsNull);
+    }
+
 } } } } } }

@@ -46,6 +46,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyChildWindowInsideXamlWindowIsReachableThroughUia)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a native child window hosted in the XAML window stays reachable for UIA clients.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRootLevelPeersNavigateAsSiblings)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates parent, previous and next sibling navigation between peers that have no parent peer (Buttons in a StackPanel that is the window content): they share one parent and walk to each other in order.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
