@@ -104,6 +104,15 @@ namespace LibManagedDll
         public string ArityTest(int a, int b, int c) { return "ArityTest(int, int, int)"; }
         public string ArityTest(int a, int b, string c) { return "ArityTest(int, int, string)"; }
 
+        // The generic overloads are declared first so they come before the non generic one in metadata.
+        public T UnwrapNullable<T>(T? value, T defaultValue) where T : struct { return value ?? defaultValue; }
+        public T UnwrapNullable<T>(T value, T defaultValue) where T : class { return value ?? defaultValue; }
+        public bool UnwrapNullable(bool? value, bool defaultValue) { return value ?? defaultValue; }
+
+        public T GenericFunction<T>(T value) { return value; }
+
+        public bool? NullableBoolProperty { get; set; }
+
         public static explicit operator Thickness(BindPathParserClass instance)
         {
             return new Thickness(20);
