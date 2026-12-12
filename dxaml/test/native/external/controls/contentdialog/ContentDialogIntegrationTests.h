@@ -516,6 +516,18 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that ShowAsync fails with E_INVALIDARG for a ContentDialog that is not in the tree and has no XamlRoot, and that the dialog can be shown normally once its XamlRoot is set.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ValidateSmokeLayerFollowsDialogThemeChangeWhileOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the smoke layer of an open ContentDialog that is not in the tree switches to the ContentDialogSmokeFill brush of the new theme when the dialog's RequestedTheme changes.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateSmokeLayerFollowsAncestorThemeChangeWhileOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the smoke layer of an open ContentDialog placed in the tree switches to the ContentDialogSmokeFill brush of the new theme when the RequestedTheme of the window content changes.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateSmokeLayerUsesThemeChangedWhileClosed)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a ContentDialog placed in the tree, reopened after the RequestedTheme of the window content changed while it was closed, shows its smoke layer with the ContentDialogSmokeFill brush of the new theme.")
+    END_TEST_METHOD()
+
 private:
     enum class ContentDialogContent
     {
@@ -595,6 +607,7 @@ private:
 
     void CanOpenAndClose();
     void VerifyContentDialogSmokeBackgroundPart(xaml_controls::ContentDialogPlacement placement);
+    static void ValidateSmokeLayerThemeWorker(bool isDialogInTree, bool changeThemeWhileClosed);
 };
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::ContentDialog

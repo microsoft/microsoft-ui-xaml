@@ -44,6 +44,8 @@
 #include <XamlRoot_Partial.h>
 #include "WindowChrome_Partial.h"
 #include "ElementSoundPlayerService_Partial.h"
+#include "PopupRoot.g.h"
+#include "VisualTreeHelper.h"
 #include "XamlTelemetry.h"
 
 #undef min
@@ -304,6 +306,18 @@ IFACEMETHODIMP ContentDialog::OnApplyTemplate()
                     // redefine its TransitionCollection. HostDialogWithinPopup will be called in the imminent OnDialogSizeChanged call
                     // where reparenting is allowed again.
                     m_prepareSmokeLayerAndPopup = m_tpSmokeLayer != nullptr;
+                    SetPtrValueWithQIOrNull(m_tpSmokeLayer, smokeLayerPartAsFE.Get());
+
+                    m_isSmokeLayerATemplatePart = true;
+                }
+                else if (m_placementMode == PlacementMode::Undetermined)
+                {
+                    // A dialog in the tree usually gets its template before ShowAsync. Keep the part so that ShowAsync in Popup
+                    // placement hosts it, with its {ThemeResource} Fill, instead of a code-behind Rectangle whose brush is looked
+                    // up once and can't follow theme changes. m_tpPopup, if any, has transitions that target the previous smoke
+                    // layer, so let PreparePopup make a new one.
+                    IFC_RETURN(DiscardPopup());
+
                     SetPtrValueWithQIOrNull(m_tpSmokeLayer, smokeLayerPartAsFE.Get());
 
                     m_isSmokeLayerATemplatePart = true;
@@ -1123,12 +1137,85 @@ _Check_return_ HRESULT ContentDialog::DeferredOpenPopup()
         if (m_tpSmokeLayerPopup)
         {
             static_cast<CPopup*>(m_tpSmokeLayerPopup.Cast<DirectUI::Popup>()->GetHandle())->SetAssociatedVisualTree(tree);
+
+            if (m_isSmokeLayerATemplatePart)
+            {
+                IFC_RETURN(ForwardThemeToSmokeLayerPopup());
+
+                if (!m_actualThemeChangedHandler)
+                {
+                    IFC_RETURN(m_actualThemeChangedHandler.AttachEventHandler(this,
+                        [this](auto&&, auto&&)
+                        {
+                            RRETURN(ForwardThemeToSmokeLayerPopup());
+                        }));
+                }
+            }
+
             IFC_RETURN(m_tpSmokeLayerPopup->put_IsOpen(TRUE));
             UpdateCanDragStatusWindowChrome(false); //disable dragging in custom titlebar
         }
 
         static_cast<CPopup*>(m_tpPopup.Cast<DirectUI::Popup>()->GetHandle())->SetAssociatedVisualTree(tree);
         IFC_RETURN(m_tpPopup->put_IsOpen(TRUE));
+    }
+
+    return S_OK;
+}
+
+// m_tpSmokeLayerPopup has no parent, so theme changes on the dialog or its ancestors don't reach the SmokeLayerBackground
+// template part it hosts, and its {ThemeResource} Fill keeps the brush of the old theme. Give that popup the RequestedTheme
+// the dialog inherits, like FlyoutBase::ForwardThemeToPresenter does for a flyout's popup.
+_Check_return_ HRESULT ContentDialog::ForwardThemeToSmokeLayerPopup()
+{
+    ASSERT(m_tpSmokeLayerPopup);
+
+    xaml::ElementTheme requestedTheme = xaml::ElementTheme_Default;
+    ctl::ComPtr<IDependencyObject> current = this;
+
+    // Walk up from the dialog until an element sets RequestedTheme.
+    while (current)
+    {
+        ctl::ComPtr<IFrameworkElement> currentAsFE = current.AsOrNull<IFrameworkElement>();
+
+        if (currentAsFE)
+        {
+            IFC_RETURN(currentAsFE->get_RequestedTheme(&requestedTheme));
+
+            if (requestedTheme != xaml::ElementTheme_Default)
+            {
+                break;
+            }
+        }
+
+        ctl::ComPtr<IDependencyObject> parent;
+        IFC_RETURN(VisualTreeHelper::GetParentStatic(current.Get(), &parent));
+
+        if (currentAsFE && parent.AsOrNull<DirectUI::PopupRoot>())
+        {
+            // The dialog's own popup (or a popup that hosts the dialog) is under the PopupRoot; continue from the
+            // popup itself so that a parented popup still picks up the theme of its parent.
+            IFC_RETURN(currentAsFE->get_Parent(&parent));
+        }
+
+        current = std::move(parent);
+    }
+
+    // Clear rather than set Default, so the popup keeps no local value while nothing sets a theme.
+    ctl::ComPtr<IFrameworkElement> smokeLayerPopupAsFE = m_tpSmokeLayerPopup.AsOrNull<IFrameworkElement>();
+    xaml::ElementTheme currentTheme = xaml::ElementTheme_Default;
+    IFC_RETURN(smokeLayerPopupAsFE->get_RequestedTheme(&currentTheme));
+
+    if (currentTheme != requestedTheme)
+    {
+        if (requestedTheme == xaml::ElementTheme_Default)
+        {
+            IFC_RETURN(m_tpSmokeLayerPopup.Cast<Popup>()->ClearValueByKnownIndex(KnownPropertyIndex::FrameworkElement_RequestedTheme));
+        }
+        else
+        {
+            IFC_RETURN(smokeLayerPopupAsFE->put_RequestedTheme(requestedTheme));
+        }
     }
 
     return S_OK;
@@ -1436,6 +1523,11 @@ _Check_return_ HRESULT ContentDialog::OnFinishedClosing()
 
         IFC_RETURN(m_tpSmokeLayerPopup->put_IsOpen(FALSE));
         UpdateCanDragStatusWindowChrome(true); //re-enable dragging in custom titlebar
+
+        if (m_actualThemeChangedHandler)
+        {
+            IFC_RETURN(m_actualThemeChangedHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
+        }
 
         // Break circular reference with ContentDialog.
         IFC_RETURN(m_tpPopup->put_Child(nullptr));

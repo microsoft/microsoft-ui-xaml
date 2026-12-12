@@ -4732,6 +4732,185 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    namespace
+    {
+        // ContentDialog::PrepareSmokeLayer hosts the smoke layer as the child of its own popup: the SmokeLayerBackground
+        // template part, or a Rectangle made in code when the part wasn't kept. Must be called on the UI thread.
+        Microsoft::UI::Xaml::Shapes::Rectangle^ FindOpenSmokeLayer(xaml::XamlRoot^ xamlRoot)
+        {
+            Microsoft::UI::Xaml::Shapes::Rectangle^ smokeLayer = nullptr;
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(xamlRoot);
+            for (unsigned int i = 0; i < popups->Size; ++i)
+            {
+                auto rectangle = dynamic_cast<Microsoft::UI::Xaml::Shapes::Rectangle^>(popups->GetAt(i)->Child);
+                if (rectangle)
+                {
+                    VERIFY_IS_NULL(smokeLayer);
+                    smokeLayer = rectangle;
+                }
+            }
+            VERIFY_IS_NOT_NULL(smokeLayer);
+            LOG_OUTPUT(L"Smoke layer Rectangle Name='%s'.", smokeLayer->Name->Data());
+            return smokeLayer;
+        }
+
+        void VerifySmokeLayerColor(xaml::XamlRoot^ xamlRoot, ::Windows::UI::Color expected, const wchar_t* step)
+        {
+            RunOnUIThread([&]()
+            {
+                auto fill = dynamic_cast<xaml_media::SolidColorBrush^>(FindOpenSmokeLayer(xamlRoot)->Fill);
+                LOG_OUTPUT(L"%s: expected smoke layer Fill #%02X%02X%02X%02X.", step, expected.A, expected.R, expected.G, expected.B);
+                VERIFY_IS_NOT_NULL(fill);
+                auto actual = fill->Color;
+                LOG_OUTPUT(L"%s: smoke layer Fill is #%02X%02X%02X%02X.", step, actual.A, actual.R, actual.G, actual.B);
+                VERIFY_IS_TRUE(actual.A == expected.A && actual.R == expected.R && actual.G == expected.G && actual.B == expected.B);
+            });
+        }
+    }
+
+    void ContentDialogIntegrationTests::ValidateSmokeLayerFollowsDialogThemeChangeWhileOpen()
+    {
+        ValidateSmokeLayerThemeWorker(false /* isDialogInTree */, false /* changeThemeWhileClosed */);
+    }
+
+    void ContentDialogIntegrationTests::ValidateSmokeLayerFollowsAncestorThemeChangeWhileOpen()
+    {
+        ValidateSmokeLayerThemeWorker(true /* isDialogInTree */, false /* changeThemeWhileClosed */);
+    }
+
+    void ContentDialogIntegrationTests::ValidateSmokeLayerUsesThemeChangedWhileClosed()
+    {
+        ValidateSmokeLayerThemeWorker(true /* isDialogInTree */, true /* changeThemeWhileClosed */);
+    }
+
+    // Opens a ContentDialog while the app's ContentDialogSmokeFill is red in Light and blue in Dark, then changes the RequestedTheme
+    // of the dialog (not in the tree, EntireControlInPopup) or of the window content (dialog in the tree, TransplantedRootInPopup)
+    // and checks that the smoke layer uses the brush of the new theme.
+    void ContentDialogIntegrationTests::ValidateSmokeLayerThemeWorker(bool isDialogInTree, bool changeThemeWhileClosed)
+    {
+        TestCleanupWrapper cleanup;
+
+        // The stock ContentDialogSmokeFill is the same in Light and Dark, so override it the way an app does in App.xaml.
+        RunOnUIThread([]()
+        {
+            xaml::Application::Current->Resources->MergedDictionaries->Append(safe_cast<xaml::ResourceDictionary^>(xaml_markup::XamlReader::Load(
+                LR"(<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                      <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Light">
+                          <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="Red" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Dark">
+                          <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="Blue" />
+                        </ResourceDictionary>
+                      </ResourceDictionary.ThemeDictionaries>
+                    </ResourceDictionary>)")));
+        });
+
+        auto resourceCleanup = wil::scope_exit([]()
+        {
+            RunOnUIThread([]()
+            {
+                auto mergedDictionaries = xaml::Application::Current->Resources->MergedDictionaries;
+                mergedDictionaries->RemoveAt(mergedDictionaries->Size - 1);
+            });
+        });
+
+        auto contentDialog = SetupContentDialogTest(ContentDialogContent::Default);
+        auto contentDialogTemplate = safe_cast<xaml_controls::ControlTemplate^>(LoadXamlFileOnUIThread(GetResourcesPath() + L"ContentDialogTemplate.xaml"));
+
+        xaml::FrameworkElement^ themeOwner = nullptr;
+        xaml::XamlRoot^ xamlRoot = nullptr;
+        auto initialTheme = xaml::ElementTheme::Light;
+        auto newTheme = xaml::ElementTheme::Dark;
+        ::Windows::UI::Color initialColor = Microsoft::UI::Colors::Red;
+        ::Windows::UI::Color newColor = Microsoft::UI::Colors::Blue;
+
+        RunOnUIThread([&]()
+        {
+            // Start in the application theme so that only the theme change is under test.
+            if (xaml::Application::Current->RequestedTheme == xaml::ApplicationTheme::Dark)
+            {
+                std::swap(initialTheme, newTheme);
+                std::swap(initialColor, newColor);
+            }
+
+            contentDialog->Template = contentDialogTemplate;
+
+
+            auto root = safe_cast<xaml_controls::Grid^>(TestServices::WindowHelper->WindowContent);
+            if (isDialogInTree)
+            {
+                root->Children->Append(contentDialog);
+                themeOwner = root;
+            }
+            else
+            {
+                themeOwner = contentDialog;
+            }
+
+            themeOwner->RequestedTheme = initialTheme;
+            xamlRoot = root->XamlRoot;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Never leave the dialog showing: a showing dialog blocks the following tests.
+        bool isOpen = false;
+        auto hideDialogOnExit = wil::scope_exit([contentDialog, &isOpen]()
+        {
+            if (isOpen)
+            {
+                try
+                {
+                    CloseContentDialog(contentDialog);
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Cleanup: hiding the ContentDialog failed.");
+                }
+            }
+        });
+
+        auto setTheme = [&](xaml::ElementTheme theme)
+        {
+            RunOnUIThread([&]()
+            {
+                themeOwner->RequestedTheme = theme;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        };
+
+        OpenContentDialog(contentDialog);
+        isOpen = true;
+        VerifySmokeLayerColor(xamlRoot, initialColor, L"Opened in the initial theme");
+
+        if (changeThemeWhileClosed)
+        {
+            CloseContentDialog(contentDialog);
+            isOpen = false;
+
+            setTheme(newTheme);
+
+            OpenContentDialog(contentDialog);
+            isOpen = true;
+        }
+        else
+        {
+            setTheme(newTheme);
+        }
+
+        RunOnUIThread([&]()
+        {
+            // The dialog itself follows the theme change; only its smoke layer is under test.
+            VERIFY_ARE_EQUAL(newTheme, contentDialog->ActualTheme);
+        });
+
+        VerifySmokeLayerColor(xamlRoot, newColor, L"After the theme change");
+
+        CloseContentDialog(contentDialog);
+        isOpen = false;
+    }
+
     xaml_controls::ContentDialog^ ContentDialogIntegrationTests::SetupContentDialogTest(ContentDialogContent content, xaml_controls::ContentDialogPlacement placement)
     {
         xaml_controls::ContentDialog^ contentDialog = CreateContentDialog(content);

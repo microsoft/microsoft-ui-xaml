@@ -499,11 +499,13 @@
       <Property Name="Child" Value="[Microsoft.UI.Xaml.Shapes.Rectangle]" />
       <Property Name="IsOpen" Value="True" />
       <Property Name="RenderSize" Value="0x0" />
+      <Property Name="RequestedTheme" Value="1" />
       <Element Type="Microsoft.UI.Xaml.Shapes.Rectangle">
         <Property Name="ActualHeight" Value="650" />
         <Property Name="ActualWidth" Value="400" />
-        <Property Name="Fill" Value="#99000000" />
+        <Property Name="Fill" Value="#4D000000" />
         <Property Name="Height" Value="650" />
+        <Property Name="Name" Value="SmokeLayerBackground" />
         <Property Name="Parent" Value="[Microsoft.UI.Xaml.Controls.Primitives.Popup]" />
         <Property Name="RenderSize" Value="400x650" />
         <Property Name="Width" Value="400" />
