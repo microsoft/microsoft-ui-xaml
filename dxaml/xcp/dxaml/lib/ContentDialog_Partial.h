@@ -186,6 +186,7 @@ namespace DirectUI
         _Check_return_ HRESULT PrepareSmokeLayer();
         _Check_return_ HRESULT CreateSmokeLayerBrush(_Outptr_ xaml_media::IBrush** brush);
         _Check_return_ HRESULT DeferredOpenPopup();
+        _Check_return_ HRESULT ForwardThemeToSmokeLayerPopup();
 
         _Check_return_ HRESULT PrepareContent();
         _Check_return_ HRESULT ResetContentProperties();
@@ -283,6 +284,7 @@ namespace DirectUI
         ctl::EventPtr<PopupOpenedEventCallback> m_popupOpenedHandler;
         ctl::EventPtr<FrameworkElementUnloadedEventCallback> m_popupChildUnloadedEventHandler;
         ctl::EventPtr<FrameworkElementSizeChangedEventCallback> m_dialogSizeChangedHandler;
+        ctl::EventPtr<FrameworkElementActualThemeChangedEventCallback> m_actualThemeChangedHandler;
         ctl::EventPtr<VisualStateGroupCurrentStateChangedEventCallback> m_dialogShowingStateChangedEventHandler;
 
         ctl::WeakRefPtr m_spFocusedElementBeforeContentDialogShows;
