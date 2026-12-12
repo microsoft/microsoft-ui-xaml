@@ -10,6 +10,7 @@
     <Import_RootNamespace>RefreshVisualizer_APITests</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)RefreshVisualizerCoverageTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RefreshVisualizerTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RefreshContainerCoverageTests.cs" />
   </ItemGroup>
