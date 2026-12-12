@@ -67,6 +67,8 @@
     <ClInclude Include="graphics\animation\ConnectedAnimationTests.h" />
     <ClInclude Include="graphics\animation\DoubleAnimationTests.h" />
     <ClInclude Include="graphics\animation\ObjectAnimationTests.h" />
+    <ClInclude Include="graphics\animation\StoryboardLifecycleCoverageIntegrationTests.h" />
+    <ClInclude Include="graphics\animation\TransformAnimationTargetCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\animation\PointAnimationTests.h" />
     <ClInclude Include="graphics\animation\StoryboardTests.h" />
     <ClInclude Include="graphics\animation\ThemeAnimationTests.h" />
@@ -86,6 +88,8 @@
     <ClInclude Include="graphics\DCompInterop\XamlWinRTCompInteropTests.h" />
     <ClInclude Include="graphics\DCompInterop\XamlWinRTCompInteropUnrestrictedTests.h" />
     <ClInclude Include="graphics\GraphicsCoverageTestHelpers.h" />
+    <ClInclude Include="graphics\HitTestCoverageHelpers.h" />
+    <ClInclude Include="graphics\CoverageScenarioSharedHelpers.h" />
     <ClInclude Include="graphics\image\AnimatedImageTests.h" />
     <ClInclude Include="graphics\image\AppRegressionTests.h" />
     <ClInclude Include="graphics\image\BitmapSourceTests.h" />
@@ -122,6 +126,10 @@
     <ClInclude Include="graphics\rendering\AlphaMaskTests.h" />
     <ClInclude Include="graphics\rendering\BorderTests.h" />
     <ClInclude Include="graphics\rendering\BrushTests.h" />
+    <ClInclude Include="graphics\rendering\BrushFamilyCoverageIntegrationTests.h" />
+    <ClInclude Include="graphics\rendering\StrokeHitTestCoverageIntegrationTests.h" />
+    <ClInclude Include="graphics\rendering\MatrixHelperCoverageIntegrationTests.h" />
+    <ClInclude Include="graphics\rendering\ShapeLayoutCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\ColorStringTests.h" />
     <ClInclude Include="graphics\rendering\CaretBrowsingAutomationIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\CaretBrowsingTests.h" />
@@ -296,6 +304,8 @@
     <ClCompile Include="graphics\animation\PointAnimationTests.cpp" />
     <ClCompile Include="graphics\animation\StoryboardTests.cpp" />
     <ClCompile Include="graphics\animation\ObjectAnimationTests.cpp" />
+    <ClCompile Include="graphics\animation\StoryboardLifecycleCoverageIntegrationTests.cpp" />
+    <ClCompile Include="graphics\animation\TransformAnimationTargetCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\animation\ConnectedAnimationTests.cpp" />
     <ClCompile Include="graphics\animation\TimerTests.cpp" />
     <ClCompile Include="graphics\animation\AnimationTestHelper.cpp" />
@@ -349,6 +359,10 @@
     <ClCompile Include="graphics\image\BitmapIconMonochromeIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\BorderTests.cpp" />
     <ClCompile Include="graphics\rendering\BrushTests.cpp" />
+    <ClCompile Include="graphics\rendering\BrushFamilyCoverageIntegrationTests.cpp" />
+    <ClCompile Include="graphics\rendering\StrokeHitTestCoverageIntegrationTests.cpp" />
+    <ClCompile Include="graphics\rendering\MatrixHelperCoverageIntegrationTests.cpp" />
+    <ClCompile Include="graphics\rendering\ShapeLayoutCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\ColorStringTests.cpp" />
     <ClCompile Include="graphics\rendering\ColorTextTests.cpp" />
     <ClCompile Include="graphics\rendering\DownloadableTextTests.cpp" />
