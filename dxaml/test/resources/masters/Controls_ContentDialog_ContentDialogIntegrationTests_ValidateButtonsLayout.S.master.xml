@@ -168,6 +168,7 @@
                             <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                               <Property Name="ActualHeight" Value="0" />
                               <Property Name="ActualWidth" Value="0" />
+                              <Property Name="AutomationProperties.HeadingLevel" Value="1" />
                               <Property Name="ContentTransitions" Value="[NULL]" />
                               <Property Name="HorizontalAlignment" Value="0" />
                               <Property Name="Margin" Value="0,0,0,0" />

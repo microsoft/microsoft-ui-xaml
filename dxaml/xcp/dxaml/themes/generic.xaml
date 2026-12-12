@@ -8591,6 +8591,7 @@
                                                 <ContentControl.Template>
                                                     <ControlTemplate TargetType="ContentControl">
                                                         <ContentPresenter Content="{TemplateBinding Content}"
+                                AutomationProperties.HeadingLevel="Level1"
                                 MaxLines="2"
                                 TextWrapping="Wrap"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
