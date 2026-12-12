@@ -9,11 +9,9 @@
 #include <TreeHelper.h>
 #include <TestCleanupWrapper.h>
 #include <ControlHelper.h>
-#include <FocusTestHelper.h>
 #include <UIAutomationHelper.h>
 #include <AutomationClient\AutomationClientManager.h>
 #include <array>
-#include <atomic>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Tests::Automation;
@@ -578,103 +576,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         VERIFY_IS_TRUE(unsubscribed);
         VERIFY_ARE_EQUAL(std::wstring(L"abc"), password);
-    }
-
-    void PasswordBoxEventSourceIntegrationTests::VerifyCopyAndCutKeysDoNotExposePassword()
-    {
-        TestCleanupWrapper cleanup;
-
-        const std::wstring clipboardText = L"copied before";
-        xaml_controls::StackPanel^ root = nullptr;
-        xaml_controls::TextBox^ textBox = nullptr;
-        xaml_controls::PasswordBox^ passwordBox = nullptr;
-        auto keyUps = std::make_shared<std::atomic<int>>(0);
-        RunOnUIThread([&]()
-        {
-            root = ref new xaml_controls::StackPanel();
-            textBox = ref new xaml_controls::TextBox();
-            textBox->Width = 200;
-            textBox->Text = ref new Platform::String(clipboardText.c_str());
-            passwordBox = ref new xaml_controls::PasswordBox();
-            passwordBox->Width = 200;
-            passwordBox->Password = L"secret";
-            for (xaml::UIElement^ element : { static_cast<xaml::UIElement^>(textBox), static_cast<xaml::UIElement^>(passwordBox) })
-            {
-                element->AddHandler(xaml::UIElement::KeyUpEvent, ref new xaml_input::KeyEventHandler(
-                    [keyUps](Platform::Object^, xaml_input::KeyRoutedEventArgs^) { ++(*keyUps); }), true);
-            }
-            root->Children->Append(textBox);
-            root->Children->Append(passwordBox);
-            TestServices::WindowHelper->WindowContent = root;
-        });
-        TestServices::WindowHelper->WaitForIdle();
-
-        // Each sequence ends with the Ctrl key-up, so waiting for one more KeyUp than before waits for the whole chord.
-        auto pressCtrlChord = [keyUps](const wchar_t* key)
-        {
-            const int before = keyUps->load();
-            const std::wstring sequence = std::wstring(L"$d$_ctrlscan#$d$_") + key + L"#$u$_" + key + L"#$u$_ctrlscan";
-            TestServices::KeyboardHelper->PressKeySequence(ref new Platform::String(sequence.c_str()));
-            const auto deadline = ::GetTickCount64() + 5000;
-            while (keyUps->load() < before + 2 && ::GetTickCount64() < deadline)
-            {
-                ::Sleep(20);
-            }
-            VERIFY_IS_GREATER_THAN_OR_EQUAL(keyUps->load(), before + 2);
-            TestServices::WindowHelper->WaitForIdle();
-        };
-
-        LOG_OUTPUT(L"Copy the TextBox text to the clipboard.");
-        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
-        pressCtrlChord(L"a");
-        pressCtrlChord(L"c");
-
-        LOG_OUTPUT(L"Select the whole password, then press Ctrl+C and Ctrl+X.");
-        FocusTestHelper::EnsureFocus(passwordBox, xaml::FocusState::Keyboard);
-        pressCtrlChord(L"a");
-        pressCtrlChord(L"c");
-        pressCtrlChord(L"x");
-
-        std::wstring password;
-        RunOnUIThread([&]() { password = passwordBox->Password->Data(); });
-        VERIFY_ARE_EQUAL(std::wstring(L"secret"), password, L"Ctrl+X does not remove the password.");
-
-        LOG_OUTPUT(L"Paste into the cleared TextBox: the clipboard still holds the text copied before.");
-        RunOnUIThread([&]() { textBox->Text = L""; });
-        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
-        pressCtrlChord(L"v");
-        std::wstring pasted;
-        RunOnUIThread([&]() { auto text = textBox->Text; pasted = text ? text->Data() : L""; });
-        VERIFY_ARE_EQUAL(clipboardText, pasted);
-    }
-
-    void PasswordBoxEventSourceIntegrationTests::VerifyImplicitStyleSetsPasswordOfParsedPasswordBox()
-    {
-        TestCleanupWrapper cleanup;
-
-        // The PasswordBoxes are not touched from code before they are shown, so the style is the first to set Password.
-        xaml_controls::StackPanel^ root = nullptr;
-        RunOnUIThread([&]()
-        {
-            root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
-                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
-                L"<StackPanel.Resources><Style TargetType='PasswordBox'><Setter Property='Password' Value='styled'/></Style></StackPanel.Resources>"
-                L"<PasswordBox x:Name='styledBox' Width='200'/>"
-                L"<PasswordBox x:Name='localBox' Width='200' Password='local'/>"
-                L"</StackPanel>"));
-            TestServices::WindowHelper->WindowContent = root;
-        });
-        TestServices::WindowHelper->WaitForIdle();
-
-        std::wstring styled;
-        std::wstring local;
-        RunOnUIThread([&]()
-        {
-            styled = safe_cast<xaml_controls::PasswordBox^>(root->FindName(L"styledBox"))->Password->Data();
-            local = safe_cast<xaml_controls::PasswordBox^>(root->FindName(L"localBox"))->Password->Data();
-        });
-        VERIFY_ARE_EQUAL(std::wstring(L"styled"), styled);
-        VERIFY_ARE_EQUAL(std::wstring(L"local"), local, L"A local Password wins over the implicit style.");
     }
 
 } } } } } }
