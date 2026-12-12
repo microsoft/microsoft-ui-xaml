@@ -624,9 +624,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             Verify.IsGreaterThan(rows.Count, 0, "The table must realize rows.");
                             foreach (var row in rows)
                             {
-                                Verify.IsNull(GetRowCell(row, 1).BorderBrush,
+                                Verify.IsNull(GetVerticalGridLine(row, 1).BorderBrush,
                                     $"The terminal body divider must stay hidden at the viewport edge ({context}).");
-                                Verify.IsNotNull(GetRowCell(row, 0).BorderBrush,
+                                Verify.IsNotNull(GetVerticalGridLine(row, 0).BorderBrush,
                                     $"The interior body divider must remain visible ({context}).");
                             }
                         });
@@ -649,7 +649,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.IsGreaterThan(rows.Count, 0, "The table must realize rows.");
                         foreach (var row in rows)
                         {
-                            Verify.IsNotNull(GetRowCell(row, 1).BorderBrush,
+                            Verify.IsNotNull(GetVerticalGridLine(row, 1).BorderBrush,
                                 "A body cell ending before the viewport edge must retain its divider.");
                         }
                     });
@@ -665,6 +665,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 TableView table = null;
                 TableViewRow lastRow = null;
                 Rect rowBounds = default;
+                Rect chromeBounds = default;
+                Thickness cellFocusMargin = default;
                 RunOnUIThread.Execute(() =>
                 {
                     var items = Enumerable.Range(0, 40)
@@ -699,6 +701,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var separator = (Border)lastRow.FindVisualChildByName("PART_GridLineBorder");
                     Verify.AreEqual(0.0, separator.BorderThickness.Bottom,
                         $"{density}: only the outer frame should draw the terminal bottom edge.");
+                    var chrome = (FrameworkElement)lastRow.FindVisualChildByName("PART_RowChrome");
+                    chromeBounds = chrome.TransformToVisual(lastRow).TransformBounds(
+                        new Rect(0, 0, chrome.ActualWidth, chrome.ActualHeight));
+                    cellFocusMargin = GetRowCell(lastRow, 0).FocusVisualMargin;
                 });
 
                 foreach (var gapPixels in new[] { 1.0, 3.0, 0.0 })
@@ -747,6 +753,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             new Rect(0, 0, lastRow.ActualWidth, lastRow.ActualHeight));
                         Verify.AreEqual(rowBounds, bounds,
                             "Coalescing the border must not resize or move the row.");
+                        var chrome = (FrameworkElement)lastRow.FindVisualChildByName("PART_RowChrome");
+                        Verify.AreEqual(chromeBounds, chrome.TransformToVisual(lastRow).TransformBounds(
+                            new Rect(0, 0, chrome.ActualWidth, chrome.ActualHeight)),
+                            "Terminal separator suppression must not change row chrome geometry.");
+                        Verify.AreEqual(cellFocusMargin, GetRowCell(lastRow, 0).FocusVisualMargin,
+                            "Terminal separator suppression must not change cell focus geometry.");
                     });
                 }
 
@@ -868,11 +880,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         return;
                     }
 
-                    var wrapper = GetRowCell(row, 0);
-                    var brush = wrapper.BorderBrush as SolidColorBrush;
+                    var brush = GetVerticalGridLine(row, 0).BorderBrush as SolidColorBrush;
                     if (brush == null)
                     {
-                        Verify.Fail("A cell wrapper should carry a SolidColorBrush vertical separator when GridLinesVisibility includes Vertical.");
+                        Verify.Fail("The vertical grid line should carry a SolidColorBrush when GridLinesVisibility includes Vertical.");
                         return;
                     }
 
@@ -950,7 +961,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             if (headerRow != null)
                             {
                                 Verify.AreEqual(new Thickness(0, 0, 0, 1), headerRow.BorderThickness,
-                                    $"The header bottom rule is a 1px overlay ({context}).");
+                                    $"The header bottom rule is 1px ({context}).");
                                 Verify.AreEqual(separatorColor, (headerRow.BorderBrush as SolidColorBrush)?.Color ?? default,
                                     $"The header bottom rule remains visible ({context}).");
                             }
@@ -973,6 +984,87 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             finally
             {
                 RunOnUIThread.Execute(() => ClearApplicationResource("TableViewHeaderSeparatorBrush"));
+            }
+        }
+
+        [TestMethod]
+        public void VerifyHeaderSeparatorStaysOutsideContent()
+        {
+            foreach (var density in DensityCases)
+            foreach (var rounding in new[] { true, false })
+            foreach (var tall in new[] { false, true })
+            {
+                TableView table = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    table = CreateThemingTable();
+                    table.Density = density.Density;
+                    table.UseLayoutRounding = rounding;
+                    table.IsTextScaleFactorEnabled = false;
+                    LoadContent(table);
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    if (tall)
+                    {
+                        RequireColumnHeader(table, 0).Content = new Border { MinHeight = 64 };
+                    }
+                });
+                SettleLayout(table);
+
+                double bandHeight = 0;
+                Rect contentBounds = default;
+                foreach (var lines in new[] { TableViewGridLinesVisibility.All, TableViewGridLinesVisibility.None })
+                foreach (var visibility in new[] { Visibility.Visible, Visibility.Collapsed })
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        table.GridLinesVisibility = lines;
+                        ((Border)table.FindVisualChildByName("PART_HeaderGridLine")).Visibility = visibility;
+                    });
+                    SettleLayout(table);
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var band = (FrameworkElement)table.FindVisualChildByName("PART_HeaderRow");
+                        var header = GetHeaderCell(table, 0);
+                        var presenter = GetHeaderPresenter(table, 0);
+                        var line = (Border)table.FindVisualChildByName("PART_HeaderGridLine");
+                        var currentBounds = presenter.TransformToVisual(band).TransformBounds(
+                            new Rect(0, 0, presenter.ActualWidth, presenter.ActualHeight));
+                        var context = $"{density.Density}, rounding={rounding}, tall={tall}, {lines}, {visibility}";
+                        if (lines == TableViewGridLinesVisibility.All && visibility == Visibility.Visible)
+                        {
+                            bandHeight = band.ActualHeight;
+                            contentBounds = currentBounds;
+                        }
+                        Verify.AreEqual(bandHeight, band.ActualHeight,
+                            $"Hiding the rule must not change header-band height: {context}");
+                        Verify.AreEqual(contentBounds, currentBounds,
+                            $"Hiding the rule must not reposition header content: {context}");
+                        var scale = table.XamlRoot.RasterizationScale;
+                        var stripHeight = rounding ? Math.Floor(scale + 0.5) / scale : 1.0;
+                        Verify.IsLessThanOrEqual(Math.Abs(band.ActualHeight - header.ActualHeight - stripHeight), 0.001,
+                            $"The separator strip must be additional to the content slot: {context}");
+                        if (!tall)
+                        {
+                            Verify.AreEqual(density.RowMinHeight, header.ActualHeight,
+                                $"The separator must not reduce the density's content minimum: {context}");
+                        }
+                        else
+                        {
+                            Verify.IsGreaterThanOrEqual(header.ActualHeight, 64.0,
+                                $"Custom header content must grow without overlapping the separator: {context}");
+                        }
+                        if (visibility == Visibility.Visible)
+                        {
+                            var headerBottom = header.TransformToVisual(band).TransformPoint(new Point()).Y + header.ActualHeight;
+                            var lineTop = line.TransformToVisual(band).TransformPoint(new Point()).Y;
+                            Verify.IsLessThanOrEqual(Math.Abs(lineTop - headerBottom), 0.001,
+                                $"The separator must start below the full header content slot: {context}");
+                        }
+                    });
+                }
             }
         }
 
@@ -1156,7 +1248,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     var row = FindVisualChildrenByType<TableViewRow>(tableView).First();
                     Verify.AreSame(expected, row.BorderBrush, "The horizontal gridline must keep the app override.");
-                    Verify.AreSame(expected, GetRowCell(row, 0).BorderBrush,
+                    Verify.AreSame(expected, GetVerticalGridLine(row, 0).BorderBrush,
                         "A shared-brush app override must not be mistaken for an inherited fallback after a density change.");
                 });
             }
@@ -1219,7 +1311,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     var row = FindVisualChildrenByType<TableViewRow>(tableView).First();
-                    Verify.AreSame(expected.Background, GetRowCell(row, 0).BorderBrush,
+                    Verify.AreSame(expected.Background, GetVerticalGridLine(row, 0).BorderBrush,
                         "The native lookup must resolve a cold cross-dictionary alias in the table's theme, not the app's.");
                 });
             }
@@ -1267,7 +1359,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() =>
                 {
                     var row = FindVisualChildrenByType<TableViewRow>(tableView).First();
-                    Verify.IsNull(GetRowCell(row, 0).BorderBrush,
+                    Verify.IsNull(GetVerticalGridLine(row, 0).BorderBrush,
                         "A missing gridline resource outside High Contrast must preserve the no-brush fallback.");
                 });
             }
@@ -1437,11 +1529,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         return;
                     }
 
-                    var wrapper = GetRowCell(row, 0);
-                    var brush = wrapper.BorderBrush as SolidColorBrush;
+                    var brush = GetVerticalGridLine(row, 0).BorderBrush as SolidColorBrush;
                     if (brush == null)
                     {
-                        Verify.Fail("A cell wrapper should carry a SolidColorBrush vertical separator when GridLinesVisibility includes Vertical.");
+                        Verify.Fail("The vertical grid line should carry a SolidColorBrush when GridLinesVisibility includes Vertical.");
                         return;
                     }
 
@@ -2004,7 +2095,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             "Outline-only states must not invert the inherited text.");
                         Verify.AreEqual(adjustment, presenter.HighContrastAdjustment);
                         Verify.AreEqual(new Thickness(1), outline.BorderThickness);
-                        Verify.AreEqual(new Thickness(3, 2, 3, 2), outline.Margin);
+                        VerifyThicknessNear(GetPixelAlignedSelectionMargin(row, density.SelectionMargin), outline.Margin,
+                            "HC outlines must keep the density-specific selection inset.");
                         Verify.AreEqual(row.CornerRadius, outline.CornerRadius);
                         Verify.IsFalse(outline.IsHitTestVisible);
                         Verify.AreEqual(rowHeight, row.ActualHeight);
@@ -2344,13 +2436,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             Verify.IsLessThanOrEqual(Math.Abs(sectionChrome.ActualHeight - sectionBounds.Bottom
                                 - rowChrome.ActualHeight + rowBounds.Bottom), tolerance,
                                 $"Section and row hover plates must have the same bottom gap inside their separator-free chrome: {context}");
-                            Verify.AreEqual(0.0, sectionBounds.Left, $"Keep section horizontal geometry unchanged: {context}");
-                            Verify.AreEqual(sectionChrome.ActualWidth, sectionBounds.Width, context);
+                            var horizontalInset = section.UseLayoutRounding
+                                ? Math.Round(table.XamlRoot.RasterizationScale, MidpointRounding.AwayFromZero)
+                                    / table.XamlRoot.RasterizationScale : 1.0;
+                            Verify.IsLessThanOrEqual(Math.Abs(horizontalInset - sectionBounds.Left), 0.001,
+                                $"Section plates keep their 1px horizontal inset: {context}");
+                            var horizontalMargin = section.UseLayoutRounding
+                                ? Math.Round(2 * table.XamlRoot.RasterizationScale, MidpointRounding.AwayFromZero)
+                                    / table.XamlRoot.RasterizationScale : 2.0;
+                            Verify.IsLessThanOrEqual(Math.Abs(sectionChrome.ActualWidth -
+                                sectionBounds.Width - horizontalMargin), 0.001, context);
                         }
                         else
                         {
-                            Verify.AreEqual(new Thickness(0), sectionPlate.Margin,
-                                $"Rest/disabled section plates must retain their baseline geometry: {context}");
+                            var expectedMargin = density.SelectionMargin;
+                            expectedMargin.Left = expectedMargin.Right = 1;
+                            VerifyThicknessNear(GetPixelAlignedSelectionMargin(section, expectedMargin), sectionPlate.Margin,
+                                $"Rest/disabled section plates must retain their density-specific geometry: {context}");
                         }
                     });
                 }
@@ -3063,7 +3165,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             var expectedHeight = testCase.RowMinHeight;
                             var verticalPadding = testCase.CellPadding.Top;
                             Verify.AreEqual(expectedHeight, header.MinHeight, "Section-header density minimum.");
-                            Verify.AreEqual(expectedHeight, header.ActualHeight, "Unscaled section-header rendered height.");
+                            var chrome = (FrameworkElement)header.FindVisualChildByName("PART_RowChrome");
+                            Verify.AreEqual(expectedHeight, chrome.ActualHeight, "The section content retains its density height.");
+                            Verify.AreEqual(GetRealizedRows(tableView).First().ActualHeight, header.ActualHeight,
+                                "Sections and body rows reserve the same separator strip.");
                             Verify.AreEqual(new Thickness(4, verticalPadding, 12, verticalPadding), header.Padding,
                                 "Section-header padding follows live density changes.");
                             var presenter = (ContentPresenter)header.FindVisualChildByName("PART_ContentPresenter");
@@ -3169,7 +3274,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsLessThanOrEqual(Math.Abs(TextStart(CellText(0)) - TextStart(SectionTitle())),
                         0.5 / table.XamlRoot.RasterizationScale, $"Section first-cell alignment: {context}.");
                     Verify.AreEqual(secondStart, TextStart(CellText(1)), $"Other column text must not move: {context}.");
-                    Verify.AreEqual(density.RowMinHeight, GetRealizedRows(table).First().ActualHeight);
+                    var row = GetRealizedRows(table).First();
+                    var chrome = (FrameworkElement)row.FindVisualChildByName("PART_RowChrome");
+                    var line = (FrameworkElement)row.FindVisualChildByName("PART_GridLineBorder");
+                    Verify.AreEqual(density.RowMinHeight, chrome.ActualHeight);
+                    Verify.IsLessThanOrEqual(Math.Abs(row.ActualHeight - chrome.ActualHeight - line.ActualHeight),
+                        0.001, "Section alignment must preserve the separate content and separator slots.");
                     table.Columns[0].Visibility = Visibility.Collapsed;
                 });
                 SettleLayout(table);
@@ -3696,7 +3806,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var text = RequireFirstCellTextBlock(table);
                     header = RequireColumnHeader(table, 0);
                     var presenter = GetHeaderPresenter(table, 0);
-                    Verify.AreEqual(density.RowMinHeight, row.ActualHeight);
+                    Verify.AreEqual(density.RowMinHeight, GetRowCell(row, 0).ActualHeight,
+                        "The content minimum excludes the separately reserved separator strip.");
                     Verify.AreEqual(density.RowMinHeight, header.ActualHeight);
                     Verify.AreEqual(density.CellPadding, header.Padding, "Optical alignment must not change control padding.");
                     Verify.AreEqual(GetAlignedContentPadding(row, textPadding), text.Padding);
@@ -3864,21 +3975,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 row.Style = style;
                 section.BorderThickness = new Thickness(0, 0, 0, 2);
 
-                Verify.AreEqual(OffsetContentPadding(DensityCases[0].TextPadding, -1),
+                Verify.AreEqual(DensityCases[0].TextPadding,
                     RequireFirstCellTextBlock(table).Padding,
-                    "A separator change must update cell padding without waiting for another arrange.");
+                    "A body separator change must not offset cell text.");
+                Verify.AreEqual(row.FocusVisualMargin, GetRowCell(row, 0).FocusVisualMargin,
+                    "Body separator thickness must not change the cell focus margin.");
+                row.Padding = new Thickness(0, 4, 0, 8);
                 var expectedMargin = row.FocusVisualMargin;
-                expectedMargin.Bottom += 2;
+                expectedMargin.Top -= 4;
+                expectedMargin.Bottom -= 8;
                 Verify.AreEqual(expectedMargin, GetRowCell(row, 0).FocusVisualMargin,
-                    "Prepared cells must immediately inherit the separator-adjusted focus margin.");
-                Verify.AreEqual(OffsetContentPadding(new Thickness(0, 5, 0, 7), -1),
+                    "Row padding must update cell focus without waiting for another arrange.");
+                Verify.AreEqual(new Thickness(0, 5, 0, 7),
                     ((ContentPresenter)section.FindVisualChildByName("PART_ContentPresenter")).Padding,
-                    "Section alignment must not depend on a SizeChanged notification.");
+                    "A section separator change must not offset content padding, even before arrange.");
             });
         }
 
         [TestMethod]
-        public void VerifySeparatorGeometrySurvivesRoundingAndResize()
+        public void VerifyCellFocusPaddingSurvivesRoundingAndResize()
         {
             TableView table = null;
             RunOnUIThread.Execute(() =>
@@ -3891,7 +4006,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             foreach (var rounding in new[] { true, false })
             foreach (var separator in new[] { new Thickness(0, 0.6, 0, 0.6), new Thickness(0, 0.2, 0, 1.1) })
-            foreach (var rowPadding in new[] { new Thickness(0), new Thickness(0, 0.6, 0, 0.6), new Thickness(0, 0.6, 0, 0.9) })
+            foreach (var rowPadding in new[] { new Thickness(0), new Thickness(0, 4, 0, 8),
+                new Thickness(0, 0.6, 0, 0.6), new Thickness(0, 0.6, 0, 0.9) })
             {
                 RunOnUIThread.Execute(() =>
                 {
@@ -3920,14 +4036,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         expectedMargin.Top += bounds.Top;
                         expectedMargin.Bottom += cell.ActualHeight - bounds.Bottom;
                         VerifyThicknessNear(expectedMargin, cell.FocusVisualMargin,
-                            "Cell focus must match the arranged chrome, including combined-margin rounding.");
+                            "Cell focus must cover row padding using the arranged chrome's rounded bounds.");
                         VerifyThicknessNear(GetAlignedContentPadding(row, DensityCases[0].TextPadding),
                             RequireFirstCellTextBlock(table).Padding,
-                            "Column resizing must preserve the separator-adjusted text padding.");
+                            "Column resizing must preserve the authored body text padding.");
                         var section = FindVisualChildrenByType<TableViewGroupHeader>(table).First();
                         VerifyThicknessNear(GetAlignedContentPadding(section, new Thickness(0, 5, 0, 7)),
                             ((ContentPresenter)section.FindVisualChildByName("PART_ContentPresenter")).Padding,
-                            "Section and row alignment must use the same rounding convention.");
+                            "Sections retain their separator-aware text alignment.");
                     });
                 }
             }
@@ -4045,8 +4161,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             double interiorBottom;
                             if (target == header)
                             {
-                                interiorBottom = header.ActualHeight -
-                                    ((Border)table.FindVisualChildByName("PART_HeaderGridLine")).BorderThickness.Bottom;
+                                interiorBottom = header.ActualHeight;
                                 Verify.AreEqual(density.TextPadding, GetHeaderPresenter(table, 0).Padding);
                             }
                             else
@@ -4067,7 +4182,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             }
                             var context = $"{density.Density}, {lines}, {theme}, weight={weight.Weight}, {label}, {target.GetType().Name}";
                             Verify.AreEqual(TextLineBounds.Full, text.TextLineBounds, context);
-                            Verify.AreEqual(density.RowMinHeight, target.ActualHeight, context);
+                            var contentHeight = target == section ? sectionChrome.ActualHeight : target.ActualHeight;
+                            Verify.AreEqual(density.RowMinHeight, contentHeight, context);
                             var bounds = text.TransformToVisual(target).TransformBounds(new Rect(
                                 text.Padding.Left, text.Padding.Top,
                                 text.ActualWidth - text.Padding.Left - text.Padding.Right,
@@ -4131,7 +4247,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.IsTrue(text.IsTextScaleFactorEnabled);
                         Verify.IsGreaterThan(row.ActualHeight, density.RowMinHeight, "Large text must still grow the row.");
                         Verify.AreEqual(GetAlignedContentPadding(row, textPadding), text.Padding,
-                            "Display text must use authored padding plus divider compensation.");
+                            "Display text must retain its authored padding.");
                         var bounds = text.TransformToVisual(row).TransformBounds(new Rect(0, 0, text.ActualWidth, text.ActualHeight));
                         Verify.IsGreaterThanOrEqual(bounds.Top + text.Padding.Top, 0.0, "Keep the complete font line box inside the row.");
                         Verify.IsLessThanOrEqual(bounds.Bottom - text.Padding.Bottom, row.ActualHeight, "Do not clip accents or descenders.");
@@ -4279,9 +4395,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         var presenter = GetHeaderPresenter(tableView, 0);
                         var headerBand = (FrameworkElement)tableView.FindVisualChildByName("PART_HeaderRow");
                         var context = $"{testCase.Density}, {lines}";
-                        Verify.AreEqual(testCase.RowMinHeight, row.ActualHeight, $"Rendered row height: {context}.");
+                        var scale = tableView.XamlRoot.RasterizationScale;
+                        var expectedHeight = Math.Round((testCase.RowMinHeight + 1) * scale,
+                            MidpointRounding.AwayFromZero) / scale;
+                        Verify.IsLessThanOrEqual(Math.Abs(expectedHeight - row.ActualHeight), 0.001,
+                            $"Rendered row height includes the separator strip: {context}.");
+                        Verify.AreEqual(testCase.RowMinHeight, cell.ActualHeight, $"Rendered cell height: {context}.");
                         Verify.AreEqual(testCase.RowMinHeight, header.ActualHeight, $"Rendered header height: {context}.");
-                        Verify.AreEqual(testCase.RowMinHeight, headerBand.ActualHeight, $"Header rule must not add height: {context}.");
+                        Verify.IsLessThanOrEqual(Math.Abs(expectedHeight - headerBand.ActualHeight), 0.001,
+                            $"Header band reserves its own separator strip: {context}.");
 
                         var bodyOrigin = text.TransformToVisual(cell).TransformPoint(new Point());
                         var headerOrigin = presenter.TransformToVisual(header).TransformPoint(new Point());
@@ -4289,7 +4411,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.AreEqual(12.0, headerOrigin.X + presenter.Padding.Left, $"Header and body text align: {context}.");
                         var roundingTolerance = 1.0 / tableView.XamlRoot.RasterizationScale;
                         Verify.AreEqual(DependencyProperty.UnsetValue, text.ReadLocalValue(UIElement.RenderTransformProperty));
-                        Verify.IsLessThanOrEqual(Math.Abs(row.ActualHeight - text.ActualHeight - 2 * bodyOrigin.Y),
+                        Verify.IsLessThanOrEqual(Math.Abs(cell.ActualHeight - text.ActualHeight - 2 * bodyOrigin.Y),
                             roundingTolerance, $"The full padded line box remains vertically centered: {context}.");
                         Verify.IsLessThanOrEqual(Math.Abs(header.ActualHeight - presenter.ActualHeight - 2 * headerOrigin.Y),
                             roundingTolerance, $"Padded header text is vertically centered: {context}.");
@@ -4326,21 +4448,735 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsTrue(text.IsTextScaleFactorEnabled, "Generated text must keep system text scaling.");
                     Verify.IsGreaterThan(row.ActualHeight, testCase.RowMinHeight, "Larger text must grow the row beyond its density minimum.");
                     Verify.IsGreaterThan(header.ActualHeight, testCase.RowMinHeight, "Larger text must grow the header.");
-                    Verify.IsGreaterThanOrEqual(row.ActualHeight, text.ActualHeight, "The row must fit the padded text rather than clip it.");
-                    Verify.IsLessThanOrEqual(row.ActualHeight - text.ActualHeight, 1.0 / tableView.XamlRoot.RasterizationScale,
-                        "Extra row space must be no more than layout rounding.");
+                    var chrome = (FrameworkElement)row.FindVisualChildByName("PART_RowChrome");
+                    var line = (FrameworkElement)row.FindVisualChildByName("PART_GridLineBorder");
+                    Verify.IsGreaterThanOrEqual(chrome.ActualHeight, text.ActualHeight, "The content slot must fit the padded text rather than clip it.");
+                    Verify.IsLessThanOrEqual(chrome.ActualHeight - text.ActualHeight, 1.0 / tableView.XamlRoot.RasterizationScale,
+                        "Extra content space must be no more than layout rounding.");
+                    Verify.IsLessThanOrEqual(Math.Abs(row.ActualHeight - chrome.ActualHeight - line.ActualHeight),
+                        0.001, "The row must reserve its separator strip outside the larger text.");
                 });
             }
         }
 
         [TestMethod]
-        public void VerifyFocusMarginsKeepBaseline()
+        public void VerifyDensityChromeResourceOverridesAndLocalFocusMargin()
+        {
+            TableView tableView = null;
+            var focusMargin = new Thickness(0, -4, 0, -3);
+            var selectionMargin = new Thickness(5, 3, 5, 4);
+            var defaultFocusMargin = new Thickness(0, -3, 0, -2);
+            var defaultSelectionMargin = new Thickness(4, 2, 4, 3);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Resources["TableViewRowFocusVisualMargin"] = defaultFocusMargin;
+                tableView.Resources["TableViewRowFocusVisualMarginSmall"] = focusMargin;
+                tableView.Resources["TableViewSelectionIndicatorMargin"] = defaultSelectionMargin;
+                tableView.Resources["TableViewSelectionIndicatorMarginSmall"] = selectionMargin;
+                tableView.Resources["TableViewGroupHeaderFocusVisualMargin"] = defaultFocusMargin;
+                tableView.Resources["TableViewGroupHeaderFocusVisualMarginSmall"] = focusMargin;
+                tableView.Resources["TableViewGroupHeaderInteractionMargin"] = defaultSelectionMargin;
+                tableView.Resources["TableViewGroupHeaderInteractionMarginSmall"] = selectionMargin;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            foreach (var density in new[]
+            {
+                DensityCases[2], DensityCases[1], DensityCases[0], DensityCases[2]
+            })
+            {
+                RunOnUIThread.Execute(() => tableView.Density = density.Density);
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    var row = GetRealizedRows(tableView).First();
+                    var compact = density.Density == TableViewDensity.Compact;
+                    var expectedFocus = compact ? focusMargin : defaultFocusMargin;
+                    var expectedSelection = GetPixelAlignedSelectionMargin(row,
+                        compact ? selectionMargin : defaultSelectionMargin);
+                    Verify.AreEqual(expectedFocus, row.FocusVisualMargin);
+                    Verify.AreEqual(expectedFocus, GetRowCell(row, 0).FocusVisualMargin);
+                    var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                    Verify.AreEqual(expectedFocus, section.FocusVisualMargin);
+                    VerifyThicknessNear(expectedSelection,
+                        ((Border)section.FindVisualChildByName("PART_Root")).Margin,
+                        "Section interaction overrides retain asymmetric authored insets.");
+                    var outline = (Border)row.FindVisualChildByName("PART_SelectionIndicator");
+                    VerifyThicknessNear(expectedSelection, outline.Margin, "Selection insets follow the display scale.");
+                    foreach (var state in new[] { "PointerOver", "Pressed", "Selected" })
+                    {
+                        Verify.IsTrue(VisualStateManager.GoToState(row, state, false));
+                        VerifyThicknessNear(expectedSelection,
+                            ((Border)row.FindVisualChildByName("PART_RootBorder")).Margin,
+                            "Interaction fills must retain the density-specific selection inset.");
+                    }
+                });
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                row.FocusVisualMargin = focusMargin;
+                FindVisualChildrenByType<TableViewGroupHeader>(tableView).First().FocusVisualMargin = focusMargin;
+                tableView.Density = TableViewDensity.Standard;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                Verify.AreEqual(focusMargin, row.FocusVisualMargin,
+                    "A same-valued app-local override must survive density changes.");
+                Verify.AreEqual(focusMargin, GetRowCell(row, 0).FocusVisualMargin);
+                var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                Verify.AreEqual(focusMargin, section.FocusVisualMargin,
+                    "A same-valued section focus override must survive density changes.");
+                section.ClearValue(FrameworkElement.FocusVisualMarginProperty);
+                row.ClearValue(FrameworkElement.FocusVisualMarginProperty);
+                tableView.Density = TableViewDensity.Comfortable;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(defaultFocusMargin, GetRealizedRows(tableView).First().FocusVisualMargin,
+                    "Clearing an app override restores density-specific focus margins.");
+                Verify.AreEqual(defaultFocusMargin,
+                    FindVisualChildrenByType<TableViewGroupHeader>(tableView).First().FocusVisualMargin);
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{OptimizeApplyStyles:false|DefaultStyleOptimizations:false,OptimizeApplyStyles:true|DefaultStyleOptimizations:true}")]
+        public void VerifyDensityFocusMarginRespectsRuntimeRowStyle()
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateThemingTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                var densityMargin = row.FocusVisualMargin;
+                var styleMargin = new Thickness(0, -6, 0, -5);
+                var baseStyle = new Style(typeof(TableViewRow));
+                baseStyle.Setters.Add(new Setter(FrameworkElement.FocusVisualMarginProperty, styleMargin));
+                var style = new Style(typeof(TableViewRow)) { BasedOn = baseStyle };
+
+                row.Style = style;
+                Verify.AreEqual(styleMargin, row.FocusVisualMargin,
+                    "A style applied after realization must replace the density-owned focus margin.");
+                Verify.AreEqual(styleMargin, GetRowCell(row, 0).FocusVisualMargin,
+                    "Cells must follow a runtime row-style focus margin without a density change.");
+
+                row.Style = null;
+                Verify.AreEqual(densityMargin, row.FocusVisualMargin,
+                    "Removing the style must restore the density-owned focus margin.");
+                Verify.AreEqual(densityMargin, GetRowCell(row, 0).FocusVisualMargin);
+
+                row.FocusVisualMargin = densityMargin;
+                row.Style = style;
+                Verify.AreEqual(densityMargin, row.FocusVisualMargin,
+                    "A same-valued app-local override must still take precedence over a style.");
+                Verify.AreEqual(densityMargin, GetRowCell(row, 0).FocusVisualMargin);
+                row.ClearValue(FrameworkElement.FocusVisualMarginProperty);
+                Verify.AreEqual(styleMargin, row.FocusVisualMargin);
+
+                var boundMargin = new Thickness(0, -8, 0, -7);
+                row.SetBinding(FrameworkElement.FocusVisualMarginProperty, new Binding
+                {
+                    Source = boundMargin,
+                    Mode = BindingMode.OneWay
+                });
+                row.Style = null;
+                Verify.AreEqual(boundMargin, row.FocusVisualMargin,
+                    "Removing a style must not replace an app-owned focus binding.");
+                Verify.AreEqual(boundMargin, GetRowCell(row, 0).FocusVisualMargin);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginsRespectContainerScopedImplicitStyles()
+        {
+            TableView tableView = null;
+            var margin = new Thickness(0, -6, 0, -5);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                foreach (var container in new FrameworkElement[] { row, section })
+                {
+                    var type = container is TableViewRow ? typeof(TableViewRow) : typeof(TableViewGroupHeader);
+                    var style = new Style(type);
+                    style.Setters.Add(new Setter(FrameworkElement.FocusVisualMarginProperty, margin));
+                    container.Resources[type] = style;
+                }
+                tableView.Density = TableViewDensity.Compact;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                Verify.AreEqual(margin, row.FocusVisualMargin,
+                    "Density refresh must respect the implicit style in the row's own resources.");
+                Verify.AreEqual(margin, GetRowCell(row, 0).FocusVisualMargin);
+                Verify.AreEqual(margin,
+                    FindVisualChildrenByType<TableViewGroupHeader>(tableView).First().FocusVisualMargin,
+                    "Section-local implicit styles must also take precedence.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginsRespectTemplateScopeAfterCacheWarmup()
+        {
+            TableView tableView = null;
+            var tableMargin = new Thickness(0, -3, 0, -2);
+            var templateMargin = new Thickness(0, -5, 0, -4);
+            var localMargin = new Thickness(0, -7, 0, -6);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                tableView.Resources["TableViewRowFocusVisualMarginSmall"] = tableMargin;
+                tableView.Resources["TableViewGroupHeaderFocusVisualMarginSmall"] = tableMargin;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = GetRealizedRows(tableView);
+                var row = rows[0];
+                var sibling = rows[1];
+                var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                Verify.AreEqual(tableMargin, row.FocusVisualMargin);
+                Verify.AreEqual(tableMargin, section.FocusVisualMargin);
+                var templateResources = new ResourceDictionary
+                {
+                    ["TableViewRowFocusVisualMarginSmall"] = templateMargin,
+                    ["TableViewGroupHeaderFocusVisualMarginSmall"] = templateMargin,
+                };
+                var repeater = GetRowsRepeater(tableView);
+                repeater.Resources.MergedDictionaries.Add(templateResources);
+                row.Resources["TableViewRowFocusVisualMarginSmall"] = localMargin;
+                Action refresh = () =>
+                {
+                    row.Style = new Style(typeof(TableViewRow));
+                    sibling.Style = new Style(typeof(TableViewRow));
+                    section.Style = new Style(typeof(TableViewGroupHeader));
+                };
+                refresh();
+                Verify.AreEqual(localMargin, row.FocusVisualMargin);
+                Verify.AreEqual(localMargin, GetRowCell(row, 0).FocusVisualMargin);
+                Verify.AreEqual(templateMargin, sibling.FocusVisualMargin,
+                    "A template-ancestor override must take precedence over a warm table cache.");
+                Verify.AreEqual(templateMargin, section.FocusVisualMargin);
+
+                row.Resources.Remove("TableViewRowFocusVisualMarginSmall");
+                templateResources["TableViewRowFocusVisualMarginSmall"] = localMargin;
+                templateResources["TableViewGroupHeaderFocusVisualMarginSmall"] = localMargin;
+                refresh();
+                Verify.AreEqual(localMargin, row.FocusVisualMargin);
+                Verify.AreEqual(localMargin, sibling.FocusVisualMargin);
+                Verify.AreEqual(localMargin, section.FocusVisualMargin,
+                    "Container and template scopes must still be re-read on refresh.");
+
+                repeater.Resources.MergedDictionaries.Remove(templateResources);
+                refresh();
+                Verify.AreEqual(tableMargin, row.FocusVisualMargin);
+                Verify.AreEqual(tableMargin, sibling.FocusVisualMargin);
+                Verify.AreEqual(tableMargin, section.FocusVisualMargin,
+                    "Removing an override must restore the shared table result.");
+
+                tableView.Resources["TableViewRowFocusVisualMarginSmall"] = templateMargin;
+                tableView.Resources["TableViewGroupHeaderFocusVisualMarginSmall"] = templateMargin;
+                tableView.Density = TableViewDensity.Standard;
+                tableView.Density = TableViewDensity.Compact;
+                Verify.AreEqual(templateMargin, row.FocusVisualMargin);
+                Verify.AreEqual(templateMargin, section.FocusVisualMargin,
+                    "Density changes must invalidate the shared focus-margin cache.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginsSelectOwnerDictionariesForContainerTheme()
+        {
+            TableView tableView = null;
+            TableViewRow row = null;
+            TableViewRow sibling = null;
+            TableViewGroupHeader section = null;
+            var lightMargin = new Thickness(0, -3, 0, -2);
+            var darkMargin = new Thickness(0, -7, 0, -6);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                tableView.RequestedTheme = ElementTheme.Light;
+                foreach (var theme in new[] { "Light", "Dark" })
+                {
+                    var margin = theme == "Light" ? lightMargin : darkMargin;
+                    tableView.Resources.ThemeDictionaries[theme] = new ResourceDictionary
+                    {
+                        ["TableViewRowFocusVisualMarginSmall"] = margin,
+                        ["TableViewGroupHeaderFocusVisualMarginSmall"] = margin,
+                    };
+                }
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = GetRealizedRows(tableView);
+                row = rows[0];
+                sibling = rows[1];
+                section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                Verify.AreEqual(lightMargin, row.FocusVisualMargin);
+                Verify.AreEqual(lightMargin, section.FocusVisualMargin);
+            });
+            foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Default, ElementTheme.Dark })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    row.RequestedTheme = theme;
+                    section.RequestedTheme = theme;
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    var expected = theme == ElementTheme.Dark ? darkMargin : lightMargin;
+                    Verify.AreEqual(expected, row.FocusVisualMargin,
+                        "A differently themed container must not reuse the owner's cached theme selection.");
+                    Verify.AreEqual(expected, GetRowCell(row, 0).FocusVisualMargin);
+                    Verify.AreEqual(expected, section.FocusVisualMargin);
+                    Verify.AreEqual(lightMargin, sibling.FocusVisualMargin);
+                });
+            }
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginRespectsRuntimeContainerStyle()
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                foreach (var container in new FrameworkElement[] { row, section })
+                {
+                    var type = container is TableViewRow ? typeof(TableViewRow) : typeof(TableViewGroupHeader);
+                    var densityMargin = container.FocusVisualMargin;
+                    var styleMargin = new Thickness(0, -6, 0, -5);
+                    var baseStyle = new Style(type);
+                    baseStyle.Setters.Add(new Setter(FrameworkElement.FocusVisualMarginProperty, styleMargin));
+                    var style = new Style(type) { BasedOn = baseStyle };
+                    container.Style = style;
+                    Verify.AreEqual(styleMargin, container.FocusVisualMargin,
+                        "A focus-only container style must apply without forcing layout or changing density.");
+                    container.Style = null;
+                    Verify.AreEqual(densityMargin, container.FocusVisualMargin);
+
+                    container.FocusVisualMargin = densityMargin;
+                    container.Style = style;
+                    Verify.AreEqual(densityMargin, container.FocusVisualMargin,
+                        "The style callback must preserve a same-valued app-local override.");
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginOwnershipSurvivesReentrantStyleChange()
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                foreach (var container in new FrameworkElement[] { row, section })
+                {
+                    var densityMargin = container.FocusVisualMargin;
+                    var style = new Style(container is TableViewRow ? typeof(TableViewRow) : typeof(TableViewGroupHeader));
+                    style.Setters.Add(new Setter(FrameworkElement.FocusVisualMarginProperty, new Thickness(0, -6, 0, -5)));
+                    bool reentered = false;
+                    var token = container.RegisterPropertyChangedCallback(FrameworkElement.FocusVisualMarginProperty, (sender, property) =>
+                    {
+                        if (!reentered)
+                        {
+                            reentered = true;
+                            container.Style = null;
+                        }
+                    });
+                    try
+                    {
+                        container.Style = style;
+                        Verify.IsTrue(reentered, "The app callback must remove the style while the density binding is cleared.");
+                        Verify.AreEqual(densityMargin, container.FocusVisualMargin);
+                    }
+                    finally
+                    {
+                        container.UnregisterPropertyChangedCallback(FrameworkElement.FocusVisualMarginProperty, token);
+                    }
+                }
+                tableView.Density = TableViewDensity.Standard;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var expected = new Thickness(0, -1, 0, -1);
+                Verify.AreEqual(expected, GetRealizedRows(tableView).First().FocusVisualMargin,
+                    "A binding installed reentrantly must remain density-owned.");
+                Verify.AreEqual(expected,
+                    FindVisualChildrenByType<TableViewGroupHeader>(tableView).First().FocusVisualMargin);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginsFollowContainerTheme()
+        {
+            TableView tableView = null;
+            TableViewRow row = null;
+            TableViewRow sibling = null;
+            TableViewGroupHeader section = null;
+            var lightMargin = new Thickness(0, -3, 0, -2);
+            var darkMargin = new Thickness(0, -7, 0, -6);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                tableView.RequestedTheme = ElementTheme.Light;
+                tableView.Resources["TableViewRowFocusVisualMarginSmall"] = lightMargin;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = GetRealizedRows(tableView);
+                row = rows[0];
+                sibling = rows[1];
+                section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                foreach (var container in new FrameworkElement[] { row, section })
+                {
+                    foreach (var theme in new[] { "Light", "Dark" })
+                    {
+                        var margin = theme == "Light" ? lightMargin : darkMargin;
+                        container.Resources.ThemeDictionaries[theme] = new ResourceDictionary
+                        {
+                            ["TableViewRowFocusVisualMarginSmall"] = margin,
+                            ["TableViewGroupHeaderFocusVisualMarginSmall"] = margin,
+                        };
+                    }
+                }
+            });
+            foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light, ElementTheme.Dark })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    row.RequestedTheme = theme;
+                    section.RequestedTheme = theme;
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    var expected = theme == ElementTheme.Light ? lightMargin : darkMargin;
+                    Verify.AreEqual(ElementTheme.Light, tableView.ActualTheme);
+                    Verify.AreEqual(theme, row.ActualTheme);
+                    Verify.AreEqual(expected, row.FocusVisualMargin);
+                    Verify.AreEqual(expected, GetRowCell(row, 0).FocusVisualMargin);
+                    Verify.AreEqual(expected, section.FocusVisualMargin);
+                    Verify.AreEqual(lightMargin, sibling.FocusVisualMargin,
+                        "A differently themed row must not pollute its sibling's cached margin.");
+                });
+            }
+        }
+
+        [TestMethod]
+        public void VerifyDensityResourcesRefreshAfterUnloadedThemeChange()
+        {
+            TableView tableView = null;
+            FrameworkElement templateRoot = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                tableView.RequestedTheme = ElementTheme.Light;
+                tableView.Resources.ThemeDictionaries["Light"] = new ResourceDictionary
+                {
+                    ["TableViewCellTextPaddingSmall"] = new Thickness(13, 1, 13, 3),
+                };
+                tableView.Resources.ThemeDictionaries["Dark"] = new ResourceDictionary
+                {
+                    ["TableViewCellTextPaddingSmall"] = new Thickness(21, 1, 21, 3),
+                };
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(13.0, RequireFirstCellTextBlock(tableView).Padding.Left);
+                templateRoot = (FrameworkElement)tableView.FindVisualChildByName("PART_RowsRepeater");
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsFalse(tableView.IsLoaded);
+                tableView.RequestedTheme = ElementTheme.Dark;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => LoadContent(tableView));
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(templateRoot, tableView.FindVisualChildByName("PART_RowsRepeater"),
+                    "The existing template must be reused, not reapplied to clear the cache.");
+                Verify.AreEqual(21.0, RequireFirstCellTextBlock(tableView).Padding.Left,
+                    "Reattaching the table must not reuse density metrics from its old theme.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginsFollowExplicitThemeInHighContrast()
+        {
+            bool highContrast = false;
+            RunOnUIThread.Execute(() => highContrast = new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast);
+            if (!highContrast)
+            {
+                Log.Comment("Run under a Windows contrast theme to exercise explicit HC variant selection.");
+                return;
+            }
+            TableView tableView = null;
+            Border probe = null;
+            TableViewRow row = null;
+            TableViewRow sibling = null;
+            TableViewGroupHeader section = null;
+            Thickness inheritedMargin = default;
+            StackPanel host = null;
+            var explicitMargin = new Thickness(0, -8, 0, -8);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                probe = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load(@"
+                    <Border xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation""
+                        Margin=""{ThemeResource TableViewRowFocusVisualMarginSmall}"" />");
+                host = new StackPanel();
+                int offset = 3;
+                foreach (var theme in new[] { "HighContrast", "HighContrastWhite", "HighContrastBlack", "HighContrastCustom" })
+                {
+                    var margin = new Thickness(0, -offset, 0, -offset);
+                    offset++;
+                    host.Resources.ThemeDictionaries[theme] = new ResourceDictionary
+                    {
+                        ["TableViewRowFocusVisualMarginSmall"] = margin,
+                        ["TableViewGroupHeaderFocusVisualMarginSmall"] = margin,
+                    };
+                }
+                host.Children.Add(tableView);
+                host.Children.Add(probe);
+                LoadContent(host);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var rows = GetRealizedRows(tableView);
+                row = rows[0];
+                sibling = rows[1];
+                section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                inheritedMargin = row.FocusVisualMargin;
+                var variant = (ResourceDictionary)host.Resources.ThemeDictionaries[
+                    tableView.ActualTheme == ElementTheme.Light ? "HighContrastWhite" : "HighContrastBlack"];
+                // Leave the inherited cache warm so accidental reuse is observable.
+                variant["TableViewRowFocusVisualMarginSmall"] = explicitMargin;
+                variant["TableViewGroupHeaderFocusVisualMarginSmall"] = explicitMargin;
+                probe.RequestedTheme = tableView.ActualTheme == ElementTheme.Light ? ElementTheme.Dark : ElementTheme.Light;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                probe.RequestedTheme = tableView.ActualTheme;
+                row.RequestedTheme = tableView.ActualTheme;
+                section.RequestedTheme = tableView.ActualTheme;
+                row.Style = new Style(typeof(TableViewRow));
+                section.Style = new Style(typeof(TableViewGroupHeader));
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(tableView.ActualTheme, row.ActualTheme);
+                Verify.AreNotEqual(inheritedMargin, explicitMargin);
+                Verify.AreEqual(explicitMargin, probe.Margin,
+                    "The reference ThemeResource must resolve the updated explicit HC variant.");
+                Verify.AreEqual(probe.Margin, row.FocusVisualMargin,
+                    "The scoped lookup must agree with ThemeResource even when ActualTheme matches the owner.");
+                Verify.AreEqual(probe.Margin, GetRowCell(row, 0).FocusVisualMargin);
+                Verify.AreEqual(probe.Margin, section.FocusVisualMargin);
+                Verify.AreEqual(inheritedMargin, sibling.FocusVisualMargin,
+                    "An explicit subtree request must not replace the inherited table result.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityChromeUsesHighContrastResourceOverrides()
+        {
+            bool highContrast = false;
+            RunOnUIThread.Execute(() => highContrast = new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast);
+            if (!highContrast)
+            {
+                Log.Comment("Run under a Windows contrast theme to exercise HC-specific density metric lookup.");
+                return;
+            }
+            TableView tableView = null;
+            var focusMargin = new Thickness(0, -7, 0, -6);
+            var selectionMargin = new Thickness(4, 3, 4, 5);
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.Density = TableViewDensity.Compact;
+                tableView.RequestedTheme = ElementTheme.Light;
+                foreach (var theme in new[] { "Light", "Dark", "HighContrast", "HighContrastWhite" })
+                {
+                    tableView.Resources.ThemeDictionaries[theme] = new ResourceDictionary
+                    {
+                        ["TableViewRowFocusVisualMarginSmall"] = theme == "HighContrastWhite" ? focusMargin : new Thickness(0),
+                        ["TableViewGroupHeaderFocusVisualMarginSmall"] = theme == "HighContrastWhite" ? focusMargin : new Thickness(0),
+                        ["TableViewSelectionIndicatorMarginSmall"] = theme == "HighContrastWhite" ? selectionMargin : new Thickness(0),
+                        ["TableViewGroupHeaderInteractionMarginSmall"] = theme == "HighContrastWhite" ? selectionMargin : new Thickness(0),
+                    };
+                }
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                Verify.AreEqual(focusMargin, row.FocusVisualMargin);
+                Verify.AreEqual(focusMargin, GetRowCell(row, 0).FocusVisualMargin);
+                Verify.AreEqual(focusMargin, section.FocusVisualMargin);
+                var expected = GetPixelAlignedSelectionMargin(row, selectionMargin);
+                VerifyThicknessNear(expected, ((Border)row.FindVisualChildByName("PART_SelectionIndicator")).Margin,
+                    "Selection metrics must select the requested HighContrastWhite dictionary.");
+                VerifyThicknessNear(expected, ((Border)section.FindVisualChildByName("PART_Root")).Margin,
+                    "Section interaction metrics must select the requested HighContrastWhite dictionary.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyDensityFocusMarginsFollowThemeResources()
+        {
+            var lightMargin = new Thickness(0, -3, 0, -2);
+            var darkMargin = new Thickness(0, -5, 0, -4);
+            foreach (var density in new[] { TableViewDensity.Standard, TableViewDensity.Compact })
+            {
+                TableView tableView = null;
+                TableViewRow row = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    tableView = CreateThemingTable();
+                    tableView.Density = density;
+                    tableView.RequestedTheme = ElementTheme.Light;
+                    tableView.Resources.ThemeDictionaries["Light"] = new ResourceDictionary
+                    {
+                        ["TableViewRowFocusVisualMargin"] = lightMargin,
+                        ["TableViewRowFocusVisualMarginSmall"] = lightMargin,
+                    };
+                    tableView.Resources.ThemeDictionaries["Dark"] = new ResourceDictionary
+                    {
+                        ["TableViewRowFocusVisualMargin"] = darkMargin,
+                        ["TableViewRowFocusVisualMarginSmall"] = darkMargin,
+                    };
+                    LoadContent(tableView);
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() => row = GetRealizedRows(tableView).First());
+
+                foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark, ElementTheme.Light })
+                {
+                    RunOnUIThread.Execute(() => tableView.RequestedTheme = theme);
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var expected = theme == ElementTheme.Light ? lightMargin : darkMargin;
+                        Verify.AreEqual(theme, tableView.ActualTheme);
+                        Verify.AreEqual(expected, row.FocusVisualMargin,
+                            $"Row focus resources must refresh at fixed {density} density under {theme}.");
+                        Verify.AreEqual(expected, GetRowCell(row, 0).FocusVisualMargin,
+                            "Cell focus must follow the newly resolved row margin.");
+                    });
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    row.FocusVisualMargin = lightMargin;
+                    tableView.RequestedTheme = ElementTheme.Dark;
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(lightMargin, row.FocusVisualMargin,
+                        "A same-valued app-local override must survive a theme change.");
+                    Verify.AreEqual(lightMargin, GetRowCell(row, 0).FocusVisualMargin);
+
+                    row.SetBinding(FrameworkElement.FocusVisualMarginProperty, new Binding
+                    {
+                        Source = lightMargin,
+                        Mode = BindingMode.OneWay
+                    });
+                });
+                foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
+                {
+                    RunOnUIThread.Execute(() => tableView.RequestedTheme = theme);
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsNotNull(row.GetBindingExpression(FrameworkElement.FocusVisualMarginProperty),
+                            "Theme refresh must preserve an app-owned binding.");
+                        Verify.AreEqual(lightMargin, row.FocusVisualMargin);
+                        Verify.AreEqual(lightMargin, GetRowCell(row, 0).FocusVisualMargin);
+                    });
+                }
+            }
+        }
+
+        [TestMethod]
+        public void VerifyFocusMarginsFollowDensity()
         {
             RunOnUIThread.Execute(() =>
             {
                 var resources = new TabularControlsResources();
                 Verify.AreEqual(new Thickness(0), (Thickness)resources["TableViewFocusVisualMargin"]);
-                Verify.AreEqual(new Thickness(0, -1, 0, -1), (Thickness)resources["TableViewRowFocusVisualMargin"]);
+                foreach (var density in DensityCases)
+                {
+                    var suffix = density.Density == TableViewDensity.Compact ? "Small" : string.Empty;
+                    Verify.AreEqual(density.FocusMargin,
+                        (Thickness)resources["TableViewRowFocusVisualMargin" + suffix]);
+                    Verify.AreEqual(density.FocusMargin,
+                        (Thickness)resources["TableViewGroupHeaderFocusVisualMargin" + suffix]);
+                    Verify.AreEqual(density.SelectionMargin,
+                        (Thickness)resources["TableViewSelectionIndicatorMargin" + suffix]);
+                }
             });
 
             TableView tableView = null;
@@ -4370,9 +5206,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         foreach (var surface in new[] { "Row", "Cell", "Column", "Section" })
                         {
                             FrameworkElement target = null;
+                            double rowHeight = 0;
                             RunOnUIThread.Execute(() =>
                             {
                                 var row = GetRealizedRows(tableView).First();
+                                rowHeight = row.ActualHeight;
                                 var header = RequireColumnHeader(tableView, 0);
                                 switch (surface)
                                 {
@@ -4393,21 +5231,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                 Verify.AreEqual(FocusState.Keyboard, target.FocusState, context);
                                 Verify.IsTrue(target.UseSystemFocusVisuals, context);
                                 var expected = new Thickness(0);
-                                if (surface == "Row" || surface == "Cell")
+                                if (surface == "Row" || surface == "Cell" || surface == "Section")
                                 {
-                                    expected = new Thickness(0, -1, 0, -1);
-                                    if (surface == "Cell")
-                                    {
-                                        var row = GetRealizedRows(tableView).First();
-                                        var chrome = (FrameworkElement)row.FindVisualChildByName("PART_RowChrome");
-                                        var bounds = chrome.TransformToVisual(target).TransformBounds(
-                                            new Rect(0, 0, chrome.ActualWidth, chrome.ActualHeight));
-                                        expected.Top += bounds.Top;
-                                        expected.Bottom += target.ActualHeight - bounds.Bottom;
-                                    }
+                                    expected = testCase.FocusMargin;
                                 }
                                 Verify.AreEqual(expected, target.FocusVisualMargin, context);
-                                Verify.AreEqual(testCase.RowMinHeight, GetRealizedRows(tableView).First().ActualHeight,
+                                Verify.AreEqual(rowHeight, GetRealizedRows(tableView).First().ActualHeight,
                                     $"Focus margins must not grow row layout: {context}");
                             });
                         }
@@ -4444,9 +5273,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                     foreach (var focusCell in new[] { false, true })
                     {
+                        double rowHeight = 0;
                         RunOnUIThread.Execute(() =>
                         {
                             var row = GetRealizedRows(tableView).First();
+                            rowHeight = row.ActualHeight;
                             FrameworkElement target = focusCell ? GetRowCell(row, 0) : row;
                             target.IsTabStop = true;
                             Verify.IsTrue(target.Focus(FocusState.Keyboard), "The row or cell must take keyboard focus.");
@@ -4460,9 +5291,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             FrameworkElement target = focusCell ? GetRowCell(row, 0) : row;
                             Verify.AreEqual(FocusState.Keyboard, target.FocusState);
                             Verify.IsTrue(target.UseSystemFocusVisuals, "Keep native focus rendering for rows and cells.");
-                            Verify.AreEqual(new Thickness(0, -1, 0, -1),
-                                row.FocusVisualMargin, "All themes retain the original vertical focus outset.");
-                            Verify.AreEqual(new Thickness(3, 2, 3, 2), outline.Margin);
+                            Verify.AreEqual(testCase.FocusMargin, row.FocusVisualMargin,
+                                "Only Compact uses the additional vertical focus outset.");
+                            VerifyThicknessNear(GetPixelAlignedSelectionMargin(row, testCase.SelectionMargin),
+                                outline.Margin, "Selection insets follow the display scale.");
                             var chrome = (FrameworkElement)row.FindVisualChildByName("PART_RowChrome");
                             Verify.IsTrue(Control.GetIsTemplateFocusTarget(chrome),
                                 "Row focus must target the visual area outside the separator.");
@@ -4477,28 +5309,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             var margin = target.FocusVisualMargin;
                             var primary = target.FocusVisualPrimaryThickness;
                             var secondary = target.FocusVisualSecondaryThickness;
+                            var tolerance = 1.0 / tableView.XamlRoot.RasterizationScale;
                             Verify.IsLessThanOrEqual(Math.Abs(outlineBounds.Top -
-                                (targetBounds.Top + margin.Top + primary.Top + secondary.Top)), 0.001,
+                                (targetBounds.Top + margin.Top + primary.Top + secondary.Top)), tolerance,
                                 "Selection must abut the inner focus stroke at the top in every theme.");
                             Verify.IsLessThanOrEqual(Math.Abs(
                                 (targetBounds.Bottom - margin.Bottom - primary.Bottom - secondary.Bottom)
-                                - outlineBounds.Bottom), 0.001,
+                                - outlineBounds.Bottom), tolerance,
                                 "Row and cell focus must keep the same requested geometry above the separator.");
                             if (!focusCell)
                             {
                                 Verify.IsLessThanOrEqual(Math.Abs(outlineBounds.Left -
-                                    (targetBounds.Left + margin.Left + primary.Left + secondary.Left)), 0.001,
+                                    (targetBounds.Left + margin.Left + primary.Left + secondary.Left)), tolerance,
                                     "Full-row focus must abut selection horizontally in every theme.");
                                 Verify.IsLessThanOrEqual(Math.Abs(
                                     (targetBounds.Right - margin.Right - primary.Right - secondary.Right)
-                                    - outlineBounds.Right), 0.001,
+                                    - outlineBounds.Right), tolerance,
                                     "Full-row focus must keep the same requested geometry on the right.");
                             }
-                            Verify.AreEqual(chrome.ActualHeight - 6, outline.ActualHeight
-                                - outline.BorderThickness.Top - outline.BorderThickness.Bottom,
-                                "The selection outline keeps its existing content area without growing the row.");
+                            var expectedContentHeight = chrome.ActualHeight
+                                - outline.Margin.Top - outline.Margin.Bottom
+                                - outline.BorderThickness.Top - outline.BorderThickness.Bottom;
+                            Verify.IsLessThanOrEqual(Math.Abs(expectedContentHeight -
+                                (outline.ActualHeight - outline.BorderThickness.Top - outline.BorderThickness.Bottom)),
+                                tolerance, "Selection content height must follow the density-specific inset.");
                             Verify.AreEqual(1.0, outline.Opacity, "The selection indicator must remain enabled while focused.");
-                            Verify.AreEqual(testCase.RowMinHeight, row.ActualHeight, "Focus and selection must not grow the row.");
+                            Verify.AreEqual(rowHeight, row.ActualHeight, "Focus and selection must not grow the row.");
                         });
                     }
                 }
@@ -4521,6 +5357,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 foreach (var testCase in DensityCases)
                 {
+                    double rowHeight = 0;
+                    Rect chromeBounds = default;
                     foreach (var mode in new[] { TableViewGridLinesVisibility.All, TableViewGridLinesVisibility.None,
                         TableViewGridLinesVisibility.Horizontal, TableViewGridLinesVisibility.Vertical })
                     {
@@ -4541,26 +5379,42 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             var horizontal = mode == TableViewGridLinesVisibility.All ||
                                 mode == TableViewGridLinesVisibility.Horizontal;
                             Verify.AreEqual(horizontal ? 1.0 : 0.0, line.BorderThickness.Bottom);
-                            Verify.AreEqual(new Thickness(0, 0, 0, line.BorderThickness.Bottom), chrome.Margin);
-                            Verify.AreEqual(new Thickness(3, 2, 3, 2), background.Margin,
-                                "Preserve the approved interaction-backplate inset.");
-                            Verify.AreEqual(chrome.ActualHeight - 4, background.ActualHeight,
-                                "Backplates retain their symmetric 2px vertical inset inside divider-free chrome.");
-                            var chromeOrigin = chrome.TransformToVisual(row).TransformPoint(new Point());
-                            Verify.AreEqual(new Point(chromeOrigin.X + 3, chromeOrigin.Y + 2),
-                                background.TransformToVisual(row).TransformPoint(new Point()),
-                                "Optical text alignment must not move the existing backplate.");
-                            Verify.AreEqual(testCase.RowMinHeight, row.ActualHeight,
-                                "Separators must not add height to any density.");
-                            Verify.AreEqual(row.ActualHeight, GetRowCell(row, 0).ActualHeight,
-                                "Cell content and hit targets retain the full density slot.");
+                            Verify.AreEqual(new Thickness(0), chrome.Margin,
+                                "The separate strip must not also inset row chrome.");
+                            VerifyThicknessNear(GetPixelAlignedSelectionMargin(row, testCase.SelectionMargin), background.Margin,
+                                "The backplate follows the density-specific selection inset.");
+                            Verify.AreEqual(
+                                outline.TransformToVisual(row).TransformBounds(new Rect(0, 0, outline.ActualWidth, outline.ActualHeight)),
+                                background.TransformToVisual(row).TransformBounds(new Rect(0, 0, background.ActualWidth, background.ActualHeight)),
+                                "Backplate and selection must share the same bounds.");
+                            var currentChromeBounds = chrome.TransformToVisual(row).TransformBounds(
+                                new Rect(0, 0, chrome.ActualWidth, chrome.ActualHeight));
+                            if (mode == TableViewGridLinesVisibility.All)
+                            {
+                                rowHeight = row.ActualHeight;
+                                chromeBounds = currentChromeBounds;
+                            }
+                            Verify.AreEqual(rowHeight, row.ActualHeight,
+                                "Gridline visibility must not change row height.");
+                            Verify.AreEqual(chromeBounds, currentChromeBounds,
+                                "Gridline visibility must not change row chrome geometry.");
+                            Verify.AreEqual(chrome.ActualHeight, GetRowCell(row, 0).ActualHeight,
+                                "Cells occupy the content slot, not the separator strip.");
+                            Verify.AreEqual(row.FocusVisualMargin, GetRowCell(row, 0).FocusVisualMargin,
+                                "Gridline visibility must not change the unpadded cell focus margin.");
                             var scale = tableView.XamlRoot.RasterizationScale;
-                            var separatorHeight = Math.Round(line.BorderThickness.Bottom * scale,
+                            var expectedHeight = Math.Round((testCase.RowMinHeight + 1) * scale,
                                 MidpointRounding.AwayFromZero) / scale;
+                            Verify.IsLessThanOrEqual(Math.Abs(expectedHeight - row.ActualHeight), 0.001,
+                                "Every density reserves the 1px separator strip even when gridlines are off.");
                             Verify.IsLessThanOrEqual(Math.Abs(row.ActualHeight - chrome.ActualHeight -
-                                separatorHeight), 0.001, "The separator must sit outside the row visuals.");
-                            Verify.AreEqual(chrome.ActualHeight - 4, outline.ActualHeight,
-                                "Selection keeps its symmetric 2px inset within the row visuals.");
+                                line.ActualHeight), 0.001, "The separator strip must sit outside the row visuals.");
+                            var selectionInset = Math.Round(
+                                (outline.Margin.Top + outline.Margin.Bottom) * scale,
+                                MidpointRounding.AwayFromZero) / scale;
+                            Verify.IsLessThanOrEqual(Math.Abs(outline.ActualHeight - chrome.ActualHeight +
+                                selectionInset), 0.001,
+                                "Selection keeps its density-specific inset within the content slot.");
                             Verify.IsTrue(Control.GetIsTemplateFocusTarget(chrome));
                             var text = (TextBlock)GetCellContent(GetRowCell(row, 0));
                             Verify.AreEqual(GetAlignedContentPadding(row, testCase.TextPadding), text.Padding);
@@ -4579,9 +5433,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                 Verify.AreEqual(mode == TableViewGridLinesVisibility.None ? 0.0 : 1.0,
                                     headerLine.BorderThickness.Bottom,
                                     "Sections keep a bottom separator even in Vertical mode.");
-                                Verify.AreEqual(new Thickness(0, header.BorderThickness.Top, 0, headerLine.BorderThickness.Bottom),
-                                    headerChrome.Margin);
-                                Verify.AreEqual(testCase.RowMinHeight, header.ActualHeight);
+                                Verify.AreEqual(new Thickness(0), headerChrome.Margin);
+                                Verify.AreEqual(row.ActualHeight, header.ActualHeight,
+                                    "Sections reserve the same content and separator slots as body rows.");
+                                Verify.AreEqual(testCase.FocusMargin, header.FocusVisualMargin);
                                 Verify.IsTrue(Control.GetIsTemplateFocusTarget(headerChrome));
                                 var contentHost = (Border)header.FindVisualChildByName("PART_ContentHost");
                                 Verify.AreEqual(new Thickness(header.Padding.Left, 0, header.Padding.Right, 0), contentHost.Padding);
@@ -4601,10 +5456,208 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                                 var iconCenter = icon.TransformToVisual(header).TransformPoint(new Point()).Y + icon.ActualHeight / 2;
                                 Verify.IsLessThanOrEqual(Math.Abs(iconCenter - headerChromeCenter), 1.0 / scale,
                                     "Text alignment must not move the section chevron.");
+                                var plate = (Border)header.FindVisualChildByName("PART_Root");
+                                var expectedMargin = testCase.SelectionMargin;
+                                expectedMargin.Left = expectedMargin.Right = 1;
+                                VerifyThicknessNear(GetPixelAlignedSelectionMargin(header, expectedMargin), plate.Margin,
+                                    "Sections share the body's vertical interaction insets, with 1px horizontal insets.");
+                                var contentBounds = presenter.TransformToVisual(header).TransformBounds(
+                                    new Rect(0, 0, presenter.ActualWidth, presenter.ActualHeight));
+                                foreach (var state in new[] { "PointerOver", "Pressed", "Normal" })
+                                {
+                                    Verify.IsTrue(VisualStateManager.GoToState(header, state, false));
+                                    header.UpdateLayout();
+                                    var plateBounds = plate.TransformToVisual(headerChrome).TransformBounds(
+                                        new Rect(0, 0, plate.ActualWidth, plate.ActualHeight));
+                                    Verify.IsLessThanOrEqual(Math.Abs(plateBounds.Top -
+                                        (headerChrome.ActualHeight - plateBounds.Bottom)), 0.001,
+                                        "Section interaction gaps must stay symmetric after layout rounding.");
+                                    Verify.AreEqual(contentBounds, presenter.TransformToVisual(header).TransformBounds(
+                                        new Rect(0, 0, presenter.ActualWidth, presenter.ActualHeight)),
+                                        "Interaction chrome must not reposition section content.");
+                                }
                             }
                         });
                     }
                 }
+            }
+        }
+
+        [TestMethod]
+        public void VerifyEqualSelectionInsetsStaySymmetric()
+        {
+            TableView tableView = null;
+            Grid root = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedThemingTable();
+                tableView.IsTextScaleFactorEnabled = false;
+                root = new Grid();
+                root.Children.Add(tableView);
+                LoadContent(root);
+            });
+            IdleSynchronizer.Wait();
+
+            foreach (var inheritFromParent in new[] { false, true })
+            foreach (var density in DensityCases)
+            foreach (var rounding in new[] { true, false, true })
+            foreach (var contentHeight in new[] { 0.0, 64.0 })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    tableView.Density = density.Density;
+                    if (inheritFromParent)
+                    {
+                        tableView.ClearValue(UIElement.UseLayoutRoundingProperty);
+                        root.UseLayoutRounding = rounding;
+                    }
+                    else
+                    {
+                        tableView.UseLayoutRounding = rounding;
+                    }
+                    var row = GetRealizedRows(tableView).First();
+                    ((FrameworkElement)GetCellContent(GetRowCell(row, 0))).MinHeight = contentHeight;
+                    tableView.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    var row = GetRealizedRows(tableView).First();
+                    var chrome = (FrameworkElement)row.FindVisualChildByName("PART_RowChrome");
+                    var outline = (Border)row.FindVisualChildByName("PART_SelectionIndicator");
+                    var background = (Border)row.FindVisualChildByName("PART_RootBorder");
+                    var text = (FrameworkElement)GetCellContent(GetRowCell(row, 0));
+                    var textBounds = text.TransformToVisual(row).TransformBounds(
+                        new Rect(0, 0, text.ActualWidth, text.ActualHeight));
+                    var rowHeight = row.ActualHeight;
+                    var rowFocusMargin = row.FocusVisualMargin;
+                    var cellFocusMargin = GetRowCell(row, 0).FocusVisualMargin;
+                    var context = $"{density.Density}, rounding={rounding}, inherited={inheritFromParent}, content height={contentHeight}";
+                    Verify.AreEqual(rounding, row.UseLayoutRounding, context);
+                    VerifyThicknessNear(GetPixelAlignedSelectionMargin(row, density.SelectionMargin), outline.Margin,
+                        $"Selection insets must follow runtime rounding changes: {context}.");
+                    foreach (var state in new[] { "PointerOver", "Pressed", "Selected" })
+                    {
+                        Verify.IsTrue(VisualStateManager.GoToState(row, state, false));
+                        row.UpdateLayout();
+                        var chromeBounds = chrome.TransformToVisual(row).TransformBounds(
+                            new Rect(0, 0, chrome.ActualWidth, chrome.ActualHeight));
+                        var outlineBounds = outline.TransformToVisual(row).TransformBounds(
+                            new Rect(0, 0, outline.ActualWidth, outline.ActualHeight));
+                        var topGap = (double)outlineBounds.Top - chromeBounds.Top;
+                        var bottomGap = (double)chromeBounds.Bottom - outlineBounds.Bottom;
+                        Verify.IsLessThanOrEqual(Math.Abs(topGap - bottomGap), 0.001,
+                            $"Equal vertical insets must produce equal rendered gaps: {context}, {state}.");
+                        if (rounding)
+                        {
+                            var pixels = topGap * row.XamlRoot.RasterizationScale;
+                            Verify.IsLessThanOrEqual(Math.Abs(pixels - Math.Round(pixels)), 0.001,
+                                "The shared inset must land on a whole display pixel.");
+                        }
+                        VerifyThicknessNear(outline.Margin, background.Margin,
+                            "Hover, pressed, and selection fills share the snapped outline bounds.");
+                        Verify.AreEqual(rowHeight, row.ActualHeight);
+                        Verify.AreEqual(textBounds, text.TransformToVisual(row).TransformBounds(
+                            new Rect(0, 0, text.ActualWidth, text.ActualHeight)), "Chrome must not reposition text.");
+                        Verify.AreEqual(rowFocusMargin, row.FocusVisualMargin);
+                        Verify.AreEqual(cellFocusMargin, GetRowCell(row, 0).FocusVisualMargin);
+                    }
+
+                    var section = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                    var sectionChrome = (FrameworkElement)section.FindVisualChildByName("PART_RowChrome");
+                    var sectionPlate = (Border)section.FindVisualChildByName("PART_Root");
+                    var sectionContent = (FrameworkElement)section.FindVisualChildByName("PART_ContentPresenter");
+                    var sectionContentBounds = sectionContent.TransformToVisual(section).TransformBounds(
+                        new Rect(0, 0, sectionContent.ActualWidth, sectionContent.ActualHeight));
+                    var sectionHeight = section.ActualHeight;
+                    var sectionFocusMargin = section.FocusVisualMargin;
+                    var sectionMargin = density.SelectionMargin;
+                    sectionMargin.Left = sectionMargin.Right = 1;
+                    VerifyThicknessNear(GetPixelAlignedSelectionMargin(section, sectionMargin), sectionPlate.Margin,
+                        $"Section insets must follow runtime rounding changes: {context}.");
+                    foreach (var state in new[] { "PointerOver", "Pressed", "Normal" })
+                    {
+                        Verify.IsTrue(VisualStateManager.GoToState(section, state, false));
+                        section.UpdateLayout();
+                        var plateBounds = sectionPlate.TransformToVisual(sectionChrome).TransformBounds(
+                            new Rect(0, 0, sectionPlate.ActualWidth, sectionPlate.ActualHeight));
+                        Verify.IsLessThanOrEqual(Math.Abs(plateBounds.Top -
+                            (sectionChrome.ActualHeight - plateBounds.Bottom)), 0.001,
+                            $"Section insets must stay symmetric after rounding changes: {context}, {state}.");
+                        Verify.AreEqual(sectionHeight, section.ActualHeight);
+                        Verify.AreEqual(sectionFocusMargin, section.FocusVisualMargin);
+                        Verify.AreEqual(sectionContentBounds, sectionContent.TransformToVisual(section).TransformBounds(
+                            new Rect(0, 0, sectionContent.ActualWidth, sectionContent.ActualHeight)),
+                            "Rounding interaction insets must not move section content.");
+                    }
+                });
+            }
+        }
+
+        [TestMethod]
+        public void VerifyVerticalDividersSpanPaddedAndContentSizedRows()
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateThemingTable();
+                tableView.IsTextScaleFactorEnabled = false;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            foreach (var testCase in DensityCases)
+            foreach (var rounding in new[] { true, false })
+            foreach (var mode in new[] { TableViewGridLinesVisibility.All, TableViewGridLinesVisibility.Vertical })
+            foreach (var padding in new[] { new Thickness(0), new Thickness(12, 4, 20, 8),
+                new Thickness(12, 0.6, 20, 0.9), new Thickness(0) })
+            foreach (var contentHeight in new[] { 0.0, 80.0, 0.0 })
+            {
+                TableViewRow row = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    tableView.Density = testCase.Density;
+                    tableView.UseLayoutRounding = rounding;
+                    tableView.GridLinesVisibility = mode;
+                    row = GetRealizedRows(tableView).First();
+                    row.Padding = padding;
+                    ((FrameworkElement)GetCellContent(GetRowCell(row, 0))).MinHeight = contentHeight;
+                    tableView.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var cells = (Panel)row.FindVisualChildByName("PART_CellsHost");
+                    var lines = (Panel)row.FindVisualChildByName("PART_VerticalGridLinesHost");
+                    Verify.IsNotNull(lines);
+                    Verify.AreEqual(cells.Children.Count, lines.Children.Count);
+                    if (contentHeight > 0)
+                    {
+                        Verify.IsGreaterThan(row.ActualHeight,
+                            testCase.RowMinHeight + padding.Top + padding.Bottom + 1,
+                            "Taller cell content must grow the row, not just its divider.");
+                    }
+
+                    for (int index = 0; index < lines.Children.Count; index++)
+                    {
+                        var line = (Border)lines.Children[index];
+                        var cell = (FrameworkElement)cells.Children[index];
+                        var lineBounds = line.TransformToVisual(row).TransformBounds(
+                            new Rect(0, 0, line.ActualWidth, line.ActualHeight));
+                        var cellBounds = cell.TransformToVisual(row).TransformBounds(
+                            new Rect(0, 0, cell.ActualWidth, cell.ActualHeight));
+                        Verify.IsLessThanOrEqual(Math.Abs((double)lineBounds.Top), 0.001,
+                            "Every divider must start at the row's top, outside content padding.");
+                        Verify.IsLessThanOrEqual(Math.Abs(lineBounds.Bottom - row.ActualHeight), 0.001,
+                            "Every divider must reach the row's bottom, including the separator strip.");
+                        Verify.IsLessThanOrEqual(Math.Abs((double)lineBounds.Left - cellBounds.Left), 0.001,
+                            "The divider slot must retain the cell's horizontal alignment.");
+                        Verify.IsLessThanOrEqual(Math.Abs((double)lineBounds.Right - cellBounds.Right), 0.001,
+                            "The divider must remain on the resolved column boundary.");
+                        Verify.AreEqual(1.0, line.BorderThickness.Right);
+                    }
+                });
             }
         }
 
@@ -7313,7 +8366,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     content = cell.TransformToVisual(row).TransformBounds(new Rect(0, 0, cell.ActualWidth, cell.ActualHeight));
                     height = row.ActualHeight;
                     corners = plate.CornerRadius;
-                    Verify.AreEqual(new Thickness(3, 2, 3, 2), plate.Margin);
+                    VerifyThicknessNear(GetPixelAlignedSelectionMargin(row, density.SelectionMargin), plate.Margin,
+                        "Banding must use the same density-specific inset as hover.");
                     Verify.AreEqual(Microsoft.UI.Colors.Red, ((SolidColorBrush)plate.Background).Color);
                 });
                 foreach (var state in new[] { "PointerOver", "Pressed", "Normal" })
@@ -7620,8 +8674,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.IsLessThanOrEqual(Math.Abs(expected.Bottom - actual.Bottom), 0.001, message);
         }
 
+        internal static Thickness GetPixelAlignedSelectionMargin(FrameworkElement row, Thickness margin)
+        {
+            if (row.UseLayoutRounding && row.XamlRoot != null)
+            {
+                var scale = row.XamlRoot.RasterizationScale;
+                margin.Top = Math.Round(margin.Top * scale, MidpointRounding.AwayFromZero) / scale;
+                margin.Bottom = Math.Round(margin.Bottom * scale, MidpointRounding.AwayFromZero) / scale;
+            }
+            return margin;
+        }
+
         internal static Thickness GetAlignedContentPadding(FrameworkElement row, Thickness padding)
         {
+            if (row is TableViewRow || row is TableViewGroupHeader)
+            {
+                return padding;
+            }
             var chrome = (FrameworkElement)row.FindVisualChildByName("PART_RowChrome");
             var offset = chrome.TransformToVisual(row).TransformPoint(new Point()).Y
                 + (chrome.ActualHeight - row.ActualHeight) / 2;
@@ -7641,6 +8710,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             internal Thickness CellPadding;
             internal Thickness TextPadding;
             internal double FontSize;
+            internal Thickness FocusMargin => Density == TableViewDensity.Compact
+                ? new Thickness(0, -2, 0, -2) : new Thickness(0, -1, 0, -1);
+            internal Thickness SelectionMargin => Density == TableViewDensity.Compact
+                ? new Thickness(3, 1, 3, 1) : new Thickness(3, 2, 3, 2);
             internal string ResourceSuffix => Density == TableViewDensity.Compact ? "Small"
                 : Density == TableViewDensity.Comfortable ? "Large" : "Medium";
         }
@@ -7859,11 +8932,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 return default;
             }
 
-            var wrapper = GetRowCell(row, 0);
-            var brush = wrapper.BorderBrush as SolidColorBrush;
+            var brush = GetVerticalGridLine(row, 0).BorderBrush as SolidColorBrush;
             if (brush == null)
             {
-                Verify.Fail($"A cell wrapper should carry a SolidColorBrush vertical separator ({context}).");
+                Verify.Fail($"The vertical grid line should carry a SolidColorBrush ({context}).");
                 return default;
             }
 

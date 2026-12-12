@@ -16,6 +16,23 @@ static constexpr std::wstring_view s_ExpanderGutterPartName{ L"PART_ExpanderGutt
 TableViewGroupHeader::TableViewGroupHeader()
 {
     SetDefaultStyleKey(this);
+    RegisterPropertyChangedCallback(winrt::FrameworkElement::StyleProperty(),
+        [weakThis = get_weak()](auto const&, auto const&)
+        {
+            if (auto header = weakThis.get())
+            {
+                header->RefreshDensity();
+            }
+        });
+    // The source owns this weak handler; revoking during XAML shutdown is too late.
+    ActualThemeChanged(
+        [weakThis = get_weak()](auto const&, auto const&)
+        {
+            if (auto header = weakThis.get())
+            {
+                header->RefreshDensity();
+            }
+        });
     RegisterPropertyChangedCallback(winrt::Control::PaddingProperty(),
         [weakThis = get_weak()](auto const&, auto const&)
         {
@@ -344,44 +361,18 @@ void TableViewGroupHeader::RefreshDensity()
             m_styleSetsMinHeight = TableView::StyleSetsProperty(style, winrt::FrameworkElement::MinHeightProperty());
             m_styleSetsPadding = TableView::StyleSetsProperty(style, winrt::Control::PaddingProperty());
             m_styleSetsFontSize = TableView::StyleSetsProperty(style, winrt::Control::FontSizeProperty());
+            m_styleSetsFocusVisualMargin = TableView::StyleSetsProperty(style, winrt::FrameworkElement::FocusVisualMarginProperty());
             m_densityStyle.set(style);
-            m_densityStyleInspected = true;
+            m_densityStyleInspected = !style || style.IsSealed();
         }
-        const auto update = [this](winrt::DependencyProperty const& property, auto value, auto& appliedBinding, bool styleSetsProperty)
-        {
-            using Value = std::decay_t<decltype(value)>;
-            auto const local = ReadLocalValue(property);
-            auto const expression = GetBindingExpression(property);
-            const bool ownsLocal = expression && expression.ParentBinding() == appliedBinding.get();
-
-            // Binding identity distinguishes app overrides even when the effective value is unchanged.
-            if (styleSetsProperty)
-            {
-                if (ownsLocal)
-                {
-                    ClearValue(property);
-                }
-                appliedBinding.set(nullptr);
-            }
-            else if (local == winrt::DependencyProperty::UnsetValue() || ownsLocal)
-            {
-                if (!ownsLocal || winrt::unbox_value<Value>(appliedBinding.get().Source()) != value)
-                {
-                    winrt::Binding binding;
-                    binding.Source(box_value(value));
-                    binding.Mode(winrt::BindingMode::OneWay);
-                    appliedBinding.set(binding);
-                    SetBinding(property, binding);
-                }
-            }
-            else
-            {
-                appliedBinding.set(nullptr);
-            }
-        };
-        update(winrt::FrameworkElement::MinHeightProperty(), ownerImpl->GetDensityGroupHeaderMinHeight(), m_densityMinHeightBinding, m_styleSetsMinHeight);
-        update(winrt::Control::PaddingProperty(), ownerImpl->GetDensityGroupHeaderPadding(), m_densityPaddingBinding, m_styleSetsPadding);
-        update(winrt::Control::FontSizeProperty(), ownerImpl->GetCellFontSize(), m_densityFontSizeBinding, m_styleSetsFontSize);
+        TableView::ApplyDensityMetric(*this, winrt::FrameworkElement::MinHeightProperty(),
+            ownerImpl->GetDensityGroupHeaderMinHeight(), m_densityMinHeightBinding, m_styleSetsMinHeight);
+        TableView::ApplyDensityMetric(*this, winrt::Control::PaddingProperty(),
+            ownerImpl->GetDensityGroupHeaderPadding(), m_densityPaddingBinding, m_styleSetsPadding);
+        TableView::ApplyDensityMetric(*this, winrt::Control::FontSizeProperty(),
+            ownerImpl->GetCellFontSize(), m_densityFontSizeBinding, m_styleSetsFontSize);
+        TableView::ApplyDensityMetric(*this, winrt::FrameworkElement::FocusVisualMarginProperty(),
+            ownerImpl->GetDensityGroupHeaderFocusVisualMargin(*this), m_densityFocusVisualMarginBinding, m_styleSetsFocusVisualMargin);
     }
     RefreshContentAlignment();
 }
@@ -392,7 +383,7 @@ void TableViewGroupHeader::OnApplyTemplate()
 
     m_isEnabledChangedRevoker.revoke();
     m_gridLineBorder.set(GetTemplateChild(hstring{ s_GridLineBorderPartName }).try_as<winrt::Border>());
-    m_rowChrome.set(GetTemplateChild(L"PART_RowChrome").try_as<winrt::FrameworkElement>());
+    m_interactionRoot.set(GetTemplateChild(L"PART_Root").try_as<winrt::Border>());
     m_contentHost.set(GetTemplateChild(L"PART_ContentHost").try_as<winrt::Border>());
     m_contentPresenter.set(GetTemplateChild(L"PART_ContentPresenter").try_as<winrt::ContentPresenter>());
     m_expanderGutter.set(GetTemplateChild(hstring{ s_ExpanderGutterPartName }).try_as<winrt::Border>());
@@ -482,19 +473,27 @@ void TableViewGroupHeader::RefreshGridLines()
         {
             gridLineBorder.BorderThickness(thickness);
         }
-        TableViewDetails::SetRowChromeSeparatorInsets(m_rowChrome.get(), thickness);
     }
     RefreshContentAlignment();
 }
 
 void TableViewGroupHeader::RefreshContentAlignment()
 {
+    if (auto const root = m_interactionRoot.get())
+    {
+        if (auto const owner = GetOwningTableView())
+        {
+            auto const margin = TableViewDetails::RoundVerticalInsets(root,
+                winrt::get_self<TableView>(owner)->GetDensityGroupHeaderInteractionMargin());
+            if (root.Margin() != margin)
+            {
+                root.Margin(margin);
+            }
+        }
+    }
     if (auto const content = m_contentHost.get())
     {
-        auto const insets = TableViewDetails::GetRowChromeSeparatorInsets(m_rowChrome.get());
-        const double offset = (insets.Top - insets.Bottom) / 2.0;
-        const auto controlPadding = Padding();
-        const auto padding = TableViewDetails::OffsetContentPadding(controlPadding, offset);
+        const auto padding = Padding();
         if (!m_contentPresenter.get() || !m_expanderGutter.get())
         {
             if (content.Padding() != padding)
@@ -518,7 +517,7 @@ void TableViewGroupHeader::RefreshContentAlignment()
         }
         if (auto const presenter = m_contentPresenter.get())
         {
-            winrt::Thickness textPadding{ 0, controlPadding.Top, 0, controlPadding.Bottom };
+            winrt::Thickness textPadding{ 0, padding.Top, 0, padding.Bottom };
             auto const paddingBinding = GetBindingExpression(winrt::Control::PaddingProperty());
             if (auto const owner = GetOwningTableView();
                 owner && m_defaultCount.get() && !m_styleSetsPadding &&
@@ -526,7 +525,6 @@ void TableViewGroupHeader::RefreshContentAlignment()
             {
                 textPadding = winrt::get_self<TableView>(owner)->GetDensityGroupHeaderTextPadding();
             }
-            textPadding = TableViewDetails::OffsetContentPadding(textPadding, offset);
             if (presenter.Padding() != textPadding)
             {
                 presenter.Padding(textPadding);

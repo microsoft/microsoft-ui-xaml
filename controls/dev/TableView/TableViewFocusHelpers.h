@@ -13,19 +13,6 @@ namespace TableViewDetails
         return padding;
     }
 
-    inline void SetRowChromeSeparatorInsets(
-        winrt::FrameworkElement const& chrome, winrt::Thickness const& separator)
-    {
-        if (chrome)
-        {
-            winrt::Thickness const margin{ 0.0, separator.Top, 0.0, separator.Bottom };
-            if (chrome.Margin() != margin)
-            {
-                chrome.Margin(margin);
-            }
-        }
-    }
-
     inline double RoundLayoutValue(winrt::FrameworkElement const& element, double value)
     {
         const auto layoutValue = static_cast<float>(value);
@@ -40,17 +27,15 @@ namespace TableViewDetails
         return layoutValue;
     }
 
-    inline winrt::Thickness GetRowChromeSeparatorInsets(winrt::FrameworkElement const& chrome)
+    inline winrt::Thickness RoundVerticalInsets(winrt::FrameworkElement const& element, winrt::Thickness margin)
     {
-        if (!chrome)
+        if (element.UseLayoutRounding())
         {
-            return {};
+            // Snap each inset before layout rounds the total margin, keeping equal gaps equal.
+            margin.Top = RoundLayoutValue(element, margin.Top);
+            margin.Bottom = RoundLayoutValue(element, margin.Bottom);
         }
-        auto const margin = chrome.Margin();
-        const auto top = RoundLayoutValue(chrome, margin.Top);
-        // FrameworkElement rounds the total margin and the near-edge offset separately.
-        const auto height = RoundLayoutValue(chrome, static_cast<float>(margin.Top) + static_cast<float>(margin.Bottom));
-        return { 0.0, top, 0.0, height - top };
+        return margin;
     }
 
     inline bool IsKeyDown(winrt::VirtualKey key)

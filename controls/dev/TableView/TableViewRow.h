@@ -109,8 +109,8 @@ public:
     void EnableRowFocusInternal();
 
     void RefreshFrozenColumnLayout(double horizontalOffset, double leadingFrozenWidth);
-    double GetContentVerticalOffset() const { return m_contentVerticalOffset; }
     void RefreshDensity();
+    void RefreshDensityFocusVisualMargin();
     void RefreshCells();
 
     // Releases control-owned cell tooltips (recycle-out).
@@ -195,7 +195,7 @@ private:
     void InvalidateCellsCurrent();
     void UpdateVisualState(bool useTransitions);
     void RefreshCellVisualGeometry();
-    double m_contentVerticalOffset{ 0.0 };
+    void RefreshSelectionIndicatorMargin();
     struct CellVisualGeometry
     {
         winrt::Thickness focusMargin;
@@ -205,8 +205,14 @@ private:
     std::optional<CellVisualGeometry> m_cellVisualGeometry;
 
     tracker_ref<winrt::Panel> m_cellsHost{ this };
+    tracker_ref<winrt::Panel> m_verticalGridLinesHost{ this };
     tracker_ref<winrt::Border> m_gridLineBorder{ this };
     tracker_ref<winrt::FrameworkElement> m_rowChrome{ this };
+    tracker_ref<winrt::FrameworkElement> m_selectionIndicator{ this };
+    tracker_ref<winrt::Binding> m_densityFocusVisualMarginBinding{ this };
+    tracker_ref<winrt::Style> m_densityStyle{ this };
+    bool m_densityStyleInspected{ false };
+    bool m_styleSetsFocusVisualMargin{ false };
     // Transparent cell wrapper fill, created on first use and shared by this row's cells.
     winrt::Brush m_cellWrapperBackground{ nullptr };
     // Use auto_revoke for self-event subscriptions instead of manual token cleanup.

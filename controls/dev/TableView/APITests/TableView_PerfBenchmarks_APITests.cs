@@ -12,6 +12,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using Windows.Foundation;
 
 using WEX.Logging.Interop;
 using WEX.TestExecution;
@@ -23,14 +24,72 @@ using SortDescription = Microsoft.UI.Xaml.Data.SortDescription;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
-    // Timings of the CollectionViewSource shaping engine. Not part of a normal run:
-    // te.exe ... /select:"@Name='*CollectionViewPerfBenchmarks*'" /runIgnoredTests. Each result is logged as
+    // Timings of TableView containers and the CollectionViewSource shaping engine. Not part of a normal run:
+    // te.exe ... /name:"*CollectionViewPerfBenchmarks*" /runIgnoredTests. Each result is logged as
     // "BENCH|<scenario>|<items>|<milliseconds>".
     [TestClass]
     [TestProperty("Ignore", "True")]
     public class CollectionViewPerfBenchmarks : TableViewApiTestBase
     {
         private static readonly int[] s_sizes = { 10_000, 100_000 };
+
+        [TestMethod]
+        [TestProperty("Description", "Times repeated row preparation and group-header measurement without changing density or resource scopes.")]
+        public void BenchDensityContainerRefresh()
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var source = new CollectionViewSource { Source = MakeRows(40, 42) };
+                source.GroupDescriptions.Add(new PropertyGroupDescription(nameof(BenchRow.Team10)));
+                tableView = CreateTableView(source.View, headers: new[] { nameof(BenchRow.Name) });
+                tableView.Density = TableViewDensity.Compact;
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRealizedRows(tableView).First();
+                var header = FindVisualChildrenByType<TableViewGroupHeader>(tableView).First();
+                var style = new Style(typeof(TableViewRow));
+                for (int i = 0; i < 8; i++)
+                {
+                    style = new Style(typeof(TableViewRow)) { BasedOn = style };
+                    style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(i)));
+                }
+                row.Style = style;
+                Verify.IsTrue(style.IsSealed, "The benchmark must exercise reusable sealed-style inspection.");
+                var original = row.DataContext;
+                var items = new[] { new BenchRow(0, "First", 0), new BenchRow(1, "Second", 1) };
+                const int iterations = 200;
+                Action prepareRow = () =>
+                {
+                    for (int i = 0; i < iterations; i++)
+                    {
+                        row.DataContext = items[i % items.Length];
+                    }
+                };
+                Action measureHeader = () =>
+                {
+                    for (int i = 0; i < iterations; i++)
+                    {
+                        header.InvalidateMeasure();
+                        header.Measure(new Size(tableView.Width, double.PositiveInfinity));
+                    }
+                };
+                try
+                {
+                    prepareRow();
+                    measureHeader();
+                    Report("Density.RowRestamp", iterations, Median(prepareRow));
+                    Report("Density.GroupHeaderMeasure", iterations, Median(measureHeader));
+                }
+                finally
+                {
+                    row.DataContext = original;
+                }
+            });
+        }
 
         [TestMethod]
         [TestProperty("Description", "Times the first sort and a Refresh of a filtered, sorted view.")]
