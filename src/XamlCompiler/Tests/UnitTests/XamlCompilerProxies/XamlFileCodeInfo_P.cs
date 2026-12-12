@@ -90,5 +90,28 @@ namespace Win8Xaml.CompilerProxies
         {
             get { return (bool)_hasEventAssignmentsProperty.GetValue(_instance, null); }
         }
+
+        // Records an x:Property the way CompileXamlInternal.ProcessXProperty does after it strips <x:Properties>
+        // from the page, which the in-memory XAML DOM used by these tests doesn't do.
+        public void AddXProperty(string name, string fullTypeName, bool isReadOnly = false)
+        {
+            PropertyInfo xPropertyInfoProperty = _xamlFileCodeInfoType.GetProperty("XPropertyInfo");
+            object info = xPropertyInfoProperty.GetValue(_instance, null);
+            if (info == null)
+            {
+                info = new ProxyHelper("Microsoft.UI.Xaml.Markup.Compiler.xPropertyInfo").CreateInstance();
+                FieldInfo listField = info.GetType().GetField("xProperties");
+                listField.SetValue(info, Activator.CreateInstance(listField.FieldType));
+                xPropertyInfoProperty.SetValue(_instance, info);
+            }
+
+            object prop = new ProxyHelper("Microsoft.UI.Xaml.Markup.Compiler.xProperty").CreateInstance();
+            Type propType = prop.GetType();
+            propType.GetField("Name").SetValue(prop, name);
+            propType.GetField("FullTypeName").SetValue(prop, fullTypeName);
+            propType.GetField("IsReadOnly").SetValue(prop, isReadOnly);
+            propType.GetField("CodegenComment").SetValue(prop, "DummyFile.xaml");
+            ((IList)info.GetType().GetField("xProperties").GetValue(info)).Add(prop);
+        }
     }
 }
