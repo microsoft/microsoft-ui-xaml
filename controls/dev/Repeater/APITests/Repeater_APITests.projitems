@@ -26,6 +26,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Common\NonVirtualStackLayout.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Common\OrientationBasedMeasures.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Common\RecyclingViewGeneratorDerived.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Common\RepeaterApiTestGuard.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Common\Mocks\MockItemsSource.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Common\Mocks\MockStackLayout.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Common\Mocks\MockViewGenerator.cs" />
@@ -48,6 +49,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)RepeaterFocusTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RepeaterTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SelectionModelTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)LayoutContextAdapterTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)SelectionNodeTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ItemTemplateTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ItemsRepeaterScrollHostTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RepeaterApiContractTests.cs" />
