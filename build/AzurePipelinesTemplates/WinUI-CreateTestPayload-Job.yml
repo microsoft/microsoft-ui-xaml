@@ -7,6 +7,7 @@ parameters:
   pipelineKind: '' # can be: Nightly, CI, PR, BuildAndTest, TestLocalBuild, ValidateWindowsAppSDK
   testPayloadArtifactName: 'TestPayload'
   includeWinUIGallery: true
+  runArm64Tests: true
   compositionEngineType: ''
   wpfExcludedTestsManifestPath: ''
   # Statically instrument the product DLL(s) in the payload for code coverage. Default false so
@@ -86,16 +87,18 @@ jobs:
           buildPlatform: 'x64'
           buildOutput: 'amd64'
           normalizedConfiguration: 'fre'
-        23H2_arm64fre:
-          testOS: Win11-23H2
-          buildPlatform: 'arm64'
-          buildOutput: 'arm64'
-          normalizedConfiguration: 'fre'
-        23H2_arm64ecfre:
-          testOS: Win11-23H2
-          buildPlatform: 'arm64ec'
-          buildOutput: 'arm64ec'
-          normalizedConfiguration: 'fre'
+        # Match WinUI-RunScenarioTests-Stage.yml: only Nightly/Official consume arm64/arm64ec scenario payloads.
+        ${{ if and(in(parameters.pipelineKind, 'Nightly', 'Official'), eq(parameters.runArm64Tests, true)) }}:
+          23H2_arm64fre:
+            testOS: Win11-23H2
+            buildPlatform: 'arm64'
+            buildOutput: 'arm64'
+            normalizedConfiguration: 'fre'
+          23H2_arm64ecfre:
+            testOS: Win11-23H2
+            buildPlatform: 'arm64ec'
+            buildOutput: 'arm64ec'
+            normalizedConfiguration: 'fre'
 
   variables:
     - name: artifactsDir
