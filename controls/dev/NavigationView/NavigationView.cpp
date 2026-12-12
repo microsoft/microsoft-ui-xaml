@@ -6426,6 +6426,8 @@ bool NavigationView::IsVisible(const winrt::DependencyObject& obj)
 
 void NavigationView::OnSelectedItemLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable&)
 {
+    m_selectedItemLayoutUpdatedRevoker.revoke();
+
     if (m_isSelectionChangedPending)
     {
         m_isSelectionChangedPending = false;
@@ -6436,13 +6438,24 @@ void NavigationView::OnSelectedItemLayoutUpdated(const winrt::IInspectable& send
         m_pendingSelectionChangedItem = nullptr;
         m_pendingSelectionChangedDirection = NavigationRecommendedTransitionDirection::Default;
 
-        m_selectedItemLayoutUpdatedRevoker.revoke();
-
         if (auto const nvi = NavigationViewItemOrSettingsContentFromData(item))
         {
             AnimateSelectionChanged(nvi);
         }
 
         RaiseSelectionChangedEvent(item, IsSettingsItem(item), direction);
+    }
+    else if (SelectedItem())
+    {
+        // The Low-priority fallback in CompletePendingSelectionChange can run before layout realizes the selected item's
+        // container (e.g. an Expanding handler selects a child of the expanding parent). It then lit the lowest realized
+        // ancestor before RaiseSelectionChangedEvent realized the container, so move the indicator to it now.
+        if (auto const container = FindLowestLevelContainerToDisplaySelectionIndicator())
+        {
+            if (winrt::get_self<NavigationViewItem>(container)->GetSelectionIndicator() != m_activeIndicator.get())
+            {
+                AnimateSelectionChanged(container);
+            }
+        }
     }
 }
