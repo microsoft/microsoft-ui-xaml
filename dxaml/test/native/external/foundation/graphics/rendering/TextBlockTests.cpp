@@ -41,6 +41,84 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Foundation { namespace Graphics {
 
 
+        namespace
+        {
+            struct CapturedPixels
+            {
+                std::vector<uint32_t> pixels; // BGRA, premultiplied
+                int width = 0;
+                int height = 0;
+
+                uint32_t At(int x, int y) const
+                {
+                    return pixels[static_cast<size_t>(y) * width + x];
+                }
+            };
+
+            struct CaptureState
+            {
+                Microsoft::UI::Xaml::Media::Imaging::RenderTargetBitmap^ bitmap = nullptr;
+                IBuffer^ buffer = nullptr;
+                bool rendered = false;
+            };
+
+            CapturedPixels CaptureElement(UIElement^ element)
+            {
+                auto state = std::make_shared<CaptureState>();
+                auto renderedEvent = std::make_shared<Event>();
+                auto pixelsEvent = std::make_shared<Event>();
+
+                RunOnUIThread([&]()
+                {
+                    state->bitmap = ref new Microsoft::UI::Xaml::Media::Imaging::RenderTargetBitmap();
+                    auto renderOperation = state->bitmap->RenderAsync(element);
+                    renderOperation->Completed = ref new wf::AsyncActionCompletedHandler(
+                        [state, renderedEvent](wf::IAsyncAction^, wf::AsyncStatus status)
+                        {
+                            state->rendered = (status == wf::AsyncStatus::Completed);
+                            renderedEvent->Set();
+                        });
+                });
+                renderedEvent->WaitForDefault();
+                VERIFY_IS_TRUE(state->rendered);
+
+                RunOnUIThread([&]()
+                {
+                    auto pixelsOperation = state->bitmap->GetPixelsAsync();
+                    pixelsOperation->Completed = ref new wf::AsyncOperationCompletedHandler<IBuffer^>(
+                        [state, pixelsEvent](wf::IAsyncOperation<IBuffer^>^ operation, wf::AsyncStatus status)
+                        {
+                            if (status == wf::AsyncStatus::Completed)
+                            {
+                                state->buffer = operation->GetResults();
+                            }
+                            pixelsEvent->Set();
+                        });
+                });
+                pixelsEvent->WaitForDefault();
+
+                CapturedPixels captured;
+                RunOnUIThread([&]()
+                {
+                    VERIFY_IS_NOT_NULL(state->buffer);
+                    captured.width = state->bitmap->PixelWidth;
+                    captured.height = state->bitmap->PixelHeight;
+                    VERIFY_ARE_EQUAL(static_cast<unsigned int>(captured.width * captured.height * 4), state->buffer->Length);
+
+                    auto bytes = ref new Platform::Array<byte>(state->buffer->Length);
+                    DataReader::FromBuffer(state->buffer)->ReadBytes(bytes);
+                    captured.pixels.resize(bytes->Length / 4);
+                    for (unsigned int i = 0; i < bytes->Length; i += 4)
+                    {
+                        captured.pixels[i / 4] = (bytes[i + 3] << 24) | (bytes[i + 2] << 16) | (bytes[i + 1] << 8) | bytes[i];
+                    }
+                    state->bitmap = nullptr;
+                    state->buffer = nullptr;
+                });
+                return captured;
+            }
+        }
+
         Platform::String^ TextBlockTests::GetResourcesPath() const
         {
             return GetPackageFolder() + L"resources\\native\\external\\foundation\\graphics\\rendering\\";
@@ -189,6 +267,94 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
             TestServices::WindowHelper->WaitForIdle();
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: verify that underlines and strikethroughs take the Opacity
+        // of the text's brush, as the glyphs do.
+        //------------------------------------------------------------------------
+        void TextBlockTests::TextDecorationsTakeBrushOpacity()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                rootPanel = safe_cast<StackPanel^>(XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='24'/>"
+                    L"    </Style>"
+                    L"    <Style TargetType='RichTextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='24'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='opaqueRun'><Run Text='Hello text' TextDecorations='Underline'><Run.Foreground><SolidColorBrush Color='Red'/></Run.Foreground></Run></TextBlock>"
+                    L"  <TextBlock x:Name='hiddenRun'><Run Text='Hello text' TextDecorations='Underline Strikethrough'><Run.Foreground><SolidColorBrush Color='Red' Opacity='0'/></Run.Foreground></Run></TextBlock>"
+                    L"  <TextBlock x:Name='hiddenText' Text='Hello text' TextDecorations='Underline Strikethrough'><TextBlock.Foreground><SolidColorBrush Color='Red' Opacity='0'/></TextBlock.Foreground></TextBlock>"
+                    L"  <TextBlock x:Name='halfRun'><Run Text='Hello text' TextDecorations='Underline Strikethrough'><Run.Foreground><SolidColorBrush Color='Red' Opacity='0.5'/></Run.Foreground></Run></TextBlock>"
+                    L"  <TextBlock x:Name='halfLink'><Hyperlink><Hyperlink.Foreground><SolidColorBrush Color='Red' Opacity='0.5'/></Hyperlink.Foreground><Run Text='Hello text'/></Hyperlink></TextBlock>"
+                    L"  <RichTextBlock x:Name='opaqueRich'><Paragraph><Run Text='Hello text' TextDecorations='Underline'><Run.Foreground><SolidColorBrush Color='Red'/></Run.Foreground></Run></Paragraph></RichTextBlock>"
+                    L"  <RichTextBlock x:Name='hiddenRich'><Paragraph><Run Text='Hello text' TextDecorations='Underline Strikethrough'><Run.Foreground><SolidColorBrush Color='Red' Opacity='0'/></Run.Foreground></Run></Paragraph></RichTextBlock>"
+                    L"  <RichTextBlock x:Name='halfRich'><Paragraph><Run Text='Hello text' TextDecorations='Underline Strikethrough'><Run.Foreground><SolidColorBrush Color='Red' Opacity='0.5'/></Run.Foreground></Run></Paragraph></RichTextBlock>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // The highest alpha in the capture of a TextBlock or RichTextBlock. At opacity 0.5 a glyph or a line alone gives 128, and a line crossing a
+            // glyph 192; only a line drawn at full opacity gives 255.
+            auto maxAlpha = [&](Platform::String^ name)
+            {
+                UIElement^ element = nullptr;
+                RunOnUIThread([&]()
+                {
+                    element = safe_cast<UIElement^>(rootPanel->FindName(name));
+                });
+                const CapturedPixels captured = CaptureElement(element);
+                VERIFY_IS_GREATER_THAN(captured.width, 0);
+                uint32_t result = 0;
+                for (const uint32_t pixel : captured.pixels)
+                {
+                    result = (std::max)(result, pixel >> 24);
+                }
+                LOG_OUTPUT(L"%s: %dx%d pixels, highest alpha %u", name->Data(), captured.width, captured.height, result);
+                return result;
+            };
+
+            // Every block is measured before the checks, so each value is logged.
+            const uint32_t opaqueRun = maxAlpha(L"opaqueRun");
+            const uint32_t hiddenRun = maxAlpha(L"hiddenRun");
+            const uint32_t hiddenText = maxAlpha(L"hiddenText");
+            const uint32_t halfRun = maxAlpha(L"halfRun");
+            const uint32_t halfLink = maxAlpha(L"halfLink");
+            const uint32_t opaqueRich = maxAlpha(L"opaqueRich");
+            const uint32_t hiddenRich = maxAlpha(L"hiddenRich");
+            const uint32_t halfRich = maxAlpha(L"halfRich");
+
+            VERIFY_ARE_EQUAL(255u, opaqueRun, L"An opaque brush draws fully covered pixels");
+            VERIFY_IS_LESS_THAN_OR_EQUAL(hiddenRun, 2u, L"A Run with a transparent brush draws nothing, lines included");
+            VERIFY_IS_LESS_THAN_OR_EQUAL(hiddenText, 2u, L"Text with a transparent brush draws nothing, lines included");
+            VERIFY_IS_LESS_THAN(halfRun, 240u, L"A Run's lines take the brush's opacity of 0.5: no pixel is fully covered");
+            VERIFY_IS_GREATER_THAN(halfRun, 160u, L"The lines are still drawn: where the strikethrough crosses a glyph, both cover the pixel");
+            VERIFY_IS_LESS_THAN(halfLink, 240u, L"A Hyperlink's underline takes the brush's opacity of 0.5: no pixel is fully covered");
+            VERIFY_ARE_EQUAL(255u, opaqueRich, L"RichTextBlock: an opaque brush draws fully covered pixels");
+            VERIFY_IS_LESS_THAN_OR_EQUAL(hiddenRich, 2u, L"RichTextBlock: a transparent brush draws nothing, lines included");
+            VERIFY_IS_LESS_THAN(halfRich, 240u, L"RichTextBlock: the lines take the brush's opacity of 0.5");
+            VERIFY_IS_GREATER_THAN(halfRich, 160u, L"RichTextBlock: the lines are still drawn");
+
+            // The opacity changed from code after the text is shown.
+            RunOnUIThread([&]()
+            {
+                auto run = safe_cast<Run^>(safe_cast<TextBlock^>(rootPanel->FindName(L"opaqueRun"))->Inlines->GetAt(0));
+                safe_cast<SolidColorBrush^>(run->Foreground)->Opacity = 0.0;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_IS_LESS_THAN_OR_EQUAL(maxAlpha(L"opaqueRun"), 2u, L"An opacity set to 0 from code hides the line too");
         }
 
         void TextBlockTests::ChangeTextDecorations()
