@@ -13,7 +13,8 @@ namespace CustomAppXaml
     /// <summary>
     /// Provides application-specific behavior to supplement the default Application class.
     /// </summary>
-    public partial class CustomApp : Application
+    // Internal on purpose: the generated CustomApp partials must not force public (#10099).
+    internal partial class CustomApp : Application
     {
         /// <summary>
         /// Initializes the singleton application object.  This is the first line of authored code

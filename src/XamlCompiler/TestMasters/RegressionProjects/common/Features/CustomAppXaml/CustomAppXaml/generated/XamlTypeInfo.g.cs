@@ -12,7 +12,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace CustomAppXaml
 {
-    public partial class CustomApp : global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
+    partial class CustomApp : global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
     {
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
         private global::CustomAppXaml.CustomAppXaml_XamlTypeInfo.XamlMetaDataProvider __appProvider;
