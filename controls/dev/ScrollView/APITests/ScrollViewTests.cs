@@ -291,6 +291,178 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: a ScrollView whose template has a vertical ScrollBar part and a PART_ScrollBarsSeparator, but no
+        //           PART_HorizontalScrollBar, with both HorizontalScrollBarVisibility and VerticalScrollBarVisibility set to Visible,
+        //           auto-hiding scroll controllers (test hook) and no mouse over the control. It is loaded, disabled and enabled again.
+        // Expected: both computed scroll bar visibilities are Visible, so the separator part is made Visible; the vertical ScrollBar
+        //           part is driven by the ScrollView (Maximum = ScrollableHeight, ViewportSize = ViewportHeight); the
+        //           ScrollBarsSeparatorStates group is ScrollBarsSeparatorCollapsed while enabled and
+        //           ScrollBarsSeparatorCollapsedDisabled while disabled (ScrollBarsSeparatorCollapsedWithoutAnimation /
+        //           ScrollBarsSeparatorCollapsed when OS animations are off), i.e. the auto-hiding separator is not expanded.
+        // A failure means: ScrollView::UpdateScrollControllersSeparatorVisualState (with AreBothScrollControllersVisible and
+        //           SharedHelpers::IsAncestor) mishandles a template that lacks one scroll controller, or the remaining
+        //           ScrollBar part is no longer driven.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a ScrollView template without a horizontal scroll bar part drives its vertical ScrollBar and keeps the auto-hiding scroll bars separator collapsed.")]
+        public void VerifyScrollBarsSeparatorStaysCollapsedWithoutHorizontalScrollBarPart()
+        {
+            if (!PlatformConfiguration.IsDebugBuildConfiguration() && !new UISettings().AutoHideScrollBars)
+            {
+                // The ScrollViewTestHooks auto-hide override is only read by debug product builds; without it, scroll controllers
+                // auto-hide only when the OS setting says so.
+                Log.Warning("Test is disabled on release builds when the OS does not auto-hide scroll bars.");
+                return;
+            }
+
+            ScrollView scrollView = null;
+            Rectangle rectangleScrollViewContent = null;
+            AutoResetEvent scrollViewLoadedEvent = new AutoResetEvent(false);
+            bool animationsEnabled = new UISettings().AnimationsEnabled;
+            Exception uiException = null;
+
+            string GetSeparatorState()
+            {
+                Grid root = VisualTreeHelper.GetChild(scrollView, 0) as Grid;
+                Verify.IsNotNull(root, "Template root");
+                foreach (VisualStateGroup group in VisualStateManager.GetVisualStateGroups(root))
+                {
+                    if (group.Name == "ScrollBarsSeparatorStates")
+                    {
+                        return group.CurrentState?.Name;
+                    }
+                }
+                return null;
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                rectangleScrollViewContent = new Rectangle();
+                scrollView = new ScrollView
+                {
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Visible,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
+                    Template = (ControlTemplate)XamlReader.Load(TestUtilities.ProcessTestXamlForRepo(
+                        @"<ControlTemplate
+                            xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                            xmlns:controls='using:Microsoft.UI.Xaml.Controls'
+                            xmlns:primitives='using:Microsoft.UI.Xaml.Controls.Primitives'
+                            TargetType='controls:ScrollView'>
+                            <Grid x:Name='PART_Root'>
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name='ScrollBarsSeparatorStates'>
+                                        <VisualState x:Name='ScrollBarsSeparatorCollapsed' />
+                                        <VisualState x:Name='ScrollBarsSeparatorCollapsedDisabled' />
+                                        <VisualState x:Name='ScrollBarsSeparatorExpanded' />
+                                        <VisualState x:Name='ScrollBarsSeparatorDisplayedWithoutAnimation' />
+                                        <VisualState x:Name='ScrollBarsSeparatorExpandedWithoutAnimation' />
+                                        <VisualState x:Name='ScrollBarsSeparatorCollapsedWithoutAnimation' />
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width='*' />
+                                    <ColumnDefinition Width='Auto' />
+                                </Grid.ColumnDefinitions>
+                                <primitives:ScrollPresenter
+                                    x:Name='PART_ScrollPresenter'
+                                    Content='{TemplateBinding Content}' />
+                                <primitives:ScrollBar
+                                    x:Name='PART_VerticalScrollBar'
+                                    Grid.Column='1'
+                                    Orientation='Vertical' />
+                                <Border
+                                    x:Name='PART_ScrollBarsSeparator'
+                                    Grid.Column='1'
+                                    Width='12'
+                                    Height='12'
+                                    VerticalAlignment='Bottom' />
+                            </Grid>
+                        </ControlTemplate>")),
+                };
+            });
+
+            using (ScrollViewTestHooksHelper scrollViewTestHooksHelper = new ScrollViewTestHooksHelper(scrollView, autoHideScrollControllers: true))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    SetupDefaultUI(scrollView, rectangleScrollViewContent, scrollViewLoadedEvent);
+                });
+
+                WaitForEvent("Waiting for Loaded event", scrollViewLoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    try
+                    {
+                        Log.Comment($"OS animations enabled: {animationsEnabled}");
+                        var verticalScrollBar = VisualTreeUtils.FindVisualChildByName(scrollView, "PART_VerticalScrollBar") as Microsoft.UI.Xaml.Controls.Primitives.ScrollBar;
+                        Verify.IsNotNull(verticalScrollBar, "PART_VerticalScrollBar");
+                        Verify.IsNull(VisualTreeUtils.FindVisualChildByName(scrollView, "PART_HorizontalScrollBar"), "The template has no PART_HorizontalScrollBar");
+                        Verify.AreEqual(Visibility.Visible, scrollView.ComputedHorizontalScrollBarVisibility, "HorizontalScrollBarVisibility=Visible");
+                        Verify.AreEqual(Visibility.Visible, scrollView.ComputedVerticalScrollBarVisibility, "VerticalScrollBarVisibility=Visible");
+                        var separator = VisualTreeUtils.FindVisualChildByName(scrollView, "PART_ScrollBarsSeparator") as UIElement;
+                        Verify.IsNotNull(separator, "PART_ScrollBarsSeparator");
+                        Verify.AreEqual(Visibility.Visible, separator.Visibility, "Both computed scroll bar visibilities are Visible, so the separator part is made Visible");
+                        Verify.IsTrue(scrollView.ScrollableHeight > 0, $"Precondition: the content is taller than the viewport (ScrollableHeight={scrollView.ScrollableHeight})");
+                        Verify.AreEqual(scrollView.ScrollableHeight, verticalScrollBar.Maximum, "The vertical ScrollBar part's Maximum is the ScrollView's ScrollableHeight");
+                        Verify.AreEqual(scrollView.ViewportHeight, verticalScrollBar.ViewportSize, "The vertical ScrollBar part's ViewportSize is the ScrollView's ViewportHeight");
+
+                        Verify.AreEqual(animationsEnabled ? "ScrollBarsSeparatorCollapsed" : "ScrollBarsSeparatorCollapsedWithoutAnimation", GetSeparatorState(),
+                            "Enabled: the separator stays collapsed");
+
+                        Log.Comment("Disabling the ScrollView.");
+                        scrollView.IsEnabled = false;
+                        scrollView.UpdateLayout();
+                    }
+                    catch (Exception e)
+                    {
+                        uiException = e;
+                    }
+                });
+                IdleSynchronizer.Wait();
+                Verify.IsNull(uiException, "Loading a ScrollView without a horizontal scroll bar part must not throw: " + uiException);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    try
+                    {
+                        Verify.AreEqual(animationsEnabled ? "ScrollBarsSeparatorCollapsedDisabled" : "ScrollBarsSeparatorCollapsed", GetSeparatorState(),
+                            "Disabled: the separator stays collapsed");
+
+                        Log.Comment("Enabling the ScrollView.");
+                        scrollView.IsEnabled = true;
+                        scrollView.UpdateLayout();
+                    }
+                    catch (Exception e)
+                    {
+                        uiException = e;
+                    }
+                });
+                IdleSynchronizer.Wait();
+                Verify.IsNull(uiException, "Disabling the ScrollView must not throw: " + uiException);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    try
+                    {
+                        Verify.AreEqual(animationsEnabled ? "ScrollBarsSeparatorCollapsed" : "ScrollBarsSeparatorCollapsedWithoutAnimation", GetSeparatorState(),
+                            "Enabled again: the separator stays collapsed");
+                    }
+                    catch (Exception e)
+                    {
+                        uiException = e;
+                    }
+                    finally
+                    {
+                        Content = null;
+                    }
+                });
+                IdleSynchronizer.Wait();
+                Verify.IsNull(uiException, "Re-enabling the ScrollView must not throw: " + uiException);
+            }
+        }
+
         [TestMethod]
         [TestProperty("Description", "Verifies the ScrollPresenter attached properties.")]
         public void VerifyPropertyValuesAfterTemplateApplication()
