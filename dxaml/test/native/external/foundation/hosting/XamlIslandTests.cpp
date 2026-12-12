@@ -4142,6 +4142,141 @@ void XamlIslandTests::ValidateUiaConcurrentWithIslandClose()
     }
 }
 
+// Issue #11139: a UIA client thread walks the island's UIA tree reading BoundingRectangle, then hit-tests it with
+// ElementFromPoint, while the island's UI thread runs in the given apartment. XAML's providers report
+// ProviderOptions_UseComThreading and aren't agile, so COM runs these calls on an STA UI thread. When the UI thread is
+// in the MTA, COM calls CUIAWindow directly on the client thread, and before the fix
+// CUIAWindow::get_BoundingRectangle / ElementProviderFromPoint -> CXamlIslandRoot::GetScreenOffset read the
+// thread-affine ContentIsland there and the process failed fast with RPC_E_WRONG_THREAD.
+static void RunUiaBoundsQueryFromWorkerThread(
+    XamlIslandTests* tests,
+    RO_INIT_TYPE uiThreadInitType)
+{
+    const bool isStaUIThread = (uiThreadInitType == RO_INIT_SINGLETHREADED);
+
+    XamlIslandTestHelper testHelper(tests);
+    testHelper.StartAppOnCurrentThread();
+    testHelper.StartAndPrepNewUIThreadWithWindow(uiThreadInitType);
+
+    IslandHelper^ ih;
+    HWND dwxsHwnd {};
+
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        APTTYPE aptType {};
+        APTTYPEQUALIFIER aptQualifier {};
+        VERIFY_SUCCEEDED(::CoGetApartmentType(&aptType, &aptQualifier));
+        LOG_OUTPUT(L"Island UI thread apartment type: %d", static_cast<int>(aptType));
+        VERIFY_ARE_EQUAL(isStaUIThread, aptType == APTTYPE_STA || aptType == APTTYPE_MAINSTA);
+
+        ih = IslandHelper::CreateOnCurrentThreadAndNewWindow(tests->GetWindowClassAtom());
+        VERIFY_IS_NOT_NULL(ih);
+        auto dwxs = safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource);
+
+        auto sp = ref new StackPanel();
+        sp->Width = 300;
+        sp->Height = 300;
+        sp->Background = ref new SolidColorBrush(ColorHelper::FromArgb(0xff, 0xff, 0xff, 0xff));
+        auto btn = ref new Button();
+        btn->Content = L"Btn";
+        sp->Children->Append(btn);
+        dwxs->Content = sp;
+
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId { dwxs->SiteBridge->WindowId.Value },
+            &dwxsHwnd));
+    });
+    LowBudgetWaitForIdle(ih);
+    VERIFY_IS_TRUE(dwxsHwnd != nullptr);
+
+    bool workerFinished = false;
+    bool allBoundsSucceeded = true;
+    bool foundButton = false;
+    HRESULT fromPointResult = E_PENDING;
+
+    wil::unique_handle worker = RunOnNewThread([dwxsHwnd, &workerFinished, &allBoundsSucceeded, &foundButton, &fromPointResult]()
+    {
+        VERIFY_SUCCEEDED(::CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+        {
+            wrl::ComPtr<IUIAutomation> automation;
+            VERIFY_SUCCEEDED(::CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation)));
+
+            wrl::ComPtr<IUIAutomationElement> root;
+            VERIFY_SUCCEEDED(automation->ElementFromHandle(dwxsHwnd, &root));
+
+            wrl::ComPtr<IUIAutomationTreeWalker> walker;
+            VERIFY_SUCCEEDED(automation->get_RawViewWalker(&walker));
+
+            // Walk the raw view depth-first, the way automation clients do, reading each element's bounds.
+            std::vector<std::pair<wrl::ComPtr<IUIAutomationElement>, int>> stack;
+            stack.emplace_back(root, 0);
+            while (!stack.empty())
+            {
+                auto [element, depth] = stack.back();
+                stack.pop_back();
+
+                RECT bounds {};
+                const HRESULT boundsResult = element->get_CurrentBoundingRectangle(&bounds);
+                BSTR name = nullptr;
+                element->get_CurrentName(&name);
+                LOG_OUTPUT(L"Worker: depth %d '%s' BoundingRectangle hr=0x%08x {%d,%d,%d,%d}",
+                    depth, name ? name : L"", boundsResult, bounds.left, bounds.top, bounds.right, bounds.bottom);
+                allBoundsSucceeded = allBoundsSucceeded && SUCCEEDED(boundsResult);
+                foundButton = foundButton || (name && wcscmp(name, L"Btn") == 0);
+                ::SysFreeString(name);
+
+                if (depth >= 8) { continue; }
+                wrl::ComPtr<IUIAutomationElement> child;
+                walker->GetFirstChildElement(element.Get(), &child);
+                while (child)
+                {
+                    stack.emplace_back(child, depth + 1);
+                    wrl::ComPtr<IUIAutomationElement> next;
+                    walker->GetNextSiblingElement(child.Get(), &next);
+                    child = next;
+                }
+            }
+
+            RECT windowRect {};
+            ::GetWindowRect(dwxsHwnd, &windowRect);
+            POINT center { (windowRect.left + windowRect.right) / 2, (windowRect.top + windowRect.bottom) / 2 };
+            wrl::ComPtr<IUIAutomationElement> hit;
+            fromPointResult = automation->ElementFromPoint(center, &hit);
+            LOG_OUTPUT(L"Worker: ElementFromPoint(%d,%d) hr=0x%08x", center.x, center.y, fromPointResult);
+        }
+        ::CoUninitialize();
+        workerFinished = true;
+    });
+    WaitForSingleObjectWithTimeout(worker);
+
+    VERIFY_IS_TRUE(workerFinished, L"The UIA client thread must finish its walk and hit test.");
+
+    if (isStaUIThread)
+    {
+        // COM runs every provider call on the UI thread, so XAML serves the whole tree.
+        VERIFY_IS_TRUE(foundButton, L"The walk must reach the Button's XAML provider.");
+        VERIFY_IS_TRUE(allBoundsSucceeded);
+        VERIFY_SUCCEEDED(fromPointResult);
+    }
+
+    // The process survived, and the island's UI thread still runs.
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        CloseObject(safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource));
+    });
+    LowBudgetWaitForIdle(ih);
+}
+
+void XamlIslandTests::ValidateCrossThreadUiaBoundsWithStaUIThread()
+{
+    RunUiaBoundsQueryFromWorkerThread(this, RO_INIT_SINGLETHREADED);
+}
+
+void XamlIslandTests::ValidateCrossThreadUiaBoundsWithMtaUIThread()
+{
+    RunUiaBoundsQueryFromWorkerThread(this, RO_INIT_MULTITHREADED);
+}
+
 void XamlIslandTests::ValidateDispatcherShutdownModeInIslandsApp()
 {
     XamlIslandTestHelper testHelper(this);

@@ -215,6 +215,16 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Regression test: a UIA query racing with XamlIsland::Close must not AV inside CXamlIslandRoot::GetScreenOffset / CUIAWindow::get_BoundingRectangle.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ValidateCrossThreadUiaBoundsWithStaUIThread)
+        TEST_METHOD_PROPERTY(L"Description", L"Issue #11139: with an STA island UI thread, UIA BoundingRectangle and ElementFromPoint from an MTA client thread are marshaled to the UI thread and succeed.")
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateCrossThreadUiaBoundsWithMtaUIThread)
+        TEST_METHOD_PROPERTY(L"Description", L"Issue #11139: with an MTA island UI thread, the same UIA queries arrive on the client thread; XAML must fail them cleanly instead of failing fast.")
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+    END_TEST_METHOD()
+
     TEST_METHOD(ValidateDispatcherShutdownModeInIslandsApp)
     TEST_METHOD(ValidateDispatcherShutdownModeInDesktopApp)
 
