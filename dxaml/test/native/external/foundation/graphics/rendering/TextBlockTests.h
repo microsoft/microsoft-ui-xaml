@@ -95,6 +95,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(BaselineOffsetIncludesPadding)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that BaselineOffset includes the top Padding, on the fast path as on the slow path")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(EmptyTextBlockMeasure)
                 TEST_METHOD_PROPERTY(L"Description", L"Validate empty TextBlock meausre.")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
