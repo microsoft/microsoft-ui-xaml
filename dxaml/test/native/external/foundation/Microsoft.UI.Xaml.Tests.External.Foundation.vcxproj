@@ -191,8 +191,8 @@
     <ClInclude Include="shell\LockScreenTests.h" />
     <ClInclude Include="shell\StartMenuTests.h" />
     <ClInclude Include="stowed\StowedExceptionTests.h" />
-    <ClInclude Include="text\CompositeFontFamilyIntegrationTests.h" />
     <ClInclude Include="text\ContextMenuTests.h" />
+    <ClInclude Include="text\CompositeFontFamilyIntegrationTests.h" />
     <ClInclude Include="text\FloatieContextMenuTests.h" />
     <ClInclude Include="text\HyperlinkInTextTests.h" />
     <ClInclude Include="text\InputScopeTests.h" />
@@ -212,9 +212,9 @@
     <ClInclude Include="text\TextControlsExpansionTests.h" />
     <ClInclude Include="text\TextControlsRenderingTests.h" />
     <ClInclude Include="text\TextControlsSizingTests.h" />
-    <ClInclude Include="text\TextFontFallBack.h" />
     <ClInclude Include="text\TextSegmentAnalysisIntegrationTests.h" />
     <ClInclude Include="text\WinTextCoreNumberSubstitutionIntegrationTests.h" />
+    <ClInclude Include="text\TextFontFallBack.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="graphics\animation\DoubleAnimationTests.cpp" />
@@ -349,8 +349,8 @@
     <ClCompile Include="shell\StartMenuTests.cpp" />
     <ClCompile Include="shell\ThemingTests.cpp" />
     <ClCompile Include="stowed\StowedExceptionTests.cpp" />
-    <ClCompile Include="text\CompositeFontFamilyIntegrationTests.cpp" />
     <ClCompile Include="text\ContextMenuTests.cpp" />
+    <ClCompile Include="text\CompositeFontFamilyIntegrationTests.cpp" />
     <ClCompile Include="text\FloatieContextMenuTests.cpp" />
     <ClCompile Include="text\InputScopeTests.cpp" />
     <ClCompile Include="text\MisspellingWavyLinesTests.cpp" />

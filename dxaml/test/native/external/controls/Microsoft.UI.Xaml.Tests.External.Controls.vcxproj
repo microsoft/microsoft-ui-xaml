@@ -189,8 +189,8 @@
     <ClInclude Include="relativepanel\RelativePanelIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxAutomationIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxHostIntegrationTests.h" />
-    <ClInclude Include="richeditbox\RichEditBoxIntegrationTests.h" />
     <ClInclude Include="richtextblock\PageNodeLayoutIntegrationTests.h" />
+    <ClInclude Include="richeditbox\RichEditBoxIntegrationTests.h" />
     <ClInclude Include="richtextblock\RichTextBlockIntegrationTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerInFlipViewTests.h" />
     <ClInclude Include="scrollviewer\ScrollViewerInGridViewTests.h" />
@@ -328,9 +328,9 @@
     <ClCompile Include="stackpanel\StackPanelIntegrationTests.cpp" />
     <ClCompile Include="symbolicon\SymbolIconIntegrationTests.cpp" />
     <ClCompile Include="textblock\TextBlockIntegrationTests.cpp" />
-    <ClCompile Include="textbox\ContextMenuEventArgsIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxBaseInputIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxBaseStateIntegrationTests.cpp" />
+    <ClCompile Include="textbox\ContextMenuEventArgsIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxAutomationIntegrationTests.cpp" />
     <ClCompile Include="timepicker\TimePickerIntegrationTests.cpp" />
