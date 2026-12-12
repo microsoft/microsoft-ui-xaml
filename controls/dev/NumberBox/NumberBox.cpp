@@ -123,8 +123,28 @@ void NumberBox::Value(double value)
     // unfortunately. x:Bind is recommended over Binding anyway due to its perf and debuggability benefits.
     if (!std::isnan(value) || !std::isnan(Value()))
     {
+        // Remember the requested value even when it equals the current (coerced) Value, which raises no property
+        // change. Skip CoerceValue's own set, and x:Bind TwoWay write-back echoes that arrive while a set is in progress.
+        if (!m_coercingValue && !m_settingValue)
+        {
+            m_uncoercedValue = value;
+        }
+
+        const auto wasSettingValue = m_settingValue;
+        auto scopeGuard = gsl::finally([this, wasSettingValue]()
+        {
+            m_settingValue = wasSettingValue;
+        });
+        m_settingValue = true;
+
         static_cast<NumberBox*>(this)->SetValue(s_ValueProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
+}
+
+void NumberBox::SetValueFromUserInput(double value)
+{
+    Value(value);
+    m_uncoercedValue = Value();
 }
 
 double NumberBox::Value()
@@ -242,6 +262,16 @@ void NumberBox::OnTextBoxLoaded(winrt::IInspectable const&, winrt::RoutedEventAr
 
 void NumberBox::OnValuePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
+    if (m_coercingValue)
+    {
+        // This change is CoerceValue clamping the requested value; keep the requested value.
+        m_coercingValue = false;
+    }
+    else
+    {
+        m_uncoercedValue = Value();
+    }
+
     // This handler may change Value; don't send extra events in that case.
     if (!m_valueUpdating)
     {
@@ -458,19 +488,27 @@ void NumberBox::CoerceMaximum()
 
 void NumberBox::CoerceValue()
 {
-    // Validate that the value is in bounds
-    const auto value = Value();
-    if (!std::isnan(value) && !IsInBounds(value) && ValidationMode() == winrt::NumberBoxValidationMode::InvalidInputOverwritten)
+    // Coerce the requested value rather than the current one, which may have been clamped by earlier bounds.
+    const auto value = m_uncoercedValue;
+    if (!std::isnan(value) && ValidationMode() == winrt::NumberBoxValidationMode::InvalidInputOverwritten)
     {
-        // Coerce value to be within range
-        const auto max = Maximum();
-        if (value > max)
+        auto coercedValue = value;
+        if (!IsInBounds(value))
         {
-            Value(max);
+            // Coerce value to be within range
+            const auto max = Maximum();
+            coercedValue = value > max ? max : Minimum();
         }
-        else
+
+        if (coercedValue != Value())
         {
-            Value(Minimum());
+            auto scopeGuard = gsl::finally([this]()
+            {
+                m_coercingValue = false;
+            });
+            m_coercingValue = true;
+
+            Value(coercedValue);
         }
     }
 }
@@ -513,7 +551,7 @@ void NumberBox::ValidateInput()
                 }
                 else
                 {
-                    Value(value.Value());
+                    SetValueFromUserInput(value.Value());
                 }
             }
         }
@@ -621,7 +659,7 @@ void NumberBox::StepValue(double change)
             }
         }
 
-        Value(newVal);
+        SetValueFromUserInput(newVal);
 
         // We don't want the caret to move to the front of the text for example when using the up/down arrows
         // to change the numberbox value.

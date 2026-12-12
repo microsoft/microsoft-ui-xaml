@@ -36,6 +36,10 @@ public:
     void Value(double value);
     double Value();
 
+    // Sets Value from user input (TextBox, spin buttons, keys, UI Automation). Unlike a value set by the app or a
+    // binding, user input keeps its coerced value when Minimum or Maximum change later.
+    void SetValueFromUserInput(double value);
+
     // IUIElement
     virtual winrt::AutomationPeer OnCreateAutomationPeer();
 
@@ -100,6 +104,13 @@ private:
 
     bool m_valueUpdating{ false };
     bool m_textUpdating{ false };
+    bool m_coercingValue{ false };
+    bool m_settingValue{ false };
+
+    // The last Value set by the app or a binding, before it was coerced into [Minimum, Maximum]. Coercion starts
+    // from it, so a Value clamped by bounds that later change (e.g. a recycled ListView container that gets its new
+    // Value before its new Minimum) is restored instead of keeping the stale clamp.
+    double m_uncoercedValue{ std::numeric_limits<double>::quiet_NaN() };
 
     winrt::SignificantDigitsNumberRounder m_displayRounder{};
 
