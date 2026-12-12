@@ -314,12 +314,9 @@ IFACEMETHODIMP ContentDialog::OnApplyTemplate()
                 {
                     // A dialog in the tree usually gets its template before ShowAsync. Keep the part so that ShowAsync in Popup
                     // placement hosts it, with its {ThemeResource} Fill, instead of a code-behind Rectangle whose brush is looked
-                    // up once and can't follow theme changes. A m_tpPopup made for an earlier code-behind Rectangle has
-                    // transitions that target that Rectangle, so let PreparePopup make a new one.
-                    if (m_tpSmokeLayer)
-                    {
-                        IFC_RETURN(DiscardPopup());
-                    }
+                    // up once and can't follow theme changes. m_tpPopup, if any, has transitions that target the previous smoke
+                    // layer, so let PreparePopup make a new one.
+                    IFC_RETURN(DiscardPopup());
 
                     SetPtrValueWithQIOrNull(m_tpSmokeLayer, smokeLayerPartAsFE.Get());
 
