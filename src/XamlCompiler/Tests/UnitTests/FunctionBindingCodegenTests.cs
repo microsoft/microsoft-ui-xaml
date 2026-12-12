@@ -97,6 +97,19 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void FunctionBinding_CallsNonGenericOverload()
+        {
+            string code = GenerateBindings(
+                "<Button IsEnabled='{x:Bind UnwrapNullable(NullableBoolProperty, x:False)}'/>",
+                CodeGenLanguage.CSharp);
+
+            // The generic overloads cannot be called without type arguments, so the call has to
+            // resolve to the non generic overload that returns a bool.
+            AssertGenerated(code,
+                @"global::System\.Boolean result = this\.dataRoot\.UnwrapNullable\(p0, ");
+        }
+
+        [TestMethod]
         public void FunctionBinding_KeepsNullCheckOnPathSteps()
         {
             string code = GenerateBindings(

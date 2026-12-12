@@ -397,6 +397,26 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void ParsePath_FunctionOverload_SkipsGenericOverloads()
+        {
+            TestParsePathExpectSuccess("<Button IsEnabled='{x:Bind UnwrapNullable(NullableBoolProperty, x:False)}'/>");
+        }
+
+        [TestMethod]
+        public void ParsePath_FunctionGenericMethod_NotSupported()
+        {
+            TestParsePathExpectOneError("<TextBlock Text=\"{x:Bind GenericFunction('SDE')}\"/>",
+                "WMC1110", "Invalid binding path 'GenericFunction('SDE')' : Generic method 'GenericFunction' cannot be used in a binding path.");
+        }
+
+        [TestMethod]
+        public void ParsePath_Function_HidesInheritedProperty()
+        {
+            // The member lookup also returns the hidden base property, which is not a method.
+            TestParsePathExpectSuccess("<TextBlock Text='{x:Bind HidingClass.Hidden()}'/>");
+        }
+
+        [TestMethod]
         public void ParsePath_FunctionParameterType_QuotedString()
         {
             TestParsePathExpectSuccess("<TextBlock Text=\"{x:Bind FormatTitle('SDE')}\"/>");

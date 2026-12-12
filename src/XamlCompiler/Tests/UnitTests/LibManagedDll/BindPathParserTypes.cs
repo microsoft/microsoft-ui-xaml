@@ -25,6 +25,16 @@ namespace LibManagedDll
         public string Format(string value) { return String.Format("Format: {0}", value); }
     }
 
+    public class ClassWithHiddenProperty
+    {
+        public string Hidden { get; }
+    }
+
+    public class ClassHidingPropertyWithMethod : ClassWithHiddenProperty
+    {
+        public new string Hidden() { return "Hidden()"; }
+    }
+
     public class BindPathParserClass
     {
         public static BindPathParserClass Instance { get; } = new BindPathParserClass();
@@ -103,6 +113,17 @@ namespace LibManagedDll
         public string ArityTest(int a, int b) { return "ArityTest(int, int)"; }
         public string ArityTest(int a, int b, int c) { return "ArityTest(int, int, int)"; }
         public string ArityTest(int a, int b, string c) { return "ArityTest(int, int, string)"; }
+
+        // The generic overloads are declared first so they come before the non generic one in metadata.
+        public T UnwrapNullable<T>(T? value, T defaultValue) where T : struct { return value ?? defaultValue; }
+        public T UnwrapNullable<T>(T value, T defaultValue) where T : class { return value ?? defaultValue; }
+        public bool UnwrapNullable(bool? value, bool defaultValue) { return value ?? defaultValue; }
+
+        public T GenericFunction<T>(T value) { return value; }
+
+        public bool? NullableBoolProperty { get; set; }
+
+        public ClassHidingPropertyWithMethod HidingClass { get; }
 
         public static explicit operator Thickness(BindPathParserClass instance)
         {
