@@ -33,6 +33,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Ignore", L"TRUE")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerticalContentAlignmentMovesTextAndPlaceholder)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies text view and placeholder positions when vertical content alignment changes.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerticalContentAlignmentPreservesDefaultLayout)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies default and reset alignment preserve stretched editor and placeholder layout.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerticalContentAlignmentPreservesScrolling)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies vertically aligned multiline text remains constrained and scrollable.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ChangeViewInInnerScrollViewer)
             TEST_METHOD_PROPERTY(L"Description", L"Exercises the ChangeView method on the TextBox's inner ScrollViewer and scrolls it with the mouse wheel.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
