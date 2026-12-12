@@ -1086,7 +1086,10 @@ CTransition::SetupTransition(
             valueTemp.SetFloat(pStorage->m_scaleStart);
             IFC(transitionTarget->m_pxf->SetValueByKnownIndex(KnownPropertyIndex::CompositeTransform_ScaleY, valueTemp));
 
-            if (pStorage->GetTrigger() == DirectUI::TransitionTrigger::Load && staggeredBegin > 0)
+            // Entrance starts offset and transparent, but the LTE's static values are the final position at full
+            // opacity, which show until the compositor applies the first animated frame. Hide it until then.
+            if (pStorage->GetTrigger() == DirectUI::TransitionTrigger::Load
+                && (staggeredBegin > 0 || pTransition->OfTypeByIndex(KnownTypeIndex::EntranceThemeTransition)))
             {
                 CREATEPARAMETERS cp(core);
                 CDOCollection* pVisibilityKeyframes = NULL;
