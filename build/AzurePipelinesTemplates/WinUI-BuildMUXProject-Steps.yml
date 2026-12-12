@@ -80,6 +80,9 @@ parameters:
   # path uses .dotnet only.
   msbuildInstallDir: ''
   msbuildInstallLogsDir: ''
+  # MSBuild project-level concurrency switch. Defaults to bare /m; high-core hosts (e.g. D64)
+  # can pass /m:<N> so /m x /MP stays within the machine's commit limit.
+  msbuildMaxCpuArg: '/m'
 
 steps:
   - task: NuGetAuthenticate@1
@@ -247,7 +250,7 @@ steps:
       solutionName: XamlCompilerPrerequisites.sln
       solutionPath: $(Build.SourcesDirectory)
       nugetConfigPath: nuget.config
-      msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /m ${{parameters.additionalMSBuildOptions}}'
+      msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}}'
       msbuildInstallDir: $(_buildToolsDirectory)
       projectCaching: ${{ parameters.projectCaching }}
       runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -259,7 +262,7 @@ steps:
         solutionName: Microsoft.UI.Xaml.sln
         solutionPath: $(Build.SourcesDirectory)\dxaml
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} /m ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
+        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -329,7 +332,7 @@ steps:
         solutionName: Microsoft.UI.Xaml-Product.sln
         solutionPath: $(Build.SourcesDirectory)
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} /m ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
+        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -384,7 +387,7 @@ steps:
         solutionName: MUXControls.sln
         solutionPath: $(Build.SourcesDirectory)\controls
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true /m ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
+        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -400,6 +403,7 @@ steps:
         MUXFinalRelease: ${{ parameters.MUXFinalRelease }}
         additionalMSBuildOptions: ${{ parameters.additionalMSBuildOptions }}
         msbuildInstallDir: $(_buildToolsDirectory)
+        msbuildMaxCpuArg: ${{ parameters.msbuildMaxCpuArg }}
 
   # Tabular builds as part of MUXControls.sln. Microsoft.UI.Xaml.Controls.Tabular.vcxproj carries
   # build-order-only ProjectReferences to MergedWinMD and to MUXC's controls DLL, so the solution
