@@ -8,6 +8,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>$(DotNetCoreTargetFrameworkMoniker)</TargetFramework>
+    <DebugType>portable</DebugType>
     <TargetPlatformMinVersion>$(WindowsAppSdkTargetPlatformVersion)</TargetPlatformMinVersion>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -184,6 +185,11 @@
 
   <ItemGroup>
     <Content Include="$(XamlBuildOutputRoot)Samples\AppTestAutomationHelpers\AppTestAutomationHelpers.dll" />
+    <!-- TAEF's .NET interop restricts native DLL lookup to its assembly directory. -->
+    <Content Include="$(NugetPackageDirectory)\Microsoft.Taef\$(TaefNugetPackageVersion)\build\Binaries\$(PlatformTarget)\Wex.Logger.dll">
+      <Link>netstandard2.0\Wex.Logger.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup Condition="$(FeatureTableViewEnabled) == 'true'">
@@ -456,7 +462,7 @@
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="%3CRunSettings%3E" Overwrite="true" />
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="  %3CRunConfiguration%3E" />
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="    %3CTargetPlatform%3E$(Platform)%3C/TargetPlatform%3E" />
-    <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="    %3CTargetFrameworkVersion%3E.NETCoreApp,Version=v6.0%3C/TargetFrameworkVersion%3E" />
+    <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="    %3CTargetFrameworkVersion%3E$(TargetFrameworkIdentifier),Version=$(TargetFrameworkVersion)%3C/TargetFrameworkVersion%3E" />
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="    %3CResultsDirectory%3E$(OutDir)TestResults%3C/ResultsDirectory%3E" />
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="    %3CTestAdaptersPaths%3E$(OutDir)%3C/TestAdaptersPaths%3E" />
     <WriteLinesToFile File="$(RunSettingsFilePath)" Lines="  %3C/RunConfiguration%3E" />

@@ -41,8 +41,8 @@ setlocal enableextensions enabledelayedexpansion
 set _ARGS=
 set _PreserveContext=0
 
-rem VS 2022 (version 17.x) or later is required by init.cmd.
-set VsVersion=17.0
+rem The .NET 10 SDK requires VS 2026 (MSBuild 18) or later.
+set VsVersion=18.0
 
 :ParseArgs
 if "%1" EQU "" (

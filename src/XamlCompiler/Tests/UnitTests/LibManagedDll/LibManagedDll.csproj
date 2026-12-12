@@ -14,4 +14,9 @@
     <ProjectReference Include="..\LibManagedDllSatellite\LibManagedDllSatellite.csproj" />
     <Reference Include="$(NugetPackageDirectory)\$(LiftedIXPTransportPackageName)\$(IxpTransportPackageVersion)\lib\net6.0-windows$(CurrentLiftedIXPTargetPlatformVersion)\Microsoft.InteractiveExperiences.Projection.dll" />
   </ItemGroup>
+  <Target Name="GetNetCoreFrameworkReferences" DependsOnTargets="ResolveTargetingPackAssets" Returns="@(_NetCoreFrameworkReference)">
+    <ItemGroup>
+      <_NetCoreFrameworkReference Include="@(Reference)" Condition="'%(Reference.FrameworkReferenceName)' == 'Microsoft.NETCore.App'" />
+    </ItemGroup>
+  </Target>
 </Project>

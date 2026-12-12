@@ -3,15 +3,15 @@ param(
     [string]$Verbosity = 'quiet',
     [string]$logsDir,
     [switch]$ignoreInstalledVS, # set this flag if you never want to use the installed VS from program files
-    [ValidateSet("BuildTools169", "Latest16x", "Release17x", "Preview17x")][string]$VsVersionToInstall
+    [ValidateSet("BuildTools169", "Latest16x", "Release17x", "Preview17x", "Release18x", "Preview18x")][string]$VsVersionToInstall = "Release18x"
 )
 
 
-Import-Module -Name $PSScriptRoot\..\MSBuildFunctions.psm1 -DisableNameChecking
+Import-Module -Name $PSScriptRoot\..\MSBuildFunctions.psm1 -DisableNameChecking -ArgumentList $VsVersionToInstall -Force
 
 #is VS installed on this machine?
 if (Test-Path -Path "${env:ProgramFiles(x86)}\Microsoft Visual Studio\") {
-    $msBuildInstallations = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -requires Microsoft.Component.MSBuild -property InstallationPath -prerelease
+    $msBuildInstallations = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -products '*' -requires Microsoft.Component.MSBuild -property InstallationPath -prerelease
 
     Write-Host "MSBuild installations on this machine:"
     Write-Host
@@ -91,7 +91,17 @@ if (-not $msbuildUpToDate) {
     Install-MSBuild $vsInstallDir $vsInstaller $logsDir $useVsBuildTools
 }
 elseif (-not $hasAtl) {
-    Modify-MSBuild $vsInstallDir $vsInstaller $logsDir $useVsBuildTools
+    $instanceJson = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -products '*' -prerelease -format json
+    if ($LASTEXITCODE -ne 0) {
+        throw "Visual Studio discovery failed with exit code $LASTEXITCODE."
+    }
+    $instance = $instanceJson | ConvertFrom-Json -ErrorAction Stop |
+        Where-Object { $_.installationPath -and $_.installationPath.TrimEnd('\') -eq $vsInstallDir.TrimEnd('\') } |
+        Select-Object -First 1
+    if (!$instance -or !$instance.productId) {
+        throw "No Visual Studio product ID was found for $vsInstallDir."
+    }
+    Modify-MSBuild $vsInstallDir $vsInstaller $logsDir $useVsBuildTools -productId $instance.productId
 }
 
 if ($needsDownload) {

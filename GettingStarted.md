@@ -22,7 +22,8 @@ Follow these steps:
    git checkout main
    ```
 
-4. Install the required Visual Studio components:
+4. Install Visual Studio 2026 or later and the required components. The .NET 10 SDK requires
+   MSBuild 18 or later:
 
    Run the setup command once to ensure you have a Visual Studio instance with the required components:
 
@@ -31,11 +32,11 @@ Follow these steps:
    .\OneTimeSetup.cmd -Install MSBuild
    ```
 
-   Setup uses `vswhere` to find an existing Visual Studio 2022 or newer installation
+   Setup uses `vswhere` to find an existing Visual Studio 2026 or newer installation
    (including preview releases). It selects the latest Build Tools installation if
    available, otherwise the latest full IDE. It imports `.vsconfig_buildtools` for
    Build Tools or `.vsconfig` for the full IDE. If no supported installation is found,
-   it installs Visual Studio 2022 Build Tools. If the repo has a registered `.buildtools`
+   it installs Visual Studio 2026 Build Tools. If the repo has a registered `.buildtools`
    installation, setup configures that instance instead, matching initialization's
    repo-local override.
 
@@ -271,6 +272,6 @@ command at the root of the repo:
 
 ### Other notes
 
-* `OneTimeSetup.cmd -Install MSBuild` installs Visual Studio 2022 Build Tools or modifies an
+* `OneTimeSetup.cmd -Install MSBuild` installs Visual Studio 2026 Build Tools or modifies an
 existing Visual Studio install by importing the appropriate `.vsconfig` file into that installation.
 * `init.cmd` sets up the build environment and can install or update build tools when required.

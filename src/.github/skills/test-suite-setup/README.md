@@ -21,7 +21,7 @@ This is a **Copilot CLI skill** that automates running the WinUI3 test suite loc
 ## Prerequisites
 
 - **Windows 10/11** (20H2 or later)
-- **Visual Studio 2022** with C++ workloads
+- **Visual Studio 2026 or later** with C++ workloads
 - **Admin PowerShell** (required for test machine setup and running UI tests)
 - **Visible desktop** — don't minimize RDP or lock the screen while tests run
 
