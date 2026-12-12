@@ -1492,9 +1492,27 @@ int main()
             };
             using (var process = System.Diagnostics.Process.Start(psi))
             {
-                string stdout = process.StandardOutput.ReadToEnd();
-                string stderr = process.StandardError.ReadToEnd();
-                Assert.IsTrue(process.WaitForExit(120000), $"{stepName} timed out.");
+                Assert.IsNotNull(process, $"Failed to start {stepName}.");
+                var stdoutTask = process.StandardOutput.ReadToEndAsync();
+                var stderrTask = process.StandardError.ReadToEndAsync();
+                if (!process.WaitForExit(120000))
+                {
+                    try
+                    {
+                        process.Kill();
+                    }
+                    catch (InvalidOperationException)
+                    {
+                    }
+                    process.WaitForExit(5000);
+                    System.Threading.Tasks.Task.WhenAll(stdoutTask, stderrTask).Wait(5000);
+                    string partialStdout = stdoutTask.IsCompleted ? stdoutTask.Result : string.Empty;
+                    string partialStderr = stderrTask.IsCompleted ? stderrTask.Result : string.Empty;
+                    Assert.Fail($"{stepName} timed out.{Environment.NewLine}STDOUT:{Environment.NewLine}{partialStdout}{Environment.NewLine}STDERR:{Environment.NewLine}{partialStderr}");
+                }
+                process.WaitForExit();
+                string stdout = stdoutTask.Result;
+                string stderr = stderrTask.Result;
                 Assert.AreEqual(0, process.ExitCode,
                     $"{stepName} failed (exit {process.ExitCode}):{Environment.NewLine}STDOUT:{Environment.NewLine}{stdout}{Environment.NewLine}STDERR:{Environment.NewLine}{stderr}");
                 return stdout;
