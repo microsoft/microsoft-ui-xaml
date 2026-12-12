@@ -528,7 +528,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Parsing
                 case MemberTypes.Method:
                     {
                         // A binding path has no syntax for type arguments, so generic overloads can never be called from it.
-                        MemberInfo[] methodInfos = memberInfos.Where(m => !((MethodInfo)m).IsGenericMethodDefinition).ToArray();
+                        MemberInfo[] methodInfos = memberInfos.OfType<MethodInfo>().Where(m => !m.IsGenericMethodDefinition).ToArray();
                         if (methodInfos.Length == 0)
                         {
                             throw new ParseException(ErrorMessages.GenericMethodNotSupported, name);
