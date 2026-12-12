@@ -484,6 +484,22 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
+<#+             var guardedTwoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.NeedsTwoWayReentrancyGuard).ToList(); #>
+<#+             if (guardedTwoWayBindAssignments.Any()) #>
+<#+             {#>
+
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public T TargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+<#+                 foreach (BindAssignment ba in guardedTwoWayBindAssignments)#>
+<#+                 {#>
+            private TwoWayTargetUpdateState<<#=ba.MemberType#>> <#=ba.TwoWayStateFieldName#>;
+<#+                 }#>
+<#+             }#>
 
 <#+             if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
             private global::System.Collections.Generic.Queue<global::System.Action> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Queue<global::System.Action>();
@@ -1138,6 +1154,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             // UpdateTwoWay generators #>
 <#+             foreach (var ba in bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget)) { #>
 <#+                 Output_UpdateTwoWay(ba); #>
+<#+                 if (ba.NeedsTwoWayReentrancyGuard) { #>
+<#+                     Output_SetTwoWay(ba); #>
+<#+                 } #>
 <#+             } #>
 
 <#+         if (ProjectInfo.IsInputValidationEnabled) {#>
@@ -1455,7 +1474,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 var bindingObj = this.TryGetBindingObject();
                 if (bindingObj != null)
                 {
-                    bindingObj.UpdateTwoWay_<#=element.ConnectionId#>_<#=ba.MemberName#>();
+                    bindingObj.<#=ba.UpdateTwoWayMethodName#>();
                 }
             }<#=ba.NeedsLostFocusForTwoWay ? ";" : ");" #>
 <#+         Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.None); #>
@@ -1465,10 +1484,21 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
 <#+ private void Output_UpdateTwoWay(BindAssignment ba)#>
 <#+ {#>
-            private void UpdateTwoWay_<#=ba.ConnectionIdElement.ConnectionId#>_<#=ba.MemberName#>()
+            private void <#=ba.UpdateTwoWayMethodName#>()
             {
                 if (this.initialized)
                 {
+<#+             if (ba.NeedsTwoWayReentrancyGuard) { #>
+                    if (this.<#=ba.TwoWayStateFieldName#>.Depth > 0)
+                    {
+                        var currentTargetValue = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba).CSharpName()#>;
+                        if (global::System.Collections.Generic.EqualityComparer<<#=ba.MemberType#>>.Default.Equals(currentTargetValue, this.<#=ba.TwoWayStateFieldName#>.TargetValue))
+                        {
+                            return;
+                        }
+                        this.<#=ba.TwoWayStateFieldName#>.TargetValue = currentTargetValue;
+                    }
+<#+             } #>
 <#+             MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+             if (bindBackStep != null)#>
 <#+             {#>
@@ -1480,6 +1510,44 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             {#>
 <#+                 Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
 <#+             }#>
+                }
+            }
+<#+ } #>
+
+<#+ private void Output_SetTwoWay(BindAssignment ba)#>
+<#+ {#>
+            private void <#=ba.SetTwoWayMethodName#>(<#=ba.MemberTargetType#> targetObj, <#=ba.MemberType#> targetValue)
+            {
+<#+     if (ba.MemberType.IsNullable) { #>
+<#+         if (ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { #>
+                if (targetValue == null)
+                {
+                    targetValue = <#= ba.MemberType.IsString() ? ba.TargetNullValueExpression.CSharpName() : ba.MemberType.GetStringToThing(ba.TargetNullValueExpression, false).CSharpName() #>;
+                }
+<#+         } else if (!ba.IsAttachable && ba.MemberType.IsString()) { #>
+                if (targetValue == null)
+                {
+                    targetValue = global::System.String.Empty;
+                }
+<#+         } #>
+<#+     } #>
+                this.<#=ba.TwoWayStateFieldName#>.TargetValue = targetValue;
+                this.<#=ba.TwoWayStateFieldName#>.Depth++;
+                try
+                {
+<#+     if (ba.MemberType.IsNullable) { #>
+                    XamlBindingSetters.Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue, null);
+<#+     } else { #>
+                    XamlBindingSetters.Set_<#=ba.MemberDeclaringType.MemberFriendlyName()#>_<#=ba.MemberName#>(targetObj, targetValue);
+<#+     } #>
+                }
+                finally
+                {
+                    this.<#=ba.TwoWayStateFieldName#>.Depth--;
+                    if (this.<#=ba.TwoWayStateFieldName#>.Depth == 0)
+                    {
+                        this.<#=ba.TwoWayStateFieldName#>.TargetValue = default(<#=ba.MemberType#>);
+                    }
                 }
             }
 <#+ } #>
@@ -1756,6 +1824,33 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     this.DisconnectUnloadedObject(<#=element.ConnectionId#>);
 <#+             }#>
                 }
+<#+         } else if (bindAssignment.NeedsTwoWayReentrancyGuard) { #>
+<#+             if (element.IsWeakRef) { #>
+                {
+                    var targetObj = <#=objRef#>;
+                    if (targetObj != null)
+                    {
+                        this.<#=bindAssignment.SetTwoWayMethodName#>(targetObj, <#=value#>);
+                    }
+                }
+<#+             } else { #>
+<#+                 if (element.NeedsNullCheckBeforeSetValue) { #>
+                if (<#=objRef#> != null)
+                {
+<#+                     PushIndent();#>
+<#+                 }#>
+                this.<#=bindAssignment.SetTwoWayMethodName#>(<#=objRef#>, <#=value#>);
+<#+                 if (element.NeedsNullCheckBeforeSetValue) { #>
+<#+                     PopIndent();#>
+                }
+<#+                     if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+                else
+                {
+                    this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+                }
+<#+                     }#>
+<#+                 }#>
+<#+             }#>
 <#+         } else { #>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
                 if (<#=objRef#> != null)

@@ -141,4 +141,152 @@ namespace LibManagedDll
         public object Content { get; set; }
     }
 
+    public static class CustomAttachedRow
+    {
+        public static readonly DependencyProperty RowProperty =
+            DependencyProperty.RegisterAttached("Row", typeof(int), typeof(CustomAttachedRow), new PropertyMetadata(0));
+
+        public static int GetRow(DependencyObject obj) => (int)obj.GetValue(RowProperty);
+        public static void SetRow(DependencyObject obj, int value) => obj.SetValue(RowProperty, value);
+    }
+
+    public class TwoWayEnumBindingPage : Microsoft.UI.Xaml.Controls.Page, System.ComponentModel.INotifyPropertyChanged
+    {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        private string _inpcText;
+        public string InpcText
+        {
+            get => _inpcText;
+            set
+            {
+                _inpcText = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(InpcText)));
+            }
+        }
+
+        private MyEnum _inpcEnum;
+        public MyEnum InpcEnum
+        {
+            get => _inpcEnum;
+            set
+            {
+                _inpcEnum = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(InpcEnum)));
+            }
+        }
+
+        public string SecondaryCode { get; set; }
+
+        public static readonly DependencyProperty SelectedEnumProperty =
+            DependencyProperty.Register(nameof(SelectedEnum), typeof(MyEnum), typeof(TwoWayEnumBindingPage), new PropertyMetadata(MyEnum.MyEnum1));
+
+        public MyEnum SelectedEnum
+        {
+            get => (MyEnum)GetValue(SelectedEnumProperty);
+            set => SetValue(SelectedEnumProperty, value);
+        }
+
+        public static readonly DependencyProperty PeerEnumProperty =
+            DependencyProperty.Register(nameof(PeerEnum), typeof(MyEnum), typeof(TwoWayEnumBindingPage), new PropertyMetadata(MyEnum.MyEnum1));
+
+        public MyEnum PeerEnum
+        {
+            get => (MyEnum)GetValue(PeerEnumProperty);
+            set => SetValue(PeerEnumProperty, value);
+        }
+
+        public static readonly DependencyProperty RowIndexProperty =
+            DependencyProperty.Register(nameof(RowIndex), typeof(int), typeof(TwoWayEnumBindingPage), new PropertyMetadata(0));
+
+        public int RowIndex
+        {
+            get => (int)GetValue(RowIndexProperty);
+            set => SetValue(RowIndexProperty, value);
+        }
+
+        public static readonly DependencyProperty SecondaryRowIndexProperty =
+            DependencyProperty.Register(nameof(SecondaryRowIndex), typeof(int), typeof(TwoWayEnumBindingPage), new PropertyMetadata(0));
+
+        public int SecondaryRowIndex
+        {
+            get => (int)GetValue(SecondaryRowIndexProperty);
+            set => SetValue(SecondaryRowIndexProperty, value);
+        }
+
+        public static readonly DependencyProperty CodeProperty =
+            DependencyProperty.Register(nameof(Code), typeof(string), typeof(TwoWayEnumBindingPage), new PropertyMetadata(string.Empty));
+
+        public string Code
+        {
+            get => (string)GetValue(CodeProperty);
+            set => SetValue(CodeProperty, value);
+        }
+
+        public static readonly DependencyProperty AmountProperty =
+            DependencyProperty.Register(nameof(Amount), typeof(int), typeof(TwoWayEnumBindingPage), new PropertyMetadata(0));
+
+        public int Amount
+        {
+            get => (int)GetValue(AmountProperty);
+            set => SetValue(AmountProperty, value);
+        }
+
+        public static readonly DependencyProperty SliderValueProperty =
+            DependencyProperty.Register(nameof(SliderValue), typeof(double), typeof(TwoWayEnumBindingPage), new PropertyMetadata(50.0));
+
+        public double SliderValue
+        {
+            get => (double)GetValue(SliderValueProperty);
+            set => SetValue(SliderValueProperty, value);
+        }
+
+        public static readonly DependencyProperty TintColorProperty =
+            DependencyProperty.Register(nameof(TintColor), typeof(Windows.UI.Color), typeof(TwoWayEnumBindingPage), new PropertyMetadata(default(Windows.UI.Color)));
+
+        public Windows.UI.Color TintColor
+        {
+            get => (Windows.UI.Color)GetValue(TintColorProperty);
+            set => SetValue(TintColorProperty, value);
+        }
+
+        public static readonly DependencyProperty CustomStructProperty =
+            DependencyProperty.Register(nameof(CustomStruct), typeof(MyCustomValueStruct), typeof(TwoWayEnumBindingPage), new PropertyMetadata(default(MyCustomValueStruct)));
+
+        public MyCustomValueStruct CustomStruct
+        {
+            get => (MyCustomValueStruct)GetValue(CustomStructProperty);
+            set => SetValue(CustomStructProperty, value);
+        }
+
+        public string FormatAmount(int amount) => $"${amount}.00";
+
+        public void ParseAmount(string text)
+        {
+            if (int.TryParse(text, out int parsed))
+            {
+                Amount = parsed;
+            }
+        }
+    }
+
+    public struct MyCustomValueStruct
+    {
+        public double Value;
+        public int Kind;
+        public string Label;
+    }
+
+    public class CustomStructHost : FrameworkElement
+    {
+        public static readonly DependencyProperty CustomStructProperty =
+            DependencyProperty.Register(nameof(CustomStruct), typeof(MyCustomValueStruct), typeof(CustomStructHost), new PropertyMetadata(default(MyCustomValueStruct)));
+
+        public MyCustomValueStruct CustomStruct
+        {
+            get => (MyCustomValueStruct)GetValue(CustomStructProperty);
+            set => SetValue(CustomStructProperty, value);
+        }
+    }
+
 }

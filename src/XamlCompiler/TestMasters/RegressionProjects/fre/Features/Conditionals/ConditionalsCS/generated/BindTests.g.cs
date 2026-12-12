@@ -1489,7 +1489,7 @@ namespace Conditionals
                     }
                 }
             }
-            private void UpdateTwoWay_8_Text()
+            private void UpdateTwoWay_8_Text_IsTypePresent_ConditionalControls_V2Type()
             {
                 if (this.initialized)
                 {
@@ -1499,7 +1499,7 @@ namespace Conditionals
                     }
                 }
             }
-            private void UpdateTwoWay_9_Text()
+            private void UpdateTwoWay_9_Text_IsTypePresent_ConditionalControls_V3Type()
             {
                 if (this.initialized)
                 {
@@ -1509,7 +1509,7 @@ namespace Conditionals
                     }
                 }
             }
-            private void UpdateTwoWay_10_Text()
+            private void UpdateTwoWay_10_Text_IsTypePresent_ConditionalControls_V1Type()
             {
                 if (this.initialized)
                 {
@@ -1519,7 +1519,7 @@ namespace Conditionals
                     }
                 }
             }
-            private void UpdateTwoWay_11_Text()
+            private void UpdateTwoWay_11_Text_IsTypePresent_ConditionalControls_V2Type()
             {
                 if (this.initialized)
                 {
@@ -1967,7 +1967,7 @@ namespace Conditionals
                             var bindingObj = this.TryGetBindingObject();
                             if (bindingObj != null)
                             {
-                                bindingObj.UpdateTwoWay_8_Text();
+                                bindingObj.UpdateTwoWay_8_Text_IsTypePresent_ConditionalControls_V2Type();
                             }
                         };
                     }
@@ -1981,7 +1981,7 @@ namespace Conditionals
                             var bindingObj = this.TryGetBindingObject();
                             if (bindingObj != null)
                             {
-                                bindingObj.UpdateTwoWay_9_Text();
+                                bindingObj.UpdateTwoWay_9_Text_IsTypePresent_ConditionalControls_V3Type();
                             }
                         };
                     }
@@ -1995,7 +1995,7 @@ namespace Conditionals
                             var bindingObj = this.TryGetBindingObject();
                             if (bindingObj != null)
                             {
-                                bindingObj.UpdateTwoWay_10_Text();
+                                bindingObj.UpdateTwoWay_10_Text_IsTypePresent_ConditionalControls_V1Type();
                             }
                         };
                     }
@@ -2009,7 +2009,7 @@ namespace Conditionals
                             var bindingObj = this.TryGetBindingObject();
                             if (bindingObj != null)
                             {
-                                bindingObj.UpdateTwoWay_11_Text();
+                                bindingObj.UpdateTwoWay_11_Text_IsTypePresent_ConditionalControls_V2Type();
                             }
                         };
                     }

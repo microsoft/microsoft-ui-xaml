@@ -908,6 +908,27 @@ this.Write(" As Boolean = False\r\n");
 
                      }
                  }
+             var guardedTwoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.NeedsTwoWayReentrancyGuard).ToList(); 
+             if (guardedTwoWayBindAssignments.Any()) 
+             {
+this.Write("\r\n            Private Structure TwoWayTargetUpdateState(Of T)\r\n                Pu" +
+        "blic Depth As Integer\r\n                Public TargetValue As T\r\n            End " +
+        "Structure\r\n\r\n            \' Fields for two-way binding target update state.\r\n");
+
+                 foreach (BindAssignment ba in guardedTwoWayBindAssignments)
+                 {
+this.Write("            Private ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(" As TwoWayTargetUpdateState(Of ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(")\r\n");
+
+                 }
+             }
 this.Write("\r\n            Public Sub New()\r\n");
 
              if (bindUniverse.NeedsBindingsTracking)
@@ -1910,6 +1931,9 @@ this.Write("            End Sub\r\n");
              // UpdateTwoWay generators 
              foreach (var ba in bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget)) { 
                  Output_UpdateTwoWay(ba); 
+                 if (ba.NeedsTwoWayReentrancyGuard) { 
+                     Output_SetTwoWay(ba); 
+                 } 
              } 
  if (ProjectInfo.IsInputValidationEnabled) {
              Output_UpdateErrors(bindUniverse); 
@@ -2575,13 +2599,9 @@ this.Write("                Dim bindingObj As ");
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.BindUniverse.BindingsClassName));
 
 this.Write(" = Me.TryGetBindingObject()\r\n                If bindingObj IsNot Nothing Then\r\n  " +
-        "                  bindingObj.UpdateTwoWay_");
+        "                  bindingObj.");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ConnectionId));
-
-this.Write("_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));
 
 this.Write("()\r\n                End If\r\n            End Sub");
 
@@ -2596,16 +2616,42 @@ this.Write("        End Sub\r\n");
  } 
  private void Output_UpdateTwoWay(BindAssignment ba)
  {
-this.Write("            Private Sub UpdateTwoWay_");
+this.Write("            Private Sub ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.ConnectionId));
-
-this.Write("_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));
 
 this.Write("()\r\n                If Me.initialized Then\r\n");
 
+         if (ba.NeedsTwoWayReentrancyGuard) { 
+this.Write("                    If Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth > 0 Then\r\n                        Dim currentTargetValue As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba).VBName()));
+
+this.Write("\r\n                        If Global.System.Collections.Generic.EqualityComparer(O" +
+        "f ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(").Default.Equals(currentTargetValue, Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue) Then\r\n                            Return\r\n                        E" +
+        "nd If\r\n                        Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue = currentTargetValue\r\n                    End If\r\n");
+
+         } 
          MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
          if (bindBackStep != null)
          {
@@ -2631,6 +2677,91 @@ this.Write("\r\n");
                  Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
          }
 this.Write("                End If\r\n            End Sub\r\n");
+
+ } 
+ private void Output_SetTwoWay(BindAssignment ba)
+ {
+this.Write("            Private Sub ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
+
+this.Write("(targetObj As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberTargetType));
+
+this.Write(", targetValue As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(")\r\n");
+
+     if (ba.ConnectionIdElement.IsWeakRef) { 
+this.Write("                If targetObj Is Nothing Then\r\n                    Return\r\n       " +
+        "         End If\r\n");
+
+     } 
+     if (ba.MemberType.IsNullable) { 
+         if (ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { 
+this.Write("                If targetValue Is Nothing Then\r\n                    targetValue =" +
+        " ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.IsString() ? ba.TargetNullValueExpression.VBName() : ba.MemberType.GetStringToThing(ba.TargetNullValueExpression, false).VBName()));
+
+this.Write("\r\n                End If\r\n");
+
+         } else if (!ba.IsAttachable && ba.MemberType.IsString()) { 
+this.Write("                If targetValue Is Nothing Then\r\n                    targetValue =" +
+        " Global.System.String.Empty\r\n                End If\r\n");
+
+         } 
+     } 
+this.Write("                Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue = targetValue\r\n                Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth += 1\r\n                Try\r\n");
+
+     if (ba.MemberType.IsNullable) { 
+this.Write("                    XamlBindingSetters.Set_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(targetObj, targetValue, Nothing)\r\n");
+
+     } else { 
+this.Write("                    XamlBindingSetters.Set_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(targetObj, targetValue)\r\n");
+
+     } 
+this.Write("                Finally\r\n                    Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth -= 1\r\n                    If Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth = 0 Then\r\n                        Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue = Nothing\r\n                    End If\r\n                End Try\r\n    " +
+        "        End Sub\r\n");
 
  } 
  void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) 
@@ -3051,6 +3182,47 @@ this.Write(")\r\n");
              }
 this.Write("                End If\r\n");
 
+         } else if (bindAssignment.NeedsTwoWayReentrancyGuard) { 
+             if (element.NeedsNullCheckBeforeSetValue) { 
+this.Write("                If ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+
+this.Write(" IsNot Nothing Then\r\n");
+
+                 PushIndent();
+             }
+this.Write("                Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+
+this.Write(", ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(")\r\n");
+
+             if (element.NeedsNullCheckBeforeSetValue) { 
+                 PopIndent();
+                 if (includeDeferredSet && element.CanBeInstantiatedLater) { 
+this.Write("                Else\r\n                    Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write("\r\n");
+
+                 }
+this.Write("                End If\r\n");
+
+             }
          } else { 
              if (element.NeedsNullCheckBeforeSetValue) { 
 this.Write("                If ");

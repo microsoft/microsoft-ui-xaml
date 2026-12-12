@@ -153,6 +153,18 @@ namespace BindTestbed
             private static bool isobj39TabIndexDisabled = false;
             private static bool isobj40TextDisabled = false;
 
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public T TargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.String> twoWayState_obj8_Text;
+            private TwoWayTargetUpdateState<global::System.Boolean> twoWayState_obj11_IsTapEnabled;
+            private TwoWayTargetUpdateState<global::System.Nullable<global::System.Boolean>> twoWayState_obj14_IsChecked;
+            private TwoWayTargetUpdateState<global::System.Double> twoWayState_obj37_FontSize;
+
             private CastingTests_obj1_BindingsTracking bindingsTracking;
 
             public CastingTests_obj1_Bindings()
@@ -793,7 +805,7 @@ namespace BindTestbed
                     // CastingTests.xaml line 33
                     if (!isobj8TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj8, obj, null);
+                        this.SetTwoWay_8_Text(this.obj8, obj);
                     }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
@@ -821,7 +833,7 @@ namespace BindTestbed
                     // CastingTests.xaml line 38
                     if (!isobj11IsTapEnabledDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(this.obj11, obj);
+                        this.SetTwoWay_11_IsTapEnabled(this.obj11, obj);
                     }
                     // CastingTests.xaml line 42
                     if (!isobj13IsCheckedDisabled)
@@ -831,7 +843,7 @@ namespace BindTestbed
                     // CastingTests.xaml line 43
                     if (!isobj14IsCheckedDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(this.obj14, obj, null);
+                        this.SetTwoWay_14_IsChecked(this.obj14, obj);
                     }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
@@ -1051,7 +1063,7 @@ namespace BindTestbed
                     // CastingTests.xaml line 96
                     if (!isobj37FontSizeDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(this.obj37, obj);
+                        this.SetTwoWay_37_FontSize(this.obj37, obj);
                     }
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
@@ -1121,6 +1133,15 @@ namespace BindTestbed
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj8_Text.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj8.Text;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(currentTargetValue, this.twoWayState_obj8_Text.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj8_Text.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.DataContext != null)
@@ -1133,10 +1154,40 @@ namespace BindTestbed
                     }
                 }
             }
+            private void SetTwoWay_8_Text(global::Microsoft.UI.Xaml.Controls.TextBlock targetObj, global::System.String targetValue)
+            {
+                if (targetValue == null)
+                {
+                    targetValue = global::System.String.Empty;
+                }
+                this.twoWayState_obj8_Text.TargetValue = targetValue;
+                this.twoWayState_obj8_Text.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj8_Text.Depth--;
+                    if (this.twoWayState_obj8_Text.Depth == 0)
+                    {
+                        this.twoWayState_obj8_Text.TargetValue = default(global::System.String);
+                    }
+                }
+            }
             private void UpdateTwoWay_11_IsTapEnabled()
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj11_IsTapEnabled.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj11.IsTapEnabled;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Boolean>.Default.Equals(currentTargetValue, this.twoWayState_obj11_IsTapEnabled.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj11_IsTapEnabled.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.DataContext != null)
@@ -1149,10 +1200,36 @@ namespace BindTestbed
                     }
                 }
             }
+            private void SetTwoWay_11_IsTapEnabled(global::Microsoft.UI.Xaml.UIElement targetObj, global::System.Boolean targetValue)
+            {
+                this.twoWayState_obj11_IsTapEnabled.TargetValue = targetValue;
+                this.twoWayState_obj11_IsTapEnabled.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_IsTapEnabled(targetObj, targetValue);
+                }
+                finally
+                {
+                    this.twoWayState_obj11_IsTapEnabled.Depth--;
+                    if (this.twoWayState_obj11_IsTapEnabled.Depth == 0)
+                    {
+                        this.twoWayState_obj11_IsTapEnabled.TargetValue = default(global::System.Boolean);
+                    }
+                }
+            }
             private void UpdateTwoWay_14_IsChecked()
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj14_IsChecked.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj14.IsChecked;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Nullable<global::System.Boolean>>.Default.Equals(currentTargetValue, this.twoWayState_obj14_IsChecked.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj14_IsChecked.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.DataContext != null)
@@ -1165,10 +1242,36 @@ namespace BindTestbed
                     }
                 }
             }
+            private void SetTwoWay_14_IsChecked(global::Microsoft.UI.Xaml.Controls.Primitives.ToggleButton targetObj, global::System.Nullable<global::System.Boolean> targetValue)
+            {
+                this.twoWayState_obj14_IsChecked.TargetValue = targetValue;
+                this.twoWayState_obj14_IsChecked.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj14_IsChecked.Depth--;
+                    if (this.twoWayState_obj14_IsChecked.Depth == 0)
+                    {
+                        this.twoWayState_obj14_IsChecked.TargetValue = default(global::System.Nullable<global::System.Boolean>);
+                    }
+                }
+            }
             private void UpdateTwoWay_37_FontSize()
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj37_FontSize.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj37.FontSize;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Double>.Default.Equals(currentTargetValue, this.twoWayState_obj37_FontSize.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj37_FontSize.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.DataContext != null)
@@ -1178,6 +1281,23 @@ namespace BindTestbed
                                 ((global::BindTestbed.CastingTestsVM)this.dataRoot.DataContext).IntVal = (global::System.Int32)this.obj37.FontSize;
                             }
                         }
+                    }
+                }
+            }
+            private void SetTwoWay_37_FontSize(global::Microsoft.UI.Xaml.Controls.TextBlock targetObj, global::System.Double targetValue)
+            {
+                this.twoWayState_obj37_FontSize.TargetValue = targetValue;
+                this.twoWayState_obj37_FontSize.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_FontSize(targetObj, targetValue);
+                }
+                finally
+                {
+                    this.twoWayState_obj37_FontSize.Depth--;
+                    if (this.twoWayState_obj37_FontSize.Depth == 0)
+                    {
+                        this.twoWayState_obj37_FontSize.TargetValue = default(global::System.Double);
                     }
                 }
             }

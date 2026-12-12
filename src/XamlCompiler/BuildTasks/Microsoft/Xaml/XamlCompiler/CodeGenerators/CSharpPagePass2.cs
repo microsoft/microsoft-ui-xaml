@@ -892,6 +892,27 @@ this.Write(" = false;\r\n");
                      }
                  }
              }
+             var guardedTwoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.NeedsTwoWayReentrancyGuard).ToList(); 
+             if (guardedTwoWayBindAssignments.Any()) 
+             {
+this.Write("\r\n            private struct TwoWayTargetUpdateState<T>\r\n            {\r\n         " +
+        "       public int Depth;\r\n                public T TargetValue;\r\n            }\r\n" +
+        "\r\n            // Fields for two-way binding target update state.\r\n");
+
+                 foreach (BindAssignment ba in guardedTwoWayBindAssignments)
+                 {
+this.Write("            private TwoWayTargetUpdateState<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write("> ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(";\r\n");
+
+                 }
+             }
              if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
 this.Write("            private global::System.Collections.Generic.Queue<global::System.Actio" +
         "n> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Que" +
@@ -1978,6 +1999,9 @@ this.Write("            }\r\n");
              // UpdateTwoWay generators 
              foreach (var ba in bindUniverse.BindAssignments.Where(ba => ba.IsTrackingTarget)) { 
                  Output_UpdateTwoWay(ba); 
+                 if (ba.NeedsTwoWayReentrancyGuard) { 
+                     Output_SetTwoWay(ba); 
+                 } 
              } 
          if (ProjectInfo.IsInputValidationEnabled) {
               Output_UpdateErrors(bindUniverse); 
@@ -2671,14 +2695,9 @@ this.Write("Property, (sender, prop) =>\r\n            {\r\n");
 
          }
 this.Write("                var bindingObj = this.TryGetBindingObject();\r\n                if " +
-        "(bindingObj != null)\r\n                {\r\n                    bindingObj.UpdateTw" +
-        "oWay_");
+        "(bindingObj != null)\r\n                {\r\n                    bindingObj.");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ConnectionId));
-
-this.Write("_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));
 
 this.Write("();\r\n                }\r\n            }");
 
@@ -2693,16 +2712,39 @@ this.Write("        }\r\n");
  } 
  private void Output_UpdateTwoWay(BindAssignment ba)
  {
-this.Write("            private void UpdateTwoWay_");
+this.Write("            private void ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.ConnectionId));
-
-this.Write("_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));
 
 this.Write("()\r\n            {\r\n                if (this.initialized)\r\n                {\r\n");
 
+             if (ba.NeedsTwoWayReentrancyGuard) { 
+this.Write("                    if (this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth > 0)\r\n                    {\r\n                        var currentTargetValu" +
+        "e = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba).CSharpName()));
+
+this.Write(";\r\n                        if (global::System.Collections.Generic.EqualityCompare" +
+        "r<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(">.Default.Equals(currentTargetValue, this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue))\r\n                        {\r\n                            return;\r\n " +
+        "                       }\r\n                        this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue = currentTargetValue;\r\n                    }\r\n");
+
+             } 
              MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
              if (bindBackStep != null)
              {
@@ -2728,6 +2770,90 @@ this.Write(";\r\n");
                  Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
              }
 this.Write("                }\r\n            }\r\n");
+
+ } 
+ private void Output_SetTwoWay(BindAssignment ba)
+ {
+this.Write("            private void ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberTargetType));
+
+this.Write(" targetObj, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(" targetValue)\r\n            {\r\n");
+
+     if (ba.MemberType.IsNullable) { 
+         if (ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { 
+this.Write("                if (targetValue == null)\r\n                {\r\n                    " +
+        "targetValue = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.IsString() ? ba.TargetNullValueExpression.CSharpName() : ba.MemberType.GetStringToThing(ba.TargetNullValueExpression, false).CSharpName()));
+
+this.Write(";\r\n                }\r\n");
+
+         } else if (!ba.IsAttachable && ba.MemberType.IsString()) { 
+this.Write("                if (targetValue == null)\r\n                {\r\n                    " +
+        "targetValue = global::System.String.Empty;\r\n                }\r\n");
+
+         } 
+     } 
+this.Write("                this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue = targetValue;\r\n                this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth++;\r\n                try\r\n                {\r\n");
+
+     if (ba.MemberType.IsNullable) { 
+this.Write("                    XamlBindingSetters.Set_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(targetObj, targetValue, null);\r\n");
+
+     } else { 
+this.Write("                    XamlBindingSetters.Set_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(targetObj, targetValue);\r\n");
+
+     } 
+this.Write("                }\r\n                finally\r\n                {\r\n                  " +
+        "  this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth--;\r\n                    if (this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth == 0)\r\n                    {\r\n                        this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue = default(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(");\r\n                    }\r\n                }\r\n            }\r\n");
 
  } 
  void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) 
@@ -3226,6 +3352,65 @@ this.Write(");\r\n");
              }
 this.Write("                }\r\n");
 
+         } else if (bindAssignment.NeedsTwoWayReentrancyGuard) { 
+             if (element.IsWeakRef) { 
+this.Write("                {\r\n                    var targetObj = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+
+this.Write(";\r\n                    if (targetObj != null)\r\n                    {\r\n           " +
+        "             this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
+
+this.Write("(targetObj, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(");\r\n                    }\r\n                }\r\n");
+
+             } else { 
+                 if (element.NeedsNullCheckBeforeSetValue) { 
+this.Write("                if (");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+
+this.Write(" != null)\r\n                {\r\n");
+
+                     PushIndent();
+                 }
+this.Write("                this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(objRef));
+
+this.Write(", ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(");\r\n");
+
+                 if (element.NeedsNullCheckBeforeSetValue) { 
+                     PopIndent();
+this.Write("                }\r\n");
+
+                     if (includeDeferredSet && element.CanBeInstantiatedLater) { 
+this.Write("                else\r\n                {\r\n                    this.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(";\r\n                }\r\n");
+
+                     }
+                 }
+             }
          } else { 
              if (element.NeedsNullCheckBeforeSetValue) { 
 this.Write("                if (");

@@ -60,6 +60,15 @@ namespace BindTestbed
             private static bool isobj3NullableDoubleDPDisabled = false;
             private static bool isobj4NullableDoubleDPDisabled = false;
 
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public T TargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.Nullable<global::System.Double>> twoWayState_obj4_NullableDoubleDP;
+
             private NullableTests_obj1_BindingsTracking bindingsTracking;
 
             public NullableTests_obj1_Bindings()
@@ -311,7 +320,7 @@ namespace BindTestbed
                     // NullableTests.xaml line 41
                     if (!isobj4NullableDoubleDPDisabled)
                     {
-                        XamlBindingSetters.Set_BindTestbedModel_NullablePropertiesButton_NullableDoubleDP(this.obj4, obj, null);
+                        this.SetTwoWay_4_NullableDoubleDP(this.obj4, obj);
                     }
                 }
             }
@@ -329,12 +338,38 @@ namespace BindTestbed
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj4_NullableDoubleDP.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj4.NullableDoubleDP;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Nullable<global::System.Double>>.Default.Equals(currentTargetValue, this.twoWayState_obj4_NullableDoubleDP.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj4_NullableDoubleDP.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         if (this.dataRoot.Model != null)
                         {
                             this.dataRoot.Model.NullableDoublePropertyDP = this.obj4.NullableDoubleDP;
                         }
+                    }
+                }
+            }
+            private void SetTwoWay_4_NullableDoubleDP(global::BindTestbedModel.NullablePropertiesButton targetObj, global::System.Nullable<global::System.Double> targetValue)
+            {
+                this.twoWayState_obj4_NullableDoubleDP.TargetValue = targetValue;
+                this.twoWayState_obj4_NullableDoubleDP.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_BindTestbedModel_NullablePropertiesButton_NullableDoubleDP(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj4_NullableDoubleDP.Depth--;
+                    if (this.twoWayState_obj4_NullableDoubleDP.Depth == 0)
+                    {
+                        this.twoWayState_obj4_NullableDoubleDP.TargetValue = default(global::System.Nullable<global::System.Double>);
                     }
                 }
             }

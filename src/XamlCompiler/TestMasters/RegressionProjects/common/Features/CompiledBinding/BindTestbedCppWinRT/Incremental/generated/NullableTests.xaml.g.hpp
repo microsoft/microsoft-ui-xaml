@@ -162,17 +162,7 @@ namespace winrt::BindTestbed::implementation
                         {
                             if (auto strongThis{ weakThis.lock() })
                             {
-                                if (IsInitialized())
-                                {
-                                    // Update Two Way binding
-                                    if (GetDataRoot() != nullptr)
-                                    {
-                                        if (GetDataRoot().Model() != nullptr)
-                                        {
-                                            GetDataRoot().Model().NullableDoublePropertyDP(obj5.NullableDoubleDP());
-                                        }
-                                    }
-                                }
+                                UpdateTwoWay_5_NullableDoubleDP();
                             }
                         });
                 }
@@ -198,6 +188,94 @@ namespace winrt::BindTestbed::implementation
         ::winrt::Microsoft::UI::Xaml::DependencyObject cacheDPC_Model_NullableDoublePropertyDP{nullptr};
         ::winrt::event_token tokenPC_Model {};
         __int64 tokenDPC_Model_NullableDoublePropertyDP{0};
+
+        template <typename T>
+        static T DefaultTargetValue()
+        {
+            if constexpr (std::is_base_of_v<::winrt::Windows::Foundation::IUnknown, T>)
+            {
+                return T{ nullptr };
+            }
+            else
+            {
+                return T{};
+            }
+        }
+
+        template <typename T>
+        struct TwoWayTargetUpdateState
+        {
+            int32_t Depth{ 0 };
+            T TargetValue{ DefaultTargetValue<T>() };
+        };
+
+        template <typename T>
+        struct TwoWayTargetUpdateScope
+        {
+            TwoWayTargetUpdateState<T>& State;
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, T const& targetValue)
+                : State(state)
+            {
+                State.TargetValue = targetValue;
+                ++State.Depth;
+            }
+            ~TwoWayTargetUpdateScope()
+            {
+                --State.Depth;
+                if (State.Depth == 0)
+                {
+                    State.TargetValue = DefaultTargetValue<T>();
+                }
+            }
+            TwoWayTargetUpdateScope(TwoWayTargetUpdateScope const&) = delete;
+            TwoWayTargetUpdateScope& operator=(TwoWayTargetUpdateScope const&) = delete;
+        };
+
+        template <typename T, typename = void>
+        struct HasEqualityOperator : std::false_type {};
+
+        template <typename T>
+        struct HasEqualityOperator<T, std::void_t<decltype(std::declval<T const&>() == std::declval<T const&>())>> : std::true_type {};
+
+        template <typename T>
+        static bool AreValuesEqual(T const& left, T const& right)
+        {
+            if constexpr (HasEqualityOperator<T>::value)
+            {
+                return left == right || (!(left == left) && !(right == right));
+            }
+            else if constexpr (std::is_trivially_copyable_v<T>)
+            {
+                return ::memcmp(&left, &right, sizeof(T)) == 0;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(::winrt::Windows::Foundation::IReference<T> const& left, ::winrt::Windows::Foundation::IReference<T> const& right)
+        {
+            if (!left || !right)
+            {
+                return !left && !right;
+            }
+            return AreValuesEqual(left.Value(), right.Value());
+        }
+
+        template <typename T>
+        static bool AreValuesEqual(std::optional<T> const& left, std::optional<T> const& right)
+        {
+            if (!left.has_value() || !right.has_value())
+            {
+                return !left.has_value() && !right.has_value();
+            }
+            return AreValuesEqual(left.value(), right.value());
+        }
+
+        // Fields for two-way binding target update state.
+        TwoWayTargetUpdateState<::winrt::Windows::Foundation::IReference<double>> twoWayState_obj5_NullableDoubleDP{};
 
         bool TryGet_Model_NullableDoublePropertyDP(::winrt::Windows::Foundation::IReference<double>& val)
         {
@@ -341,7 +419,7 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // NullableTests.xaml line 40
-                Set_BindTestbedModel_NullablePropertiesButton_NullableDoubleDP(obj5, obj, std::nullopt);
+                SetTwoWay_5_NullableDoubleDP(obj5, obj);
             }
         }
 
@@ -351,6 +429,36 @@ namespace winrt::BindTestbed::implementation
             {
                 PendingFunctionBindings[L"Model_M_FunctionReturningNullableDouble_2231344659"] = std::bind(&NullableTests_obj1_Bindings::Invoke_Model_M_FunctionReturningNullableDouble_2231344659, this, std::placeholders::_1);
             }
+        }
+
+        void UpdateTwoWay_5_NullableDoubleDP()
+        {
+            if (IsInitialized())
+            {
+                if (twoWayState_obj5_NullableDoubleDP.Depth > 0)
+                {
+                    auto currentTargetValue = obj5.NullableDoubleDP();
+                    if (AreValuesEqual(currentTargetValue, twoWayState_obj5_NullableDoubleDP.TargetValue))
+                    {
+                        return;
+                    }
+                    twoWayState_obj5_NullableDoubleDP.TargetValue = currentTargetValue;
+                }
+                // Update Two Way binding
+                if (GetDataRoot() != nullptr)
+                {
+                    if (GetDataRoot().Model() != nullptr)
+                    {
+                        GetDataRoot().Model().NullableDoublePropertyDP(obj5.NullableDoubleDP());
+                    }
+                }
+            }
+        }
+
+        void SetTwoWay_5_NullableDoubleDP(::winrt::BindTestbedModel::NullablePropertiesButton const& targetObj, ::winrt::Windows::Foundation::IReference<double> targetValue)
+        {
+            TwoWayTargetUpdateScope<::winrt::Windows::Foundation::IReference<double>> updateScope{ twoWayState_obj5_NullableDoubleDP, targetValue };
+            Set_BindTestbedModel_NullablePropertiesButton_NullableDoubleDP(targetObj, targetValue, std::nullopt);
         }
 
         virtual void ReleaseAllListeners() override
