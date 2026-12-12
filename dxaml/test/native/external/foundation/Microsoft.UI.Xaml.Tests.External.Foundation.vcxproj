@@ -143,7 +143,6 @@
     <ClInclude Include="graphics\rendering\LTETests.h" />
     <ClInclude Include="graphics\rendering\Matrix3DProjectionTests.h" />
     <ClInclude Include="graphics\rendering\PlaneProjectionTests.h" />
-    <ClInclude Include="graphics\rendering\FontFamilyModelTests.h" />
     <ClInclude Include="graphics\rendering\PopupTests.h" />
     <ClInclude Include="graphics\rendering\PrimitiveTests.h" />
     <ClInclude Include="graphics\rendering\RenderNothingTests.h" />
@@ -168,12 +167,17 @@
     <ClInclude Include="graphics\rendering\TransformToVisualTests.h" />
     <ClInclude Include="graphics\rendering\UIElementWeakCollectionTests.h" />
     <ClInclude Include="graphics\rendering\VSISTests.h" />
+    <ClInclude Include="graphics\rendering\DCompTreeHostCoverageIntegrationTests.h" />
+    <ClInclude Include="graphics\rendering\RenderTargetBitmapManagerIntegrationTests.h" />
     <ClInclude Include="graphics\SwapChain\SCPTestHelper.h" />
     <ClInclude Include="graphics\SwapChain\SwapChainPanelTests.h" />
     <ClInclude Include="hosting\XamlIslandTests.h" />
     <ClInclude Include="hosting\ApplicationCoverageHostingTests.h" />
     <ClInclude Include="hosting\MainContentRootUiaHostWindowTests.h" />
     <ClInclude Include="hosting\XamlCoreHostingCoverageTests.h" />
+    <ClInclude Include="hosting\DesktopWindowXamlSourceLifetimeIntegrationTests.h" />
+    <ClInclude Include="hosting\XamlIslandCoverageIntegrationTests.h" />
+    <ClInclude Include="hosting\XcpDispatcherIntegrationTests.h" />
     <ClInclude Include="input\AccessKeys\AccessKeyIntegrationTests.h" />
     <ClInclude Include="input\AccessKeys\AccessKeyTestHelper.h" />
     <ClInclude Include="input\AccessKeys\BasicAccessKeysTests.h" />
@@ -362,6 +366,8 @@
     <ClCompile Include="graphics\rendering\CaretBrowsingAutomationIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\PlaneProjectionTests.cpp" />
     <ClCompile Include="graphics\rendering\FontFamilyModelTests.cpp" />
+    <ClCompile Include="graphics\rendering\DCompTreeHostCoverageIntegrationTests.cpp" />
+    <ClCompile Include="graphics\rendering\RenderTargetBitmapManagerIntegrationTests.cpp" />
     <ClCompile Include="graphics\SwapChain\SwapChainPanelTests.cpp" />
     <ClCompile Include="graphics\SwapChain\SCPTestHelper.cpp" />
     <ClCompile Include="hosting\XamlIslandTests.cpp" />
@@ -369,6 +375,9 @@
     <ClCompile Include="hosting\ApplicationCoverageHostingTests.cpp" />
     <ClCompile Include="hosting\MainContentRootUiaHostWindowTests.cpp" />
     <ClCompile Include="hosting\XamlCoreHostingCoverageTests.cpp" />
+    <ClCompile Include="hosting\DesktopWindowXamlSourceLifetimeIntegrationTests.cpp" />
+    <ClCompile Include="hosting\XamlIslandCoverageIntegrationTests.cpp" />
+    <ClCompile Include="hosting\XcpDispatcherIntegrationTests.cpp" />
     <ClCompile Include="input\AccessKeys\BasicAccessKeysTests.cpp" />
     <ClCompile Include="input\AccessKeys\ButtonAccessKeyIntegrationTests.cpp" />
     <ClCompile Include="input\AccessKeys\ContentDialogAccessKeyIntegrationTests.cpp" />

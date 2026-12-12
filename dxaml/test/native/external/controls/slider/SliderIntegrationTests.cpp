@@ -22,6 +22,69 @@ using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 using namespace MockDComp;
 
+namespace SliderIntegrationTestTypes
+{
+    enum class KeyDownMode { PassThrough, AlreadyHandled, DisableBeforeBase };
+
+    // Optionally marks the key handled or disables the Slider before running the base Slider key handling, and records
+    // whether the base handling left the key handled.
+    ref class KeyDownTrackingSlider : public xaml_controls::Slider
+    {
+    internal:
+        KeyDownTrackingSlider() : Mode(KeyDownMode::PassThrough), KeyDownCount(0), HandledAfterBase(false) {}
+
+        KeyDownMode Mode;
+        int KeyDownCount;
+        bool HandledAfterBase;
+
+    public:
+        virtual void OnKeyDown(xaml_input::KeyRoutedEventArgs^ args) sealed override
+        {
+            ++KeyDownCount;
+            if (Mode == KeyDownMode::AlreadyHandled)
+            {
+                args->Handled = true;
+            }
+            else if (Mode == KeyDownMode::DisableBeforeBase)
+            {
+                IsEnabled = false;
+            }
+            __super::OnKeyDown(args);
+            HandledAfterBase = args->Handled;
+        }
+    };
+
+    // Shows the Slider value as "custom:<value rounded to an integer>" and counts its calls.
+    ref class CountingToolTipConverter sealed : public xaml_data::IValueConverter
+    {
+    public:
+        virtual Platform::Object^ Convert(Platform::Object^ value, ::Windows::UI::Xaml::Interop::TypeName, Platform::Object^, Platform::String^)
+        {
+            ++m_callCount;
+            auto number = dynamic_cast<Platform::IBox<double>^>(value);
+            return ref new Platform::String(number ? (L"custom:" + std::to_wstring(std::lround(number->Value))).c_str() : L"custom:none");
+        }
+
+        virtual Platform::Object^ ConvertBack(Platform::Object^, ::Windows::UI::Xaml::Interop::TypeName, Platform::Object^, Platform::String^)
+        {
+            throw ref new Platform::NotImplementedException();
+        }
+
+        property int CallCount { int get() { return m_callCount; } }
+
+    private:
+        int m_callCount = 0;
+    };
+
+    // Returns the text of the thumb's ToolTip when its content is a TextBlock (as in the Slider's default thumb ToolTips).
+    Platform::String^ GetThumbToolTipText(xaml::DependencyObject^ thumb)
+    {
+        auto toolTip = dynamic_cast<xaml_controls::ToolTip^>(xaml_controls::ToolTipService::GetToolTip(thumb));
+        auto textBlock = toolTip ? dynamic_cast<xaml_controls::TextBlock^>(toolTip->Content) : nullptr;
+        return textBlock ? textBlock->Text : nullptr;
+    }
+}
+
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Slider {
 
     bool SliderIntegrationTests::ClassSetup()
@@ -981,6 +1044,592 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"Verify ThumbToolTip is disabled");
         VerifyNoOpenToolTips(slider);
+    }
+
+    void SliderIntegrationTests::VerifyKeyboardSteppingEdgeCasesOfSlider()
+    {
+        TestCleanupWrapper cleanup;
+
+        SliderIntegrationTestTypes::KeyDownTrackingSlider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::ToolTip^ thumbToolTip = nullptr;
+        double defaultMaximum = 0;
+
+        RunOnUIThread([&]()
+        {
+            slider = ref new SliderIntegrationTestTypes::KeyDownTrackingSlider();
+            slider->Width = 200;
+            button = ref new xaml_controls::Button();
+            button->Content = L"Focus target";
+
+            auto rootPanel = ref new xaml_controls::StackPanel();
+            rootPanel->HorizontalAlignment = xaml::HorizontalAlignment::Center;
+            rootPanel->VerticalAlignment = xaml::VerticalAlignment::Center;
+            rootPanel->Children->Append(slider);
+            rootPanel->Children->Append(button);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Clearing a local Maximum brings back the Slider's default Maximum.
+            slider->Maximum = 10;
+            slider->ClearValue(xaml_primitives::RangeBase::MaximumProperty);
+            defaultMaximum = slider->Maximum;
+
+            slider->Value = 50;
+            thumbToolTip = dynamic_cast<xaml_controls::ToolTip^>(xaml_controls::ToolTipService::GetToolTip(
+                TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb")));
+            slider->Focus(xaml::FocusState::Pointer);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        VERIFY_ARE_EQUAL(100.0, defaultMaximum);
+        VERIFY_IS_NOT_NULL(thumbToolTip);
+
+        struct KeyState
+        {
+            double value;
+            xaml::FocusState focusState;
+            bool isToolTipOpen;
+            int keyDownCount;
+            bool handledAfterBase;
+        };
+        auto readState = [&]()
+        {
+            KeyState state = {};
+            RunOnUIThread([&]()
+            {
+                state.value = slider->Value;
+                state.focusState = slider->FocusState;
+                state.isToolTipOpen = thumbToolTip->IsOpen;
+                state.keyDownCount = slider->KeyDownCount;
+                state.handledAfterBase = slider->HandledAfterBase;
+            });
+            return state;
+        };
+        auto pressAndRead = [&](std::function<void()> press)
+        {
+            press();
+            TestServices::WindowHelper->WaitForIdle();
+            return readState();
+        };
+        auto right = []() { TestServices::KeyboardHelper->Right(); };
+        auto left = []() { TestServices::KeyboardHelper->Left(); };
+
+        auto state = readState();
+        VERIFY_IS_TRUE(state.focusState == xaml::FocusState::Pointer);
+        VERIFY_IS_FALSE(state.isToolTipOpen);
+
+        LOG_OUTPUT(L"An arrow key on a Slider without keyboard focus steps it, gives it keyboard focus and opens the thumb ToolTip.");
+        state = pressAndRead(right);
+        VERIFY_ARE_EQUAL(51.0, state.value);
+        VERIFY_IS_TRUE(state.focusState == xaml::FocusState::Keyboard);
+        VERIFY_IS_TRUE(state.isToolTipOpen);
+        VERIFY_ARE_EQUAL(1, state.keyDownCount);
+        VERIFY_IS_TRUE(state.handledAfterBase);
+
+        LOG_OUTPUT(L"SnapsTo=Ticks steps by TickFrequency instead of SmallChange.");
+        RunOnUIThread([&]()
+        {
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::Ticks;
+            slider->TickFrequency = 25;
+            slider->SmallChange = 1;
+            slider->Value = 0;
+        });
+        VERIFY_ARE_EQUAL(25.0, pressAndRead(right).value);
+        VERIFY_ARE_EQUAL(50.0, pressAndRead(right).value);
+        VERIFY_ARE_EQUAL(25.0, pressAndRead(left).value);
+
+        LOG_OUTPUT(L"Stepping back from a Maximum that is not a multiple of SmallChange lands on the last multiple below it.");
+        RunOnUIThread([&]()
+        {
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::StepValues;
+            slider->Maximum = 10;
+            slider->SmallChange = 3;
+        });
+        VERIFY_ARE_EQUAL(10.0, pressAndRead([]() { TestServices::KeyboardHelper->End(); }).value);
+        VERIFY_ARE_EQUAL(9.0, pressAndRead(left).value);
+        VERIFY_ARE_EQUAL(6.0, pressAndRead(left).value);
+
+        LOG_OUTPUT(L"A key that is already handled does not step the Slider.");
+        RunOnUIThread([&]() { slider->Mode = SliderIntegrationTestTypes::KeyDownMode::AlreadyHandled; });
+        const int keyDownsBefore = readState().keyDownCount;
+        state = pressAndRead(right);
+        VERIFY_ARE_EQUAL(keyDownsBefore + 1, state.keyDownCount);
+        VERIFY_ARE_EQUAL(6.0, state.value);
+
+        LOG_OUTPUT(L"A key that reaches a disabled Slider is neither handled nor applied.");
+        RunOnUIThread([&]() { slider->Mode = SliderIntegrationTestTypes::KeyDownMode::DisableBeforeBase; });
+        state = pressAndRead(right);
+        VERIFY_ARE_EQUAL(keyDownsBefore + 2, state.keyDownCount);
+        VERIFY_IS_FALSE(state.handledAfterBase);
+        VERIFY_ARE_EQUAL(6.0, state.value);
+
+        // Move focus away so that the thumb ToolTip does not stay open.
+        ControlHelper::EnsureFocused(button);
+    }
+
+    void SliderIntegrationTests::VerifyPointerInputOnReversedTickedSlider()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml::FrameworkElement^ track = nullptr;
+        xaml_primitives::Thumb^ thumb = nullptr;
+        double trackWidth = 0;
+        double thumbWidth = 0;
+        auto newValues = std::make_shared<std::vector<double>>();
+        auto valueChangedEvent = std::make_shared<Event>();
+        auto valueChangedRegistration = CreateSafeEventRegistration(xaml_controls::Slider, ValueChanged);
+
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Slider x:Name="slider" Width="300" Maximum="100" Value="0" IsDirectionReversed="True" SnapsTo="Ticks" TickFrequency="25" />
+                    </StackPanel>)"));
+
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            valueChangedRegistration.Attach(slider, ref new xaml_primitives::RangeBaseValueChangedEventHandler(
+                [newValues, valueChangedEvent](Platform::Object^, xaml_primitives::RangeBaseValueChangedEventArgs^ args)
+                {
+                    newValues->push_back(args->NewValue);
+                    valueChangedEvent->Set();
+                }));
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            track = TreeHelper::GetVisualChildByName(slider, L"HorizontalTemplate");
+            thumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb"));
+            trackWidth = track->ActualWidth;
+            thumbWidth = thumb->ActualWidth;
+        });
+        LOG_OUTPUT(L"Track width %f, thumb width %f", trackWidth, thumbWidth);
+        VERIFY_IS_GREATER_THAN(trackWidth, thumbWidth);
+        const double clickableLength = trackWidth - thumbWidth;
+
+        LOG_OUTPUT(L"Click 30%% along the clickable track: reversed, that is 70%% of the range, which snaps to the 75 tick.");
+        const int clickOffsetFromCenter = static_cast<int>(std::lround(thumbWidth / 2 + 0.3 * clickableLength - trackWidth / 2));
+        TestServices::InputHelper->ClickMouseButton(MouseButton::Left, track, clickOffsetFromCenter, 0);
+        valueChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        double valueAfterClick = 0;
+        std::vector<double> clickValues;
+        wf::Rect thumbBounds = {};
+        RunOnUIThread([&]()
+        {
+            valueAfterClick = slider->Value;
+            clickValues = *newValues;
+            newValues->clear();
+            thumbBounds = ControlHelper::GetBounds(thumb);
+        });
+        VERIFY_ARE_EQUAL(75.0, valueAfterClick);
+        VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(clickValues.size()));
+
+        LOG_OUTPUT(L"Drag the thumb right by 30%% of the clickable track: reversed, that lowers the value by 30 to 45, which snaps to the 50 tick.");
+        valueChangedEvent->Reset();
+        const wf::Point dragStart(thumbBounds.X + thumbBounds.Width / 2, thumbBounds.Y + thumbBounds.Height / 2);
+        const wf::Point dragEnd(dragStart.X + static_cast<float>(0.3 * clickableLength), dragStart.Y);
+        {
+            auto releaseMouse = wil::scope_exit([dragEnd]()
+            {
+                try
+                {
+                    TestServices::InputHelper->MouseButtonUp(dragEnd, MouseButton::Left);
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Cleanup: releasing the mouse button failed.");
+                }
+            });
+            TestServices::InputHelper->MouseDrag(dragStart, dragEnd, MouseButton::Left);
+            TestServices::InputHelper->MouseButtonUp(dragEnd, MouseButton::Left);
+            releaseMouse.release();
+        }
+        valueChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        double valueAfterDrag = 0;
+        std::vector<double> dragValues;
+        RunOnUIThread([&]()
+        {
+            valueAfterDrag = slider->Value;
+            dragValues = *newValues;
+        });
+        VERIFY_ARE_EQUAL(50.0, valueAfterDrag);
+        VERIFY_IS_FALSE(dragValues.empty());
+        for (double value : dragValues)
+        {
+            LOG_OUTPUT(L"Value during the drag: %f", value);
+            VERIFY_ARE_EQUAL(0.0, std::fmod(value, 25.0));
+        }
+    }
+
+    void SliderIntegrationTests::VerifyThumbDragSnapsToTicksOfSlider()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml::FrameworkElement^ track = nullptr;
+        xaml_primitives::Thumb^ thumb = nullptr;
+        double trackWidth = 0;
+        double thumbWidth = 0;
+        auto dragDeltaCount = std::make_shared<int>(0);
+        auto dragCompletedEvent = std::make_shared<Event>();
+        auto dragDeltaRegistration = CreateSafeEventRegistration(xaml_primitives::Thumb, DragDelta);
+        auto dragCompletedRegistration = CreateSafeEventRegistration(xaml_primitives::Thumb, DragCompleted);
+
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Slider x:Name="slider" Width="300" Maximum="100" Value="0" SnapsTo="Ticks" TickFrequency="25" StepFrequency="1" />
+                    </StackPanel>)"));
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            track = TreeHelper::GetVisualChildByName(slider, L"HorizontalTemplate");
+            thumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb"));
+            trackWidth = track->ActualWidth;
+            thumbWidth = thumb->ActualWidth;
+            dragDeltaRegistration.Attach(thumb, ref new xaml_primitives::DragDeltaEventHandler(
+                [dragDeltaCount](Platform::Object^, xaml_primitives::DragDeltaEventArgs^) { ++*dragDeltaCount; }));
+            dragCompletedRegistration.Attach(thumb, ref new xaml_primitives::DragCompletedEventHandler(
+                [dragCompletedEvent](Platform::Object^, xaml_primitives::DragCompletedEventArgs^) { dragCompletedEvent->Set(); }));
+        });
+        LOG_OUTPUT(L"Track width %f, thumb width %f", trackWidth, thumbWidth);
+        VERIFY_IS_GREATER_THAN(trackWidth, thumbWidth);
+
+        // Dragging the thumb itself by 40% of the clickable length moves the value to about 40, which snaps to the 50 tick
+        // (a half-tick snap would give 37.5).
+        const int dragDistance = static_cast<int>(std::lround(0.4 * (trackWidth - thumbWidth)));
+        TestServices::InputHelper->DragFromCenter(thumb, dragDistance, 0, 0.5 /* velocityFactor */);
+        VERIFY_IS_TRUE(dragCompletedEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
+        TestServices::WindowHelper->WaitForIdle();
+
+        double value = -1;
+        double intermediateValue = -1;
+        int dragDeltas = 0;
+        RunOnUIThread([&]()
+        {
+            value = slider->Value;
+            intermediateValue = slider->IntermediateValue;
+            dragDeltas = *dragDeltaCount;
+            dragDeltaRegistration.Detach();
+            dragCompletedRegistration.Detach();
+        });
+        LOG_OUTPUT(L"Thumb DragDelta raised %d times; Value %f, IntermediateValue %f", dragDeltas, value, intermediateValue);
+        VERIFY_IS_GREATER_THAN(dragDeltas, 0);
+        VERIFY_ARE_EQUAL(50.0, value);
+        VERIFY_ARE_EQUAL(50.0, intermediateValue);
+    }
+
+    void SliderIntegrationTests::VerifyThumbToolTipConverterAndFormattingOfSlider()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_primitives::Thumb^ horizontalThumb = nullptr;
+        xaml_primitives::Thumb^ verticalThumb = nullptr;
+        Platform::Object^ defaultToolTips[2] = {};
+        Platform::Object^ convertedToolTips[2] = {};
+        auto converter = ref new SliderIntegrationTestTypes::CountingToolTipConverter();
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Button x:Name="button" Content="Focus target" />
+                        <Slider x:Name="slider" Width="200" Maximum="10" Value="4" />
+                    </StackPanel>)"));
+
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            horizontalThumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb"));
+            verticalThumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(slider, L"VerticalThumb"));
+            defaultToolTips[0] = xaml_controls::ToolTipService::GetToolTip(horizontalThumb);
+            defaultToolTips[1] = xaml_controls::ToolTipService::GetToolTip(verticalThumb);
+
+            // The template has been applied, so this rebuilds the default ToolTips of both thumbs around the converter.
+            slider->ThumbToolTipValueConverter = converter;
+            convertedToolTips[0] = xaml_controls::ToolTipService::GetToolTip(horizontalThumb);
+            convertedToolTips[1] = xaml_controls::ToolTipService::GetToolTip(verticalThumb);
+        });
+        for (int i = 0; i < 2; ++i)
+        {
+            VERIFY_IS_NOT_NULL(defaultToolTips[i]);
+            VERIFY_IS_NOT_NULL(dynamic_cast<xaml_controls::ToolTip^>(convertedToolTips[i]));
+            VERIFY_IS_FALSE(ControlHelper::AreSameObject(defaultToolTips[i], convertedToolTips[i]));
+        }
+
+        auto focusSliderWithKeyboard = [&]()
+        {
+            ControlHelper::EnsureFocused(button);
+            RunOnUIThread([&]() { slider->Focus(xaml::FocusState::Keyboard); });
+            TestServices::WindowHelper->WaitForIdle();
+        };
+        auto setAndReadText = [&](double stepFrequency, double value)
+        {
+            Platform::String^ text = nullptr;
+            RunOnUIThread([&]()
+            {
+                slider->StepFrequency = stepFrequency;
+                slider->Value = value;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { text = SliderIntegrationTestTypes::GetThumbToolTipText(horizontalThumb); });
+            LOG_OUTPUT(L"StepFrequency %f, Value %f: ToolTip text '%s'", stepFrequency, value, text ? text->Data() : L"<null>");
+            return text;
+        };
+
+        LOG_OUTPUT(L"The keyboard thumb ToolTip shows the app converter's output.");
+        focusSliderWithKeyboard();
+        VERIFY_ARE_EQUAL(Platform::StringReference(L"custom:7"), setAndReadText(1, 7));
+        VERIFY_ARE_EQUAL(Platform::StringReference(L"custom:3"), setAndReadText(1, 3));
+        int converterCalls = -1;
+        RunOnUIThread([&]() { converterCalls = converter->CallCount; });
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(converterCalls, 2);
+
+        LOG_OUTPUT(L"Without a converter, the ToolTip shows as many decimals as StepFrequency has, at most 4.");
+        RunOnUIThread([&]() { slider->ClearValue(xaml_controls::Slider::ThumbToolTipValueConverterProperty); });
+        focusSliderWithKeyboard();
+        struct FormatCase
+        {
+            double stepFrequency;
+            double value;
+            const wchar_t* expected;
+        };
+        const FormatCase cases[] = {
+            { 1, 6.4, L"6" },
+            { 0.1, 1.23456, L"1.2" },
+            { 0.01, 2.34567, L"2.35" },
+            { 0.001, 3.45678, L"3.457" },
+            { 0.0001, 4.56789, L"4.5679" },
+            { 0.00025, 5.67891, L"5.6789" },
+        };
+        for (const auto& formatCase : cases)
+        {
+            auto text = setAndReadText(formatCase.stepFrequency, formatCase.value);
+            VERIFY_IS_NOT_NULL(text);
+            // The formatting uses the C runtime's decimal separator; compare the digits with a '.' separator.
+            std::wstring normalized(text->Data());
+            std::replace(normalized.begin(), normalized.end(), L',', L'.');
+            VERIFY_ARE_EQUAL(std::wstring(formatCase.expected), normalized);
+        }
+
+        // Move focus away so that the thumb ToolTip does not stay open.
+        ControlHelper::EnsureFocused(button);
+    }
+
+    void SliderIntegrationTests::VerifyRetemplatedRightToLeftSlider()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 400), 1.0f);
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml::FrameworkElement^ defaultTemplateThumb = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Button x:Name="button" Content="Focus target" />
+                        <Slider x:Name="slider" FlowDirection="RightToLeft" Width="200" Maximum="10" Value="2" />
+                    </StackPanel>)"));
+
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            defaultTemplateThumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
+
+            // Both template orientations have 10px thumbs and named black/white focus visual rectangles with fractional
+            // stroke thicknesses.
+            slider->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Slider">
+                        <Grid x:Name="SliderContainer" Background="Transparent">
+                            <Grid x:Name="HorizontalTemplate">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Rectangle x:Name="HorizontalDecreaseRect" Fill="Blue" Height="4" />
+                                <Thumb x:Name="HorizontalThumb" Grid.Column="1" Width="10" Height="20" DataContext="{TemplateBinding Value}" />
+                                <Rectangle x:Name="FocusVisualWhiteHorizontal" Grid.ColumnSpan="3" Stroke="White" StrokeThickness="2.6" />
+                                <Rectangle x:Name="FocusVisualBlackHorizontal" Grid.ColumnSpan="3" Stroke="Black" StrokeThickness="1.4" />
+                                <Rectangle x:Name="UnroundedRectangle" Grid.ColumnSpan="3" Stroke="Black" StrokeThickness="2.6" />
+                            </Grid>
+                            <Grid x:Name="VerticalTemplate" Visibility="Collapsed">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Rectangle x:Name="VerticalDecreaseRect" Grid.Row="2" Fill="Blue" Width="4" />
+                                <Thumb x:Name="VerticalThumb" Grid.Row="1" Width="20" Height="10" DataContext="{TemplateBinding Value}" />
+                                <Rectangle x:Name="FocusVisualWhiteVertical" Grid.RowSpan="3" Stroke="White" StrokeThickness="2.6" />
+                                <Rectangle x:Name="FocusVisualBlackVertical" Grid.RowSpan="3" Stroke="Black" StrokeThickness="1.4" />
+                            </Grid>
+                        </Grid>
+                    </ControlTemplate>)"));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool usesNewThumb = false;
+        bool newThumbHasToolTip = false;
+        double strokeThicknesses[5] = {};
+        RunOnUIThread([&]()
+        {
+            auto thumb = TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb");
+            usesNewThumb = thumb != nullptr && !ControlHelper::AreSameObject(thumb, defaultTemplateThumb);
+            newThumbHasToolTip = thumb != nullptr && xaml_controls::ToolTipService::GetToolTip(thumb) != nullptr;
+
+            const wchar_t* rectangleNames[] = { L"FocusVisualWhiteHorizontal", L"FocusVisualBlackHorizontal", L"FocusVisualWhiteVertical", L"FocusVisualBlackVertical", L"UnroundedRectangle" };
+            for (int i = 0; i < 5; ++i)
+            {
+                strokeThicknesses[i] = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(slider, Platform::StringReference(rectangleNames[i])))->StrokeThickness;
+            }
+        });
+        VERIFY_IS_TRUE(usesNewThumb);
+        VERIFY_IS_TRUE(newThumbHasToolTip);
+        LOG_OUTPUT(L"The focus visual rectangles' stroke thickness is layout-rounded when the template is applied; other rectangles keep theirs.");
+        VERIFY_ARE_EQUAL(3.0, strokeThicknesses[0]);
+        VERIFY_ARE_EQUAL(1.0, strokeThicknesses[1]);
+        VERIFY_ARE_EQUAL(3.0, strokeThicknesses[2]);
+        VERIFY_ARE_EQUAL(1.0, strokeThicknesses[3]);
+        VERIFY_IS_TRUE(std::abs(strokeThicknesses[4] - 2.6) < 0.001);
+
+        struct TrackState
+        {
+            double value;
+            double decreaseLength;
+            bool isToolTipOpen;
+            wf::Rect thumbBounds;
+            wf::Rect toolTipBounds;
+        };
+        auto readTrack = [&](bool vertical)
+        {
+            TrackState state = {};
+            RunOnUIThread([&]()
+            {
+                state.value = slider->Value;
+                auto decreaseRect = TreeHelper::GetVisualChildByName(slider, vertical ? L"VerticalDecreaseRect" : L"HorizontalDecreaseRect");
+                state.decreaseLength = vertical ? decreaseRect->Height : decreaseRect->Width;
+                auto thumb = TreeHelper::GetVisualChildByName(slider, vertical ? L"VerticalThumb" : L"HorizontalThumb");
+                auto toolTip = safe_cast<xaml_controls::ToolTip^>(xaml_controls::ToolTipService::GetToolTip(thumb));
+                state.isToolTipOpen = toolTip->IsOpen;
+                state.thumbBounds = ControlHelper::GetBounds(thumb);
+                if (state.isToolTipOpen)
+                {
+                    state.toolTipBounds = ControlHelper::GetBounds(toolTip);
+                }
+            });
+            LOG_OUTPUT(L"Value %f, decrease length %f, thumb (%f, %f, %f, %f), ToolTip open %d (%f, %f, %f, %f)", state.value, state.decreaseLength,
+                state.thumbBounds.X, state.thumbBounds.Y, state.thumbBounds.Width, state.thumbBounds.Height, state.isToolTipOpen,
+                state.toolTipBounds.X, state.toolTipBounds.Y, state.toolTipBounds.Width, state.toolTipBounds.Height);
+            return state;
+        };
+        auto pressAndRead = [&](std::function<void()> press, bool vertical)
+        {
+            press();
+            TestServices::WindowHelper->WaitForIdle();
+            return readTrack(vertical);
+        };
+        // The keyboard ToolTip is docked to the thumb's new position: centered on it along the track and next to it
+        // across the track (less than a thumb width away).
+        auto verifyToolTipDockedToThumb = [](const TrackState& state, bool vertical)
+        {
+            VERIFY_IS_TRUE(state.isToolTipOpen);
+            const wf::Rect& thumb = state.thumbBounds;
+            const wf::Rect& toolTip = state.toolTipBounds;
+            if (vertical)
+            {
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs((toolTip.Y + toolTip.Height / 2) - (thumb.Y + thumb.Height / 2)), 2.0f);
+                const float gap = (toolTip.X >= thumb.X + thumb.Width) ? toolTip.X - (thumb.X + thumb.Width) : thumb.X - (toolTip.X + toolTip.Width);
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(gap, 0.0f);
+                VERIFY_IS_LESS_THAN(gap, thumb.Width);
+            }
+            else
+            {
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs((toolTip.X + toolTip.Width / 2) - (thumb.X + thumb.Width / 2)), 2.0f);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(toolTip.Y + toolTip.Height, thumb.Y);
+                VERIFY_IS_LESS_THAN(thumb.Y - (toolTip.Y + toolTip.Height), thumb.Height);
+            }
+        };
+
+        // The decrease rectangle covers Value / Maximum of the 190px the 10px thumb leaves on the 200px track.
+        auto state = readTrack(false);
+        VERIFY_ARE_EQUAL(38.0, state.decreaseLength);
+
+        RunOnUIThread([&]() { slider->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Right-to-left: the Left key increases the value and the Right key decreases it.");
+        state = pressAndRead([]() { TestServices::KeyboardHelper->Left(); }, false);
+        VERIFY_ARE_EQUAL(3.0, state.value);
+        VERIFY_ARE_EQUAL(57.0, state.decreaseLength);
+        verifyToolTipDockedToThumb(state, false);
+        state = pressAndRead([]() { TestServices::KeyboardHelper->Right(); }, false);
+        VERIFY_ARE_EQUAL(2.0, state.value);
+        VERIFY_ARE_EQUAL(38.0, state.decreaseLength);
+        verifyToolTipDockedToThumb(state, false);
+
+        LOG_OUTPUT(L"Vertical right-to-left Slider.");
+        RunOnUIThread([&]()
+        {
+            slider->Orientation = xaml_controls::Orientation::Vertical;
+            slider->Height = 200;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        state = readTrack(true);
+        VERIFY_ARE_EQUAL(38.0, state.decreaseLength);
+
+        // Give keyboard focus again so that the vertical thumb's ToolTip opens.
+        ControlHelper::EnsureFocused(button);
+        RunOnUIThread([&]() { slider->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        state = pressAndRead([]() { TestServices::KeyboardHelper->Up(); }, true);
+        VERIFY_ARE_EQUAL(3.0, state.value);
+        VERIFY_ARE_EQUAL(57.0, state.decreaseLength);
+        verifyToolTipDockedToThumb(state, true);
+
+        LOG_OUTPUT(L"Right-to-left vertical: the Left key is mirrored too and increases the value.");
+        state = pressAndRead([]() { TestServices::KeyboardHelper->Left(); }, true);
+        VERIFY_ARE_EQUAL(4.0, state.value);
+        VERIFY_ARE_EQUAL(76.0, state.decreaseLength);
+        verifyToolTipDockedToThumb(state, true);
+
+        // Move focus away so that the thumb ToolTip does not stay open.
+        ControlHelper::EnsureFocused(button);
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider

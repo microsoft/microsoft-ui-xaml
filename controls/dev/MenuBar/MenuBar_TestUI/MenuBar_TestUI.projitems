@@ -15,10 +15,18 @@
       <Generator>MSBuild:Compile</Generator>
       <IncludeInWindowsAppx>false</IncludeInWindowsAppx>
     </Page>
+    <Page Include="$(MSBuildThisFileDirectory)MenuBarCoveragePage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+      <IncludeInWindowsAppx>false</IncludeInWindowsAppx>
+    </Page>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)MenuBarPage.xaml.cs">
       <DependentUpon>MenuBarPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)MenuBarCoveragePage.xaml.cs">
+      <DependentUpon>MenuBarCoveragePage.xaml</DependentUpon>
     </Compile>
   </ItemGroup>
 </Project>
