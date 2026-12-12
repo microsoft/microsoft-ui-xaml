@@ -35,6 +35,44 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     };
 
+    // Marks every KeyDown handled before the ListBox's own key processing runs while HandleFirst is set.
+    private ref class PreHandlingListBox sealed : public xaml_controls::ListBox
+    {
+    public:
+        property bool HandleFirst;
+
+    protected:
+        virtual void OnKeyDown(xaml_input::KeyRoutedEventArgs^ e) override
+        {
+            if (HandleFirst)
+            {
+                e->Handled = true;
+            }
+            xaml_controls::ListBox::OnKeyDown(e);
+        }
+    };
+
+    // A ComboBoxItem that marks PointerReleased handled before the base ComboBoxItem processing runs.
+    private ref class ReleaseHandlingComboBoxItem sealed : public xaml_controls::ComboBoxItem
+    {
+    protected:
+        virtual void OnPointerReleased(xaml_input::PointerRoutedEventArgs^ e) override
+        {
+            e->Handled = true;
+            xaml_controls::ComboBoxItem::OnPointerReleased(e);
+        }
+    };
+
+    // A ListBox that uses any SelectorItem item (not only ListBoxItems) as its own container.
+    private ref class SelectorItemHostListBox sealed : public xaml_controls::ListBox
+    {
+    protected:
+        virtual bool IsItemItsOwnContainerOverride(Platform::Object^ item) override
+        {
+            return dynamic_cast<xaml_primitives::SelectorItem^>(item) != nullptr;
+        }
+    };
+
     // Read-only items source that owns its selection (ISelectionInfo): it records every SelectRange/DeselectRange request
     // as "select(first,length)" / "deselect(first,length)" and answers IsSelected from the ranges it was asked to select.
     private ref class RecordingSelectionSource sealed
@@ -438,6 +476,86 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         double LeftIn(xaml::UIElement^ element, xaml_controls::ScrollViewer^ viewer)
         {
             return element->TransformToVisual(viewer)->TransformPoint(wf::Point(0, 0)).X;
+        }
+
+        template <typename TRegistration>
+        std::shared_ptr<Event> SignalSelectionChanged(TRegistration& registration, xaml_primitives::Selector^ selector)
+        {
+            auto changed = std::make_shared<Event>();
+            registration.Attach(selector, ref new xaml_controls::SelectionChangedEventHandler(
+                [changed](Platform::Object^, xaml_controls::SelectionChangedEventArgs^) { changed->Set(); }));
+            return changed;
+        }
+
+        // Holds the modifier keys (key sequence names such as L"shift") down while 'input' runs and until 'reaction' is
+        // signaled (bounded wait) or, without a reaction, until idle; releases them in reverse order on every path.
+        // Returns false if the reaction was not signaled.
+        bool WithModifiers(std::initializer_list<const wchar_t*> modifiers, const std::function<void()>& input, const std::shared_ptr<Event>& reaction)
+        {
+            std::vector<std::wstring> held;
+            auto release = wil::scope_exit([&held]()
+            {
+                for (auto it = held.rbegin(); it != held.rend(); ++it)
+                {
+                    try
+                    {
+                        TestServices::KeyboardHelper->PressKeySequence(ref new Platform::String((L"$u$_" + *it).c_str()));
+                    }
+                    catch (...)
+                    {
+                    }
+                }
+            });
+            if (reaction)
+            {
+                reaction->Reset();
+            }
+            for (auto modifier : modifiers)
+            {
+                held.push_back(modifier);
+                TestServices::KeyboardHelper->PressKeySequence(ref new Platform::String((std::wstring(L"$d$_") + modifier).c_str()));
+            }
+            input();
+            const bool reacted = !reaction || reaction->WaitForNoThrow(std::chrono::milliseconds(5000));
+            Idle();
+            return reacted;
+        }
+
+        void ClickContainer(xaml_controls::ItemsControl^ list, int index)
+        {
+            xaml::FrameworkElement^ container = nullptr;
+            RunOnUIThread([&]() { container = dynamic_cast<xaml::FrameworkElement^>(list->ContainerFromIndex(index)); });
+            VERIFY_IS_NOT_NULL(container);
+            TestServices::InputHelper->LeftMouseClick(container);
+        }
+
+        std::wstring StatesOf(xaml_controls::ItemsControl^ list)
+        {
+            std::wstring states;
+            RunOnUIThread([&]() { states = SelectionStates(list)->Data(); });
+            LOG_OUTPUT(L"Selection states: %s", states.c_str());
+            return states;
+        }
+
+        // Items 'a'..'h' as x:String elements.
+        const wchar_t c_letterItems[] = L"<x:String>a</x:String><x:String>b</x:String><x:String>c</x:String><x:String>d</x:String>"
+            L"<x:String>e</x:String><x:String>f</x:String><x:String>g</x:String><x:String>h</x:String>";
+
+        std::wstring FixedHeightListBox(const wchar_t* mode, const std::wstring& items)
+        {
+            return std::wstring(L"<ListBox x:Name='list' SelectionMode='") + mode + L"' Width='200' Height='400' Padding='0' BorderThickness='0'>"
+                L"<ListBox.ItemContainerStyle><Style TargetType='ListBoxItem'><Setter Property='Height' Value='30'/><Setter Property='MinHeight' Value='0'/>"
+                L"<Setter Property='Padding' Value='0'/><Setter Property='Margin' Value='0'/></Style></ListBox.ItemContainerStyle>" + items + L"</ListBox>";
+        }
+
+        // Keyboard input and focus assertions require the test window to be the foreground window.
+        void EnsureForegroundWindow()
+        {
+            if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+            {
+                TestServices::WindowHelper->RestoreForegroundWindow();
+                Idle();
+            }
         }
     }
 
@@ -1735,6 +1853,607 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             Idle();
             verifyStates(L"AAAPAA");
         }
+    }
+
+    void SelectorCoverageIntegrationTests::VerifySelectAllInListBox()
+    {
+        TestCleanupWrapper cleanup;
+        auto scene = LoadList<xaml_controls::ListBox>(L"<ListBox x:Name='list' Width='200' Height='300'>"
+            L"<x:String>a</x:String><x:String>b</x:String><x:String>c</x:String><x:String>d</x:String></ListBox>");
+        if (!scene.list)
+        {
+            return;
+        }
+        auto list = scene.list;
+        auto selectionRegistration = CreateSafeEventRegistration(xaml_primitives::Selector, SelectionChanged);
+        auto log = TrackSelection(selectionRegistration, list);
+
+        struct Result
+        {
+            int hr = S_OK;
+            int events = 0;
+            int selectedIndex = -2;
+            std::wstring states;
+            std::wstring added;
+            std::wstring removed;
+        };
+        // Runs 'action' on the UI thread after resetting the event log; catches the expected failure inside the callback.
+        auto run = [&](const std::function<void()>& action)
+        {
+            Result result;
+            RunOnUIThread([&]()
+            {
+                log->count = 0;
+                log->added = L"";
+                log->removed = L"";
+                try
+                {
+                    action();
+                }
+                catch (Platform::Exception^ e)
+                {
+                    result.hr = e->HResult;
+                }
+                result.events = log->count;
+                result.selectedIndex = list->SelectedIndex;
+                result.states = SelectionStates(list)->Data();
+                result.added = log->added->Data();
+                result.removed = log->removed->Data();
+            });
+            LOG_OUTPUT(L"hr=0x%08x events=%d SelectedIndex=%d states=%s added='%s' removed='%s'",
+                result.hr, result.events, result.selectedIndex, result.states.c_str(), result.added.c_str(), result.removed.c_str());
+            return result;
+        };
+
+        LOG_OUTPUT(L"Single mode: SelectAll fails with E_NOT_SUPPORTED and keeps the selection.");
+        RunOnUIThread([&]() { list->SelectedIndex = 1; });
+        auto result = run([&]() { list->SelectAll(); });
+        VERIFY_ARE_EQUAL(static_cast<int>(0x80131515), result.hr); // E_NOT_SUPPORTED (xcperror.h)
+        VERIFY_ARE_EQUAL(0, result.events);
+        VERIFY_ARE_EQUAL(1, result.selectedIndex);
+        VERIFY_ARE_EQUAL(std::wstring(L"0100"), result.states);
+
+        for (auto mode : { xaml_controls::SelectionMode::Multiple, xaml_controls::SelectionMode::Extended })
+        {
+            LOG_OUTPUT(L"SelectionMode %d: SelectAll from an empty selection adds every item in one SelectionChanged.", static_cast<int>(mode));
+            RunOnUIThread([&]()
+            {
+                list->SelectionMode = mode;
+                list->SelectedItems->Clear();
+            });
+            result = run([&]() { list->SelectAll(); });
+            VERIFY_ARE_EQUAL(0, result.hr);
+            VERIFY_ARE_EQUAL(1, result.events);
+            VERIFY_ARE_EQUAL(std::wstring(L"a,b,c,d"), result.added);
+            VERIFY_ARE_EQUAL(std::wstring(L""), result.removed);
+            VERIFY_ARE_EQUAL(0, result.selectedIndex);
+            VERIFY_ARE_EQUAL(std::wstring(L"1111"), result.states);
+        }
+
+        // Product bug: ListBox::OnSelectionModeChanged calls MakeSingleSelection(SelectedIndex) when the mode becomes
+        // Single, which is meant to keep only the item at SelectedIndex selected, but a second SelectionChanged then also
+        // removes that item, so SelectedIndex ends at -1 even when a single item was selected. Once fixed, add: switching a
+        // Multiple ListBox with a and c selected to Single leaves SelectedIndex 0, states "1000" and one SelectionChanged
+        // whose RemovedItems is "c".
+    }
+
+    void SelectorCoverageIntegrationTests::VerifySelectionAnchorFollowsItemsChangesInListBox()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureForegroundWindow();
+        auto scene = LoadList<xaml_controls::ListBox>(FixedHeightListBox(L"Extended", c_letterItems));
+        if (!scene.list)
+        {
+            return;
+        }
+        auto list = scene.list;
+        auto selectionRegistration = CreateSafeEventRegistration(xaml_primitives::Selector, SelectionChanged);
+        auto changed = SignalSelectionChanged(selectionRegistration, list);
+        auto click = [&](int index)
+        {
+            VERIFY_IS_TRUE(WithModifiers({}, [&]() { ClickContainer(list, index); }, changed));
+        };
+        auto shiftKey = [&](bool down)
+        {
+            VERIFY_IS_TRUE(WithModifiers({ L"shift" }, [down]()
+            {
+                if (down)
+                {
+                    TestServices::KeyboardHelper->Down();
+                }
+                else
+                {
+                    TestServices::KeyboardHelper->Up();
+                }
+            }, changed));
+        };
+        auto mutate = [&](const std::function<void(wfc::IVector<Platform::Object^>^)>& change)
+        {
+            RunOnUIThread([&]() { change(list->Items); });
+            Idle();
+        };
+
+        LOG_OUTPUT(L"An insertion before the anchor moves the anchor with its item: Shift+Down selects c..d.");
+        click(2);
+        mutate([](wfc::IVector<Platform::Object^>^ items) { items->InsertAt(0, Str(L"z")); });
+        VERIFY_ARE_EQUAL(std::wstring(L"000100000"), StatesOf(list));
+        shiftKey(true);
+        VERIFY_ARE_EQUAL(std::wstring(L"000110000"), StatesOf(list));
+
+        LOG_OUTPUT(L"A removal before the anchor moves the anchor with its item: Shift+Down selects c..e.");
+        mutate([](wfc::IVector<Platform::Object^>^ items) { items->RemoveAt(0); });
+        VERIFY_ARE_EQUAL(std::wstring(L"00110000"), StatesOf(list));
+        shiftKey(true);
+        VERIFY_ARE_EQUAL(std::wstring(L"00111000"), StatesOf(list));
+
+        LOG_OUTPUT(L"Shift+Up above the anchor selects from the focused item down to the anchor.");
+        click(4);
+        VERIFY_ARE_EQUAL(std::wstring(L"00001000"), StatesOf(list));
+        shiftKey(false);
+        VERIFY_ARE_EQUAL(std::wstring(L"00011000"), StatesOf(list));
+
+        LOG_OUTPUT(L"An insertion after the anchor keeps the anchor: Shift+Up selects c..e.");
+        mutate([](wfc::IVector<Platform::Object^>^ items) { items->InsertAt(6, Str(L"x")); });
+        shiftKey(false);
+        VERIFY_ARE_EQUAL(std::wstring(L"001110000"), StatesOf(list));
+
+        LOG_OUTPUT(L"Replacing an unselected item keeps the selection; replacing the selected anchor item drops it from the selection.");
+        mutate([](wfc::IVector<Platform::Object^>^ items) { items->SetAt(0, Str(L"y")); });
+        VERIFY_ARE_EQUAL(std::wstring(L"001110000"), StatesOf(list));
+        mutate([](wfc::IVector<Platform::Object^>^ items) { items->SetAt(4, Str(L"q")); });
+        VERIFY_ARE_EQUAL(std::wstring(L"001100000"), StatesOf(list));
+
+        LOG_OUTPUT(L"Removing the selected anchor item clears the selection.");
+        click(1);
+        VERIFY_ARE_EQUAL(std::wstring(L"010000000"), StatesOf(list));
+        mutate([](wfc::IVector<Platform::Object^>^ items) { items->RemoveAt(1); });
+        VERIFY_ARE_EQUAL(std::wstring(L"00000000"), StatesOf(list));
+
+        LOG_OUTPUT(L"After Clear and new items, a click and Shift+Down select a fresh range.");
+        click(2);
+        mutate([](wfc::IVector<Platform::Object^>^ items)
+        {
+            items->Clear();
+            for (auto text : { L"a", L"b", L"c", L"d" })
+            {
+                items->Append(Str(text));
+            }
+        });
+        int selectedIndex = 0;
+        RunOnUIThread([&]() { selectedIndex = list->SelectedIndex; });
+        VERIFY_ARE_EQUAL(-1, selectedIndex);
+        VERIFY_ARE_EQUAL(std::wstring(L"0000"), StatesOf(list));
+        click(1);
+        shiftKey(true);
+        VERIFY_ARE_EQUAL(std::wstring(L"0110"), StatesOf(list));
+
+        // The anchor is b and keyboard focus c. Without an anchor, a Shift range starts at the first item.
+        LOG_OUTPUT(L"An insertion at the anchor index moves the anchor with its item: Shift+Down selects b..d.");
+        mutate([](wfc::IVector<Platform::Object^>^ items) { items->InsertAt(1, Str(L"x")); });
+        shiftKey(true);
+        VERIFY_ARE_EQUAL(std::wstring(L"00111"), StatesOf(list));
+
+        LOG_OUTPUT(L"Replacing an item other than the anchor keeps the anchor: Shift+Up selects b..c.");
+        mutate([](wfc::IVector<Platform::Object^>^ items) { items->SetAt(0, Str(L"y")); });
+        shiftKey(false);
+        VERIFY_ARE_EQUAL(std::wstring(L"00110"), StatesOf(list));
+
+        LOG_OUTPUT(L"Replacing the anchor item drops the anchor: Shift+Down selects from the first item to d.");
+        mutate([](wfc::IVector<Platform::Object^>^ items) { items->SetAt(2, Str(L"q")); });
+        shiftKey(true);
+        VERIFY_ARE_EQUAL(std::wstring(L"11111"), StatesOf(list));
+
+        LOG_OUTPUT(L"Removing the anchor item drops the anchor: Shift+Down selects from the first item to d.");
+        click(1);
+        shiftKey(true);
+        shiftKey(true);
+        VERIFY_ARE_EQUAL(std::wstring(L"01110"), StatesOf(list));
+        mutate([](wfc::IVector<Platform::Object^>^ items) { items->RemoveAt(1); });
+        shiftKey(true);
+        VERIFY_ARE_EQUAL(std::wstring(L"1111"), StatesOf(list));
+    }
+
+    void SelectorCoverageIntegrationTests::VerifyKeyboardSelectionModifiersInListBox()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureForegroundWindow();
+        auto scene = LoadList<xaml_controls::ListBox>(FixedHeightListBox(L"Multiple",
+            L"<x:String>a</x:String><x:String>b</x:String><x:String>c</x:String><x:String>d</x:String><x:String>e</x:String>"));
+        if (!scene.list)
+        {
+            return;
+        }
+        auto list = scene.list;
+        auto selectionRegistration = CreateSafeEventRegistration(xaml_primitives::Selector, SelectionChanged);
+        auto changed = SignalSelectionChanged(selectionRegistration, list);
+        auto selectedIndex = [&]()
+        {
+            int index = -2;
+            RunOnUIThread([&]() { index = list->SelectedIndex; });
+            return index;
+        };
+
+        LOG_OUTPUT(L"Multiple mode: Enter on the focused item toggles it like Space.");
+        FocusItem(list, 1);
+        VERIFY_IS_TRUE(WithModifiers({}, []() { TestServices::KeyboardHelper->Enter(); }, changed));
+        VERIFY_ARE_EQUAL(std::wstring(L"01000"), StatesOf(list));
+        VERIFY_IS_TRUE(WithModifiers({}, []() { TestServices::KeyboardHelper->Enter(); }, changed));
+        VERIFY_ARE_EQUAL(std::wstring(L"00000"), StatesOf(list));
+
+        LOG_OUTPUT(L"Single mode: Ctrl+Space toggles the focused item.");
+        RunOnUIThread([&]()
+        {
+            list->SelectionMode = xaml_controls::SelectionMode::Single;
+            list->SelectedIndex = 2;
+        });
+        FocusItem(list, 2);
+        VERIFY_IS_TRUE(WithModifiers({ L"ctrl" }, []() { TestServices::KeyboardHelper->Space(); }, changed));
+        VERIFY_ARE_EQUAL(-1, selectedIndex());
+        VERIFY_ARE_EQUAL(std::wstring(L"00000"), StatesOf(list));
+        VERIFY_IS_TRUE(WithModifiers({ L"ctrl" }, []() { TestServices::KeyboardHelper->Space(); }, changed));
+        VERIFY_ARE_EQUAL(2, selectedIndex());
+        VERIFY_ARE_EQUAL(std::wstring(L"00100"), StatesOf(list));
+
+        LOG_OUTPUT(L"Extended mode: Ctrl+Shift+click adds the range from the anchor to the clicked item to the selection.");
+        RunOnUIThread([&]()
+        {
+            list->SelectionMode = xaml_controls::SelectionMode::Extended;
+            list->SelectedItems->Clear();
+        });
+        VERIFY_IS_TRUE(WithModifiers({}, [&]() { ClickContainer(list, 1); }, changed));
+        VERIFY_IS_TRUE(WithModifiers({ L"ctrl" }, [&]() { ClickContainer(list, 4); }, changed));
+        VERIFY_ARE_EQUAL(std::wstring(L"01001"), StatesOf(list));
+        VERIFY_IS_TRUE(WithModifiers({ L"ctrl", L"shift" }, [&]() { ClickContainer(list, 2); }, changed));
+        VERIFY_ARE_EQUAL(std::wstring(L"01111"), StatesOf(list));
+
+        // The focused item (2) and the anchor (4) bound an already selected range, so Ctrl+Shift+Space cannot change it.
+        LOG_OUTPUT(L"Extended mode: Ctrl+Shift+Space inside the selected anchor range changes nothing.");
+        changed->Reset();
+        WithModifiers({ L"ctrl", L"shift" }, []() { TestServices::KeyboardHelper->Space(); }, nullptr);
+        VERIFY_IS_FALSE(changed->HasFired());
+        VERIFY_ARE_EQUAL(std::wstring(L"01111"), StatesOf(list));
+
+        LOG_OUTPUT(L"Extended mode: Shift+Up replaces the selection with the anchor range; Ctrl+Shift+Up adds the range to it.");
+        auto selectOutsideItem = [&]()
+        {
+            RunOnUIThread([&]() { list->SelectedItems->Append(list->Items->GetAt(4)); });
+            Idle();
+        };
+        VERIFY_IS_TRUE(WithModifiers({}, [&]() { ClickContainer(list, 2); }, changed));
+        VERIFY_ARE_EQUAL(std::wstring(L"00100"), StatesOf(list));
+        selectOutsideItem();
+        VERIFY_ARE_EQUAL(std::wstring(L"00101"), StatesOf(list));
+        VERIFY_IS_TRUE(WithModifiers({ L"shift" }, []() { TestServices::KeyboardHelper->Up(); }, changed));
+        VERIFY_ARE_EQUAL(std::wstring(L"01100"), StatesOf(list));
+        selectOutsideItem();
+        VERIFY_ARE_EQUAL(std::wstring(L"01101"), StatesOf(list));
+        VERIFY_IS_TRUE(WithModifiers({ L"ctrl", L"shift" }, []() { TestServices::KeyboardHelper->Up(); }, changed));
+        VERIFY_ARE_EQUAL(std::wstring(L"11101"), StatesOf(list));
+    }
+
+    void SelectorCoverageIntegrationTests::VerifyHandledKeyDownIsIgnoredByListBox()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureForegroundWindow();
+
+        PreHandlingListBox^ list = nullptr;
+        auto items = Numbered(5);
+        // A derived control is hosted in a Grid; it fails as direct window content.
+        auto root = Load(L"", [&list, items](xaml::FrameworkElement^ grid)
+        {
+            list = ref new PreHandlingListBox();
+            list->Width = 200;
+            list->Height = 300;
+            list->ItemsSource = items;
+            safe_cast<xaml_controls::Grid^>(grid)->Children->Append(list);
+        });
+        if (!root || !list)
+        {
+            return;
+        }
+        auto selectionRegistration = CreateSafeEventRegistration(xaml_primitives::Selector, SelectionChanged);
+        RunOnUIThread([&]() { list->SelectedIndex = 1; });
+        auto log = TrackSelection(selectionRegistration, list);
+        FocusItem(list, 1);
+
+        RunOnUIThread([&]() { list->HandleFirst = true; });
+        TestServices::KeyboardHelper->Down();
+        Idle();
+        VerifySelectedAndFocused(list, 1);
+        int events = -1;
+        RunOnUIThread([&]() { events = log->count; });
+        VERIFY_ARE_EQUAL(0, events);
+
+        LOG_OUTPUT(L"Positive control: the same key without pre-handling moves the selection.");
+        RunOnUIThread([&]() { list->HandleFirst = false; });
+        TestServices::KeyboardHelper->Down();
+        Idle();
+        VerifySelectedAndFocused(list, 2);
+        std::wstring added;
+        RunOnUIThread([&]()
+        {
+            events = log->count;
+            added = log->added->Data();
+        });
+        VERIFY_ARE_EQUAL(1, events);
+        VERIFY_ARE_EQUAL(std::wstring(L"i2"), added);
+    }
+
+    void SelectorCoverageIntegrationTests::VerifyClickOnForeignSelectorItemContainerInListBox()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureForegroundWindow();
+
+        SelectorItemHostListBox^ list = nullptr;
+        auto root = Load(L"", [&list](xaml::FrameworkElement^ grid)
+        {
+            list = ref new SelectorItemHostListBox();
+            list->Width = 200;
+            for (int i = 0; i < 3; ++i)
+            {
+                auto item = ref new xaml_controls::ComboBoxItem();
+                item->Content = ref new Platform::String((L"c" + std::to_wstring(i)).c_str());
+                item->Height = 30;
+                list->Items->Append(item);
+            }
+            safe_cast<xaml_controls::Grid^>(grid)->Children->Append(list);
+        });
+        if (!root || !list)
+        {
+            return;
+        }
+        auto selectionRegistration = CreateSafeEventRegistration(xaml_primitives::Selector, SelectionChanged);
+        auto changed = SignalSelectionChanged(selectionRegistration, list);
+        struct State
+        {
+            bool ownContainer = false;
+            int selectedIndex = -2;
+            bool isSelected = false;
+            xaml::FocusState focus = xaml::FocusState::Unfocused;
+        };
+        auto read = [&]()
+        {
+            State state;
+            RunOnUIThread([&]()
+            {
+                auto item = dynamic_cast<xaml_controls::ComboBoxItem^>(list->Items->GetAt(1));
+                state.ownContainer = item && ControlHelper::AreSameObject(item, list->ContainerFromIndex(1));
+                state.selectedIndex = list->SelectedIndex;
+                state.isSelected = item && item->IsSelected;
+                state.focus = item ? item->FocusState : xaml::FocusState::Unfocused;
+            });
+            LOG_OUTPUT(L"Own container=%d SelectedIndex=%d IsSelected=%d FocusState=%d", state.ownContainer, state.selectedIndex, state.isSelected, static_cast<int>(state.focus));
+            return state;
+        };
+        VERIFY_IS_TRUE(read().ownContainer);
+
+        LOG_OUTPUT(L"A click on the ComboBoxItem container focuses and selects it.");
+        VERIFY_IS_TRUE(WithModifiers({}, [&]() { ClickContainer(list, 1); }, changed));
+        auto state = read();
+        VERIFY_ARE_EQUAL(1, state.selectedIndex);
+        VERIFY_IS_TRUE(state.isSelected);
+        VERIFY_ARE_EQUAL(xaml::FocusState::Pointer, state.focus);
+
+        LOG_OUTPUT(L"A Ctrl+click on the selected container deselects it.");
+        VERIFY_IS_TRUE(WithModifiers({ L"ctrl" }, [&]() { ClickContainer(list, 1); }, changed));
+        state = read();
+        VERIFY_ARE_EQUAL(-1, state.selectedIndex);
+        VERIFY_IS_FALSE(state.isSelected);
+    }
+
+    void SelectorCoverageIntegrationTests::VerifyPointerHandledByItemContentIsIgnoredByComboBox()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureForegroundWindow();
+
+        auto root = Load(L"<ComboBox x:Name='combo' Width='200' SelectedIndex='0'>"
+            L"<ComboBoxItem Content='a'/><ComboBoxItem><Button x:Name='inner' Content='b' Width='150'/></ComboBoxItem><ComboBoxItem Content='c'/></ComboBox>");
+        if (!root)
+        {
+            return;
+        }
+        xaml_controls::ComboBox^ combo = nullptr;
+        xaml_controls::Button^ inner = nullptr;
+        ReleaseHandlingComboBoxItem^ handlingItem = nullptr;
+        RunOnUIThread([&]()
+        {
+            combo = dynamic_cast<xaml_controls::ComboBox^>(root->FindName(L"combo"));
+            inner = dynamic_cast<xaml_controls::Button^>(root->FindName(L"inner"));
+            if (combo)
+            {
+                handlingItem = ref new ReleaseHandlingComboBoxItem();
+                handlingItem->Content = L"d";
+                combo->Items->Append(handlingItem);
+            }
+        });
+        VERIFY_IS_NOT_NULL(combo);
+        VERIFY_IS_NOT_NULL(inner);
+        auto opened = std::make_shared<Event>();
+        auto closed = std::make_shared<Event>();
+        auto clicks = std::make_shared<int>(0);
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownOpened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        openedRegistration.Attach(combo, [opened]() { opened->Set(); });
+        closedRegistration.Attach(combo, [closed]() { closed->Set(); });
+        clickRegistration.Attach(inner, [clicks]() { ++(*clicks); });
+        auto closeOnExit = wil::scope_exit([combo]()
+        {
+            try
+            {
+                RunOnUIThread([combo]() { try { combo->IsDropDownOpen = false; } catch (...) {} });
+                Idle();
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]() { combo->IsDropDownOpen = true; });
+        VERIFY_IS_TRUE(opened->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        Idle();
+
+        LOG_OUTPUT(L"A click on a Button inside an item is handled by the Button: the item is not selected and the drop-down stays open.");
+        TestServices::InputHelper->LeftMouseClick(inner);
+        Idle();
+        int clickCount = -1;
+        int selectedIndex = -2;
+        bool isOpen = false;
+        RunOnUIThread([&]()
+        {
+            clickCount = *clicks;
+            selectedIndex = combo->SelectedIndex;
+            isOpen = combo->IsDropDownOpen;
+        });
+        VERIFY_ARE_EQUAL(1, clickCount);
+        VERIFY_ARE_EQUAL(0, selectedIndex);
+        VERIFY_IS_TRUE(isOpen);
+        VERIFY_IS_FALSE(closed->HasFired());
+
+        LOG_OUTPUT(L"A click on an item whose own PointerReleased handling marks the release handled neither selects it nor closes the drop-down.");
+        auto pointerReleased = std::make_shared<Event>();
+        auto releasedRegistration = CreateSafeEventRegistrationForHandledEvents(xaml::UIElement, PointerReleasedEvent);
+        releasedRegistration.Attach(handlingItem, ref new xaml_input::PointerEventHandler([pointerReleased](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+        {
+            pointerReleased->Set();
+        }));
+        TestServices::InputHelper->LeftMouseClick(handlingItem);
+        VERIFY_IS_TRUE(pointerReleased->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        Idle();
+        bool handlingItemSelected = true;
+        RunOnUIThread([&]()
+        {
+            selectedIndex = combo->SelectedIndex;
+            isOpen = combo->IsDropDownOpen;
+            handlingItemSelected = handlingItem->IsSelected;
+        });
+        VERIFY_ARE_EQUAL(0, selectedIndex);
+        VERIFY_IS_FALSE(handlingItemSelected);
+        VERIFY_IS_TRUE(isOpen);
+        VERIFY_IS_FALSE(closed->HasFired());
+
+        LOG_OUTPUT(L"Positive control: a click on a plain item selects it and closes the drop-down.");
+        xaml::FrameworkElement^ plain = nullptr;
+        RunOnUIThread([&]() { plain = dynamic_cast<xaml::FrameworkElement^>(combo->Items->GetAt(2)); });
+        VERIFY_IS_NOT_NULL(plain);
+        TestServices::InputHelper->LeftMouseClick(plain);
+        VERIFY_IS_TRUE(closed->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        Idle();
+        RunOnUIThread([&]()
+        {
+            selectedIndex = combo->SelectedIndex;
+            isOpen = combo->IsDropDownOpen;
+        });
+        VERIFY_ARE_EQUAL(2, selectedIndex);
+        VERIFY_IS_FALSE(isOpen);
+    }
+
+    void SelectorCoverageIntegrationTests::VerifyPressAndHoldOnItemSelectsInComboBox()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureForegroundWindow();
+
+        auto root = Load(L"<ComboBox x:Name='combo' Width='200' SelectedIndex='0'>"
+            L"<ComboBoxItem Content='a'/><ComboBoxItem x:Name='held' Content='b'/><ComboBoxItem x:Name='handledHeld' Content='c'/>"
+            L"<ComboBoxItem><MenuFlyoutItem x:Name='nested' Text='d' Width='150'/></ComboBoxItem></ComboBox>");
+        if (!root)
+        {
+            return;
+        }
+        xaml_controls::ComboBox^ combo = nullptr;
+        xaml_controls::ComboBoxItem^ held = nullptr;
+        xaml_controls::ComboBoxItem^ handledHeld = nullptr;
+        xaml_controls::MenuFlyoutItem^ nested = nullptr;
+        RunOnUIThread([&]()
+        {
+            combo = dynamic_cast<xaml_controls::ComboBox^>(root->FindName(L"combo"));
+            nested = dynamic_cast<xaml_controls::MenuFlyoutItem^>(root->FindName(L"nested"));
+            held = dynamic_cast<xaml_controls::ComboBoxItem^>(root->FindName(L"held"));
+            handledHeld = dynamic_cast<xaml_controls::ComboBoxItem^>(root->FindName(L"handledHeld"));
+        });
+        VERIFY_IS_NOT_NULL(combo);
+        VERIFY_IS_NOT_NULL(held);
+        VERIFY_IS_NOT_NULL(handledHeld);
+        VERIFY_IS_NOT_NULL(nested);
+        auto opened = std::make_shared<Event>();
+        auto closed = std::make_shared<Event>();
+        auto rightTapped = std::make_shared<Event>();
+        auto handledRightTapped = std::make_shared<Event>();
+        auto nestedRightTapped = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownOpened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
+        auto rightTappedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBoxItem, RightTapped);
+        auto handledRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBoxItem, RightTapped);
+        auto nestedRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyoutItem, RightTapped);
+        openedRegistration.Attach(combo, [opened]() { opened->Set(); });
+        closedRegistration.Attach(combo, [closed]() { closed->Set(); });
+        rightTappedRegistration.Attach(held, ref new xaml_input::RightTappedEventHandler([rightTapped](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^)
+        {
+            rightTapped->Set();
+        }));
+        handledRightTappedRegistration.Attach(handledHeld, ref new xaml_input::RightTappedEventHandler([handledRightTapped](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^ args)
+        {
+            args->Handled = true;
+            handledRightTapped->Set();
+        }));
+        nestedRightTappedRegistration.Attach(nested, ref new xaml_input::RightTappedEventHandler([nestedRightTapped](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^)
+        {
+            nestedRightTapped->Set();
+        }));
+        auto closeOnExit = wil::scope_exit([combo]()
+        {
+            try
+            {
+                RunOnUIThread([combo]() { try { combo->IsDropDownOpen = false; } catch (...) {} });
+                Idle();
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]() { combo->IsDropDownOpen = true; });
+        VERIFY_IS_TRUE(opened->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        Idle();
+
+        int selectedIndex = -2;
+        bool isOpen = false;
+        auto read = [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                selectedIndex = combo->SelectedIndex;
+                isOpen = combo->IsDropDownOpen;
+            });
+            LOG_OUTPUT(L"SelectedIndex=%d IsDropDownOpen=%d", selectedIndex, isOpen);
+        };
+
+        LOG_OUTPUT(L"A press-and-hold whose RightTapped an app handler marks handled neither selects the item nor closes the drop-down.");
+        TestServices::InputHelper->Hold(handledHeld);
+        VERIFY_IS_TRUE(handledRightTapped->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        Idle();
+        read();
+        VERIFY_ARE_EQUAL(0, selectedIndex);
+        VERIFY_IS_TRUE(isOpen);
+        VERIFY_IS_FALSE(closed->HasFired());
+
+        LOG_OUTPUT(L"A press-and-hold on a MenuFlyoutItem inside an item is taken by the MenuFlyoutItem (its unhandled right tap marks the event handled): the item is not selected and the drop-down stays open.");
+        TestServices::InputHelper->Hold(nested);
+        VERIFY_IS_TRUE(nestedRightTapped->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        Idle();
+        read();
+        VERIFY_ARE_EQUAL(0, selectedIndex);
+        VERIFY_IS_TRUE(isOpen);
+        VERIFY_IS_FALSE(closed->HasFired());
+
+        LOG_OUTPUT(L"A press-and-hold (right tap) on an item selects it and closes the drop-down, like a tap.");
+        TestServices::InputHelper->Hold(held);
+        VERIFY_IS_TRUE(rightTapped->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        VERIFY_IS_TRUE(closed->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        Idle();
+        read();
+        VERIFY_ARE_EQUAL(1, selectedIndex);
+        VERIFY_IS_FALSE(isOpen);
     }
 
 } } } } } }

@@ -273,6 +273,7 @@
     <ClInclude Include="textblock\TextBlockIntegrationTests.h" />
     <ClInclude Include="textbox\ContextMenuEventArgsIntegrationTests.h" />
     <ClInclude Include="textbox\InputValidationCommandParentIntegrationTests.h" />
+    <ClInclude Include="textbox\InputValidationCollectionIntegrationTests.h" />
     <ClInclude Include="textbox\TextBoxAutomationIntegrationTests.h" />
     <ClInclude Include="textbox\TextBoxIntegrationTests.h" />
     <ClInclude Include="timepicker\TimePickerCoverageIntegrationTests.h" />
@@ -471,6 +472,7 @@
     <ClCompile Include="textblock\TextBlockIntegrationTests.cpp" />
     <ClCompile Include="textbox\ContextMenuEventArgsIntegrationTests.cpp" />
     <ClCompile Include="textbox\InputValidationCommandParentIntegrationTests.cpp" />
+    <ClCompile Include="textbox\InputValidationCollectionIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextControlFlyoutCoverageIntegrationTests.cpp" />
     <ClCompile Include="textbox\TextBoxViewCoverageIntegrationTests.cpp" />
