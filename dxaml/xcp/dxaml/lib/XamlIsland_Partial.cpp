@@ -379,9 +379,12 @@ _Check_return_ HRESULT XamlIsland::UpdateSystemBackdrop(bool connected)
             // Directly get the XamlRoot, creating it if necessary, so this works even if
             // no Content has yet been set on this XamlIsland.
             ctl::ComPtr<IInspectable> root = m_pXamlIslandCore->GetContentRootNoRef()->GetOrCreateXamlRootNoRef();
-            ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
-            IFC_RETURN(root.As(&xamlRoot));
-            IFC_RETURN(systemBackdrop->InvokeOnTargetConnected(this, xamlRoot.Get()));
+            if (root)
+            {
+                ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
+                IFC_RETURN(root.As(&xamlRoot));
+                IFC_RETURN(systemBackdrop->InvokeOnTargetConnected(this, xamlRoot.Get()));
+            }
         }
         else
         {

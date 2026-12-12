@@ -1675,6 +1675,7 @@ HRESULT DiagnosticsInterop::GetXamlRoot(
     _In_ IInspectable* element,
     _Outptr_ xaml::IXamlRoot** xamlRoot)
 {
+    *xamlRoot = nullptr;
     ctl::ComPtr<IInspectable> spObject(element);
 
     if (auto xamlSource = spObject.AsOrNull<DirectUI::DesktopWindowXamlSource>())
@@ -1684,6 +1685,7 @@ HRESULT DiagnosticsInterop::GetXamlRoot(
         auto coreIsland = checked_cast<CXamlIslandRoot>(static_cast<DirectUI::XamlIslandRoot*>(xamlSource->GetXamlIslandRootNoRef())->GetHandle());
 
         spXamlRootInspectable = coreIsland->GetVisualTreeNoRef()->GetOrCreateXamlRootNoRef();
+        IFCEXPECT_RETURN(spXamlRootInspectable);
         IFC_RETURN(spXamlRootInspectable.As(&spXamlRoot));
 
         // GetOrCreateXamlRootNoRef didn't add a reference, so we need to Detach here
@@ -1697,6 +1699,7 @@ HRESULT DiagnosticsInterop::GetXamlRoot(
         auto coreIsland = checked_cast<CXamlIslandRoot>(static_cast<DirectUI::XamlIslandRoot *>(xamlIslandSource->GetXamlIslandRootNoRef())->GetHandle());
 
         spXamlRootInspectable = coreIsland->GetVisualTreeNoRef()->GetOrCreateXamlRootNoRef();
+        IFCEXPECT_RETURN(spXamlRootInspectable);
         IFC_RETURN(spXamlRootInspectable.As(&spXamlRoot));
 
         // GetOrCreateXamlRootNoRef didn't add a reference, so we need to Detach here

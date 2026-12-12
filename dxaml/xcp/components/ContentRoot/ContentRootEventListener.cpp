@@ -217,8 +217,11 @@ _Check_return_ HRESULT ContentRootEventListener::RightTappedEventListener(_In_ C
 
     auto contentRoot = VisualTree::GetContentRootForElement(pSender);
     auto xamlRootInspectable = contentRoot->GetOrCreateXamlRootNoRef();
-    IFC_RETURN(FxCallbacks::ApplicationBarService_ProcessToggleApplicationBarsFromMouseRightTapped(xamlRootInspectable));
-    pRightTappedEventArgs->m_bHandled = true;
+    if (xamlRootInspectable)
+    {
+        IFC_RETURN(FxCallbacks::ApplicationBarService_ProcessToggleApplicationBarsFromMouseRightTapped(xamlRootInspectable));
+        pRightTappedEventArgs->m_bHandled = true;
+    }
 
     return S_OK;
 }

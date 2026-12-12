@@ -62,6 +62,10 @@ void PopCaretBrowsingContentDialog(_In_ IInspectable* xamlRootInsp)
 
     ctl::ComPtr<ContentDialogMetadata> metadata;
     const auto xamlRoot = contentRootInsp.AsOrNull<XamlRoot>();
+    if (!xamlRoot)
+    {
+        return;
+    }
     IFCFAILFAST(xamlRoot->GetContentDialogMetadata(&metadata));
     
     bool hasOpenDialog = false;
