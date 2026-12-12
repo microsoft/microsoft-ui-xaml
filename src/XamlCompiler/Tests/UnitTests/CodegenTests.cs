@@ -223,7 +223,7 @@ namespace UnitTests
         /// which is not set under every test runner. Codegen always lives under BuildOutput\obj, even
         /// when the test assembly itself was binplaced to BuildOutput\bin.
         /// </summary>
-        private static readonly Lazy<string> CodegenRoot = new Lazy<string>(() =>
+        internal static readonly Lazy<string> CodegenRoot = new Lazy<string>(() =>
             Path.Combine(BuildOutput.Value.BuildOutputDir, "obj", BuildOutput.Value.Flavor));
 
         /// <summary>
@@ -497,16 +497,29 @@ namespace UnitTests
         {
             string executable = Path.Combine(CodegenRoot.Value,
                 @"CompilerTests\Features\Metadata\MetadataTestbedCppWinRT", projectName, "MetadataTestbedCppWinRT.exe");
-            Assert.IsTrue(File.Exists(executable), $"Build {projectName} before running this test: {executable}");
+            string output = RunRegressionApplication(executable, "--test-array-metadata", projectName);
+            StringAssert.Contains(output, "Array metadata tests passed.");
+        }
 
-            using (var process = Process.Start(new ProcessStartInfo(executable, "--test-array-metadata")
+        internal static string RunRegressionApplication(string executable, string arguments, string projectName)
+        {
+            Assert.IsTrue(File.Exists(executable), $"Build {projectName} before running this test: {executable}");
+            var startInfo = new ProcessStartInfo(executable, arguments)
             {
                 WorkingDirectory = Path.GetDirectoryName(executable),
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-            }))
+            };
+            // The repository build environment sets DOTNET_ROOT to the build SDK, which can differ
+            // in major version from the .NET runtime needed by a native app's managed component.
+            // Clear those variables so the app host resolves an installed compatible runtime.
+            foreach (string variable in new[] { "DOTNET_ROOT", "DOTNET_ROOT_X64", "DOTNET_ROOT_X86", "DOTNET_ROOT_ARM64", "DOTNET_ROOT(x86)" })
+            {
+                startInfo.EnvironmentVariables.Remove(variable);
+            }
+            using (var process = Process.Start(startInfo))
             {
                 var output = process.StandardOutput.ReadToEndAsync();
                 var error = process.StandardError.ReadToEndAsync();
@@ -514,10 +527,10 @@ namespace UnitTests
                 {
                     process.Kill();
                     process.WaitForExit();
-                    Assert.Fail($"{projectName} array metadata tests timed out.\n{output.Result}\n{error.Result}");
+                    Assert.Fail($"{projectName} tests timed out.\n{output.Result}\n{error.Result}");
                 }
                 Assert.AreEqual(0, process.ExitCode, $"{projectName}\n{output.Result}\n{error.Result}");
-                StringAssert.Contains(output.Result, "Array metadata tests passed.");
+                return output.Result;
             }
         }
 
@@ -591,6 +604,71 @@ namespace UnitTests
         public void Codegen_MarkupExtensionsCS()
         {
             DiffCodegen(@"Features\MarkupExtensions\MarkupExtensionsCS\generated");
+        }
+    }
+
+    [TestClass]
+    public class InteractiveBindingRuntimeTests
+    {
+        [TestMethod]
+        [TestCategory("Interactive")]
+        public void Runtime_StaticTemplateBindings_CSharp()
+        {
+            RunStaticTemplateBindingTests("BindTestbedCS", "BindTestbedCS", "BindTestbedCS.exe");
+        }
+
+        [TestMethod]
+        [TestCategory("Interactive")]
+        public void Runtime_StaticTemplateBindings_CppWinRT()
+        {
+            RunStaticTemplateBindingTests("BindTestbedCppWinRT", "BindTestbedCppWinRT", "BindTestbed.exe");
+        }
+
+        [TestMethod]
+        [TestCategory("Interactive")]
+        public void Runtime_StaticTemplateBindings_CppWinRTIncremental()
+        {
+            RunStaticTemplateBindingTests("BindTestbedCppWinRT", "BindTestbedCppWinRTIncremental", "BindTestbed.exe");
+        }
+
+        [TestMethod]
+        [TestCategory("Interactive")]
+        public void Runtime_CSharpClearedStructEventMethod()
+        {
+            RunCSharpBindingScenario("--test-csharp-struct-method", "Cleared struct event bindings passed.");
+        }
+
+        [TestMethod]
+        [TestCategory("Interactive")]
+        public void Runtime_CSharpClearedStructEventDelegate()
+        {
+            RunCSharpBindingScenario("--test-csharp-struct-delegate", "Cleared struct event bindings passed.");
+        }
+
+        private static void RunCSharpBindingScenario(string argument, string marker)
+        {
+            string executable = Path.Combine(CodegenTests.CodegenRoot.Value,
+                @"CompilerTests\Features\CompiledBinding\BindTestbedCS\BindTestbedCS", "BindTestbedCS.exe");
+            string output = CodegenTests.RunRegressionApplication(executable, argument, "BindTestbedCS");
+            Console.WriteLine(output);
+            StringAssert.Contains(output, marker);
+        }
+
+        private static void RunStaticTemplateBindingTests(string sourceProject, string projectName, string executableName)
+        {
+            string executable = Path.Combine(CodegenTests.CodegenRoot.Value,
+                @"CompilerTests\Features\CompiledBinding", sourceProject, projectName, executableName);
+            string output = CodegenTests.RunRegressionApplication(executable, "--test-static-template-bindings", projectName);
+            Console.WriteLine(output);
+            // Require every test group's completion line in stdout so a partial run or early exit cannot pass.
+            StringAssert.Contains(output, "Initial null-content templates passed.");
+            StringAssert.Contains(output, "TwoWay binding initialization passed.");
+            StringAssert.Contains(output, "Untyped template contexts and transitions passed.");
+            StringAssert.Contains(output, "Untyped template component entry points passed.");
+            StringAssert.Contains(output, "Unaffected template behavior passed.");
+            StringAssert.Contains(output, "Named template root lifetimes passed.");
+            StringAssert.Contains(output, "ProcessBindings and recycling passed.");
+            StringAssert.Contains(output, "Static template binding tests passed.");
         }
     }
 }

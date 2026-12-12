@@ -30,6 +30,22 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         public string EventHandlerCodeName { get { return ConnectionIdElement.ObjectCodeName + MemberName; } }
 
+        // True in a C# static-enabled DataTemplate when the generated event handler must check
+        // this.hasDataRoot before invoking an item-dependent target.
+        // XamlCompiler models an event path as a chain of steps (PathStep and its Parents list) and
+        // emits a null check for each nullable parent before invoking the handler:
+        //   - Reference-type member event (Click="{x:Bind OnClick}"): Parents contains the RootStep
+        //     (this.dataRoot), so generated code already emits `if (this.dataRoot != null)`.
+        //   - Value-type (struct) root (!IsNullable): clearing dataRoot sets it to default(T), which
+        //     is not nullable, so no parent null check is emitted.
+        //   - Direct delegate root (Click="{x:Bind}" on a RoutedEventHandler DataContext): PathStep
+        //     is the RootStep itself, so Parents is empty and no parent null check is emitted.
+        // The latter two cases require this.hasDataRoot so clicks while DataContext is null are ignored.
+        internal bool NeedsDataRootForInvocation =>
+            BindUniverse.NeedsStaticBindingsUpdate &&
+            (!BindUniverse.DataRootType.IsNullable || PathStep is RootStep) &&
+            BindAssignment.UsesDataRoot(PathStep);
+
         public BoundEventAssignment(XamlDomMember bindMember, BindUniverse bindUniverse, ConnectionIdElement connectionIdElement)
             : base(bindMember, bindUniverse, connectionIdElement)
         {

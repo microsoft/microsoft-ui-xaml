@@ -16,6 +16,20 @@ namespace LibManagedDll
         public string Format(string value) { return String.Format("Format: {0}", value); }
 
         public string Describe(AnotherClassForPathing other) { return other == null ? "null" : "self"; }
+
+        public void SetText(object value) { }
+    }
+
+    public struct ValueTypeBindingItem
+    {
+        public AnotherClassForPathing Receiver { get; }
+    }
+
+    public struct EventBindingItem
+    {
+        public string Value { get; set; }
+        public RoutedEventHandler ClickHandler { get; set; }
+        public void OnClick() { }
     }
 
     public class NamedElementForPathing : FrameworkElement
@@ -23,6 +37,27 @@ namespace LibManagedDll
         public string Value { get; set; }
 
         public string Format(string value) { return String.Format("Format: {0}", value); }
+        public void OnClick() { }
+    }
+
+    public class PassthroughConverter : Microsoft.UI.Xaml.Data.IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, string language) { return value; }
+        public object ConvertBack(object value, Type targetType, object parameter, string language) { return value; }
+    }
+
+    public class DataErrorTemplateControl : ContentControl, System.ComponentModel.INotifyPropertyChanged, System.ComponentModel.INotifyDataErrorInfo
+    {
+        public bool IsVisible { get; set; }
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged { add { } remove { } }
+        public bool HasErrors => false;
+        public event EventHandler<System.ComponentModel.DataErrorsChangedEventArgs> ErrorsChanged { add { } remove { } }
+        public System.Collections.IEnumerable GetErrors(string propertyName) { return Array.Empty<object>(); }
+    }
+
+    public class CollectionTemplateControl : LoadableTemplateControl, System.Collections.Specialized.INotifyCollectionChanged
+    {
+        public event System.Collections.Specialized.NotifyCollectionChangedEventHandler CollectionChanged { add { } remove { } }
     }
 
     public class BindPathParserClass
@@ -45,6 +80,7 @@ namespace LibManagedDll
         public String InitOnlyStringProperty { get; init; }
         public String PrivateSetStringProperty { get; private set; }
         public static String StringPropertyStatic { get; set; }
+        public static bool IsLoadedStatic { get; set; } = true;
 
         public String PropertyWithNoGetAccessor { set { } }
         public readonly String ReadOnlyStringField;
@@ -58,6 +94,10 @@ namespace LibManagedDll
         public string FormatPositionFloat(float value) { return String.Format("Position: {0}", value); }
         public string FormatPositionDouble(double value) { return String.Format("Position: {0}", value); }
         public string FormatTitle(string value) { return String.Format("Title: {0}", value); }
+        public static string FormatTitleStatic(string value) { return String.Format("Title: {0}", value); }
+        public static string FormatObjectStatic(object value) { return String.Format("Value: {0}", value); }
+        public static void SetTextStatic(object value) { }
+        public static void OnClickStatic() { }
         public string FormatTitleAndLevel(string title, double level, bool isManager)
         {
             string titleString = title ?? "null_title";

@@ -171,6 +171,7 @@ namespace winrt::StaticLibInRuntimeComponent::implementation
         void UpdatePropertyChangedListener(INotifyPropertyChanged const& obj, INotifyPropertyChanged& cache, ::winrt::event_token& token);
         void UpdatePropertyChangedListener(INotifyPropertyChanged const& obj, ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Data::INotifyPropertyChanged>& cache, ::winrt::event_token& token);
         void UpdateCollectionChangedListener(INotifyCollectionChanged const& obj, INotifyCollectionChanged& cache, ::winrt::event_token& token);
+        void UpdateCollectionChangedListener(INotifyCollectionChanged const& obj, ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Interop::INotifyCollectionChanged>& cache, ::winrt::event_token& token);
         void UpdateDependencyPropertyChangedListener(DependencyObject const& obj, DependencyProperty const& property, DependencyObject&  cache, int64_t& token);
         void UpdateDependencyPropertyChangedListener(DependencyObject const& obj, DependencyProperty const& property, ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::DependencyObject>& cache, int64_t& token);
 
@@ -202,6 +203,11 @@ namespace winrt::StaticLibInRuntimeComponent::implementation
     {
     protected:
         ReferenceTypeXamlBindings() {}
+
+        void ClearDataRoot()
+        {
+            this->_dataRoot = nullptr;
+        }
 
         virtual void Update_(T, int)
         {
@@ -239,6 +245,11 @@ namespace winrt::StaticLibInRuntimeComponent::implementation
     {
     protected:
         ValueTypeXamlBindings() {}
+
+        void ClearDataRoot()
+        {
+            this->_dataRoot = T{};
+        }
 
         virtual void Update_(T, int)
         {

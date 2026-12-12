@@ -102,10 +102,26 @@ namespace winrt::BindTestbed::implementation
 
     private:
         struct ListAndTemplateTests_obj3_Bindings;
+        struct ListAndTemplateTests_obj5_Bindings;
+        struct ListAndTemplateTests_obj9_Bindings;
+        struct ListAndTemplateTests_obj14_Bindings;
         struct ListAndTemplateTests_obj19_Bindings;
         struct ListAndTemplateTests_obj24_Bindings;
-        struct ListAndTemplateTests_obj27_Bindings;
+        struct ListAndTemplateTests_obj26_Bindings;
         struct ListAndTemplateTests_obj31_Bindings;
+        struct ListAndTemplateTests_obj36_Bindings;
+        struct ListAndTemplateTests_obj38_Bindings;
+        struct ListAndTemplateTests_obj41_Bindings;
+        struct ListAndTemplateTests_obj44_Bindings;
+        struct ListAndTemplateTests_obj45_Bindings;
+        struct ListAndTemplateTests_obj46_Bindings;
+        struct ListAndTemplateTests_obj50_Bindings;
+        struct ListAndTemplateTests_obj54_Bindings;
+        struct ListAndTemplateTests_obj56_Bindings;
+        struct ListAndTemplateTests_obj72_Bindings;
+        struct ListAndTemplateTests_obj77_Bindings;
+        struct ListAndTemplateTests_obj80_Bindings;
+        struct ListAndTemplateTests_obj84_Bindings;
         struct ListAndTemplateTests_obj1_Bindings;
 
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock _LastName{nullptr};

@@ -183,6 +183,10 @@ namespace winrt::<#=Colonize(ProjectInfo.RootNamespace)#>::implementation
         void UpdatePropertyChangedListener(INotifyPropertyChanged const& obj, INotifyPropertyChanged& cache, ::winrt::event_token& token);
         void UpdatePropertyChangedListener(INotifyPropertyChanged const& obj, ::winrt::weak_ref<<#=Projection(KnownNamespaces.XamlData)#>::INotifyPropertyChanged>& cache, ::winrt::event_token& token);
         void UpdateCollectionChangedListener(INotifyCollectionChanged const& obj, INotifyCollectionChanged& cache, ::winrt::event_token& token);
+<# // Weak-ref overload matching PropertyChanged/DependencyPropertyChanged/ErrorsChanged so a #>
+<# // tracking cache on a RootStep or named DataTemplate visual root does not form a reference cycle #>
+<# // (the Page or DataTemplate visual root owns the bindings object). #>
+        void UpdateCollectionChangedListener(INotifyCollectionChanged const& obj, ::winrt::weak_ref<<#=Projection(KnownNamespaces.XamlInterop)#>::INotifyCollectionChanged>& cache, ::winrt::event_token& token);
         void UpdateDependencyPropertyChangedListener(DependencyObject const& obj, DependencyProperty const& property, DependencyObject&  cache, int64_t& token);
         void UpdateDependencyPropertyChangedListener(DependencyObject const& obj, DependencyProperty const& property, ::winrt::weak_ref<<#=Projection(KnownNamespaces.Xaml)#>::DependencyObject>& cache, int64_t& token);
 <# if (ProjectInfo.IsInputValidationEnabled) {#>
@@ -218,6 +222,12 @@ namespace winrt::<#=Colonize(ProjectInfo.RootNamespace)#>::implementation
     {
     protected:
         ReferenceTypeXamlBindings() {}
+
+<# // Resets the stored data root when a static-enabled DataTemplate transitions to a null DataContext. #>
+        void ClearDataRoot()
+        {
+            this->_dataRoot = nullptr;
+        }
 
         virtual void Update_(T, int)
         {
@@ -255,6 +265,12 @@ namespace winrt::<#=Colonize(ProjectInfo.RootNamespace)#>::implementation
     {
     protected:
         ValueTypeXamlBindings() {}
+
+<# // Resets the stored value-type data root to T{} when a static-enabled DataTemplate transitions to a null DataContext. #>
+        void ClearDataRoot()
+        {
+            this->_dataRoot = T{};
+        }
 
         virtual void Update_(T, int)
         {

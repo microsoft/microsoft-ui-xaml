@@ -46,13 +46,25 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 Projection($"{ProjectInfo.RootNamespace}::implementation::XamlBindingTrackingBase"));
         }
 
+        // Returns true when listener caches (PropertyChanged, CollectionChanged, DependencyProperty,
+        // and ErrorsChanged) for this step must use winrt::weak_ref instead of a strong interface
+        // reference. In C++/WinRT, a Page or the visual root of a DataTemplate holds a strong
+        // reference to its generated bindings object; if the bindings object cached a strong
+        // pointer back to that root, the two objects would form a reference cycle and leak.
+        // Applies to both the scope's RootStep and a named DataTemplate visual root (IsWeakRef).
+        protected static bool IsWeakRootStep(BindPathStep step)
+        {
+            return step is RootStep ||
+                step is RootNamedElementStep namedElementStep && namedElementStep.IsWeakRef;
+        }
+
         public IEnumerable<string> GetCacheDeclarations(BindUniverse bindUniverse)
         {
             foreach (var step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true && step.NeedsUpdateChildListeners))
             {
                 if (step.ImplementsINPC && step.RequiresChildNotification)
                 {
-                    if (step is RootStep)
+                    if (IsWeakRootStep(step))
                     {
                         yield return $"::winrt::weak_ref<{Projection(KnownNamespaces.XamlData)}::INotifyPropertyChanged> cachePC_{step.CodeName};";
                     }
@@ -63,7 +75,14 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 }
                 if (step.ImplementsINDEI)
                 {
-                    yield return $"{Projection(KnownNamespaces.XamlData)}::INotifyDataErrorInfo cacheEC_{step.CodeName}{{nullptr}};";
+                    if (IsWeakRootStep(step))
+                    {
+                        yield return $"::winrt::weak_ref<{Projection(KnownNamespaces.XamlData)}::INotifyDataErrorInfo> cacheEC_{step.CodeName};";
+                    }
+                    else
+                    {
+                        yield return $"{Projection(KnownNamespaces.XamlData)}::INotifyDataErrorInfo cacheEC_{step.CodeName}{{nullptr}};";
+                    }
                 }
                 if (step.ImplementsIObservableVector && step.RequiresChildNotification)
                 {
@@ -75,11 +94,18 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 }
                 else if (step.ImplementsINCC)
                 {
-                    yield return $"{Projection(KnownNamespaces.XamlInterop)}::INotifyCollectionChanged cacheCC_{step.CodeName}{{nullptr}};";
+                    if (IsWeakRootStep(step))
+                    {
+                        yield return $"::winrt::weak_ref<{Projection(KnownNamespaces.XamlInterop)}::INotifyCollectionChanged> cacheCC_{step.CodeName};";
+                    }
+                    else
+                    {
+                        yield return $"{Projection(KnownNamespaces.XamlInterop)}::INotifyCollectionChanged cacheCC_{step.CodeName}{{nullptr}};";
+                    }
                 }
                 foreach (var child in step.TrackingSteps.OfType<DependencyPropertyStep>())
                 {
-                    if (step is RootStep)
+                    if (IsWeakRootStep(step))
                     {
                         yield return $"::winrt::weak_ref<{Projection(KnownNamespaces.Xaml)}::DependencyObject> cacheDPC_{child.CodeName};";
                     }
