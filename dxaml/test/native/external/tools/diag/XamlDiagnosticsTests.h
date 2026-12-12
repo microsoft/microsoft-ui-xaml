@@ -340,6 +340,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TestChangedBasedOnPropertyOfUnusedStyle)
+                TEST_METHOD_PROPERTY(L"Description", L"Changing the BasedOn property of a Style that no element uses succeeds, the Style reports the new BasedOn, and elements using other Styles keep their values")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(TestClearPropertyBinding)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that clearing a Binding works as expected")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")

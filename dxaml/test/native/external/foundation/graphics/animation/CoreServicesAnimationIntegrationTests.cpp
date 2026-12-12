@@ -1,0 +1,614 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#include "pch.h"
+#include "CoreServicesAnimationIntegrationTests.h"
+
+#include <XamlTailored.h>
+#include <TestCleanupWrapper.h>
+#include <TestEvent.h>
+#include <DisableErrorReportingScopeGuard.h>
+#include <ControlHelper.h>
+#include <IslandCoreTestHelpers.h>
+#include <Microsoft.UI.Xaml.h>
+#include <cmath>
+
+#undef GetCurrentTime // windows.h macro; Storyboard::GetCurrentTime is used here.
+
+using namespace Microsoft::UI::Xaml::Tests::Common;
+using namespace test_infra;
+using namespace IslandCoreTestHelpers;
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Graphics {
+
+    namespace
+    {
+        using xaml_animation::ClockState;
+        using xaml_animation::Storyboard;
+
+        xaml::Duration DurationFromSeconds(double seconds)
+        {
+            wf::TimeSpan span;
+            span.Duration = static_cast<INT64>(seconds * 10000000.0);
+            return xaml::DurationHelper::FromTimeSpan(span);
+        }
+
+        xaml_animation::DoubleAnimation^ MakeDoubleAnimation(double to)
+        {
+            auto animation = ref new xaml_animation::DoubleAnimation();
+            animation->To = to;
+            animation->Duration = DurationFromSeconds(0);
+            return animation;
+        }
+
+        xaml_animation::ColorAnimation^ MakeColorAnimation(::Windows::UI::Color to)
+        {
+            auto animation = ref new xaml_animation::ColorAnimation();
+            animation->To = to;
+            animation->Duration = DurationFromSeconds(0);
+            return animation;
+        }
+
+        struct BeginResult
+        {
+            HRESULT hr = E_PENDING;
+            ClockState state = ClockState::Active;
+            std::wstring message; // Only set by TryBeginReadingError.
+        };
+
+        // Must run on the UI thread. Begins a new one-animation storyboard and reports the Begin HRESULT and the state
+        // right after it. The storyboard is released when the caller's UI-thread callback returns.
+        BeginResult TryBegin(xaml_animation::Timeline^ animation, xaml::DependencyObject^ target, Platform::String^ path)
+        {
+            BeginResult result;
+            auto storyboard = ref new Storyboard();
+            Storyboard::SetTarget(animation, target);
+            Storyboard::SetTargetProperty(animation, path);
+            storyboard->Children->Append(animation);
+            try
+            {
+                storyboard->Begin();
+                result.hr = S_OK;
+            }
+            catch (Platform::Exception^ e)
+            {
+                result.hr = e->HResult;
+            }
+            result.state = storyboard->GetCurrentState();
+            return result;
+        }
+
+        // Like TryBegin, but calls Begin through the ABI so the error XAML originated stays on the thread (a C++/CX
+        // exception consumes it) and returns its message.
+        BeginResult TryBeginReadingError(xaml_animation::Timeline^ animation, xaml::DependencyObject^ target, Platform::String^ path)
+        {
+            BeginResult result;
+            auto storyboard = ref new Storyboard();
+            Storyboard::SetTarget(animation, target);
+            Storyboard::SetTargetProperty(animation, path);
+            storyboard->Children->Append(animation);
+            wrl::ComPtr<ABI::Microsoft::UI::Xaml::Media::Animation::IStoryboard> abiStoryboard;
+            result.hr = reinterpret_cast<IInspectable*>(storyboard)->QueryInterface(IID_PPV_ARGS(&abiStoryboard));
+            if (SUCCEEDED(result.hr))
+            {
+                wrl::ComPtr<IRestrictedErrorInfo> errorInfo;
+                std::ignore = ::GetRestrictedErrorInfo(&errorInfo); // Drain an earlier error.
+                errorInfo.Reset();
+                result.hr = abiStoryboard->Begin();
+                if (SUCCEEDED(::GetRestrictedErrorInfo(&errorInfo)) && errorInfo)
+                {
+                    wil::unique_bstr description, restrictedDescription, capabilitySid;
+                    HRESULT error = S_OK;
+                    if (SUCCEEDED(errorInfo->GetErrorDetails(&description, &error, &restrictedDescription, &capabilitySid)) && restrictedDescription)
+                    {
+                        result.message = restrictedDescription.get();
+                    }
+                }
+            }
+            result.state = storyboard->GetCurrentState();
+            return result;
+        }
+
+        void VerifyBeginFailed(const BeginResult& result, const wchar_t* path)
+        {
+            LOG_OUTPUT(L"'%s': Begin hr=0x%08x, state=%d", path, result.hr, static_cast<int>(result.state));
+            VERIFY_IS_TRUE(FAILED(result.hr) && result.hr != E_PENDING);
+            VERIFY_ARE_EQUAL(ClockState::Stopped, result.state);
+        }
+
+        struct StoryboardSnapshot
+        {
+            ClockState state = ClockState::Stopped;
+            INT64 time = -1;
+            double opacity = -1;
+        };
+
+        StoryboardSnapshot ReadStoryboard(Storyboard^ storyboard, xaml::UIElement^ target)
+        {
+            StoryboardSnapshot snapshot;
+            RunOnUIThread([&]()
+            {
+                snapshot.state = storyboard->GetCurrentState();
+                snapshot.time = storyboard->GetCurrentTime().Duration;
+                snapshot.opacity = target->Opacity;
+            });
+            return snapshot;
+        }
+
+        // Ticks until the storyboard time is past 'after'. Returns the last snapshot.
+        StoryboardSnapshot TickUntilTimePasses(Storyboard^ storyboard, xaml::UIElement^ target, INT64 after)
+        {
+            StoryboardSnapshot snapshot = ReadStoryboard(storyboard, target);
+            for (int i = 0; i < 50 && snapshot.time <= after; i++)
+            {
+                TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+                snapshot = ReadStoryboard(storyboard, target);
+            }
+            return snapshot;
+        }
+    }
+
+    bool CoreServicesAnimationIntegrationTests::ClassSetup()
+    {
+        CommonTestSetupHelper::CommonTestClassSetup();
+        return true;
+    }
+
+    bool CoreServicesAnimationIntegrationTests::TestSetup()
+    {
+        TestServices::WindowHelper->InitializeXaml();
+        return true;
+    }
+
+    bool CoreServicesAnimationIntegrationTests::TestCleanup()
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+        TestServices::WindowHelper->VerifyTestCleanup();
+        return true;
+    }
+
+    void CoreServicesAnimationIntegrationTests::MalformedTargetPropertyPathsFailBegin()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrorReporting;
+        const auto& wh = TestServices::WindowHelper;
+
+        xaml_shapes::Rectangle^ rect = nullptr;
+        xaml_controls::StackPanel^ panel = nullptr;
+        xaml_controls::Border^ border = nullptr;
+        xaml_controls::TextBlock^ text = nullptr;
+        xaml::UIElement^ firstPanelChild = nullptr;
+        auto release = ReleaseOnUIThreadNoThrow([&]() { rect = nullptr; panel = nullptr; border = nullptr; text = nullptr; firstPanelChild = nullptr; });
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::Canvas();
+            rect = ref new xaml_shapes::Rectangle();
+            rect->Width = 40;
+            rect->Height = 30;
+            rect->Fill = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+            xaml_controls::Canvas::SetLeft(rect, 10);
+            panel = ref new xaml_controls::StackPanel();
+            for (int i = 0; i < 2; i++)
+            {
+                auto child = ref new xaml_controls::Border();
+                child->Width = 10;
+                child->Height = 10;
+                panel->Children->Append(child);
+            }
+            xaml_controls::Canvas::SetTop(panel, 40);
+            border = ref new xaml_controls::Border();
+            text = ref new xaml_controls::TextBlock();
+            text->Text = L"7";
+            border->Child = text;
+            xaml_controls::Canvas::SetTop(border, 80);
+            root->Children->Append(rect);
+            root->Children->Append(panel);
+            root->Children->Append(border);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+
+        RunOnUIThread([&]() { firstPanelChild = panel->Children->GetAt(0); });
+
+        enum class Target { Rect, Panel, Border };
+        struct BadPath { Target target; const wchar_t* path; };
+        const BadPath badPaths[] = {
+            { Target::Rect, L"(Canvas.Left" },                              // missing ')'
+            { Target::Panel, L"(Panel.Children)[-1].(UIElement.Opacity)" }, // negative index
+            { Target::Panel, L"(Panel.Children)[0" },                       // missing ']'
+            { Target::Panel, L"(Panel.Children)[0}.(UIElement.Opacity)" },  // wrong closing bracket
+            { Target::Border, L"(Border.Child)x(UIElement.Opacity)" },      // non-'.' separator between steps
+            { Target::Border, L"(Border.Child)[0].(UIElement.Opacity)" },   // indexer on a non-collection value
+            { Target::Rect, L"(UIElement.Opacity)x" },                      // trailing characters
+            { Target::Border, L"(Border.Bogus)" },                          // unknown property
+            { Target::Rect, L"(Canvas.foo:Left)" },                         // namespace-prefixed property name
+        };
+
+        auto targetOf = [&](Target target) -> xaml::DependencyObject^
+        {
+            return (target == Target::Rect) ? static_cast<xaml::DependencyObject^>(rect)
+                : (target == Target::Panel) ? static_cast<xaml::DependencyObject^>(panel) : static_cast<xaml::DependencyObject^>(border);
+        };
+
+        for (const auto& bad : badPaths)
+        {
+            BeginResult result;
+            RunOnUIThread([&]()
+            {
+                result = TryBegin(MakeDoubleAnimation(0.25), targetOf(bad.target), ref new Platform::String(bad.path));
+            });
+            VerifyBeginFailed(result, bad.path);
+        }
+
+        LOG_OUTPUT(L"> An unknown property is diagnosed differently from a known property of an incompatible type.");
+        // Language-neutral: each originated message names its own input (the whole unknown path, or the property name of the
+        // wrong-typed one); with that replaced by a placeholder both unknown paths give the same diagnosis and the wrong type differs.
+        struct Diagnosed { Target target; const wchar_t* path; const wchar_t* named; };
+        const Diagnosed diagnosed[] = {
+            { Target::Border, L"(Border.Bogus)", L"(Border.Bogus)" },
+            { Target::Rect, L"(Canvas.foo:Left)", L"(Canvas.foo:Left)" },
+            { Target::Border, L"(Border.Background)", L"Background" }, // Brush property, DoubleAnimation
+        };
+        std::wstring diagnoses[ARRAYSIZE(diagnosed)];
+        for (size_t i = 0; i < ARRAYSIZE(diagnosed); i++)
+        {
+            const auto& entry = diagnosed[i];
+            BeginResult result;
+            RunOnUIThread([&]()
+            {
+                result = TryBeginReadingError(MakeDoubleAnimation(0.25), targetOf(entry.target), ref new Platform::String(entry.path));
+            });
+            VerifyBeginFailed(result, entry.path);
+            LOG_OUTPUT(L"  message: '%s'", result.message.c_str());
+            const size_t found = result.message.find(entry.named);
+            VERIFY_IS_TRUE(found != std::wstring::npos);
+            diagnoses[i] = result.message;
+            if (found != std::wstring::npos)
+            {
+                diagnoses[i].replace(found, wcslen(entry.named), L"{}");
+            }
+        }
+        VERIFY_IS_TRUE(diagnoses[0] == diagnoses[1]);
+        VERIFY_IS_TRUE(diagnoses[0] != diagnoses[2]);
+        wh->WaitForIdle();
+
+        LOG_OUTPUT(L"> Nothing the failed storyboards targeted changed.");
+        double rectOpacity = 0, rectLeft = 0, textOpacity = 0;
+        unsigned int childCount = 0;
+        double childOpacity[2] = {};
+        bool sameChild = false, sameFirstPanelChild = false, noBorderBackground = false;
+        RunOnUIThread([&]()
+        {
+            rectOpacity = rect->Opacity;
+            rectLeft = xaml_controls::Canvas::GetLeft(rect);
+            textOpacity = text->Opacity;
+            childCount = panel->Children->Size;
+            for (unsigned int i = 0; i < 2 && i < childCount; i++)
+            {
+                childOpacity[i] = panel->Children->GetAt(i)->Opacity;
+            }
+            sameChild = ControlHelper::AreSameObject(border->Child, text);
+            noBorderBackground = border->Background == nullptr;
+            sameFirstPanelChild = childCount > 0 && ControlHelper::AreSameObject(panel->Children->GetAt(0), firstPanelChild);
+        });
+        VERIFY_ARE_EQUAL(1.0, rectOpacity);
+        VERIFY_ARE_EQUAL(10.0, rectLeft);
+        VERIFY_ARE_EQUAL(1.0, textOpacity);
+        VERIFY_ARE_EQUAL(2u, childCount);
+        VERIFY_ARE_EQUAL(1.0, childOpacity[0]);
+        VERIFY_ARE_EQUAL(1.0, childOpacity[1]);
+        VERIFY_IS_TRUE(sameChild);
+        VERIFY_IS_TRUE(sameFirstPanelChild);
+        VERIFY_IS_TRUE(noBorderBackground);
+
+        LOG_OUTPUT(L"> The well-formed versions of the same paths animate.");
+        BeginResult good[4];
+        RunOnUIThread([&]()
+        {
+            good[0] = TryBegin(MakeDoubleAnimation(33), rect, L"(Canvas.Left)");
+            good[1] = TryBegin(MakeDoubleAnimation(0.25), rect, L"(UIElement.Opacity)");
+            good[2] = TryBegin(MakeDoubleAnimation(0.5), panel, L"(Panel.Children)[1].(UIElement.Opacity)");
+            good[3] = TryBegin(MakeDoubleAnimation(0.75), border, L"(Border.Child).(UIElement.Opacity)");
+        });
+        for (const auto& result : good)
+        {
+            VERIFY_ARE_EQUAL(S_OK, result.hr);
+        }
+        wh->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            rectLeft = xaml_controls::Canvas::GetLeft(rect);
+            rectOpacity = rect->Opacity;
+            childOpacity[0] = panel->Children->GetAt(0)->Opacity;
+            childOpacity[1] = panel->Children->GetAt(1)->Opacity;
+            textOpacity = text->Opacity;
+        });
+        VERIFY_ARE_EQUAL(33.0, rectLeft);
+        VERIFY_IS_LESS_THAN(std::fabs(rectOpacity - 0.25), 0.001);
+        VERIFY_ARE_EQUAL(1.0, childOpacity[0]);
+        VERIFY_IS_LESS_THAN(std::fabs(childOpacity[1] - 0.5), 0.001);
+        VERIFY_IS_LESS_THAN(std::fabs(textOpacity - 0.75), 0.001);
+    }
+
+    void CoreServicesAnimationIntegrationTests::NullIntermediatePathValuesFailBegin()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrorReporting;
+        const auto& wh = TestServices::WindowHelper;
+
+        xaml_controls::Border^ outer = nullptr;
+        xaml_controls::Border^ inner = nullptr;
+        auto release = ReleaseOnUIThreadNoThrow([&]() { outer = nullptr; inner = nullptr; });
+
+        RunOnUIThread([&]()
+        {
+            inner = ref new xaml_controls::Border();
+            inner->Width = 20;
+            inner->Height = 20;
+            outer = ref new xaml_controls::Border();
+            outer->Padding = xaml::Thickness{ 5, 5, 5, 5 };
+            outer->Child = inner;
+            auto root = ref new xaml_controls::Canvas();
+            root->Children->Append(outer);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+
+        bool preconditionsNull = false;
+        RunOnUIThread([&]() { preconditionsNull = outer->Background == nullptr && inner->Background == nullptr && inner->Projection == nullptr; });
+        VERIFY_IS_TRUE(preconditionsNull);
+
+        const wchar_t* firstNull = L"(Border.Background).(SolidColorBrush.Color)";
+        const wchar_t* laterNull = L"(Border.Child).(Border.Background).(SolidColorBrush.Color)";
+        const wchar_t* indexedNull = L"(Border.Child).(UIElement.Projection)[0]";
+        BeginResult failed[3];
+        RunOnUIThread([&]()
+        {
+            failed[0] = TryBegin(MakeColorAnimation(Microsoft::UI::Colors::Blue), outer, ref new Platform::String(firstNull));
+            failed[1] = TryBegin(MakeColorAnimation(Microsoft::UI::Colors::Blue), outer, ref new Platform::String(laterNull));
+            failed[2] = TryBegin(MakeDoubleAnimation(5), outer, ref new Platform::String(indexedNull));
+        });
+        VerifyBeginFailed(failed[0], firstNull);
+        VerifyBeginFailed(failed[1], laterNull);
+        VerifyBeginFailed(failed[2], indexedNull);
+        wh->WaitForIdle();
+
+        LOG_OUTPUT(L"> The missing brushes and projection were not created.");
+        bool stillNull = false;
+        RunOnUIThread([&]() { stillNull = outer->Background == nullptr && inner->Background == nullptr && inner->Projection == nullptr; });
+        VERIFY_IS_TRUE(stillNull);
+
+        LOG_OUTPUT(L"> Once the app supplies the brushes, the same paths animate them.");
+        BeginResult succeeded[2];
+        RunOnUIThread([&]()
+        {
+            outer->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+            inner->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+            succeeded[0] = TryBegin(MakeColorAnimation(Microsoft::UI::Colors::Blue), outer, ref new Platform::String(firstNull));
+            succeeded[1] = TryBegin(MakeColorAnimation(Microsoft::UI::Colors::Lime), outer, ref new Platform::String(laterNull));
+        });
+        VERIFY_ARE_EQUAL(S_OK, succeeded[0].hr);
+        VERIFY_ARE_EQUAL(S_OK, succeeded[1].hr);
+        wh->WaitForIdle();
+
+        // Read the brushes back from the elements: animating a brush through its owner may substitute a copy.
+        ::Windows::UI::Color outerColor = {}, innerColor = {};
+        bool readBrushes = false;
+        RunOnUIThread([&]()
+        {
+            auto outerBrush = dynamic_cast<xaml_media::SolidColorBrush^>(outer->Background);
+            auto innerBrush = dynamic_cast<xaml_media::SolidColorBrush^>(inner->Background);
+            readBrushes = outerBrush != nullptr && innerBrush != nullptr;
+            if (readBrushes)
+            {
+                outerColor = outerBrush->Color;
+                innerColor = innerBrush->Color;
+            }
+        });
+        VERIFY_IS_TRUE(readBrushes);
+        VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Blue, outerColor);
+        VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Lime, innerColor);
+    }
+
+    void CoreServicesAnimationIntegrationTests::PausedStoryboardIsInactiveWhilePublicStateStaysActive()
+    {
+        TestCleanupWrapper cleanup;
+        const auto& wh = TestServices::WindowHelper;
+
+        auto completed = std::make_shared<Event>();
+        xaml_shapes::Rectangle^ rect = nullptr;
+        Storyboard^ storyboard = nullptr;
+
+        // Runs before the cleanup wrapper's idle wait, which would wait for a running animation.
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    if (storyboard)
+                    {
+                        storyboard->Stop();
+                    }
+                    storyboard = nullptr;
+                    rect = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: stopping the storyboard failed.");
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            rect = ref new xaml_shapes::Rectangle();
+            rect->Width = 50;
+            rect->Height = 50;
+            rect->Fill = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+            auto root = ref new xaml_controls::Canvas();
+            root->Children->Append(rect);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto animation = ref new xaml_animation::DoubleAnimation();
+            animation->From = 1.0;
+            animation->To = 0.0;
+            animation->Duration = DurationFromSeconds(3);
+            animation->FillBehavior = xaml_animation::FillBehavior::HoldEnd;
+            Storyboard::SetTarget(animation, rect);
+            Storyboard::SetTargetProperty(animation, L"(UIElement.Opacity)");
+            storyboard = ref new Storyboard();
+            storyboard->Children->Append(animation);
+            storyboard->Completed += ref new wf::EventHandler<Platform::Object^>([completed](Platform::Object^, Platform::Object^)
+            {
+                completed->Set();
+            });
+            storyboard->Begin();
+        });
+
+        LOG_OUTPUT(L"> Running");
+        auto running = TickUntilTimePasses(storyboard, rect, 0);
+        VERIFY_IS_GREATER_THAN(running.time, 0LL);
+        VERIFY_ARE_EQUAL(ClockState::Active, running.state);
+        VERIFY_IS_TRUE(wh->IsStoryboardActive(storyboard));
+
+        LOG_OUTPUT(L"> Paused: still Active publicly, but the clock is frozen and the hook reports it inactive.");
+        RunOnUIThread([&]() { storyboard->Pause(); });
+        wh->SynchronouslyTickUIThread(1);
+        auto paused = ReadStoryboard(storyboard, rect);
+        ::Sleep(300);
+        wh->SynchronouslyTickUIThread(2);
+        auto pausedLater = ReadStoryboard(storyboard, rect);
+        LOG_OUTPUT(L"paused time %lld -> %lld", paused.time, pausedLater.time);
+        VERIFY_ARE_EQUAL(paused.time, pausedLater.time);
+        VERIFY_ARE_EQUAL(ClockState::Active, pausedLater.state);
+        VERIFY_IS_FALSE(wh->IsStoryboardActive(storyboard));
+        VERIFY_IS_FALSE(completed->HasFired());
+
+        LOG_OUTPUT(L"> Resumed: time advances again and the hook reports it active.");
+        RunOnUIThread([&]() { storyboard->Resume(); });
+        auto resumed = TickUntilTimePasses(storyboard, rect, pausedLater.time);
+        VERIFY_IS_GREATER_THAN(resumed.time, pausedLater.time);
+        VERIFY_ARE_EQUAL(ClockState::Active, resumed.state);
+        VERIFY_IS_TRUE(wh->IsStoryboardActive(storyboard));
+
+        LOG_OUTPUT(L"> Completed with HoldEnd: Filling and inactive.");
+        completed->WaitFor(std::chrono::seconds(15));
+        auto filling = ReadStoryboard(storyboard, rect);
+        VERIFY_ARE_EQUAL(ClockState::Filling, filling.state);
+        VERIFY_ARE_EQUAL(0.0, filling.opacity);
+        VERIFY_IS_FALSE(wh->IsStoryboardActive(storyboard));
+
+        LOG_OUTPUT(L"> Stopped: Stopped, base value restored, inactive.");
+        RunOnUIThread([&]() { storyboard->Stop(); });
+        wh->WaitForIdle();
+        auto stopped = ReadStoryboard(storyboard, rect);
+        VERIFY_ARE_EQUAL(ClockState::Stopped, stopped.state);
+        VERIFY_ARE_EQUAL(1.0, stopped.opacity);
+        VERIFY_IS_FALSE(wh->IsStoryboardActive(storyboard));
+    }
+
+    void CoreServicesAnimationIntegrationTests::ParenthesizedOwnPropertyPathAnimatesCustomControlProperty()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrorReporting;
+        const auto& wh = TestServices::WindowHelper;
+
+        // ProgressRing is a library (custom) control: its Value property is not a built-in XAML property.
+        xaml_controls::ProgressRing^ ring = nullptr;
+        Storyboard^ parenthesized = nullptr;
+        Storyboard^ plain = nullptr;
+        auto release = ReleaseOnUIThreadNoThrow([&]()
+        {
+            for (auto storyboard : { parenthesized, plain })
+            {
+                if (storyboard)
+                {
+                    storyboard->Stop();
+                }
+            }
+            parenthesized = nullptr;
+            plain = nullptr;
+            ring = nullptr;
+        });
+        RunOnUIThread([&]()
+        {
+            ring = ref new xaml_controls::ProgressRing();
+            ring->IsIndeterminate = false;
+            ring->Minimum = 0;
+            ring->Maximum = 100;
+            ring->Value = 5;
+            auto root = ref new xaml_controls::Canvas();
+            root->Children->Append(ring);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+
+        const auto makeStoryboard = [&](double to, Platform::String^ path)
+        {
+            auto animation = MakeDoubleAnimation(to);
+            animation->EnableDependentAnimation = true;
+            auto storyboard = ref new Storyboard();
+            Storyboard::SetTarget(animation, ring);
+            Storyboard::SetTargetProperty(animation, path);
+            storyboard->Children->Append(animation);
+            return storyboard;
+        };
+        const auto readValue = [&]()
+        {
+            double value = -1;
+            RunOnUIThread([&]() { value = ring->Value; });
+            return value;
+        };
+
+        LOG_OUTPUT(L"> '(Value)' names the target's own property.");
+        HRESULT parenthesizedBegin = E_PENDING;
+        RunOnUIThread([&]()
+        {
+            parenthesized = makeStoryboard(42, L"(Value)");
+            parenthesizedBegin = CaptureHResult([&]() { parenthesized->Begin(); });
+        });
+        wh->SynchronouslyTickUIThread(2);
+        const double parenthesizedValue = readValue();
+        RunOnUIThread([&]() { parenthesized->Stop(); });
+        wh->SynchronouslyTickUIThread(2);
+        const double afterStop = readValue();
+
+        LOG_OUTPUT(L"> 'Value' names it too.");
+        HRESULT plainBegin = E_PENDING;
+        RunOnUIThread([&]()
+        {
+            plain = makeStoryboard(17, L"Value");
+            plainBegin = CaptureHResult([&]() { plain->Begin(); });
+        });
+        wh->SynchronouslyTickUIThread(2);
+        const double plainValue = readValue();
+        RunOnUIThread([&]() { plain->Stop(); });
+
+        LOG_OUTPUT(L"> Control: an unknown parenthesized name fails.");
+        BeginResult unknown;
+        RunOnUIThread([&]()
+        {
+            auto animation = MakeDoubleAnimation(1);
+            animation->EnableDependentAnimation = true;
+            unknown = TryBegin(animation, ring, L"(Bogus)");
+        });
+        wh->WaitForIdle();
+        const double finalValue = readValue();
+
+        LOG_OUTPUT(L"Values: '(Value)' %f, after Stop %f, 'Value' %f, final %f", parenthesizedValue, afterStop, plainValue, finalValue);
+        VERIFY_SUCCEEDED(parenthesizedBegin);
+        VERIFY_ARE_EQUAL(42.0, parenthesizedValue, L"'(Value)' animates the ProgressRing's Value.");
+        VERIFY_ARE_EQUAL(5.0, afterStop, L"Stop restores the base value.");
+        VERIFY_SUCCEEDED(plainBegin);
+        VERIFY_ARE_EQUAL(17.0, plainValue, L"'Value' animates the ProgressRing's Value.");
+        VerifyBeginFailed(unknown, L"(Bogus)");
+        VERIFY_ARE_EQUAL(5.0, finalValue);
+    }
+
+} } } } } }

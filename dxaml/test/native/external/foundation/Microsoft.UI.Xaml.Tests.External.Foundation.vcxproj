@@ -155,6 +155,13 @@
     <ClInclude Include="graphics\rendering\RenderingBackgroundTaskStaticsTests.h" />
     <ClInclude Include="graphics\rendering\ShapeTests.h" />
     <ClInclude Include="graphics\rendering\ShutdownTests.h" />
+    <ClInclude Include="hosting\XamlIslandRootHostingIntegrationTests.h" />
+    <ClInclude Include="hosting\XamlIslandRootLifecycleIntegrationTests.h" />
+    <ClInclude Include="hosting\ContentIslandEnumerationIntegrationTests.h" />
+    <ClInclude Include="hosting\WindowsXamlManagerShutdownIntegrationTests.h" />
+    <ClInclude Include="graphics\rendering\CoreServicesRenderingIntegrationTests.h" />
+    <ClInclude Include="graphics\rendering\CoreServicesSuspendIntegrationTests.h" />
+    <ClInclude Include="graphics\animation\CoreServicesAnimationIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\SISTests.h" />
     <ClInclude Include="graphics\rendering\SuspendResumeTests.h" />
     <ClInclude Include="graphics\rendering\SystemCompositionEngineTests.h" />
@@ -369,6 +376,13 @@
     <ClCompile Include="graphics\rendering\CompositionTargetTests.cpp" />
     <ClCompile Include="graphics\rendering\DebugCounterTests.cpp" />
     <ClCompile Include="graphics\rendering\ShutdownTests.cpp" />
+    <ClCompile Include="hosting\XamlIslandRootHostingIntegrationTests.cpp" />
+    <ClCompile Include="hosting\XamlIslandRootLifecycleIntegrationTests.cpp" />
+    <ClCompile Include="hosting\ContentIslandEnumerationIntegrationTests.cpp" />
+    <ClCompile Include="hosting\WindowsXamlManagerShutdownIntegrationTests.cpp" />
+    <ClCompile Include="graphics\rendering\CoreServicesRenderingIntegrationTests.cpp" />
+    <ClCompile Include="graphics\rendering\CoreServicesSuspendIntegrationTests.cpp" />
+    <ClCompile Include="graphics\animation\CoreServicesAnimationIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\RenderWalkTests.cpp" />
     <ClCompile Include="graphics\rendering\AlphaMaskTests.cpp" />
     <ClCompile Include="graphics\rendering\LTETests.cpp" />

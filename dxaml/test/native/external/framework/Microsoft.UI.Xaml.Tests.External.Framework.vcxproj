@@ -178,6 +178,7 @@
     <ClInclude Include="layout\Layout.CustomTypes.h" />
     <ClInclude Include="layout\LayoutCycleIntegrationTests.h" />
     <ClInclude Include="layout\LayoutInformationIntegrationTests.h" />
+    <ClInclude Include="layout\CoreServicesFrameworkIntegrationTests.h" />
     <ClInclude Include="layout\LayoutManagerIntegrationTests.h" />
     <ClInclude Include="layout\LayoutTests.h" />
     <ClInclude Include="layout\PanelIntegrationTests.h" />
@@ -186,6 +187,7 @@
     <ClInclude Include="lifetime\abi_tests\ReferenceTrackerManagerIntegrationTests.h" />
     <ClInclude Include="lifetime\tests\CoreShutdownTests.h" />
     <ClInclude Include="lifetime\tests\LoadUnloadTests.h" />
+    <ClInclude Include="lifetime\abi_tests\WeakReferenceSourceLifetimeIntegrationTests.h" />
     <ClInclude Include="markupExtensions\tests\CustomMarkupExtensionsTests.h" />
     <ClInclude Include="metadata\tests\CustomMetadataProvider.h" />
     <ClInclude Include="metadata\tests\MetadataIntegrationTests.h" />
@@ -280,6 +282,7 @@
     <ClCompile Include="layering\StrictModeTests.cpp" />
     <ClCompile Include="layout\LayoutCycleIntegrationTests.cpp" />
     <ClCompile Include="layout\LayoutInformationIntegrationTests.cpp" />
+    <ClCompile Include="layout\CoreServicesFrameworkIntegrationTests.cpp" />
     <ClCompile Include="layout\LayoutManagerIntegrationTests.cpp" />
     <ClCompile Include="layout\LayoutTests.cpp" />
     <ClCompile Include="layout\PanelIntegrationTests.cpp" />
@@ -287,6 +290,7 @@
     <ClCompile Include="lifetime\abi_tests\ReferenceTrackerManagerIntegrationTests.cpp" />
     <ClCompile Include="lifetime\tests\CoreShutdownTests.cpp" />
     <ClCompile Include="lifetime\tests\LoadUnloadTests.cpp" />
+    <ClCompile Include="lifetime\abi_tests\WeakReferenceSourceLifetimeIntegrationTests.cpp" />
     <ClCompile Include="markupExtensions\Tests\CustomMarkupExtensionsTests.cpp" />
     <ClCompile Include="metadata\tests\MetadataIntegrationTests.cpp" />
     <ClCompile Include="naming\Tests\NamingIntegrationTests.cpp" />
@@ -335,6 +339,7 @@
     <Page Include="customTypes\UserControlWithUnresolveableStaticResource.xaml" />
     <Page Include="customTypes\RootCustomResourceDialog.xaml" />
     <Page Include="customTypes\UserControlWithUnresolveableStaticResource.ResourceDictionary.xaml" />
+    <Page Include="customTypes\CoreServicesRootRelativeBaseUri.xaml" />
     <Page Include="customTypes\XDeferCustomPageEvents.xaml" />
     <Page Include="customTypes\XDeferCustomPageNested.xaml" />
     <Page Include="customTypes\XDeferCustomPageResourcesDT.xaml" />
