@@ -23,6 +23,11 @@ parameters:
   - 'Microsoft.ui.xaml'
   # Code Coverage tab layout: PerModuleFolders or Combined (see WinUI-MergeCodeCoverage-Job.yml).
   coverageTabLayout: 'PerModuleFolders'
+  # Also upload the merged coverage to the Windows Code Coverage service. Only used when
+  # collectCodeCoverage is true; the root pipeline must declare the 'codeCoverage' repository
+  # resource (EngSys/SampleBasedCodeCoverage). See WinUI-MergeCodeCoverage-Job.yml.
+  uploadToCoverageService: false
+  coverageServiceConnection: ''
 
 stages:
 - stage: RunTests
@@ -85,3 +90,5 @@ stages:
           - RunTests${{ replace(replace(parameters.coverageTestOS, 'Win10-', ''), 'Win11-', '') }}
         coverageModuleStems: ${{ parameters.coverageModuleStems }}
         coverageTabLayout: ${{ parameters.coverageTabLayout }}
+        uploadToCoverageService: ${{ parameters.uploadToCoverageService }}
+        coverageServiceConnection: ${{ parameters.coverageServiceConnection }}
