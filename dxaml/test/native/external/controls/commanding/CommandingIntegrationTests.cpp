@@ -19,6 +19,36 @@ using namespace test_infra;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Commanding {
 
+    // ICommand whose CanExecute result is changed by the test; every change raises CanExecuteChanged.
+    ref class ToggleableTestCommand sealed : public xaml_input::ICommand
+    {
+    public:
+        ToggleableTestCommand(bool canExecute)
+        {
+            m_canExecute = canExecute;
+        }
+
+        virtual event wf::EventHandler<Platform::Object^>^ CanExecuteChanged;
+
+        virtual bool CanExecute(Platform::Object^ parameter)
+        {
+            return m_canExecute;
+        }
+
+        virtual void Execute(Platform::Object^ parameter)
+        {
+        }
+
+        void SetCanExecute(bool canExecute)
+        {
+            m_canExecute = canExecute;
+            CanExecuteChanged(this, nullptr);
+        }
+
+    private:
+        bool m_canExecute;
+    };
+
     bool CommandingIntegrationTests::ClassSetup()
     {
         CommonTestSetupHelper::CommonTestClassSetup();
@@ -870,6 +900,144 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(1u, button->KeyboardAccelerators->Size);
             VERIFY_ARE_EQUAL(::Windows::System::VirtualKey::T, button->KeyboardAccelerators->GetAt(0)->Key);
             VERIFY_ARE_EQUAL(::Windows::System::VirtualKeyModifiers::Control, button->KeyboardAccelerators->GetAt(0)->Modifiers);
+        });
+    }
+
+    void CommandingIntegrationTests::ValidateChildCommandCanExecuteChangedIsRelayed()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]
+        {
+            auto uiCommand = ref new xaml_input::XamlUICommand();
+            auto firstChild = ref new ToggleableTestCommand(false /* canExecute */);
+            auto secondChild = ref new ToggleableTestCommand(false /* canExecute */);
+            uiCommand->Command = firstChild;
+
+            int canExecuteChangedCount = 0;
+            auto canExecuteChangedRegistration = CreateSafeEventRegistration(xaml_input::XamlUICommand, CanExecuteChanged);
+            canExecuteChangedRegistration.Attach(uiCommand, [&canExecuteChangedCount]() { canExecuteChangedCount++; });
+
+            VERIFY_IS_FALSE(uiCommand->CanExecute(nullptr));
+
+            LOG_OUTPUT(L"The child command raises CanExecuteChanged. We expect the XamlUICommand to raise CanExecuteChanged.");
+            firstChild->SetCanExecute(true);
+            VERIFY_IS_TRUE(uiCommand->CanExecute(nullptr));
+            VERIFY_ARE_EQUAL(1, canExecuteChangedCount);
+
+            LOG_OUTPUT(L"Replacing the child command. We expect the XamlUICommand to raise CanExecuteChanged.");
+            uiCommand->Command = secondChild;
+            VERIFY_IS_FALSE(uiCommand->CanExecute(nullptr));
+            VERIFY_ARE_EQUAL(2, canExecuteChangedCount);
+
+            LOG_OUTPUT(L"The old child command raises CanExecuteChanged. We expect no CanExecuteChanged from the XamlUICommand.");
+            firstChild->SetCanExecute(false);
+            VERIFY_ARE_EQUAL(2, canExecuteChangedCount);
+
+            LOG_OUTPUT(L"The new child command raises CanExecuteChanged. We expect the XamlUICommand to raise CanExecuteChanged.");
+            secondChild->SetCanExecute(true);
+            VERIFY_IS_TRUE(uiCommand->CanExecute(nullptr));
+            VERIFY_ARE_EQUAL(3, canExecuteChangedCount);
+
+            LOG_OUTPUT(L"Clearing the child command. We expect the XamlUICommand to raise CanExecuteChanged and stop listening to the old child.");
+            uiCommand->Command = nullptr;
+            VERIFY_ARE_EQUAL(4, canExecuteChangedCount);
+            secondChild->SetCanExecute(false);
+            VERIFY_ARE_EQUAL(4, canExecuteChangedCount);
+            VERIFY_IS_TRUE(uiCommand->CanExecute(nullptr));
+        });
+    }
+
+    void CommandingIntegrationTests::ValidateAppBarButtonFollowsChildCommandCanExecuteChanged()
+    {
+        // GitHub #8906: AppBarButton.Command is a XamlUICommand whose Command is an app ICommand.
+        // The button must follow the app command's CanExecuteChanged, also when CanExecute was false when the button loaded.
+        TestCleanupWrapper cleanup;
+
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::StackPanel, Loaded);
+
+        xaml_controls::StackPanel^ root;
+        xaml_controls::CommandBar^ commandBar;
+        xaml_controls::AppBarButton^ appBarButton;
+        xaml_controls::Button^ directButton;
+        ToggleableTestCommand^ childCommand;
+
+        RunOnUIThread([&]
+        {
+            childCommand = ref new ToggleableTestCommand(false /* canExecute */);
+
+            auto uiCommand = ref new xaml_input::XamlUICommand();
+            uiCommand->Label = ref new Platform::String(L"Command");
+            uiCommand->Command = childCommand;
+
+            appBarButton = ref new xaml_controls::AppBarButton();
+            appBarButton->Command = uiCommand;
+
+            // Control: a Button that uses the app command directly already follows CanExecuteChanged.
+            directButton = ref new xaml_controls::Button();
+            directButton->Content = ref new Platform::String(L"Direct");
+            directButton->Command = childCommand;
+
+            commandBar = ref new xaml_controls::CommandBar();
+            commandBar->PrimaryCommands->Append(appBarButton);
+
+            root = ref new xaml_controls::StackPanel();
+            root->Children->Append(commandBar);
+            root->Children->Append(directButton);
+
+            loadedRegistration.Attach(root, [loadedEvent]() { loadedEvent->Set(); });
+            TestServices::WindowHelper->WindowContent = root;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            LOG_OUTPUT(L"CanExecute was false when the buttons loaded. We expect both buttons to be disabled.");
+            VERIFY_IS_FALSE(directButton->IsEnabled);
+            VERIFY_IS_FALSE(appBarButton->IsEnabled);
+
+            LOG_OUTPUT(L"The app command changes CanExecute to true and raises CanExecuteChanged.");
+            childCommand->SetCanExecute(true);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_IS_TRUE(directButton->IsEnabled);
+            LOG_OUTPUT(L"We expect the AppBarButton to be enabled.");
+            VERIFY_IS_TRUE(appBarButton->IsEnabled);
+
+            LOG_OUTPUT(L"The app command changes CanExecute to false. We expect the AppBarButton to be disabled.");
+            childCommand->SetCanExecute(false);
+            VERIFY_IS_FALSE(appBarButton->IsEnabled);
+
+            LOG_OUTPUT(L"Unloading the CommandBar while CanExecute is false.");
+            root->Children->RemoveAt(0);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            LOG_OUTPUT(L"Reloading the CommandBar while CanExecute is still false.");
+            root->Children->InsertAt(0, commandBar);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_IS_FALSE(appBarButton->IsEnabled);
+
+            LOG_OUTPUT(L"The app command changes CanExecute to true. We expect the reloaded AppBarButton to be enabled.");
+            childCommand->SetCanExecute(true);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            VERIFY_IS_TRUE(appBarButton->IsEnabled);
         });
     }
 

@@ -104,6 +104,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a keyboard accelerator set on a XamlUICommand before assigning the command to a Button is propagated, but a later addition is not.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateChildCommandCanExecuteChangedIsRelayed)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that XamlUICommand raises CanExecuteChanged when its child Command raises CanExecuteChanged or when the child Command is replaced, and stops listening to a child Command once it is replaced.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateAppBarButtonFollowsChildCommandCanExecuteChanged)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an AppBarButton whose Command is a XamlUICommand wrapping a child ICommand becomes enabled when the child command's CanExecute changes from false to true, including after the button is unloaded and reloaded (GitHub #8906).")
+        END_TEST_METHOD()
+
     private:
         void ValidateSelectionFlyoutDismissalOnPointerMove(bool shouldExpandBeforePointerMove);
 
