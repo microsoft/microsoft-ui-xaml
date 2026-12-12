@@ -1686,6 +1686,372 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestServices::WindowHelper->WaitForIdle();
         }
 
+        //------------------------------------------------------------------------
+        // Test case: verify that IsTextTrimmed is true when MaxLines drops text,
+        // and only then, with TextTrimming None, for Text and for a Run, however
+        // the height of the slot reaches the TextBlock.
+        //------------------------------------------------------------------------
+        void TextBlockTests::IsTextTrimmedWhenMaxLinesDropsText()
+        {
+            TestCleanupWrapper cleanup;
+
+            struct Case
+            {
+                const wchar_t* name;
+                const wchar_t* text;   // nullptr: the four-line text
+                const wchar_t* inlines;// the inline form: nullptr for one Run, or "span", "link", "breaks3", "breaks2"
+                int maxLines;
+                const wchar_t* slot;   // "none", "height" (on the TextBlock), "row" (a Grid row), "border" (a parent's Height)
+                double slotHeight;
+                bool clip;             // TextTrimming Clip instead of None
+                bool dropsText;
+                bool checkText;        // false where there is no Text form, or plain Text has a separate known issue
+            };
+
+            // Segoe UI 14, LineHeight 20 with BlockLineHeight, 120 wide: the long text wraps to 4 lines.
+            // "breaks3": One, LineBreak, Two, LineBreak, LineBreak. "breaks2": the same with one LineBreak at the end.
+            const Case cases[] =
+            {
+                { L"max2", nullptr, nullptr, 2, L"none", 0, false, true, true },
+                { L"max1Breaks", L"One\nTwo\nThree", nullptr, 1, L"none", 0, false, true, true },
+                { L"max4", nullptr, nullptr, 4, L"none", 0, false, false, true },
+                { L"max2FinalBreak", L"One\nTwo\n", nullptr, 2, L"none", 0, false, false, false },
+                { L"noMaxShortSlot", nullptr, nullptr, 0, L"height", 40, false, false, true },
+                { L"max1Height10", nullptr, nullptr, 1, L"height", 10, false, true, true },
+                { L"max3Height10", nullptr, nullptr, 3, L"height", 10, false, true, true },
+                { L"max10Height10", nullptr, nullptr, 10, L"height", 10, false, false, true },
+                { L"max4Height10", nullptr, nullptr, 4, L"height", 10, false, false, true },
+                { L"max3Height60", nullptr, nullptr, 3, L"height", 60, false, true, true },
+                { L"max3Height40", nullptr, nullptr, 3, L"height", 40, false, true, true },
+                { L"max4Height60", nullptr, nullptr, 4, L"height", 60, false, false, true },
+                { L"max3Row10", nullptr, nullptr, 3, L"row", 10, false, true, true },
+                { L"max10Row10", nullptr, nullptr, 10, L"row", 10, false, false, true },
+                { L"max3Border10", nullptr, nullptr, 3, L"border", 10, false, true, true },
+                { L"max10Border10", nullptr, nullptr, 10, L"border", 10, false, false, true },
+                { L"max2Clip", nullptr, nullptr, 2, L"none", 0, true, true, true },
+                { L"max2Span", nullptr, L"span", 2, L"none", 0, false, true, false },
+                { L"max2Link", nullptr, L"link", 2, L"none", 0, false, true, false },
+                { L"max4Link", nullptr, L"link", 4, L"none", 0, false, false, false },
+                { L"max2LineBreaksDropped", nullptr, L"breaks3", 2, L"none", 0, false, true, false },
+                { L"max2FinalLineBreak", nullptr, L"breaks2", 2, L"none", 0, false, false, false },
+            };
+
+            auto makeRun = [](Platform::String^ text)
+            {
+                auto result = ref new Run();
+                result->Text = text;
+                return result;
+            };
+
+            StackPanel^ rootPanel = nullptr;
+            std::vector<TextBlock^> blocks; // Text, then the inline form, for each case
+            RunOnUIThread([&]()
+            {
+                rootPanel = safe_cast<StackPanel^>(XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Orientation='Horizontal'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='Width' Value='120'/>"
+                    L"      <Setter Property='TextWrapping' Value='Wrap'/>"
+                    L"      <Setter Property='LineHeight' Value='20'/>"
+                    L"      <Setter Property='LineStackingStrategy' Value='BlockLineHeight'/>"
+                    L"      <Setter Property='VerticalAlignment' Value='Top'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"</StackPanel>"));
+
+                for (const Case& c : cases)
+                {
+                    for (int form = 0; form < 2; form++)
+                    {
+                        auto textBlock = ref new TextBlock();
+                        Platform::String^ text = ref new Platform::String(c.text != nullptr ? c.text : L"The quick brown fox jumps over the lazy dog again and again");
+                        const std::wstring inlines = c.inlines != nullptr ? c.inlines : L"";
+                        if (form == 0)
+                        {
+                            textBlock->Text = text;
+                        }
+                        else if (inlines == L"span" || inlines == L"link")
+                        {
+                            Span^ span = nullptr;
+                            if (inlines == L"span")
+                            {
+                                span = ref new Span();
+                            }
+                            else
+                            {
+                                span = ref new Hyperlink();
+                            }
+                            span->Inlines->Append(makeRun(text));
+                            textBlock->Inlines->Append(span);
+                        }
+                        else if (inlines == L"breaks3" || inlines == L"breaks2")
+                        {
+                            textBlock->Inlines->Append(makeRun(L"One"));
+                            textBlock->Inlines->Append(ref new LineBreak());
+                            textBlock->Inlines->Append(makeRun(L"Two"));
+                            textBlock->Inlines->Append(ref new LineBreak());
+                            if (inlines == L"breaks3")
+                            {
+                                textBlock->Inlines->Append(ref new LineBreak());
+                            }
+                        }
+                        else
+                        {
+                            textBlock->Inlines->Append(makeRun(text));
+                        }
+                        textBlock->MaxLines = c.maxLines;
+                        if (c.clip)
+                        {
+                            textBlock->TextTrimming = TextTrimming::Clip;
+                        }
+                        blocks.push_back(textBlock);
+
+                        FrameworkElement^ host = textBlock;
+                        const std::wstring slot = c.slot;
+                        if (slot == L"height")
+                        {
+                            textBlock->Height = c.slotHeight;
+                        }
+                        else if (slot == L"row")
+                        {
+                            auto grid = ref new Grid();
+                            auto row = ref new RowDefinition();
+                            row->Height = GridLengthHelper::FromPixels(c.slotHeight);
+                            grid->RowDefinitions->Append(row);
+                            grid->Children->Append(textBlock);
+                            grid->VerticalAlignment = Microsoft::UI::Xaml::VerticalAlignment::Top;
+                            host = grid;
+                        }
+                        else if (slot == L"border")
+                        {
+                            auto border = ref new Border();
+                            border->Height = c.slotHeight;
+                            border->VerticalAlignment = Microsoft::UI::Xaml::VerticalAlignment::Top;
+                            border->Child = textBlock;
+                            host = border;
+                        }
+                        host->Margin = ThicknessHelper::FromLengths(0, 0, 4, 0);
+                        rootPanel->Children->Append(host);
+                    }
+                }
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                bool allMatch = true;
+                for (size_t i = 0; i < ARRAYSIZE(cases); i++)
+                {
+                    const Case& c = cases[i];
+                    TextBlock^ textForm = blocks[2 * i];
+                    TextBlock^ inlineForm = blocks[2 * i + 1];
+                    const bool textMatch = !c.checkText || textForm->IsTextTrimmed == c.dropsText;
+                    const bool inlineMatch = inlineForm->IsTextTrimmed == c.dropsText;
+                    LOG_OUTPUT(L"%s (MaxLines %d, %s %f%s): Text %d, inlines %d, expected %d%s; heights Text %f, inlines %f",
+                        c.name, c.maxLines, c.slot, c.slotHeight, c.clip ? L", Clip" : L"",
+                        textForm->IsTextTrimmed ? 1 : 0, inlineForm->IsTextTrimmed ? 1 : 0, c.dropsText ? 1 : 0,
+                        textMatch && inlineMatch ? L"" : L" MISMATCH",
+                        textForm->ActualHeight, inlineForm->ActualHeight);
+                    allMatch = allMatch && textMatch && inlineMatch;
+                }
+                VERIFY_IS_TRUE(allMatch, L"IsTextTrimmed is true exactly when MaxLines drops text, for Text and for inlines");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: verify that IsTextTrimmed follows MaxLines after the first
+        // layout, when MaxLines, the width, the text or TextTrimming change, and
+        // that IsTextTrimmedChanged is raised once per change of value only.
+        //------------------------------------------------------------------------
+        void TextBlockTests::IsTextTrimmedUpdatesWhenMaxLinesDropsText()
+        {
+            TestCleanupWrapper cleanup;
+
+            const wchar_t* longText = L"The quick brown fox jumps over the lazy dog again and again";
+            // One short line, then a sentence that takes 2 or 3 lines at 120 and more at 60.
+            const wchar_t* widthText = L"Hi\nfox jumps over the lazy dog again";
+
+            struct Block
+            {
+                const wchar_t* name;
+                const wchar_t* text;
+                int maxLines;
+                double height; // 0: unset
+            };
+            const Block blockSpecs[] =
+            {
+                { L"maxLines", longText, 4, 0 },
+                { L"width", widthText, 4, 10 },
+                { L"text", L"One", 2, 0 },
+                { L"trimming", longText, 2, 0 },
+                { L"width120Lines", widthText, 0, 0 },
+                { L"width60Lines", widthText, 0, 0 },
+            };
+
+            enum class Change { None, MaxLines2, MaxLines4, Width60, Width120, LongText, ShortText, Ellipsis, NoTrimming, InvalidateArrange };
+            struct Step
+            {
+                const wchar_t* name;
+                int block;
+                Change change;
+                bool expected;
+                int expectedEvents; // -1: not checked (the first layout)
+                bool checkText;     // false: plain Text is logged only
+            };
+            const Step steps[] =
+            {
+                { L"maxLinesInitial", 0, Change::None, false, -1, true },
+                { L"widthInitial", 1, Change::None, false, -1, true },
+                { L"textInitial", 2, Change::None, false, -1, true },
+                { L"trimmingInitial", 3, Change::None, true, -1, true },
+                { L"maxLines4To2", 0, Change::MaxLines2, true, 1, true },
+                { L"maxLines2To4", 0, Change::MaxLines4, false, 1, true },
+                { L"maxLinesInvalidateArrange", 0, Change::InvalidateArrange, false, 0, true },
+                { L"width120To60", 1, Change::Width60, true, 1, true },
+                // Plain Text keeps reporting the height cut as trimmed once MaxLines has dropped text: a separate issue.
+                { L"width60To120", 1, Change::Width120, false, 1, false },
+                { L"widthInvalidateArrange", 1, Change::InvalidateArrange, false, 0, false },
+                { L"textShortToLong", 2, Change::LongText, true, 1, true },
+                { L"textLongToShort", 2, Change::ShortText, false, 1, true },
+                { L"trimmingNoneToEllipsis", 3, Change::Ellipsis, true, 0, true },
+                { L"trimmingEllipsisToNone", 3, Change::NoTrimming, true, 0, true },
+                { L"trimmingInvalidateArrange", 3, Change::InvalidateArrange, true, 0, true },
+            };
+
+            StackPanel^ rootPanel = nullptr;
+            std::vector<TextBlock^> blocks; // Text, then a Run, for each block
+            std::vector<Run^> runs;
+            std::vector<std::shared_ptr<int>> eventCounts;
+            RunOnUIThread([&]()
+            {
+                rootPanel = safe_cast<StackPanel^>(XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Orientation='Horizontal'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='Width' Value='120'/>"
+                    L"      <Setter Property='TextWrapping' Value='Wrap'/>"
+                    L"      <Setter Property='LineHeight' Value='20'/>"
+                    L"      <Setter Property='LineStackingStrategy' Value='BlockLineHeight'/>"
+                    L"      <Setter Property='VerticalAlignment' Value='Top'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"</StackPanel>"));
+
+                for (size_t b = 0; b < ARRAYSIZE(blockSpecs); b++)
+                {
+                    const Block& spec = blockSpecs[b];
+                    for (int form = 0; form < 2; form++)
+                    {
+                        auto textBlock = ref new TextBlock();
+                        auto run = ref new Run();
+                        if (form == 0)
+                        {
+                            textBlock->Text = ref new Platform::String(spec.text);
+                        }
+                        else
+                        {
+                            run->Text = ref new Platform::String(spec.text);
+                            textBlock->Inlines->Append(run);
+                        }
+                        textBlock->MaxLines = spec.maxLines;
+                        if (spec.height > 0)
+                        {
+                            textBlock->Height = spec.height;
+                        }
+                        if (b == 5)
+                        {
+                            textBlock->Width = 60;
+                        }
+                        auto count = std::make_shared<int>(0);
+                        textBlock->IsTextTrimmedChanged += ref new ::Windows::Foundation::TypedEventHandler<TextBlock^, IsTextTrimmedChangedEventArgs^>(
+                            [count](TextBlock^, IsTextTrimmedChangedEventArgs^)
+                        {
+                            (*count)++;
+                        });
+                        textBlock->Margin = ThicknessHelper::FromLengths(0, 0, 4, 0);
+                        rootPanel->Children->Append(textBlock);
+                        blocks.push_back(textBlock);
+                        runs.push_back(run);
+                        eventCounts.push_back(count);
+                    }
+                }
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"Lines of the width text without MaxLines: at 120 Text %f, Run %f; at 60 Text %f, Run %f (20 per line)",
+                    blocks[8]->ActualHeight, blocks[9]->ActualHeight, blocks[10]->ActualHeight, blocks[11]->ActualHeight);
+            });
+
+            bool allMatch = true;
+            for (const Step& step : steps)
+            {
+                std::vector<int> countsBefore;
+                RunOnUIThread([&]()
+                {
+                    for (int form = 0; form < 2; form++)
+                    {
+                        TextBlock^ textBlock = blocks[2 * step.block + form];
+                        Run^ run = runs[2 * step.block + form];
+                        countsBefore.push_back(*eventCounts[2 * step.block + form]);
+                        switch (step.change)
+                        {
+                        case Change::MaxLines2: textBlock->MaxLines = 2; break;
+                        case Change::MaxLines4: textBlock->MaxLines = 4; break;
+                        case Change::Width60: textBlock->Width = 60; break;
+                        case Change::Width120: textBlock->Width = 120; break;
+                        case Change::LongText:
+                        case Change::ShortText:
+                        {
+                            Platform::String^ text = ref new Platform::String(step.change == Change::LongText ? longText : L"One");
+                            if (form == 0)
+                            {
+                                textBlock->Text = text;
+                            }
+                            else
+                            {
+                                run->Text = text;
+                            }
+                            break;
+                        }
+                        case Change::Ellipsis: textBlock->TextTrimming = TextTrimming::CharacterEllipsis; break;
+                        case Change::NoTrimming: textBlock->TextTrimming = TextTrimming::None; break;
+                        case Change::InvalidateArrange: textBlock->InvalidateArrange(); break;
+                        default: break;
+                        }
+                    }
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    TextBlock^ textForm = blocks[2 * step.block];
+                    TextBlock^ inlineForm = blocks[2 * step.block + 1];
+                    const int textEvents = *eventCounts[2 * step.block] - countsBefore[0];
+                    const int inlineEvents = *eventCounts[2 * step.block + 1] - countsBefore[1];
+                    const bool textMatch = !step.checkText || (textForm->IsTextTrimmed == step.expected && (step.expectedEvents < 0 || textEvents == step.expectedEvents));
+                    const bool inlineMatch = inlineForm->IsTextTrimmed == step.expected && (step.expectedEvents < 0 || inlineEvents == step.expectedEvents);
+                    const bool match = textMatch && inlineMatch;
+                    LOG_OUTPUT(L"%s: Text %d (events %d)%s, inlines %d (events %d), expected %d (events %d)%s; heights Text %f, inlines %f",
+                        step.name, textForm->IsTextTrimmed ? 1 : 0, textEvents, step.checkText ? L"" : L" (logged only)",
+                        inlineForm->IsTextTrimmed ? 1 : 0, inlineEvents,
+                        step.expected ? 1 : 0, step.expectedEvents, match ? L"" : L" MISMATCH",
+                        textForm->ActualHeight, inlineForm->ActualHeight);
+                    allMatch = allMatch && match;
+                });
+            }
+
+            VERIFY_IS_TRUE(allMatch, L"IsTextTrimmed follows MaxLines after each change, and IsTextTrimmedChanged is raised once per change of value");
+        }
+
         void TextBlockTests::IsTextTrimmedFastPath()
         {
             IsTextTrimmedPropertyAndEventHelper(L"textBlock");

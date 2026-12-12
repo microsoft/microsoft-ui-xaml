@@ -474,6 +474,8 @@ _Check_return_ HRESULT ParagraphNode::MeasureCore(
     m_desiredSize.width = m_desiredSize.height = 0;
     m_untrimmedDesiredWidth = 0;
     m_length = 0;
+    m_indexAfterMaxLines = XUINT32_MAX;
+    m_hasProbedLines = false;
     ReleaseInterface(m_pBreak);
 
     // Get line stacking info.
@@ -622,6 +624,60 @@ _Check_return_ HRESULT ParagraphNode::MeasureCore(
         lineOffset += lineMetrics.VerticalAdvance;
         allowEmptyContent = TRUE;
         firstLine = FALSE;
+    }
+
+    // A bottomless measure without trimming (TextBlock) keeps the line that overflows the height and stops there.
+    // Whether paragraphMaxLines lines leave text over is then unknown: format the missing lines without keeping them.
+    if (paragraphMaxLines != 0 &&
+        measureBottomless &&
+        textTrimming == DirectUI::TextTrimming::None &&
+        !endOfParagraph &&
+        m_lines.GetCount() > 0)
+    {
+        m_hasProbedLines = true;
+        XUINT32 index = firstCharIndex;
+        XUINT32 lineCount = m_lines.GetCount();
+        TextLine * const pKeptLine = m_lines[lineCount - 1].Line;
+        TextLine *pLastLine = pKeptLine;
+        bool reachedEnd = (pLastLine == NULL || pLastLine->GetTextLineBreak() == NULL);
+
+        while (!reachedEnd && lineCount < paragraphMaxLines)
+        {
+            TextLine *pProbeLine = NULL;
+            const HRESULT hrProbe = RichTextServicesHelper::MapTxErr(pTextFormatter->FormatLine(
+                &m_textSource,
+                index,
+                availableSize.width,
+                pParagraphProperties,
+                pLastLine->GetTextLineBreak(),
+                m_pTextRunCache,
+                &pProbeLine));
+            if (FAILED(hrProbe) && pLastLine != pKeptLine)
+            {
+                ReleaseInterface(pLastLine);
+            }
+            IFC(hrProbe);
+
+            index += pProbeLine->GetLength();
+            lineCount++;
+            reachedEnd = (pProbeLine->GetTextLineBreak() == NULL);
+
+            // The break the next line starts from belongs to this line, so the previous probe line can go now.
+            if (pLastLine != pKeptLine)
+            {
+                ReleaseInterface(pLastLine);
+            }
+            pLastLine = pProbeLine;
+        }
+        if (pLastLine != pKeptLine)
+        {
+            ReleaseInterface(pLastLine);
+        }
+
+        if (!reachedEnd)
+        {
+            m_indexAfterMaxLines = index;
+        }
     }
 
     m_measuredLines = m_lines.GetCount();
@@ -876,8 +932,10 @@ _Check_return_ HRESULT ParagraphNode::CanBypassMeasure(
         //    When breaking, e.g. for linking/pages we need to re measure if height is smaller, since we will
         //    break differently.
         // NOTE: If we add justification support, need to check for width equity.
+        // Lines formatted past the height to find the index after MaxLines break by width too: keep them only at the same width.
         if ((pParagraphProperties->GetTextWrapping() == DirectUI::TextWrapping::NoWrap && textTrimming == DirectUI::TextTrimming::None) ||
-            (m_untrimmedDesiredWidth <= availableSize.width && availableSize.width <= m_prevAvailableSize.width))
+            (m_untrimmedDesiredWidth <= availableSize.width && availableSize.width <= m_prevAvailableSize.width &&
+                (!m_hasProbedLines || IsCloseReal(availableSize.width, m_prevAvailableSize.width))))
         {
             if (m_pBreak != NULL)
             {

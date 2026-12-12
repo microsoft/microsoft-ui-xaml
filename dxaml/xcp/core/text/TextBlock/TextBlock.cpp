@@ -1984,6 +1984,28 @@ _Check_return_ HRESULT CTextBlock::UpdateIsTextTrimmedSlowPath()
     while (blockChild != nullptr)
     {
         isTrimmed = blockChild->GetHasTrimmedLine();
+
+        // Without trimming nothing is collapsed, but content in the lines MaxLines drops is hidden too, as the DWrite
+        // layout reports it. Stop at the first character or LineBreak after those lines; the positions of other
+        // elements hold nothing, and the line after a final line break is empty.
+        XUINT32 position = blockChild->GetIndexAfterMaxLines();
+        ITextContainer* pTextContainer = (!isTrimmed && position != XUINT32_MAX) ? GetTextContainer() : nullptr;
+        if (pTextContainer != nullptr)
+        {
+            XUINT32 positionCount = 0;
+            pTextContainer->GetPositionCount(&positionCount);
+            while (!isTrimmed && position < positionCount)
+            {
+                CTextElement* pNestedElement = nullptr;
+                const WCHAR* pCharacters = nullptr;
+                XUINT32 cCharacters = 0;
+                IFC_RETURN(pTextContainer->GetRun(position, nullptr, nullptr, nullptr, &pNestedElement, &pCharacters, &cCharacters));
+                isTrimmed = (pCharacters != nullptr && cCharacters > 0) ||
+                    (pNestedElement != nullptr && pNestedElement->OfTypeByIndex<KnownTypeIndex::LineBreak>());
+                position += MAX(cCharacters, 1u);
+            }
+        }
+
         if (isTrimmed)
         {
             break;
