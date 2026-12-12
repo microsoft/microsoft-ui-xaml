@@ -27,8 +27,17 @@
       Padding=0,0,0,0
       RenderSize=160,100
       Visibility=Visible
+    [Microsoft.UI.Xaml.Controls.SystemBackdropElement]
+        CornerRadius=8,8,8,8
+        FocusVisualPrimaryBrush=#E4000000
+        FocusVisualPrimaryThickness=2,2,2,2
+        FocusVisualSecondaryBrush=#B3FFFFFF
+        FocusVisualSecondaryThickness=1,1,1,1
+        Margin=0,0,0,0
+        RenderSize=160,100
+        Visibility=Visible
     [Microsoft.UI.Xaml.Controls.CommandBarOverflowPresenter]
-        Background=Microsoft.UI.Xaml.Media.AcrylicBrush
+        Background=#00000000
         BorderBrush=#FF000000
         BorderThickness=0,0,0,0
         CornerRadius=8,8,8,8
@@ -43,7 +52,7 @@
         RenderSize=160,100
         Visibility=Visible
       [Microsoft.UI.Xaml.Controls.Grid]
-          Background=Microsoft.UI.Xaml.Media.AcrylicBrush
+          Background=#00000000
           BorderBrush=#FF000000
           BorderThickness=1,1,1,1
           CornerRadius=8,8,8,8
