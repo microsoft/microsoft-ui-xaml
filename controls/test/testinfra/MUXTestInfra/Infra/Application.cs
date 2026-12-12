@@ -130,26 +130,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             UIObject topWindowObj = null;
             bool didFindWindow = UIObject.Root.Children.TryFind(topWindowCondition, out topWindowObj);
 
-            // Only try to launch the app if we couldn't find the window.
-            if (doLaunch && !didFindWindow)
-            {
-                CoreWindow = Launch(deploymentDir);
-                
-                if (CoreWindow == null)
-                {
-                    return false;
-                }
-
-                foreach (UIObject obj in CoreWindow.Ancestors)
-                {
-                    if (obj.Matches(_appFrameWindowCondition))
-                    {
-                        ApplicationFrameWindow = CoreWindow.Parent;
-                        break;
-                    }
-                }
-            }
-            else if (didFindWindow)
+            if (didFindWindow)
             {
                 // topWindowObj should match either _windowCondition or _appFrameWindowCondition
 
@@ -176,6 +157,44 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
                         Log.Comment("CoreWindow not found. Sleep for 500 ms and retry");
                         Thread.Sleep(500);
+                    }
+                }
+
+                // A prior failed launch can leave behind an orphaned app window whose UIA tree
+                // never connected. Confirm it is genuinely unhealthy before terminating and relaunching.
+                if (doLaunch && (CoreWindow == null || !TryWaitForAutomationHelpers(CoreWindow, maxRetries: 3, out _, out _)))
+                {
+                    Log.Warning("Pre-existing application window is missing required automation helpers; terminating and relaunching.");
+                    ElementCache.Clear();
+                    Wait.ResetIdleHelper();
+
+                    if (!TryTerminateWindow(CoreWindow, trackedProcess: null))
+                    {
+                        throw new InvalidOperationException("Pre-existing application window is missing required automation helpers and could not be terminated before relaunch.");
+                    }
+
+                    CoreWindow = null;
+                    ApplicationFrameWindow = null;
+                    didFindWindow = false;
+                }
+            }
+
+            // Only try to launch the app if we couldn't find a healthy window.
+            if (doLaunch && !didFindWindow)
+            {
+                CoreWindow = Launch(deploymentDir);
+
+                if (CoreWindow == null)
+                {
+                    return false;
+                }
+
+                foreach (UIObject obj in CoreWindow.Ancestors)
+                {
+                    if (obj.Matches(_appFrameWindowCondition))
+                    {
+                        ApplicationFrameWindow = CoreWindow.Parent;
+                        break;
                     }
                 }
             }
@@ -322,33 +341,252 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             Log.Comment("Launching app {0}", _appName);
 
+            const int AutomationHelperPollRetries = 10;
+
             coreWindow = LaunchApp();
 
             Verify.IsNotNull(coreWindow, "coreWindow");
 
-            Log.Comment("Waiting for the close-app invoker to be found to signal that the app has launched successfully...");
+            Process launchedProcess = TryOpenWindowProcess(coreWindow);
+            bool launchSucceeded = false;
 
-            for (int retries = 0; retries < 5; ++retries)
+            try
             {
-                UIObject obj;
-                coreWindow.Descendants.TryFind(UICondition.Create("@AutomationId='__CloseAppInvoker'"), out obj);
-                if (obj != null)
+                Log.Comment("Waiting for the close-app invoker to be found to signal that the app has launched successfully...");
+
+                if (!TryWaitForAutomationHelpers(coreWindow, AutomationHelperPollRetries, out UIObject unhandledExceptionTextBox, out bool processExited, launchedProcess))
                 {
-                    Log.Comment("Invoker found!");
-                    break;
+                    LogDumpWindowTree(coreWindow);
+                    throw new UIObjectNotFoundException(
+                        processExited
+                            ? "Application process exited before required automation helpers became available."
+                            : "Unable to find required automation helpers after launching application.");
                 }
 
-                Log.Comment("Invoker not found. Sleeping for 500 ms before trying again...");
-                Thread.Sleep(500);
+                var unhandledExceptionReportingTextBox = new Edit(unhandledExceptionTextBox);
+                var valueChangedSource = new PropertyChangedEventSource(unhandledExceptionReportingTextBox, Scope.Element, UIProperty.Get("Value.Value"));
+                valueChangedSource.Start(new TestAppCrashDetector());
+
+                Log.Comment("15056441 tracing, device family:" + global::Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamily);
+
+                launchSucceeded = true;
+                return coreWindow;
+            }
+            finally
+            {
+                if (!launchSucceeded)
+                {
+                    try
+                    {
+                        TryTerminateWindow(coreWindow, launchedProcess);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning("Failed to clean up application after launch failure: {0}", ex.Message);
+                    }
+                }
+
+                launchedProcess?.Dispose();
+            }
+        }
+
+        private const string CloseAppInvokerAutomationId = "__CloseAppInvoker";
+        private const string UnhandledExceptionReportingTextBoxAutomationId = "__UnhandledExceptionReportingTextBox";
+
+        private static readonly string[] RequiredAutomationHelperIds =
+        {
+            CloseAppInvokerAutomationId,
+            "__WaitForIdleInvoker",
+            "__IdleStateEnteredCheckBox",
+            "__ErrorReportingTextBox",
+            "__LogReportingTextBox",
+            UnhandledExceptionReportingTextBoxAutomationId,
+        };
+
+        private static bool TryWaitForAutomationHelpers(
+            UIObject coreWindow,
+            int maxRetries,
+            out UIObject unhandledExceptionTextBox,
+            out bool processExited,
+            Process trackedProcess = null)
+        {
+            unhandledExceptionTextBox = null;
+            processExited = false;
+
+            if (coreWindow == null)
+            {
+                return false;
             }
 
-            var unhandledExceptionReportingTextBox = new Edit(coreWindow.Descendants.Find(UICondition.Create("@AutomationId='__UnhandledExceptionReportingTextBox'")));
-            var valueChangedSource = new PropertyChangedEventSource(unhandledExceptionReportingTextBox, Scope.Element, UIProperty.Get("Value.Value"));
-            valueChangedSource.Start(new TestAppCrashDetector());
+            Process ownedProcess = trackedProcess == null ? TryOpenWindowProcess(coreWindow) : null;
+            Process processToWatch = trackedProcess ?? ownedProcess;
 
-            Log.Comment("15056441 tracing, device family:" + global::Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamily);
+            try
+            {
+                bool foundCloseAppInvoker = false;
 
-            return coreWindow;
+                for (int retries = 0; retries < maxRetries; ++retries)
+                {
+                    if (HasProcessExited(processToWatch))
+                    {
+                        Log.Warning("Application process exited while waiting for automation helpers.");
+                        processExited = true;
+                        return false;
+                    }
+
+                    bool allHelpersFound = true;
+                    unhandledExceptionTextBox = null;
+
+                    foreach (string automationId in RequiredAutomationHelperIds)
+                    {
+                        if (!coreWindow.Descendants.TryFind(UICondition.CreateFromId(automationId), out UIObject helper))
+                        {
+                            allHelpersFound = false;
+                            break;
+                        }
+
+                        if (automationId == CloseAppInvokerAutomationId && !foundCloseAppInvoker)
+                        {
+                            Log.Comment("Invoker found!");
+                            foundCloseAppInvoker = true;
+                        }
+                        else if (automationId == UnhandledExceptionReportingTextBoxAutomationId)
+                        {
+                            unhandledExceptionTextBox = helper;
+                        }
+                    }
+
+                    if (allHelpersFound && unhandledExceptionTextBox != null)
+                    {
+                        return true;
+                    }
+
+                    if (retries + 1 < maxRetries)
+                    {
+                        Log.Comment(
+                            foundCloseAppInvoker
+                                ? "Automation helpers not fully available yet. Sleeping for 500 ms before trying again..."
+                                : "Invoker not found. Sleeping for 500 ms before trying again...");
+                        Thread.Sleep(500);
+                    }
+                }
+
+                if (HasProcessExited(processToWatch))
+                {
+                    Log.Warning("Application process exited while waiting for automation helpers.");
+                    processExited = true;
+                }
+
+                return false;
+            }
+            finally
+            {
+                ownedProcess?.Dispose();
+            }
+        }
+
+        private static Process TryOpenWindowProcess(UIObject coreWindow)
+        {
+            if (coreWindow == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                int processId = coreWindow.ProcessId;
+                if (processId <= 0)
+                {
+                    return null;
+                }
+
+                Process process = Process.GetProcessById(processId);
+                try
+                {
+                    // Touch HasExited immediately to pin the underlying OS process handle against PID reuse.
+                    _ = process.HasExited;
+                    return process;
+                }
+                catch
+                {
+                    process.Dispose();
+                    throw;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Comment("TryOpenWindowProcess: Unable to open process for CoreWindow: {0}", ex.Message);
+                return null;
+            }
+        }
+
+        private static bool HasProcessExited(Process process)
+        {
+            if (process == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                return process.HasExited;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private bool TryTerminateWindow(UIObject coreWindow, Process trackedProcess)
+        {
+            Process ownedProcess = trackedProcess == null ? TryOpenWindowProcess(coreWindow) : null;
+            Process processToKill = trackedProcess ?? ownedProcess;
+            bool processTerminated = (processToKill == null);
+
+            try
+            {
+                if (processToKill != null)
+                {
+                    try
+                    {
+                        if (processToKill.HasExited)
+                        {
+                            processTerminated = true;
+                        }
+                        else if (string.Equals(processToKill.ProcessName, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
+                        {
+                            Log.Warning("TryTerminateWindow: Refusing to terminate ApplicationFrameHost.");
+                        }
+                        else
+                        {
+                            processTerminated = KillProcessAndWaitForExit(processToKill);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning("TryTerminateWindow: Failed to terminate process: {0}", ex.Message);
+                    }
+                }
+            }
+            finally
+            {
+                ownedProcess?.Dispose();
+            }
+
+            bool windowClosed = WaitForWindowToClose(_windowCondition.OrWith(_appFrameWindowCondition));
+            return processTerminated && windowClosed;
+        }
+
+        private static void LogDumpWindowTree(UIObject window)
+        {
+            try
+            {
+                TestEnvironment.LogDumpTree(window);
+            }
+            catch (Exception ex)
+            {
+                Log.Comment(ex.Message);
+            }
         }
 
         private UIObject LaunchApp()
