@@ -42,6 +42,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyGridViewItemDataPeerScrollIntoView)
             TEST_METHOD_PROPERTY(L"Description", L"The ScrollItem provider of a GridView item data peer scrolls an unrealized item into the GridView viewport (a repeated call keeps the offset), and for a non-scrollable GridView nested in a ScrollViewer brings the item into the outer viewport.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyListBoxItemDataPeerScrollIntoViewAndRealize)
+            TEST_METHOD_PROPERTY(L"Description", L"A realized ListBoxItem's own peer is a ListItem named ListBoxItem; the data peers of unrealized ListBox items provide ScrollItem and VirtualizedItem themselves, and ScrollIntoView and Realize bring each item's container inside the ListBox bounds.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
