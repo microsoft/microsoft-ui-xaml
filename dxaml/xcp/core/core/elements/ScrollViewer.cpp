@@ -89,6 +89,7 @@ _Check_return_ HRESULT CScrollViewer::UpdateManipulationTransformPropertySet(
         IFC_RETURN(::ConnectManipulationPropertySetToTransform(
             manipulationTransformPropertySet,
             sharedPrimaryContentTransform,
+            contentElement->GetSharedSecondaryContentTransform(),
             contentElement->GetDirectManipulationContentOffsetX(),
             contentElement->GetDirectManipulationContentOffsetY(),
             &manipulationTransformCO
