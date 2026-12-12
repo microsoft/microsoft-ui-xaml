@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.UI;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -394,6 +395,168 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
 
             IdleSynchronizer.Wait();
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a reopened TextCommandBarFlyout's commands follow a theme change made on the target's ancestor while the flyout was closed (GitHub #5750).")]
+        public void VerifyTextCommandBarFlyoutCommandsFollowThemeChangeWhileClosed()
+        {
+            TextCommandBarFlyout flyout = null;
+            TextBox target = null;
+            Grid themeRoot = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                flyout = new TextCommandBarFlyout() { Placement = FlyoutPlacementMode.Bottom };
+                target = new TextBox() { Text = "Lorem ipsum ergo sum", Width = 300 };
+                themeRoot = new Grid() { RequestedTheme = ElementTheme.Light };
+                themeRoot.Children.Add(target);
+                Content = themeRoot;
+                Content.UpdateLayout();
+            });
+
+            VerifyCommandBarFlyoutCommandsFollowThemeChangeWhileClosed(flyout, target, themeRoot);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a reopened CommandBarFlyout's secondary commands follow a theme change made on the target's ancestor while the flyout was closed.")]
+        public void VerifyCommandBarFlyoutCommandsFollowThemeChangeWhileClosed()
+        {
+            CommandBarFlyout flyout = null;
+            Button target = null;
+            Grid themeRoot = null;
+
+            SetupCommandBarFlyoutTest(out flyout, out target);
+
+            RunOnUIThread.Execute(() =>
+            {
+                themeRoot = new Grid() { RequestedTheme = ElementTheme.Light };
+                Content = null;
+                themeRoot.Children.Add(target);
+                Content = themeRoot;
+                Content.UpdateLayout();
+            });
+
+            VerifyCommandBarFlyoutCommandsFollowThemeChangeWhileClosed(flyout, target, themeRoot);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that an open CommandBarFlyout's expanded secondary commands follow a theme change made on the target's ancestor.")]
+        public void VerifyCommandBarFlyoutCommandsFollowThemeChangeWhileOpen()
+        {
+            CommandBarFlyout flyout = null;
+            Button target = null;
+            Grid themeRoot = null;
+
+            SetupCommandBarFlyoutTest(out flyout, out target);
+
+            RunOnUIThread.Execute(() =>
+            {
+                themeRoot = new Grid() { RequestedTheme = ElementTheme.Light };
+                Content = null;
+                themeRoot.Children.Add(target);
+                Content = themeRoot;
+                Content.UpdateLayout();
+            });
+
+            OpenFlyoutStandard(flyout, target);
+            VerifyCommandsTheme(flyout, ElementTheme.Light);
+
+            Log.Comment("Switching the target's ancestor to the Dark theme while the flyout and its overflow are open.");
+            RunOnUIThread.Execute(() =>
+            {
+                themeRoot.RequestedTheme = ElementTheme.Dark;
+            });
+            IdleSynchronizer.Wait();
+
+            VerifyCommandsTheme(flyout, ElementTheme.Dark);
+            CloseFlyout(flyout);
+        }
+
+        private void VerifyCommandBarFlyoutCommandsFollowThemeChangeWhileClosed(CommandBarFlyout flyout, FrameworkElement target, Grid themeRoot)
+        {
+            Log.Comment("Opening the flyout for the first time in the Light theme.");
+            OpenFlyoutStandard(flyout, target);
+            VerifyCommandsTheme(flyout, ElementTheme.Light);
+            CloseFlyout(flyout);
+
+            Log.Comment("Switching the target's ancestor to the Dark theme while the flyout is closed.");
+            RunOnUIThread.Execute(() =>
+            {
+                themeRoot.RequestedTheme = ElementTheme.Dark;
+            });
+            IdleSynchronizer.Wait();
+
+            Log.Comment("Reopening the flyout: every command must now use the Dark theme.");
+            OpenFlyoutStandard(flyout, target);
+            VerifyCommandsTheme(flyout, ElementTheme.Dark);
+            CloseFlyout(flyout);
+
+            Log.Comment("Switching back to the Light theme while the flyout is closed.");
+            RunOnUIThread.Execute(() =>
+            {
+                themeRoot.RequestedTheme = ElementTheme.Light;
+            });
+            IdleSynchronizer.Wait();
+
+            OpenFlyoutStandard(flyout, target);
+            VerifyCommandsTheme(flyout, ElementTheme.Light);
+            CloseFlyout(flyout);
+        }
+
+        private void VerifyCommandsTheme(CommandBarFlyout flyout, ElementTheme expectedTheme)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsGreaterThan(flyout.SecondaryCommands.Count, 0, "The flyout should have at least one secondary command.");
+
+                var commands = flyout.PrimaryCommands.Concat(flyout.SecondaryCommands).OfType<ButtonBase>().ToList();
+                foreach (ButtonBase command in commands)
+                {
+                    string name = (command as AppBarButton)?.Label ?? (command as AppBarToggleButton)?.Label ?? command.GetType().Name;
+                    string location = flyout.SecondaryCommands.Contains((ICommandBarElement)command) ? "secondary" : "primary";
+                    var foregroundBrush = command.Foreground as SolidColorBrush;
+                    Verify.IsNotNull(foregroundBrush);
+                    Color foreground = foregroundBrush.Color;
+                    Log.Comment("{0} command '{1}': ActualTheme={2}, Foreground={3}", location, name, command.ActualTheme, foreground);
+
+                    if (command.ActualTheme != expectedTheme)
+                    {
+                        for (DependencyObject current = command; current != null; current = VisualTreeHelper.GetParent(current) ?? (current as FrameworkElement)?.Parent)
+                        {
+                            var currentAsFE = current as FrameworkElement;
+                            Log.Comment("  ancestor {0} '{1}': ActualTheme={2}, RequestedTheme={3}",
+                                current.GetType().Name, currentAsFE?.Name, currentAsFE?.ActualTheme, currentAsFE?.RequestedTheme);
+                        }
+                    }
+
+                    Verify.AreEqual(expectedTheme, command.ActualTheme, string.Format("{0} command '{1}' should use the target's theme.", location, name));
+
+                    bool isLightForeground = (foreground.R + foreground.G + foreground.B) / 3 > 0x80;
+                    Verify.AreEqual(expectedTheme == ElementTheme.Dark, isLightForeground,
+                        string.Format("{0} command '{1}' foreground {2} should be readable in the {3} theme.", location, name, foreground, expectedTheme));
+                }
+            });
+        }
+
+        private void OpenFlyoutStandard(CommandBarFlyout flyout, FrameworkElement target)
+        {
+            AutoResetEvent openedEvent = new AutoResetEvent(false);
+            EventHandler<object> openedHandler = (sender, args) => openedEvent.Set();
+
+            RunOnUIThread.Execute(() =>
+            {
+                flyout.Opened += openedHandler;
+                flyout.ShowAt(target, new FlyoutShowOptions { ShowMode = FlyoutShowMode.Standard });
+            });
+
+            TestUtilities.WaitForEvent(openedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                flyout.Opened -= openedHandler;
+            });
         }
 
         private void SetupCommandBarFlyoutTest(out CommandBarFlyout flyout, out Button flyoutTarget)
