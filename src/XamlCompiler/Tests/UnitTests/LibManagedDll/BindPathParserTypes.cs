@@ -25,6 +25,16 @@ namespace LibManagedDll
         public string Format(string value) { return String.Format("Format: {0}", value); }
     }
 
+    public class ClassWithHiddenProperty
+    {
+        public string Hidden { get; }
+    }
+
+    public class ClassHidingPropertyWithMethod : ClassWithHiddenProperty
+    {
+        public new string Hidden() { return "Hidden()"; }
+    }
+
     public class BindPathParserClass
     {
         public static BindPathParserClass Instance { get; } = new BindPathParserClass();
@@ -112,6 +122,8 @@ namespace LibManagedDll
         public T GenericFunction<T>(T value) { return value; }
 
         public bool? NullableBoolProperty { get; set; }
+
+        public ClassHidingPropertyWithMethod HidingClass { get; }
 
         public static explicit operator Thickness(BindPathParserClass instance)
         {
