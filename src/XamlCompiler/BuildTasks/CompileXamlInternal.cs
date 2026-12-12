@@ -58,6 +58,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         private Dictionary<String, XamlClassCodeInfo> _classCodeInfos = new Dictionary<string, XamlClassCodeInfo>();
 
+        // The XAML file DoExecute is working on, so an unexpected exception is reported against it
+        // instead of against the build's .targets file. Null while doing project-wide work.
+        private string _xamlFileBeingProcessed;
+
         private List<String> _suppressedWarnings = new List<string>();
 
         private string _xamlPlatformString = null;
@@ -933,6 +937,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
                 foreach (TaskItemFilename tif in SourceFileManager.ProjectXamlTaskItems)
                 {
+                    _xamlFileBeingProcessed = tif.XamlGivenPath;
+
                     // We currently can't ever skip a file in pass2 (unless we skip all of them)
                     // In Pass2 if one changes we read them all.
                     // If assemblies or feature control flags have changed, we need to regenerate all files regardless of whether
@@ -986,6 +992,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                         }
                     }
                 }
+                _xamlFileBeingProcessed = null;
 
                 // All the XAML files have been processed (and all XAML file errors reported).
                 // If there was a problem we can fail out now.
@@ -1027,15 +1034,19 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 // XBF generation is later (from the edited XAML).
                 foreach (TaskItemFilename tif in SourceFileManager.ClasslessXamlFiles)
                 {
+                    _xamlFileBeingProcessed = tif.XamlGivenPath;
                     if (!GenerateClasslessXamlOutputFile(tif.SourceXamlFullPath, tif.XamlGivenPath, tif.TargetFolder, tif.FileNameNoExtension, tif.XamlOutputFilename))
                         return false;
                 }
 
                 foreach (XamlClassCodeInfo classCodeInfo in _classCodeInfos.Values)
                 {
+                    // A class built from several XAML files can't be pinned on one of them.
+                    _xamlFileBeingProcessed = classCodeInfo.PerXamlFileInfo.Count == 1 ? classCodeInfo.PerXamlFileInfo[0].SourceXamlGivenPath : null;
                     if (!GeneratePageOutputFiles(classCodeInfo))
                         return false;
                 }
+                _xamlFileBeingProcessed = null;
 
                 if (EnableTypeInfoReflection && !IsPass1)
                 {
@@ -1109,7 +1120,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
                 // We make every effort to ensure that the user never sees this error message.
                 // However if this situation does arises, emit the exception text.
-                LogError_XamlInternalError(e, null);
+                LogError_XamlInternalError(e, _xamlFileBeingProcessed);
             }
             finally
             {
@@ -3209,9 +3220,18 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         internal void LogUnhandledException(string subcategory, ErrorCode code, Exception e, string file)
         {
-            XamlException xamlException = e as XamlException;
-            int line = xamlException != null ? xamlException.LineNumber : 0;
-            int column = xamlException != null ? xamlException.LinePosition : 0;
+            int line = 0;
+            int column = 0;
+            if (e is XamlException xamlException)
+            {
+                line = xamlException.LineNumber;
+                column = xamlException.LinePosition;
+            }
+            else if (e is XmlException xmlException)
+            {
+                line = xmlException.LineNumber;
+                column = xmlException.LinePosition;
+            }
             string message = e.Message;
 
             LogError(subcategory, code, null, file, line, column, 0, 0, message);
