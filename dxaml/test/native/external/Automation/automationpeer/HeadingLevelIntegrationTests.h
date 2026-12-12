@@ -37,6 +37,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validate the case where UIA asks for HeadingLevel on an element not providing a value for HeadingLevel")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyContentPresenterForwardsHeadingLevelToDefaultTextBlock)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that HeadingLevel set on a ContentPresenter reaches the TextBlock it creates for string content, including later changes")
+        END_TEST_METHOD()
+
     private:
         enum TestCase
         {

@@ -409,4 +409,86 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         CloseContentDialog(contentDialog);
     }
+
+    void ContentDialogAutomationIntegrationTests::IsTitleExposedAsHeading()
+    {
+        TestCleanupWrapper cleanup;
+
+        const wchar_t* titleText = L"HeadingTitle";
+        const wchar_t* bodyText = L"BodyText";
+        xaml_controls::ContentDialog^ contentDialog = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            contentDialog = safe_cast<xaml_controls::ContentDialog^>(xaml_markup::XamlReader::Load(
+                LR"(<ContentDialog xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                        PrimaryButtonText="P"
+                        Title="HeadingTitle"
+                        Content="BodyText" />)"));
+
+            TestServices::WindowHelper->WindowContent = ref new xaml_controls::Grid();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            contentDialog->XamlRoot = TestServices::WindowHelper->WindowContent->XamlRoot;
+        });
+
+        OpenContentDialog(contentDialog);
+
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            Automation::AutomationClient::UIAElementInfo uiaInfo;
+            uiaInfo.m_Name = titleText;
+
+            auto automationClientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfo(uiaInfo);
+
+            wrl::ComPtr<IUIAutomation> automation;
+            automationClientManager->GetAutomation(&automation);
+
+            wrl::ComPtr<IUIAutomationElement> dialogElement;
+            automationClientManager->GetCurrentUIAutomationElement(&dialogElement);
+            VERIFY_IS_NOT_NULL(dialogElement.Get());
+
+            CONTROLTYPEID dialogControlType;
+            LogThrow_IfFailed(dialogElement->get_CurrentControlType(&dialogControlType));
+            VERIFY_ARE_EQUAL(UIA_WindowControlTypeId, dialogControlType);
+
+            auto findTextElement = [&](const wchar_t* name)
+            {
+                Common::AutoVariant nameVar;
+                nameVar.SetString(name);
+                wrl::ComPtr<IUIAutomationCondition> nameCondition;
+                LogThrow_IfFailed(automation->CreatePropertyCondition(UIA_NamePropertyId, *(nameVar.Storage()), &nameCondition));
+
+                Common::AutoVariant controlTypeVar;
+                controlTypeVar.SetInt(UIA_TextControlTypeId);
+                wrl::ComPtr<IUIAutomationCondition> controlTypeCondition;
+                LogThrow_IfFailed(automation->CreatePropertyCondition(UIA_ControlTypePropertyId, *(controlTypeVar.Storage()), &controlTypeCondition));
+
+                wrl::ComPtr<IUIAutomationCondition> condition;
+                LogThrow_IfFailed(automation->CreateAndCondition(nameCondition.Get(), controlTypeCondition.Get(), &condition));
+
+                wrl::ComPtr<IUIAutomationElement> element;
+                LogThrow_IfFailed(dialogElement->FindFirst(TreeScope_Descendants, condition.Get(), &element));
+                VERIFY_IS_NOT_NULL(element.Get());
+
+                wrl::ComPtr<IUIAutomationElement8> element8;
+                VERIFY_SUCCEEDED(element.As(&element8));
+
+                HEADINGLEVELID headingLevel = 0;
+                VERIFY_SUCCEEDED(element8->get_CurrentHeadingLevel(&headingLevel));
+                return headingLevel;
+            };
+
+            LOG_OUTPUT(L"The title text must be exposed as a level 1 heading.");
+            VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel1), findTextElement(titleText));
+
+            LOG_OUTPUT(L"The body text must not be exposed as a heading.");
+            VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel_None), findTextElement(bodyText));
+        });
+
+        CloseContentDialog(contentDialog);
+    }
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Button

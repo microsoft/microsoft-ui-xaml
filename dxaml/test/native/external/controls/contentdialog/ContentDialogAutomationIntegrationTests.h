@@ -50,6 +50,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:MinOSVer", WINDOWS_OS_VERSION_RS5) // Requires IUIAutomationElement9 added in RS5
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(IsTitleExposedAsHeading)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the default template exposes a string Title to UIA as a level 1 heading, and the dialog content is not a heading.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"TestPass:MinOSVer", WINDOWS_OS_VERSION_RS5) // Requires IUIAutomationElement8 added in RS5
+        END_TEST_METHOD()
+
     private:
         static wf::IAsyncOperation<xaml_controls::ContentDialogResult>^ OpenContentDialog(xaml_controls::ContentDialog^ contentDialog);
         static void CloseContentDialog(xaml_controls::ContentDialog^ contentDialog);
