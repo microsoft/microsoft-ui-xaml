@@ -305,4 +305,63 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void TextRangeAdapterDirectApiIntegrationTests::VerifyTextProviderInterfacesAndAttachedProperties()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::TextBlock^ textBlock = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            RunOnUIThread([&]() { textBlock = nullptr; });
+        });
+
+        RunOnUIThread([&]()
+        {
+            textBlock = CreateTextBlock();
+            TestServices::WindowHelper->WindowContent = textBlock;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool hasPeer = false;
+        bool hasTextProvider = false;
+        bool hasTextProviderIid = false;
+        bool isDependencyObject = false;
+        Platform::String^ nameReadBack = nullptr;
+        Platform::String^ helpTextReadBack = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(textBlock);
+            hasPeer = peer != nullptr;
+            auto pattern = peer ? peer->GetPattern(xaml_automation_peers::PatternInterface::Text) : nullptr;
+            hasTextProvider = dynamic_cast<xap::ITextProvider^>(pattern) != nullptr;
+            if (!hasTextProvider)
+            {
+                return;
+            }
+
+            // GetQueryableIids also checks that every reported interface can be queried.
+            hasTextProviderIid = ContainsIid(GetQueryableIids(reinterpret_cast<IInspectable*>(pattern)), __uuidof(xap::ITextProvider^));
+
+            // The pattern object is a DependencyObject: attached automation properties can be stored on it.
+            auto patternObject = dynamic_cast<xaml::DependencyObject^>(pattern);
+            isDependencyObject = patternObject != nullptr;
+            if (patternObject)
+            {
+                xaml_automation::AutomationProperties::SetName(patternObject, L"Pattern name");
+                patternObject->SetValue(xaml_automation::AutomationProperties::HelpTextProperty, L"Pattern help");
+                nameReadBack = xaml_automation::AutomationProperties::GetName(patternObject);
+                helpTextReadBack = dynamic_cast<Platform::String^>(patternObject->GetValue(xaml_automation::AutomationProperties::HelpTextProperty));
+            }
+        });
+
+        VERIFY_IS_TRUE(hasPeer);
+        VERIFY_IS_TRUE(hasTextProvider);
+        LOG_OUTPUT(L"The Text pattern object reports ITextProvider among its queryable interfaces: %d", hasTextProviderIid);
+        VERIFY_IS_TRUE(hasTextProviderIid);
+        VERIFY_IS_TRUE(isDependencyObject);
+        VERIFY_IS_NOT_NULL(nameReadBack);
+        VERIFY_IS_NOT_NULL(helpTextReadBack);
+        VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(L"Pattern name", nameReadBack));
+        VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(L"Pattern help", helpTextReadBack));
+    }
+
 } } } } } }
