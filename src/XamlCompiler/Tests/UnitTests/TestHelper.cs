@@ -675,7 +675,7 @@ namespace UnitTests
             }
         }
 
-        private List<String> GetRuntimeAssemblyPaths(bool loadNativeRuntime)
+        internal List<String> GetRuntimeAssemblyPaths(bool loadNativeRuntime)
         {
             string referencesPath = $"Windows Kits\\10\\References\\{KnownVersions.Latest}\\";
 
