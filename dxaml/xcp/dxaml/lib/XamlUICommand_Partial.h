@@ -22,7 +22,13 @@ namespace DirectUI
         protected:
             ~XamlUICommand() override { }
 
+            _Check_return_ HRESULT OnPropertyChanged2(_In_ const PropertyChangedParams& args) override;
+
         private:
             _Check_return_ HRESULT GetFocusedCommandingContainer(_Outptr_result_maybenull_ CommandingContainer** commandingContainer);
+            _Check_return_ HRESULT OnCommandChanged(_In_opt_ IInspectable* oldValue, _In_opt_ IInspectable* newValue);
+
+            // Relays the child Command's CanExecuteChanged through this command's CanExecuteChanged.
+            ctl::WeakEventPtr<CommandCanExecuteChangedCallback> m_epChildCanExecuteChangedHandler;
     };
 }

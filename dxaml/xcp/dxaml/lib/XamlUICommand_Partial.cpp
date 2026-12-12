@@ -105,6 +105,46 @@ _Check_return_ HRESULT XamlUICommand::NotifyCanExecuteChangedImpl()
     return S_OK;
 }
 
+_Check_return_ HRESULT XamlUICommand::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
+{
+    IFC_RETURN(XamlUICommandGenerated::OnPropertyChanged2(args));
+
+    if (args.m_pDP->GetIndex() == KnownPropertyIndex::XamlUICommand_Command)
+    {
+        ctl::ComPtr<IInspectable> oldValue;
+        ctl::ComPtr<IInspectable> newValue;
+        IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pOldValue, /* pTargetType */ nullptr, &oldValue));
+        IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pNewValue, /* pTargetType */ nullptr, &newValue));
+        IFC_RETURN(OnCommandChanged(oldValue.Get(), newValue.Get()));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT XamlUICommand::OnCommandChanged(_In_opt_ IInspectable* oldValue, _In_opt_ IInspectable* newValue)
+{
+    if (m_epChildCanExecuteChangedHandler)
+    {
+        IFC_RETURN(m_epChildCanExecuteChangedHandler.DetachEventHandler(oldValue));
+    }
+
+    if (newValue)
+    {
+        ctl::ComPtr<ICommand> newCommand;
+        IFC_RETURN(ctl::do_query_interface(newCommand, newValue));
+        IFC_RETURN(m_epChildCanExecuteChangedHandler.AttachEventHandler(static_cast<IXamlUICommand*>(this), newCommand.Get(),
+            [this](IInspectable* pSource, IInspectable* pArgs)
+        {
+            return NotifyCanExecuteChangedImpl();
+        }));
+    }
+
+    // CanExecute includes the child command's CanExecute, so replacing the child can change the result.
+    IFC_RETURN(NotifyCanExecuteChangedImpl());
+
+    return S_OK;
+}
+
 /* static */ _Check_return_ HRESULT XamlUICommand::GetFocusedCommandingContainer(_Outptr_result_maybenull_ CommandingContainer** commandingContainer)
 {
     *commandingContainer = nullptr;
