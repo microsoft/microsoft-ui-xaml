@@ -178,6 +178,7 @@ namespace
             winrt::ISelectionItemProvider,
             winrt::IVirtualizedItemProvider,
             winrt::IScrollItemProvider,
+            winrt::IExpandCollapseProvider,
             ITableViewItemAutomationPeerAccess>
     {
     public:
@@ -223,7 +224,7 @@ namespace
         int32_t GetLevelCore()
         {
             return ReadSetValue([](auto const& p) { return p.GetLevel(); },
-                [](TableView* table, int32_t index) { return table->GetGroupedRowAutomationLevelInternal(index); });
+                [this](TableView*, int32_t index) { return TableViewRowAutomationPeer::LevelAt(m_table.get(), index); });
         }
 
         int32_t GetPositionInSetCore()
@@ -241,6 +242,7 @@ namespace
         winrt::IInspectable GetPatternCore(winrt::PatternInterface const& patternInterface)
         {
             bool live = true;
+            int32_t index = -1;
             winrt::AutomationPeer rowPeer{ nullptr };
             if (auto const bound = TryBoundRow(); bound.first)
             {
@@ -248,9 +250,21 @@ namespace
             }
             else
             {
-                const int32_t index = UnboundIndex();
+                index = UnboundIndex();
                 live = index >= 0;
                 rowPeer = RealizedRowPeer(index);
+            }
+            if (patternInterface == winrt::PatternInterface::ExpandCollapse)
+            {
+                // An unrealized tree row answers from the row metadata, so the pattern does not come and go as the row
+                // scrolls in and out of view.
+                TableViewRowInfo info{};
+                if (rowPeer ? static_cast<bool>(rowPeer.GetPattern(patternInterface))
+                        : live && TableViewRowAutomationPeer::TryGetTreeRowInfoAt(m_table.get(), index, info))
+                {
+                    return *this;
+                }
+                return nullptr;
             }
             if (patternInterface == winrt::PatternInterface::SelectionItem ||
                 patternInterface == winrt::PatternInterface::VirtualizedItem)
@@ -460,6 +474,22 @@ namespace
             ApplySelectionItemAction(TableViewRowAutomationPeer::SelectionItemAction::Select);
         }
 
+        winrt::ExpandCollapseState ExpandCollapseState()
+        {
+            if (auto* const rowPeer = TryLiveRowPeer())
+            {
+                return rowPeer->ExpandCollapseState();
+            }
+            TableViewRowInfo info{};
+            if (!TableViewRowAutomationPeer::TryGetTreeRowInfoAt(m_table.get(), RequireIndex(), info) || !info.IsExpandable)
+            {
+                return winrt::ExpandCollapseState::LeafNode;
+            }
+            return info.IsExpanded ? winrt::ExpandCollapseState::Expanded : winrt::ExpandCollapseState::Collapsed;
+        }
+        void Expand() { SetExpansion(true); }
+        void Collapse() { SetExpansion(false); }
+
         void Realize()
         {
             // An ElementPrepared handler can rebind this peer to another occurrence while the row is created.
@@ -629,6 +659,41 @@ namespace
         bool IsBound(winrt::TableViewRow const& row)
         {
             return IsEventsSourceOf(winrt::FrameworkElementAutomationPeer::FromElement(row));
+        }
+
+        // The realized row's peer, or null while the row is virtualized; throws for a stale element.
+        TableViewRowAutomationPeer* TryLiveRowPeer()
+        {
+            auto rowPeer = TryBoundRow().second;
+            if (!rowPeer)
+            {
+                rowPeer = RealizedRowPeer(RequireIndex());
+            }
+            auto const peer = rowPeer ? rowPeer.try_as<winrt::TableViewRowAutomationPeer>() : nullptr;
+            return peer ? winrt::get_self<TableViewRowAutomationPeer>(peer) : nullptr;
+        }
+
+        // As the row peer's SetExpansion; an unrealized row is expanded by its identity, without realizing it.
+        void SetExpansion(bool expand)
+        {
+            if (auto* const rowPeer = TryLiveRowPeer())
+            {
+                expand ? rowPeer->Expand() : rowPeer->Collapse();
+                return;
+            }
+            auto const table = m_table.get();
+            if (!table.IsEnabled())
+            {
+                throw winrt::hresult_error(UIA_E_ELEMENTNOTENABLED);
+            }
+            // The enabled check can run app code, so the index is resolved after it.
+            const int32_t index = RequireIndex();
+            TableViewRowInfo info{};
+            if (!TableViewRowAutomationPeer::TryGetTreeRowInfoAt(table, index, info) || !info.IsExpandable)
+            {
+                throw winrt::hresult_error(UIA_E_INVALIDOPERATION);
+            }
+            winrt::get_self<TableView>(table)->SetRowExpansionAtInternal(index, expand);
         }
 
         TableViewRowAutomationPeer& LiveRowPeer()

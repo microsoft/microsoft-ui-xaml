@@ -4,7 +4,7 @@ TableView is a preview tabular control for WinUI 3. It presents an `ItemsSource`
 
 Rows are virtualized: TableView renders rows with `ItemsRepeater`, so large row counts are virtualized (only on-screen rows plus a small cache are realized).
 
-This API is intentionally small: **single row selection** and **grouping** on top of the read-only data presentation. Additional interactive features — multiple/extended selection, two-level hierarchy, and column resize/reorder — are planned separately. Marquee selection, multi-column sort, column virtualization, and row headers remain out of scope for v1.
+On top of the read-only data presentation, this release adds **single row selection**, **grouping**, **tree rows** from a `CollectionViewSource` hierarchy, **column resize**, and opt-in **column reorder**. Multiple/extended selection is not in this release. Marquee selection, multi-column sort, column virtualization, and row headers remain out of scope for v1.
 
 TableView types are in the preview namespace:
 
@@ -16,9 +16,26 @@ xmlns:tabular="using:Microsoft.UI.Xaml.Controls.Tabular"
 
 ## How to use TableView
 
+### Setting up TabularControlsResources
+
+`TabularControlsResources` is the Tabular theme-resource dictionary, the analogue of `XamlControlsResources` for MUXC. With the default templates, merge it in `App.xaml` after `XamlControlsResources` and before application overrides:
+
+```xml
+<Application.Resources>
+    <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            <TabularControlsResources xmlns="using:Microsoft.UI.Xaml.Controls.Tabular" />
+        </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+</Application.Resources>
+```
+
+Without it, construction succeeds but the first layout throws a `XamlParseException` (`0x802B000A`) naming the missing key (for example `SortIndicatorForeground`); unhandled, it surfaces as stowed exception `0xC000027B`. A `TableView` constructed before any `TabularControlsResources` on its thread logs one setup hint to an attached debugger. Equivalent resources or a complete custom template are also valid; no dictionary object is enforced. `XamlControlsTabularXamlMetaDataProvider` supplies the XAML type metadata for the Tabular DLL.
+
 ### Basic usage (text cells with DisplayMemberBinding)
 
-Set `TableView.ItemsSource` and add columns to `Columns`. For a plain text cell, set `TableViewColumn.DisplayMemberBinding` (the WPF `GridViewColumn.DisplayMemberBinding` pattern): each cell is a read-only `TextBlock` bound against its row's item, vertically centred, padded for the current `Density`, and trimmed with an ellipsis. The binding's `Path` is also the column's sort key unless `SortMemberPath` is set. The cell is display-only; V1 has no cell editing. For any other cell content, use a [template column](#template-columns-custom-cell-content).
+Set `TableView.ItemsSource` and add columns to `Columns`. For a plain text cell, set `TableViewColumn.DisplayMemberBinding` (the WPF `GridViewColumn.DisplayMemberBinding` pattern): each cell is a read-only `TextBlock` bound against its row's item, vertically centred, padded for the current `Density`, and trimmed with an ellipsis. The binding's `Path` is also the column's sort key unless `SortMemberPath` is set. The cell is display-only; cell editing is [not part of TableView](#editing-is-not-part-of-tableview). For any other cell content, use a [template column](#template-columns-custom-cell-content).
 
 ```xaml
 <Page
@@ -166,14 +183,14 @@ Both header strokes paint `TableViewHeaderSeparatorBrush`; overriding that brush
 section-header heights. Larger text or custom content can grow them. Built-in text is 14px
 at every density; Standard is the default. App metric overrides and column-header font styles take precedence.
 `TableViewCellFontSizeSmall` and `TableViewHeaderFontSizeSmall` customize the
-Compact fonts. Density restamps preserve custom text-column fonts and bindings.
+Compact fonts. Density restamps preserve app-set fonts and bindings on `DisplayMemberBinding` cells.
 
 Cell/header control padding is `12,2,12,2`, `12,6,12,6`, or `12,10,12,10`, respectively.
 Generated text uses the literal asymmetric [text-padding resources](#tableviewcolumnheader-class).
 Section-host padding is `4,2,12,2`, `4,6,12,6`, or `4,10,12,10`; its 12px chevron gutter
 and 4px gap put the title 20px from the leading edge.
 Gridlines are overlays within the row slot. Selection and native focus have separate chrome;
-neither changes content layout. Built-in editors account for their border thickness.
+neither changes content layout.
 
 `TabularControlsResources` exposes `DefaultTableViewStyle` (Standard), `CompactTableViewStyle`,
 and `ComfortableTableViewStyle`. These styles select only `Density`, retaining the shared default
@@ -456,11 +473,11 @@ Orders.Clear();
 
 ### Keyboard navigation & accessibility
 
-TableView supports cell focus on actionable cells. Up, Down, PageUp, and PageDown move to the same visible column in another displayed row (the nearest actionable cell, else the row); Left and Right move the cell cursor among the actionable cells of the focused row. Home and End move to the first or last actionable cell of the current row once a cell has focus, and Ctrl+Home / Ctrl+End move to the first or last row of the table. Enter and Space on a column header sort that column. Plain `DisplayMemberBinding` text cells are not focusable: focus stays on the row, Left and Right do not step into them, and screen readers reach their text through the Grid and Table patterns.
+TableView supports cell focus on actionable cells. Up, Down, PageUp, and PageDown move to the same visible column in another displayed row (the nearest actionable cell, else the row); Left and Right move the cell cursor among the actionable cells of the focused row. Home and End move to the first or last actionable cell of the current row once a cell has focus, and Ctrl+Home / Ctrl+End move to the first cell of the first row or the last cell of the last row. Enter and Space on a column header sort that column. Plain `DisplayMemberBinding` text cells are not focusable: focus stays on the row, Left and Right do not step into them, and screen readers reach their text through the Grid and Table patterns.
 
 Read-only UI Automation grid/table peers are provided for the table, rows, cells, and column headers.
 
-The keyboard focus model is described in the [functional spec](../../design-notes/TabularControls/TableView-functional-spec.md#keyboard-focus-and-accessibility-model).
+The keyboard focus model is described in the [functional spec](../../design-notes/TabularControls/TableView-functional-spec.md#keyboard-focus-and-accessibility-model). Tree-row keys are listed in [Hierarchical rows](#hierarchical-rows).
 
 ```xaml
 <tabular:TableView
@@ -635,7 +652,34 @@ To filter, attach one `Filter` handler that reads the current filter input, and 
 
 ### Hierarchical rows
 
-TableView shows no hierarchy in this release. Hierarchical rows are a separate change, as a hierarchy description in the `CollectionViewSource` view.
+TableView has no hierarchy of its own: it shows the tree of a view that builds one. Set `CollectionViewSource.HierarchyDescription` to a `PropertyHierarchyDescription` and bind the view; an item whose `ParentKeyPath` value equals another item's `ItemKeyPath` value is its child (experimental, `ICollectionViewHierarchy`; see the [CollectionViewSource shaping design note](../../design-notes/CollectionViewSourceShaping.md#hierarchy-experimental)).
+
+```xml
+<CollectionViewSource x:Name="Processes">
+    <CollectionViewSource.HierarchyDescription>
+        <PropertyHierarchyDescription ItemKeyPath="Pid" ParentKeyPath="ParentPid"/>
+    </CollectionViewSource.HierarchyDescription>
+</CollectionViewSource>
+
+<tv:TableView ItemsSource="{x:Bind Processes.View}"/>
+```
+
+```csharp
+ProcessTable.ExpandRow(selectedProcess);   // also expands its ancestors
+ProcessTable.CollapseAllRows();
+```
+
+Rows start collapsed (only the roots show). The view sorts each sibling list and filters (a match keeps its ancestors as context rows, which start expanded so the match shows); a header click sorts the siblings. Expansion is intent keyed by the node's `Key` (by the item when `Key` is null: a duplicate or keyless item), so it survives sort, filter, `Refresh()` and an item replaced by one with the same key; two tables over one view keep their own expansion. A row has `Level` (0 for a root), `IsExpandable` and `IsExpanded`; the lead cell is indented per level (`TableViewRowIndentSize`) and hosts the chevron. Keyboard: <kbd>Right</kbd> expands a collapsed row, then moves into its first cell; <kbd>Left</kbd> collapses an expanded row, then moves to its parent; <kbd>*</kbd> (numpad, or <kbd>Shift</kbd>+<kbd>8</kbd>) expands the row's subtree. `IndexOf` is the displayed row (`-1` inside a collapsed row); a collapse that hides the selected row selects the collapsed row instead (for `CollapseAllRows`, the hidden row's root), and one that hides the keyboard-focused row moves focus there, as WPF `TreeView` does. The row peer implements `IExpandCollapseProvider` (`Expand`/`Collapse` fail with `UIA_E_INVALIDOPERATION` on a leaf and `UIA_E_ELEMENTNOTENABLED` while the table is disabled) and reports `Level`, `PositionInSet` and `SizeOfSet` within the sibling set. The chevron gutter (`PART_RowExpanderGutter`, `x:Load="False"`) is loaded the first time a row shows a tree row, so flat and grouped tables never create it; its glyph size is the `TableViewRowExpanderGlyphSize` resource. A view cannot group and build a hierarchy at once.
+
+An app view can supply its own nodes (`ICollectionViewHierarchy` on the view, `ICollectionViewNode` nodes). A collapsed row learns that its chevron appears or goes from the node's `PropertyChanged("HasChildren")`, so a node should implement `INotifyPropertyChanged` and raise it; for a node that does not, TableView watches the node's `Children` list instead (reading `Children` for each such row). Nodes the view stops using (after a `Refresh()` or rule change) are inert: their `Children` empty and raise one `Reset`, and their `HasChildren` and `Parent` read `false` and `null` without a change notification.
+
+| Member | Kind | Description |
+|---|---|---|
+| `ExpandRow(Object item)` | method | Expands the item's row and its ancestors, so the row is shown. A node of the view's tree (`ICollectionViewNode`, from `CollectionNodes` or a node's `Children`) names its `Item`. No-op for an item the view does not show, or when the view is not a tree. |
+| `CollapseRow(Object item)` | method | Collapses the item's row; its descendants keep their own expansion. Takes a node as `ExpandRow` does. |
+| `ExpandAllRows()` / `CollapseAllRows()` | method | Move the default, so rows that arrive later follow it, and reset per-row exceptions. No-op when the view is not a tree. |
+| `TableViewRow.Level` | `Int32` (read-only DP) | The row's 0-based depth in the view's tree: 0 for a root row, 1 for its children, and so on, as `TableViewGroupInfo.Level` for group headers; 0 for a row that is not a tree row (flat and grouped rows). The row peer reports `Level + 1` as the UI Automation level of a tree row, as `TreeViewItem` does; for a row under nested groups the UI Automation level is its group depth. |
+| `TableViewRow.IsExpandable` / `IsExpanded` | `Boolean` (read-only DP) | The row's node has children / the row shows them. |
 
 ### Editing cells
 
@@ -654,6 +698,7 @@ Template parts:
 | Part | Type | Description |
 |---|---|---|
 | `PART_HeaderRow` | FrameworkElement | Header row root. |
+| `PART_LayoutRoot` | `FrameworkElement` | Optional. The arranged inner frame inside the border; trailing and bottom gridlines that meet its edge are suppressed. Without it, the frame is derived from `BorderThickness`. |
 | `PART_HeaderHost` | `TableViewCellsPanel` (typed `Panel`) | Host for column header elements. See [TableViewCellsPanel class](#tableviewcellspanel-class). |
 | `PART_RowsRepeater` | `ItemsRepeater` | Repeater that displays rows. |
 | `PART_EmptyStatePresenter` | `ContentControl` | Optional presenter for `EmptyTemplate`. |
@@ -775,8 +820,7 @@ These are understood and deliberately not addressed by single selection:
 
 - **The selection indicator scrolls with the row.** `PART_SelectionIndicator` outlines the horizontally scrolling row content, so the outline's leading and trailing edges can scroll out of view. Pinning the outline to the viewport would require a separate non-scrolling selection layer.
 - **A template's explicit `Foreground` overrides inherited state foregrounds.** Leave it unset, as a generated text cell does, or provide contrasting colors for every state. HC outline states retain the resting foreground and normal text-backplate policy.
-- **Reconciliation order is load-bearing.** Row chrome is restamped from `ItemsSourceView.CollectionChanged`, which is correct only because `SelectionModel` is handed the repeater's *shared* `ItemsSourceView` and is subscribed ahead of the control. Handing the model a raw source, or reordering those two calls in `ResolveSelectionAfterSourceChange`, silently reintroduces stale-index stamping — and an insert above the selection raises no event to correct it. This is deliberately different from `ItemsView`, which hands the model a raw source and repairs the resulting race afterwards with a dispatcher hop; the ordering here is structural instead.
-- **Adding `Multiple`/`Extended` is not purely additive.** The enum values are appended and the event args already carry both vectors, so the shapes that are expensive to reverse are settled. But `SelectedItems` is deliberately **not** exposed in this release — it would be redundant with `SelectedItem` while at most one row can be selected, and `SelectionModel`'s view leaves `IndexOf` and `GetMany` unimplemented, so `Contains`, `ToList` and `ToArray` throw. It should be added with `Multiple`, where it becomes the only way to read the whole selection and those sharp edges are worth the capability. The gesture layer also routes through `SelectRowIndexFromInteraction(index, toggle)`, which carries no anchor or range state, and `ApplySelection` encodes single-selection semantics; multi-selection needs modifier state threaded through those entry points and an anchor model, closer to `ItemsView`'s `SelectorBase` strategy split.
+- **`SelectedItems` arrives with `Multiple`.** It is not exposed in this release: while at most one row can be selected it would be redundant with `SelectedItem`. The enum values are appended and the event args already carry both vectors, so adding `Multiple`/`Extended` does not change existing members.
 
 ## TableView grouping members
 
@@ -1066,6 +1110,14 @@ tooltip's *content*, not a `ToolTip`. A `UIElement` is parented by that cell's `
 converter must return a fresh element per evaluation. A tooltip the app sets inside the column's own
 cell template is never touched; the control's tooltip covers the rest of the cell.
 
+#### Cell tooltip accessibility
+
+- String tooltip text is published as the cell's `AutomationProperties.HelpText`, and retracted on recycle.
+- `TableViewCellAutomationPeer` suppresses it at UIA query time when it equals the cell's own UIA text, so Narrator does not read it twice. Suppression is gated on the control's ownership record, so text the app set is never dropped, and it is resolved at query time because the cell's own binding may not have produced a value when the tooltip is applied.
+- The popup is **pointer-only**. The UIA pairing serves keyboard and screen-reader users, which is why it is not optional.
+- Placement is fixed, matching `TabViewItem`; an app needing different placement uses a tooltip inside its own cell template.
+- Non-string content is **mouse-only** and has no accessible representation: no `HelpText` is published (it cannot be stringified), and the cell wrapper is internal so an app cannot set `HelpText` on it either. Keyboard and screen-reader users get nothing. `TabViewItem` and `NavigationViewItem` refuse non-string tooltip content outright for this reason; `TableView` allows it, so **use a converter that returns text whenever the value must be accessible**. Reaching parity needs a public cell element, which is post-v1.
+
 ### Column header tooltips
 
 `HeaderToolTip` is the header-side counterpart, and covers the whole header cell — content, padding
@@ -1199,9 +1251,7 @@ its retained menu or the table fallback.
 
 ## Reordering columns
 
-> **Proposed — gated on API review.** Tracked by ADO 64665234 ("TableView: unable to reorder
-> columns"), filed by Task Manager, which needs a user-controlled column order that it can persist
-> across sessions.
+> Preview API, under API review like the rest of TableView; tracked by ADO 64665234.
 
 `Columns` is an `IVector`, so an app can already reorder columns in code by removing a column and
 inserting it elsewhere. What was missing is the user gesture, and an event that tells the app the
@@ -1388,7 +1438,7 @@ The chord does not collide with existing header keys: bare arrows move between h
 
 ### Deferred
 
-Not in this proposal; each can be added later without changing the API above.
+Not in this release; each can be added later without changing the API above.
 
 - **Auto-scroll** while dragging near the ends of a wide table. Until then a column moves within the
   visible headers per drag, and the keys reach any position.
@@ -1397,19 +1447,7 @@ Not in this proposal; each can be added later without changing the API above.
 - **`MoveColumn(column, newIndex)`** and **"Move left/right" menu commands** on
   <kbd>Shift</kbd>+<kbd>F10</kbd>.
 
-### Open questions
-
-1. **Is this v1?** The functional spec lists reorder for v1; the API-review spec draft (#12387) moves
-   it to "Not in this release" and asks (Q5) whether a drag gesture or `MoveColumn` is required for
-   v1. Task Manager's request argues for the gesture plus the event; `MoveColumn` is not needed for it.
-2. **Should a programmatic move raise `ColumnReordered`?** Proposed: no, matching `DataGrid`, which
-   raises it only for user gestures; the app already knows about its own changes.
-3. **Locked-column holds.** A user reorder keeps the holds that a user resize put on locked `*`
-   columns, though the held column may now sit after the column that was resized. Is that the right
-   model, or should the holds be re-derived for the new order?
-4. **Cancelability and per-column locking (API review, #12387 Q5).** Does v1 need a cancelable
-   `ColumnReordering` event (with its re-entrancy rules) or a per-column `TableViewColumn.CanReorder`?
-   Neither is in this proposal; `ColumnReordered` is raised after the move and is not a veto.
+Open questions on reorder are tracked in the [API review](../../design-notes/TabularControls/TableView-API-Review.md#6-open-questions-and-future-work).
 
 ## TableViewTemplateColumn class
 
@@ -1448,13 +1486,22 @@ Template parts:
 | `PART_RootBorder` | `Border` | Row backplate. Its `Background` is driven by `CommonStates`; hover, pressed, and selected states inset it to the selection outline. Only selected states reserve the 1px stroke with `BorderThickness`. |
 | `PART_RowChrome` | `Grid` | Optional native-focus target and selection host. Its margin excludes effective horizontal separator thickness, including terminal-line suppression. Templates without this part retain full-row focus geometry. |
 | `PART_CellsHost` | `TableViewCellsPanel` (typed `Panel`) | Host for generated cell elements. See [TableViewCellsPanel class](#tableviewcellspanel-class). |
+| `PART_CellForegroundPresenter` | `ContentPresenter` | State target. Wraps the cells so the `Selected*` states can animate the `Foreground` that cell text inherits. |
+| `PART_GridLineBorder` | `Border` | Optional. Draws the row's horizontal gridline; its thickness follows `GridLinesVisibility`, and the bottom line is suppressed where it meets the table's bottom edge. |
 | `PART_SelectionIndicator` | `Border` | **Required by the default state definitions.** Rounded whole-row interaction/selection outline. `Selected*` and `HighContrast*` interaction states show it; `SelectedDisabled` and the HC states also set its brush. Custom templates using other indicator types must adapt the corresponding state targets. |
+| `PART_RowExpanderGutter` | `FrameworkElement` | Optional. The tree chevron column in the lead cell. It must default to `Collapsed` (the default template also defers it with `x:Load="False"`): code shows it only once the row shows a tree row, so a flat or grouped row never realizes it. |
+| `PART_RowExpanderIcon` | `FontIcon` | Optional state target inside `PART_RowExpanderGutter`. The expansion and expandability states set its `Glyph` and `Visibility`. |
 
 Visual states:
 
 | Group | States |
 |---|---|
 | `CommonStates` | `Normal`, `PointerOver`, `Pressed`, `Disabled`, `Selected`, `SelectedPointerOver`, `SelectedPressed`, `SelectedDisabled`, `HighContrastPointerOver`, `HighContrastPressed`, `HighContrastSelected`, `HighContrastSelectedPointerOver`, `HighContrastSelectedPressed` |
+| `RowHierarchyStates` | `RowNotHierarchical`, `RowHierarchical` |
+| `RowExpandabilityStates` | `RowExpandable`, `RowNotExpandable` |
+| `RowExpansionStates` | `RowCollapsed`, `RowExpanded` |
+
+Every row enters `RowNotHierarchical` when its template is applied. The three hierarchy groups change only once the row shows a tree row (`RowNotHierarchical` again when it later shows a flat or grouped row); before that a row is in no expandability or expansion state. Setters in `RowNotHierarchical` therefore apply to flat rows; setters in the other states may target `PART_RowExpanderGutter` and its icon, which realizes them.
 
 Selected states share the one group rather than living in a second, overlapping one: they animate the same `PART_RootBorder.Background`, so two groups would make the result depend on `GoToState` call order. Encoding both dimensions in the state name is the pattern `TreeViewItem` and `ItemContainer` use.
 
@@ -1558,22 +1605,12 @@ from 40px to 32px. Override the size metric resources for custom spacing.
 
 Only `None` and `Single` exist in this release: `Multiple`/`Extended` need an anchor, a range model and Ctrl/Shift gesture handling, none of which single selection implies. New members are appended, so these numeric values stay stable when they arrive.
 
-Why a TableView-specific enum rather than reusing `ItemsViewSelectionMode` or `ListViewSelectionMode`: both already define `Multiple` and `Extended`, which this release cannot honor. Reusing either would make `SelectionMode = Multiple` compile, bind and round-trip through markup, and then fail or silently behave as `Single` at run time; an enum that only names the supported values makes the limit visible in IntelliSense and the type system instead. The names and numeric values (`None = 0`, `Single = 1`) match the first two `ItemsViewSelectionMode` members, so code and persisted values transfer. The cost is a third selection-mode enum in the namespace; if API review prefers reuse, the alternative is `ItemsViewSelectionMode` with `Multiple`/`Extended` rejected by `E_INVALIDARG` until they are implemented.
+Why a TableView-specific enum rather than reusing `ItemsViewSelectionMode` or `ListViewSelectionMode`: both already define `Multiple` and `Extended`, which this release cannot honor. Reusing either would make `SelectionMode = Multiple` compile, bind and round-trip through markup, and then fail or silently behave as `Single` at run time; an enum that only names the supported values makes the limit visible in IntelliSense and the type system instead. The names and numeric values (`None = 0`, `Single = 1`) match the first two `ItemsViewSelectionMode` members, so code and persisted values transfer.
 
 | Value | Numeric value | Description |
 |---|---:|---|
 | `None` | 0 | Selection is off; a display-only table. |
 | `Single` | 1 | At most one row is selected. **The default.** |
-
-### Cell tooltip accessibility
-
-The control owns the `ToolTip`; the bound value is its content, not a `ToolTip` to attach. A `UIElement` is parented by that cell's `ToolTip`, so a converter returns a fresh element per evaluation.
-
-- String tooltip text is published as the cell's `AutomationProperties.HelpText`, and retracted on recycle.
-- `TableViewCellAutomationPeer` suppresses it at UIA query time when it equals the cell's own UIA text, so Narrator does not read it twice. Suppression is gated on the control's ownership record, so text the app set is never dropped, and it is resolved at query time because the cell's own binding may not have produced a value when the tooltip is applied.
-- The popup is **pointer-only**. The UIA pairing serves keyboard and screen-reader users, which is why it is not optional.
-- Placement is control-owned and fixed (`PlacementMode.Mouse`), matching `TabViewItem`. An app needing different placement uses a tooltip inside its own cell content template.
-- Non-string content is **mouse-only** and has no accessible representation: no `HelpText` is published (it cannot be stringified), and the cell wrapper is internal so an app cannot set `HelpText` on it either. Keyboard and screen-reader users get nothing. `TabViewItem` and `NavigationViewItem` refuse non-string tooltip content outright for this reason; `TableView` allows it, so **use a converter that returns text whenever the value must be accessible**. Reaching parity needs a public cell element, which is post-v1.
 
 ## Selection event args
 
@@ -1590,7 +1627,7 @@ TableView provides UI Automation peers for grid/table accessibility and row sele
 | Peer | Base type | Provider interfaces |
 |---|---|---|
 | `TableViewAutomationPeer` | `FrameworkElementAutomationPeer` | `ISelectionProvider`, `IGridProvider`, `ITableProvider`, `IItemContainerProvider` |
-| `TableViewRowAutomationPeer` | `FrameworkElementAutomationPeer` | `ISelectionItemProvider` |
+| `TableViewRowAutomationPeer` | `FrameworkElementAutomationPeer` | `ISelectionItemProvider`, `IExpandCollapseProvider` (tree rows; `LeafNode` for a leaf) |
 | `TableViewColumnHeaderAutomationPeer` | `FrameworkElementAutomationPeer` | `IInvokeProvider` (sort), `ITransformProvider` (resize; implementation-only, not in the IDL) |
 | `TableViewGroupHeaderAutomationPeer` | `FrameworkElementAutomationPeer` | `IExpandCollapseProvider`, `IGridItemProvider` |
 | `TableViewCellAutomationPeer` | `FrameworkElementAutomationPeer` | `IGridItemProvider`, `ITableItemProvider` |
@@ -1847,8 +1884,14 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
         TableViewRow();
 
         Boolean IsSelected { get; };
+        Int32 Level { get; };
+        Boolean IsExpandable { get; };
+        Boolean IsExpanded { get; };
 
         static Microsoft.UI.Xaml.DependencyProperty IsSelectedProperty { get; };
+        static Microsoft.UI.Xaml.DependencyProperty LevelProperty { get; };
+        static Microsoft.UI.Xaml.DependencyProperty IsExpandableProperty { get; };
+        static Microsoft.UI.Xaml.DependencyProperty IsExpandedProperty { get; };
     };
 
     [MUX_PREVIEW, webhosthidden, contentproperty("Columns")]
@@ -1912,6 +1955,13 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
         void ExpandAllGroups();
         void CollapseAllGroups();
 
+        // ----- Tree rows (the view's ICollectionViewHierarchy) -----
+
+        void ExpandRow(Object item);
+        void CollapseRow(Object item);
+        void ExpandAllRows();
+        void CollapseAllRows();
+
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.Tabular.TableView, Microsoft.UI.Xaml.Controls.Tabular.TableViewGroupExpandingEventArgs> GroupExpanding;
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.Tabular.TableView, Microsoft.UI.Xaml.Controls.Tabular.TableViewGroupCollapsedEventArgs> GroupCollapsed;
 
@@ -1947,7 +1997,8 @@ namespace Microsoft.UI.Xaml.Controls.Tabular
     [MUX_PREVIEW, webhosthidden]
     unsealed runtimeclass TableViewRowAutomationPeer :
         Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer,
-        Microsoft.UI.Xaml.Automation.Provider.ISelectionItemProvider
+        Microsoft.UI.Xaml.Automation.Provider.ISelectionItemProvider,
+        Microsoft.UI.Xaml.Automation.Provider.IExpandCollapseProvider
     {
         TableViewRowAutomationPeer(Microsoft.UI.Xaml.Controls.Tabular.TableViewRow owner);
     };
@@ -2094,31 +2145,6 @@ Notes:
   the `LostFocus` commit runs, matching Explorer, which commits on scroll-away.
 - The commit can be asynchronous and can prompt, because the app, not the control, owns it.
 
-## Display-only base
-
-The display-only base delivered previously:
-
-- Preview API surface for display-only TableView.
-- Developer-defined columns through `TableView.Columns`.
-- Text cells through `TableViewColumn.DisplayMemberBinding`, or a `TableViewTemplateColumn` with a bound `TextBlock`.
-- Custom templated cells through `TableViewTemplateColumn`.
-- Column-header strip rendering.
-- Row virtualization through `ItemsRepeater`.
-- Gridline visibility.
-- Density settings.
-- Row and alternating row background brushes.
-- Empty-state template.
-- Leading-prefix frozen columns.
-- Read-only keyboard row-focus navigation.
-- Read-only UI Automation grid/table peers.
-
-## Deferred post-single-selection (still v1)
-
-These ship additively in a later change — they are part of v1, not non-goals:
-
-- Row selection: multiple/extended (Ctrl/Shift range selection). **Single selection ships here.**
-- Column reorder by the user: proposed in [Reordering columns](#reordering-columns), pending API review. Column resize has shipped.
-
 ## TableViewTextColumn is not part of TableView
 
 TableView has no `TableViewTextColumn` (`Binding`, with a built-in `TextBox` editor):
@@ -2143,11 +2169,13 @@ TableView has no `TableViewTextColumn` (`Binding`, with a built-in `TextBox` edi
 ## Non-goals (out of scope for v1)
 
 - Replacing DataGrid.
+- Multiple/extended row selection (Ctrl/Shift range selection): not in this release; see [TableViewSelectionMode](#tableviewselectionmode).
 - Marquee selection.
 - Multi-column sort from the column headers (`CollectionViewSource.SortDescriptions` provides multi-level sort from code).
 - Column virtualization.
 - Row headers.
-- Hierarchy deeper than two levels; row drag-drop.
+- Grouping and hierarchy at once; row drag-drop.
+- Tree-row expand/collapse events (a row counterpart of `GroupExpanding`/`GroupCollapsed`): not in this release.
 - Spreadsheet-like interaction.
 - Spreadsheet-scale column counts (100+) — `TableView` realizes a cell per visible column per row and targets ~5–50 columns.
 
