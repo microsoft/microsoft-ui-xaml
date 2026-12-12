@@ -646,4 +646,96 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(FAILED(invalidMarkup));
     }
 
+    void MenuFlyoutPresenterCoverageIntegrationTests::VerifyArrowKeysOnFocusedPresenterAndCanceledItemPress()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto clicks = std::make_shared<int>(0);
+        xaml_controls::MenuFlyout^ disabledMenu = nullptr;
+        xaml_controls::MenuFlyout^ menu = nullptr;
+        xaml_controls::MenuFlyoutItem^ first = nullptr;
+        xaml_controls::MenuFlyoutItem^ second = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto disabled = MakeItem(L"Disabled");
+            disabled->IsEnabled = false;
+            disabledMenu = ref new xaml_controls::MenuFlyout();
+            disabledMenu->Items->Append(disabled);
+            disabledMenu->Items->Append(ref new xaml_controls::MenuFlyoutSeparator());
+
+            first = MakeItem(L"First");
+            second = MakeItem(L"Second");
+            auto countClick = ref new xaml::RoutedEventHandler([clicks](Platform::Object^, xaml::RoutedEventArgs^) { ++(*clicks); });
+            first->Click += countClick;
+            second->Click += countClick;
+            menu = ref new xaml_controls::MenuFlyout();
+            menu->Items->Append(first);
+            menu->Items->Append(second);
+        });
+        auto target = LoadTarget();
+        auto hideDisabledOnExit = wil::scope_exit([disabledMenu]() { HideFlyoutNoThrow(disabledMenu); });
+        auto hideOnExit = wil::scope_exit([menu]() { HideFlyoutNoThrow(menu); });
+        ParkMouse();
+
+        LOG_OUTPUT(L"Up and Down on the focused presenter of a menu without enabled items are handled by the presenter.");
+        FlyoutHelper::OpenFlyout(disabledMenu, target, FlyoutOpenMethod::Programmatic_ShowAt);
+        bool presenterFocused = false;
+        RunOnUIThread([&]()
+        {
+            auto presenter = FindMenuPresenter(target);
+            if (presenter)
+            {
+                presenter->Focus(xaml::FocusState::Keyboard);
+                presenterFocused = ControlHelper::AreSameObject(xaml_input::FocusManager::GetFocusedElement(target->XamlRoot), presenter);
+            }
+        });
+        VERIFY_IS_TRUE(presenterFocused);
+
+        TestServices::KeyboardHelper->Up();
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->Down();
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool disabledMenuOpen = false;
+        bool presenterStillFocused = false;
+        RunOnUIThread([&]()
+        {
+            disabledMenuOpen = disabledMenu->IsOpen;
+            auto presenter = FindMenuPresenter(target);
+            presenterStillFocused = presenter != nullptr &&
+                ControlHelper::AreSameObject(xaml_input::FocusManager::GetFocusedElement(target->XamlRoot), presenter);
+        });
+        VERIFY_IS_TRUE(disabledMenuOpen);
+        VERIFY_IS_TRUE(presenterStillFocused);
+        FlyoutHelper::HideFlyout(disabledMenu);
+
+        LOG_OUTPUT(L"Down while Space is held on an item cancels its press: focus moves on and releasing Space invokes nothing.");
+        FlyoutHelper::OpenFlyout(menu, target, FlyoutOpenMethod::Programmatic_ShowAt);
+        bool firstFocused = false;
+        RunOnUIThread([&]()
+        {
+            firstFocused = first->Focus(xaml::FocusState::Keyboard) &&
+                ControlHelper::AreSameObject(xaml_input::FocusManager::GetFocusedElement(target->XamlRoot), first);
+        });
+        VERIFY_IS_TRUE(firstFocused);
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_space#$d$_down#$u$_down#$u$_space");
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool secondFocused = false;
+        bool menuOpen = false;
+        int clicksAfterCanceledPress = -1;
+        RunOnUIThread([&]()
+        {
+            secondFocused = ControlHelper::AreSameObject(xaml_input::FocusManager::GetFocusedElement(target->XamlRoot), second);
+            menuOpen = menu->IsOpen;
+            clicksAfterCanceledPress = *clicks;
+        });
+        LOG_OUTPUT(L"Second focused=%d, menu open=%d, clicks=%d", secondFocused, menuOpen, clicksAfterCanceledPress);
+        VERIFY_IS_TRUE(secondFocused);
+        VERIFY_IS_TRUE(menuOpen);
+        VERIFY_ARE_EQUAL(0, clicksAfterCanceledPress);
+    }
+
 } } } } } }

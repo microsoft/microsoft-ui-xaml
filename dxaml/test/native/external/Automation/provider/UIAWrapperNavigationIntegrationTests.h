@@ -39,6 +39,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates hit testing, focus and parent navigation when app peers return objects that are neither peers nor UIA providers: the object is never reported as an element.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyNativeFragmentResultsOfPointAndFocusQueries)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that when an app peer reports a native UIA fragment (not a XAML peer) as its element at a point and as its focused element, XAML's window provider returns that fragment from ElementProviderFromPoint and GetFocus.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyRootPeerEventsSourceIsReturnedAsWindowChild)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the window's first and last child are reported through the EventsSource of a root peer.")
         END_TEST_METHOD()

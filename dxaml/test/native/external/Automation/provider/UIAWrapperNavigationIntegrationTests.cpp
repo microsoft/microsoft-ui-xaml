@@ -78,6 +78,104 @@ namespace WrapperNavigationMocks
     private:
         NonPeerMode m_mode;
     };
+
+    // A non-XAML UIA fragment (IInspectable, IRawElementProviderSimple and IRawElementProviderFragment) that an app peer
+    // can return as the element at a point or as its focused element. Only identity is used by the tests.
+    class NativeFragmentNode : public IInspectable, public ::IRawElementProviderSimple, public ::IRawElementProviderFragment
+    {
+    public:
+        ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&m_refs); }
+        ULONG STDMETHODCALLTYPE Release() override
+        {
+            const ULONG refs = InterlockedDecrement(&m_refs);
+            if (refs == 0)
+            {
+                delete this;
+            }
+            return refs;
+        }
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override
+        {
+            if (riid == __uuidof(IUnknown) || riid == __uuidof(IInspectable))
+            {
+                *ppv = static_cast<IInspectable*>(this);
+            }
+            else if (riid == __uuidof(::IRawElementProviderSimple))
+            {
+                *ppv = static_cast<::IRawElementProviderSimple*>(this);
+            }
+            else if (riid == __uuidof(::IRawElementProviderFragment))
+            {
+                *ppv = static_cast<::IRawElementProviderFragment*>(this);
+            }
+            else
+            {
+                *ppv = nullptr;
+                return E_NOINTERFACE;
+            }
+            AddRef();
+            return S_OK;
+        }
+
+        // IInspectable
+        HRESULT STDMETHODCALLTYPE GetIids(ULONG* count, IID** iids) override { *count = 0; *iids = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE GetRuntimeClassName(HSTRING* name) override { *name = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE GetTrustLevel(TrustLevel* level) override { *level = BaseTrust; return S_OK; }
+
+        // IRawElementProviderSimple
+        HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* options) override
+        {
+            *options = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID, IUnknown** provider) override { *provider = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID, VARIANT* value) override { value->vt = VT_EMPTY; return S_OK; }
+        HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(::IRawElementProviderSimple** provider) override { *provider = nullptr; return S_OK; }
+
+        // IRawElementProviderFragment
+        HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection, ::IRawElementProviderFragment** result) override { *result = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** runtimeId) override { *runtimeId = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect* bounds) override { *bounds = {}; return S_OK; }
+        HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** roots) override { *roots = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE SetFocus() override { return S_OK; }
+        HRESULT STDMETHODCALLTYPE get_FragmentRoot(::IRawElementProviderFragmentRoot** root) override { *root = nullptr; return S_OK; }
+
+        virtual ~NativeFragmentNode() = default;
+
+    private:
+        ULONG m_refs = 1;
+    };
+
+    // Peer that reports the given object both as its element at any point and as its focused element.
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class NativeResultPeer sealed : public xaml_automation_peers::FrameworkElementAutomationPeer
+    {
+    internal:
+        NativeResultPeer(xaml::FrameworkElement^ owner, Platform::Object^ result) : xaml_automation_peers::FrameworkElementAutomationPeer(owner), m_result(result) {}
+
+    protected:
+        Platform::Object^ GetElementFromPointCore(::Windows::Foundation::Point) override { return m_result; }
+        Platform::Object^ GetFocusedElementCore() override { return m_result; }
+
+    private:
+        Platform::Object^ m_result;
+    };
+
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class NativeResultHost sealed : public xaml_controls::Button
+    {
+    internal:
+        NativeResultHost(Platform::Object^ result) : m_result(result) {}
+
+    protected:
+        xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
+        {
+            return ref new NativeResultPeer(this, m_result);
+        }
+
+    private:
+        Platform::Object^ m_result;
+    };
 }
 
 #pragma warning(pop)
@@ -481,6 +579,130 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(FAILED(focusResult));
             VERIFY_IS_NULL(focused.Get());
         });
+    }
+
+    void UIAWrapperNavigationIntegrationTests::VerifyNativeFragmentResultsOfPointAndFocusQueries()
+    {
+        TestCleanupWrapper cleanup;
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        wrl::ComPtr<IInspectable> native;
+        WrapperNavigationMocks::NativeResultHost^ hostButton = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    hostButton = nullptr;
+                    native = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: releasing the native fragment failed.");
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            native.Attach(static_cast<IInspectable*>(new WrapperNavigationMocks::NativeFragmentNode()));
+            auto panel = ref new xaml_controls::StackPanel();
+            hostButton = SizedButton(ref new WrapperNavigationMocks::NativeResultHost(reinterpret_cast<Platform::Object^>(native.Get())), L"NativeHost");
+            panel->Children->Append(hostButton);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The UIA client locates the host, which also initializes XAML's window provider, and reports its screen bounds.
+        RECT bounds = {};
+        bool located = false;
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            auto automation = CreateUiaClient();
+            auto host = GetHostElement(automation.Get());
+            wrl::ComPtr<IUIAutomationElement> nativeHost;
+            if (host)
+            {
+                nativeHost = FindByAutomationId(automation.Get(), host.Get(), L"NativeHost");
+            }
+            located = nativeHost && SUCCEEDED(nativeHost->get_CurrentBoundingRectangle(&bounds));
+        });
+        VERIFY_IS_TRUE(located);
+        if (!located)
+        {
+            return;
+        }
+
+        struct
+        {
+            HRESULT fromPoint = E_PENDING;
+            bool pointIsNative = false;
+            bool focused = false;
+            HRESULT focus = E_PENDING;
+            bool focusIsNative = false;
+        } r;
+
+        auto isNative = [&native](::IRawElementProviderFragment* fragment)
+        {
+            wrl::ComPtr<IUnknown> fragmentIdentity;
+            wrl::ComPtr<IUnknown> nativeIdentity;
+            return fragment &&
+                SUCCEEDED(fragment->QueryInterface(IID_PPV_ARGS(&fragmentIdentity))) &&
+                SUCCEEDED(native.As(&nativeIdentity)) &&
+                fragmentIdentity == nativeIdentity;
+        };
+
+        LOG_OUTPUT(L"The window provider returns the native fragment that the hit-tested peer reports as its element at the point.");
+        RunOnUIThread([&]()
+        {
+            Platform::Object^ windowObject = nullptr;
+            TestServices::WindowHelper->GetUIAWindow(&windowObject);
+            wrl::ComPtr<::IRawElementProviderFragmentRoot> windowRoot;
+            if (windowObject)
+            {
+                reinterpret_cast<IInspectable*>(windowObject)->QueryInterface(IID_PPV_ARGS(&windowRoot));
+            }
+            if (!windowRoot)
+            {
+                return;
+            }
+            wrl::ComPtr<::IRawElementProviderFragment> fragment;
+            r.fromPoint = windowRoot->ElementProviderFromPoint((bounds.left + bounds.right) / 2.0, (bounds.top + bounds.bottom) / 2.0, &fragment);
+            r.pointIsNative = isNative(fragment.Get());
+            r.focused = hostButton->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"The window provider returns the native fragment that the focused peer reports as its focused element.");
+        RunOnUIThread([&]()
+        {
+            Platform::Object^ windowObject = nullptr;
+            TestServices::WindowHelper->GetUIAWindow(&windowObject);
+            wrl::ComPtr<::IRawElementProviderFragmentRoot> windowRoot;
+            if (windowObject)
+            {
+                reinterpret_cast<IInspectable*>(windowObject)->QueryInterface(IID_PPV_ARGS(&windowRoot));
+            }
+            if (!windowRoot)
+            {
+                return;
+            }
+            wrl::ComPtr<::IRawElementProviderFragment> fragment;
+            r.focus = windowRoot->GetFocus(&fragment);
+            r.focusIsNative = isNative(fragment.Get());
+        });
+
+        LOG_OUTPUT(L"ElementProviderFromPoint 0x%08X (native %d); focused %d; GetFocus 0x%08X (native %d).",
+            static_cast<unsigned int>(r.fromPoint), r.pointIsNative, r.focused, static_cast<unsigned int>(r.focus), r.focusIsNative);
+        VERIFY_ARE_EQUAL(S_OK, r.fromPoint);
+        VERIFY_IS_TRUE(r.pointIsNative);
+        VERIFY_IS_TRUE(r.focused);
+        VERIFY_ARE_EQUAL(S_OK, r.focus);
+        VERIFY_IS_TRUE(r.focusIsNative);
     }
 
     void UIAWrapperNavigationIntegrationTests::VerifyRootPeerEventsSourceIsReturnedAsWindowChild()

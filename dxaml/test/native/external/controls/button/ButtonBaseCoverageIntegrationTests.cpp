@@ -7,6 +7,7 @@
 #include <XamlTailored.h>
 #include <TestEvent.h>
 #include <TestCleanupWrapper.h>
+#include <ControlHelper.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -239,6 +240,76 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(1, log->releasedHandled);
             VERIFY_IS_FALSE(button->IsPressed);
         });
+    }
+
+    void ButtonBaseCoverageIntegrationTests::OtherKeyCancelsSpacePress()
+    {
+        TestCleanupWrapper cleanup;
+
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        auto clicks = std::make_shared<int>(0);
+        auto clickEvent = std::make_shared<Event>();
+        xaml_controls::Button^ button = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            button = ref new xaml_controls::Button();
+            button->Content = ref new Platform::String(L"Keyboard");
+            button->Click += ref new xaml::RoutedEventHandler(
+                [clicks, clickEvent](Platform::Object^, xaml::RoutedEventArgs^)
+                {
+                    ++(*clicks);
+                    clickEvent->Set();
+                });
+
+            auto root = ref new xaml_controls::StackPanel();
+            root->HorizontalAlignment = xaml::HorizontalAlignment::Center;
+            root->VerticalAlignment = xaml::VerticalAlignment::Center;
+            root->Children->Append(button);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ControlHelper::EnsureFocused(button);
+
+        // Holds Space, then presses and releases another key before Space goes up; reads IsPressed while Space is still down.
+        bool pressedWithSpaceDown = false;
+        bool pressedAfterOtherKey = true;
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_space");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { pressedWithSpaceDown = button->IsPressed; });
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_a#$u$_a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { pressedAfterOtherKey = button->IsPressed; });
+        TestServices::KeyboardHelper->PressKeySequence(L"$u$_space");
+        TestServices::WindowHelper->WaitForIdle();
+
+        int clicksAfterCanceledPress = -1;
+        bool pressedAfterSpaceUp = true;
+        RunOnUIThread([&]()
+        {
+            clicksAfterCanceledPress = *clicks;
+            pressedAfterSpaceUp = button->IsPressed;
+        });
+        LOG_OUTPUT(L"Space down: IsPressed=%d; after the other key: IsPressed=%d; after Space up: IsPressed=%d, clicks=%d",
+            pressedWithSpaceDown, pressedAfterOtherKey, pressedAfterSpaceUp, clicksAfterCanceledPress);
+        VERIFY_IS_TRUE(pressedWithSpaceDown);
+        VERIFY_IS_FALSE(pressedAfterOtherKey);
+        VERIFY_IS_FALSE(pressedAfterSpaceUp);
+        VERIFY_ARE_EQUAL(0, clicksAfterCanceledPress);
+
+        LOG_OUTPUT(L"A plain Space press still clicks the Button.");
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_space#$u$_space");
+        clickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        int clicksAfterSpace = -1;
+        RunOnUIThread([&]() { clicksAfterSpace = *clicks; });
+        VERIFY_ARE_EQUAL(1, clicksAfterSpace);
     }
 
 } } } } } }
