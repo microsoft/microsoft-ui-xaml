@@ -944,6 +944,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 HRESULT viewHr;
                 HRESULT outOfRangeHr;
                 HRESULT appendHr;
+                HRESULT missingIndexOfHr;
+                bool missingFound;
             };
             auto observations = std::make_shared<std::vector<MoveObservation>>();
             // Every call in the handler is captured, so an unexpected failure is reported by the assertions below
@@ -951,11 +953,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto token = view->VectorChanged += ref new wfc::VectorChangedEventHandler<Platform::Object^>(
                 [observations](wfc::IObservableVector<Platform::Object^>^ sender, wfc::IVectorChangedEventArgs^ args)
             {
-                MoveObservation observation = { args->CollectionChange, args->Index, L"", L"", S_OK, S_OK, S_OK, S_OK };
+                MoveObservation observation = { args->CollectionChange, args->Index, L"", L"", S_OK, S_OK, S_OK, S_OK, S_OK, true };
                 observation.itemsHr = CaptureHResult([&]() { observation.items = JoinItems(sender)->Data(); });
                 observation.viewHr = CaptureHResult([&]() { observation.viewItems = JoinItems(sender->GetView())->Data(); });
                 observation.outOfRangeHr = CaptureHResult([&]() { sender->GetAt(sender->Size); });
                 observation.appendHr = CaptureHResult([&]() { sender->Append(Str(L"w")); });
+                observation.missingIndexOfHr = CaptureHResult([&]()
+                {
+                    unsigned int missingIndex = 0;
+                    observation.missingFound = sender->IndexOf(Str(L"q"), &missingIndex);
+                });
                 observations->push_back(observation);
             });
 
@@ -979,6 +986,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifyText(L"b,c", ref new Platform::String(removed.viewItems.c_str()));
             VERIFY_ARE_EQUAL(E_BOUNDS, removed.outOfRangeHr);
             VERIFY_ARE_EQUAL(E_ILLEGAL_METHOD_CALL, removed.appendHr);
+            VERIFY_ARE_EQUAL(S_OK, removed.missingIndexOfHr);
+            VERIFY_IS_FALSE(removed.missingFound);
 
             const auto& inserted = (*observations)[1];
             VERIFY_ARE_EQUAL(static_cast<int>(wfc::CollectionChange::ItemInserted), static_cast<int>(inserted.kind));
@@ -989,6 +998,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifyText(L"b,c,a", ref new Platform::String(inserted.viewItems.c_str()));
             VERIFY_ARE_EQUAL(E_BOUNDS, inserted.outOfRangeHr);
             VERIFY_ARE_EQUAL(E_ILLEGAL_METHOD_CALL, inserted.appendHr);
+            VERIFY_ARE_EQUAL(S_OK, inserted.missingIndexOfHr);
+            VERIFY_IS_FALSE(inserted.missingFound);
 
             LOG_OUTPUT(L"After the notification the view and a new GetView match the moved source, and writes work again.");
             VerifyText(L"b,c,a", JoinItems(view));

@@ -205,6 +205,7 @@
     <ClInclude Include="propertySystem\Tests\MyButton.h" />
     <ClInclude Include="propertySystem\Tests\PropertySystemIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\PropertyMetadataFactoryIntegrationTests.h" />
+    <ClInclude Include="propertySystem\Tests\ValueBoxerCoverageIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\EnumBoxingIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\PropertyDefaultValueIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\SizeHelperIntegrationTests.h" />
@@ -306,6 +307,7 @@
     <ClCompile Include="peers\tests\PeerIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertySystemIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertyMetadataFactoryIntegrationTests.cpp" />
+    <ClCompile Include="propertySystem\Tests\ValueBoxerCoverageIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\EnumBoxingIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertyDefaultValueIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\SizeHelperIntegrationTests.cpp" />
