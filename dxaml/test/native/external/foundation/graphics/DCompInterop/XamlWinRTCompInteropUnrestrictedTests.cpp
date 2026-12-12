@@ -2500,6 +2500,75 @@ void XamlWinRTCompInteropUnrestrictedTests::HitTestHandOffVisualTranslateWUCFull
     pointerPressedEvent->Reset();
 }
 
+void XamlWinRTCompInteropUnrestrictedTests::HitTestHandOffVisualTranslateWithTranslationZWUCFull()
+{
+    WUCRenderingScopeGuard wuc(DCompRendering::WUCCompleteSynchronousCompTree);
+    const auto& wh = TestServices::WindowHelper;
+
+    Canvas^ rootCanvas;
+    Border^ border;
+    Visual^ handOffVisual;
+
+    auto pointerPressedRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerPressed);
+    std::shared_ptr<Event> pointerPressedEvent = std::make_shared<Event>();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"Creating a Border at (120, 120) with Translation = (0, 0, 56)");
+        rootCanvas = ref new Canvas();
+        wh->WindowContent = rootCanvas;
+
+        border = ref new Border();
+        border->Width = 80;
+        border->Height = 80;
+        border->Background = ref new SolidColorBrush(mu::Colors::Green);
+        border->Translation = {0, 0, 56};
+        Canvas::SetLeft(border, 120);
+        Canvas::SetTop(border, 120);
+        rootCanvas->Children->Append(border);
+
+        pointerPressedRegistration.Attach(
+            border,
+            ref new xaml_input::PointerEventHandler(
+            [&](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+        {
+            LOG_OUTPUT(L"  > Hit Test succeeded. PointerPressed event received.");
+            pointerPressedEvent->Set();
+        }));
+
+        LOG_OUTPUT(L"Requesting HandOff visual and applying Translation = (20, 20, 0)");
+        handOffVisual = ElementCompositionPreview::GetElementVisual(border);
+        ElementCompositionPreview::SetIsTranslationEnabled(border, true);
+        handOffVisual->Properties->InsertVector3(L"Translation", {20, 20, 0});
+    });
+    wh->WaitForIdle();
+    wh->SynchronouslyTickUIThread(2);   // DComp property change callbacks are async
+
+    LOG_OUTPUT(L"Tapping the rendered Border (140..220) - expect hit");
+    TestServices::InputHelper->Tap(wf::Point(180, 180));
+    pointerPressedEvent->WaitForDefault();
+    pointerPressedEvent->Reset();
+
+    LOG_OUTPUT(L"Tapping where the layout offset would be counted twice (260..340) - expect miss");
+    TestServices::InputHelper->Tap(wf::Point(300, 300));
+    pointerPressedEvent->WaitForNoThrow(std::chrono::milliseconds(1000));
+    VERIFY_IS_FALSE(pointerPressedEvent->HasFired());
+    pointerPressedEvent->Reset();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"Changing Translation facade to (30, 30, 56)");
+        border->Translation = {30, 30, 56};
+    });
+    wh->WaitForIdle();
+    wh->SynchronouslyTickUIThread(2);
+
+    LOG_OUTPUT(L"Tapping the rendered Border (170..250), outside 140..220 - expect hit");
+    TestServices::InputHelper->Tap(wf::Point(235, 235));
+    pointerPressedEvent->WaitForDefault();
+    pointerPressedEvent->Reset();
+}
+
 // Verifies TransformToVisual works properly on element with Projection and HandOff visual
 // This is a regression test
 void XamlWinRTCompInteropUnrestrictedTests::Projection1Internal()
