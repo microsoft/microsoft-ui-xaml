@@ -573,12 +573,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         for (const Case& c : cases)
         {
             LOG_OUTPUT(L"Transition storyboard %s: %s", c.state, c.storyboardAttributes);
-            GoToState(h, c.state, true);
-
             // The destination becomes the current state when the transition completes: during GoToState for an
-            // instant one; a longer transition leaves the group in the state it came from.
+            // instant one; a longer transition leaves the group in the state it came from. The state is read in the
+            // same UI-thread call so that no frame can complete the transition in between.
+            bool succeeded = false;
             std::wstring current;
-            RunOnUIThread([&]() { current = CurrentStateName(h); });
+            RunOnUIThread([&]()
+            {
+                succeeded = xaml::VisualStateManager::GoToState(h.control, ref new Platform::String(c.state), true);
+                current = CurrentStateName(h);
+            });
+            LOG_OUTPUT(L"GoToState(%s, 1) returned %d", c.state, succeeded ? 1 : 0);
+            VERIFY_IS_TRUE(succeeded);
             LOG_OUTPUT(L"Current state after GoToState: %s", current.c_str());
             VERIFY_ARE_EQUAL(std::wstring(c.instant ? c.state : L"Start"), current);
 

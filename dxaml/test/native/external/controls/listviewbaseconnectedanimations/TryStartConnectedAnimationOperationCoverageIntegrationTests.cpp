@@ -50,6 +50,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             Border^ destination = nullptr;
             xaml_animation::ConnectedAnimationService^ service = nullptr;
             std::vector<xaml_animation::ConnectedAnimation^> animations;
+            std::vector<wf::IAsyncOperation<bool>^> operations;
             std::shared_ptr<std::atomic<int>> animationsCompleted = std::make_shared<std::atomic<int>>(0);
         };
 
@@ -89,6 +90,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 RunOnUIThread([&]()
                 {
+                    // A failed check skips FinishAnimations: cancel the operations still waiting for their element, which
+                    // hold on to the list, and the animations still prepared or running before releasing them.
+                    for (auto operation : scene.operations)
+                    {
+                        try
+                        {
+                            if (operation->Status == wf::AsyncStatus::Started)
+                            {
+                                operation->Cancel();
+                            }
+                        }
+                        catch (...)
+                        {
+                            LOG_OUTPUT(L"Canceling an operation failed.");
+                        }
+                    }
+                    for (auto animation : scene.animations)
+                    {
+                        try
+                        {
+                            animation->Cancel();
+                        }
+                        catch (...)
+                        {
+                            LOG_OUTPUT(L"Canceling an animation failed.");
+                        }
+                    }
+                    scene.operations.clear();
                     scene.animations.clear();
                     scene.items = nullptr;
                     scene.listview = nullptr;
@@ -126,6 +155,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 [completed](xaml_animation::ConnectedAnimation^, Platform::Object^) { ++*completed; });
             scene.animations.push_back(animation);
             started.operation = scene.listview->TryStartConnectedAnimationAsync(animation, scene.items->GetAt(itemIndex), elementName);
+            scene.operations.push_back(started.operation);
             started.initialStatus = static_cast<int>(started.operation->Status);
             return started;
         }
