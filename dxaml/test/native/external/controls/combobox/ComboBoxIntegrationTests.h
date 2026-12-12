@@ -417,6 +417,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validate clicking the DropDown arrow while Editable ComboBox is open closes the popup and selects the current value.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateTextSearchDisabledEditableComboBoxKeepsClickedItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that clicking an item after typing its text in an Editable ComboBox with IsTextSearchEnabled=False selects that item instead of the first item that starts with the text.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateTextSearchDisabledEditableComboBoxCommitsExactMatch)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that pressing Enter in an Editable ComboBox with IsTextSearchEnabled=False selects the item whose text equals the typed text, without auto-completing it.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateTextSearchEnabledEditableComboBoxCommitsAutoCompletedItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that pressing Enter in an Editable ComboBox with IsTextSearchEnabled=True still selects the auto-completed item.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateDropDownOverlayVisuals)
             TEST_METHOD_PROPERTY(L"Description", L"Validates DropDown overlay visuals for Editable ComboBox.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
@@ -485,6 +497,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         static void VerifyFocusedElement(Platform::Object^ expectedFocusedElement);
 
         void EnsureEditableTextBoxHasFocus(xaml_controls::ComboBox^ comboBox);
+
+        xaml_controls::ComboBox^ SetupTextSearchEditableComboBoxTest(bool isTextSearchEnabled);
 
         void CanExpandAndClose();
     };
