@@ -246,7 +246,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        public void VerifyTextInputKeepsCoercedValueWhenRangeChanges()
+        public void VerifyUserInputKeepsCoercedValueWhenRangeChanges()
         {
             var numberBox = SetupNumberBox();
 
@@ -259,6 +259,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 numberBox.Maximum = 30;
                 Verify.AreEqual(10.0, numberBox.Value, "Raising Maximum must not bring back out-of-range text input.");
+
+                var rangeValueProvider = (Microsoft.UI.Xaml.Automation.Provider.IRangeValueProvider)
+                    FrameworkElementAutomationPeer.CreatePeerForElement(numberBox).GetPattern(PatternInterface.RangeValue);
+                rangeValueProvider.SetValue(40);
+                Verify.AreEqual(30.0, numberBox.Value, "A UI Automation value above Maximum is coerced to Maximum.");
+
+                numberBox.Maximum = 50;
+                Verify.AreEqual(30.0, numberBox.Value, "Raising Maximum must not bring back an out-of-range UI Automation value.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyRepeatedValueReplacesRequestedValue()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBox = new NumberBox() { Maximum = 10 };
+                numberBox.Value = 20;
+                Verify.AreEqual(10.0, numberBox.Value);
+
+                // Same as the current Value, so no property change is raised; it still replaces the requested 20.
+                numberBox.Value = 10;
+                numberBox.Maximum = 30;
+                Verify.AreEqual(10.0, numberBox.Value, "Raising Maximum must not bring back a Value that was replaced since.");
             });
         }
 
