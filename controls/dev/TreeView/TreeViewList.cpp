@@ -143,7 +143,7 @@ void TreeViewList::OnChoosingItemContainer(const winrt::IInspectable& /*sender*/
     }
 
     auto const selector = ItemTemplateSelector();
-    if (!selector)
+    if (!selector || m_isTemplateRootTrackingDisabled)
     {
         return;
     }
@@ -152,6 +152,10 @@ void TreeViewList::OnChoosingItemContainer(const winrt::IInspectable& /*sender*/
     auto const selectedTemplate = selector.SelectTemplate(args.Item());
     winrt::TreeViewItem loadedRoot{ nullptr };
     const bool needsTemplateRoot = selectedTemplate && IsTemplateRootContainerTemplate(selectedTemplate, loadedRoot);
+    if (m_isTemplateRootTrackingDisabled)
+    {
+        return;
+    }
 
     if (auto suggestedContainer = args.ItemContainer().try_as<winrt::TreeViewItem>())
     {
@@ -173,7 +177,12 @@ void TreeViewList::OnChoosingItemContainer(const winrt::IInspectable& /*sender*/
     {
         if (needsTemplateRoot)
         {
-            container = loadedRoot ? loadedRoot : selectedTemplate.LoadContent().as<winrt::TreeViewItem>();
+            // A code-authored template (element factory) may not return the same kind of root every time.
+            container = loadedRoot ? loadedRoot : selectedTemplate.LoadContent().try_as<winrt::TreeViewItem>();
+            if (!container)
+            {
+                return;
+            }
             winrt::get_self<TreeViewItem>(container)->SetSourceTemplate(selectedTemplate);
         }
         else
@@ -200,6 +209,18 @@ bool TreeViewList::IsTemplateRootContainerTemplate(winrt::DataTemplate const& da
         {
             it = m_selectedTemplateKinds.erase(it);
         }
+    }
+
+    // Matching containers by template only works when the selector returns a few shared templates. A selector that
+    // creates a new DataTemplate on each call would make every recycled container a mismatch, and each replacement
+    // would add a container that is never reused. Stop replacing containers then and keep the panel's behavior.
+    if (m_selectedTemplateKinds.size() >= c_maxTrackedSelectedTemplates)
+    {
+        m_isTemplateRootTrackingDisabled = true;
+        m_hasTemplateRootContainerTemplate = false;
+        m_selectedTemplateKinds.clear();
+        m_recycledContainers.clear();
+        return false;
     }
 
     // Loaded once per template. When the root is a TreeViewItem the caller can use it as the container.

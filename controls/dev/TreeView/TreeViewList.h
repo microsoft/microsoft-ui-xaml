@@ -72,6 +72,8 @@ private:
     // Containers in the recycle queue, in recycling order. Only kept once a template with a TreeViewItem root was seen.
     std::vector<winrt::weak_ref<winrt::TreeViewItem>> m_recycledContainers;
     bool m_hasTemplateRootContainerTemplate{ false };
+    bool m_isTemplateRootTrackingDisabled{ false };
+    static constexpr size_t c_maxTrackedSelectedTemplates = 16;
 
     tracker_ref<winrt::TreeViewItem> m_draggedOverItem{ this };
     winrt::hstring m_dropTargetDropEffectString;
