@@ -647,19 +647,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             state->finished.SetEvent();
         });
 
-        const bool finished = state->finished.wait(60000);
-        if (finished)
+        if (!state->finished.wait(60000))
         {
-            secondXamlThread.join();
-            RunOnUIThread([state]() { state->transform = nullptr; });
+            // The second XAML thread may still use the transform; releasing the threading assert override, the
+            // transform or the XAML context while it runs is unsafe, so end this test's isolated host instead.
+            WEX::Logging::Log::Error(L"The second XAML thread did not finish; terminating the test host.");
+            ::TerminateProcess(::GetCurrentProcess(), static_cast<UINT>(HRESULT_FROM_WIN32(ERROR_TIMEOUT)));
         }
-        else
-        {
-            LOG_OUTPUT(L"The second XAML thread did not finish; detaching it.");
-            secondXamlThread.detach();
-        }
+        secondXamlThread.join();
+        RunOnUIThread([state]() { state->transform = nullptr; });
 
-        VERIFY_IS_TRUE(finished);
         VERIFY_ARE_EQUAL(S_OK, state->hr);
         LOG_OUTPUT(L"Appending the transform of the test's XAML thread on the second XAML thread fails.");
         VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, state->foreignHr);

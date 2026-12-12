@@ -67,6 +67,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         BEGIN_TEST_METHOD(AppendingObjectFromAnotherXamlThreadFails)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that, on a second XAML thread, appending a transform created on the test's XAML thread to a TransformCollection fails with RPC_E_WRONG_THREAD without changing the collection, while a transform created on the second thread is appended.")
+                        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // Ends its own test host if the second XAML thread does not finish.
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ChildCollectionModifiedDuringMeasureFails)
