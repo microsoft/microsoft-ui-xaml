@@ -34,6 +34,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies PasswordBox validation events: Password edits raise no ValidationError; adding an InputValidationError sets HasValidationErrors and raises ValidationError(Added, that error) once on each subscribed handler with the PasswordBox as sender; removing it raises ValidationError(Removed) only on handlers still subscribed; with every handler removed no handler runs, and handlers subscribed again receive the next change; HasValidationErrorsChanged handlers can be added (distinct non-zero tokens), removed without error and added again after every handler was removed.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCopyAndCutKeysDoNotExposePassword)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that Ctrl+C and Ctrl+X on a focused PasswordBox with its whole password selected neither copy the password to the clipboard (a following Ctrl+V in a TextBox pastes the text copied before) nor remove it from the PasswordBox.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyImplicitStyleSetsPasswordOfParsedPasswordBox)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that an implicit Style with a Password setter, defined in the resources of a XamlReader-loaded panel, sets the Password of a PasswordBox declared in that markup once the panel is shown, and that a PasswordBox with a local Password keeps it.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }

@@ -6,7 +6,9 @@
 
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
+#include <DisableErrorReportingScopeGuard.h>
 #include <dwrite.h>
+#include <xmllite.h>
 
 #include <cmath>
 #include <vector>
@@ -297,6 +299,100 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // The group separator U+060C is not in Consolas, so the ',' standing for it is drawn with a font that has U+060C
         // (Consolas is monospaced: every Consolas glyph has the same advance).
         VerifyAreDifferent(characterAdvance(consolas, comma), characterAdvance(ks, comma), L"ks-Arab-IN ',' is not drawn with Consolas");
+    }
+
+    void CompositeFontFamilyIntegrationTests::VerifyInvalidFontFamilyEscapeFailsMeasure()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        struct MeasureCase
+        {
+            const wchar_t* family;
+            int reference; // index of the unescaped family whose width the name must have; -1 when Measure must fail
+            HRESULT hr;
+            float width;
+        };
+        // Each invalid escape uses a character right next to a valid hex digit range ('/' and ':' around 0-9, '`' and 'g'
+        // around a-f, '@' and 'G' around A-F) in either position of the escape. Each valid name uses a different boundary
+        // digit (0, 9, a, f, F); escaped names that differ only in letter case are not decoded twice, so they are distinct.
+        MeasureCase cases[] = {
+            { L"Arial", -1, E_PENDING, 0 },
+            { L"Consolas", -1, E_PENDING, 0 },
+            { L"Palatino Linotype", -1, E_PENDING, 0 },
+            { L"Palatino%20Linotype", 2, E_PENDING, 0 },
+            { L"Ar%69al", 0, E_PENDING, 0 },
+            { L"Arial%0a", 0, E_PENDING, 0 },
+            { L"Cons%6flas", 1, E_PENDING, 0 },
+            { L"C%6Fnsolas", 1, E_PENDING, 0 },
+            { L"Arial%/0", -1, E_PENDING, 0 },
+            { L"Arial%:0", -1, E_PENDING, 0 },
+            { L"Arial%`0", -1, E_PENDING, 0 },
+            { L"Arial%g0", -1, E_PENDING, 0 },
+            { L"Arial%@0", -1, E_PENDING, 0 },
+            { L"Arial%G0", -1, E_PENDING, 0 },
+            { L"Arial%0/", -1, E_PENDING, 0 },
+            { L"Arial%0:", -1, E_PENDING, 0 },
+            { L"Arial%0`", -1, E_PENDING, 0 },
+            { L"Arial%0g", -1, E_PENDING, 0 },
+            { L"Arial%0@", -1, E_PENDING, 0 },
+            { L"Arial%0G", -1, E_PENDING, 0 },
+        };
+        const size_t referenceCount = 3;
+
+        // Measured outside the tree, so a failing measure surfaces as an exception of Measure() instead of a layout error.
+        RunOnUIThread([&]()
+        {
+            for (auto& measureCase : cases)
+            {
+                auto richTextBlock = ref new xaml_controls::RichTextBlock();
+                richTextBlock->TextWrapping = xaml::TextWrapping::NoWrap;
+                richTextBlock->FontSize = 20;
+                richTextBlock->FontFamily = ref new xaml_media::FontFamily(ref new Platform::String(measureCase.family));
+                auto run = ref new xaml_docs::Run();
+                run->Text = L"MMMMiiii";
+                auto paragraph = ref new xaml_docs::Paragraph();
+                paragraph->Inlines->Append(run);
+                richTextBlock->Blocks->Append(paragraph);
+                try
+                {
+                    richTextBlock->Measure(wf::Size(1000, 1000));
+                    measureCase.hr = S_OK;
+                    measureCase.width = richTextBlock->DesiredSize.Width;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    measureCase.hr = e->HResult;
+                }
+            }
+        });
+        TestServices::WindowHelper->SetLastLayoutExceptionElement(nullptr);
+
+        for (const auto& measureCase : cases)
+        {
+            LOG_OUTPUT(L"'%s': Measure 0x%08x, width %f", measureCase.family, static_cast<unsigned int>(measureCase.hr), measureCase.width);
+        }
+        for (size_t i = 0; i < referenceCount; i++)
+        {
+            VERIFY_ARE_EQUAL(S_OK, cases[i].hr, cases[i].family);
+        }
+        // Precondition: the reference families measure the sample differently from each other.
+        VerifyAreDifferent(cases[0].width, cases[1].width, L"Arial and Consolas differ");
+        VerifyAreDifferent(cases[0].width, cases[2].width, L"Arial and Palatino Linotype differ");
+        VerifyAreDifferent(cases[1].width, cases[2].width, L"Consolas and Palatino Linotype differ");
+
+        for (size_t i = referenceCount; i < ARRAYSIZE(cases); i++)
+        {
+            if (cases[i].reference >= 0)
+            {
+                VERIFY_ARE_EQUAL(S_OK, cases[i].hr, cases[i].family);
+                VerifyAreClose(cases[cases[i].reference].width, cases[i].width, cases[i].family);
+            }
+            else
+            {
+                VERIFY_ARE_EQUAL(WC_E_HEXDIGIT, cases[i].hr, cases[i].family);
+            }
+        }
     }
 
 } } } } } }

@@ -29,6 +29,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that caret positions inside an indivisible cluster (Devanagari consonant + vowel sign, and a Latin letter + combining acute accent in one Run) are drawn at a cluster edge and that hit testing at 40% and 60% of the cluster returns its leading and trailing boundaries, while two Latin letters ('ab' in Nirmala UI, and 'fi' in Palatino Linotype when its default ligatures join them into one glyph, which is checked against the same text with ligatures off) still split at their boundary.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCombiningMarkAfterSubstitutedDigitStaysInItsCluster)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a combining acute accent after a digit stays in the digit's cluster both with native digit substitution (Language bn-BD) and without it (en-US): the position between digit and mark is drawn at a cluster edge and hit testing across the cluster returns only its leading or trailing boundary.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }

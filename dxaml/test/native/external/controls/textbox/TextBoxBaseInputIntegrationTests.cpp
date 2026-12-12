@@ -12,6 +12,9 @@
 #include <ControlHelper.h>
 #include <FocusTestHelper.h>
 
+#include <atomic>
+#include <string>
+
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 using namespace std::chrono_literals;
@@ -706,6 +709,143 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(WaitForUIState([&]() { return textBox->SelectionStart == 3 && textBox->SelectionLength == 0; }));
         TestServices::KeyboardHelper->PressKeySequence(L"d");
         VERIFY_IS_TRUE(WaitForUIState([&]() { return ToStd(textBox->Text) == L"abcd"; }));
+    }
+
+    void TextBoxBaseInputIntegrationTests::VerifyXButtonClickDoesNotMoveCaretOrEditText()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        auto pressedCount = std::make_shared<std::atomic<int>>(0);
+        auto releasedCount = std::make_shared<std::atomic<int>>(0);
+        auto xButtonOnPress = std::make_shared<std::atomic<bool>>(false);
+        RunOnUIThread([&]()
+        {
+            root = ref new xaml_controls::StackPanel();
+            textBox = CreateTextBox(L"hello world");
+            textBox->AddHandler(xaml::UIElement::PointerPressedEvent, ref new xaml_input::PointerEventHandler(
+                [pressedCount, xButtonOnPress](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^ args)
+                {
+                    xButtonOnPress->store(args->GetCurrentPoint(safe_cast<xaml::UIElement^>(sender))->Properties->IsXButton1Pressed);
+                    ++(*pressedCount);
+                }), true);
+            textBox->AddHandler(xaml::UIElement::PointerReleasedEvent, ref new xaml_input::PointerEventHandler(
+                [releasedCount](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { ++(*releasedCount); }), true);
+            root->Children->Append(textBox);
+        });
+        ShowContent(root, textBox);
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+        RunOnUIThread([&]() { textBox->Select(2, 0); });
+        VERIFY_IS_TRUE(WaitForUIState([&]() { return textBox->SelectionStart == 2 && textBox->SelectionLength == 0; }));
+
+        // The test input helper only injects the left, right and middle buttons, so the extended button is sent with
+        // SendInput at the current cursor position, which is first moved inside "world".
+        TestServices::InputHelper->MoveMouse(GetCharacterPoint(textBox, 8, false, 1.0f));
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto sendXButton = [](DWORD flags)
+        {
+            INPUT input = {};
+            input.type = INPUT_MOUSE;
+            input.mi.dwFlags = flags;
+            input.mi.mouseData = XBUTTON1;
+            return ::SendInput(1, &input, sizeof(INPUT)) == 1;
+        };
+        bool xButtonDown = false;
+        auto releaseXButton = wil::scope_exit([&]()
+        {
+            if (xButtonDown)
+            {
+                sendXButton(MOUSEEVENTF_XUP);
+            }
+        });
+        auto waitForCount = [](const std::shared_ptr<std::atomic<int>>& counter, int expected)
+        {
+            const auto deadline = std::chrono::steady_clock::now() + 5s;
+            while (counter->load() < expected && std::chrono::steady_clock::now() < deadline)
+            {
+                Sleep(20);
+            }
+            return counter->load() >= expected;
+        };
+
+        xButtonDown = true;
+        VERIFY_IS_TRUE(sendXButton(MOUSEEVENTF_XDOWN));
+        const bool pressed = waitForCount(pressedCount, 1);
+        xButtonDown = false;
+        VERIFY_IS_TRUE(sendXButton(MOUSEEVENTF_XUP));
+        const bool released = waitForCount(releasedCount, 1);
+        TestServices::WindowHelper->WaitForIdle();
+
+        VERIFY_IS_TRUE(pressed);
+        VERIFY_IS_TRUE(xButtonOnPress->load());
+        VERIFY_IS_TRUE(released);
+        xaml::FocusState focusState = xaml::FocusState::Unfocused;
+        RunOnUIThread([&]() { focusState = textBox->FocusState; });
+        VERIFY_ARE_NOT_EQUAL(static_cast<int>(xaml::FocusState::Unfocused), static_cast<int>(focusState));
+        const TextBoxState state = ReadState(textBox);
+        VERIFY_ARE_EQUAL(std::wstring(L"hello world"), state.text);
+        VERIFY_ARE_EQUAL(2, state.selectionStart);
+        VERIFY_ARE_EQUAL(0, state.selectionLength);
+    }
+
+    void TextBoxBaseInputIntegrationTests::VerifyProgrammaticSelectAfterTextAppendScrollsCaretIntoView()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        RunOnUIThread([&]()
+        {
+            root = ref new xaml_controls::StackPanel();
+            textBox = CreateTextBox(L"line 0\rline 1");
+            textBox->AcceptsReturn = true;
+            textBox->TextWrapping = xaml::TextWrapping::Wrap;
+            textBox->Height = 120;
+            root->Children->Append(textBox);
+        });
+        ShowContent(root, textBox);
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+
+        xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+        double offsetBefore = -1;
+        RunOnUIThread([&]()
+        {
+            scrollViewer = dynamic_cast<xaml_controls::ScrollViewer^>(TreeHelper::GetVisualChildByName(textBox, L"ContentElement"));
+            offsetBefore = scrollViewer ? scrollViewer->VerticalOffset : -1;
+        });
+        VERIFY_IS_NOT_NULL(scrollViewer);
+        VERIFY_ARE_EQUAL(0.0, offsetBefore);
+
+        LOG_OUTPUT(L"Append 40 lines and move the caret to the end in the same UI tick.");
+        int length = 0;
+        RunOnUIThread([&]()
+        {
+            std::wstring text = L"line 0\rline 1";
+            for (int i = 2; i < 42; i++)
+            {
+                text += L"\rline " + std::to_wstring(i);
+            }
+            textBox->Text = ref new Platform::String(text.c_str());
+            length = static_cast<int>(text.size());
+            textBox->Select(length, 0);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        double offset = 0, viewport = 0, extent = 0;
+        int selectionStart = -1;
+        VERIFY_IS_TRUE(WaitForUIState([&]()
+        {
+            offset = scrollViewer->VerticalOffset;
+            viewport = scrollViewer->ViewportHeight;
+            extent = scrollViewer->ExtentHeight;
+            selectionStart = textBox->SelectionStart;
+            return offset > 0 && offset + viewport >= extent - 1;
+        }));
+        LOG_OUTPUT(L"Offset %f, viewport %f, extent %f, caret %d of %d", offset, viewport, extent, selectionStart, length);
+        VERIFY_ARE_EQUAL(length, selectionStart);
+        VERIFY_IS_GREATER_THAN(extent, viewport * 2);
     }
 
 } } } } } }

@@ -407,4 +407,176 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         expectCursor(readOnly, Shape::IBeam, L"Read-only, left the link again");
     }
 
+    void RichEditBoxHostIntegrationTests::VerifyFileSchemeLinkActivationIsNotLaunched()
+    {
+        TestCleanupWrapper cleanup;
+
+        // The launcher drops file: and res: URIs, so activating this link must never open another application.
+        const std::wstring linkText = L"file:///C:/Windows/win.ini";
+        const int linkLength = static_cast<int>(linkText.size());
+        xaml_controls::RichEditBox^ editable = nullptr;
+        xaml_controls::RichEditBox^ readOnly = nullptr;
+        auto pointerMoves = std::make_shared<std::atomic<int>>(0);
+        auto pointerReleases = std::make_shared<std::atomic<int>>(0);
+        auto keyUps = std::make_shared<std::atomic<int>>(0);
+        bool linkSet = false;
+
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(800, 600), 1.0f);
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            panel->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            panel->VerticalAlignment = xaml::VerticalAlignment::Top;
+            editable = CreateRichEditBox(L"editable");
+            readOnly = CreateRichEditBox(L"readOnly");
+            for (auto richEditBox : { editable, readOnly })
+            {
+                // Zero padding and border put line 1 (the link) at y 0-40 and line 2 (plain text) at y 40-80.
+                richEditBox->FontSize = 30;
+                richEditBox->Padding = xaml::ThicknessHelper::FromUniformLength(0);
+                richEditBox->BorderThickness = xaml::ThicknessHelper::FromUniformLength(0);
+                richEditBox->AddHandler(xaml::UIElement::PointerMovedEvent, ref new xaml_input::PointerEventHandler(
+                    [pointerMoves](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { ++(*pointerMoves); }), true);
+                richEditBox->AddHandler(xaml::UIElement::PointerReleasedEvent, ref new xaml_input::PointerEventHandler(
+                    [pointerReleases](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { ++(*pointerReleases); }), true);
+                richEditBox->AddHandler(xaml::UIElement::KeyUpEvent, ref new xaml_input::KeyEventHandler(
+                    [keyUps](Platform::Object^, xaml_input::KeyRoutedEventArgs^) { ++(*keyUps); }), true);
+                panel->Children->Append(richEditBox);
+            }
+            try
+            {
+                for (auto richEditBox : { editable, readOnly })
+                {
+                    richEditBox->Document->SetText(Microsoft::UI::Text::TextSetOptions::None, ref new Platform::String((linkText + L"\rplain text").c_str()));
+                    richEditBox->Document->GetRange(0, linkLength)->Link = ref new Platform::String((L"\"" + linkText + L"\"").c_str());
+                }
+                linkSet = true;
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"Creating the link failed: 0x%08x", e->HResult);
+            }
+            readOnly->IsReadOnly = true;
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_TRUE(linkSet);
+
+        auto readText = [](xaml_controls::RichEditBox^ richEditBox)
+        {
+            std::wstring text;
+            RunOnUIThread([&]()
+            {
+                Platform::String^ value = nullptr;
+                richEditBox->Document->GetText(Microsoft::UI::Text::TextGetOptions::None, &value);
+                text = value ? value->Data() : L"";
+            });
+            return text;
+        };
+        auto readSelection = [](xaml_controls::RichEditBox^ richEditBox)
+        {
+            std::pair<int, int> selection{ -1, -1 };
+            RunOnUIThread([&]()
+            {
+                selection.first = richEditBox->Document->Selection->StartPosition;
+                selection.second = richEditBox->Document->Selection->EndPosition;
+            });
+            LOG_OUTPUT(L"Selection %d-%d", selection.first, selection.second);
+            return selection;
+        };
+        auto pointAt = [](xaml_controls::RichEditBox^ richEditBox, float x, float y)
+        {
+            wf::Point point;
+            RunOnUIThread([&]()
+            {
+                point = richEditBox->TransformToVisual(nullptr)->TransformPoint(wf::Point(x, y));
+            });
+            return point;
+        };
+        // Links entered straight from below at the same x were not reliably reported by the text services on the VM,
+        // so every hover changes both coordinates before the click.
+        auto hoverAndClick = [&](xaml_controls::RichEditBox^ richEditBox, float x)
+        {
+            int before = pointerMoves->load();
+            TestServices::InputHelper->MoveMouse(pointAt(richEditBox, x + 20, 60));
+            VERIFY_IS_TRUE(WaitUntil([&]() { return pointerMoves->load() > before; }));
+            before = pointerMoves->load();
+            TestServices::InputHelper->MoveMouse(pointAt(richEditBox, x, 20));
+            VERIFY_IS_TRUE(WaitUntil([&]() { return pointerMoves->load() > before; }));
+            const int releases = pointerReleases->load();
+            TestServices::InputHelper->LeftMouseClick(pointAt(richEditBox, x, 20));
+            VERIFY_IS_TRUE(WaitUntil([&]() { return pointerReleases->load() > releases; }));
+            TestServices::WindowHelper->WaitForIdle();
+        };
+        const HWND foreground = ::GetForegroundWindow();
+        VERIFY_IS_NOT_NULL(foreground);
+        // A launched handler (Notepad for win.ini) would take the foreground; give it time before checking.
+        auto verifyNotLaunched = [&](xaml_controls::RichEditBox^ richEditBox, const std::wstring& expectedText, const wchar_t* step)
+        {
+            ::Sleep(1000);
+            TestServices::WindowHelper->WaitForIdle();
+            xaml::FocusState focusState = xaml::FocusState::Unfocused;
+            RunOnUIThread([&]() { focusState = richEditBox->FocusState; });
+            const std::wstring text = readText(richEditBox);
+            LOG_OUTPUT(L"%s: focus state %d, text '%s'.", step, static_cast<int>(focusState), text.c_str());
+            VERIFY_ARE_EQUAL(foreground, ::GetForegroundWindow());
+            VERIFY_ARE_NOT_EQUAL(static_cast<int>(xaml::FocusState::Unfocused), static_cast<int>(focusState));
+            VERIFY_ARE_EQUAL(expectedText, text);
+        };
+
+        const std::wstring initialText = readText(editable);
+        // The story text also holds the link's hidden field instruction; the visible link text is its last occurrence.
+        const size_t displayStart = initialText.rfind(linkText);
+        LOG_OUTPUT(L"Document text '%s' (%d characters), visible link at %d.", initialText.c_str(), static_cast<int>(initialText.size()), static_cast<int>(displayStart));
+        VERIFY_ARE_NOT_EQUAL(std::wstring::npos, displayStart);
+        const int linkStart = static_cast<int>(displayStart);
+        const int linkEnd = linkStart + linkLength;
+
+        FocusTestHelper::EnsureFocus(editable, xaml::FocusState::Keyboard, 3);
+        RunOnUIThread([&]() { editable->Document->Selection->SetRange(linkEnd + 3, linkEnd + 3); });
+
+        LOG_OUTPUT(L"Editable: a plain click on the link edits like any click and places the caret inside the link.");
+        hoverAndClick(editable, 40);
+        verifyNotLaunched(editable, initialText, L"Editable, plain click");
+        const auto afterClick = readSelection(editable);
+        VERIFY_ARE_EQUAL(afterClick.first, afterClick.second);
+        VERIFY_IS_GREATER_THAN(afterClick.first, linkStart);
+        VERIFY_IS_LESS_THAN(afterClick.first, linkEnd);
+
+        LOG_OUTPUT(L"Editable: Ctrl+click activates the link.");
+        {
+            bool ctrlDown = true;
+            auto releaseCtrl = wil::scope_exit([&]()
+            {
+                if (ctrlDown)
+                {
+                    try { TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrlscan"); } catch (...) {}
+                }
+            });
+            TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrlscan");
+            hoverAndClick(editable, 100);
+            const int before = keyUps->load();
+            ctrlDown = false;
+            TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrlscan");
+            VERIFY_IS_TRUE(WaitUntil([&]() { return keyUps->load() > before; }));
+        }
+        verifyNotLaunched(editable, initialText, L"Editable, Ctrl+click");
+
+        LOG_OUTPUT(L"Editable: Enter with the caret inside the link activates it from the keyboard.");
+        RunOnUIThread([&]() { editable->Document->Selection->SetRange(linkStart + 5, linkStart + 5); });
+        {
+            const int before = keyUps->load();
+            TestServices::KeyboardHelper->Enter();
+            VERIFY_IS_TRUE(WaitUntil([&]() { return keyUps->load() > before; }));
+        }
+        // The text services report Enter inside a link as a link activation, which the RichEditBox handles instead of
+        // starting a new paragraph.
+        verifyNotLaunched(editable, initialText, L"Editable, Enter in the link");
+
+        LOG_OUTPUT(L"Read-only: a plain click activates the link.");
+        FocusTestHelper::EnsureFocus(readOnly, xaml::FocusState::Keyboard, 3);
+        hoverAndClick(readOnly, 40);
+        verifyNotLaunched(readOnly, initialText, L"Read-only, click");
+    }
+
 } } } } } }

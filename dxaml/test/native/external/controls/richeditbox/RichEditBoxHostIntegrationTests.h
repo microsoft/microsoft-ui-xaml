@@ -29,6 +29,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Over a RichEditBox hyperlink the island cursor is the I-beam in an editable box without Ctrl and the arrow when the pointer enters the link with Ctrl held or Ctrl is pressed over it; it returns to the I-beam when Ctrl is released or the pointer leaves the link, after which Ctrl over plain text keeps the I-beam. In a read-only box the link shows the arrow without Ctrl and keeps it when Ctrl is released.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyFileSchemeLinkActivationIsNotLaunched)
+            TEST_METHOD_PROPERTY(L"Description", L"Activating a file: hyperlink in a RichEditBox (plain click and Ctrl+click in an editable box, Enter with the caret in the link, click in a read-only box) never launches it: the test window stays in the foreground, the box keeps focus and the document text is unchanged (Enter in the link activates it instead of inserting a paragraph); a plain click in the editable box places the caret inside the link.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }

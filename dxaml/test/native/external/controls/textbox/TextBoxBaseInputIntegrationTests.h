@@ -54,6 +54,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that re-templating a TextBox moves its text view from the old ScrollViewer host into a Grid host as its only child, and that restoring the default template removes the view from the Grid, attaches it to a new ScrollViewer and typing works again.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyXButtonClickDoesNotMoveCaretOrEditText)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that pressing and releasing the first extended mouse button (XButton1) over a focused TextBox raises PointerPressed with IsXButton1Pressed and PointerReleased, while the TextBox keeps focus, text and caret position.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyProgrammaticSelectAfterTextAppendScrollsCaretIntoView)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that when a focused multi-line TextBox gets many more lines and its caret is moved to the end in the same UI tick, the TextBox scrolls so that the caret at the end of the text is inside its viewport.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }

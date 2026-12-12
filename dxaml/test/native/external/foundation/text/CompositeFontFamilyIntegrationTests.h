@@ -29,6 +29,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a number with group and decimal separators in a RichTextBlock Run whose Language uses native digit substitution (bn-BD) is laid out exactly like the same number written with literal Bengali digits at every caret position, including after each separator, and differently from Western digits; and, where the machine has the ks-Arab-IN separators and U+060C font coverage, that in a 'Consolas, Segoe UI' RichTextBlock a ks-Arab-IN Run (decimal '.', group U+060C) lays out '.' with the Consolas advance and ',' with an advance that is not Consolas' (fallback to a font that has U+060C).")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInvalidFontFamilyEscapeFailsMeasure)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that measuring a RichTextBlock (outside the tree) whose FontFamily contains a %nn escape with a character that is not a hex digit (just outside 0-9, a-f and A-F, or a letter beyond f/F) fails with WC_E_HEXDIGIT, while names whose escapes use the boundary digits 0, 9, a, f and F measure successfully to the width of the unescaped family.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }

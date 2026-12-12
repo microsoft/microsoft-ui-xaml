@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <functional>
+#include <string>
 #include <vector>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -302,6 +303,64 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(IsAtEitherEdge(result->insideBackward, result->leading, result->trailing), L"In-cluster position (backward) is drawn at a cluster edge");
             VERIFY_ARE_EQUAL(result->leadingOffset, result->hitAt40);
             VERIFY_ARE_EQUAL(result->trailingOffset, result->hitAt60);
+        }
+    }
+
+    void TextSegmentAnalysisIntegrationTests::VerifyCombiningMarkAfterSubstitutedDigitStaysInItsCluster()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(700, 500), 1.0f);
+
+        // bn-BD substitutes native (Bengali) digits for "0"-"9"; en-US keeps the Western digits. In both, a COMBINING
+        // ACUTE ACCENT after the digit '2' belongs to that digit's cluster.
+        const wchar_t* const languages[] = { L"bn-BD", L"en-US" };
+        xaml_docs::Run^ runs[ARRAYSIZE(languages)] = {};
+        xaml_controls::RichTextBlock^ blocks[ARRAYSIZE(languages)] = {};
+        LoadRoot([&](xaml_controls::StackPanel^ root)
+        {
+            for (size_t i = 0; i < ARRAYSIZE(languages); i++)
+            {
+                blocks[i] = AddRichTextBlock(root, 40, L"Segoe UI");
+                blocks[i]->Language = ref new Platform::String(languages[i]);
+                runs[i] = AppendRun(blocks[i], L"12\u0301x");
+            }
+        });
+
+        for (size_t i = 0; i < ARRAYSIZE(languages); i++)
+        {
+            float leading = 0, trailing = 0, inside = 0, y = 0;
+            int startOffset = 0, endOffset = 0;
+            std::vector<int> hits;
+            RunOnUIThread([&]()
+            {
+                auto at = [&](int offset) { return runs[i]->ContentStart->GetPositionAtOffset(offset, xaml_docs::LogicalDirection::Forward); };
+                const wf::Rect leadingRect = at(1)->GetCharacterRect(xaml_docs::LogicalDirection::Forward);
+                leading = leadingRect.X;
+                y = leadingRect.Y + leadingRect.Height / 2;
+                inside = CaretX(at(2), xaml_docs::LogicalDirection::Forward);
+                trailing = CaretX(at(3), xaml_docs::LogicalDirection::Backward);
+                startOffset = at(1)->Offset;
+                endOffset = at(3)->Offset;
+                for (int step = 1; step < 10; step++)
+                {
+                    hits.push_back(OffsetAtPoint(blocks[i], leading + (trailing - leading) * step / 10.0f, y));
+                }
+            });
+            std::wstring hitList;
+            for (int hit : hits)
+            {
+                hitList += std::to_wstring(hit) + L" ";
+            }
+            LOG_OUTPUT(L"%s: cluster %f-%f (offsets %d-%d), in-cluster caret %f, hits %s", languages[i], leading, trailing, startOffset, endOffset, inside, hitList.c_str());
+
+            VERIFY_IS_GREATER_THAN(trailing - leading, 5.0f);
+            VERIFY_IS_TRUE(IsAtEitherEdge(inside, leading, trailing), L"The position between the digit and its mark is drawn at a cluster edge");
+            for (int hit : hits)
+            {
+                VERIFY_IS_TRUE(hit == startOffset || hit == endOffset, L"Hit testing inside the cluster returns only its boundaries");
+            }
+            VERIFY_ARE_EQUAL(startOffset, hits.front());
+            VERIFY_ARE_EQUAL(endOffset, hits.back());
         }
     }
 
