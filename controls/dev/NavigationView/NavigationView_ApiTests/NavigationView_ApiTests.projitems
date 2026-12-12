@@ -17,5 +17,13 @@
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1Tests.Presenter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1Tests.Recovery.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BExpansionTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BItemPresentationTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BPaneMetricsTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BSelectionProviderTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BTopOverflowTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BPaneLayoutTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BTestHelpers.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BSelectionPeerResolver.cs" />
   </ItemGroup>
 </Project>

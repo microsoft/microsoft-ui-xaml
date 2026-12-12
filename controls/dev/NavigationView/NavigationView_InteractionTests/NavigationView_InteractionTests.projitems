@@ -18,5 +18,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)CommonTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SelectionTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TopModeTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BKeyboardTests.cs" />
   </ItemGroup>
 </Project>
