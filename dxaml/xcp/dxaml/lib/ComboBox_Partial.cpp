@@ -3970,7 +3970,8 @@ _Check_return_ HRESULT ComboBox::ProcessSearch(_In_ WCHAR keyCode)
 
         if (textBoxText.Length() != 0)
         {
-            IFC_RETURN(SearchItemSourceIndex(keyCode, false /*startSearchFromCurrentIndex*/, false /*searchExactMatch*/, foundIndex));
+            // With IsTextSearchEnabled=False the TextBox text is never auto-completed, so it only matches an item with the same text.
+            IFC_RETURN(SearchItemSourceIndex(keyCode, false /*startSearchFromCurrentIndex*/, !IsTextSearchEnabled() /*searchExactMatch*/, foundIndex));
         }
         else
         {
