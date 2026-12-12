@@ -5,10 +5,10 @@
 #include <XamlTailored.h>
 #include <FileLoader.h>
 #include <Utils.h>
-#include <StringUtilities.h>
 #include "ResourceLoadingIntegrationTests.h"
 #include <TestCleanupWrapper.h>
 #include <DisableErrorReportingScopeGuard.h>
+#include <StringUtilities.h>
 #include "CustomResourceLoader.h"
 #include "RootCustomResourceDialog.xaml.h"
 
