@@ -360,4 +360,76 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void ErrorServiceFallbackIntegrationTests::XamlObjectsExposeSupportErrorInfo()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Verifies the COM contract of the ISupportErrorInfo that a XAML object exposes: the owner answers QueryInterface
+        // for it, it reports rich error information for an interface the owner implements, and it belongs to the owner's
+        // COM identity (it answers for itself and forwards every other interface to the owner).
+        auto verifySupportErrorInfo = [](const wchar_t* what, IInspectable* owner, REFIID ownerInterface)
+        {
+            LOG_OUTPUT(L"%s exposes ISupportErrorInfo as part of its COM identity.", what);
+            wrl::ComPtr<IUnknown> ownerIdentity;
+            wrl::ComPtr<IUnknown> ownerInterfacePointer;
+            VERIFY_SUCCEEDED(owner->QueryInterface(IID_PPV_ARGS(&ownerIdentity)));
+            VERIFY_SUCCEEDED(owner->QueryInterface(ownerInterface, reinterpret_cast<void**>(ownerInterfacePointer.GetAddressOf())));
+
+            wrl::ComPtr<ISupportErrorInfo> supportErrorInfo;
+            VERIFY_SUCCEEDED(owner->QueryInterface(IID_PPV_ARGS(&supportErrorInfo)));
+            VERIFY_IS_NOT_NULL(supportErrorInfo.Get());
+            VERIFY_ARE_EQUAL(S_OK, supportErrorInfo->InterfaceSupportsErrorInfo(ownerInterface));
+
+            LOG_OUTPUT(L"  QueryInterface on the ISupportErrorInfo pointer answers ISupportErrorInfo itself.");
+            wrl::ComPtr<ISupportErrorInfo> supportErrorInfoAgain;
+            VERIFY_SUCCEEDED(supportErrorInfo.As(&supportErrorInfoAgain));
+            VERIFY_IS_NOT_NULL(supportErrorInfoAgain.Get());
+            VERIFY_ARE_EQUAL(S_OK, supportErrorInfoAgain->InterfaceSupportsErrorInfo(ownerInterface));
+
+            LOG_OUTPUT(L"  Other interfaces resolve to the owner: same IUnknown identity, same interface pointer.");
+            wrl::ComPtr<IUnknown> identityFromSupportErrorInfo;
+            VERIFY_SUCCEEDED(supportErrorInfo.As(&identityFromSupportErrorInfo));
+            VERIFY_ARE_EQUAL(ownerIdentity.Get(), identityFromSupportErrorInfo.Get());
+            wrl::ComPtr<IUnknown> interfaceFromSupportErrorInfo;
+            VERIFY_SUCCEEDED(supportErrorInfo->QueryInterface(ownerInterface, reinterpret_cast<void**>(interfaceFromSupportErrorInfo.GetAddressOf())));
+            VERIFY_ARE_EQUAL(ownerInterfacePointer.Get(), interfaceFromSupportErrorInfo.Get());
+
+            LOG_OUTPUT(L"  An interface the owner does not implement is not available through ISupportErrorInfo either.");
+            wrl::ComPtr<IUnknown> unsupported;
+            VERIFY_ARE_EQUAL(E_NOINTERFACE, supportErrorInfo->QueryInterface(__uuidof(IStream), reinterpret_cast<void**>(unsupported.GetAddressOf())));
+            VERIFY_IS_NULL(unsupported.Get());
+            VERIFY_ARE_EQUAL(E_NOINTERFACE, owner->QueryInterface(__uuidof(IStream), reinterpret_cast<void**>(unsupported.GetAddressOf())));
+        };
+
+        RunOnUIThread([&]()
+        {
+            auto grid = ref new Grid();
+            grid->Width = 120.0;
+            verifySupportErrorInfo(L"A Grid", reinterpret_cast<IInspectable*>(grid), __uuidof(ABI::Microsoft::UI::Xaml::IUIElement));
+            LOG_OUTPUT(L"The Grid is still usable after its ISupportErrorInfo pointers were released.");
+            VERIFY_ARE_EQUAL(120.0, grid->Width);
+            grid->Width = 64.0;
+            VERIFY_ARE_EQUAL(64.0, grid->Width);
+
+            auto opacityProperty = UIElement::OpacityProperty;
+            verifySupportErrorInfo(L"UIElement.OpacityProperty", reinterpret_cast<IInspectable*>(opacityProperty), __uuidof(ABI::Microsoft::UI::Xaml::IDependencyProperty));
+            LOG_OUTPUT(L"The dependency property is still usable after its ISupportErrorInfo pointers were released.");
+            VERIFY_ARE_EQUAL(1.0, safe_cast<double>(opacityProperty->GetMetadata(UIElement::typeid)->DefaultValue));
+            grid->SetValue(opacityProperty, 0.25);
+            VERIFY_ARE_EQUAL(0.25, grid->Opacity);
+
+            wrl::ComPtr<IActivationFactory> gridFactory;
+            VERIFY_SUCCEEDED(RoGetActivationFactory(wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Controls.Grid").Get(), IID_PPV_ARGS(&gridFactory)));
+            verifySupportErrorInfo(L"The Grid activation factory", gridFactory.Get(), __uuidof(IActivationFactory));
+            LOG_OUTPUT(L"The activation factory still creates Grids after its ISupportErrorInfo pointers were released.");
+            wrl::ComPtr<IInspectable> created;
+            VERIFY_SUCCEEDED(gridFactory->ActivateInstance(&created));
+            VERIFY_IS_NOT_NULL(created.Get());
+            wrl::ComPtr<ABI::Microsoft::UI::Xaml::IUIElement> createdElement;
+            VERIFY_SUCCEEDED(created.As(&createdElement));
+            Platform::String^ createdTypeName = reinterpret_cast<Platform::Object^>(created.Get())->GetType()->FullName;
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Microsoft.UI.Xaml.Controls.Grid"), createdTypeName);
+        });
+    }
+
 } } } } } }

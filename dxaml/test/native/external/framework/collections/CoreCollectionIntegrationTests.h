@@ -46,7 +46,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DependencyObjectCollectionRejectsNullAndAssociatedItems)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that DependencyObjectCollection rejects SetAt/InsertAt of a null item, SetAt of an element that is already a child of a panel, and SetAt past the end, without changing the collection or raising VectorChanged.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that DependencyObjectCollection rejects SetAt/InsertAt of a null item, SetAt of an element that is already a child of a panel, SetAt past the end, InsertAt past the end and RemoveAt at Size (E_INVALIDARG), without changing the collection or raising VectorChanged.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DependencyObjectCollectionHoldsEasingFunctionItems)

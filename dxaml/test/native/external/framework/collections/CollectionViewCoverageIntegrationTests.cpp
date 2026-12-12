@@ -648,4 +648,95 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void CollectionViewCoverageIntegrationTests::ViewCustomPropertiesAreReadOnly()
+    {
+        TestCleanupWrapper cleanup;
+        LoadEmptyContent();
+
+        RunOnUIThread([]()
+        {
+            auto items = MakeVector({ L"a", L"b", L"c" });
+            auto view = MakeView(items);
+            auto groupedView = MakeView(MakeGroups(), true);
+            VERIFY_IS_TRUE(view->MoveCurrentToPosition(1));
+            VerifyCurrent(view, 1, items->GetAt(1));
+
+            auto provider = safe_cast<xaml_data::ICustomPropertyProvider^>(view);
+            struct Expected { const wchar_t* name; const wchar_t* typeName; };
+            const Expected expectedProperties[] = {
+                { L"CurrentItem", L"Object" },
+                { L"CurrentPosition", L"Int32" },
+                { L"IsCurrentAfterLast", L"Boolean" },
+                { L"IsCurrentBeforeFirst", L"Boolean" },
+            };
+
+            for (const auto& expected : expectedProperties)
+            {
+                LOG_OUTPUT(L"View property %s is a read-only %s property whose writers and indexers are not implemented.", expected.name, expected.typeName);
+                auto property = provider->GetCustomProperty(ref new Platform::String(expected.name));
+                VERIFY_IS_NOT_NULL(property);
+                VerifyText(ref new Platform::String(expected.name), property->Name);
+                VerifyText(ref new Platform::String(expected.typeName), property->Type.Name);
+                VERIFY_ARE_EQUAL(static_cast<int>(wxaml_interop::TypeKind::Primitive), static_cast<int>(property->Type.Kind));
+                VERIFY_IS_TRUE(property->CanRead);
+                VERIFY_IS_FALSE(property->CanWrite);
+
+                Platform::Object^ indexedValue = Str(L"unset");
+                Platform::Object^ newPosition = ref new Platform::Box<int>(2);
+                Platform::Object^ index = ref new Platform::Box<int>(0);
+                VERIFY_ARE_EQUAL(E_NOTIMPL, CaptureHResult([property, view, newPosition]() { property->SetValue(view, newPosition); }));
+                VERIFY_ARE_EQUAL(E_NOTIMPL, CaptureHResult([property, view, index, &indexedValue]() { indexedValue = property->GetIndexedValue(view, index); }));
+                VERIFY_ARE_EQUAL(E_NOTIMPL, CaptureHResult([property, view, newPosition, index]() { property->SetIndexedValue(view, newPosition, index); }));
+                VerifyText(L"unset", safe_cast<Platform::String^>(indexedValue));
+
+                LOG_OUTPUT(L"The rejected writes leave the view's currency unchanged.");
+                VerifyCurrent(view, 1, items->GetAt(1));
+                VERIFY_IS_FALSE(view->IsCurrentAfterLast);
+                VERIFY_IS_FALSE(view->IsCurrentBeforeFirst);
+                VerifyText(L"a,b,c", Join(view));
+            }
+
+            LOG_OUTPUT(L"The readable values still report the view's currency.");
+            VERIFY_IS_TRUE(IsSameObject(items->GetAt(1), provider->GetCustomProperty(L"CurrentItem")->GetValue(view)));
+            VERIFY_ARE_EQUAL(1, safe_cast<int>(provider->GetCustomProperty(L"CurrentPosition")->GetValue(view)));
+
+            LOG_OUTPUT(L"A collection view group's Group property is read-only as well.");
+            auto group = groupedView->CollectionGroups->GetAt(0);
+            auto groupProperty = safe_cast<xaml_data::ICustomPropertyProvider^>(group)->GetCustomProperty(L"Group");
+            VERIFY_IS_NOT_NULL(groupProperty);
+            auto groupKey = groupProperty->GetValue(group);
+            VERIFY_IS_NOT_NULL(groupKey);
+            VERIFY_IS_FALSE(groupProperty->CanWrite);
+            VERIFY_ARE_EQUAL(E_NOTIMPL, CaptureHResult([groupProperty, group]() { groupProperty->SetValue(group, Str(L"other")); }));
+            VERIFY_IS_TRUE(IsSameObject(groupKey, groupProperty->GetValue(group)));
+            VerifyText(L"x,y", Join(safe_cast<xaml_data::ICollectionViewGroup^>(group)->GroupItems));
+
+            LOG_OUTPUT(L"The property object is a COM object that answers QueryInterface for ICustomProperty and for every IID it reports.");
+            Platform::Object^ propertyObject = provider->GetCustomProperty(L"CurrentItem");
+            auto propertyInspectable = reinterpret_cast<IInspectable*>(propertyObject);
+            const GUID iidCustomProperty = __uuidof(xaml_data::ICustomProperty^);
+            Microsoft::WRL::ComPtr<IUnknown> customPropertyInterface;
+            VERIFY_SUCCEEDED(propertyInspectable->QueryInterface(iidCustomProperty, reinterpret_cast<void**>(customPropertyInterface.GetAddressOf())));
+            VERIFY_IS_NOT_NULL(customPropertyInterface.Get());
+            Microsoft::WRL::ComPtr<IUnknown> identity;
+            Microsoft::WRL::ComPtr<IUnknown> identityFromInterface;
+            VERIFY_SUCCEEDED(propertyInspectable->QueryInterface(IID_PPV_ARGS(&identity)));
+            VERIFY_SUCCEEDED(customPropertyInterface.As(&identityFromInterface));
+            VERIFY_ARE_EQUAL(identity.Get(), identityFromInterface.Get());
+
+            ULONG iidCount = 0;
+            IID* iids = nullptr;
+            VERIFY_SUCCEEDED(propertyInspectable->GetIids(&iidCount, &iids));
+            auto freeIids = wil::scope_exit([&iids]() { ::CoTaskMemFree(iids); });
+            bool listsCustomProperty = false;
+            for (ULONG i = 0; i < iidCount; ++i)
+            {
+                listsCustomProperty = listsCustomProperty || (iids[i] == iidCustomProperty);
+                Microsoft::WRL::ComPtr<IUnknown> reported;
+                VERIFY_SUCCEEDED(propertyInspectable->QueryInterface(iids[i], reinterpret_cast<void**>(reported.GetAddressOf())));
+            }
+            VERIFY_IS_TRUE(listsCustomProperty);
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Framework::Collections

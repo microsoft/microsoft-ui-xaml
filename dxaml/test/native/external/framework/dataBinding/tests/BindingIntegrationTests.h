@@ -529,6 +529,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verify that a RelativeSource TemplatedParent binding on an element without a templated parent resolves to an empty source and uses FallbackValue, while the same binding inside a ControlTemplate reads the templated parent.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(BoundFlyoutPlacementIsHonoredLikeLocalPlacement)
+                TEST_METHOD_PROPERTY(L"Description", L"A Flyout whose Placement is bound to Right reports Right and opens with its content to the right of the target, overlapping it vertically, at exactly the position and size of a Flyout with a local Right placement.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(LocalValueSetWhileAttachingBindingIsReplacedByBindingValue)
+                TEST_METHOD_PROPERTY(L"Description", L"A converter that sets the target's Tag while a Tag binding is being set is called once and sees its local value applied; once SetBinding returns, Tag is the bound source object and the binding expression is attached.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
         private:
         };
 

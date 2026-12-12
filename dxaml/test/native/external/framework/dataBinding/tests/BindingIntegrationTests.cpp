@@ -22,6 +22,7 @@
 #include <DataStructureHolder.h>
 #include <CustomTypeMetadataProvider.h>
 #include <Converter.h>
+#include "..\..\FrameworkTestHelpers.h"
 
 using namespace Platform;
 using namespace ::Windows::Foundation;
@@ -7479,6 +7480,187 @@ namespace Framework { namespace DataBinding {
             VERIFY_IS_NOT_NULL(templateRootTag);
             VERIFY_ARE_STRINGS_EQUAL(L"parentTag", templateRootTag->Data());
         });
+    }
+
+    void BindingIntegrationTests::BoundFlyoutPlacementIsHonoredLikeLocalPlacement()
+    {
+        TestCleanupWrapper cleanup;
+
+        Canvas^ root = nullptr;
+        Button^ target = nullptr;
+        RunOnUIThread([&]()
+        {
+            root = ref new Canvas();
+            target = ref new Button();
+            target->Content = L"target";
+            target->Width = 100;
+            target->Height = 40;
+            Canvas::SetLeft(target, 40);
+            Canvas::SetTop(target, 200);
+            root->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Opens a flyout whose Placement is Right (through a binding or a local value) and returns the bounds of its
+        // content relative to the target button.
+        auto showAndMeasure = [&](bool bindPlacement) -> Rect
+        {
+            Flyout^ flyout = nullptr;
+            Border^ content = nullptr;
+            auto openedEvent = std::make_shared<Event>();
+            auto closedEvent = std::make_shared<Event>();
+            auto openedRegistration = CreateSafeEventRegistration(FlyoutBase, Opened);
+            auto closedRegistration = CreateSafeEventRegistration(FlyoutBase, Closed);
+            Rect bounds = {};
+            FlyoutPlacementMode placementBeforeShow = FlyoutPlacementMode::Top;
+
+            RunOnUIThread([&]()
+            {
+                flyout = ref new Flyout();
+                content = ref new Border();
+                content->Width = 100;
+                content->Height = 50;
+                flyout->Content = content;
+                if (bindPlacement)
+                {
+                    auto binding = ref new Binding();
+                    binding->Source = FlyoutPlacementMode::Right;
+                    BindingOperations::SetBinding(flyout, FlyoutBase::PlacementProperty, binding);
+                }
+                else
+                {
+                    flyout->Placement = FlyoutPlacementMode::Right;
+                }
+                placementBeforeShow = flyout->Placement;
+                openedRegistration.Attach(flyout, [openedEvent]() { openedEvent->Set(); });
+                closedRegistration.Attach(flyout, [closedEvent]() { closedEvent->Set(); });
+                flyout->ShowAt(target);
+            });
+            openedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto origin = content->TransformToVisual(target)->TransformPoint(Point(0, 0));
+                bounds = Rect(origin.X, origin.Y, static_cast<float>(content->ActualWidth), static_cast<float>(content->ActualHeight));
+                LOG_OUTPUT(L"%s placement: content at (%f, %f) size %f x %f relative to the target.", bindPlacement ? L"Bound" : L"Local",
+                    bounds.X, bounds.Y, bounds.Width, bounds.Height);
+                flyout->Hide();
+            });
+            closedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                openedRegistration.Detach();
+                closedRegistration.Detach();
+                flyout = nullptr;
+                content = nullptr;
+            });
+            VERIFY_ARE_EQUAL(static_cast<int>(FlyoutPlacementMode::Right), static_cast<int>(placementBeforeShow));
+            return bounds;
+        };
+
+        const Rect bound = showAndMeasure(true);
+        const Rect local = showAndMeasure(false);
+
+        LOG_OUTPUT(L"A bound Right placement opens the flyout to the right of the target, overlapping it vertically.");
+        VERIFY_ARE_EQUAL(100.0f, bound.Width);
+        VERIFY_ARE_EQUAL(50.0f, bound.Height);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(bound.X, 100.0f);
+        VERIFY_IS_LESS_THAN(bound.Y, 40.0f);
+        VERIFY_IS_GREATER_THAN(bound.Y + bound.Height, 0.0f);
+
+        LOG_OUTPUT(L"The bound placement positions the flyout exactly like the same local placement.");
+        VERIFY_ARE_EQUAL(local.X, bound.X);
+        VERIFY_ARE_EQUAL(local.Y, bound.Y);
+        VERIFY_ARE_EQUAL(local.Width, bound.Width);
+        VERIFY_ARE_EQUAL(local.Height, bound.Height);
+
+        RunOnUIThread([&]()
+        {
+            root = nullptr;
+            target = nullptr;
+        });
+    }
+
+    // Sets the binding target's Tag the first time it converts a value, while the binding is being attached.
+    ref class TagSettingConverter sealed : public IValueConverter
+    {
+    public:
+        TagSettingConverter(FrameworkElement^ target, Object^ valueToSet)
+            : m_target(target)
+            , m_valueToSet(valueToSet)
+        {
+        }
+
+        property int ConvertCount
+        {
+            int get() { return m_convertCount; }
+        }
+
+        property bool TargetTagWasSet
+        {
+            bool get() { return m_targetTagWasSet; }
+        }
+
+        virtual Object^ Convert(Object^ value, wxaml_interop::TypeName, Object^, String^)
+        {
+            ++m_convertCount;
+            auto target = m_target.Resolve<FrameworkElement>();
+            if (m_convertCount == 1 && target)
+            {
+                // The untyped DependencyObject.SetValue goes through the framework's local-value path, which finds the entry that the binding being attached has already created.
+                target->SetValue(FrameworkElement::TagProperty, m_valueToSet);
+                m_targetTagWasSet = Helpers::AreSameObject(target->Tag, m_valueToSet);
+            }
+            return value;
+        }
+
+        virtual Object^ ConvertBack(Object^ value, wxaml_interop::TypeName, Object^, String^)
+        {
+            return value;
+        }
+
+    private:
+        Platform::WeakReference m_target;
+        Object^ m_valueToSet;
+        int m_convertCount = 0;
+        bool m_targetTagWasSet = false;
+    };
+
+    void BindingIntegrationTests::LocalValueSetWhileAttachingBindingIsReplacedByBindingValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        int convertCount = 0;
+        bool targetTagWasSet = false;
+        bool tagIsBindingValue = false;
+        bool hasBindingExpression = false;
+
+        RunOnUIThread([&]()
+        {
+            auto target = ref new Border();
+            auto bindingValue = ref new Border();
+            auto converter = ref new TagSettingConverter(target, ref new Border());
+
+            auto binding = ref new Binding();
+            binding->Source = bindingValue;
+            binding->Converter = converter;
+            target->SetBinding(FrameworkElement::TagProperty, binding);
+
+            convertCount = converter->ConvertCount;
+            targetTagWasSet = converter->TargetTagWasSet;
+            tagIsBindingValue = Helpers::AreSameObject(target->Tag, bindingValue);
+            hasBindingExpression = target->GetBindingExpression(FrameworkElement::TagProperty) != nullptr;
+        });
+
+        LOG_OUTPUT(L"Convert was called %d time(s) while the binding was set.", convertCount);
+        VERIFY_ARE_EQUAL(1, convertCount);
+        VERIFY_IS_TRUE(targetTagWasSet);
+        VERIFY_IS_TRUE(tagIsBindingValue);
+        VERIFY_IS_TRUE(hasBindingExpression);
     }
 
 } } } } } }

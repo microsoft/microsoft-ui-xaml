@@ -45,6 +45,11 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Verifies effective sound modes and requests spatial interaction sounds for hyperlinks, flyouts with and without content and restricted elements.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(EffectiveSoundModeOfInlineUIContainerChild)
+        TEST_METHOD_PROPERTY(L"Description", L"The effective sound mode of a Button appended through an InlineUIContainer to a live RichTextBlock inside a ContentControl with ElementSoundMode Off can be queried before the next layout pass, and is Off after layout; the ContentControl itself reports Off.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(SoundNodeCallbackAndShutdownWithActiveWorker)
         TEST_METHOD_PROPERTY(L"Description", L"Sets and clears the playing-sound test hook before and while the sound worker runs, replays the Focus sound, and shuts XAML down while the worker is running; the new XAML core has the default player settings.")
     END_TEST_METHOD()

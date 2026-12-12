@@ -58,5 +58,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DisconnectedDependencyObjectHasNoDispatcher)
+            TEST_METHOD_PROPERTY(L"Description", L"A live Grid reports the UI thread's DispatcherQueue; after XAML shuts down while the test still holds the Grid, reading its Dispatcher and DispatcherQueue from the test thread succeeds and returns null for both, and the Grid is released off the UI thread.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
     };
 } } } } } }

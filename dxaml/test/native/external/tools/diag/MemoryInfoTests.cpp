@@ -394,5 +394,100 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         }
 
+        void MemoryInfoTests::TestMemoryInfoTearoffForwardsIdentityToOwner()
+        {
+            TestCleanupWrapper cleanup;
+
+            static const wchar_t markup[] =
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>"
+                L"    <Border>"
+                L"        <Rectangle Width='10' Height='10' Fill='Red' />"
+                L"    </Border>"
+                L"    <TextBlock>Text</TextBlock>"
+                L"</Grid>";
+
+            xaml_controls::Grid^ rootGrid;
+            RunOnUIThread([&]() {
+                rootGrid = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(Platform::StringReference(markup)));
+                TestServices::WindowHelper->WindowContent = rootGrid;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]() {
+                auto memoryInfo = safe_cast<xaml::IMemoryInfoPrivate^>(rootGrid);
+                auto ownerInspectable = reinterpret_cast<IInspectable*>(rootGrid);
+                auto memoryInfoInspectable = reinterpret_cast<IInspectable*>(memoryInfo);
+
+                LOG_OUTPUT(L"The IMemoryInfoPrivate pointer resolves IUnknown and IReferenceTracker to the Grid's pointers.");
+                Microsoft::WRL::ComPtr<IUnknown> ownerIdentity;
+                Microsoft::WRL::ComPtr<IUnknown> identityFromMemoryInfo;
+                VERIFY_SUCCEEDED(ownerInspectable->QueryInterface(IID_PPV_ARGS(&ownerIdentity)));
+                VERIFY_SUCCEEDED(memoryInfoInspectable->QueryInterface(IID_PPV_ARGS(&identityFromMemoryInfo)));
+                VERIFY_ARE_EQUAL(ownerIdentity.Get(), identityFromMemoryInfo.Get());
+
+                Microsoft::WRL::ComPtr<IReferenceTracker> ownerTracker;
+                Microsoft::WRL::ComPtr<IReferenceTracker> trackerFromMemoryInfo;
+                VERIFY_SUCCEEDED(ownerInspectable->QueryInterface(IID_PPV_ARGS(&ownerTracker)));
+                VERIFY_SUCCEEDED(memoryInfoInspectable->QueryInterface(IID_PPV_ARGS(&trackerFromMemoryInfo)));
+                VERIFY_ARE_EQUAL(ownerTracker.Get(), trackerFromMemoryInfo.Get());
+
+                LOG_OUTPUT(L"QueryInterface on it for IMemoryInfoPrivate returns a working pointer of the same object.");
+                Microsoft::WRL::ComPtr<IUnknown> memoryInfoFromMemoryInfo;
+                VERIFY_SUCCEEDED(memoryInfoInspectable->QueryInterface(__uuidof(xaml::IMemoryInfoPrivate^), reinterpret_cast<void**>(memoryInfoFromMemoryInfo.GetAddressOf())));
+                VERIFY_IS_NOT_NULL(memoryInfoFromMemoryInfo.Get());
+                Microsoft::WRL::ComPtr<IUnknown> identityFromRequeried;
+                VERIFY_SUCCEEDED(memoryInfoFromMemoryInfo.As(&identityFromRequeried));
+                VERIFY_ARE_EQUAL(ownerIdentity.Get(), identityFromRequeried.Get());
+
+                Microsoft::WRL::ComPtr<IReferenceTrackerManager> manager;
+                VERIFY_SUCCEEDED(ownerTracker->GetReferenceTrackerManager(manager.ReleaseAndGetAddressOf()));
+                {
+                    LOG_OUTPUT(L"Both pointers count the Grid and its three descendant elements.");
+                    VERIFY_SUCCEEDED(manager->ReferenceTrackingStarted());
+                    auto guard = wil::scope_exit([manager] { THROW_IF_FAILED(manager->ReferenceTrackingCompleted()); });
+                    VERIFY_ARE_EQUAL(memoryInfo->GetCountOfDescendantUIElements(), 4ull);
+                }
+                {
+                    VERIFY_SUCCEEDED(manager->ReferenceTrackingStarted());
+                    auto guard = wil::scope_exit([manager] { THROW_IF_FAILED(manager->ReferenceTrackingCompleted()); });
+                    VERIFY_ARE_EQUAL(reinterpret_cast<xaml::IMemoryInfoPrivate^>(memoryInfoFromMemoryInfo.Get())->GetCountOfDescendantUIElements(), 4ull);
+                }
+
+                LOG_OUTPUT(L"Its IInspectable methods answer for the Grid.");
+                Microsoft::WRL::Wrappers::HString ownerClassName;
+                Microsoft::WRL::Wrappers::HString memoryInfoClassName;
+                VERIFY_SUCCEEDED(ownerInspectable->GetRuntimeClassName(ownerClassName.GetAddressOf()));
+                VERIFY_SUCCEEDED(memoryInfoInspectable->GetRuntimeClassName(memoryInfoClassName.GetAddressOf()));
+                VERIFY_ARE_EQUAL(0, wcscmp(L"Microsoft.UI.Xaml.Controls.Grid", ownerClassName.GetRawBuffer(nullptr)));
+                VERIFY_ARE_EQUAL(0, wcscmp(ownerClassName.GetRawBuffer(nullptr), memoryInfoClassName.GetRawBuffer(nullptr)));
+
+                TrustLevel ownerTrust = PartialTrust;
+                TrustLevel memoryInfoTrust = PartialTrust;
+                VERIFY_SUCCEEDED(ownerInspectable->GetTrustLevel(&ownerTrust));
+                VERIFY_SUCCEEDED(memoryInfoInspectable->GetTrustLevel(&memoryInfoTrust));
+                VERIFY_ARE_EQUAL(static_cast<int>(ownerTrust), static_cast<int>(memoryInfoTrust));
+
+                ULONG ownerIidCount = 0;
+                IID* ownerIids = nullptr;
+                ULONG memoryInfoIidCount = 0;
+                IID* memoryInfoIids = nullptr;
+                auto freeIids = wil::scope_exit([&]() { ::CoTaskMemFree(ownerIids); ::CoTaskMemFree(memoryInfoIids); });
+                VERIFY_SUCCEEDED(ownerInspectable->GetIids(&ownerIidCount, &ownerIids));
+                VERIFY_SUCCEEDED(memoryInfoInspectable->GetIids(&memoryInfoIidCount, &memoryInfoIids));
+                VERIFY_IS_GREATER_THAN(ownerIidCount, 0u);
+                VERIFY_ARE_EQUAL(ownerIidCount, memoryInfoIidCount);
+                for (ULONG i = 0; i < memoryInfoIidCount && i < ownerIidCount; ++i)
+                {
+                    VERIFY_IS_TRUE(ownerIids[i] == memoryInfoIids[i]);
+                    Microsoft::WRL::ComPtr<IUnknown> reported;
+                    VERIFY_SUCCEEDED(memoryInfoInspectable->QueryInterface(memoryInfoIids[i], reinterpret_cast<void**>(reported.GetAddressOf())));
+                }
+            });
+
+            RunOnUIThread([&]() {
+                rootGrid = nullptr;
+            });
+        }
+
     }
 } } } } }

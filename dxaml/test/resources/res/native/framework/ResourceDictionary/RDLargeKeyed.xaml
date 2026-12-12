@@ -1,0 +1,46 @@
+﻿<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<!-- 40 keyed items: large enough (at least 128 parser nodes, all keyed) for the dictionary items to be deferred. -->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="LargeSourceBrush0" Color="Red" />
+    <SolidColorBrush x:Key="LargeSourceBrush1" Color="Green" />
+    <SolidColorBrush x:Key="LargeSourceBrush2" Color="Blue" />
+    <SolidColorBrush x:Key="LargeSourceBrush3" Color="Orange" />
+    <SolidColorBrush x:Key="LargeSourceBrush4" Color="Purple" />
+    <SolidColorBrush x:Key="LargeSourceBrush5" Color="Yellow" />
+    <SolidColorBrush x:Key="LargeSourceBrush6" Color="Cyan" />
+    <SolidColorBrush x:Key="LargeSourceBrush7" Color="Magenta" />
+    <SolidColorBrush x:Key="LargeSourceBrush8" Color="Red" />
+    <SolidColorBrush x:Key="LargeSourceBrush9" Color="Green" />
+    <SolidColorBrush x:Key="LargeSourceBrush10" Color="Blue" />
+    <SolidColorBrush x:Key="LargeSourceBrush11" Color="Orange" />
+    <SolidColorBrush x:Key="LargeSourceBrush12" Color="Purple" />
+    <SolidColorBrush x:Key="LargeSourceBrush13" Color="Yellow" />
+    <SolidColorBrush x:Key="LargeSourceBrush14" Color="Cyan" />
+    <SolidColorBrush x:Key="LargeSourceBrush15" Color="Magenta" />
+    <SolidColorBrush x:Key="LargeSourceBrush16" Color="Red" />
+    <SolidColorBrush x:Key="LargeSourceBrush17" Color="Green" />
+    <SolidColorBrush x:Key="LargeSourceBrush18" Color="Blue" />
+    <SolidColorBrush x:Key="LargeSourceBrush19" Color="Orange" />
+    <SolidColorBrush x:Key="LargeSourceBrush20" Color="Purple" />
+    <SolidColorBrush x:Key="LargeSourceBrush21" Color="Yellow" />
+    <SolidColorBrush x:Key="LargeSourceBrush22" Color="Cyan" />
+    <SolidColorBrush x:Key="LargeSourceBrush23" Color="Magenta" />
+    <SolidColorBrush x:Key="LargeSourceBrush24" Color="Red" />
+    <SolidColorBrush x:Key="LargeSourceBrush25" Color="Green" />
+    <SolidColorBrush x:Key="LargeSourceBrush26" Color="Blue" />
+    <SolidColorBrush x:Key="LargeSourceBrush27" Color="Orange" />
+    <SolidColorBrush x:Key="LargeSourceBrush28" Color="Purple" />
+    <SolidColorBrush x:Key="LargeSourceBrush29" Color="Yellow" />
+    <SolidColorBrush x:Key="LargeSourceBrush30" Color="Cyan" />
+    <SolidColorBrush x:Key="LargeSourceBrush31" Color="Magenta" />
+    <SolidColorBrush x:Key="LargeSourceBrush32" Color="Red" />
+    <SolidColorBrush x:Key="LargeSourceBrush33" Color="Green" />
+    <SolidColorBrush x:Key="LargeSourceBrush34" Color="Blue" />
+    <SolidColorBrush x:Key="LargeSourceBrush35" Color="Orange" />
+    <SolidColorBrush x:Key="LargeSourceBrush36" Color="Purple" />
+    <SolidColorBrush x:Key="LargeSourceBrush37" Color="Yellow" />
+    <SolidColorBrush x:Key="LargeSourceBrush38" Color="Cyan" />
+    <SolidColorBrush x:Key="LargeSourceBrush39" Color="Magenta" />
+</ResourceDictionary>

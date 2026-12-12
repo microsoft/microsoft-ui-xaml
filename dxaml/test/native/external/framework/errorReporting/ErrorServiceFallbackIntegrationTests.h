@@ -43,6 +43,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"a dictionary without a Source accepts them and the sourced dictionary still accepts merged dictionaries.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(XamlObjectsExposeSupportErrorInfo)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"A Grid, the UIElement.OpacityProperty dependency property and the Grid activation factory answer QueryInterface "
+                L"for ISupportErrorInfo; InterfaceSupportsErrorInfo returns S_OK for an interface the owner implements; the "
+                L"ISupportErrorInfo pointer answers ISupportErrorInfo again, resolves IUnknown and the owner's interface to the "
+                L"owner's pointers and rejects an interface the owner lacks with E_NOINTERFACE; each owner stays usable afterwards.")
+        END_TEST_METHOD()
+
     private:
         void RunUnhandledImageFailureScenario(bool imageHandlesFailure);
     };

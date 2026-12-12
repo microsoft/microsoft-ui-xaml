@@ -37,6 +37,11 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ElementInResourceDictionaryArrangesLeftToRight)
+        TEST_METHOD_PROPERTY(L"Description", L"A Border whose only parent is a ResourceDictionary measures and arranges to its 50x20 size at the origin and reports FlowDirection LeftToRight.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
 private:
     void LayoutRoundingIncludesMarginsCommon();
 };

@@ -8,6 +8,7 @@
 #include <wil/result_macros.h>
 #include <SafeEventRegistration.h>
 #include <TestEvent.h>
+#include "..\..\FrameworkTestHelpers.h"
 
 using namespace Platform;
 using namespace ::Windows::Foundation;
@@ -369,6 +370,71 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             LOG_OUTPUT(L"Shutting down xaml...");
             TestServices::WindowHelper->ShutdownXaml();
             LOG_OUTPUT(L"Shutdown complete.");
+        }
+
+        void LoadUnloadTests::DependencyObjectCollectionValueLeavesTreeWithOwner()
+        {
+            TestCleanupWrapper cleanup;
+
+            xaml_controls::StackPanel^ rootPanel = nullptr;
+            xaml_controls::Button^ button = nullptr;
+            xaml::DependencyObjectCollection^ describedBy = nullptr;
+            auto loadedEvent = std::make_shared<Event>();
+            auto unloadedEvent = std::make_shared<Event>();
+            auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::Button, Loaded);
+            auto unloadedRegistration = CreateSafeEventRegistration(xaml_controls::Button, Unloaded);
+
+            RunOnUIThread([&]()
+            {
+                rootPanel = ref new xaml_controls::StackPanel();
+                button = ref new xaml_controls::Button();
+                button->Content = L"Described";
+                describedBy = ref new xaml::DependencyObjectCollection();
+                describedBy->Append(ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red));
+                button->SetValue(xaml_automation::AutomationProperties::DescribedByProperty, describedBy);
+                loadedRegistration.Attach(button, [loadedEvent]() { loadedEvent->Set(); });
+                unloadedRegistration.Attach(button, [unloadedEvent]() { unloadedEvent->Set(); });
+                rootPanel->Children->Append(button);
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            loadedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"Removing the button takes its DescribedBy collection out of the live tree.");
+            RunOnUIThread([&]()
+            {
+                rootPanel->Children->Clear();
+            });
+            unloadedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            bool sameCollection = false;
+            unsigned int itemCount = 0;
+            bool sameAfterReload = false;
+            RunOnUIThread([&]()
+            {
+                sameCollection = Helpers::AreSameObject(xaml_automation::AutomationProperties::GetDescribedBy(button), describedBy);
+                itemCount = describedBy->Size;
+                loadedEvent->Reset();
+                rootPanel->Children->Append(button);
+            });
+            loadedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                sameAfterReload = Helpers::AreSameObject(xaml_automation::AutomationProperties::GetDescribedBy(button), describedBy);
+                loadedRegistration.Detach();
+                unloadedRegistration.Detach();
+                TestServices::WindowHelper->WindowContent = nullptr;
+                describedBy = nullptr;
+                button = nullptr;
+                rootPanel = nullptr;
+            });
+
+            VERIFY_IS_TRUE(sameCollection);
+            VERIFY_ARE_EQUAL(1u, itemCount);
+            VERIFY_IS_TRUE(sameAfterReload);
         }
 
 } } } } } }

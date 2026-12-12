@@ -43,6 +43,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that private IMemoryInfoPrivate::GetEstimatedSizeOfDescendantImages returns the expected values when software rasterization is used.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TestMemoryInfoTearoffForwardsIdentityToOwner)
+                TEST_METHOD_PROPERTY(L"Description", L"A Grid's IMemoryInfoPrivate pointer resolves IUnknown, IReferenceTracker and IMemoryInfoPrivate within the Grid's COM identity (both IMemoryInfoPrivate pointers count the Grid and its three descendants), and answers GetRuntimeClassName, GetTrustLevel and GetIids like the Grid.")
+            END_TEST_METHOD()
+
         private:
             void TestGetEstimatedSizeOfDescendantImages_Helper(bool useHdr);
         };

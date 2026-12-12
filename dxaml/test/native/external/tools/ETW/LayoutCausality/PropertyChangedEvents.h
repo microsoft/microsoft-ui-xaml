@@ -53,5 +53,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(UpdateRenderTransformOriginTracesPropertyChanged)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Changing the Point-valued RenderTransformOrigin of a live Rectangle traces exactly one PropertyChanged event and no measure or arrange invalidation, and the new origin is stored")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
     };
 } } } } } } } 

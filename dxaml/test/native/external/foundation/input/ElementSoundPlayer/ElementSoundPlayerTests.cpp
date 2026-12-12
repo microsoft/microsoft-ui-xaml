@@ -430,6 +430,71 @@ void ElementSoundPlayerTests::InteractionSoundsForTextElementsAndFlyouts()
     });
 }
 
+void ElementSoundPlayerTests::EffectiveSoundModeOfInlineUIContainerChild()
+{
+    TestCleanupWrapper cleanup;
+
+    xaml::IElementSoundPlayerStaticsPrivate^ soundPlayerPrivate = nullptr;
+    xaml_controls::StackPanel^ root = nullptr;
+    xaml_docs::Paragraph^ paragraph = nullptr;
+    xaml_controls::Button^ inlineButton = nullptr;
+    xaml::ElementSoundMode modeBeforeLayout = xaml::ElementSoundMode::Default;
+    xaml::ElementSoundMode modeAfterLayout = xaml::ElementSoundMode::Default;
+    xaml::ElementSoundMode modeOfSilentParent = xaml::ElementSoundMode::Default;
+
+    RunOnUIThread([&]()
+    {
+        Platform::Object^ factory = nullptr;
+        VERIFY_SUCCEEDED(::Windows::Foundation::GetActivationFactory(
+            Microsoft::WRL::Wrappers::HStringReference(L"Microsoft.UI.Xaml.ElementSoundPlayer").Get(),
+            reinterpret_cast<IInspectable**>(&factory)));
+        soundPlayerPrivate = dynamic_cast<xaml::IElementSoundPlayerStaticsPrivate^>(factory);
+        VERIFY_IS_NOT_NULL(soundPlayerPrivate);
+
+        root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+            L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"  <ContentControl x:Name='silentParent' ElementSoundMode='Off'>"
+            L"    <RichTextBlock>"
+            L"      <Paragraph x:Name='paragraph'><Run Text='Text '/></Paragraph>"
+            L"    </RichTextBlock>"
+            L"  </ContentControl>"
+            L"</StackPanel>"));
+        paragraph = safe_cast<xaml_docs::Paragraph^>(root->FindName(L"paragraph"));
+        TestServices::WindowHelper->WindowContent = root;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        modeOfSilentParent = soundPlayerPrivate->GetEffectiveSoundMode(safe_cast<xaml::DependencyObject^>(root->FindName(L"silentParent")));
+
+        // Until the next layout pass hosts it in the RichTextBlock, the new button's parent is its InlineUIContainer,
+        // which is not a UIElement, so the walk up to find a restrictive ancestor starts with text elements.
+        inlineButton = ref new xaml_controls::Button();
+        inlineButton->Content = L"Inline";
+        auto container = ref new xaml_docs::InlineUIContainer();
+        container->Child = inlineButton;
+        paragraph->Inlines->Append(container);
+        modeBeforeLayout = soundPlayerPrivate->GetEffectiveSoundMode(inlineButton);
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        modeAfterLayout = soundPlayerPrivate->GetEffectiveSoundMode(inlineButton);
+
+        inlineButton = nullptr;
+        paragraph = nullptr;
+        root = nullptr;
+        soundPlayerPrivate = nullptr;
+    });
+
+    VERIFY_ARE_EQUAL(xaml::ElementSoundMode::Off, modeOfSilentParent);
+    // The query before layout must succeed; whether the walk already reaches the silent ContentControl depends on when the
+    // child becomes active, so the value is only logged.
+    LOG_OUTPUT(L"Effective sound mode before layout: %d", static_cast<int>(modeBeforeLayout));
+    VERIFY_ARE_EQUAL(xaml::ElementSoundMode::Off, modeAfterLayout);
+}
 void ElementSoundPlayerTests::SoundNodeCallbackAndShutdownWithActiveWorker()
 {
     TestCleanupWrapper cleanup;

@@ -170,6 +170,7 @@
     <ClInclude Include="dataBinding\tests\DefaultValueConverterIntegrationTests.h" />
     <ClInclude Include="deferral\VisualStateGroupCollectionCustomWriterBasicTests.h" />
     <ClInclude Include="flyweight\FlyweightTests.h" />
+    <ClInclude Include="FrameworkTestHelpers.h" />
     <ClInclude Include="layering\Layering.CustomTypes.h" />
     <ClInclude Include="layering\FrameworkElementExTests.h" />
     <ClInclude Include="layering\InteractionTests.h" />
@@ -193,6 +194,7 @@
     <ClInclude Include="parser\tests\ConditionalXamlTests.h" />
     <ClInclude Include="parser\tests\ParserIntegrationTests.h" />
     <ClInclude Include="parser\tests\CollectionInitializationStringIntegrationTests.h" />
+    <ClInclude Include="parser\tests\StringConversionsCoverageIntegrationTests.h" />
     <ClInclude Include="parser\tests\XamlNodeStreamValidationTests.h" />
     <ClInclude Include="parser\tests\XClassPeerTypeTests.h" />
     <ClInclude Include="parser\tests\MarkupExtensionParsingIntegrationTests.h" />
@@ -293,6 +295,7 @@
     <ClCompile Include="parser\tests\ConditionalXamlTests.cpp" />
     <ClCompile Include="parser\tests\ParserIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\CollectionInitializationStringIntegrationTests.cpp" />
+    <ClCompile Include="parser\tests\StringConversionsCoverageIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\XamlNodeStreamValidationTests.cpp" />
     <ClCompile Include="parser\tests\XClassPeerTypeTests.cpp" />
     <ClCompile Include="parser\tests\MarkupExtensionParsingIntegrationTests.cpp" />

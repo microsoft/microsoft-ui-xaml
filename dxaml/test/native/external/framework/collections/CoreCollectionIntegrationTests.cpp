@@ -362,6 +362,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             LOG_OUTPUT(L"SetAt past the end is rejected.");
             VERIFY_ARE_NOT_EQUAL(S_OK, CaptureFailure([collection]() { collection->SetAt(2, ref new xaml_media::SolidColorBrush()); }));
             verifyUnchanged();
+
+            LOG_OUTPUT(L"InsertAt past the end (index > Size) is rejected with E_INVALIDARG.");
+            VERIFY_ARE_EQUAL(E_INVALIDARG, CaptureFailure([collection]() { collection->InsertAt(3, ref new xaml_media::SolidColorBrush()); }));
+            verifyUnchanged();
+
+            LOG_OUTPUT(L"RemoveAt at index == Size is rejected with E_INVALIDARG.");
+            VERIFY_ARE_EQUAL(E_INVALIDARG, CaptureFailure([collection]() { collection->RemoveAt(2); }));
+            verifyUnchanged();
         });
     }
 
