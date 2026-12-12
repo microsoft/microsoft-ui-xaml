@@ -62,6 +62,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that changing StandardUICommand.Kind does not change properties that have been directly set by an app author.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateStandardUICommandCedesAcceleratorOwnership)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that changing StandardUICommand.Kind replaces untouched keyboard accelerators with the new kind's, but leaves them alone (also on later Kind changes) once the app cleared them or added a second one (even when the app later leaves only an accelerator equal to the one the command had set), while the label still follows the kind.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateKeyboardAcceleratorsFromCommands)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that keyboard accelerators received from commands function when the accelerator keys are pressed.")
         END_TEST_METHOD()

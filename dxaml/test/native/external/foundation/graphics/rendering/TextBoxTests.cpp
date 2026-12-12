@@ -9,6 +9,8 @@
 #include "TestCleanupWrapper.h"
 #include "SafeEventRegistration.h"
 #include <WUCRenderingScopeGuard.h>
+#include <FocusTestHelper.h>
+#include "../GraphicsCoverageTestHelpers.h"
 
 using namespace ::Windows::UI;
 using namespace Microsoft::UI::Xaml;
@@ -151,5 +153,84 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
         }
 
+        void TextBoxTests::LinesStartingWithZeroWidthCharactersRenderAfterTyping()
+        {
+            TestCleanupWrapper cleanup;
+            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+            // Each line starts with a character that has no advance of its own, so the glyph run drawn for it starts with
+            // a zero-advance glyph.
+            Platform::String^ initialText = L"\u0301abc\r\u200Babc\r\u200Dabc";
+            xaml_controls::Canvas^ canvas = nullptr;
+            xaml_controls::TextBox^ textBox = nullptr;
+            auto release = wil::scope_exit([&]() { ReleaseOnUIThread([&]() { textBox = nullptr; canvas = nullptr; }); });
+            RunOnUIThread([&]()
+            {
+                canvas = ref new xaml_controls::Canvas();
+                canvas->Width = 400;
+                canvas->Height = 300;
+                textBox = ref new xaml_controls::TextBox();
+                textBox->Width = 300;
+                textBox->AcceptsReturn = true;
+                textBox->FontFamily = ref new Media::FontFamily(L"Segoe UI");
+                textBox->FontSize = 20;
+                textBox->Text = initialText;
+                canvas->Children->Append(textBox);
+                TestServices::WindowHelper->WindowContent = canvas;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Type at the end of the text: the TextBox redraws only the changed part of its view.
+            FocusTestHelper::EnsureFocus(textBox, FocusState::Keyboard);
+            RunOnUIThread([&]() { textBox->Select(textBox->Text->Length(), 0); });
+            TestServices::KeyboardHelper->PressKeySequence(L"x");
+            Platform::String^ expectedText = initialText + L"x";
+            Platform::String^ text = nullptr;
+            const ULONGLONG start = GetTickCount64();
+            do
+            {
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]() { text = textBox->Text; });
+            } while (Platform::String::CompareOrdinal(text, expectedText) != 0 && GetTickCount64() - start < 5000);
+            VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(expectedText, text), L"The typed character is appended.");
+
+            // Each of the three lines is drawn: in every third of the text area, the left half (where the short text is)
+            // has pixels that clearly differ from the line's background, which is sampled near the right edge.
+            double width = 0;
+            RunOnUIThread([&]() { width = textBox->ActualWidth; });
+            auto captured = CaptureElement(textBox, width);
+            const int top = static_cast<int>(captured->height * 0.05);
+            const int bandHeight = (captured->height - 2 * top) / 3;
+            auto channelDifference = [](uint32_t a, uint32_t b)
+            {
+                int difference = 0;
+                for (int shift = 0; shift < 32; shift += 8)
+                {
+                    difference = (std::max)(difference, std::abs(static_cast<int>((a >> shift) & 0xFF) - static_cast<int>((b >> shift) & 0xFF)));
+                }
+                return difference;
+            };
+            for (int band = 0; band < 3; ++band)
+            {
+                const int middle = top + band * bandHeight + bandHeight / 2;
+                const uint32_t background = captured->pixels[static_cast<size_t>(middle) * captured->width + captured->width - 12];
+                // Text covers many columns; the caret (at the end of the last line) covers one or two.
+                int textPixels = 0;
+                int textColumns = 0;
+                for (int x = 0; x < captured->width / 2; ++x)
+                {
+                    int columnPixels = 0;
+                    for (int y = top + band * bandHeight; y < top + (band + 1) * bandHeight; ++y)
+                    {
+                        columnPixels += (channelDifference(captured->pixels[static_cast<size_t>(y) * captured->width + x], background) > 96) ? 1 : 0;
+                    }
+                    textPixels += columnPixels;
+                    textColumns += (columnPixels > 0) ? 1 : 0;
+                }
+                LOG_OUTPUT(L"Line %d (rows %d..%d of %d): background %08x, %d text pixels in %d columns", band, top + band * bandHeight, top + (band + 1) * bandHeight, captured->height, background, textPixels, textColumns);
+                VERIFY_IS_GREATER_THAN(textPixels, 20);
+                VERIFY_IS_GREATER_THAN(textColumns, 8);
+            }
+        }
     } }
 } } } }

@@ -2112,6 +2112,62 @@ void ThemeTransitionTests::ValidateInputPaneThemeTransitionStoryboards()
     });
 }
 
+void ThemeTransitionTests::ValidateInputPaneThemeTransitionPropertyAccess()
+{
+    TestCleanupWrapper cleanup;
+
+    std::wstring defaultName = L"<unread>";
+    std::wstring setName = L"<unread>";
+    std::wstring otherInstanceName = L"<unread>";
+    HRESULT nameHr = E_FAIL;
+    HRESULT widthHr = S_OK;
+    bool widthReturned = false;
+
+    RunOnUIThread([&]()
+    {
+        const auto readName = [](xaml_animation::Transition^ transition)
+        {
+            auto name = safe_cast<Platform::String^>(transition->GetValue(xaml_automation::AutomationProperties::NameProperty));
+            return std::wstring(name ? name->Data() : L"");
+        };
+
+        try
+        {
+            auto transition = LoadTransition(L"<InputPaneThemeTransition xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'/>");
+            auto other = LoadTransition(L"<InputPaneThemeTransition xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'/>");
+
+            // AutomationProperties.Name targets DependencyObject, so it applies to a transition.
+            defaultName = readName(transition);
+            transition->SetValue(xaml_automation::AutomationProperties::NameProperty, ref new Platform::String(L"InputPaneTransition"));
+            setName = readName(transition);
+            otherInstanceName = readName(other);
+            nameHr = S_OK;
+
+            // FrameworkElement.Width targets FrameworkElement, which a transition is not.
+            try
+            {
+                transition->GetValue(xaml::FrameworkElement::WidthProperty);
+                widthReturned = true;
+            }
+            catch (Platform::Exception^ e)
+            {
+                widthHr = e->HResult;
+            }
+        }
+        catch (Platform::Exception^ e)
+        {
+            nameHr = e->HResult;
+        }
+    });
+
+    VERIFY_ARE_EQUAL(S_OK, nameHr);
+    VERIFY_ARE_EQUAL(std::wstring(L""), defaultName);
+    VERIFY_ARE_EQUAL(std::wstring(L"InputPaneTransition"), setName);
+    VERIFY_ARE_EQUAL(std::wstring(L""), otherInstanceName, L"The value is stored per transition instance.");
+    VERIFY_IS_FALSE(widthReturned, L"Reading a property that does not apply to the transition type must fail.");
+    VERIFY_ARE_EQUAL(E_UNEXPECTED, widthHr);
+}
+
 void ThemeTransitionTests::ValidateAddDeleteThemeTransitionOutsideItemsControl()
 {
     TestCleanupWrapper cleanup;

@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)SelectorBarTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)CollectionsObservableVectorTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SelectorBarCoverageTests.cs" />
   </ItemGroup>
 </Project>

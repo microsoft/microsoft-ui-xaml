@@ -13,5 +13,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)PagerControlTestBase.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)PagerControlTestPageElements.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)PagerControlTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)PagerControlCoverageInteractionTests.cs" />
   </ItemGroup>
 </Project>
