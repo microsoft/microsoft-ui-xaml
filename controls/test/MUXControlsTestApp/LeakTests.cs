@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 using MUXControlsTestApp.Utilities;
 using Microsoft.UI.Xaml.Controls;
@@ -22,7 +23,7 @@ using Microsoft.UI.Xaml.Markup;
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     [TestClass]
-    public class LeakTests : ApiTestBase
+    public partial class LeakTests : ApiTestBase
     {
         private sealed class SelfHandlingWindow : Window
         {
@@ -33,6 +34,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             private void OnClosed(object sender, WindowEventArgs args)
             {
+            }
+        }
+
+        private sealed partial class DerivedDispatcherTimer : DispatcherTimer
+        {
+        }
+
+        private sealed partial class DispatcherTimerOwner : Grid
+        {
+            public DerivedDispatcherTimer Timer { get; }
+            private readonly ManualResetEvent _tickEvent;
+            private readonly bool _stopOnTick;
+
+            public DispatcherTimerOwner(ManualResetEvent tickEvent, bool stopOnTick = false)
+            {
+                _tickEvent = tickEvent;
+                _stopOnTick = stopOnTick;
+                Timer = new DerivedDispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
+                Timer.Tick += OnTick;
+            }
+
+            private void OnTick(object sender, object e)
+            {
+                if (_stopOnTick)
+                {
+                    Timer.Stop();
+                }
+
+                _tickEvent.Set();
+            }
+        }
+
+        private sealed class RunningTimerState
+        {
+            public ManualResetEvent Ticked { get; } = new ManualResetEvent(false);
+            public ManualResetEvent Stopped { get; } = new ManualResetEvent(false);
+            public volatile bool StopOnNextTick;
+
+            public void OnTick(object sender, object e)
+            {
+                Ticked.Set();
+                if (StopOnNextTick && sender is DispatcherTimer timer)
+                {
+                    timer.Stop();
+                    Stopped.Set();
+                }
             }
         }
 
@@ -164,6 +211,187 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             window.Activate();
             window.Close();
             return windowReference;
+        }
+
+        [TestMethod]
+        public void VerifySubclassedDispatcherTimerDoesNotLeak()
+        {
+            var objects = new Dictionary<string, WeakReference>();
+
+            using (var ownerTickEvent = new ManualResetEvent(false))
+            using (var stopInTickEvent = new ManualResetEvent(false))
+            {
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        objects["NeverStartedDerivedTimer"] = CreateNeverStartedDerivedTimer();
+                    });
+
+                    RunDerivedTimerReattachCycle(ownerTickEvent, objects, "Owner", "DerivedTimer");
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        CreateAndAttachDerivedTimerOwner(stopInTickEvent, objects, "SelfStoppingOwner", "SelfStoppingDerivedTimer", stopOnTick: true);
+                    });
+
+                    Verify.IsTrue(stopInTickEvent.WaitOne(TimeSpan.FromSeconds(5)), "Self-stopping derived timer should tick and stop.");
+
+                    RunOnUIThread.Execute(() => Content = null);
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (Content is DispatcherTimerOwner remainingOwner)
+                        {
+                            remainingOwner.Timer.Stop();
+                            Content = null;
+                        }
+                    });
+                }
+            }
+
+            WaitAndGC();
+            WaitAndGC();
+            RunOnUIThread.Execute(() => CheckLeaks(objects));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void RunDerivedTimerReattachCycle(
+            ManualResetEvent tickEvent,
+            Dictionary<string, WeakReference> objects,
+            string ownerKey,
+            string timerKey)
+        {
+            DispatcherTimerOwner owner = null;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    owner = CreateAndAttachDerivedTimerOwner(tickEvent, objects, ownerKey, timerKey);
+                });
+
+                Verify.IsTrue(tickEvent.WaitOne(TimeSpan.FromSeconds(5)), "Derived timer should tick after initial attachment.");
+
+                // Detach and flush so Unloaded fires before reattaching.
+                RunOnUIThread.Execute(() =>
+                {
+                    owner.Timer.Stop();
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+
+                // Reattach and verify the timer ticks again after Loaded.
+                RunOnUIThread.Execute(() =>
+                {
+                    Content = owner;
+                    tickEvent.Reset();
+                    owner.Timer.Start();
+                });
+                IdleSynchronizer.Wait();
+
+                Verify.IsTrue(tickEvent.WaitOne(TimeSpan.FromSeconds(5)), "Derived timer should tick again after reattachment.");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    owner?.Timer.Stop();
+                    Content = null;
+                });
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference CreateNeverStartedDerivedTimer()
+        {
+            return new WeakReference(new DerivedDispatcherTimer());
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private DispatcherTimerOwner CreateAndAttachDerivedTimerOwner(
+            ManualResetEvent tickEvent,
+            Dictionary<string, WeakReference> objects,
+            string ownerKey,
+            string timerKey,
+            bool stopOnTick = false)
+        {
+            var owner = new DispatcherTimerOwner(tickEvent, stopOnTick);
+            objects[ownerKey] = new WeakReference(owner);
+            objects[timerKey] = new WeakReference(owner.Timer);
+            Content = owner;
+            owner.Timer.Start();
+            return owner;
+        }
+
+        [TestMethod]
+        public void VerifyRunningSubclassedDispatcherTimerSurvivesGC()
+        {
+            var objects = new Dictionary<string, WeakReference>();
+            var derivedState = new RunningTimerState();
+            var plainState = new RunningTimerState();
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    objects["RunningDerivedTimer"] = StartUnreferencedTimer(isDerived: true, derivedState);
+                    objects["RunningPlainTimer"] = StartUnreferencedTimer(isDerived: false, plainState);
+                });
+
+                Verify.IsTrue(derivedState.Ticked.WaitOne(TimeSpan.FromSeconds(5)), "Running derived timer should tick before GC.");
+                Verify.IsTrue(plainState.Ticked.WaitOne(TimeSpan.FromSeconds(5)), "Running plain timer should tick before GC.");
+
+                // Force GC while no managed references are held to either running timer.
+                WaitAndGC();
+                WaitAndGC();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNotNull(objects["RunningDerivedTimer"].Target, "Running subclassed DispatcherTimer should survive GC.");
+                    Verify.IsNotNull(objects["RunningPlainTimer"].Target, "Running plain DispatcherTimer should survive GC.");
+                });
+
+                derivedState.Ticked.Reset();
+                plainState.Ticked.Reset();
+                Verify.IsTrue(derivedState.Ticked.WaitOne(TimeSpan.FromSeconds(5)), "Running derived timer should keep ticking after GC.");
+                Verify.IsTrue(plainState.Ticked.WaitOne(TimeSpan.FromSeconds(5)), "Running plain timer should keep ticking after GC.");
+
+                derivedState.StopOnNextTick = true;
+                plainState.StopOnNextTick = true;
+                Verify.IsTrue(derivedState.Stopped.WaitOne(TimeSpan.FromSeconds(5)), "Running derived timer should stop on next tick.");
+                Verify.IsTrue(plainState.Stopped.WaitOne(TimeSpan.FromSeconds(5)), "Running plain timer should stop on next tick.");
+
+                WaitAndGC();
+                WaitAndGC();
+                RunOnUIThread.Execute(() => CheckLeaks(objects));
+            }
+            finally
+            {
+                // Ensure timers stop even if an assertion failed before normal teardown.
+                derivedState.StopOnNextTick = true;
+                plainState.StopOnNextTick = true;
+                RunOnUIThread.Execute(() =>
+                {
+                    (objects.TryGetValue("RunningDerivedTimer", out var dw) ? dw.Target as DispatcherTimer : null)?.Stop();
+                    (objects.TryGetValue("RunningPlainTimer", out var pw) ? pw.Target as DispatcherTimer : null)?.Stop();
+                });
+                derivedState.Ticked.Dispose();
+                derivedState.Stopped.Dispose();
+                plainState.Ticked.Dispose();
+                plainState.Stopped.Dispose();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference StartUnreferencedTimer(bool isDerived, RunningTimerState state)
+        {
+            DispatcherTimer timer = isDerived ? new DerivedDispatcherTimer() : new DispatcherTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(15);
+            timer.Tick += state.OnTick;
+            timer.Start();
+            return new WeakReference(timer);
         }
 
         [TestMethod]
