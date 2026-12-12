@@ -1030,4 +1030,56 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void SemanticZoomViewChangeIntegrationTests::ZoomInToViewWithOnlyEmptyGroupsCompletes()
+    {
+        TestCleanupWrapper cleanup;
+        // Focus assertions require the test window to be the foreground window.
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        auto groups = MakeGroups({ {}, {} });
+        auto scene = LoadGroupedScene(groups, L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False'/>", L"<StackPanel/>", false);
+        auto log = std::make_shared<ViewChangeLog>();
+        auto started = CreateSafeEventRegistration(xaml_controls::SemanticZoom, ViewChangeStarted);
+        auto completed = CreateSafeEventRegistration(xaml_controls::SemanticZoom, ViewChangeCompleted);
+        RunOnUIThread([&]()
+        {
+            started.Attach(scene.semanticZoom, StartedHandler(log));
+            completed.Attach(scene.semanticZoom, CompletedHandler(log));
+            VERIFY_ARE_EQUAL(0u, scene.zoomedIn->Items->Size);
+            scene.semanticZoom->ToggleActiveView();
+        });
+        WaitForViewChange(log);
+
+        xaml_controls::ListViewItem^ secondGroupTile = nullptr;
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(scene.semanticZoom->IsZoomedInViewActive);
+            VERIFY_ARE_EQUAL(2u, scene.zoomedOut->Items->Size);
+            secondGroupTile = dynamic_cast<xaml_controls::ListViewItem^>(scene.zoomedOut->ContainerFromIndex(1));
+        });
+        VERIFY_IS_NOT_NULL(secondGroupTile);
+        if (!secondGroupTile)
+        {
+            return;
+        }
+        FocusTestHelper::EnsureFocus(secondGroupTile, xaml::FocusState::Keyboard, 3);
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        WaitForViewChange(log);
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, log->started);
+            VERIFY_ARE_EQUAL(2, log->completed);
+            VERIFY_IS_FALSE(log->startedFromZoomedIn);
+            VERIFY_IS_TRUE(ControlHelper::AreSameObject(log->destinationItem, groups->GetAt(1)));
+            VERIFY_IS_TRUE(scene.semanticZoom->IsZoomedInViewActive);
+            VERIFY_IS_TRUE(scene.zoomedIn->IsActiveView);
+            auto focused = xaml_input::FocusManager::GetFocusedElement(scene.root->XamlRoot);
+            LOG_OUTPUT(L"Focus after zooming in: %s", focused ? focused->GetType()->FullName->Data() : L"<none>");
+        });
+    }
+
 } } } } } }

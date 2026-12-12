@@ -72,6 +72,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(GridViewDataItemScrollItemScrollsUnrealizedItemIntoView)
             TEST_METHOD_PROPERTY(L"Description", L"IScrollItemProvider.ScrollIntoView on a GridViewItemDataAutomationPeer for an item outside the viewport scrolls the GridView so the item is realized and visible.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(InternalItemsInterfacesAndUnsupportedViewSourceSweep)
+            TEST_METHOD_PROPERTY(L"Description", L"Calls on internal items interfaces (an item container's drop offset, the Hub's unsupported generator-host members) and a CollectionViewSource source that is iterable but whose iterator fails return the HRESULTs the product defines.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ContainerContentChangingRecycleRegistrationAndLowerPhase)
+            TEST_METHOD_PROPERTY(L"Description", L"A callback registered for a container entering the recycle queue does not stall the list while items are removed, and containers that ask for phases 1 or 3, then for a lower phase 2 from phase 3, get exactly those phases.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(KeyboardAndGamepadNavigationEdgeCases)
+            TEST_METHOD_PROPERTY(L"Description", L"Tab from an element of a ListView template without an ItemsPresenter (TabNavigation Local) leaves the ListView; gamepad Up from a focused item scrolled out of view focuses the first visible item; gamepad Up from the first item focuses a Hyperlink in the ListView Header.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UiaDropTargetEffectAndItemPeerRelease)
+            TEST_METHOD_PROPERTY(L"Description", L"With a UIA property-changed listener, keyboard reorder (Alt+Shift+Down) moves the item for named and unnamed items, the item's IDragProvider then reports no grabbed items, and a UIA client can walk and release the item peers of a list whose containers are Raw with a focusable child.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PendingScrollIntoViewSuppliesTabStopCandidate)
+            TEST_METHOD_PROPERTY(L"Description", L"Moving focus with Tab into a ListView right after ScrollIntoView (same UI tick, list never focused) focuses an item of the list, for ungrouped and grouped ItemsStackPanel lists.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MouseReorderTracksFocusedItemAndItemChangesDuringDrag)
+            TEST_METHOD_PROPERTY(L"Description", L"A mouse reorder of item 0 below item 3 while item 1 is focused moves the item and keeps the other items; an item appended during a drag, and a drag over containers that accept drops, end with a completed drag.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(HorizontalReorderDragNearLeftEdgeScrollsBack)
+            TEST_METHOD_PROPERTY(L"Description", L"Dragging an item of a scrolled horizontal ListView next to its left edge scrolls the list back (edge scrolling), and dropping ends the drag.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
