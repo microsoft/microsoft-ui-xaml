@@ -220,6 +220,91 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Alt+Down on a SplitButton inside a ListView opens its flyout instead of moving to the next item (GitHub #9947).")]
+        public void AltDownInListViewOpensFlyoutTest()
+        {
+            using (var setup = new TestSetupHelper("SplitButton Tests"))
+            {
+                VerifyAltDownInListViewOpensFlyout("ListSplitButton0");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Alt+Down on a ToggleSplitButton inside a ListView opens its flyout instead of moving to the next item (GitHub #9947).")]
+        public void AltDownInListViewOpensToggleSplitButtonFlyoutTest()
+        {
+            using (var setup = new TestSetupHelper("SplitButton Tests"))
+            {
+                VerifyAltDownInListViewOpensFlyout("ListToggleSplitButton2");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Down without Alt on a SplitButton inside a ListView still moves to the next item.")]
+        public void DownInListViewMovesToNextItemTest()
+        {
+            using (var setup = new TestSetupHelper("SplitButton Tests"))
+            {
+                TextBlock flyoutOpenedCountTextBlock = FindElement.ByName<TextBlock>("ListFlyoutOpenedCountTextBlock");
+                TextBlock selectedIndexTextBlock = FindElement.ByName<TextBlock>("ListSelectedIndexTextBlock");
+
+                FocusSplitButtonInListView("ListSplitButton0");
+                string selectedIndexBefore = selectedIndexTextBlock.DocumentText;
+                Verify.AreNotEqual("1", selectedIndexBefore);
+
+                Log.Comment("Press Down on the SplitButton inside the ListView");
+                KeyboardHelper.PressKey(Key.Down);
+                Wait.ForIdle();
+
+                Verify.AreEqual("1", selectedIndexTextBlock.DocumentText, "Down should move to the next ListView item");
+                Verify.AreEqual("0", flyoutOpenedCountTextBlock.DocumentText, "Down without Alt should not open a flyout");
+            }
+        }
+
+        private void VerifyAltDownInListViewOpensFlyout(string splitButtonName)
+        {
+            TextBlock flyoutOpenedCountTextBlock = FindElement.ByName<TextBlock>("ListFlyoutOpenedCountTextBlock");
+            TextBlock selectedIndexTextBlock = FindElement.ByName<TextBlock>("ListSelectedIndexTextBlock");
+
+            FocusSplitButtonInListView(splitButtonName);
+            string selectedIndexBefore = selectedIndexTextBlock.DocumentText;
+            Verify.AreEqual("0", flyoutOpenedCountTextBlock.DocumentText);
+
+            Log.Comment("Press Alt+Down on " + splitButtonName + " inside the ListView");
+            KeyboardHelper.PressDownModifierKey(ModifierKey.Alt);
+            KeyboardHelper.PressKey(Key.Down);
+            KeyboardHelper.ReleaseModifierKey(ModifierKey.Alt);
+            Wait.ForIdle();
+            Log.Comment("Focused list element after Alt+Down: " + FindElement.ByName<TextBlock>("ListFocusedElementTextBlock").DocumentText);
+
+            Verify.AreEqual(selectedIndexBefore, selectedIndexTextBlock.DocumentText, "Alt+Down should not move to another ListView item");
+            Verify.AreEqual("1", flyoutOpenedCountTextBlock.DocumentText, "Alt+Down should open the flyout of the focused SplitButton");
+
+            Log.Comment("Close the flyout");
+            KeyboardHelper.PressKey(Key.Escape);
+            Wait.ForIdle();
+        }
+
+        private void FocusSplitButtonInListView(string splitButtonName)
+        {
+            TextBlock focusedElementTextBlock = FindElement.ByName<TextBlock>("ListFocusedElementTextBlock");
+
+            FindElement.ByName(splitButtonName).SetFocus();
+            Wait.ForIdle();
+
+            // UIA SetFocus can leave keyboard focus on the ListViewItem that contains the SplitButton.
+            // Tab then moves focus into the item, the way a keyboard user reaches the SplitButton.
+            if (focusedElementTextBlock.DocumentText != splitButtonName)
+            {
+                Log.Comment("Focus is on '" + focusedElementTextBlock.DocumentText + "', press Tab to move it to " + splitButtonName);
+                KeyboardHelper.PressKey(Key.Tab);
+                Wait.ForIdle();
+            }
+
+            Verify.AreEqual(splitButtonName, focusedElementTextBlock.DocumentText, splitButtonName + " should have keyboard focus before the key press");
+        }
+
+        [TestMethod]
         public void ToggleTest()
         {
             using (var setup = new TestSetupHelper("SplitButton Tests"))

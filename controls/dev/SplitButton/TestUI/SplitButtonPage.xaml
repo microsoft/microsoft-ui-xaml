@@ -162,6 +162,52 @@
                 <controls:SplitButton x:Name="FlyoutSetSplitButton" Content="Flyout"/>
                 <CheckBox x:Name="SetFlyoutCheckBox" Content="Set Flyout" Checked="SetFlyoutCheckBox_Checked" Unchecked="SetFlyoutCheckBox_Unchecked" IsChecked="False" Margin="12,0,0,0"/>
             </StackPanel>
+
+            <TextBlock Text="SplitButtons in a ListView" Margin="0,12,0,0"/>
+            <ListView x:Name="SplitButtonListView" AutomationProperties.Name="SplitButtonListView" SelectionMode="Single" Width="300" SelectionChanged="SplitButtonListView_SelectionChanged" GotFocus="SplitButtonListView_GotFocus">
+                <ListViewItem>
+                    <controls:SplitButton x:Name="ListSplitButton0" AutomationProperties.Name="ListSplitButton0" Content="List SplitButton 0">
+                        <controls:SplitButton.Flyout>
+                            <Flyout Opened="ListSplitButtonFlyout_Opened">
+                                <TextBlock Text="List flyout 0"/>
+                            </Flyout>
+                        </controls:SplitButton.Flyout>
+                    </controls:SplitButton>
+                </ListViewItem>
+                <ListViewItem>
+                    <controls:SplitButton x:Name="ListSplitButton1" AutomationProperties.Name="ListSplitButton1" Content="List SplitButton 1">
+                        <controls:SplitButton.Flyout>
+                            <Flyout Opened="ListSplitButtonFlyout_Opened">
+                                <TextBlock Text="List flyout 1"/>
+                            </Flyout>
+                        </controls:SplitButton.Flyout>
+                    </controls:SplitButton>
+                </ListViewItem>
+                <ListViewItem>
+                    <controls:ToggleSplitButton x:Name="ListToggleSplitButton2" AutomationProperties.Name="ListToggleSplitButton2" Content="List ToggleSplitButton 2">
+                        <controls:SplitButton.Flyout>
+                            <Flyout Opened="ListSplitButtonFlyout_Opened">
+                                <TextBlock Text="List flyout 2"/>
+                            </Flyout>
+                        </controls:SplitButton.Flyout>
+                    </controls:ToggleSplitButton>
+                </ListViewItem>
+                <ListViewItem>
+                    <TextBlock Text="Last item"/>
+                </ListViewItem>
+            </ListView>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="List flyout opened:"/>
+                <TextBlock x:Name="ListFlyoutOpenedCountTextBlock" AutomationProperties.Name="ListFlyoutOpenedCountTextBlock" Margin="4,0,0,0" Text="0"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="List selected index:"/>
+                <TextBlock x:Name="ListSelectedIndexTextBlock" AutomationProperties.Name="ListSelectedIndexTextBlock" Margin="4,0,0,0" Text="-1"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="List focused element:"/>
+                <TextBlock x:Name="ListFocusedElementTextBlock" AutomationProperties.Name="ListFocusedElementTextBlock" Margin="4,0,0,0" Text=""/>
+            </StackPanel>
         </StackPanel>
     </Grid>
 </local:TestPage>
