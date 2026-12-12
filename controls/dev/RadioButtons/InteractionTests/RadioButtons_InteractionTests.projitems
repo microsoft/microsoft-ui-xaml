@@ -13,5 +13,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)RadioButtonsFocusTestPageElements.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RadioButtonsTestPageElements.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RadioButtonsTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)RadioButtonsCoverageTests.cs" />
   </ItemGroup>
 </Project>
