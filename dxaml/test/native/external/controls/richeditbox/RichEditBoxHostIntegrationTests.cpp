@@ -494,8 +494,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return point;
         };
         // Links entered straight from below at the same x were not reliably reported by the text services on the VM,
-        // so every hover changes both coordinates before the click.
-        auto hoverAndClick = [&](xaml_controls::RichEditBox^ richEditBox, float x)
+        // so every hover changes both coordinates before the click. The cursor over the link proves the hover reached the
+        // link handling: the arrow means the following click navigates (read-only, or Ctrl held), the I-beam that it edits.
+        auto hoverAndClick = [&](xaml_controls::RichEditBox^ richEditBox, float x, InputSystemCursorShape expectedCursor, const wchar_t* step)
         {
             int before = pointerMoves->load();
             TestServices::InputHelper->MoveMouse(pointAt(richEditBox, x + 20, 60));
@@ -503,6 +504,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             before = pointerMoves->load();
             TestServices::InputHelper->MoveMouse(pointAt(richEditBox, x, 20));
             VERIFY_IS_TRUE(WaitUntil([&]() { return pointerMoves->load() > before; }));
+            VERIFY_IS_TRUE(WaitForCursor(richEditBox, expectedCursor, step));
             const int releases = pointerReleases->load();
             TestServices::InputHelper->LeftMouseClick(pointAt(richEditBox, x, 20));
             VERIFY_IS_TRUE(WaitUntil([&]() { return pointerReleases->load() > releases; }));
@@ -536,7 +538,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]() { editable->Document->Selection->SetRange(linkEnd + 3, linkEnd + 3); });
 
         LOG_OUTPUT(L"Editable: a plain click on the link edits like any click and places the caret inside the link.");
-        hoverAndClick(editable, 40);
+        hoverAndClick(editable, 40, InputSystemCursorShape::IBeam, L"Editable, over the link without Ctrl");
         verifyNotLaunched(editable, initialText, L"Editable, plain click");
         const auto afterClick = readSelection(editable);
         VERIFY_ARE_EQUAL(afterClick.first, afterClick.second);
@@ -554,7 +556,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 }
             });
             TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrlscan");
-            hoverAndClick(editable, 100);
+            hoverAndClick(editable, 100, InputSystemCursorShape::Arrow, L"Editable, over the link with Ctrl held");
             const int before = keyUps->load();
             ctrlDown = false;
             TestServices::KeyboardHelper->PressKeySequence(L"$u$_ctrlscan");
@@ -575,7 +577,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"Read-only: a plain click activates the link.");
         FocusTestHelper::EnsureFocus(readOnly, xaml::FocusState::Keyboard, 3);
-        hoverAndClick(readOnly, 40);
+        hoverAndClick(readOnly, 40, InputSystemCursorShape::Arrow, L"Read-only, over the link");
         verifyNotLaunched(readOnly, initialText, L"Read-only, click");
     }
 

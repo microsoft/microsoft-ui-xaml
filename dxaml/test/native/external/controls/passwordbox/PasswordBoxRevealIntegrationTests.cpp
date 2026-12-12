@@ -284,6 +284,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(std::wstring(L"xyz"), GetUiaDocumentText(automationName));
         });
 
+        // "Not checked" deliberately accepts both false and null: the reset after release goes through the ABI
+        // put_IsChecked(FALSE), which passes a null IReference<bool> and leaves IsChecked null rather than false.
         LOG_OUTPUT(L"Releasing it hides the password; the click's Checked toggle is reset so the button ends unchecked.");
         state = ReadRevealButtonState(revealButton, passwordBox, toggleLog);
         VERIFY_IS_FALSE(state.isPressed);
@@ -382,9 +384,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto uncheckedRegistration = CreateSafeEventRegistration(xaml_primitives::ToggleButton, Unchecked);
         RunOnUIThread([&]()
         {
-            // Product bug: after the template is applied, a CheckBox reveal part reads IsChecked == null (indeterminate)
-            // although the PasswordBox's reveal-part setup sets it to false, so a first click only unchecks it instead of
-            // revealing the password. Once fixed, replace this reset with VERIFY that IsChecked is false.
+            // Product bug: after the template is applied, a CheckBox reveal part reads IsChecked == null (indeterminate):
+            // the PasswordBox reveal-part setup calls the ABI put_IsChecked(FALSE), whose IReference<bool> argument FALSE is
+            // a null reference, so it clears IsChecked instead of setting it to false, and a first click only unchecks it
+            // instead of revealing the password. Once fixed, replace this reset with VERIFY that IsChecked is false.
             LOG_OUTPUT(L"CheckBox part IsChecked after the template is applied: %s", defaultContentCheckBox->IsChecked == nullptr ? L"null" : (defaultContentCheckBox->IsChecked->Value ? L"true" : L"false"));
             defaultContentCheckBox->IsChecked = false;
             checkedRegistration.Attach(defaultContentCheckBox, ref new xaml::RoutedEventHandler([toggleLog](Platform::Object^, xaml::RoutedEventArgs^) { ++toggleLog->checkedCount; toggleLog->sequence += L"C"; }));
