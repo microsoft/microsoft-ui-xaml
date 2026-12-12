@@ -494,8 +494,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return point;
         };
         // Links entered straight from below at the same x were not reliably reported by the text services on the VM,
-        // so every hover changes both coordinates before the click. The cursor over the link proves the hover reached the
-        // link handling: the arrow means the following click navigates (read-only, or Ctrl held), the I-beam that it edits.
+        // so every hover changes both coordinates before the click. An arrow cursor proves the hover reached the link
+        // handling before a navigating click (read-only, or Ctrl held); the I-beam is also shown over plain text, so for an
+        // editing click it only rules out navigation and the caret position checked afterwards proves the click hit the link.
         auto hoverAndClick = [&](xaml_controls::RichEditBox^ richEditBox, float x, InputSystemCursorShape expectedCursor, const wchar_t* step)
         {
             int before = pointerMoves->load();
