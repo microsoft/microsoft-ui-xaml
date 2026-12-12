@@ -777,7 +777,10 @@ _Check_return_ HRESULT CTextBlock::GetActualHeight(_Out_ float* pHeight)
             DWRITE_TEXT_METRICS m = {};
             if (SUCCEEDED(m_pTextLayout->GetMetrics(&m)))
             {
-                *pHeight = m.height + CBorder::HelperCollapseThickness(m_padding).height;
+                // Apply the bottom adjustment for LineStackingStrategy.BaselineToBaseline && LineHeight > 0, as MeasureOverride does.
+                float lineStackingOffset;
+                IFC_RETURN(GetLineStackingOffset(m.lineCount, &lineStackingOffset));
+                *pHeight = m.height - lineStackingOffset + CBorder::HelperCollapseThickness(m_padding).height;
             }
         }
         else
@@ -787,8 +790,10 @@ _Check_return_ HRESULT CTextBlock::GetActualHeight(_Out_ float* pHeight)
             {
                 float baseline;
                 float lineAdvance;
+                float lineStackingOffset;
                 IFC_RETURN(GetLineHeight(&baseline, &lineAdvance));
-                *pHeight = lineAdvance + CBorder::HelperCollapseThickness(m_padding).height;
+                IFC_RETURN(GetLineStackingOffset(1, &lineStackingOffset)); // Empty TextBlock is always formatted into 1 line.
+                *pHeight = lineAdvance - lineStackingOffset + CBorder::HelperCollapseThickness(m_padding).height;
             }
         }
     }

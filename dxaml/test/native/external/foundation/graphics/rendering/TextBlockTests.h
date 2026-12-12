@@ -105,6 +105,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ActualHeightMatchesDesiredHeightWithBaselineToBaseline)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that ActualHeight is the laid out height with LineStackingStrategy BaselineToBaseline, on the fast path as on the slow path")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(HitTestTightBoundTextBlock)
                 TEST_METHOD_PROPERTY(L"Description", L"Validate TextLineBounds = Tight hittesting.")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
