@@ -2035,14 +2035,25 @@ DXamlCore::RegisterEventSource(_In_ IUntypedEventSource* pEventSource, _In_ bool
         DependencyObject* pTarget = static_cast<DependencyObject*>(pEventSource->GetTargetNoRef());
         IFCEXPECT_RETURN(pTarget);
 
+        if (pTarget->GetPeerLifetimeState() == ctl::WeakReferenceSourceNoThreadId::PeerLifetimeState::TornDown)
+        {
+            // DisconnectFrameworkPeerCore() has already started tearing down this peer and
+            // disconnecting its core event sources. Do not register a new core listener while
+            // m_pDO is still being released during ClearPeerReferences().
+            return S_FALSE;
+        }
+
         CValue notUsed;
         CDependencyObject* pObject = pTarget->GetHandle();
         KnownEventIndex eventIndex = pEventSource->GetHandle();
 
-        if(pObject)
+        if (pObject)
         {
             IFC_RETURN(pObject->AddEventListener(EventHandle(eventIndex), &notUsed, EVENTLISTENER_CLR, /* fHandledEventsToo */ true));
+            return S_OK;
         }
+
+        return S_FALSE;
     }
 
     return S_OK;
