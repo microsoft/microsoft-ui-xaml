@@ -210,6 +210,13 @@ _Check_return_ HRESULT CContentPresenter::OnPropertyChanged(_In_ const PropertyC
     case KnownPropertyIndex::ContentPresenter_LineHeight:
         textBlockPropertyIndex = KnownPropertyIndex::TextBlock_LineHeight;
         break;
+    case KnownPropertyIndex::AutomationProperties_HeadingLevel:
+        // Only forward to our own secret TextBlock; a TextBlock at the root of an app's ContentTemplate is not ours to change.
+        if (m_pContentTemplate == nullptr && GetSelectedContentTemplate() == nullptr)
+        {
+            textBlockPropertyIndex = KnownPropertyIndex::AutomationProperties_HeadingLevel;
+        }
+        break;
     case KnownPropertyIndex::ContentPresenter_ContentTemplate:
         IFC_RETURN(OnContentTemplateChanged(args));
         break;
@@ -687,6 +694,14 @@ _Check_return_ HRESULT CContentPresenter::ApplyTemplate(_Out_ bool& fAddedVisual
                     if (contentPresentersUIAView != UIAXcp::AccessibilityView_Content)
                     {
                         IFC(pTextBlockChildOfDefaultTemplate->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_AccessibilityView, value));
+                    }
+                    // Like AccessibilityView, a HeadingLevel set on the ContentPresenter is meant for the text it shows, so forward it to the secret TextBlock.
+                    if (!IsPropertyDefaultByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel))
+                    {
+                        CValue tempValue;
+                        VERIFYHR(GetValueByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel, &tempValue));
+                        ASSERT(tempValue.IsEnum());
+                        IFC(pTextBlockChildOfDefaultTemplate->SetValueByKnownIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel, tempValue));
                     }
                     if (!IsPropertyDefaultByIndex(KnownPropertyIndex::ContentPresenter_OpticalMarginAlignment))
                     {
