@@ -6,6 +6,9 @@
 #
 # RULES (see CoverageTools.cs, FunctionCoverage.Build):
 #   * Only source files tracked in git (same file filter as Repair-CodeCoverage.ps1).
+#   * With -SourceRoot, ETW / telemetry code is left out (same TelemetryFilter as
+#     Repair-CodeCoverage.ps1): functions in telemetry-only files are dropped, telemetry lines are
+#     removed from every function, and a function with only telemetry lines is dropped.
 #   * Lambdas are dropped (function name contains "<lambda"), as the ES IsProduct filter does.
 #   * The merge engine repeats a method once per contributing input; copies of the same
 #     (DLL, file, function) are merged when their lines overlap, keeping the max hits per line.
@@ -37,6 +40,9 @@ param(
     # Same as Repair-CodeCoverage.ps1 -TrackedFilesList.
     [string]$TrackedFilesList = '',
 
+    # Same as Repair-CodeCoverage.ps1 -SourceRoot: when given, ETW / telemetry code is excluded.
+    [string]$SourceRoot = '',
+
     # Title and file name (without .html) of the HTML report.
     [string]$ReportName = "Function coverage ($(Get-Date -Format 'yyyy-MM-dd'))",
 
@@ -54,10 +60,11 @@ if ($TrackedFilesList) {
     $trackedFiles = [System.IO.File]::ReadAllLines($TrackedFilesList, [System.Text.Encoding]::UTF8)
 }
 $fileFilter = [WinUICoverage.CoverageFileFilter]::new($trackedFiles, $SourcesRootPattern)
+$telemetryFilter = New-CoverageTelemetryFilter -SourceRoot $SourceRoot -TrackedFiles $trackedFiles -FileFilter $fileFilter
 
 Write-Host "Building function coverage from $InputCobertura ..."
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
-$result = [WinUICoverage.FunctionCoverage]::Build($InputCobertura, $fileFilter, $true)
+$result = [WinUICoverage.FunctionCoverage]::Build($InputCobertura, $fileFilter, $true, $telemetryFilter)
 Write-Host ("Built {0:N0} functions in {1:N1}s." -f $result.Functions.Count, $sw.Elapsed.TotalSeconds)
 
 [WinUICoverage.FunctionCoverage]::WriteFunctionCsv($result, (Join-Path $OutputDir 'function-coverage.csv'))
@@ -84,7 +91,7 @@ table.sum th{background:#f3f3f3} table.sum td:first-child{text-align:left}
 .tag{font-size:11px;color:#6a1b9a;margin-left:6px}
 </style></head><body>
 <h1>__TITLE__</h1>
-<div class="sub">Only source files tracked in git (build output, NuGet packages and files outside the repo are excluded). Lambdas are dropped. Template instantiations are merged into one function per definition (same file, same name without template arguments, overlapping lines); a line counts as covered if any instantiation hit it - expand a template function to see its instantiations. Duplicate method entries from the merge are combined; overloads stay separate. A function is covered if any of its lines was hit.</div>
+<div class="sub">Only source files tracked in git (build output, NuGet packages and files outside the repo are excluded). __TELEMETRY__Lambdas are dropped. Template instantiations are merged into one function per definition (same file, same name without template arguments, overlapping lines); a line counts as covered if any instantiation hit it - expand a template function to see its instantiations. Duplicate method entries from the merge are combined; overloads stay separate. A function is covered if any of its lines was hit.</div>
 <table class="sum" id="sum"></table>
 <div class="ctl">DLL: <select id="mod"></select>
  &nbsp;Filter: <input type="text" id="q" placeholder="path or function name (case-insensitive)">
@@ -98,8 +105,8 @@ const SUMMARY=__SUMMARY__; const DATA=__DATA__;
 const $=id=>document.getElementById(id);
 function pct(c,t){return t?(100*c/t):0}
 function bar(c,t){const p=pct(c,t);return `<span class="bar"><i style="width:${p.toFixed(1)}%"></i></span>${p.toFixed(2)}%`}
-$('sum').innerHTML='<tr><th>DLL</th><th>Functions</th><th>Covered</th><th>Function coverage</th><th>Template functions</th><th>Partially covered templates</th><th>Instantiations hit</th><th>Files</th><th>Lambdas dropped</th><th>Method entries in excluded files</th></tr>'+
- SUMMARY.map(s=>`<tr><td>${s.Module}</td><td>${s.Functions.toLocaleString()}</td><td>${s.CoveredFunctions.toLocaleString()}</td><td>${bar(s.CoveredFunctions,s.Functions)}</td><td>${s.TemplateFunctions.toLocaleString()}</td><td>${s.PartiallyCoveredTemplates.toLocaleString()}</td><td>${s.InstantiationsHit.toLocaleString()} / ${s.Instantiations.toLocaleString()}</td><td>${s.FilesWithFunctions.toLocaleString()}</td><td>${s.ExcludedLambdaFunctions.toLocaleString()}</td><td>${s.ExcludedMethodEntriesByFileRule.toLocaleString()}</td></tr>`).join('');
+$('sum').innerHTML='<tr><th>DLL</th><th>Functions</th><th>Covered</th><th>Function coverage</th><th>Template functions</th><th>Partially covered templates</th><th>Instantiations hit</th><th>Files</th><th>Lambdas dropped</th><th>Method entries in excluded files</th><th>Method entries left out as ETW/telemetry</th></tr>'+
+ SUMMARY.map(s=>`<tr><td>${s.Module}</td><td>${s.Functions.toLocaleString()}</td><td>${s.CoveredFunctions.toLocaleString()}</td><td>${bar(s.CoveredFunctions,s.Functions)}</td><td>${s.TemplateFunctions.toLocaleString()}</td><td>${s.PartiallyCoveredTemplates.toLocaleString()}</td><td>${s.InstantiationsHit.toLocaleString()} / ${s.Instantiations.toLocaleString()}</td><td>${s.FilesWithFunctions.toLocaleString()}</td><td>${s.ExcludedLambdaFunctions.toLocaleString()}</td><td>${s.ExcludedMethodEntriesByFileRule.toLocaleString()}</td><td>${s.ExcludedMethodEntriesByTelemetryRule.toLocaleString()}</td></tr>`).join('');
 Object.keys(DATA).forEach(m=>{const o=document.createElement('option');o.textContent=m;$('mod').appendChild(o)});
 let open=new Set();
 const instHit=f=>f[5].reduce((a,x)=>a+x[1],0);
@@ -145,12 +152,14 @@ render();
 '@
 
 $title = [System.Net.WebUtility]::HtmlEncode($ReportName)
-$html = $template.Replace('__TITLE__', $title).Replace('__SUMMARY__', $summaryJson).Replace('__DATA__', [WinUICoverage.FunctionCoverage]::ReportDataJson($result))
+$telemetryNote = if ($telemetryFilter) { 'ETW / telemetry code is left out (telemetry-only files, ETW-guarded blocks and ETW / telemetry statements; see excluded-lines.csv). ' } else { '' }
+$html = $template.Replace('__TITLE__', $title).Replace('__TELEMETRY__', $telemetryNote).Replace('__SUMMARY__', $summaryJson).Replace('__DATA__', [WinUICoverage.FunctionCoverage]::ReportDataJson($result))
 $htmlPath = Join-Path $OutputDir (($ReportName -replace '[\\/:*?"<>|]', '_') + '.html')
 [System.IO.File]::WriteAllText($htmlPath, $html, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ("Wrote function coverage report ({0:N1} MB): {1}" -f ((Get-Item $htmlPath).Length / 1MB), $htmlPath)
 
-Write-Host "`n=== Function coverage (only files tracked in git; lambdas dropped; template instantiations merged) ==="
+$telemetryLog = if ($telemetryFilter) { '; ETW/telemetry excluded' } else { '' }
+Write-Host "`n=== Function coverage (only files tracked in git$telemetryLog; lambdas dropped; template instantiations merged) ==="
 foreach ($s in ($summaryJson | ConvertFrom-Json)) {
     Write-Host ("  {0,-32} {1,6:N2}%  ({2:N0} / {3:N0} functions; {4:N0} template functions, {5:N0} partially covered; {6:N0} lambdas dropped)" -f `
         $s.Module, $s.FunctionCoverage, $s.CoveredFunctions, $s.Functions, $s.TemplateFunctions, $s.PartiallyCoveredTemplates, $s.ExcludedLambdaFunctions)

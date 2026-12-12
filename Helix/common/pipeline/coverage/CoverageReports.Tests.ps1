@@ -103,3 +103,98 @@ Describe 'Code coverage file filter and function coverage' {
         [WinUICoverage.CoverageNames]::NsToCpp('AccessKeys.AKOwner<a.b>') | Should Be 'AccessKeys::AKOwner<a.b>'
     }
 }
+
+Describe 'Code coverage ETW / telemetry exclusion' {
+    $coverageDir = $PSScriptRoot
+    $root = Join-Path $TestDrive 'telemetry'
+    $src = Join-Path $root 'src'
+    New-Item -ItemType Directory -Path (Join-Path $src 'Telemetry') -Force | Out-Null
+
+    Set-Content -Path (Join-Path $src 'etw.man') -Encoding UTF8 -Value '<events><event symbol="ParseBegin" value="1"/></events>'
+    Set-Content -Path (Join-Path $src 'b.cpp') -Encoding UTF8 -Value @(
+        'void F()',                                   # 1
+        '{',                                          # 2
+        '    DoWork();',                              # 3
+        '    if (EventEnabledParseBegin())',          # 4  guard
+        '    {',                                      # 5
+        '        auto x = Compute();',                # 6  guarded block
+        '        TraceParseBegin(x);',                # 7  guarded block
+        '    }',                                      # 8
+        '    TraceLoggingWrite(',                     # 9  call (3 lines)
+        '        g_provider,',                        # 10
+        '        "Name");',                           # 11
+        '    TraceParseBegin(L"y");',                 # 12 manifest event
+        '    XamlTelemetry::PublicApiCall(true, 0, "F");', # 13 telemetry class
+        '    DoMore();',                              # 14
+        '}',                                          # 15
+        'void G()',                                   # 16
+        '{',                                          # 17
+        '    TraceLoggingWrite(g_provider, "G");',    # 18 call
+        '}')                                          # 19
+    Set-Content -Path (Join-Path $src 'Telemetry\T.cpp') -Encoding UTF8 -Value 'void H() { Log(); }'
+    Set-Content -Path (Join-Path $src 'stacktrace.cpp') -Encoding UTF8 -Value 'void S() { Walk(); }'
+
+    $raw = Join-Path $root 'merged.raw.cobertura.xml'
+    $bLines = '<line number="3" hits="1"/><line number="4" hits="1"/><line number="6" hits="0"/><line number="7" hits="0"/><line number="9" hits="1"/><line number="10" hits="1"/><line number="11" hits="1"/><line number="12" hits="0"/><line number="13" hits="0"/><line number="14" hits="1"/>'
+    Set-Content -Path $raw -Encoding UTF8 -Value @"
+<?xml version="1.0" encoding="utf-8"?>
+<coverage version="1.9"><packages><package name="Mod.B"><classes>
+  <class name="" filename="C:\__w\1\s\src\b.cpp">
+    <methods>
+      <method name="F" signature=""><lines>$bLines</lines></method>
+      <method name="G" signature=""><lines><line number="18" hits="0"/></lines></method>
+    </methods>
+    <lines>$bLines<line number="18" hits="0"/></lines>
+  </class>
+  <class name="" filename="C:\__w\1\s\src\Telemetry\T.cpp">
+    <methods><method name="H" signature=""><lines><line number="1" hits="0"/></lines></method></methods>
+    <lines><line number="1" hits="0"/></lines>
+  </class>
+  <class name="" filename="C:\__w\1\s\src\stacktrace.cpp">
+    <methods><method name="S" signature=""><lines><line number="1" hits="1"/></lines></method></methods>
+    <lines><line number="1" hits="1"/></lines>
+  </class>
+</classes></package></packages></coverage>
+"@
+    $tracked = Join-Path $root 'tracked-files.txt'
+    Set-Content -Path $tracked -Encoding UTF8 -Value @('src/b.cpp', 'src/etw.man', 'src/Telemetry/T.cpp', 'src/stacktrace.cpp')
+
+    $out = Join-Path $root 'out'
+    & (Join-Path $coverageDir 'Repair-CodeCoverage.ps1') -InputCobertura $raw -OutputDir $out -TrackedFilesList $tracked -SourceRoot $root | Out-Null
+    & (Join-Path $coverageDir 'Build-FunctionCoverage.ps1') -InputCobertura $raw -OutputDir $out -TrackedFilesList $tracked -SourceRoot $root `
+        -ReportName 'Function coverage (telemetry test)' | Out-Null
+    $plain = Join-Path $root 'plain'
+    & (Join-Path $coverageDir 'Repair-CodeCoverage.ps1') -InputCobertura $raw -OutputDir $plain -TrackedFilesList $tracked | Out-Null
+
+    It 'removes ETW-guarded blocks and ETW / telemetry statements from the line coverage' {
+        $rows = @(Import-Csv (Join-Path $out 'Mod.B\corrected-per-file.csv'))
+        ($rows | ForEach-Object { "$(Split-Path $_.File -Leaf)=$($_.CoveredLines)/$($_.TotalLines)" }) -join ';' | Should Be 'b.cpp=2/2;stacktrace.cpp=1/1'
+        $lines = @(Import-Csv (Join-Path $out 'excluded-lines.csv'))
+        ($lines | ForEach-Object { "$($_.Line):$($_.Rule)" }) -join ';' |
+            Should Be ('4:{0};6:{0};7:{0};9:{1};10:{1};11:{1};12:{1};13:{1};18:{1}' -f
+                [WinUICoverage.TelemetryFilter]::GuardRule, [WinUICoverage.TelemetryFilter]::CallRule)
+        ($lines | Select-Object -First 1).Module | Should Be 'Mod.B.dll'
+        ($lines | Select-Object -First 1).File | Should Be 'src/b.cpp'
+    }
+
+    It 'lists telemetry-only files as excluded files' {
+        $excluded = @(Import-Csv (Join-Path $out 'excluded-files.csv'))
+        $excluded.Count | Should Be 1
+        $excluded[0].File | Should Be 'src/Telemetry/T.cpp'
+        $excluded[0].Reason | Should Be ([WinUICoverage.TelemetryFilter]::FileReason)
+    }
+
+    It 'drops functions that only contain telemetry and keeps the rest' {
+        $functions = @(Import-Csv (Join-Path $out 'function-coverage.csv'))
+        ($functions | ForEach-Object { "$($_.Function)=$($_.CoveredLines)/$($_.CoverableLines)" }) -join ';' | Should Be 'F=2/2;S=1/1'
+        $summary = Get-Content (Join-Path $out 'function-coverage-summary.json') -Raw | ConvertFrom-Json
+        $summary.ExcludedMethodEntriesByTelemetryRule | Should Be 2
+    }
+
+    It 'excludes nothing for telemetry without a source root' {
+        $rows = @(Import-Csv (Join-Path $plain 'Mod.B\corrected-per-file.csv'))
+        ($rows | Measure-Object -Property TotalLines -Sum).Sum | Should Be 13
+        Test-Path (Join-Path $plain 'excluded-lines.csv') | Should Be $true
+        @(Import-Csv (Join-Path $plain 'excluded-lines.csv')).Count | Should Be 0
+    }
+}
