@@ -55,7 +55,6 @@
 "WPF-Enterprise-CalendarView-CalendarViewIntegrationTests-A","Microsoft::UI::Xaml::Tests::Enterprise::CalendarView::CalendarViewIntegrationTests::ValidateDCompTree"
 "WPF-Enterprise-CalendarView-CalendarViewIntegrationTests-B","Microsoft::UI::Xaml::Tests::Enterprise::CalendarView::CalendarViewIntegrationTests::VerifyRenderLayers"
 "WPF-Enterprise-StickyHeaders-StickyHeadersIntegrationTests","Microsoft::UI::Xaml::Tests::Enterprise::StickyHeaders::StickyHeadersIntegrationTests::StickyGroupHeadersListHeaderResized"
-"WPF-Enterprise.Moco.XBoxKeyNavigationTests","Microsoft.UI.Xaml.Tests.Enterprise.Moco.XBoxKeyNavigationTests.ListBoxEngagement"
 "WPF-Foundation-Graphics-AlphaMaskTests","Microsoft::UI::Xaml::Tests::Foundation::Graphics::AlphaMaskTests::TextBlockBeforeLayout"
 "WPF-Foundation-Graphics-BrushTests","Microsoft::UI::Xaml::Tests::Foundation::Graphics::BrushTests::BrushTransition_Handoff"
 "WPF-Foundation-Graphics-BrushTests","Microsoft::UI::Xaml::Tests::Foundation::Graphics::BrushTests::ListViewItemPresenterBrushTransition"
