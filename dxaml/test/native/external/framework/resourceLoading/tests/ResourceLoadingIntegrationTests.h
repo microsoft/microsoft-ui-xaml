@@ -51,12 +51,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         BEGIN_TEST_METHOD(LoadComponentDictionarySourceKeepsValuesForUnresolvedRelativeUid)
             TEST_METHOD_PROPERTY(L"Description",
-                L"A component file with a relative x:Uid loads through Application::LoadComponent with both Nested and Application resource locations, and keeps its authored values when the package has no matching resources.")
+                L"A component file with a relative x:Uid loads through Application::LoadComponent with both Nested and Application resource locations and keeps its authored values when the package has no matching resources, while a Nested URI with an empty first path segment fails with a parse error.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ResourceDictionarySourceLoadsAtLowDisplayScale)
             TEST_METHOD_PROPERTY(L"Description",
-                L"A packaged ResourceDictionary.Source still resolves when the display scale (25%) is below the smallest resource scale qualifier.")
+                L"With a 25% rasterization scale (below the smallest resource scale qualifier), a packaged ResourceDictionary.Source still resolves.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ResourceDictionarySourceLoadsForRightToLeftAndVerticalAppLanguages)

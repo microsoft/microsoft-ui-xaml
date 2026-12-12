@@ -314,10 +314,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         // A 25% scale is below the smallest MRT scale qualifier; packaged resources must still resolve.
         TestServices::WindowHelper->SetWindowSizeOverrideWithScale(::Windows::Foundation::Size(400, 300), 0.25f);
+        Border^ element = nullptr;
+        RunOnUIThread([&]()
+        {
+            element = ref new Border();
+            TestServices::WindowHelper->WindowContent = element;
+        });
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
         {
+            VERIFY_ARE_EQUAL(0.25, element->XamlRoot->RasterizationScale);
             VerifyPackagedDictionaryLoads();
         });
     }
@@ -357,11 +364,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         ResourceDictionarySourceLoadsForAppLanguage(L"ar-SA", ::Windows::Globalization::LanguageLayoutDirection::Rtl);
         ResourceDictionarySourceLoadsForAppLanguage(L"mn-Mong-CN", ::Windows::Globalization::LanguageLayoutDirection::TtbLtr);
-
-        for (auto tag : { L"mn-Mong-MN", L"ja-JP", L"zh-Hant-TW", L"ug-Arab-CN", L"he-IL" })
-        {
-            LOG_OUTPUT(L"%s layout direction: %d", tag, static_cast<int>((ref new ::Windows::Globalization::Language(ref new Platform::String(tag)))->LayoutDirection));
-        }
     }
 
     void LoadCustomResources(CustomResourceLoader^ loader)

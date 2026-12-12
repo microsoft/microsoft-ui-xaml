@@ -4171,10 +4171,18 @@ namespace Framework { namespace DataBinding {
                         debugSettings->IsBindingTracingEnabled = originalTracing;
                     }
                 });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Failed to restore DebugSettings binding tracing.");
+            }
+            try
+            {
                 TestServices::Utilities->SetForceDebugSettingsTracingEvents(FALSE);
             }
             catch (...)
             {
+                LOG_OUTPUT(L"Failed to reset forced DebugSettings tracing events.");
             }
         });
 

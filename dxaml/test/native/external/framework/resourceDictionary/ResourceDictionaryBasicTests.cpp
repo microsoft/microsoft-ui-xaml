@@ -6107,16 +6107,27 @@ namespace Microsoft { namespace UI { namespace Xaml {
                 {
                     RunOnUIThread([&]()
                     {
-                        registration.Detach();
+                        if (registration.IsAttached())
+                        {
+                            registration.Detach();
+                        }
                         if (debugSettings != nullptr)
                         {
                             debugSettings->IsXamlResourceReferenceTracingEnabled = originalTracing;
                         }
                     });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to restore DebugSettings resource reference tracing.");
+                }
+                try
+                {
                     TestServices::Utilities->SetForceDebugSettingsTracingEvents(FALSE);
                 }
                 catch (...)
                 {
+                    LOG_OUTPUT(L"Failed to reset forced DebugSettings tracing events.");
                 }
             });
 

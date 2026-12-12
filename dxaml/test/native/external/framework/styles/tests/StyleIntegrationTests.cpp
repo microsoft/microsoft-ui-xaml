@@ -3281,25 +3281,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         RunOnUIThread([&]()
         {
             // App-registered attached properties of type Color and GridLength, set through code-created Setters.
-            static DependencyProperty^ s_colorProperty = DependencyProperty::RegisterAttached(
+            // Registered per run: TestCleanup shuts XAML down, which destroys custom DP metadata.
+            auto colorProperty = DependencyProperty::RegisterAttached(
                 L"Unit36aColor", ::Windows::UI::Color::typeid, CustomControl::typeid, nullptr);
-            static DependencyProperty^ s_gridLengthProperty = DependencyProperty::RegisterAttached(
+            auto gridLengthProperty = DependencyProperty::RegisterAttached(
                 L"Unit36aGridLength", GridLength::typeid, CustomControl::typeid, nullptr);
 
             ::Windows::UI::Color color = { 255, 12, 34, 56 };
             auto style = ref new Style(Border::typeid);
-            style->Setters->Append(ref new Setter(s_colorProperty, color));
-            style->Setters->Append(ref new Setter(s_gridLengthProperty, GridLengthHelper::FromValueAndType(2.5, GridUnitType::Star)));
+            style->Setters->Append(ref new Setter(colorProperty, color));
+            style->Setters->Append(ref new Setter(gridLengthProperty, GridLengthHelper::FromValueAndType(2.5, GridUnitType::Star)));
 
             auto border = ref new Border();
             border->Style = style;
 
-            auto appliedColor = safe_cast<::Windows::UI::Color>(border->GetValue(s_colorProperty));
+            auto appliedColor = safe_cast<::Windows::UI::Color>(border->GetValue(colorProperty));
             VERIFY_ARE_EQUAL(255, appliedColor.A);
             VERIFY_ARE_EQUAL(12, appliedColor.R);
             VERIFY_ARE_EQUAL(34, appliedColor.G);
             VERIFY_ARE_EQUAL(56, appliedColor.B);
-            auto appliedLength = safe_cast<GridLength>(border->GetValue(s_gridLengthProperty));
+            auto appliedLength = safe_cast<GridLength>(border->GetValue(gridLengthProperty));
             VERIFY_ARE_EQUAL(2.5, appliedLength.Value);
             VERIFY_IS_TRUE(appliedLength.GridUnitType == GridUnitType::Star);
         });
@@ -3312,28 +3313,28 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         RunOnUIThread([&]()
         {
             // An Object-typed attached property with a change callback compares the old and new values.
-            static auto s_changeCount = std::make_shared<int>(0);
-            static DependencyProperty^ s_objectProperty = DependencyProperty::RegisterAttached(
+            // Registered per run: TestCleanup shuts XAML down, which destroys custom DP metadata.
+            auto changeCount = std::make_shared<int>(0);
+            auto objectProperty = DependencyProperty::RegisterAttached(
                 L"Unit36aObjectValue", Platform::Object::typeid, CustomControl::typeid,
                 ref new PropertyMetadata(nullptr, ref new PropertyChangedCallback(
-                    [](DependencyObject^, DependencyPropertyChangedEventArgs^) { ++(*s_changeCount); })));
+                    [changeCount](DependencyObject^, DependencyPropertyChangedEventArgs^) { ++(*changeCount); })));
 
             auto first = ref new OtherTypePropertyValue();
             auto second = ref new OtherTypePropertyValue();
             auto border = ref new Border();
-            *s_changeCount = 0;
 
-            border->SetValue(s_objectProperty, first);
-            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->GetValue(s_objectProperty), first));
-            VERIFY_ARE_EQUAL(1, *s_changeCount);
+            border->SetValue(objectProperty, first);
+            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->GetValue(objectProperty), first));
+            VERIFY_ARE_EQUAL(1, *changeCount);
 
             // A different OtherType value object is a change; the same object again is not.
-            border->SetValue(s_objectProperty, second);
-            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->GetValue(s_objectProperty), second));
-            VERIFY_ARE_EQUAL(2, *s_changeCount);
+            border->SetValue(objectProperty, second);
+            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->GetValue(objectProperty), second));
+            VERIFY_ARE_EQUAL(2, *changeCount);
 
-            border->SetValue(s_objectProperty, second);
-            VERIFY_ARE_EQUAL(2, *s_changeCount);
+            border->SetValue(objectProperty, second);
+            VERIFY_ARE_EQUAL(2, *changeCount);
         });
     }
 

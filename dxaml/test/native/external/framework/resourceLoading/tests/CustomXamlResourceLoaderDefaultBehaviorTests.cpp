@@ -74,7 +74,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
-    void CustomXamlResourceLoaderDefaultBehaviorTests::CurrentReturnsAssignedLoaderAndRestoresPrevious()
+    void CustomXamlResourceLoaderDefaultBehaviorTests::CurrentReturnsAssignedLoaderAndNullAfterClearing()
     {
         TestCleanupWrapper cleanup;
         CustomXamlResourceLoader^ originalLoader = nullptr;

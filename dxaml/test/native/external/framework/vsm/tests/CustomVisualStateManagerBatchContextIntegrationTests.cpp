@@ -65,26 +65,29 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         L"  </ListViewItem.Template>"
         L"</ListViewItem>";
 
-    VisualStateGroup^ FindVisualStateGroup(FrameworkElement^ templateRoot, String^ name)
+    namespace
     {
-        auto groups = VisualStateManager::GetVisualStateGroups(templateRoot);
-        for (unsigned int index = 0; index < groups->Size; ++index)
+        VisualStateGroup^ FindVisualStateGroup(FrameworkElement^ templateRoot, String^ name)
         {
-            if (groups->GetAt(index)->Name == name)
+            auto groups = VisualStateManager::GetVisualStateGroups(templateRoot);
+            for (unsigned int index = 0; index < groups->Size; ++index)
             {
-                return groups->GetAt(index);
+                if (groups->GetAt(index)->Name == name)
+                {
+                    return groups->GetAt(index);
+                }
             }
+            return nullptr;
         }
-        return nullptr;
-    }
 
-    bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
-    {
-        Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
-        Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
-        VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)));
-        VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity)));
-        return firstIdentity.Get() == secondIdentity.Get();
+        bool AreSameObject(Platform::Object^ first, Platform::Object^ second)
+        {
+            Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
+            Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
+            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity)));
+            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity)));
+            return firstIdentity.Get() == secondIdentity.Get();
+        }
     }
 
     ref class SelectedMarkerVisualStateManager sealed : public VisualStateManager
