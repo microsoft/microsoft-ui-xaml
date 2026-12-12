@@ -387,10 +387,16 @@ namespace DirectUI
         BOOLEAN m_isPointerLeftButtonPressed;
         UINT32 m_pointerPressedCount;
 
+        // Focused element observed when m_isPointerLeftButtonPressed was recorded so
+        // OnPointerReleased does not steal focus if focus moved before release (for example,
+        // when a ContentDialog opened during PointerPressed asynchronously took focus).
+        xref::weakref_ptr<CDependencyObject> m_focusedElementAtPointerPressed;
+
         // In OnPointerReleased, we want to call Focus and Handle the event.
         // If a right-tap is pending on PointerReleased, we must defer these actions
         // to RightTappedUnhandled so context menus function properly.
         BOOLEAN m_shouldFocusOnRightTapUnhandled;
+        xref::weakref_ptr<CDependencyObject> m_focusedElementAtRightTapUnhandled;
 
         // Whether the mouse scrolling indicators are currently showing.
         BOOLEAN m_showingMouseIndicators;
