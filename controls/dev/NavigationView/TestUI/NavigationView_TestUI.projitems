@@ -10,6 +10,15 @@
     <Import_RootNamespace>NavigationView_TestUI</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1InputPage.cs">
+      <DependentUpon>NavigationViewCoveragePart1InputPage.xaml</DependentUpon>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Page Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1InputPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="$(MSBuildThisFileDirectory)Common\NavigationViewDragPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
