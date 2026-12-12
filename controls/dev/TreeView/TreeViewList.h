@@ -15,6 +15,7 @@ public:
     void OnDragItemsStarting(const winrt::IInspectable& sender, const winrt::DragItemsStartingEventArgs& args);
     void OnDragItemsCompleted(const winrt::IInspectable& sender, const winrt::DragItemsCompletedEventArgs& args);
     void OnContainerContentChanging(const winrt::IInspectable& sender, const winrt::ContainerContentChangingEventArgs& args);
+    void OnChoosingItemContainer(const winrt::IInspectable& sender, const winrt::ChoosingItemContainerEventArgs& args);
 
     // IControlOverrides
     void OnDrop(winrt::DragEventArgs const& e);
@@ -62,6 +63,15 @@ private:
     winrt::TreeViewNode NodeAtFlatIndex(int index) const;
     winrt::TreeViewNode GetRootOfSelection(const winrt::TreeViewNode& node) const;
     void MoveNodeInto(winrt::TreeViewNode const& node, winrt::TreeViewNode const& insertAtNode) const;
+    bool IsTemplateRootContainerTemplate(winrt::DataTemplate const& dataTemplate, winrt::TreeViewItem& loadedRoot);
+    winrt::TreeViewItem TakeRecycledContainer(winrt::DataTemplate const& templateRootSource);
+    void ForgetRecycledContainer(winrt::TreeViewItem const& container);
+
+    // Templates returned by ItemTemplateSelector, and whether their root element is a TreeViewItem.
+    std::vector<std::pair<winrt::weak_ref<winrt::DataTemplate>, bool>> m_selectedTemplateKinds;
+    // Containers in the recycle queue, in recycling order. Only kept once a template with a TreeViewItem root was seen.
+    std::vector<winrt::weak_ref<winrt::TreeViewItem>> m_recycledContainers;
+    bool m_hasTemplateRootContainerTemplate{ false };
 
     tracker_ref<winrt::TreeViewItem> m_draggedOverItem{ this };
     winrt::hstring m_dropTargetDropEffectString;

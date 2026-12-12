@@ -40,6 +40,19 @@ public:
 
     void SetItemsSource(winrt::TreeViewNode const& node, winrt::IInspectable const& value);
 
+    // Set by TreeViewList when this item was created as the root of a DataTemplate returned by its
+    // ItemTemplateSelector. Such a container can only display items that select the same template.
+    void SetSourceTemplate(winrt::DataTemplate const& sourceTemplate)
+    {
+        m_isTemplateRoot = true;
+        m_sourceTemplate = winrt::make_weak(sourceTemplate);
+    }
+    bool IsTemplateRootOf(winrt::DataTemplate const& dataTemplate) const
+    {
+        return m_isTemplateRoot && dataTemplate && m_sourceTemplate.get() == dataTemplate;
+    }
+    bool IsTemplateRoot() const { return m_isTemplateRoot; }
+
 public:
     // IFrameworkElementOverrides
     void OnApplyTemplate();
@@ -57,6 +70,8 @@ private:
     bool m_expansionCycled{ false };
     // True while UpdateSelectionVisual sets the CheckBox from the selection.
     bool m_isUpdatingSelectionBox{ false };
+    bool m_isTemplateRoot{ false };
+    winrt::weak_ref<winrt::DataTemplate> m_sourceTemplate{ nullptr };
     tracker_ref<winrt::UIElement> m_expandCollapseChevron{ this };
     winrt::event_token m_expandCollapseChevronPointerPressedToken{};
 
