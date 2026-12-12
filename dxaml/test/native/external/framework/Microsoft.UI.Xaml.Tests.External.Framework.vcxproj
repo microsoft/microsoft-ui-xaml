@@ -65,6 +65,8 @@
     <ClInclude Include="settings\DebugSettingsDiagnosticLevelsIntegrationTests.h" />
     <ClInclude Include="errorReporting\ErrorServiceFallbackIntegrationTests.h" />
     <ClInclude Include="activation\tests\ActivationIntegrationTests.h" />
+    <ClInclude Include="apiSurface\GeneratedTypeSweepTable.h" />
+    <ClInclude Include="apiSurface\GeneratedTypeSweepTests.h" />
     <ClInclude Include="collections\CollectionViewCoverageIntegrationTests.h" />
     <ClInclude Include="collections\ValueCollectionsCoverageIntegrationTests.h" />
     <ClInclude Include="collections\VectorIntegrationTests.h" />
@@ -236,6 +238,7 @@
     <ClCompile Include="settings\DebugSettingsDiagnosticLevelsIntegrationTests.cpp" />
     <ClCompile Include="errorReporting\ErrorServiceFallbackIntegrationTests.cpp" />
     <ClCompile Include="activation\tests\ActivationIntegrationTests.cpp" />
+    <ClCompile Include="apiSurface\GeneratedTypeSweepTests.cpp" />
     <ClCompile Include="collections\CollectionViewCoverageIntegrationTests.cpp" />
     <ClCompile Include="collections\ValueCollectionsCoverageIntegrationTests.cpp" />
     <ClCompile Include="collections\VectorIntegrationTests.cpp" />
