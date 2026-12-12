@@ -24,11 +24,17 @@ public:
 
     BEGIN_TEST_METHOD(ClearingAllFeatureOverridesRestoresEveryDefault)
         TEST_METHOD_PROPERTY(L"Description", L"Overrides of runtime features take effect until all feature overrides are cleared; after that every feature, including the last one defined, reports its default again, whether it is enabled or disabled by default.")
+        // Clearing all feature overrides also removes the overrides the test harness installs (EnforceXbfV2Stream,
+        // DisableDWriteTypographicModel), which are not reinstalled, so this method runs in its own process.
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(ClearingFeatureOverridesRestoresTheDefaultPerfOptInBehavior)
         TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{IconNoGridOptimization:false}")
         TEST_METHOD_PROPERTY(L"Description", L"A FontIcon is built with or without its wrapper Grid depending on the perf opt-in feature: the way its default state builds it, the other way while an override sets the opposite state, and the default way again after all overrides are cleared, even if the feature value was read in between.")
+        // Clearing all feature overrides also removes the overrides the test harness installs (EnforceXbfV2Stream,
+        // DisableDWriteTypographicModel), which are not reinstalled, so this method runs in its own process.
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(DecodedImageKeepsItsPixelsAcrossSuspendAndResume)
