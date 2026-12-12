@@ -100,6 +100,12 @@ private:
 
     bool m_valueUpdating{ false };
     bool m_textUpdating{ false };
+    bool m_coercingValue{ false };
+
+    // The last Value set by the app or a binding, before it was coerced into [Minimum, Maximum]. Coercion starts
+    // from it, so a Value clamped by bounds that later change (e.g. a recycled ListView container that gets its new
+    // Value before its new Minimum) is restored instead of keeping the stale clamp.
+    double m_uncoercedValue{ std::numeric_limits<double>::quiet_NaN() };
 
     winrt::SignificantDigitsNumberRounder m_displayRounder{};
 

@@ -242,6 +242,16 @@ void NumberBox::OnTextBoxLoaded(winrt::IInspectable const&, winrt::RoutedEventAr
 
 void NumberBox::OnValuePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
+    if (m_coercingValue)
+    {
+        // This change is CoerceValue clamping the requested value; keep the requested value.
+        m_coercingValue = false;
+    }
+    else
+    {
+        m_uncoercedValue = Value();
+    }
+
     // This handler may change Value; don't send extra events in that case.
     if (!m_valueUpdating)
     {
@@ -458,19 +468,27 @@ void NumberBox::CoerceMaximum()
 
 void NumberBox::CoerceValue()
 {
-    // Validate that the value is in bounds
-    const auto value = Value();
-    if (!std::isnan(value) && !IsInBounds(value) && ValidationMode() == winrt::NumberBoxValidationMode::InvalidInputOverwritten)
+    // Coerce the requested value rather than the current one, which may have been clamped by earlier bounds.
+    const auto value = m_uncoercedValue;
+    if (!std::isnan(value) && ValidationMode() == winrt::NumberBoxValidationMode::InvalidInputOverwritten)
     {
-        // Coerce value to be within range
-        const auto max = Maximum();
-        if (value > max)
+        auto coercedValue = value;
+        if (!IsInBounds(value))
         {
-            Value(max);
+            // Coerce value to be within range
+            const auto max = Maximum();
+            coercedValue = value > max ? max : Minimum();
         }
-        else
+
+        if (coercedValue != Value())
         {
-            Value(Minimum());
+            auto scopeGuard = gsl::finally([this]()
+            {
+                m_coercingValue = false;
+            });
+            m_coercingValue = true;
+
+            Value(coercedValue);
         }
     }
 }
@@ -514,6 +532,8 @@ void NumberBox::ValidateInput()
                 else
                 {
                     Value(value.Value());
+                    // Input from the TextBox keeps its coerced value; only app and binding values are re-coerced later.
+                    m_uncoercedValue = Value();
                 }
             }
         }
@@ -622,6 +642,7 @@ void NumberBox::StepValue(double change)
         }
 
         Value(newVal);
+        m_uncoercedValue = Value();
 
         // We don't want the caret to move to the front of the text for example when using the up/down arrows
         // to change the numberbox value.
