@@ -22,7 +22,7 @@ namespace BindTestbed
         /// TestStrChanged - changed handler for TestStr
         /// </summary>
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        public event System.ComponentModel.PropertyChangedEventHandler TestStrChanged;
+        public event global::System.ComponentModel.PropertyChangedEventHandler TestStrChanged;
         /// <summary>
         /// TestStr
         /// </summary>
@@ -65,7 +65,7 @@ namespace BindTestbed
         /// TestComplexDefaultValueChanged - changed handler for TestComplexDefaultValue
         /// </summary>
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        public event System.ComponentModel.PropertyChangedEventHandler TestComplexDefaultValueChanged;
+        public event global::System.ComponentModel.PropertyChangedEventHandler TestComplexDefaultValueChanged;
         /// <summary>
         /// TestComplexDefaultValue
         /// </summary>
@@ -95,7 +95,7 @@ namespace BindTestbed
         /// TestMultilineDefaultValueChanged - changed handler for TestMultilineDefaultValue
         /// </summary>
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        public event System.ComponentModel.PropertyChangedEventHandler TestMultilineDefaultValueChanged;
+        public event global::System.ComponentModel.PropertyChangedEventHandler TestMultilineDefaultValueChanged;
         /// <summary>
         /// TestMultilineDefaultValue
         /// </summary>
@@ -125,7 +125,7 @@ namespace BindTestbed
         /// TestCreateFromStringChanged - changed handler for TestCreateFromString
         /// </summary>
         [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
-        public event System.ComponentModel.PropertyChangedEventHandler TestCreateFromStringChanged;
+        public event global::System.ComponentModel.PropertyChangedEventHandler TestCreateFromStringChanged;
         /// <summary>
         /// TestCreateFromString
         /// </summary>

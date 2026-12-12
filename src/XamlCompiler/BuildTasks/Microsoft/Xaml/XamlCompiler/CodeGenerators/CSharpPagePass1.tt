@@ -154,7 +154,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
         /// <#=xProp.ChangedHandler#> - changed handler for <#=xProp.Name#>
         /// </summary>
         <#=GeneratedCodeAttribute#>
-        public event <#=PrependNamespace("PropertyChangedEventHandler")#> <#=xProp.ChangedHandler#>;
+        public event global::<#=PrependNamespace("PropertyChangedEventHandler")#> <#=xProp.ChangedHandler#>;
 <#+             } #>
         /// <summary>
         /// <#=xProp.Name#>
