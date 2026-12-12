@@ -53,6 +53,11 @@ public:
     void OnPointerCaptureLost(winrt::PointerRoutedEventArgs const& args);
 
 private:
+    friend class BreadcrumbElementFactory;
+
+    bool m_isFactoryCreated{};
+    bool m_isContentTemplateSetByFactory{};
+
     void OnLoadedEvent(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
     void OnEllipsisItemClick(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
     void OnBreadcrumbBarItemClick(const winrt::IInspectable& sender, const winrt::RoutedEventArgs & args);
