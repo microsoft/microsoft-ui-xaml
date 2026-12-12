@@ -16,11 +16,54 @@
 #include <CommonInputHelper.h>
 #include <ControlHelper.h>
 #include <FocusTestHelper.h>
+#include <DisableErrorReportingScopeGuard.h>
+#include <functional>
+#include <AutomationClient\AutomationClientManager.h>
+#include <UIAutomationHelper.h>
+#include <mutex>
+#include <set>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace RadioButton {
+
+    namespace
+    {
+        // Records "<event>:<cached sender name>" for the UIA events it receives (on UIA worker threads).
+        struct UiaEventLog
+        {
+            std::mutex lock;
+            std::vector<std::wstring> entries;
+        };
+
+        class UiaEventRecorder : public wrl::RuntimeClass<wrl::RuntimeClassFlags<wrl::ClassicCom>, IUIAutomationEventHandler>
+        {
+        public:
+            UiaEventRecorder(std::shared_ptr<UiaEventLog> log) : m_log(std::move(log)) {}
+
+            IFACEMETHODIMP HandleAutomationEvent(__RPC__in_opt IUIAutomationElement* sender, EVENTID eventId) override
+            {
+                const wchar_t* label =
+                    eventId == UIA_SelectionItem_ElementSelectedEventId ? L"Selected" :
+                    eventId == UIA_SelectionItem_ElementRemovedFromSelectionEventId ? L"Removed" :
+                    eventId == UIA_AsyncContentLoadedEventId ? L"End" : L"Other";
+                BSTR name = nullptr;
+                if (sender)
+                {
+                    sender->get_CachedName(&name);
+                }
+                std::wstring entry = std::wstring(label) + L":" + (name ? name : L"?");
+                ::SysFreeString(name);
+                std::lock_guard<std::mutex> guard(m_log->lock);
+                m_log->entries.push_back(std::move(entry));
+                return S_OK;
+            }
+
+        private:
+            std::shared_ptr<UiaEventLog> m_log;
+        };
+    }
 
     bool RadioButtonIntegrationTests::ClassSetup()
     {
@@ -1239,6 +1282,359 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         clickEvent.WaitForDefault();
         checkedEvent.WaitForDefault();
+    }
+
+    void RadioButtonIntegrationTests::VerifySelectionItemProviderContract()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrorReporting;
+
+        // UIA_E_INVALIDOPERATION and UIA_E_ELEMENTNOTENABLED from UIAutomationCoreApi.h.
+        const int uiaInvalidOperation = static_cast<int>(0x80131509);
+        const int uiaElementNotEnabled = static_cast<int>(0x80040200);
+        enum CheckedState { Unchecked = 0, Checked = 1, Indeterminate = 2 };
+
+        struct ProviderResults
+        {
+            bool isSelected = false;
+            int addHr = -1;
+            int stateAfterAdd = -1;
+            int removeHr = -1;
+            int stateAfterRemove = -1;
+            bool selectionContainerIsNull = false;
+        };
+
+        xaml_controls::RadioButton^ uncheckedButton = nullptr;
+        xaml_controls::RadioButton^ checkedButton = nullptr;
+        xaml_controls::RadioButton^ indeterminateButton = nullptr;
+        xaml_controls::RadioButton^ disabledButton = nullptr;
+
+        auto disabledClickCount = std::make_shared<int>(0);
+        auto disabledCheckedCount = std::make_shared<int>(0);
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::RadioButton, Click);
+        auto checkedRegistration = CreateSafeEventRegistration(xaml_controls::RadioButton, Checked);
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                        <RadioButton x:Name="uncheckedButton" Content="Unchecked" />
+                        <RadioButton x:Name="checkedButton" Content="Checked" IsChecked="True" />
+                        <RadioButton x:Name="indeterminateButton" Content="Indeterminate" GroupName="ThreeState" IsThreeState="True" />
+                        <RadioButton x:Name="disabledButton" Content="Disabled" GroupName="Disabled" IsEnabled="False" />
+                    </StackPanel>)"));
+
+            uncheckedButton = safe_cast<xaml_controls::RadioButton^>(rootPanel->FindName(L"uncheckedButton"));
+            checkedButton = safe_cast<xaml_controls::RadioButton^>(rootPanel->FindName(L"checkedButton"));
+            indeterminateButton = safe_cast<xaml_controls::RadioButton^>(rootPanel->FindName(L"indeterminateButton"));
+            disabledButton = safe_cast<xaml_controls::RadioButton^>(rootPanel->FindName(L"disabledButton"));
+            indeterminateButton->IsChecked = nullptr;
+
+            clickRegistration.Attach(disabledButton, [disabledClickCount]() { ++*disabledClickCount; });
+            checkedRegistration.Attach(disabledButton, [disabledCheckedCount]() { ++*disabledCheckedCount; });
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto hresultOf = [](const std::function<void()>& call)
+        {
+            try
+            {
+                call();
+            }
+            catch (Platform::Exception^ e)
+            {
+                return e->HResult;
+            }
+            return 0;
+        };
+        auto checkedStateOf = [](xaml_controls::RadioButton^ button)
+        {
+            return button->IsChecked == nullptr ? Indeterminate : (button->IsChecked->Value ? Checked : Unchecked);
+        };
+        auto exercise = [&](xaml_controls::RadioButton^ button)
+        {
+            ProviderResults results;
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
+            auto provider = safe_cast<xaml_automation::Provider::ISelectionItemProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::SelectionItem));
+            results.isSelected = provider->IsSelected;
+            results.addHr = hresultOf([&]() { provider->AddToSelection(); });
+            results.stateAfterAdd = checkedStateOf(button);
+            results.removeHr = hresultOf([&]() { provider->RemoveFromSelection(); });
+            results.stateAfterRemove = checkedStateOf(button);
+            results.selectionContainerIsNull = (provider->SelectionContainer == nullptr);
+            return results;
+        };
+
+        ProviderResults uncheckedResults, checkedResults, indeterminateResults;
+        int disabledSelectHr = -1;
+        RunOnUIThread([&]()
+        {
+            uncheckedResults = exercise(uncheckedButton);
+            checkedResults = exercise(checkedButton);
+            indeterminateResults = exercise(indeterminateButton);
+
+            auto disabledPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(disabledButton);
+            auto disabledProvider = safe_cast<xaml_automation::Provider::ISelectionItemProvider^>(disabledPeer->GetPattern(xaml_automation_peers::PatternInterface::SelectionItem));
+            disabledSelectHr = hresultOf([&]() { disabledProvider->Select(); });
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"An unchecked RadioButton can't be added to the selection, but removing it is a no-op that succeeds.");
+        VERIFY_IS_FALSE(uncheckedResults.isSelected);
+        VERIFY_ARE_EQUAL(uiaInvalidOperation, uncheckedResults.addHr);
+        VERIFY_ARE_EQUAL(static_cast<int>(Unchecked), uncheckedResults.stateAfterAdd);
+        VERIFY_ARE_EQUAL(0, uncheckedResults.removeHr);
+        VERIFY_ARE_EQUAL(static_cast<int>(Unchecked), uncheckedResults.stateAfterRemove);
+        VERIFY_IS_TRUE(uncheckedResults.selectionContainerIsNull);
+
+        LOG_OUTPUT(L"A checked RadioButton can be added to the selection again, but can't be removed from it.");
+        VERIFY_IS_TRUE(checkedResults.isSelected);
+        VERIFY_ARE_EQUAL(0, checkedResults.addHr);
+        VERIFY_ARE_EQUAL(static_cast<int>(Checked), checkedResults.stateAfterAdd);
+        VERIFY_ARE_EQUAL(uiaInvalidOperation, checkedResults.removeHr);
+        VERIFY_ARE_EQUAL(static_cast<int>(Checked), checkedResults.stateAfterRemove);
+        VERIFY_IS_TRUE(checkedResults.selectionContainerIsNull);
+
+        LOG_OUTPUT(L"An indeterminate (IsChecked=null) RadioButton behaves like an unchecked one and stays indeterminate.");
+        VERIFY_IS_FALSE(indeterminateResults.isSelected);
+        VERIFY_ARE_EQUAL(uiaInvalidOperation, indeterminateResults.addHr);
+        VERIFY_ARE_EQUAL(static_cast<int>(Indeterminate), indeterminateResults.stateAfterAdd);
+        VERIFY_ARE_EQUAL(0, indeterminateResults.removeHr);
+        VERIFY_ARE_EQUAL(static_cast<int>(Indeterminate), indeterminateResults.stateAfterRemove);
+        VERIFY_IS_TRUE(indeterminateResults.selectionContainerIsNull);
+
+        LOG_OUTPUT(L"Select on a disabled RadioButton fails and neither clicks nor checks it.");
+        VERIFY_ARE_EQUAL(uiaElementNotEnabled, disabledSelectHr);
+        int disabledState = -1;
+        int disabledClicks = -1;
+        int disabledChecks = -1;
+        RunOnUIThread([&]()
+        {
+            disabledState = checkedStateOf(disabledButton);
+            disabledClicks = *disabledClickCount;
+            disabledChecks = *disabledCheckedCount;
+        });
+        VERIFY_ARE_EQUAL(0, disabledClicks);
+        VERIFY_ARE_EQUAL(0, disabledChecks);
+        VERIFY_ARE_EQUAL(static_cast<int>(Unchecked), disabledState);
+    }
+
+    void RadioButtonIntegrationTests::VerifyCheckedRadioButtonsInParsedNestedPanelAreExclusive()
+    {
+        TestCleanupWrapper cleanup;
+
+        const wchar_t* panelNames[] = { L"twoCheckedPanel", L"oneCheckedPanel", L"uncheckedPanel" };
+        xaml_controls::StackPanel^ rootPanel = nullptr;
+        std::vector<xaml_controls::RadioButton^> buttons(5);
+        bool checkedBeforeEnter[5] = {};
+        bool checkedAfterEnter[5] = {};
+        bool panelHasPeerBeforeEnter[3] = {};
+        bool panelHasPeerAfterEnter[3] = {};
+
+        RunOnUIThread([&]()
+        {
+            // The nested panels are created by the parser and nothing asks for their framework peers (checked below),
+            // so the checked buttons' group update resolves a parent that has no framework peer yet.
+            rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                        <StackPanel x:Name="twoCheckedPanel">
+                            <RadioButton x:Name="rb0" Content="0" IsChecked="True" />
+                            <RadioButton x:Name="rb1" Content="1" IsChecked="True" />
+                        </StackPanel>
+                        <StackPanel x:Name="oneCheckedPanel">
+                            <RadioButton x:Name="rb2" Content="2" IsChecked="True" />
+                            <RadioButton x:Name="rb3" Content="3" />
+                        </StackPanel>
+                        <StackPanel x:Name="uncheckedPanel">
+                            <RadioButton x:Name="rb4" Content="4" />
+                        </StackPanel>
+                    </StackPanel>)"));
+
+            for (unsigned int i = 0; i < buttons.size(); i++)
+            {
+                buttons[i] = safe_cast<xaml_controls::RadioButton^>(rootPanel->FindName(ref new Platform::String((L"rb" + std::to_wstring(i)).c_str())));
+                checkedBeforeEnter[i] = buttons[i]->IsChecked->Value;
+            }
+            for (unsigned int i = 0; i < ARRAYSIZE(panelNames); i++)
+            {
+                panelHasPeerBeforeEnter[i] = TestServices::WindowHelper->FrameworkElement_HasPeer(rootPanel, ref new Platform::String(panelNames[i]));
+            }
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            for (unsigned int i = 0; i < ARRAYSIZE(panelNames); i++)
+            {
+                panelHasPeerAfterEnter[i] = TestServices::WindowHelper->FrameworkElement_HasPeer(rootPanel, ref new Platform::String(panelNames[i]));
+            }
+            for (unsigned int i = 0; i < buttons.size(); i++)
+            {
+                checkedAfterEnter[i] = buttons[i]->IsChecked->Value;
+            }
+        });
+
+        for (unsigned int i = 0; i < ARRAYSIZE(panelNames); i++)
+        {
+            LOG_OUTPUT(L"%s: hasPeer before=%d after=%d", panelNames[i], panelHasPeerBeforeEnter[i], panelHasPeerAfterEnter[i]);
+        }
+        for (unsigned int i = 0; i < buttons.size(); i++)
+        {
+            LOG_OUTPUT(L"rb%u: checked before=%d after=%d", i, checkedBeforeEnter[i], checkedAfterEnter[i]);
+        }
+
+        LOG_OUTPUT(L"Before entering the live tree both buttons of the first panel are checked and the nested panels have no framework peer.");
+        VERIFY_IS_TRUE(checkedBeforeEnter[0] && checkedBeforeEnter[1] && checkedBeforeEnter[2]);
+        VERIFY_IS_FALSE(panelHasPeerBeforeEnter[0] || panelHasPeerBeforeEnter[1] || panelHasPeerBeforeEnter[2]);
+
+        LOG_OUTPUT(L"After entering, the default group is scoped to each parent panel: exactly one button per panel stays checked.");
+        VERIFY_ARE_EQUAL(1, static_cast<int>(checkedAfterEnter[0]) + static_cast<int>(checkedAfterEnter[1]));
+        VERIFY_IS_TRUE(checkedAfterEnter[2]);
+        VERIFY_IS_FALSE(checkedAfterEnter[3]);
+        VERIFY_IS_FALSE(checkedAfterEnter[4]);
+    }
+
+    void RadioButtonIntegrationTests::VerifySelectionItemEventsFollowIsChecked()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::RadioButton^ first = nullptr;
+        xaml_controls::RadioButton^ second = nullptr;
+        xaml_controls::TextBlock^ marker = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]() { first = nullptr; second = nullptr; marker = nullptr; });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: releasing the elements on the UI thread failed.");
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                        <RadioButton x:Name="first" Content="First" GroupName="Events" AutomationProperties.Name="rbFirst" />
+                        <RadioButton x:Name="second" Content="Second" GroupName="Events" AutomationProperties.Name="rbSecond" IsChecked="True" />
+                        <TextBlock x:Name="marker" Text="m" AutomationProperties.Name="rbEnd" />
+                    </StackPanel>)"));
+            first = safe_cast<xaml_controls::RadioButton^>(rootPanel->FindName(L"first"));
+            second = safe_cast<xaml_controls::RadioButton^>(rootPanel->FindName(L"second"));
+            marker = safe_cast<xaml_controls::TextBlock^>(rootPanel->FindName(L"marker"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto log = std::make_shared<UiaEventLog>();
+        bool listening = false;
+        bool markerArrived = false;
+        std::multiset<std::wstring> received;
+        bool firstChecked = false;
+        bool secondChecked = true;
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            auto manager = Microsoft::UI::Xaml::Tests::Automation::AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromWindow();
+            wrl::ComPtr<IUIAutomation> automation;
+            wrl::ComPtr<IUIAutomationElement> windowElement;
+            wrl::ComPtr<IUIAutomationCacheRequest> cacheRequest;
+            if (!manager)
+            {
+                return;
+            }
+            manager->GetAutomation(&automation);
+            manager->GetCurrentUIAutomationElement(&windowElement);
+            if (!automation || !windowElement || FAILED(automation->CreateCacheRequest(&cacheRequest)) || FAILED(cacheRequest->AddProperty(UIA_NamePropertyId)))
+            {
+                return;
+            }
+
+            auto recorder = wrl::Make<UiaEventRecorder>(log);
+            std::vector<EVENTID> registered;
+            auto unregister = wil::scope_exit([&]()
+            {
+                for (auto id : registered)
+                {
+                    automation->RemoveAutomationEventHandler(id, windowElement.Get(), recorder.Get());
+                }
+            });
+            for (auto id : { UIA_SelectionItem_ElementSelectedEventId, UIA_SelectionItem_ElementRemovedFromSelectionEventId, UIA_AsyncContentLoadedEventId })
+            {
+                if (FAILED(automation->AddAutomationEventHandler(id, windowElement.Get(), TreeScope_Subtree, cacheRequest.Get(), recorder.Get())))
+                {
+                    return;
+                }
+                registered.push_back(id);
+            }
+
+            for (int i = 0; i < 50 && !listening; ++i)
+            {
+                RunOnUIThread([&]()
+                {
+                    using xaml_automation_peers::AutomationEvents;
+                    listening = xaml_automation_peers::AutomationPeer::ListenerExists(AutomationEvents::SelectionItemPatternOnElementSelected)
+                        && xaml_automation_peers::AutomationPeer::ListenerExists(AutomationEvents::SelectionItemPatternOnElementRemovedFromSelection)
+                        && xaml_automation_peers::AutomationPeer::ListenerExists(AutomationEvents::AsyncContentLoaded);
+                });
+                if (!listening)
+                {
+                    ::Sleep(100);
+                }
+            }
+            if (!listening)
+            {
+                return;
+            }
+
+            // Checking the first button raises ElementSelected on it and, through the group update that unchecks the second
+            // one, ElementRemovedFromSelection on the second. The marker's event ends the step: UIA delivers each listener's
+            // events in order, so everything raised before it has arrived once the marker has.
+            RunOnUIThread([&]()
+            {
+                first->IsChecked = true;
+                firstChecked = first->IsChecked->Value;
+                secondChecked = second->IsChecked->Value;
+                auto markerPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(marker);
+                if (markerPeer)
+                {
+                    markerPeer->RaiseAutomationEvent(xaml_automation_peers::AutomationEvents::AsyncContentLoaded);
+                }
+            });
+
+            const std::wstring end = L"End:rbEnd";
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(10000);
+            while (std::chrono::steady_clock::now() < deadline)
+            {
+                {
+                    std::lock_guard<std::mutex> guard(log->lock);
+                    auto found = std::find(log->entries.begin(), log->entries.end(), end);
+                    if (found != log->entries.end())
+                    {
+                        received.insert(log->entries.begin(), found);
+                        markerArrived = true;
+                        break;
+                    }
+                }
+                ::Sleep(20);
+            }
+        });
+
+        VERIFY_IS_TRUE(listening);
+        VERIFY_IS_TRUE(markerArrived);
+        VERIFY_IS_TRUE(firstChecked);
+        VERIFY_IS_FALSE(secondChecked);
+        for (const auto& entry : received)
+        {
+            LOG_OUTPUT(L"Received %s", entry.c_str());
+        }
+        const std::multiset<std::wstring> expected = { L"Selected:rbFirst", L"Removed:rbSecond" };
+        VERIFY_IS_TRUE(received == expected);
     }
 
     void RadioButtonIntegrationTests::RadioButtonInCycleTabFocusDoesNotCauseInfiniteLoop()

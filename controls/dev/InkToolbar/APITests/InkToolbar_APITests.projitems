@@ -11,5 +11,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)InkToolbarTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)InkToolbarCoreBehaviorTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)InkToolbarToolButtonsCoverageTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)InkToolbarApiTestBase.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)InkToolbarButtonManagerTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)InkToolbarFlyoutItemTests.cs" />
   </ItemGroup>
 </Project>

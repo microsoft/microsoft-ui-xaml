@@ -983,4 +983,156 @@ void ApplicationCoverageHostingTests::DerivedApplicationOnLaunchedFailureRaisesU
     });
 }
 
+namespace
+{
+    enum class FocusManagerStaticEvent : size_t
+    {
+        GotFocus,
+        LostFocus,
+        GettingFocus,
+        LosingFocus,
+        FocusedElementRemoved,
+        Count
+    };
+
+    struct StaticFocusHandlerRemovalResults
+    {
+        std::array<HRESULT, static_cast<size_t>(FocusManagerStaticEvent::Count)> removeResults;
+        bool guardDestroyed = false;
+        DWORD guardThreadId = 0;
+        DWORD xamlThreadId = 0;
+        bool guardAliveWhenScenarioEnded = false;
+
+        StaticFocusHandlerRemovalResults()
+        {
+            removeResults.fill(E_PENDING);
+        }
+    };
+
+    // Removes the FocusManager static focus handlers when it is destroyed. Only the GotFocus handler owns it, so it is
+    // destroyed when Xaml releases that handler.
+    struct StaticFocusHandlerRemovalGuard
+    {
+        ComPtr<::ABI::Microsoft::UI::Xaml::Input::IFocusManagerStatics> statics;
+        ::Microsoft::UI::Xaml::Input::IFocusManagerStaticsPrivate^ staticsPrivate = nullptr;
+        std::array<INT64, static_cast<size_t>(FocusManagerStaticEvent::Count)> tokens = {};
+        std::shared_ptr<StaticFocusHandlerRemovalResults> results;
+
+        ~StaticFocusHandlerRemovalGuard()
+        {
+            results->guardThreadId = ::GetCurrentThreadId();
+            const auto remove = [this](FocusManagerStaticEvent kind, const std::function<HRESULT(::EventRegistrationToken)>& removeHandler)
+            {
+                ::EventRegistrationToken token = {};
+                token.value = tokens[static_cast<size_t>(kind)];
+                HRESULT hr = E_FAIL;
+                try
+                {
+                    hr = removeHandler(token);
+                }
+                catch (Platform::Exception^ e)
+                {
+                    hr = e->HResult;
+                }
+                catch (...)
+                {
+                    hr = E_UNEXPECTED;
+                }
+                results->removeResults[static_cast<size_t>(kind)] = hr;
+            };
+
+            if (statics)
+            {
+                remove(FocusManagerStaticEvent::GotFocus, [this](::EventRegistrationToken token) { return statics->remove_GotFocus(token); });
+                remove(FocusManagerStaticEvent::LostFocus, [this](::EventRegistrationToken token) { return statics->remove_LostFocus(token); });
+                remove(FocusManagerStaticEvent::GettingFocus, [this](::EventRegistrationToken token) { return statics->remove_GettingFocus(token); });
+                remove(FocusManagerStaticEvent::LosingFocus, [this](::EventRegistrationToken token) { return statics->remove_LosingFocus(token); });
+            }
+            if (staticsPrivate != nullptr)
+            {
+                remove(FocusManagerStaticEvent::FocusedElementRemoved, [this](::EventRegistrationToken token)
+                {
+                    ::Windows::Foundation::EventRegistrationToken cxToken;
+                    cxToken.Value = token.value;
+                    staticsPrivate->FocusedElementRemoved -= cxToken;
+                    return S_OK;
+                });
+            }
+            ClearRestrictedErrorInfo();
+
+            statics.Reset();
+            staticsPrivate = nullptr;
+            results->guardDestroyed = true;
+        }
+    };
+}
+
+void ApplicationCoverageHostingTests::StaticFocusHandlersRemovedDuringXamlShutdown()
+{
+    TestCleanupWrapper cleanup([]()
+    {
+        // TestServices is unavailable in Win32Explicit; the test's UI thread tears down its own Xaml state and
+        // Application before it exits.
+    });
+
+    auto results = std::make_shared<StaticFocusHandlerRemovalResults>();
+
+    RunWithRecordingApplicationOnNewThread([results](HostedApplication& hosted)
+    {
+        using namespace ::Microsoft::UI::Xaml::Input;
+        results->xamlThreadId = ::GetCurrentThreadId();
+
+        LOG_OUTPUT(L"Starting Xaml on the thread.");
+        hosted.manager = WindowsXamlManager::InitializeForCurrentThread();
+
+        // The factory is taken before the shutdown, so removing the handlers during the shutdown activates nothing.
+        Platform::Object^ factory = nullptr;
+        VERIFY_SUCCEEDED(::Windows::Foundation::GetActivationFactory(wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Input.FocusManager").Get(),
+            reinterpret_cast<IInspectable**>(&factory)));
+
+        auto guard = std::make_shared<StaticFocusHandlerRemovalGuard>();
+        guard->results = results;
+        VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(factory)->QueryInterface(IID_PPV_ARGS(&guard->statics)));
+        guard->staticsPrivate = dynamic_cast<IFocusManagerStaticsPrivate^>(factory);
+        VERIFY_IS_NOT_NULL(guard->staticsPrivate);
+
+        std::weak_ptr<StaticFocusHandlerRemovalGuard> weakGuard = guard;
+        auto& tokens = guard->tokens;
+        tokens[static_cast<size_t>(FocusManagerStaticEvent::GotFocus)] = (FocusManager::GotFocus += ref new ::Windows::Foundation::EventHandler<FocusManagerGotFocusEventArgs^>(
+            [guard](Platform::Object^, FocusManagerGotFocusEventArgs^) {})).Value;
+        tokens[static_cast<size_t>(FocusManagerStaticEvent::LostFocus)] = (FocusManager::LostFocus += ref new ::Windows::Foundation::EventHandler<FocusManagerLostFocusEventArgs^>(
+            [](Platform::Object^, FocusManagerLostFocusEventArgs^) {})).Value;
+        tokens[static_cast<size_t>(FocusManagerStaticEvent::GettingFocus)] = (FocusManager::GettingFocus += ref new ::Windows::Foundation::EventHandler<GettingFocusEventArgs^>(
+            [](Platform::Object^, GettingFocusEventArgs^) {})).Value;
+        tokens[static_cast<size_t>(FocusManagerStaticEvent::LosingFocus)] = (FocusManager::LosingFocus += ref new ::Windows::Foundation::EventHandler<LosingFocusEventArgs^>(
+            [](Platform::Object^, LosingFocusEventArgs^) {})).Value;
+        tokens[static_cast<size_t>(FocusManagerStaticEvent::FocusedElementRemoved)] = (guard->staticsPrivate->FocusedElementRemoved += ref new FocusedElementRemovedEventHandler(
+            [](Platform::Object^, Platform::Object^) {})).Value;
+
+        // From now on, only the GotFocus handler (held by Xaml) owns the guard.
+        guard = nullptr;
+        factory = nullptr;
+        results->guardAliveWhenScenarioEnded = !weakGuard.expired();
+        LOG_OUTPUT(L"Static focus handlers registered; shutting Xaml down.");
+    });
+
+    LOG_OUTPUT(L"Removal guard destroyed: %d (alive when the scenario ended: %d), on the Xaml thread: %d",
+        results->guardDestroyed, results->guardAliveWhenScenarioEnded, results->guardThreadId == results->xamlThreadId);
+    for (size_t i = 0; i < results->removeResults.size(); ++i)
+    {
+        LOG_OUTPUT(L"Removing static focus handler %d during the shutdown returned 0x%08X", static_cast<int>(i), results->removeResults[i]);
+    }
+
+    // The handlers are released, and the guard destroyed, only when Xaml shuts down; removing every static focus handler
+    // from that point succeeds.
+    VERIFY_IS_TRUE(results->guardAliveWhenScenarioEnded);
+    VERIFY_IS_TRUE(results->guardDestroyed);
+    VERIFY_ARE_NOT_EQUAL(0ul, results->xamlThreadId);
+    VERIFY_ARE_EQUAL(results->xamlThreadId, results->guardThreadId);
+    for (const HRESULT hr : results->removeResults)
+    {
+        VERIFY_ARE_EQUAL(S_OK, hr);
+    }
+}
+
 } // namespace Microsoft::UI::Xaml::Tests::Foundation::Hosting
