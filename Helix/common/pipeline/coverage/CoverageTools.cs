@@ -8,6 +8,8 @@
 //   CoverageFileFilter  - which source files count: only files tracked in git (or, when no git
 //                         file list is available, everything under the sources root except build
 //                         output and restored NuGet packages).
+//   TelemetryFilter     - ETW / telemetry code left out of the line and function numbers (whole
+//                         telemetry files, ETW-guarded blocks and ETW / telemetry statements).
 //   CoverageNames       - C++ name helpers (namespace separators, template-argument stripping).
 //   FunctionCoverage    - function-level coverage from the raw merged Cobertura: per-instantiation
 //                         de-duplication, lambda exclusion, template-instantiation merging, and
@@ -72,6 +74,198 @@ namespace WinUICoverage
                 return "restored NuGet package (not in the repo)";
             }
             return _tracked != null ? "not tracked in git" : null;
+        }
+    }
+
+    public sealed class ExcludedLine
+    {
+        public int Line;
+        public int Hits;
+        public string Rule;
+    }
+
+    // Leaves ETW / telemetry code out of the line and function coverage numbers. Decided only from
+    // the source text at the built commit and the ETW manifests tracked in git, so the same commit
+    // always gives the same result. Three rules:
+    //   file  - telemetry-only source files, by path (Telemetry\ folders, *TypeLogging.cpp/.h,
+    //           MUXC's per-control <Name>Trace.h, XamlTelemetry.h/.cpp);
+    //   guard - a block or statement guarded only by an ETW "enabled" check, e.g.
+    //           `if (EventEnabledApiFunctionCallStart()) { XamlTelemetry::PublicApiCall(...); }`;
+    //   call  - an ETW / telemetry statement (all of its lines): TraceLoggingWrite and friends,
+    //           EventWrite*, XamlTelemetry::*, <Name>Telemetry::*, MUXC's <NAME>_TRACE_INFO/VERBOSE/...
+    //           macros, and Trace<Event>(...) / EventWrite<Event>(...) for every <event symbol="...">
+    //           declared in a tracked *.man manifest.
+    public sealed class TelemetryFilter
+    {
+        public const string FileReason = "ETW/telemetry-only source file";
+        public const string GuardRule = "guarded by an ETW enabled check";
+        public const string CallRule = "ETW/telemetry statement";
+
+        private static readonly Regex FileRule = new Regex(
+            @"(^|/)[Tt]elemetry/|TypeLogging\.(cpp|h)$|/[A-Z]\w*Trace\.(h|cpp)$|(^|/)XamlTelemetry\.(h|cpp)$",
+            RegexOptions.CultureInvariant);
+        private static readonly Regex Guard = new Regex(
+            @"^\s*if\s*\(\s*(EventEnabled\w+|TraceLoggingProviderEnabled|\w*Trace(Logging)?\w*::\s*\w*IsEnabled\w*)\s*\(.*\)\s*\)\s*$",
+            RegexOptions.CultureInvariant);
+        private static readonly Regex Call = new Regex(
+            @"^\s*(XamlTelemetry::\w+|TraceLogging(Write|ProviderWrite|WriteActivity)\w*|EventWrite\w*|[A-Z][A-Z0-9]*_TRACE_(INFO|VERBOSE|PERF|ERROR|WARNING|DBG)\w*|TraceLoggingRegister\w*)\s*\(",
+            RegexOptions.CultureInvariant);
+        private static readonly Regex TelemetryClassCall = new Regex(@"^\s*(IFC\w*\()?\s*\w*Telemetry::\w+\s*\(", RegexOptions.CultureInvariant);
+        private static readonly Regex ManifestEvent = new Regex(@"<event\b[^>]*?\bsymbol=""(\w+)""", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        private static readonly Regex StringLiteral = new Regex(@"""(\\.|[^""\\])*""", RegexOptions.CultureInvariant);
+
+        private readonly string _sourceRoot;
+        private readonly CoverageFileFilter _files;
+        private readonly Regex _eventCall;
+        private readonly Dictionary<string, Dictionary<int, string>> _cache = new Dictionary<string, Dictionary<int, string>>(StringComparer.OrdinalIgnoreCase);
+
+        // sourceRoot: checkout of the built commit. manifests: repo-relative paths of the ETW
+        // manifests (*.man) whose event symbols name the Trace<Event>/EventWrite<Event> calls.
+        public TelemetryFilter(string sourceRoot, IEnumerable<string> manifests, CoverageFileFilter files)
+        {
+            _sourceRoot = sourceRoot;
+            _files = files;
+            var events = new SortedSet<string>(StringComparer.Ordinal);
+            if (manifests != null)
+            {
+                foreach (string m in manifests)
+                {
+                    string path = Path.Combine(sourceRoot, m.Replace('/', Path.DirectorySeparatorChar));
+                    if (!File.Exists(path)) { continue; }
+                    foreach (Match e in ManifestEvent.Matches(File.ReadAllText(path))) { events.Add(e.Groups[1].Value); }
+                }
+            }
+            EventCount = events.Count;
+            if (events.Count > 0)
+            {
+                var names = new List<string>(events);
+                names.Sort(delegate (string a, string b) { int d = b.Length.CompareTo(a.Length); return d != 0 ? d : string.CompareOrdinal(a, b); });
+                _eventCall = new Regex(@"^\s*(\w+\s*=\s*)?(Trace|EventWrite)(" + string.Join("|", names.ToArray()) + @")\s*\(", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+            }
+        }
+
+        public int EventCount { get; private set; }
+
+        // Null when the file is kept, otherwise why the whole file is left out.
+        public string GetFileReason(string path)
+        {
+            return FileRule.IsMatch(_files.ToRepoRelative(path ?? string.Empty)) ? FileReason : null;
+        }
+
+        // Telemetry lines of the file (line number -> rule); empty when the source is not available.
+        public Dictionary<int, string> GetLines(string path)
+        {
+            string rel = _files.ToRepoRelative(path ?? string.Empty);
+            Dictionary<int, string> lines;
+            if (_cache.TryGetValue(rel, out lines)) { return lines; }
+            lines = new Dictionary<int, string>();
+            string full = Path.Combine(_sourceRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!Path.IsPathRooted(rel) && File.Exists(full))
+            {
+                string[] src = File.ReadAllLines(full);
+                Classify(src, lines);
+            }
+            _cache[rel] = lines;
+            return lines;
+        }
+
+        // Removes the file's telemetry lines from `lines` (line number -> hits) and returns them,
+        // sorted by line number.
+        public List<ExcludedLine> RemoveLines(string path, Dictionary<int, int> lines)
+        {
+            var removed = new List<ExcludedLine>();
+            Dictionary<int, string> telemetry = GetLines(path);
+            if (telemetry.Count == 0) { return removed; }
+            foreach (KeyValuePair<int, string> t in telemetry)
+            {
+                int hits;
+                if (lines.TryGetValue(t.Key, out hits)) { removed.Add(new ExcludedLine { Line = t.Key, Hits = hits, Rule = t.Value }); }
+            }
+            foreach (ExcludedLine r in removed) { lines.Remove(r.Line); }
+            removed.Sort(delegate (ExcludedLine a, ExcludedLine b) { return a.Line.CompareTo(b.Line); });
+            return removed;
+        }
+
+        // Cheap pre-check: every rule needs one of these tokens on the line.
+        private static bool MayBeTelemetry(string line)
+        {
+            return line.IndexOf("Trace", StringComparison.Ordinal) >= 0
+                || line.IndexOf("_TRACE_", StringComparison.Ordinal) >= 0
+                || line.IndexOf("Telemetry", StringComparison.Ordinal) >= 0
+                || line.IndexOf("EventEnabled", StringComparison.Ordinal) >= 0
+                || line.IndexOf("EventWrite", StringComparison.Ordinal) >= 0;
+        }
+
+        private bool IsCall(string line)
+        {
+            if (Call.IsMatch(line) || TelemetryClassCall.IsMatch(line)) { return true; }
+            return _eventCall != null
+                && (line.IndexOf("Trace", StringComparison.Ordinal) >= 0 || line.IndexOf("EventWrite", StringComparison.Ordinal) >= 0)
+                && _eventCall.IsMatch(line);
+        }
+
+        private void Classify(string[] src, Dictionary<int, string> tel)
+        {
+            int i = 0;
+            while (i < src.Length)
+            {
+                string line = src[i];
+                if (!MayBeTelemetry(line)) { i++; continue; }
+                if (Guard.IsMatch(line))
+                {
+                    tel[i + 1] = GuardRule;
+                    int j = i + 1;
+                    while (j < src.Length && src[j].Trim().Length == 0) { j++; }
+                    if (j < src.Length && src[j].Trim() == "{")
+                    {
+                        int depth = 0, k = j, last = Math.Min(j + 200, src.Length);
+                        for (; k < last; k++)
+                        {
+                            depth += Count(src[k], '{') - Count(src[k], '}');
+                            tel[k + 1] = GuardRule;
+                            if (depth == 0) { break; }
+                        }
+                        i = Math.Min(k, last - 1) + 1;
+                        continue;
+                    }
+                    if (j >= src.Length) { break; }
+                    int end = StatementEnd(src, j);
+                    for (int k = j; k <= end; k++) { tel[k + 1] = GuardRule; }
+                    i = end + 1;
+                    continue;
+                }
+                if (IsCall(line))
+                {
+                    int end = StatementEnd(src, i);
+                    for (int k = i; k <= end; k++) { tel[k + 1] = CallRule; }
+                    i = end + 1;
+                    continue;
+                }
+                i++;
+            }
+        }
+
+        // Last line of the statement starting at line i (parentheses balanced, ends with ';' or ')').
+        private static int StatementEnd(string[] src, int i)
+        {
+            int depth = 0;
+            for (int j = i; j < Math.Min(i + 40, src.Length); j++)
+            {
+                string code = src[j];
+                int comment = code.IndexOf("//", StringComparison.Ordinal);
+                if (comment >= 0) { code = code.Substring(0, comment); }
+                code = StringLiteral.Replace(code, "\"\"").TrimEnd();
+                depth += Count(code, '(') - Count(code, ')');
+                if (depth <= 0 && (code.EndsWith(";", StringComparison.Ordinal) || code.EndsWith(")", StringComparison.Ordinal))) { return j; }
+            }
+            return i;
+        }
+
+        private static int Count(string s, char c)
+        {
+            int n = 0;
+            foreach (char ch in s) { if (ch == c) { n++; } }
+            return n;
         }
     }
 
@@ -168,6 +362,7 @@ namespace WinUICoverage
         public string Module;
         public int RawMethodEntries;
         public int ExcludedEntriesByFileRule;
+        public int ExcludedEntriesByTelemetryRule;
         public int ExcludedLambdas;
     }
 
@@ -198,6 +393,8 @@ namespace WinUICoverage
 
         // Rules:
         //  * only methods in files kept by the filter;
+        //  * telemetry (optional): methods in telemetry-only files are dropped, ETW / telemetry
+        //    lines are removed from every method, and a method left with no lines is dropped;
         //  * lambdas (name contains "<lambda") are dropped;
         //  * the merge engine repeats a method once per contributing input: copies of the same
         //    (module, file, name) are merged when their line sets overlap (max hits per line), and
@@ -207,12 +404,18 @@ namespace WinUICoverage
         //    if any instantiation hit it.
         public static FunctionCoverageResult Build(string rawCobertura, CoverageFileFilter filter, bool mergeTemplates)
         {
+            return Build(rawCobertura, filter, mergeTemplates, null);
+        }
+
+        public static FunctionCoverageResult Build(string rawCobertura, CoverageFileFilter filter, bool mergeTemplates, TelemetryFilter telemetry)
+        {
             var result = new FunctionCoverageResult { MergeTemplates = mergeTemplates };
             var groups = new Dictionary<string, Group>(StringComparer.Ordinal);
             var lambdas = new Dictionary<string, Group>(StringComparer.Ordinal);
             ModuleFunctionStats stats = null;
             string module = null, sourcePath = null, rel = null, cls = null, className = null;
-            bool excluded = false;
+            bool excluded = false, telemetryFile = false;
+            Dictionary<int, string> telemetryLines = null;
 
             var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null, IgnoreWhitespace = true, IgnoreComments = true };
             using (XmlReader reader = XmlReader.Create(rawCobertura, settings))
@@ -234,6 +437,8 @@ namespace WinUICoverage
                             sourcePath = reader.GetAttribute("filename") ?? reader.GetAttribute("name") ?? string.Empty;
                             className = reader.GetAttribute("name") ?? string.Empty;
                             excluded = filter.GetExclusionReason(sourcePath) != null;
+                            telemetryFile = !excluded && telemetry != null && telemetry.GetFileReason(sourcePath) != null;
+                            telemetryLines = null;
                             rel = filter.ToRepoRelative(sourcePath);
                             cls = className == sourcePath ? string.Empty : CoverageNames.NsToCpp(className);
                             break;
@@ -244,6 +449,13 @@ namespace WinUICoverage
                             var lines = ReadMethodLines(reader);
                             if (lines.Count == 0) { break; }
                             if (excluded) { stats.ExcludedEntriesByFileRule++; break; }
+                            if (telemetryFile) { stats.ExcludedEntriesByTelemetryRule++; break; }
+                            if (telemetry != null)
+                            {
+                                if (telemetryLines == null) { telemetryLines = telemetry.GetLines(sourcePath); }
+                                foreach (int t in new List<int>(lines.Keys)) { if (telemetryLines.ContainsKey(t)) { lines.Remove(t); } }
+                                if (lines.Count == 0) { stats.ExcludedEntriesByTelemetryRule++; break; }
+                            }
                             string full = cls.Length > 0 ? cls + "::" + method : method;
                             var target = full.IndexOf("<lambda", StringComparison.Ordinal) >= 0 ? lambdas : groups;
                             string key = module + "\u0001" + rel + "\u0001" + full;
@@ -481,6 +693,7 @@ namespace WinUICoverage
                   .Append(",\"RawMethodEntries\":").Append(Num(s.RawMethodEntries))
                   .Append(",\"ExcludedLambdaFunctions\":").Append(Num(s.ExcludedLambdas))
                   .Append(",\"ExcludedMethodEntriesByFileRule\":").Append(Num(s.ExcludedEntriesByFileRule))
+                  .Append(",\"ExcludedMethodEntriesByTelemetryRule\":").Append(Num(s.ExcludedEntriesByTelemetryRule))
                   .Append('}');
             }
             return sb.Append(']').ToString();

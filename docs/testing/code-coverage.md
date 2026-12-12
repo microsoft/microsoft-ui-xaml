@@ -43,7 +43,8 @@ else in this repository turns that switch on. It:
 4. Merges every slice's `.coverage` file for every module in one pass
    (`WinUI-MergeCodeCoverage-Job.yml` + `Merge-CodeCoverage.ps1`), corrects the merged data
    (`Repair-CodeCoverage.ps1`, see [Why the numbers are corrected](#why-the-numbers-are-corrected)),
-   keeps only source files tracked in git (see [Which source files count](#which-source-files-count)),
+   keeps only source files tracked in git (see [Which source files count](#which-source-files-count))
+   and leaves ETW / telemetry code out (see [ETW and telemetry code is not counted](#etw-and-telemetry-code-is-not-counted)),
    publishes Combined / MUX / MUXC line coverage and a function coverage report - see
    [Viewing the results](#viewing-the-results).
 
@@ -98,7 +99,8 @@ The same artifact (`out\CodeCoverage\`) also contains, per view, `corrected-per-
 `corrected-summary.json` (under `Combined\` and `<ModuleStem>\`), a per-DLL
 `corrected.cobertura.xml` with real source paths (for `reportgenerator` or other Cobertura
 tools), `coverage-summary.csv`, `excluded-files.csv` (every source file left out, with the
-reason), `function-coverage.csv`, `function-instantiations.csv`,
+reason), `excluded-lines.csv` (every ETW / telemetry line left out of a file that is otherwise
+counted), `function-coverage.csv`, `function-instantiations.csv`,
 `function-coverage-summary.json`, and `merged.coverage` (binary, unfiltered, opens in Visual
 Studio).
 
@@ -158,10 +160,36 @@ Generated files that are checked in (for example `controls\dev\Generated\*.prope
 count. If `git ls-files` fails, the merge logs a warning and excludes only build output, NuGet
 packages and files outside the sources root.
 
+## ETW and telemetry code is not counted
+
+ETW / telemetry code only runs when a trace session listens, so it measures the test machine's
+tracing setup rather than the tests. The merge job leaves it out of every number - line and
+function coverage, all views and the Code Coverage tab - deciding only from the source text at
+the built commit (the checkout `-RepoRoot` points to) and the ETW manifests tracked in git, so
+the same commit always gives the same result (`TelemetryFilter` in `CoverageTools.cs`):
+
+- **telemetry-only files**, by path: `Telemetry\` folders, `*TypeLogging.cpp`/`.h`, MUXC's
+  per-control `<Name>Trace.h` and `XamlTelemetry.h`/`.cpp` - listed in `excluded-files.csv` as
+  `ETW/telemetry-only source file`;
+- **blocks guarded only by an ETW enabled check**, e.g.
+  `if (EventEnabledApiFunctionCallStart()) { XamlTelemetry::PublicApiCall(...); }` in every
+  generated `*.g.cpp` (the `if` line, the braces and the body);
+- **ETW / telemetry statements** (all of their lines): `TraceLoggingWrite` and friends,
+  `EventWrite*`, `XamlTelemetry::*`, `<Name>Telemetry::*`, MUXC's
+  `<NAME>_TRACE_INFO`/`_VERBOSE`/... macros, and `Trace<Event>(...)` / `EventWrite<Event>(...)`
+  for every `<event symbol="...">` in a tracked `*.man` manifest.
+
+The last two are listed line by line in `excluded-lines.csv` (DLL, file, line, hits, rule). Code
+that only looks like diagnostics but has other callers (e.g. `RenderingResourceDiagnostics`,
+`stacktrace.cpp`) still counts. On build 167129763 this left out 7,893 lines (4,951 of them
+covered): Combined line coverage 87.17% -> 87.54%. `Merge-CodeCoverage.ps1 -IncludeTelemetry`
+counts telemetry like any other code; without a git checkout nothing is left out.
+
 ## Function coverage
 
 `Build-FunctionCoverage.ps1` reads the raw merged Cobertura, which keeps one `<method>` per
-compiled function, and applies the same file filter. Then:
+compiled function, and applies the same file filter and ETW / telemetry exclusion (telemetry
+lines are removed from every function; a function with only telemetry lines is dropped). Then:
 
 - **Lambdas are dropped** (name contains `<lambda`), as the ES `IsProduct` filter does.
 - **Duplicate entries are merged.** The merge engine repeats a method once per contributing
@@ -200,12 +228,12 @@ behavior additively - every other pipeline that doesn't pass it sees no change a
 | `Helix\common\pipeline\coverage\Set-CoveragePipeAcl.ps1` | Opens each collector's pipe (NULL DACL) so low-integrity `te.processhost` can connect; retries for ~15s if the pipe can't be opened yet |
 | `build\AzurePipelinesTemplates\WinUI-RunTests-Stage.yml` | `collectCodeCoverage: true` runs a single test job on `coverageTestOS` (default `Win10-RS5` -> `RunTestsRS5`) instead of the regular OS jobs and appends the merge job; threads `coverageModuleStems` |
 | `build\AzurePipelinesTemplates\WinUI-MergeCodeCoverage-Job.yml` + `Helix\common\pipeline\coverage\Merge-CodeCoverage.ps1` | Downloads every module's slice `.coverage` files, keeps the latest attempt of each slice (`Select-LatestCoverageAttempt.ps1`), merges them in one pass, lists the files tracked in git, and publishes to the Code Coverage tab (one folder per DLL by default) |
-| `Helix\common\pipeline\coverage\Repair-CodeCoverage.ps1` | Applies the file filter and dedups the raw merge by `(file, line)` per DLL and combined; writes `published.cobertura.xml` (layout per `-PublishLayout`), per-view CSVs/summaries, per-DLL Cobertura files and `excluded-files.csv` |
+| `Helix\common\pipeline\coverage\Repair-CodeCoverage.ps1` | Applies the file filter and the ETW / telemetry exclusion (`-SourceRoot`) and dedups the raw merge by `(file, line)` per DLL and combined; writes `published.cobertura.xml` (layout per `-PublishLayout`), per-view CSVs/summaries, per-DLL Cobertura files, `excluded-files.csv` and `excluded-lines.csv` |
 | `Helix\common\pipeline\coverage\New-CoverageHtmlReport.ps1` | Renders `coverage-report.html` (Combined / per-DLL drop-down, folder tree) from `Repair-CodeCoverage.ps1`'s output |
 | `Helix\common\pipeline\coverage\Build-CoverageTreeReport.ps1` | Renders one standalone folder-tree page per view (`<DLL> (build <BuildId>).html`) from that view's `corrected-per-file.csv` |
 | `Helix\common\pipeline\coverage\Build-FunctionCoverage.ps1` | Function coverage from the raw merge: the HTML report, `function-coverage.csv`, and `function-instantiations.csv` |
-| `Helix\common\pipeline\coverage\CoverageTools.cs` + `CoverageTools.ps1` | Shared helpers: the file filter, C++ name handling and the function coverage core (C#, compiled with `Add-Type`), and `Get-CoverageTrackedFile` (`git ls-files`) |
-| `Helix\common\pipeline\coverage\CoverageReports.Tests.ps1` | Pester tests for the file filter and function coverage |
+| `Helix\common\pipeline\coverage\CoverageTools.cs` + `CoverageTools.ps1` | Shared helpers: the file filter, the ETW / telemetry filter, C++ name handling and the function coverage core (C#, compiled with `Add-Type`), `Get-CoverageTrackedFile` (`git ls-files`) and `New-CoverageTelemetryFilter` |
+| `Helix\common\pipeline\coverage\CoverageReports.Tests.ps1` | Pester tests for the file filter, the ETW / telemetry exclusion and function coverage |
 
 ## Known limitations / follow-ups
 

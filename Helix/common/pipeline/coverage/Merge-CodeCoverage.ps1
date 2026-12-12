@@ -12,7 +12,9 @@
 #      Cobertura's own totals are inflated by a duplicate-line defect in the merge engine and are
 #      never reported. Only source files tracked in git under -RepoRoot count: build output
 #      (BuildOutput\, obj\), restored NuGet packages and files outside the repo are excluded from
-#      every report and from the tab (listed in excluded-files.csv).
+#      every report and from the tab (listed in excluded-files.csv). ETW / telemetry code is left
+#      out too (telemetry-only files in excluded-files.csv, ETW-guarded blocks and ETW / telemetry
+#      statements in excluded-lines.csv) unless -IncludeTelemetry.
 #   3. New-CoverageHtmlReport.ps1 -> coverage-report.html with a Combined/MUX/MUXC drop-down.
 #   4. Build-CoverageTreeReport.ps1 -> one standalone tree report per view, named
 #      "<DLL> (build <BuildId>).html" (the date instead of the build id outside a pipeline).
@@ -42,8 +44,13 @@ param(
     [ValidateSet('PerModuleFolders', 'Combined')]
     [string]$PublishLayout = 'PerModuleFolders',
 
-    # Git checkout of the built sources; its `git ls-files` decides which source files count.
-    [string]$RepoRoot = $env:BUILD_SOURCESDIRECTORY
+    # Git checkout of the built sources; its `git ls-files` decides which source files count, and
+    # its source text decides which ETW / telemetry code is left out (see -IncludeTelemetry).
+    [string]$RepoRoot = $env:BUILD_SOURCESDIRECTORY,
+
+    # Count ETW / telemetry code like any other code. By default it is left out of every number
+    # (Repair-CodeCoverage.ps1 / Build-FunctionCoverage.ps1 -SourceRoot).
+    [switch]$IncludeTelemetry
 )
 
 $ErrorActionPreference = "Stop"
@@ -107,7 +114,9 @@ if ($trackedFiles) {
     $trackedFilesList = Join-Path $WorkDir 'tracked-files.txt'
     [System.IO.File]::WriteAllLines($trackedFilesList, [string[]]$trackedFiles, (New-Object System.Text.UTF8Encoding($false)))
 }
-& (Join-Path $PSScriptRoot "Repair-CodeCoverage.ps1") -InputCobertura $rawCobertura -OutputDir $OutputDir -PublishLayout $PublishLayout -TrackedFilesList $trackedFilesList
+# ETW / telemetry code is decided from the checkout's source text, so it needs the git checkout.
+$sourceRoot = if ($trackedFiles -and -not $IncludeTelemetry) { $RepoRoot } else { '' }
+& (Join-Path $PSScriptRoot "Repair-CodeCoverage.ps1") -InputCobertura $rawCobertura -OutputDir $OutputDir -PublishLayout $PublishLayout -TrackedFilesList $trackedFilesList -SourceRoot $sourceRoot
 
 # Piped through ForEach-Object so Windows PowerShell 5.1 still yields one item per view.
 $views = @((Get-Content (Join-Path $OutputDir 'coverage-summary.json') -Raw | ConvertFrom-Json) | ForEach-Object { $_ })
@@ -121,7 +130,8 @@ foreach ($v in $views) {
 
 $subtitle = if ($env:BUILD_BUILDNUMBER) { "Build $($env:BUILD_BUILDNUMBER) ($($env:BUILD_BUILDID)) - $($env:BUILD_SOURCEBRANCHNAME)" } else { "" }
 $filterNote = if ($trackedFilesList) { 'only source files tracked in git' } else { 'excluding build output, NuGet packages and files outside the sources root' }
-$subtitle = (@($subtitle, "Line coverage of $filterNote (see excluded-files.csv)") | Where-Object { $_ }) -join ' - '
+if ($sourceRoot) { $filterNote += ', without ETW/telemetry code' }
+$subtitle = (@($subtitle, "Line coverage of $filterNote (see excluded-files.csv and excluded-lines.csv)") | Where-Object { $_ }) -join ' - '
 Write-Host ""
 & (Join-Path $PSScriptRoot "New-CoverageHtmlReport.ps1") -ReportDir $OutputDir -Subtitle $subtitle
 
@@ -161,6 +171,7 @@ try {
         -InputCobertura $rawCobertura `
         -OutputDir $OutputDir `
         -TrackedFilesList $trackedFilesList `
+        -SourceRoot $sourceRoot `
         -ReportName $functionReportName
     $functionReport = ($functionReportName -replace '[\\/:*?"<>|]', '_') + '.html'
 }
@@ -180,5 +191,6 @@ if ($functionReport) {
 }
 Write-Host "  coverage-summary.csv     (one row per view)"
 Write-Host "  excluded-files.csv       (source files left out of every report, with the reason)"
+Write-Host "  excluded-lines.csv       (ETW/telemetry lines left out of files that are otherwise kept)"
 Write-Host "  <Module>\, Combined\     (per-file CSVs, summaries, per-DLL Cobertura with real paths)"
 Write-Host "  merged.coverage          (binary, unfiltered, for Visual Studio)"
