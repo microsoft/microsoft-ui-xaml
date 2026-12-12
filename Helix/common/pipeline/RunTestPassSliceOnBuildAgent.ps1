@@ -51,6 +51,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 . (Join-Path $PSScriptRoot "..\test\TaefHangWatchdog.ps1")
+. (Join-Path $PSScriptRoot "coverage\CoverageEtwSession.ps1")
 
 function Resolve-CoverageTool {
     # Prefer the coverage tool bundled into the payload by Instrument-CoveragePayload.ps1. The lab
@@ -340,6 +341,16 @@ if ($CollectCodeCoverage)
     }
 }
 
+# Enable the XAML and MUXC trace providers for the whole slice so the product's
+# tracing-guarded code runs (see coverage\CoverageEtwSession.ps1). Coverage runs only.
+$coverageEtwSessionName = "WinUICoverageEtw-Slice$JobPositionInPhase"
+$coverageEtwFile = Join-Path ([IO.Path]::GetTempPath()) "$coverageEtwSessionName.etl"
+$coverageEtwStarted = $false
+if ($CollectCodeCoverage)
+{
+    $coverageEtwStarted = Start-CoverageEtwSession -SessionName $coverageEtwSessionName -EtlPath $coverageEtwFile
+}
+
 try
 {
     if (-not [string]::IsNullOrEmpty($env:COMPOSITION_ENGINE_LAF_TOKEN))
@@ -531,6 +542,11 @@ finally
     # module's cleanup.
     try
     {
+        if ($coverageEtwStarted)
+        {
+            Stop-CoverageEtwSession -SessionName $coverageEtwSessionName -EtlPath $coverageEtwFile
+        }
+
         if ($CollectCodeCoverage -and $covSessions.Count -gt 0)
         {
             foreach ($session in $covSessions)

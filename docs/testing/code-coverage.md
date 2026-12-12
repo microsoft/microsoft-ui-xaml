@@ -40,6 +40,8 @@ else in this repository turns that switch on. It:
    in each slice's test-output artifact under `CodeCoverage\Attempt<N>\`. If a re-run changes a
    slice's status (so the build has one artifact per status), the merge uses only the latest
    attempt that produced coverage (`Select-LatestCoverageAttempt.ps1`), so nothing is counted twice.
+   While the slice runs, an ETW session enables the XAML and MUXC trace providers so the
+   product's tracing-guarded code runs - see [ETW session](#etw-session-tracing-guarded-code).
 4. Merges every slice's `.coverage` file for every module in one pass
    (`WinUI-MergeCodeCoverage-Job.yml` + `Merge-CodeCoverage.ps1`), corrects the merged data
    (`Repair-CodeCoverage.ps1`, see [Why the numbers are corrected](#why-the-numbers-are-corrected)),
@@ -65,6 +67,34 @@ collector pipe before starting its own, as cheap defense against a stale collect
 by a retried attempt of the *same* build. Each module's collector setup/shutdown is wrapped in
 its own try/catch (shutdown tolerates native stderr under Windows PowerShell 5.1), so a problem with one module's collector never prevents the other module's
 collector from starting or being cleaned up (fail-open, per module).
+
+## ETW session (tracing-guarded code)
+
+The product only runs its tracing code when an ETW session is listening. Every generated WinRT
+API wrapper (`dxaml\xcp\dxaml\lib\winrtgeneratedclasses\*.g.cpp`) starts and ends with
+`if (EventEnabledApiFunctionCallStart()) { XamlTelemetry::PublicApiCall(...); }`, and the MUXC
+trace helpers check `g_IsLoggingProviderEnabled` / `g_IsPerfProviderEnabled`. Without a session
+those blocks are uncovered even in APIs the tests call - about 1.8K MUX and 0.2K MUXC lines in
+build 167129763.
+
+So when coverage is on, `RunTestPassSliceOnBuildAgent.ps1` starts the ETW session
+`WinUICoverageEtw-Slice<N>` after the collectors are up and stops it before they shut down
+(`Helix\common\pipeline\coverage\CoverageEtwSession.ps1`). It uses `logman` to enable every keyword at level
+`0xff` for:
+
+| Provider | GUID |
+|----------|------|
+| Microsoft-Windows-XAML | `{531A35AB-63CE-4BCF-AA98-F88C7A89E455}` |
+| Microsoft-Windows-XAML-Diagnostics | `{59E7A714-73A4-4147-B47E-0957048C75C4}` |
+| Microsoft.UI.Xaml.Controls | `{21E0AE07-56A7-55B5-12F9-011E6BC08CCA}` |
+| Microsoft.UI.Xaml.Controls.Perf | `{F55F7011-988D-4674-A724-E01B39DC7AF6}` |
+| Microsoft.UI.Xaml.Controls.Debug | `{AFE0AE07-66A7-55BB-12FF-01116BC08C1A}` |
+
+Level `0xff` matters: the ApiCall events use the manifest's custom `Debugging` level (100), which
+the standard verbose level (5) does not enable. The trace goes to a 64 MB circular `.etl` file in
+the agent's temp folder, which is deleted when the slice ends; nothing is uploaded. Like the
+collectors, the session is fail-open: if `logman` fails, the slice logs a warning and runs
+without it.
 
 ## Viewing the results
 
@@ -198,6 +228,7 @@ behavior additively - every other pipeline that doesn't pass it sees no change a
 | `build\AzurePipelinesTemplates\WinUI-RunTestPassOnPipeline-Job.yml` | `collectCodeCoverage: true` appends `-CollectCodeCoverage` to the slice runner and stages every module's raw `.coverage`/collector logs inside the job's existing artifact, under `CodeCoverage\Attempt<N>\` |
 | `Helix\common\pipeline\RunTestPassSliceOnBuildAgent.ps1` | `-CollectCodeCoverage` auto-discovers every module's session from the payload and stands up one independent collector per module around the slice's `te.exe` runs |
 | `Helix\common\pipeline\coverage\Set-CoveragePipeAcl.ps1` | Opens each collector's pipe (NULL DACL) so low-integrity `te.processhost` can connect; retries for ~15s if the pipe can't be opened yet |
+| `Helix\common\pipeline\coverage\CoverageEtwSession.ps1` | Starts and stops the slice's ETW session for the XAML and MUXC trace providers (see [ETW session](#etw-session-tracing-guarded-code)); Pester tests in `CoverageEtwSession.Tests.ps1` |
 | `build\AzurePipelinesTemplates\WinUI-RunTests-Stage.yml` | `collectCodeCoverage: true` runs a single test job on `coverageTestOS` (default `Win10-RS5` -> `RunTestsRS5`) instead of the regular OS jobs and appends the merge job; threads `coverageModuleStems` |
 | `build\AzurePipelinesTemplates\WinUI-MergeCodeCoverage-Job.yml` + `Helix\common\pipeline\coverage\Merge-CodeCoverage.ps1` | Downloads every module's slice `.coverage` files, keeps the latest attempt of each slice (`Select-LatestCoverageAttempt.ps1`), merges them in one pass, lists the files tracked in git, and publishes to the Code Coverage tab (one folder per DLL by default) |
 | `Helix\common\pipeline\coverage\Repair-CodeCoverage.ps1` | Applies the file filter and dedups the raw merge by `(file, line)` per DLL and combined; writes `published.cobertura.xml` (layout per `-PublishLayout`), per-view CSVs/summaries, per-DLL Cobertura files and `excluded-files.csv` |
