@@ -12,6 +12,7 @@
 #include <XamlOneCoreTransforms.h>
 #include <DependencyLocator.h>
 #include <FrameworkTheming.h>
+#include <MetadataAPI.h>
 
 #include "FrameworkApplication_Partial.h"
 #include <AppModel.h>
@@ -227,6 +228,11 @@ _Check_return_ HRESULT WindowsXamlManagerFactory::GetForCurrentThreadImpl(_Outpt
     return S_OK;
 }
 
+namespace
+{
+    thread_local bool s_isClosingCoreForCurrentThread = false;
+}
+
 /*static*/ ctl::ComPtr<WindowsXamlManager> WindowsXamlManager::GetForCurrentThread()
 {
     if (tls_xamlCore)
@@ -234,6 +240,11 @@ _Check_return_ HRESULT WindowsXamlManagerFactory::GetForCurrentThreadImpl(_Outpt
         return tls_xamlCore->GetForCurrentThread();    
     }
     return nullptr;
+}
+
+/*static*/ bool WindowsXamlManager::IsClosingCoreForCurrentThread()
+{
+    return s_isClosingCoreForCurrentThread;
 }
 
 _Check_return_ HRESULT WindowsXamlManager::XamlCore::Initialize(msy::IDispatcherQueue* dq)
@@ -452,6 +463,60 @@ _Check_return_ HRESULT WindowsXamlManager::XamlCore::Close()
         CCoreServices* pCoreHandle = pCore->GetHandle();
         ASSERT(pCoreHandle); // Unexpected that we'd not have a valid CCoreServices at this point.
 
+        // Reject new Window activations once terminal core shutdown begins so Window::Closed or
+        // Unloaded handlers cannot create replacement Windows that either escape cleanup or keep
+        // this shutdown pass running indefinitely.
+        s_isClosingCoreForCurrentThread = true;
+        auto resetClosingGuard = wil::scope_exit([]()
+        {
+            s_isClosingCoreForCurrentThread = false;
+        });
+
+        // Close all outstanding desktop Window instances before closing XamlIslandRootCollection
+        // and deleting DXamlCore. Closing a Window's private DesktopWindowXamlSource alone leaves
+        // DesktopWindowImpl unclosed, so a later release of the Window (e.g. when a native Application
+        // holding an unactivated or unclosed Window is released after core teardown) would run
+        // DesktopWindowImpl::Shutdown() against a deleted DXamlCore.
+        // Loop because a Window::Closed or Unloaded handler can create a replacement Window while
+        // DXamlCore is still initialized; guard on forward progress so teardown cannot spin forever.
+        auto closeDesktopWindows = [&]() -> bool
+        {
+            bool closedAnyOverall = false;
+            while (!pCore->m_handleToDesktopWindowMap.empty())
+            {
+                std::vector<HWND> hwndsToClose;
+                hwndsToClose.reserve(pCore->m_handleToDesktopWindowMap.size());
+                for (const auto& [hwnd, window] : pCore->m_handleToDesktopWindowMap)
+                {
+                    hwndsToClose.push_back(hwnd);
+                }
+
+                bool closedAny = false;
+                for (HWND hwnd : hwndsToClose)
+                {
+                    auto iter = pCore->m_handleToDesktopWindowMap.find(hwnd);
+                    if (iter != pCore->m_handleToDesktopWindowMap.end())
+                    {
+                        iter->second->CloseForCoreShutdown();
+                        if (pCore->m_handleToDesktopWindowMap.find(hwnd) == pCore->m_handleToDesktopWindowMap.end())
+                        {
+                            closedAny = true;
+                            closedAnyOverall = true;
+                        }
+                    }
+                }
+
+                if (!closedAny)
+                {
+                    ASSERT(false);
+                    break;
+                }
+            }
+            return closedAnyOverall;
+        };
+
+        closeDesktopWindows();
+
         // Close all the outstanding DesktopWindowXamlSource and XamlIsland instances.  This releases
         // ContentIsland and related IXP objects before we shut everything down.
         if (CXamlIslandRootCollection* xamlIslandRootCollection = pCoreHandle->GetXamlIslandRootCollection())
@@ -486,7 +551,12 @@ _Check_return_ HRESULT WindowsXamlManager::XamlCore::Close()
 
         // Run all the async work we still need to run for this core before shutting down.
         // This allows, for example, all the pending Unloaded events to be fired.
-        static_cast<CXcpDispatcher*>(pCoreHandle->GetHostSite()->GetXcpDispatcher())->Drain();
+        // Also close any replacement desktop Window created while draining async callbacks.
+        do
+        {
+            static_cast<CXcpDispatcher*>(pCoreHandle->GetHostSite()->GetXcpDispatcher())->Drain();
+        }
+        while (closeDesktopWindows());
 
         // Make sure that all GC'ed objects are cleaned up.
         pCore->ReleaseQueuedObjects(/* bSync */ TRUE);
@@ -526,11 +596,12 @@ _Check_return_ HRESULT WindowsXamlManager::XamlCore::Close()
     // Conveniently, we know when the last instance is going away because we're tracking the XamlCore instance count in
     // s_instancesInProcess.
     //
+    bool lastInstanceInProcess = false;
     {
         CApplicationLock applicationLock;
 
         --s_instancesInProcess;
-        const bool lastInstanceInProcess = (s_instancesInProcess == 0);
+        lastInstanceInProcess = (s_instancesInProcess == 0);
 
         if (lastInstanceInProcess)
         {
@@ -549,6 +620,13 @@ _Check_return_ HRESULT WindowsXamlManager::XamlCore::Close()
             // holding the lock removes both the redundant per-thread teardown and the race. See AB#57997833.
             ActivationFactoryCache::GetActivationFactoryCache()->ResetCache();
         }
+    }
+
+    if (lastInstanceInProcess)
+    {
+        // Release the cached metadata provider wrapper outside CApplicationLock so any released Application is not
+        // pinned across XAML shutdown, while preserving custom types and custom DependencyProperties.
+        MetadataAPI::ResetMetadataProviderIfNoApplication();
     }
 
     DependencyLocator::UninitializeThread();

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <combaseapi.h>
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Hosting {
 
@@ -28,6 +29,9 @@ public:
         TEST_CLASS_PROPERTY(L"Hosting:Mode", L"Win32Explicit")
     END_TEST_CLASS()
 
+    TEST_CLASS_SETUP(ClassSetup)
+    TEST_CLASS_CLEANUP(ClassCleanup)
+
     TEST_METHOD_SETUP(TestSetup)
     TEST_METHOD_CLEANUP(TestCleanup)
 
@@ -40,6 +44,9 @@ public:
     BEGIN_TEST_METHOD(ValidateTabNavigation)
         TEST_METHOD_PROPERTY(L"Ignore", L"TRUE")  // Not working yet
     END_TEST_METHOD()
+
+private:
+    CO_MTA_USAGE_COOKIE m_mtaUsageCookie{ nullptr };
 };
 
 } } } } } }

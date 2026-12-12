@@ -286,6 +286,26 @@ void XamlIslandTests::ClearFlags()
     m_flagMap.clear();
 }
 
+bool XamlIslandTests::ClassSetup()
+{
+    // Keep the process MTA alive across tests in the shared TAEF host so COM does not trigger
+    // last-apartment forced DLL unloading (e.g. DataExchange.dll) between back-to-back tests
+    // while Microsoft.UI.Input.dll remains resident. This does not initialize the calling thread's
+    // apartment, so individual tests can still choose STA or MTA freely.
+    VERIFY_SUCCEEDED(::CoIncrementMTAUsage(&m_mtaUsageCookie));
+    return true;
+}
+
+bool XamlIslandTests::ClassCleanup()
+{
+    if (m_mtaUsageCookie)
+    {
+        ::CoDecrementMTAUsage(m_mtaUsageCookie);
+        m_mtaUsageCookie = nullptr;
+    }
+    return true;
+}
+
 bool XamlIslandTests::TestSetup()
 {
     // Need a better way to do this. This breaks between every test. Without it, we don't get a chance to attach at all.
@@ -332,6 +352,11 @@ void XamlIslandTests::ClearFlag(int id)
 void XamlIslandTests::PumpMessagesWhileWaitingForFlag(int id)
 {
     DrainMessageQueue();
+
+    if (GetFlag(id))
+    {
+        return;
+    }
 
     MSG msg = {};
     while (GetMessage(&msg, nullptr, 0, 0))
@@ -544,7 +569,7 @@ void XamlIslandTests::WindowsXamlManagerKeptAlive()
 
 void XamlIslandTests::ValidateXamlShutdownCompletedOnThread()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
 
     VERIFY_IS_NULL(Application::Current);
 
@@ -601,12 +626,12 @@ void XamlIslandTests::ValidateXamlShutdownCompletedOnThread()
     wxm2 = nullptr;
 
     VERIFY_ARE_EQUAL(2, numberOfTimesEventFired);
-
-    ::RoUninitialize();
 }
 
 void XamlIslandTests::ValidateXamlShutdownCompletedOnThreadWithDeferral()
 {
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
+
     Deferral^ deferral;
     bool didWxm1RaiseEvent {false};
     bool didWxm2RaiseEvent {false};
@@ -615,8 +640,6 @@ void XamlIslandTests::ValidateXamlShutdownCompletedOnThreadWithDeferral()
     Event uiThreadReady;
     WindowsXamlManager^ wxm1;
     WindowsXamlManager^ wxm2;
-
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
 
     VERIFY_IS_NULL(WindowsXamlManager::GetForCurrentThread());
 
@@ -718,13 +741,11 @@ void XamlIslandTests::ValidateXamlShutdownCompletedOnThreadWithDeferral()
     WaitForSingleObjectWithTimeout(uiThread);
     VERIFY_IS_TRUE(didShutdownQueueComplete);
 
-    // Release objects before RoUninitialize().
+    // Release objects before ScopedRoInitialize calls RoUninitialize().
     wxm1 = nullptr;
     wxm2 = nullptr;
     deferral = nullptr;
     uiThreadDqc = nullptr;
-
-    ::RoUninitialize();
 }
 
 void XamlIslandTests::XamlUnloadsAutomatically()
@@ -808,7 +829,7 @@ DWORD WINAPI TwoWindowsOnSameThread_ThreadProc(_In_ LPVOID lpParameter)
     dwxs2 = nullptr;
 
     LOG_OUTPUT(L"  > Pumping messages for DWXS cleanup.");
-    xamlIslandTests->PumpMessagesWhileWaitingForFlag(2);    // flag will never come, but that doesn't matter since there's nothing to do afterwards anyway
+    xamlIslandTests->PumpMessagesWhileWaitingForFlag(2);
     dqc->ShutdownQueue();
 
     return 0;
@@ -816,7 +837,7 @@ DWORD WINAPI TwoWindowsOnSameThread_ThreadProc(_In_ LPVOID lpParameter)
 
 void XamlIslandTests::TwoWindowsOnSameThread()
 {
-    HANDLE uiThread = CreateThread(nullptr, 0, TwoWindowsOnSameThread_ThreadProc, this /* lpParameter */, 0, nullptr);
+    wil::unique_handle uiThread { CreateThread(nullptr, 0, TwoWindowsOnSameThread_ThreadProc, this /* lpParameter */, 0, nullptr) };
 
     LOG_OUTPUT(L"> Waiting 2 seconds for rendering...");
     Sleep(2000);
@@ -835,8 +856,13 @@ void XamlIslandTests::TwoWindowsOnSameThread()
     LOG_OUTPUT(L"> Waiting 1 second for cleanup...");
     Sleep(1000);
 
+    LOG_OUTPUT(L"> Signal UI thread to exit.");
+    SetFlagAndPokeHwnd(2, hwnd2);
+
+    LOG_OUTPUT(L"> Waiting for UI thread to exit...");
+    WaitForSingleObjectWithTimeout(uiThread);
+
     LOG_OUTPUT(L"> No crash. Exiting test.");
-    TerminateThread(uiThread, 0);
 }
 
 DWORD WINAPI TwoWindowsOnDifferentThreads_ThreadProc1(_In_ LPVOID lpParameter)
@@ -962,9 +988,8 @@ void XamlIslandTests::IslandStressWorker(IslandSceneKind sceneKind)
     app = nullptr;
     dqcOuter->ShutdownQueue();
 
-    // Third-party components may have registered custom DPs that need to stay valid in order to restart WinUI after
-    // shutdown, so MUX no longer cleans up metadata after shutdown. That means the Application object stays alive
-    // for the duration of the process.
+    // Custom DPs persist across WinUI shutdown so WinUI can restart, while the cached host
+    // Application metadata provider reference is cleared once no XAML core remains active.
 }
 
 void XamlIslandTests::IslandsOnDifferentThreadsStress()
@@ -1145,11 +1170,10 @@ void XamlIslandTests::TwoDesktopIslandsInSameWindow()
     LOG_OUTPUT(L"> Clean up second island");
     SetFlagAndPokeHwnd(1, hwnd);
 
-    LOG_OUTPUT(L"> Waiting 1 second for cleanup...");
-    Sleep(1000);
+    LOG_OUTPUT(L"> Waiting for UI thread to exit...");
+    WaitForSingleObjectWithTimeout(uiThread);
 
     LOG_OUTPUT(L"> No crash. Exiting test.");
-    TerminateThread(uiThread.get(), 0);
 }
 
 DWORD WINAPI TwoXamlIslandsInSameWindow_ThreadProc(_In_ LPVOID lpParameter)
@@ -1839,7 +1863,7 @@ void XamlIslandTests::GetDispatcherQueueFromThreadpoolAfterCoreShutdown()
 
 void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
 
     auto dqcOuter {DispatcherQueueController::CreateOnCurrentThread()};
 
@@ -1908,7 +1932,7 @@ void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
 void XamlIslandTests::IslandsWithSuddenShutdown()
 {
     ClearFlags();
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+    ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
 
     auto dqcOuter {DispatcherQueueController::CreateOnCurrentThread()};
 
@@ -2209,10 +2233,10 @@ private:
 
 void XamlIslandTests::IslandSystemBackdrop()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
 
     auto uiThread = RunOnNewThread([this]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_MULTITHREADED);
 
         HWND hwnd = CreateHwnd(1);
         mu::WindowId windowId;
@@ -2263,11 +2287,11 @@ void XamlIslandTests::IslandSystemBackdrop()
 
 void XamlIslandTests::IslandSystemBackdropBeforeContent()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
 
     auto uiThread = RunOnNewThread([]()
     {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_MULTITHREADED);
         auto dqc = DispatcherQueueController::CreateOnCurrentThread();
         auto xi = ref new XamlIsland();
         auto customBackdrop = ref new CustomBackdrop_TrackOnConnected();
@@ -2379,7 +2403,7 @@ void XamlIslandTests::PointerInput()
 
 void XamlIslandTests::LoadedImageSurface_DecodeOnShutdownCrash()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+    ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
 
     auto dqcOuter {DispatcherQueueController::CreateOnCurrentThread()};
 
@@ -4501,6 +4525,181 @@ void XamlIslandTests::ApplicationBehaviorAtCoreShutdown()
 
         CloseObject(windowsXamlManager);
     });
+    WaitForSingleObjectWithTimeout(uiThread);
+}
+
+ref class TrackingMetadataProviderApplication sealed
+    : public Microsoft::UI::Xaml::Application
+    , public IXamlMetadataProvider
+{
+public:
+    virtual IXamlType^ GetXamlType(::Windows::UI::Xaml::Interop::TypeName)
+    {
+        ++m_getXamlTypeCount;
+        return nullptr;
+    }
+
+    virtual IXamlType^ GetXamlType(Platform::String^)
+    {
+        ++m_getXamlTypeCount;
+        return nullptr;
+    }
+
+    virtual ::Platform::Array<XmlnsDefinition>^ GetXmlnsDefinitions()
+    {
+        return ref new ::Platform::Array<XmlnsDefinition>(0);
+    }
+
+    void SetOwnedWindow(Window^ window)
+    {
+        m_window = window;
+    }
+
+    int GetXamlTypeCallCount()
+    {
+        return m_getXamlTypeCount;
+    }
+
+private:
+    Window^ m_window;
+    int m_getXamlTypeCount{ 0 };
+};
+
+void XamlIslandTests::RestartWithNewApplicationRefreshesMetadataProvider()
+{
+    auto runCycle = [](const wchar_t* probeXaml)
+    {
+        auto uiThread = RunOnNewThread([probeXaml]()
+        {
+            ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
+
+            Platform::WeakReference weakApp;
+            {
+                auto dqc = DispatcherQueueController::CreateOnCurrentThread();
+                auto app = ref new TrackingMetadataProviderApplication();
+                weakApp = Platform::WeakReference(app);
+                auto wxm = WindowsXamlManager::InitializeForCurrentThread();
+
+                // Give the Application an owned Window with XAML content that is never activated or closed
+                // before XAML shuts down, verifying XamlCore::Close tears down unclosed DesktopWindowImpl
+                // instances before DXamlCore is deleted and Application release does not touch a deleted core.
+                auto window = ref new Window();
+                auto windowContent = ref new Grid();
+                auto button = ref new Button();
+                button->Content = L"OwnedWindowButton";
+                windowContent->Children->Append(button);
+                window->Content = windowContent;
+                app->SetOwnedWindow(window);
+                button = nullptr;
+                windowContent = nullptr;
+                window = nullptr;
+
+                // Load a Phone extension type (Pivot) in every cycle so XamlLibMetadataProvider initializes
+                // Microsoft.UI.Xaml.Phone.dll and we verify persisted Phone types and DPs stay valid across restart.
+                auto pivot = safe_cast<Pivot^>(XamlReader::Load(
+                    L"<Pivot xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Title='RestartPivot' />"));
+                VERIFY_IS_NOT_NULL(pivot);
+                VERIFY_ARE_EQUAL(ref new Platform::String(L"RestartPivot"), safe_cast<Platform::String^>(pivot->Title));
+                pivot = nullptr;
+
+                try
+                {
+                    XamlReader::Load(ref new Platform::String(probeXaml));
+                }
+                catch (Platform::Exception^)
+                {
+                    // Expected: probe type does not exist; we only verify the active Application provider is queried.
+                }
+
+                VERIFY_IS_GREATER_THAN(app->GetXamlTypeCallCount(), 0);
+
+                // Drop our local reference before ShutdownQueue so XamlCore::Close drops the final
+                // reference to app (and its owned Window) via ReleaseCurrent + ResetMetadataProviderIfNoApplication.
+                app = nullptr;
+                wxm = nullptr;
+                dqc->ShutdownQueue();
+            }
+
+            VERIFY_IS_NULL(Application::Current);
+            VERIFY_IS_NULL(weakApp.Resolve<Application>());
+        });
+        WaitForSingleObjectWithTimeout(uiThread);
+    };
+
+    // Use distinct probe type names across cycles so unresolved type caching cannot mask a stale provider.
+    runCycle(
+        L"<local:ProbeType1 xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:local='using:RestartMetadataProbe' />");
+
+    runCycle(
+        L"<local:ProbeType2 xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:local='using:RestartMetadataProbe' />");
+}
+
+void XamlIslandTests::CoreShutdownRejectsReplacementWindowCreatedInClosedHandler()
+{
+    auto uiThread = RunOnNewThread([]()
+    {
+        ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
+
+        Window^ survivingWindow1;
+        Window^ survivingWindow2;
+        int closedCount = 0;
+        int replacementAttemptCount = 0;
+        int replacementRejectedCount = 0;
+        {
+            auto dqc = DispatcherQueueController::CreateOnCurrentThread();
+            auto wxm = WindowsXamlManager::InitializeForCurrentThread();
+
+            // Self-reattaching Closed handler that attempts to spawn a replacement Window on every close.
+            // Without rejecting Window activation during terminal shutdown, this would either escape
+            // single-pass teardown or keep a drain loop running indefinitely.
+            std::function<void(Window^)> attachSelfReplacingClosedHandler;
+            attachSelfReplacingClosedHandler = [&](Window^ target)
+            {
+                target->Closed += ref new ::Windows::Foundation::TypedEventHandler<Platform::Object^, WindowEventArgs^>(
+                    [&](Platform::Object^, WindowEventArgs^)
+                    {
+                        ++closedCount;
+                        ++replacementAttemptCount;
+                        try
+                        {
+                            auto replacement = ref new Window();
+                            attachSelfReplacingClosedHandler(replacement);
+                        }
+                        catch (Platform::Exception^ ex)
+                        {
+                            if (ex->HResult == RO_E_CLOSED)
+                            {
+                                ++replacementRejectedCount;
+                            }
+                        }
+                    });
+            };
+
+            survivingWindow1 = ref new Window();
+            survivingWindow2 = ref new Window();
+            attachSelfReplacingClosedHandler(survivingWindow1);
+            attachSelfReplacingClosedHandler(survivingWindow2);
+
+            survivingWindow1->Activate();
+            survivingWindow2->Activate();
+            DrainMessageQueue();
+
+            wxm = nullptr;
+            dqc->ShutdownQueue();
+
+            VERIFY_IS_NULL(WindowsXamlManager::GetForCurrentThread());
+        }
+
+        VERIFY_ARE_EQUAL(2, closedCount);
+        VERIFY_ARE_EQUAL(2, replacementAttemptCount);
+        VERIFY_ARE_EQUAL(2, replacementRejectedCount);
+
+        // Release both pre-existing windows only after DXamlCore has been deleted;
+        // both must already be closed so ~DesktopWindowImpl does not touch the deleted core.
+        survivingWindow1 = nullptr;
+        survivingWindow2 = nullptr;
+    });
+
     WaitForSingleObjectWithTimeout(uiThread);
 }
 

@@ -84,6 +84,8 @@ void DynamicMetadataStorage::ResetInstance()
     // Reset providers.
 
     m_metadataProvider                      = nullptr;
+    m_metadataProviderApplicationGeneration = 0;
+    m_isXamlLibMetadataProvider             = false;
     m_overriddenMetadataProvider            = nullptr;
     m_queuedDPRegistrations                 = nullptr;
 

@@ -11,6 +11,7 @@
 #include "DependencyObject.h"
 #include "UriXStringGetters.h"
 #include "MediaPlayerElement_Partial.h"
+#include "WindowsXamlManager_Partial.h"
 #include <wininet.h>
 
 using namespace DirectUI;
@@ -20,6 +21,10 @@ _Check_return_ HRESULT ActivationAPI::ActivateInstance(_In_ const CClassInfo* pT
 {
     HRESULT hr = S_OK;
     DXamlCore* pCore = DXamlCore::GetCurrent();
+    if (pType->GetIndex() == KnownTypeIndex::Window && WindowsXamlManager::IsClosingCoreForCurrentThread())
+    {
+        IFC_RETURN(RO_E_CLOSED);
+    }
     CREATEPARAMETERS cp(pCore->GetHandle());
     CDependencyObject* pCoreObject = nullptr;
     ctl::ComPtr<DependencyObject> spDO;
@@ -48,6 +53,10 @@ Cleanup:
 _Check_return_ HRESULT ActivationAPI::ActivateInstance2(_In_ const CClassInfo* type, _Outptr_ IInspectable** instance)
 {
     DXamlCore* pCore = DXamlCore::GetCurrent();
+    if (type->GetIndex() == KnownTypeIndex::Window && WindowsXamlManager::IsClosingCoreForCurrentThread())
+    {
+        IFC_RETURN(RO_E_CLOSED);
+    }
     CREATEPARAMETERS cp(pCore->GetHandle());
 
     if (type->IsBuiltinType())

@@ -36,14 +36,38 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         m_moduleCount = cModules;
         m_pfnCacheExtensionsTelemetry = pfnCacheExtensionsCallback;
 
+        (void)SetHostMetadataProvider(hostMetadataProvider);
+
+        return S_OK;
+    }
+
+    wrl::ComPtr<xaml_markup::IXamlMetadataProvider>
+    XamlLibMetadataProvider::SetHostMetadataProvider(
+        _In_opt_ IInspectable* hostMetadataProvider)
+    {
+        wrl::ComPtr<xaml_markup::IXamlMetadataProvider> newProvider;
         if (hostMetadataProvider != NULL)
         {
             IGNOREHR(hostMetadataProvider->QueryInterface(
                 __uuidof(xaml_markup::IXamlMetadataProvider),
-                reinterpret_cast<void**>(m_hostMetadataProvider.GetAddressOf())));
+                reinterpret_cast<void**>(newProvider.GetAddressOf())));
         }
 
-        return S_OK;
+        wrl::ComPtr<xaml_markup::IXamlMetadataProvider> oldProvider;
+        {
+            auto lock = m_hostMetadataProviderLock.LockExclusive();
+            oldProvider = std::move(m_hostMetadataProvider);
+            m_hostMetadataProvider = std::move(newProvider);
+        }
+
+        return oldProvider;
+    }
+
+    wrl::ComPtr<xaml_markup::IXamlMetadataProvider>
+    XamlLibMetadataProvider::GetHostMetadataProvider()
+    {
+        auto lock = m_hostMetadataProviderLock.LockShared();
+        return m_hostMetadataProvider;
     }
 
     IFACEMETHODIMP
@@ -55,9 +79,10 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
         if (SUCCEEDED(hr))
         {
-            if (m_hostMetadataProvider)
+            auto hostProvider = GetHostMetadataProvider();
+            if (hostProvider)
             {
-                hr = m_hostMetadataProvider->GetXmlnsDefinitions(
+                hr = hostProvider->GetXmlnsDefinitions(
                     pnLength,
                     ppDefinitions);
             }
@@ -88,9 +113,10 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
         if (!xamlType)
         {
-            if (m_hostMetadataProvider)
+            auto hostProvider = GetHostMetadataProvider();
+            if (hostProvider)
             {
-                hr = m_hostMetadataProvider->GetXamlType(
+                hr = hostProvider->GetXamlType(
                     type,
                     &xamlType);
             }
@@ -121,9 +147,10 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
         if (!xamlType)
         {
-            if (m_hostMetadataProvider)
+            auto hostProvider = GetHostMetadataProvider();
+            if (hostProvider)
             {
-                hr = m_hostMetadataProvider->GetXamlTypeByFullName(
+                hr = hostProvider->GetXamlTypeByFullName(
                     fullName,
                     &xamlType);
             }

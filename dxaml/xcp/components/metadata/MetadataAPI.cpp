@@ -1010,6 +1010,8 @@ void MetadataAPI::OverrideMetadataProvider(_In_opt_ xaml_markup::IXamlMetadataPr
     DynamicMetadataStorageInstanceWithLock storage;
     storage->m_overriddenMetadataProvider = pMetadataProvider;
     storage->m_metadataProvider = nullptr;
+    storage->m_metadataProviderApplicationGeneration = 0;
+    storage->m_isXamlLibMetadataProvider = false;
 }
 
 // Processes the queued DP registrations.
@@ -1094,6 +1096,8 @@ _Check_return_ HRESULT MetadataAPI::SetMetadataProvider(_In_ xaml_markup::IXamlM
 {
     DynamicMetadataStorageInstanceWithLock storage;
     storage->m_metadataProvider = pMetadataProvider;
+    storage->m_metadataProviderApplicationGeneration = 0;
+    storage->m_isXamlLibMetadataProvider = false;
     return S_OK;
 }
 

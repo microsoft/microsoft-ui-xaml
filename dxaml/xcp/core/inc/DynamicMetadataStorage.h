@@ -133,6 +133,8 @@ namespace DirectUI
         std::unique_ptr<std::queue<DPRegistrationInfo>>             m_queuedDPRegistrations;
 
         ctl::ComPtr<xaml_markup::IXamlMetadataProvider> m_metadataProvider;
+        uint64_t m_metadataProviderApplicationGeneration = 0;
+        bool m_isXamlLibMetadataProvider = false;
 
         // Overridden metadata provider. This primarily exists to load and unload providers for unit tests.
         ctl::ComPtr<xaml_markup::IXamlMetadataProvider> m_overriddenMetadataProvider;

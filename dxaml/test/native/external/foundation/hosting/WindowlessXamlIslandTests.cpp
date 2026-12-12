@@ -265,6 +265,12 @@ struct WindowlessXamlIslandScene
         link->ParentAutomationProviderRequested -= parentAutomationProviderRequestedToken;
         link->NextSiblingAutomationProviderRequested -= nextSiblingAutomationProviderRequestedToken;
         link->PreviousSiblingAutomationProviderRequested -= previousSiblingAutomationProviderRequestedToken;
+
+        inputFocusNavigationHost = nullptr;
+        xamlIsland = nullptr;
+        link = nullptr;
+        rootIsland = nullptr;
+        appWindow = nullptr;
     }
 
     AppWindow^ appWindow;
@@ -282,6 +288,24 @@ struct WindowlessXamlIslandScene
 
 };
 
+bool WindowlessXamlIslandTests::ClassSetup()
+{
+    // Keep the process MTA alive across tests in the shared TAEF host so COM does not trigger
+    // last-apartment forced DLL unloading (e.g. DataExchange.dll) between back-to-back tests.
+    VERIFY_SUCCEEDED(::CoIncrementMTAUsage(&m_mtaUsageCookie));
+    return true;
+}
+
+bool WindowlessXamlIslandTests::ClassCleanup()
+{
+    if (m_mtaUsageCookie)
+    {
+        ::CoDecrementMTAUsage(m_mtaUsageCookie);
+        m_mtaUsageCookie = nullptr;
+    }
+    return true;
+}
+
 bool WindowlessXamlIslandTests::TestSetup()
 {
     // Need a better way to do this. This breaks between every test. Without it, we don't get a chance to attach at all.
@@ -297,14 +321,14 @@ bool WindowlessXamlIslandTests::TestCleanup()
 
 void WindowlessXamlIslandTests::ValidateUiaTree()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+    ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
 
     DispatcherQueue^ uiThreadDq;
     Event uiThreadReady;
     WindowlessXamlIslandScene windowlessXamlIslandScene;
 
     auto uiThread = RunOnNewThread([&]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
         auto dqc{DispatcherQueueController::CreateOnCurrentThread()};
 
         auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
@@ -450,14 +474,14 @@ L"    Node Name=[Node3] Class=[TestClass] ParentName=[Node1]\n";
 
 void WindowlessXamlIslandTests::ValidateTabNavigation()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+    ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
 
     DispatcherQueue^ uiThreadDq;
     Event uiThreadReady;
     WindowlessXamlIslandScene windowlessXamlIslandScene;
 
     auto uiThread = RunOnNewThread([&]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
         auto dqc{DispatcherQueueController::CreateOnCurrentThread()};
 
         auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
@@ -518,14 +542,14 @@ void WindowlessXamlIslandTests::ValidateTabNavigation()
 
 void WindowlessXamlIslandTests::ValidateDatePickerTimePickerDontCrash()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+    ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
 
     DispatcherQueue^ uiThreadDq;
     Event uiThreadReady;
     WindowlessXamlIslandScene windowlessXamlIslandScene;
 
     auto uiThread = RunOnNewThread([&]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
         auto dqc{DispatcherQueueController::CreateOnCurrentThread()};
 
         auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
@@ -579,14 +603,14 @@ void WindowlessXamlIslandTests::ValidateDatePickerTimePickerDontCrash()
 
 void WindowlessXamlIslandTests::ValidateWebView2DoesntCrash()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+    ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
 
     DispatcherQueue^ uiThreadDq;
     Event uiThreadReady;
     WindowlessXamlIslandScene windowlessXamlIslandScene;
 
     auto uiThread = RunOnNewThread([&]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
         auto dqc{DispatcherQueueController::CreateOnCurrentThread()};
 
         auto app { ref new XamlIslandTests_ApplicationWithMuxc()};

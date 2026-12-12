@@ -88,12 +88,14 @@ IFACEMETHODIMP FrameworkView::Uninitialize()
     HRESULT hr = S_OK;
 
     // if this is the main STA view, release the app object
+    bool isMainView = false;
     if (m_pCoreApplicationView)
     {
         BOOLEAN fIsMainView = FALSE;
         IFC(m_pCoreApplicationView->get_IsMain(&fIsMainView));
         if (fIsMainView)
         {
+            isMainView = true;
             FrameworkApplication::ReleaseCurrent();
         }
     }
@@ -102,6 +104,11 @@ IFACEMETHODIMP FrameworkView::Uninitialize()
     // at this point (if the object count fell to 0 that would have
     // triggered deinit), in which case this call is a no-op.
     IFC(DXamlCore::Deinitialize());
+
+    if (isMainView)
+    {
+        MetadataAPI::ResetMetadataProviderIfNoApplication();
+    }
 
     if (m_pCoreApplicationView)
     {

@@ -27,6 +27,10 @@ namespace DirectUI
         static bool IsLocked();
         static bool IsInitialized();
 
+        // Adopts an AddRef'd COM pointer and releases it once the outermost CStaticLock
+        // on the current thread exits (or immediately if the current thread does not hold CStaticLock).
+        static void DeferRelease(_In_opt_ IUnknown* pObject);
+
     private:
 
         static void Lock();

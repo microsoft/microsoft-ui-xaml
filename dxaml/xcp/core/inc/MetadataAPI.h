@@ -313,6 +313,9 @@ namespace DirectUI
         static void OverrideMetadataProvider(
             _In_opt_ xaml_markup::IXamlMetadataProvider* pMetadataProvider);
 
+        // Clears the cached metadata provider wrapper only if no FrameworkApplication is currently active.
+        static void ResetMetadataProviderIfNoApplication();
+
         #pragma endregion
 
         #pragma region Index checks

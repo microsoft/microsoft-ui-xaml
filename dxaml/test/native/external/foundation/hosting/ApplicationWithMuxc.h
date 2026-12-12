@@ -32,17 +32,17 @@ public:
     // IXamlMetadataProvider
     virtual IXamlType^ GetXamlType(::Windows::UI::Xaml::Interop::TypeName type) /*override*/
     {
-        return m_metadataProvider->GetXamlType(type);
+        return m_metadataProvider ? m_metadataProvider->GetXamlType(type) : nullptr;
     }
 
     virtual IXamlType^ GetXamlType(Platform::String^ fullName) /*override*/
     {
-        return m_metadataProvider->GetXamlType(fullName);
+        return m_metadataProvider ? m_metadataProvider->GetXamlType(fullName) : nullptr;
     }
 
     virtual ::Platform::Array<XmlnsDefinition>^ GetXmlnsDefinitions() /*override*/
     {
-        return m_metadataProvider->GetXmlnsDefinitions();
+        return m_metadataProvider ? m_metadataProvider->GetXmlnsDefinitions() : ref new ::Platform::Array<XmlnsDefinition>(0);
     }
 
     // This call is needed to cleanup some MUXC globals before MUXC is unloaded

@@ -36,6 +36,8 @@ namespace DirectUI
         // does NOT addref the return value
         // may return NULL if no application singleton has been established
         static FrameworkApplication* GetCurrentNoRef();
+        static uint64_t GetCurrentGeneration();
+        static void GetCurrentWithGeneration(_Outptr_result_maybenull_ FrameworkApplication** ppApplication, _Out_ uint64_t* pGeneration);
         static void ReleaseCurrent();
         static bool InitializeFromPreviousApplication();
 

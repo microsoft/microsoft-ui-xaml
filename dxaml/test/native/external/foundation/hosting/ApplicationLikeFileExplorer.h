@@ -36,19 +36,20 @@ public:
     {
         // The lock here mimics what FileExplorer's Application does.
         auto lockGuard = m_metadataLock.lock_exclusive();
-        return m_metadataProvider->GetXamlType(type);
+        return m_metadataProvider ? m_metadataProvider->GetXamlType(type) : nullptr;
     }
 
     virtual IXamlType^ GetXamlType(Platform::String^ fullName) /*override*/
     {
         // The lock here mimics what FileExplorer's Application does.
         auto lockGuard = m_metadataLock.lock_exclusive();
-        return m_metadataProvider->GetXamlType(fullName);
+        return m_metadataProvider ? m_metadataProvider->GetXamlType(fullName) : nullptr;
     }
 
     virtual ::Platform::Array<XmlnsDefinition>^ GetXmlnsDefinitions() /*override*/
     {
-        return m_metadataProvider->GetXmlnsDefinitions();
+        auto lockGuard = m_metadataLock.lock_exclusive();
+        return m_metadataProvider ? m_metadataProvider->GetXmlnsDefinitions() : ref new ::Platform::Array<XmlnsDefinition>(0);
     }
 
     // This call is needed to cleanup some MUXC globals before MUXC is unloaded

@@ -763,6 +763,16 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateImpl()
 
 _Check_return_ HRESULT DesktopWindowImpl::CloseImpl()
 {
+    return CloseImplInternal(/* isCoreShutdown */ false);
+}
+
+void DesktopWindowImpl::CloseForCoreShutdown()
+{
+    IGNOREHR(CloseImplInternal(/* isCoreShutdown */ true));
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::CloseImplInternal(_In_ bool isCoreShutdown)
+{
     // Keep the owner alive through direct Close without reviving an owner queued for final release.
     ctl::ComPtr<xaml::IWindow> spWindow;
     IFC_RETURN(ResolveWindowWeakReference(&spWindow));
@@ -780,18 +790,29 @@ _Check_return_ HRESULT DesktopWindowImpl::CloseImpl()
         m_bIsClosing = true;
         // Create and populate the window closed event args
         ctl::ComPtr<WindowEventArgs> windowClosedEventArgs;
-        IFC_RETURN(ctl::make(&windowClosedEventArgs));
-        IFC_RETURN(windowClosedEventArgs->put_Handled(FALSE));
-        // Raise the window closed event
-        IFC_RETURN(m_closedEventSource.Raise(m_dxamlWindowInstance, windowClosedEventArgs.Get()));
-
-        BOOLEAN handled = FALSE;
-        IFC_RETURN(windowClosedEventArgs->get_Handled(&handled));
-        if (handled)
+        HRESULT closedHr = ctl::make(&windowClosedEventArgs);
+        if (SUCCEEDED(closedHr))
         {
-            // don't proceed to close if closing event has been handled
-            // m_bIsClosing will get reset to false
-            return S_OK;
+            closedHr = windowClosedEventArgs->put_Handled(FALSE);
+        }
+        if (SUCCEEDED(closedHr))
+        {
+            // Raise the window closed event
+            closedHr = m_closedEventSource.Raise(m_dxamlWindowInstance, windowClosedEventArgs.Get());
+        }
+
+        if (!isCoreShutdown)
+        {
+            IFC_RETURN(closedHr);
+
+            BOOLEAN handled = FALSE;
+            IFC_RETURN(windowClosedEventArgs->get_Handled(&handled));
+            if (handled)
+            {
+                // don't proceed to close if closing event has been handled
+                // m_bIsClosing will get reset to false
+                return S_OK;
+            }
         }
 
         TrackedRestoredSize closedRestoredSize{};
@@ -802,15 +823,27 @@ _Check_return_ HRESULT DesktopWindowImpl::CloseImpl()
             // Capture the resolved size after Closed handlers finish, before teardown changes it.
             // Pending requests stay separate and continue to take precedence in the getters.
             closedRestoredSize = m_trackedRestoredSize.value_or(TrackedRestoredSize{});
-            IFC_RETURN(GetRestoredClientSizeInDips(&closedRestoredSize.client));
+            const HRESULT sizeHr = GetRestoredClientSizeInDips(&closedRestoredSize.client);
+            if (!isCoreShutdown)
+            {
+                IFC_RETURN(sizeHr);
+            }
         }
 
         m_desktopWindowXamlSource->PrepareToClose();
 
         // set these to null before marking window as closed as they fail if called after m_bIsClosed is set
         // because they check if window is closed already
-        IFC_RETURN(m_dxamlWindowInstance->SetTitleBar(nullptr));
-        IFC_RETURN(m_dxamlWindowInstance->put_Content(nullptr));
+        const HRESULT titleBarHr = m_dxamlWindowInstance->SetTitleBar(nullptr);
+        if (!isCoreShutdown)
+        {
+            IFC_RETURN(titleBarHr);
+        }
+        const HRESULT contentHr = m_dxamlWindowInstance->put_Content(nullptr);
+        if (!isCoreShutdown)
+        {
+            IFC_RETURN(contentHr);
+        }
 
         m_windowChrome->SetDesktopWindow(nullptr);
 
@@ -839,6 +872,10 @@ _Check_return_ HRESULT DesktopWindowImpl::CloseImpl()
         m_activatedEventSource.Clear();
         m_closedEventSource.Clear();
         m_visibilityChangedEventSource.Clear();
+
+        // Suppress WM_QUIT injection when tearing down orphaned windows during XamlCore::Close().
+        // Do not touch 'this' after Shutdown(), because UnPeg() at the end of Shutdown() can drop the final Window ref.
+        m_suppressPostQuitOnDestroy = isCoreShutdown;
 
         // Close win32 window, cleanup, and unregister from hwnd mapping from DXamlCore
         Shutdown();
@@ -1719,6 +1756,7 @@ LRESULT DesktopWindowImpl::OnMessage(
     // Desktop Window is destroyed.
     auto dxamlCore = DirectUI::DXamlCore::GetCurrent();
     if ((WM_DESTROY == uMsg)
+        && !m_suppressPostQuitOnDestroy
         && dxamlCore->m_handleToDesktopWindowMap.empty()
         && dxamlCore->GetDispatcherShutdownMode() == xaml::DispatcherShutdownMode_OnLastWindowClose)
     {

@@ -48,6 +48,7 @@ namespace DirectUI
         IFACEMETHOD(remove_VisibilityChanged)(EventRegistrationToken tToken) override;
         _Check_return_ HRESULT ActivateImpl() override;
         _Check_return_ HRESULT CloseImpl() override;
+        void CloseForCoreShutdown() override;
 
         _Check_return_ HRESULT get_CompositorImpl(_Outptr_result_maybenull_ WUComp::ICompositor** compositor) override;
         _Check_return_ HRESULT get_WidthImpl(_Out_ DOUBLE* pValue) override;
@@ -205,6 +206,7 @@ namespace DirectUI
         void ResizeWindowToDesktopWindowXamlSourceWindowDimensions(WPARAM wParam, LPARAM lParam);
         void RepositionWindowToDesktopWindowXamlSourceWindowDimensions(WPARAM wParam, LPARAM lParam);
         void Shutdown();
+        _Check_return_ HRESULT CloseImplInternal(_In_ bool isCoreShutdown);
         static _Check_return_ Window* GetMUXWindowFromHwnd(_In_ DXamlCore *dxamlCore, _In_ const HWND& hwnd);
         _Check_return_ HRESULT CheckIsWindowClosed();
         _Check_return_ HRESULT OnDesktopWindowXamlSourceTakeFocusRequested(_In_ xaml::Hosting::IDesktopWindowXamlSource* desktopWindowXamlSource, _In_ xaml::Hosting::IDesktopWindowXamlSourceTakeFocusRequestedEventArgs* args);
@@ -224,6 +226,7 @@ namespace DirectUI
         // ------------------------------------
         bool m_bIsClosed = false;
         bool m_bIsClosing = false;
+        bool m_suppressPostQuitOnDestroy = false;
         Window* m_dxamlWindowInstance = nullptr;
         // Captured from the controlling owner when an event handler is registered.
         wil::critical_section m_weakWindowLock;

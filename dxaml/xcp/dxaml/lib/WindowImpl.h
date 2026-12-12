@@ -44,6 +44,7 @@ namespace DirectUI
             IFACEMETHOD(remove_VisibilityChanged)(EventRegistrationToken tToken) = 0;
             virtual _Check_return_ HRESULT ActivateImpl() = 0;
             virtual _Check_return_ HRESULT CloseImpl() = 0;
+            virtual void CloseForCoreShutdown() {}
 
             virtual _Check_return_ HRESULT get_ExtendsContentIntoTitleBarImpl(_Out_ BOOLEAN* pValue) = 0;
             virtual _Check_return_ HRESULT put_ExtendsContentIntoTitleBarImpl(_In_ BOOLEAN value) = 0;
