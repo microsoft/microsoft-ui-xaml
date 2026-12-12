@@ -163,7 +163,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [TestMethod]
-        [Description("Event args of programmatically raised events (commands, focus, SplitView, clipboard, rendering, AutoSuggestBox, item generator, virtualization, ContentDialog) answer every public property and accept their own values back.")]
+        [Description("Event args of programmatically raised events (commands, focus, SplitView, clipboard, rendering, AutoSuggestBox, item generator, virtualization, ContentDialog, image download) answer every public property and accept their own values back.")]
         public void VerifyScenarioRaisedEventArgsMembers()
         {
             var recorder = new ScenarioRecorder("RaisedEventArgs");
@@ -317,13 +317,14 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             recorder.Require("VirtualizingStackPanel.CleanUpVirtualizedItemEvent raised", WaitUntil(() => cleanUp.Count >= 1));
 
             VerifyContentDialogClosedArgs(recorder);
+            VerifyDownloadProgressArgs(recorder);
 
             recorder.Report(minimumPassed: 40, requiredLabels: new[]
             {
                 "CanExecuteRequestedEventArgs", "ExecuteRequestedEventArgs", "FocusManagerGotFocusEventArgs", "FocusManagerLostFocusEventArgs",
                 "SplitViewPaneClosingEventArgs", "TextControlCopyingToClipboardEventArgs", "TextControlCuttingToClipboardEventArgs",
                 "TextControlPasteEventArgs", "RenderingEventArgs", "AutoSuggestBoxTextChangedEventArgs", "ItemsChangedEventArgs",
-                "CleanUpVirtualizedItemEventArgs", "ContentDialogClosedEventArgs",
+                "CleanUpVirtualizedItemEventArgs", "ContentDialogClosedEventArgs", "DownloadProgressEventArgs",
             });
         }
 
@@ -434,6 +435,59 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [TestMethod]
+        [Description("A mouse drag from a CanDrag element onto an AllowDrop element raises DragStarting/DragEnter/DragOver/Drop args that answer every public property and accept their own values back.")]
+        public void VerifyScenarioDragDropEventArgsMembers()
+        {
+            var recorder = new ScenarioRecorder("DragDropEventArgs");
+            var dragStarting = new EventCounter();
+            var dragEnter = new EventCounter();
+            var dropCompleted = new EventCounter();
+            Border source = null, target = null;
+            UIExecutor.Execute(() =>
+            {
+                source = new Border { Width = 80, Height = 80, CanDrag = true, Background = new SolidColorBrush(Microsoft.UI.Colors.Gray) };
+                target = new Border { Width = 80, Height = 80, AllowDrop = true, Background = new SolidColorBrush(Microsoft.UI.Colors.Gray), Margin = new Thickness(40, 0, 0, 0) };
+                source.DragStarting += (s, e) =>
+                {
+                    recorder.ReadMembers(e, "DragStartingEventArgs");
+                    recorder.Run("DragStartingEventArgs.Data.SetText", () => e.Data.SetText("sweep"));
+                    dragStarting.Signal();
+                };
+                source.DropCompleted += (s, e) => { recorder.ReadMembers(e, "DropCompletedEventArgs"); dropCompleted.Signal(); };
+                target.DragEnter += (s, e) =>
+                {
+                    if (dragEnter.Count == 0)
+                    {
+                        recorder.ReadMembers(e, "DragEventArgs (enter)");
+                    }
+                    e.AcceptedOperation = global::Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
+                    dragEnter.Signal();
+                };
+                target.DragOver += (s, e) => e.AcceptedOperation = global::Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
+                target.Drop += (s, e) => recorder.ReadMembers(e, "DragEventArgs (drop)");
+                var root = new StackPanel { Orientation = Orientation.Horizontal };
+                root.Children.Add(source);
+                root.Children.Add(target);
+                TestServices.WindowHelper.WindowContent = root;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            try
+            {
+                TestServices.InputHelper.MouseDrag(source, 0, 0, target, 0, 0, MouseButton.Left);
+                recorder.Require("DragStarting raised", WaitUntil(() => dragStarting.Count >= 1));
+                recorder.Require("DragEnter raised on the drop target", WaitUntil(() => dragEnter.Count >= 1));
+            }
+            finally
+            {
+                TestServices.InputHelper.MouseButtonUp(target, 0, 0, MouseButton.Left);
+            }
+            recorder.Require("DropCompleted raised on the drag source", WaitUntil(() => dropCompleted.Count >= 1));
+
+            recorder.Report(minimumPassed: 10, requiredLabels: new[] { "DragStartingEventArgs", "DragEventArgs (enter)", "DropCompletedEventArgs" });
+        }
+
+        [TestMethod]
         [Description("A secondary desktop Window raises Activated, SizeChanged, VisibilityChanged and Closed args that answer every public property and accept Handled back.")]
         public void VerifyScenarioWindowEventArgsMembers()
         {
@@ -520,7 +574,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [TestMethod]
-        [Description("Generated members that need a specific object state or argument: ListViewBase.IsDragSource, PrintDocument page methods outside a print job, EventTrigger.RoutedEvent validation, SymbolIcon.Symbol, PointHelper, CollectionViewSource live-shaping members, LinearGradientBrush properties, automation peer owners/items and ConnectedAnimation.Configuration.")]
+        [Description("Generated members that need a specific object state or argument: ListViewBase.IsDragSource, PrintDocument page methods outside a print job, EventTrigger.RoutedEvent validation, SymbolIcon.Symbol, PointHelper, CollectionViewSource live-shaping members, LinearGradientBrush properties and angle constructor, XamlIsland.SystemBackdrop, AppBarElementContainer.UseOverflowStyle, conditional-XAML predicates, automation peer owners/items and ConnectedAnimation.Configuration.")]
         public void VerifyScenarioDirectMemberCalls()
         {
             var recorder = new ScenarioRecorder("DirectMemberCalls");
@@ -551,6 +605,33 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 recorder.Run("CollectionViewSource.IsLiveGroupingRequestedProperty", () => recorder.Require("IsLiveGroupingRequestedProperty", CollectionViewSource.IsLiveGroupingRequestedProperty != null));
                 recorder.ReadMembers(new CollectionViewSource(), "CollectionViewSource");
                 recorder.ReadMembers(new LinearGradientBrush(), "LinearGradientBrush");
+                recorder.Run("LinearGradientBrush(stops, angle)", () => recorder.Require("LinearGradientBrush(stops, angle) keeps its stops",
+                    new LinearGradientBrush(new GradientStopCollection { new GradientStop { Offset = 0 }, new GradientStop { Offset = 1 } }, 45).GradientStops.Count == 2));
+
+                var island = new XamlIsland();
+                try
+                {
+                    recorder.Run("XamlIsland.SystemBackdrop", () => { SystemBackdrop unused = island.SystemBackdrop; });
+                }
+                finally
+                {
+                    island.Dispose();
+                }
+
+                var overflowElement = (ICommandBarOverflowElement)new AppBarElementContainer();
+                recorder.Run("AppBarElementContainer.UseOverflowStyle", () => overflowElement.UseOverflowStyle = !overflowElement.UseOverflowStyle);
+
+                // Conditional-XAML predicates are DependencyObjects that the parser also creates as object elements; their
+                // internal IXamlPredicate.Evaluate rejects null arguments.
+                foreach (string predicate in new[] { "IsApiContractPresent", "IsApiContractNotPresent", "IsPropertyPresent", "IsPropertyNotPresent" })
+                {
+                    object instance = null;
+                    if (recorder.Run($"XamlReader.Load({predicate})", () => instance = XamlReader.Load($"<{predicate} xmlns='{PresentationXmlns}'/>")))
+                    {
+                        recorder.Run($"{predicate}.Evaluate(null)", () => recorder.Require($"{predicate}: Evaluate(null) rejects the null arguments",
+                            EvaluatePredicateWithNullArguments(instance) == InspectableAbiHelper.E_INVALIDARG));
+                    }
+                }
             });
 
             ListView itemsList = null;
@@ -664,6 +745,49 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             }
         }
 
+        private static void VerifyDownloadProgressArgs(ScenarioRecorder recorder)
+        {
+            // A 1x1 PNG written to a unique temp file and loaded through a file URI.
+            string path = global::System.IO.Path.Combine(global::System.IO.Path.GetTempPath(), $"GeneratedApiSweep_{Guid.NewGuid():N}.png");
+            global::System.IO.File.WriteAllBytes(path, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="));
+            var progress = new EventCounter();
+            var finished = new EventCounter();
+            try
+            {
+                UIExecutor.Execute(() =>
+                {
+                    var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+                    bitmap.DownloadProgress += (s, e) =>
+                    {
+                        if (progress.Count == 0)
+                        {
+                            recorder.ReadMembers(e, "DownloadProgressEventArgs");
+                        }
+                        progress.Signal();
+                    };
+                    bitmap.ImageOpened += (s, e) => finished.Signal();
+                    bitmap.ImageFailed += (s, e) => finished.Signal();
+                    bitmap.UriSource = new Uri(path);
+                    TestServices.WindowHelper.WindowContent = new Image { Source = bitmap, Width = 10, Height = 10 };
+                });
+                recorder.Require("BitmapImage finished loading", WaitUntil(() => finished.Count >= 1));
+                recorder.Require("BitmapImage.DownloadProgress raised for the file URI", progress.Count >= 1);
+            }
+            finally
+            {
+                UIExecutor.Execute(() => TestServices.WindowHelper.WindowContent = null);
+                TestServices.WindowHelper.WaitForIdle();
+                try
+                {
+                    global::System.IO.File.Delete(path);
+                }
+                catch (Exception e) when (e is global::System.IO.IOException || e is UnauthorizedAccessException)
+                {
+                    Log.Comment($"Could not delete {path}: {e.Message}");
+                }
+            }
+        }
+
         private static void VerifyContentDialogClosedArgs(ScenarioRecorder recorder)
         {
             var opened = new EventCounter();
@@ -715,6 +839,38 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         {
             IntPtr vtable = Marshal.ReadIntPtr(comPointer);
             return Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(vtable, slot * IntPtr.Size), delegateType);
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int EvaluatePredicateFn(IntPtr self, IntPtr arguments, out byte result);
+
+        // DirectUI::IXamlPredicate (winrtgeneratedclasses\IXamlPredicate.g.h): Evaluate is vtable slot 6.
+        private static readonly Guid IID_IXamlPredicate = new Guid("9d571fda-ed2c-42c7-9f0f-e201180fbb96");
+
+        private static int EvaluatePredicateWithNullArguments(object predicate)
+        {
+            IntPtr inspectable = InspectableAbiHelper.GetInspectable(predicate);
+            try
+            {
+                int hr = InspectableAbiHelper.QueryInterface(inspectable, IID_IXamlPredicate, out IntPtr xamlPredicate, out IntPtr _);
+                if (hr < 0)
+                {
+                    return hr;
+                }
+                try
+                {
+                    return ((EvaluatePredicateFn)GetSlot(xamlPredicate, 6, typeof(EvaluatePredicateFn)))(xamlPredicate, IntPtr.Zero, out byte unused);
+                }
+                finally
+                {
+                    InspectableAbiHelper.Release(xamlPredicate);
+                }
+            }
+            finally
+            {
+                InspectableAbiHelper.Release(inspectable);
+                GC.KeepAlive(predicate);
+            }
         }
 
         // IActivationFactory::ActivateInstance is vtable slot 6 (after IUnknown and IInspectable).
