@@ -17,7 +17,6 @@
 #include <cmath>
 #include <fstream>
 #include <functional>
-#include <iterator>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -58,7 +57,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Snapshots the user's speller list files (added words, excluded words, autocorrect entries) so that Restore() can
         // write them back and 'Add to dictionary' and similar actions leave no persistent change. ISpellChecker2::Remove is
         // not used for cleanup: for a word that is not in the user dictionary it adds the word to the exclusion list.
-        // A list that is absent is deleted again on restore; a list that exists but could not be read is never touched.
+        // A list that is absent is deleted again on restore; an incomplete snapshot must not be used.
         // The destructor restores (without throwing) if Restore() was not called.
         class UserSpellerListsSnapshot
         {
@@ -67,7 +66,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 wchar_t* appData = nullptr;
                 size_t length = 0;
-                if (_wdupenv_s(&appData, &length, L"APPDATA") == 0 && appData)
+                if (_wdupenv_s(&appData, &length, L"APPDATA") == 0 && appData && *appData)
                 {
                     // Words added to the dictionary go to the language-neutral list, exclusions to the en-US one.
                     const wchar_t* const languages[] = { L"en-US", L"neutral" };
@@ -88,40 +87,65 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                                 std::ifstream file(entry.path, std::ios::binary);
                                 if (file.is_open())
                                 {
-                                    entry.bytes.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-                                    entry.state = file.bad() ? State::NotSnapshotted : State::Present;
+                                    char buffer[4096];
+                                    while (file.read(buffer, sizeof(buffer)))
+                                    {
+                                        entry.bytes.insert(entry.bytes.end(), buffer, buffer + file.gcount());
+                                    }
+                                    entry.bytes.insert(entry.bytes.end(), buffer, buffer + file.gcount());
+                                    entry.state = file.eof() && !file.bad() ? State::Present : State::NotSnapshotted;
                                 }
                             }
                             if (entry.state == State::NotSnapshotted)
                             {
-                                LOG_OUTPUT(L"Could not snapshot %s; it will not be touched on restore.", entry.path.c_str());
+                                LOG_OUTPUT(L"Could not snapshot %s.", entry.path.c_str());
                             }
                             m_entries.push_back(entry);
                         }
                     }
-                    free(appData);
+                }
+                free(appData);
+                if (!IsComplete())
+                {
+                    throw ref new Platform::FailureException(L"Could not snapshot the user's speller lists");
                 }
             }
 
             ~UserSpellerListsSnapshot()
             {
-                if (!m_restored)
+                if (!m_restored && IsComplete())
                 {
                     Restore();
                 }
             }
 
-            // Writes the snapshot back. Returns false if a snapshotted list could not be restored. Never throws.
-            bool Restore()
+            bool IsComplete() const
             {
-                m_restored = true;
-                bool allRestored = true;
+                if (m_entries.size() != 6)
+                {
+                    return false;
+                }
                 for (const auto& entry : m_entries)
                 {
                     if (entry.state == State::NotSnapshotted)
                     {
-                        continue;
+                        return false;
                     }
+                }
+                return true;
+            }
+
+            // Writes the snapshot back. Returns false if a snapshotted list could not be restored. Never throws.
+            bool Restore()
+            {
+                if (!IsComplete())
+                {
+                    return false;
+                }
+                m_restored = true;
+                bool allRestored = true;
+                for (const auto& entry : m_entries)
+                {
                     bool restored = false;
                     try
                     {
@@ -129,7 +153,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                         {
                             std::ofstream file(entry.path, std::ios::binary | std::ios::trunc);
                             file.write(entry.bytes.data(), static_cast<std::streamsize>(entry.bytes.size()));
-                            restored = file.good();
+                            file.close();
+                            restored = !file.fail();
                         }
                         else
                         {
@@ -202,7 +227,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
                     L"<StackPanel Width='400' Height='400' VerticalAlignment='Top' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
                     L"  <Button Content='Focus' Margin='20,40,20,0'/>"
-                    L"  <TextBox x:Name='textBox' SelectionFlyout='{x:Null}' FontSize='20' Width='360' Margin='20,5,20,0'/>"
+                    L"  <TextBox x:Name='textBox' Language='en-US' SelectionFlyout='{x:Null}' FontSize='20' Width='360' Margin='20,5,20,0'/>"
                     L"</StackPanel>"));
                 textBox = safe_cast<xaml_controls::TextBox^>(root->FindName(L"textBox"));
                 loadedRegistration.Attach(root, ref new xaml::RoutedEventHandler([loadedEvent](Platform::Object^, xaml::RoutedEventArgs^)
@@ -542,11 +567,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     bool TextContextMenuSpellCheckIntegrationTests::TestSetup()
     {
         TestServices::WindowHelper->InitializeXaml();
+        TestServices::Utilities->SetApplicationLanguageOverride(L"en-US");
         return true;
     }
 
     bool TextContextMenuSpellCheckIntegrationTests::TestCleanup()
     {
+        TestServices::Utilities->ClearApplicationLanguageOverride();
         TestServices::WindowHelper->ShutdownXaml();
         TestServices::WindowHelper->VerifyTestCleanup();
         return true;

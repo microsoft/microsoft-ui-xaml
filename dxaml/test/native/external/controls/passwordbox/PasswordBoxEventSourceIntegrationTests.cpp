@@ -229,9 +229,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"Double-clicking inside the PasswordBox text.");
         TestServices::InputHelper->MoveMouse(clickPoint);
         TestServices::WindowHelper->WaitForIdle();
-        TestServices::InputHelper->LeftMouseClick(clickPoint);
-        TestServices::WindowHelper->WaitForIdle();
-        TestServices::InputHelper->LeftMouseClick(clickPoint);
+        TestServices::InputHelper->LeftMouseDoubleClick(clickPoint);
         doubleTappedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
