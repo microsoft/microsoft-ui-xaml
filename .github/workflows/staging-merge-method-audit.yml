@@ -1,0 +1,47 @@
+# Merge-method audit for main (agentic staging WI-18).
+# Only promotion PRs (promote/* opened by the WinUI Gatekeeper App) may be merged into main with a merge commit;
+# every other PR keeps squash. Once main allows the merge method (WI-16), this flags any other PR merged that way.
+# Read-only analysis plus one comment; runs the workflow from main (pull_request_target), never PR code.
+
+name: Merge Method Audit
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [closed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  audit:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check merge method
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          parents=$(gh api "repos/$REPO/commits/$MERGE_SHA" --jq '.parents | length')
+          if [ "$parents" -lt 2 ]; then
+            echo "PR #$PR was squashed or rebased ($parents parent); nothing to audit."
+            exit 0
+          fi
+          case "$HEAD_REF" in
+            promote/*)
+              if [ "$AUTHOR_TYPE" = "Bot" ]; then
+                echo "Promotion PR #$PR by $AUTHOR merged with a merge commit, as intended."
+                exit 0
+              fi ;;
+          esac
+          body="Merge-method audit: this PR was merged into \`main\` with a merge commit. Only agentic staging promotion PRs (\`promote/*\` from the WinUI Gatekeeper App) may use the merge method; other PRs must be squash-merged. Please follow up (see docs/agent-staging/runbooks.md)."
+          gh pr comment "$PR" --repo "$REPO" --body "$body"
+          echo "::warning::PR #$PR ($HEAD_REF by $AUTHOR) was merged into main with a merge commit"
