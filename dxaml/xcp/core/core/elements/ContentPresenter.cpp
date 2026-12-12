@@ -214,7 +214,12 @@ _Check_return_ HRESULT CContentPresenter::OnPropertyChanged(_In_ const PropertyC
         // Only forward to our own secret TextBlock; a TextBlock at the root of an app's ContentTemplate is not ours to change.
         if (m_pContentTemplate == nullptr && GetSelectedContentTemplate() == nullptr)
         {
-            textBlockPropertyIndex = KnownPropertyIndex::AutomationProperties_HeadingLevel;
+            // While Content is null the secret TextBlock is kept collapsed for reuse (m_cachedContent), so update it too.
+            xref_ptr<CTextBlock> textBlock = GetTextBlockChildOfDefaultTemplate(m_content.IsNull() && !m_cachedContent.IsNull() /* fAllowNullContent */);
+            if (textBlock)
+            {
+                IFC_RETURN(textBlock->SetValueByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel, *args.m_pNewValue));
+            }
         }
         break;
     case KnownPropertyIndex::ContentPresenter_ContentTemplate:

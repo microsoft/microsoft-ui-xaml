@@ -140,6 +140,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
         VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel3), getHeadingLevel(L"PresenterNewText"));
+
+        LOG_OUTPUT(L"A HeadingLevel change while Content is null reaches the TextBlock that is reused when string content comes back.");
+        RunOnUIThread([&]()
+        {
+            headingPresenter->Content = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            xaml_automation::AutomationProperties::SetHeadingLevel(headingPresenter, xaml_automation_peers::AutomationHeadingLevel::Level4);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            headingPresenter->Content = ref new Platform::String(L"PresenterRestoredText");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel4), getHeadingLevel(L"PresenterRestoredText"));
     }
 
     void HeadingLevelIntegrationTests::ExecuteScenarios(TestCase tc)
