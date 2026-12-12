@@ -38,6 +38,7 @@
             $(XcpPath)\core\Parser\;
             $(XcpPath)\pal\inc\;
             $(XcpPath)\plat\win\common\;
+            $(LiftedMRTIncludePaths);
         </ProjectIncludeDirectories>
     </PropertyGroup>
 
@@ -47,6 +48,7 @@
         <ClInclude Include="MockParserCoreServices.h"/>
         <ClInclude Include="MockResourceManager.h"/>
         <ClInclude Include="MockUri.h"/>
+        <ClInclude Include="ModernResourceProviderUnitTests.h"/>
         <ClInclude Include="MRTResourceUnitTests.h"/>
         <ClInclude Include="ObjectWriterFrameUnitTests.h"/>
         <ClInclude Include="ObjectWriterStackUnitTests.h"/>
@@ -67,6 +69,7 @@
         <ClCompile Include="CollectionInitializationStringParserUnitTests.cpp"/>
         <ClCompile Include="MockUri.cpp"/>
         <ClCompile Include="MockResourceManager.cpp"/>
+        <ClCompile Include="ModernResourceProviderUnitTests.cpp"/>
         <ClCompile Include="MockParserCoreServices.cpp"/>
         <ClCompile Include="MRTResourceUnitTests.cpp"/>
         <ClCompile Include="ParserUtilities.cpp"/>

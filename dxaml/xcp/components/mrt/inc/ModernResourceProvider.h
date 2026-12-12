@@ -18,6 +18,15 @@ public:
         _In_ CCoreServices *pCore,
         _Outptr_result_maybenull_ ModernResourceProvider** ppResourceProvider);
 
+    // Test-only factory injecting mock resource managers without initializing
+    // core or qualifier state; intended for TryGetLocalResource and GetPropertyBag tests.
+    static _Check_return_ HRESULT CreateForTesting(
+        _In_opt_ mwar::IResourceManager* pAppResourceManager,
+        _In_opt_ mwar::IResourceContext* pAppResourceContext,
+        _In_opt_ mwar::IResourceManager* pFrameworkPackageResourceManager,
+        _In_opt_ mwar::IResourceContext* pFrameworkPackageResourceContext,
+        _Outptr_ ModernResourceProvider** ppResourceProvider);
+
     FORWARD_ADDREF_RELEASE(CReferenceCount);
 
     _Check_return_ HRESULT TryGetLocalResource(

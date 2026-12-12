@@ -29,7 +29,8 @@ constexpr wchar_t c_frameworkPackageNamePrefix[] = L"Microsoft.WindowsAppRuntime
 constexpr int c_frameworkPackageNamePrefixLength = ARRAY_SIZE(c_frameworkPackageNamePrefix) - 1;
 constexpr wchar_t c_cbsPackageNamePrefix[] = L"Microsoft.WindowsAppRuntime.CBS";
 constexpr int c_cbsPackageNamePrefixLength = ARRAY_SIZE(c_cbsPackageNamePrefix) - 1;
-constexpr wchar_t c_winuiComponentName[] = L"Microsoft.UI.Xaml/";
+constexpr wchar_t c_winuiComponentPrefix[] = L"Microsoft.UI.Xaml";
+constexpr int c_winuiComponentPrefixLength = ARRAY_SIZE(c_winuiComponentPrefix) - 1;
 
 // NTSTATUS code copied from ntstatus.h
 // ntstatus.h and windows.h do not play nicely together; including them both
@@ -78,9 +79,40 @@ namespace
                 TRUE) == CSTR_EQUAL);
     }
 
+    // Detect resources belonging to WinUI framework package components
+    // ("Microsoft.UI.Xaml/..." and split control DLLs under "Microsoft.UI.Xaml.*").
     bool IsProjectReunionFrameworkPackageResource(const xstring_ptr& resourceName)
     {
-        return (wcsncmp(resourceName.GetBuffer(), c_winuiComponentName, ARRAY_SIZE(c_winuiComponentName) - 1) == 0);
+        const wchar_t* buffer = resourceName.GetBuffer();
+        XUINT32 length = resourceName.GetCount();
+        if (!buffer || length == 0)
+        {
+            return false;
+        }
+
+        if (buffer[0] == L'/')
+        {
+            ++buffer;
+            --length;
+        }
+
+        if (length <= static_cast<XUINT32>(c_winuiComponentPrefixLength) + 1)
+        {
+            return false;
+        }
+
+        const wchar_t delimiter = buffer[c_winuiComponentPrefixLength];
+        if (delimiter != L'/' && delimiter != L'.')
+        {
+            return false;
+        }
+
+        return CompareStringOrdinal(
+            buffer,
+            c_winuiComponentPrefixLength,
+            c_winuiComponentPrefix,
+            c_winuiComponentPrefixLength,
+            TRUE) == CSTR_EQUAL;
     }
 
     HRESULT GetCurrentPackageGraph(
@@ -181,6 +213,35 @@ HRESULT ModernResourceProvider::Create(
     return S_OK;
 }
 
+_Check_return_
+HRESULT ModernResourceProvider::CreateForTesting(
+    _In_opt_ mwar::IResourceManager* pAppResourceManager,
+    _In_opt_ mwar::IResourceContext* pAppResourceContext,
+    _In_opt_ mwar::IResourceManager* pFrameworkPackageResourceManager,
+    _In_opt_ mwar::IResourceContext* pFrameworkPackageResourceContext,
+    _Outptr_ ModernResourceProvider** ppResourceProvider)
+{
+    IFCPTR_RETURN(ppResourceProvider);
+    *ppResourceProvider = nullptr;
+
+    if ((pAppResourceManager != nullptr) != (pAppResourceContext != nullptr) ||
+        (pFrameworkPackageResourceManager != nullptr) != (pFrameworkPackageResourceContext != nullptr))
+    {
+        IFC_RETURN(E_INVALIDARG);
+    }
+
+    xref_ptr<ModernResourceProvider> resourceProvider;
+    resourceProvider.attach(new ModernResourceProvider(nullptr));
+    resourceProvider->m_appResourceManager = pAppResourceManager;
+    resourceProvider->m_appResourceContext = pAppResourceContext;
+    resourceProvider->m_frameworkPackageResourceManager = pFrameworkPackageResourceManager;
+    resourceProvider->m_frameworkPackageResourceContext = pFrameworkPackageResourceContext;
+
+    *ppResourceProvider = resourceProvider.detach();
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT ModernResourceProvider::InitializeContext()
 {
     // ResourceContext instances are tied to the ResourceManager instance that created it
@@ -265,6 +326,8 @@ HRESULT ModernResourceProvider::NotifyThemeChanged()
 _Check_return_
 HRESULT ModernResourceProvider::UpdateContrastQualifier()
 {
+    IFCPTR_RETURN(m_pCore);
+
     wrl_wrappers::HStringReference newQualifierValueReference(L"");
     auto highContrastTheme = m_pCore->GetFrameworkTheming()->GetHighContrastTheme();
 
@@ -539,6 +602,8 @@ HRESULT ModernResourceProvider::UpdateScaleQualifier(XUINT32 ulScaleFactor)
 _Check_return_
 HRESULT ModernResourceProvider::UpdateThemeQualifier()
 {
+    IFCPTR_RETURN(m_pCore);
+
     wrl_wrappers::HStringReference newQualifierValueReference(L"");
     auto theme = m_pCore->GetFrameworkTheming()->GetBaseTheme();
 
@@ -615,37 +680,53 @@ HRESULT ModernResourceProvider::TryGetResourceCandidate(
         IFC_RETURN(mrtResourceNameBuilder.Append(strResourceName));
     }
 
-    wrl::ComPtr<mwar::IResourceManager> resourceManager;
-    wrl::ComPtr<mwar::IResourceContext> resourceContext;
+    auto tryGetCandidate = [&](mwar::IResourceManager* resourceManager, mwar::IResourceContext* resourceContext, bool ignoreMapFailure) -> HRESULT
+    {
+        wrl::ComPtr<mwar::IResourceMap> mainResourceMap;
+        HRESULT hr = resourceManager->get_MainResourceMap(mainResourceMap.ReleaseAndGetAddressOf());
+        if (FAILED(hr) || !mainResourceMap)
+        {
+            if (ignoreMapFailure)
+            {
+                TRACE_HR_NORETURN(hr);
+                return S_OK;
+            }
+            IFC_RETURN(FAILED(hr) ? hr : E_UNEXPECTED);
+        }
+
+        // Try to load the resource directly
+        // It's not inherently fatal to fail to resolve a requested resource URI;
+        // there are several well-known resources (e.g. an app's various 'themes/generic.xaml')
+        // that the framework will probe for but are not guaranteed to exist.
+        // We want to record these failures to provide information during debugging, but
+        // otherwise they should be considered non-fatal at this point in the stack.
+        resourceCandidate.Reset();
+        hr = mainResourceMap->TryGetValueWithContext(
+            wrl_wrappers::HStringReference(mrtResourceNameBuilder.GetBuffer(), mrtResourceNameBuilder.GetCount()).Get(),
+            resourceContext,
+            resourceCandidate.ReleaseAndGetAddressOf());
+
+        if (FAILED(hr))
+        {
+            TRACE_HR_NORETURN(hr);
+            resourceCandidate.Reset();
+        }
+
+        return S_OK;
+    };
+
+    // Route WinUI component resources to the framework PRI first and fall back to the app PRI
+    // on miss or lookup failure. For named-map URIs ("ms-resource://<map>/..."), MRT itself
+    // matches <map> against the PRI's root ResourceMap and returns null on mismatch, keeping
+    // unrelated maps and other framework versions isolated across standard and CBS packages.
     if (m_frameworkPackageResourceManager && IsProjectReunionFrameworkPackageResource(strResourceName))
     {
-        resourceManager = m_frameworkPackageResourceManager;
-        resourceContext = m_frameworkPackageResourceContext;
-    }
-    else
-    {
-        resourceManager = m_appResourceManager;
-        resourceContext = m_appResourceContext;
+        IFC_RETURN(tryGetCandidate(m_frameworkPackageResourceManager.Get(), m_frameworkPackageResourceContext.Get(), true));
     }
 
-    wrl::ComPtr<mwar::IResourceMap> mainResourceMap;
-    IFC_RETURN(resourceManager->get_MainResourceMap(mainResourceMap.ReleaseAndGetAddressOf()));
-
-    // Try to load the resource directly
-    // It's not inherently fatal to fail to resolve a requested resource URI;
-    // there are several well-known resources (e.g. an app's various 'themes/generic.xaml')
-    // that the framework will probe for but are not guaranteed to exist.
-    // We want to record these failures to provide information during debugging, but
-    // otherwise they should be considered non-fatal at this point in the stack.
-    resourceCandidate.Reset();
-    HRESULT hr = mainResourceMap->TryGetValueWithContext(
-        wrl_wrappers::HStringReference(mrtResourceNameBuilder.GetBuffer(), mrtResourceNameBuilder.GetCount()).Get(),
-        resourceContext.Get(),
-        resourceCandidate.ReleaseAndGetAddressOf());
-
-    if (FAILED(hr))
+    if (!resourceCandidate && m_appResourceManager)
     {
-        TRACE_HR_NORETURN(hr);
+        IFC_RETURN(tryGetCandidate(m_appResourceManager.Get(), m_appResourceContext.Get(), false));
     }
 
     return S_OK;
@@ -673,7 +754,7 @@ HRESULT ModernResourceProvider::TryGetLocalResource(
     {
         IFC_RETURN(CMRTResource::Create(pResourceUri, pResourceUri, resourceCandidate, ppResource));
 
-        if (gps->IsDebugTraceTypeActive(XCP_TRACE_RESOURCELOADING))
+        if (gps.Get() != nullptr && gps->IsDebugTraceTypeActive(XCP_TRACE_RESOURCELOADING))
         {
             xstring_ptr strResourceUri;
             IFC_RETURN(pResourceUri->GetCanonical(&strResourceUri));
@@ -684,7 +765,7 @@ HRESULT ModernResourceProvider::TryGetLocalResource(
     else
     {
         // If we couldn't find an MRT virtualized resource, fallback to looking at physical file paths
-        if (gps->IsDebugTraceTypeActive(static_cast<XDebugTraceType>(XCP_TRACE_RESOURCELOADING | XCP_TRACE_VERBOSE)))
+        if (gps.Get() != nullptr && gps->IsDebugTraceTypeActive(static_cast<XDebugTraceType>(XCP_TRACE_RESOURCELOADING | XCP_TRACE_VERBOSE)))
         {
             xstring_ptr strResourceUri;
             IFC_RETURN(pResourceUri->GetCanonical(&strResourceUri));
@@ -714,11 +795,11 @@ HRESULT ModernResourceProvider::GetPropertyBag(
 
     // Get the host+path from the URI so we can use it to retrieve
     // the property bag from MRT
+    xstring_ptr path;
     xstring_ptr propertyBagResourcePath;
     {
         DECLARE_CONST_STRING_IN_FUNCTION_SCOPE(MsResourceUriSchema, L"ms-resource://");
         xstring_ptr host;
-        xstring_ptr path;
         IFC_RETURN(UriXStringGetters::GetHost(pUri, &host));
         IFC_RETURN(UriXStringGetters::GetPath(pUri, &path));
 
@@ -731,34 +812,57 @@ HRESULT ModernResourceProvider::GetPropertyBag(
         IFC_RETURN(stringBuilder.DetachString(&propertyBagResourcePath));
     }
 
-    wrl::ComPtr<mwar::IResourceManager> resourceManager;
-    wrl::ComPtr<mwar::IResourceContext> resourceContext;
-    if (m_frameworkPackageResourceManager && IsProjectReunionFrameworkPackageResource(propertyBagResourcePath))
-    {
-        resourceManager = m_frameworkPackageResourceManager;
-        resourceContext = m_frameworkPackageResourceContext;
-    }
-    else
-    {
-        resourceManager = m_appResourceManager;
-        resourceContext = m_appResourceContext;
-    }
-
-    wrl::ComPtr<mwar::IResourceMap> resourceMap;
-    IFC_RETURN(resourceManager->get_MainResourceMap(resourceMap.ReleaseAndGetAddressOf()));
-
     propertyBag.clear();
     wrl::ComPtr<mwar::IResourceMap> elementMap;
-    HRESULT hr = resourceMap->TryGetSubtree(
-            wrl_wrappers::HStringReference(propertyBagResourcePath.GetBuffer()).Get(),
+    wrl::ComPtr<mwar::IResourceContext> resourceContext;
+
+    auto tryGetSubtree = [&](mwar::IResourceManager* manager, mwar::IResourceContext* context, bool ignoreMapFailure) -> HRESULT
+    {
+        wrl::ComPtr<mwar::IResourceMap> resourceMap;
+        HRESULT hr = manager->get_MainResourceMap(resourceMap.ReleaseAndGetAddressOf());
+        if (FAILED(hr) || !resourceMap)
+        {
+            if (ignoreMapFailure)
+            {
+                TRACE_HR_NORETURN(hr);
+                return S_OK;
+            }
+            IFC_RETURN(FAILED(hr) ? hr : E_UNEXPECTED);
+        }
+
+        elementMap.Reset();
+        hr = resourceMap->TryGetSubtree(
+            wrl_wrappers::HStringReference(propertyBagResourcePath.GetBuffer(), propertyBagResourcePath.GetCount()).Get(),
             elementMap.ReleaseAndGetAddressOf());
-    if (FAILED(hr) || elementMap == nullptr)
+        if (FAILED(hr))
+        {
+            TRACE_HR_NORETURN(hr);
+            elementMap.Reset();
+        }
+        else if (elementMap)
+        {
+            resourceContext = context;
+        }
+
+        return S_OK;
+    };
+
+    if (m_frameworkPackageResourceManager && IsProjectReunionFrameworkPackageResource(path))
+    {
+        IFC_RETURN(tryGetSubtree(m_frameworkPackageResourceManager.Get(), m_frameworkPackageResourceContext.Get(), true));
+    }
+
+    if (!elementMap && m_appResourceManager)
+    {
+        IFC_RETURN(tryGetSubtree(m_appResourceManager.Get(), m_appResourceContext.Get(), false));
+    }
+
+    if (elementMap == nullptr)
     {
         // We could not find a matching subtree--give up and return an empty property
         // bag. This is needed to enable XAML to represent the default language, so that
         // the application can still run prior to the addition of the resources.resw files.
-        TRACE_HR_NORETURN(hr);
-        if (gps->IsDebugTraceTypeActive(static_cast<XDebugTraceType>(XCP_TRACE_RESOURCELOADING | XCP_TRACE_ERROR)))
+        if (gps.Get() != nullptr && gps->IsDebugTraceTypeActive(static_cast<XDebugTraceType>(XCP_TRACE_RESOURCELOADING | XCP_TRACE_ERROR)))
         {
             xstring_ptr strCanonicalUri;
             IGNOREHR(pUri->GetCanonical(&strCanonicalUri));
@@ -771,7 +875,7 @@ HRESULT ModernResourceProvider::GetPropertyBag(
     UINT32 resourceCount = 0;
     IFC_RETURN(elementMap->get_ResourceCount(&resourceCount));
 
-    if (gps->IsDebugTraceTypeActive(static_cast<XDebugTraceType>(XCP_TRACE_RESOURCELOADING | XCP_TRACE_VERBOSE)))
+    if (gps.Get() != nullptr && gps->IsDebugTraceTypeActive(static_cast<XDebugTraceType>(XCP_TRACE_RESOURCELOADING | XCP_TRACE_VERBOSE)))
     {
         xstring_ptr strCanonicalUri;
         IGNOREHR(pUri->GetCanonical(&strCanonicalUri));
