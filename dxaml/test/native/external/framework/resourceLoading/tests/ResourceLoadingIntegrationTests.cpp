@@ -9,6 +9,8 @@
 #include <psapi.h>
 #include "ResourceLoadingIntegrationTests.h"
 #include <TestCleanupWrapper.h>
+#include <DisableErrorReportingScopeGuard.h>
+#include <StringUtilities.h>
 #include "CustomResourceLoader.h"
 #include "RootCustomResourceDialog.xaml.h"
 
@@ -158,6 +160,212 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             TestServices::WindowHelper->WindowContent = nullptr;
         });
+    }
+
+    void ResourceLoadingIntegrationTests::PackagedResourceDictionarySourcePreservesValuesForUnresolvedRelativeUid()
+    {
+        TestCleanupWrapper cleanup;
+        Page^ page = nullptr;
+
+        // The dictionary file's relative x:Uids are resolved against its ms-appx base URI. The test package's
+        // resources.pri has no entries for them, so every authored value must stay.
+        auto verifyDictionary = [](ResourceDictionary^ resources)
+        {
+            auto marker = safe_cast<String^>(resources->Lookup(L"ResourceManagerPathToken"));
+            VERIFY_ARE_STRINGS_EQUAL(L"loaded through package-root Source", marker->Data());
+
+            const wchar_t* keys[] = { L"firstRelativeUidBlock", L"missingRelativeUidBlock", L"repeatedRelativeUidBlock", L"noUidBlock" };
+            const wchar_t* texts[] = { L"placeholder-one", L"fallback text", L"placeholder-two", L"unlocalized control text" };
+            const wchar_t* tags[] = { L"first-tag", L"preserved-tag", L"repeated-tag", L"control-tag" };
+            for (unsigned int index = 0; index < ARRAYSIZE(keys); ++index)
+            {
+                auto block = safe_cast<TextBlock^>(resources->Lookup(ref new String(keys[index])));
+                VERIFY_ARE_STRINGS_EQUAL(texts[index], block->Text->Data());
+                VERIFY_ARE_STRINGS_EQUAL(tags[index], safe_cast<String^>(block->Tag)->Data());
+            }
+        };
+
+        RunOnUIThread([&]()
+        {
+            page = safe_cast<Page^>(XamlReader::Load(
+                L"<Page xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <Page.Resources>"
+                L"    <ResourceDictionary>"
+                L"      <ResourceDictionary.MergedDictionaries>"
+                L"        <ResourceDictionary Source='ms-appx:///resources/native/framework/resourceLoading/ResourceManagerUriLeaf.xaml'/>"
+                L"      </ResourceDictionary.MergedDictionaries>"
+                L"    </ResourceDictionary>"
+                L"  </Page.Resources>"
+                L"</Page>"));
+            TestServices::WindowHelper->WindowContent = page;
+
+            auto resources = page->Resources;
+            VERIFY_ARE_EQUAL(1u, resources->MergedDictionaries->Size);
+            VERIFY_ARE_EQUAL(5u, resources->MergedDictionaries->GetAt(0)->Size);
+            verifyDictionary(resources);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Re-read after the page reaches idle: unresolved relative x:Uids must not poison later lookups.
+            verifyDictionary(page->Resources);
+        });
+    }
+
+    void ResourceLoadingIntegrationTests::ResourceDictionarySourceRejectsUnresolvableUris()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        RunOnUIThread([&]()
+        {
+            // A package-root-relative Source resolves to the packaged file.
+            auto grid = safe_cast<Grid^>(XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid.Resources>"
+                L"<ResourceDictionary Source='/resources/native/framework/resourceLoading/ResourceManagerUriLeaf.xaml'/>"
+                L"</Grid.Resources></Grid>"));
+            VERIFY_ARE_EQUAL(5u, grid->Resources->Size);
+            VERIFY_ARE_STRINGS_EQUAL(L"loaded through package-root Source",
+                safe_cast<String^>(grid->Resources->Lookup(L"ResourceManagerPathToken"))->Data());
+
+            const wchar_t* unresolvableSources[] =
+            {
+                L"ms-resource:///Strings/unit36aNoFiles.xaml",   // ms-resource URI without a file candidate
+                L"ms-appx:///",                                   // package root, no file name
+                L"ms-appx://Unit36aUnknownMap/unit36a.xaml",      // unknown resource map
+                L"http://unit36a.invalid/dictionary.xaml",        // not a package resource
+            };
+            for (auto source : unresolvableSources)
+            {
+                std::wstring markup =
+                    std::wstring(L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid.Resources>"
+                        L"<ResourceDictionary Source='") + source + L"'/></Grid.Resources></Grid>";
+                HRESULT hr = S_OK;
+                try
+                {
+                    XamlReader::Load(ref new String(markup.c_str()));
+                }
+                catch (Exception^ e)
+                {
+                    hr = static_cast<HRESULT>(e->HResult);
+                }
+                LOG_OUTPUT(L"ResourceDictionary.Source='%s' -> 0x%08x", source, hr);
+                VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), hr);
+            }
+        });
+    }
+
+    void ResourceLoadingIntegrationTests::LoadComponentDictionarySourceKeepsValuesForUnresolvedRelativeUid()
+    {
+        TestCleanupWrapper cleanup;
+
+        // A relative x:Uid resolves against ms-resource:///<component>/Resources/. For
+        // ComponentResourceLocation::Nested the component is the first folder of the file path ('resources'),
+        // for ComponentResourceLocation::Application it is empty. Neither subtree exists in this package, so the
+        // authored values stay in both cases.
+        auto uri = ref new ::Windows::Foundation::Uri(L"ms-appx:///resources/native/framework/resourceLoading/NestedUidLeaf.xaml");
+
+        RunOnUIThread([&]()
+        {
+            for (auto location : { Primitives::ComponentResourceLocation::Nested, Primitives::ComponentResourceLocation::Application })
+            {
+                auto dictionary = ref new ResourceDictionary();
+                Application::LoadComponent(dictionary, uri, location);
+                VERIFY_ARE_EQUAL(1u, dictionary->Size);
+                auto block = safe_cast<TextBlock^>(dictionary->Lookup(L"nestedUidBlock"));
+                VERIFY_ARE_STRINGS_EQUAL(L"authored text", block->Text->Data());
+                VERIFY_ARE_STRINGS_EQUAL(L"authored tag", safe_cast<String^>(block->Tag)->Data());
+            }
+
+            // For a nested component the first path segment names the component; an empty segment is invalid.
+            HRESULT hr = S_OK;
+            try
+            {
+                Application::LoadComponent(
+                    ref new ResourceDictionary(),
+                    ref new ::Windows::Foundation::Uri(L"ms-appx:////resources/native/framework/resourceLoading/NestedUidLeaf.xaml"),
+                    Primitives::ComponentResourceLocation::Nested);
+            }
+            catch (Exception^ e)
+            {
+                hr = static_cast<HRESULT>(e->HResult);
+            }
+            LOG_OUTPUT(L"LoadComponent(ms-appx:////..., Nested) -> 0x%08x", hr);
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), hr);
+        });
+    }
+
+    // Loads the package-root-relative test dictionary and verifies its token.
+    static void VerifyPackagedDictionaryLoads()
+    {
+        auto grid = safe_cast<Grid^>(XamlReader::Load(
+            L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid.Resources>"
+            L"<ResourceDictionary Source='ms-appx:///resources/native/framework/resourceLoading/ResourceManagerUriLeaf.xaml'/>"
+            L"</Grid.Resources></Grid>"));
+        VERIFY_ARE_EQUAL(5u, grid->Resources->Size);
+        VERIFY_ARE_STRINGS_EQUAL(L"loaded through package-root Source",
+            safe_cast<String^>(grid->Resources->Lookup(L"ResourceManagerPathToken"))->Data());
+    }
+
+    void ResourceLoadingIntegrationTests::ResourceDictionarySourceLoadsAtLowDisplayScale()
+    {
+        TestCleanupWrapper cleanup;
+
+        // A 25% scale is below the smallest MRT scale qualifier; packaged resources must still resolve.
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(::Windows::Foundation::Size(400, 300), 0.25f);
+        Border^ element = nullptr;
+        RunOnUIThread([&]()
+        {
+            element = ref new Border();
+            TestServices::WindowHelper->WindowContent = element;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0.25, element->XamlRoot->RasterizationScale);
+            VerifyPackagedDictionaryLoads();
+        });
+    }
+
+    static void ResourceDictionarySourceLoadsForAppLanguage(Platform::String^ languageTag, ::Windows::Globalization::LanguageLayoutDirection expectedDirection)
+    {
+        // The resource provider reads the app language when the XAML core starts, so restart it after the override.
+        auto language = ref new ::Windows::Globalization::Language(languageTag);
+        LOG_OUTPUT(L"%s layout direction: %d", languageTag->Data(), static_cast<int>(language->LayoutDirection));
+        VERIFY_IS_TRUE(expectedDirection == language->LayoutDirection);
+
+        ::Windows::Globalization::ApplicationLanguages::PrimaryLanguageOverride = languageTag;
+        TestServices::WindowHelper->ShutdownXaml();
+        TestServices::WindowHelper->InitializeXaml();
+        RunOnUIThread([&]()
+        {
+            VerifyPackagedDictionaryLoads();
+        });
+    }
+
+    void ResourceLoadingIntegrationTests::ResourceDictionarySourceLoadsForRightToLeftAndVerticalAppLanguages()
+    {
+        TestCleanupWrapper cleanup;
+        auto originalOverride = ::Windows::Globalization::ApplicationLanguages::PrimaryLanguageOverride;
+        auto restoreLanguage = wil::scope_exit([originalOverride]()
+        {
+            try
+            {
+                ::Windows::Globalization::ApplicationLanguages::PrimaryLanguageOverride = originalOverride;
+                TestServices::WindowHelper->ShutdownXaml();
+                TestServices::WindowHelper->InitializeXaml();
+            }
+            catch (...)
+            {
+            }
+        });
+
+        ResourceDictionarySourceLoadsForAppLanguage(L"ar-SA", ::Windows::Globalization::LanguageLayoutDirection::Rtl);
+        ResourceDictionarySourceLoadsForAppLanguage(L"mn-Mong-CN", ::Windows::Globalization::LanguageLayoutDirection::TtbLtr);
     }
 
     void LoadCustomResources(CustomResourceLoader^ loader)
@@ -650,6 +858,82 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             VERIFY_ARE_EQUAL(15.0, readMatrix3D.OffsetZ);
             VERIFY_ARE_EQUAL(16.0, readMatrix3D.M44);
             VerifyRuntimeClassName(matrix3DTag, L"Windows.Foundation.IReference`1<Microsoft.UI.Xaml.Media.Media3D.Matrix3D>");
+        });
+    }
+
+    void ResourceLoadingIntegrationTests::CustomResourceUInt8BoundariesRoundTripThroughObjectProperty()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            RunOnUIThread([]()
+            {
+                Microsoft::UI::Xaml::Resources::CustomXamlResourceLoader::Current = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        auto verifyByteValue = [](Border^ border, UINT32 expectedValue)
+        {
+            auto propertyValue = safe_cast<IPropertyValue^>(border->Tag);
+            UINT32 actualValue = 0;
+
+            // Object-valued XAML properties may normalize small integral boxes to Int32.
+            // Check the public numeric value without making the test depend on that boxing detail.
+            switch (propertyValue->Type)
+            {
+            case PropertyType::UInt8:
+                actualValue = propertyValue->GetUInt8();
+                break;
+            case PropertyType::Int32:
+            {
+                const INT32 signedValue = propertyValue->GetInt32();
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(signedValue, 0);
+                actualValue = static_cast<UINT32>(signedValue);
+                break;
+            }
+            default:
+                VERIFY_FAIL(L"Expected the UInt8 resource value to remain a supported integral property value.");
+                break;
+            }
+
+            VERIFY_ARE_EQUAL(expectedValue, actualValue);
+        };
+
+        RunOnUIThread([&]()
+        {
+            auto customResourceLoader = ref new CustomResourceLoader;
+            customResourceLoader->AddResource(L"byteZero", PropertyValue::CreateUInt8(0));
+            customResourceLoader->AddResource(L"byteInterior", PropertyValue::CreateUInt8(200));
+            customResourceLoader->AddResource(L"byteMaximum", PropertyValue::CreateUInt8(255));
+            Microsoft::UI::Xaml::Resources::CustomXamlResourceLoader::Current = customResourceLoader;
+
+            auto panel = safe_cast<StackPanel^>(XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"    <Border x:Name='byteZeroBorder' Tag='{CustomResource byteZero}' />"
+                L"    <Border x:Name='byteInteriorBorder' Tag='{CustomResource byteInterior}' />"
+                L"    <Border x:Name='byteMaximumBorder' Tag='{CustomResource byteMaximum}' />"
+                L"</StackPanel>"));
+            TestServices::WindowHelper->WindowContent = panel;
+
+            VERIFY_ARE_EQUAL(3U, panel->Children->Size);
+
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteZeroBorder")), 0U);
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteInteriorBorder")), 200U);
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteMaximumBorder")), 255U);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto panel = safe_cast<StackPanel^>(TestServices::WindowHelper->WindowContent);
+            VERIFY_ARE_EQUAL(3U, panel->Children->Size);
+
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteZeroBorder")), 0U);
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteInteriorBorder")), 200U);
+            verifyByteValue(safe_cast<Border^>(panel->FindName(L"byteMaximumBorder")), 255U);
         });
     }
 

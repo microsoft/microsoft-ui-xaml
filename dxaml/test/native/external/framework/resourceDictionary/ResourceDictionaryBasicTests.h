@@ -300,6 +300,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             TEST_METHOD(VerifyKeyNotFoundCacheInvalidation)
 
+            BEGIN_TEST_METHOD(VerifyXamlResourceReferenceTraceNamesHighContrastTheme)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify the XamlResourceReferenceFailed trace names the active high-contrast theme (White, Black, Custom) when it searches a theme dictionary.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyXamlResourceReferenceTraceSimpleStaticResource)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify XAML resource reference lookup tracing in the simple failure case: "
                     L"StaticResource can't be resolved.")
