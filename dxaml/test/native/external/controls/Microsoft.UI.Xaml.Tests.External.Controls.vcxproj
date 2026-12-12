@@ -221,7 +221,9 @@
     <ClInclude Include="moco\ModernPanelGroupHeaderLifecycleIntegrationTests.h" />
     <ClInclude Include="page\PageIntegrationTests.h" />
     <ClInclude Include="passwordbox\PasswordBoxAutomationPeerIntegrationTests.h" />
+    <ClInclude Include="passwordbox\PasswordBoxEventSourceIntegrationTests.h" />
     <ClInclude Include="passwordbox\PasswordBoxIntegrationTests.h" />
+    <ClInclude Include="passwordbox\PasswordBoxRevealIntegrationTests.h" />
     <ClInclude Include="pathicon\PathIconIntegrationTests.h" />
     <ClInclude Include="pickerflyout\PickerFlyoutIntegrationTests.h" />
     <ClInclude Include="pivot\PivotAutomationIntegrationTests.h" />
@@ -248,6 +250,8 @@
     <ClInclude Include="relativepanel\RelativePanelIntegrationTests.h" />
     <ClInclude Include="relativepanel\RelativePanelGraphAccumulationIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxAutomationIntegrationTests.h" />
+    <ClInclude Include="richeditbox\RichEditBoxHostIntegrationTests.h" />
+    <ClInclude Include="richtextblock\PageNodeLayoutIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxIntegrationTests.h" />
     <ClInclude Include="richeditbox\RichEditBoxCoverageIntegrationTests.h" />
     <ClInclude Include="richtextblock\RichTextBlockIntegrationTests.h" />
@@ -287,6 +291,8 @@
     <ClInclude Include="textbox\InputValidationCommandParentIntegrationTests.h" />
     <ClInclude Include="textbox\InputValidationCollectionIntegrationTests.h" />
     <ClInclude Include="textbox\TextBoxAutomationIntegrationTests.h" />
+    <ClInclude Include="textbox\TextBoxBaseInputIntegrationTests.h" />
+    <ClInclude Include="textbox\TextBoxBaseStateIntegrationTests.h" />
     <ClInclude Include="textbox\TextBoxIntegrationTests.h" />
     <ClInclude Include="timepicker\TimePickerCoverageIntegrationTests.h" />
     <ClInclude Include="textbox\TextControlFlyoutCoverageIntegrationTests.h" />
@@ -435,7 +441,9 @@
     <ClCompile Include="moco\ModernPanelGroupHeaderLifecycleIntegrationTests.cpp" />
     <ClCompile Include="page\PageIntegrationTests.cpp" />
     <ClCompile Include="passwordbox\PasswordBoxAutomationPeerIntegrationTests.cpp" />
+    <ClCompile Include="passwordbox\PasswordBoxEventSourceIntegrationTests.cpp" />
     <ClCompile Include="passwordbox\PasswordBoxIntegrationTests.cpp" />
+    <ClCompile Include="passwordbox\PasswordBoxRevealIntegrationTests.cpp" />
     <ClCompile Include="pathicon\PathIconIntegrationTests.cpp" />
     <ClCompile Include="pickerflyout\PickerFlyoutIntegrationTests.cpp" />
     <ClCompile Include="pivot\PivotIntegrationTests.cpp" />
@@ -460,10 +468,12 @@
     <ClCompile Include="radiobutton\RadioButtonIntegrationTests.cpp" />
     <ClCompile Include="relativepanel\RelativePanelConstraintIntegrationTests.cpp" />
     <ClCompile Include="relativepanel\RelativePanelIntegrationTests.cpp" />
+    <ClCompile Include="richeditbox\RichEditBoxHostIntegrationTests.cpp" />
     <ClCompile Include="relativepanel\RelativePanelGraphAccumulationIntegrationTests.cpp" />
     <ClCompile Include="richeditbox\RichEditBoxIntegrationTests.cpp" />
     <ClCompile Include="richeditbox\RichEditBoxCoverageIntegrationTests.cpp" />
     <ClCompile Include="richeditbox\RichEditBoxAutomationIntegrationTests.cpp" />
+    <ClCompile Include="richtextblock\PageNodeLayoutIntegrationTests.cpp" />
     <ClCompile Include="richtextblock\RichTextBlockIntegrationTests.cpp" />
     <ClCompile Include="richtextblock\RichTextBlockCoverageIntegrationTests.cpp" />
     <ClCompile Include="richtextblock\TextPointerEdgeCoverageTests.cpp" />
@@ -497,6 +507,8 @@
     <ClCompile Include="symbolicon\IconElementCoverageIntegrationTests.cpp" />
     <ClCompile Include="symbolicon\SymbolIconIntegrationTests.cpp" />
     <ClCompile Include="textblock\TextBlockIntegrationTests.cpp" />
+    <ClCompile Include="textbox\TextBoxBaseInputIntegrationTests.cpp" />
+    <ClCompile Include="textbox\TextBoxBaseStateIntegrationTests.cpp" />
     <ClCompile Include="textbox\ContextMenuEventArgsIntegrationTests.cpp" />
     <ClCompile Include="textbox\InputValidationCommandParentIntegrationTests.cpp" />
     <ClCompile Include="textbox\InputValidationCollectionIntegrationTests.cpp" />

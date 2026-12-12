@@ -458,6 +458,7 @@ namespace Private.Infrastructure
         HRESULT MouseDragOnPoints(Windows.Foundation.Point pointSrc, Windows.Foundation.Point pointDest, MouseButton button);
 
         HRESULT SuppressGestureStateReset([out, retval]Windows.Foundation.IClosable** suppressionScope);
+        HRESULT LeftMouseDoubleClick([in] Windows.Foundation.Point position);
     }
 
     [version(NTDDI_WINTHRESHOLD)]
