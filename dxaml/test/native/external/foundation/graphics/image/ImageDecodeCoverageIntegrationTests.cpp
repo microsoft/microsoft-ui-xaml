@@ -8,6 +8,7 @@
 #include <TestEvent.h>
 #include <TestCleanupWrapper.h>
 #include <FileLoader.h>
+#include <algorithm>
 #include <functional>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -536,6 +537,231 @@ void ImageDecodeCoverageIntegrationTests::VerifyAnimatedGifDeviceLostWithPending
         VERIFY_IS_TRUE(IsGifFrameColor(gif.Color()));
     }
     gif.VerifyIsPlaying(true);
+}
+
+//------------------------------------------------------------------------
+//
+// Images under a collapsed StackPanel are in the live tree but never measured, so their actual size comes from the
+// 100x40 source and whichever of Width and Height is set: with Stretch=None the other dimension is the natural one,
+// otherwise it follows the 5:2 aspect ratio.
+//
+//------------------------------------------------------------------------
+void ImageDecodeCoverageIntegrationTests::VerifyStretchNoneImageWithoutLayoutUsesNaturalSize()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+    struct SizeCase
+    {
+        const wchar_t* description;
+        xaml_media::Stretch stretch;
+        double width; // 0: not set
+        double height; // 0: not set
+        double expectedWidth;
+        double expectedHeight;
+    };
+    const SizeCase cases[] =
+    {
+        { L"Stretch=None, only Height set", xaml_media::Stretch::None, 0, 20, 100, 20 },
+        { L"Stretch=None, only Width set", xaml_media::Stretch::None, 50, 0, 50, 40 },
+        { L"Stretch=Uniform, only Height set", xaml_media::Stretch::Uniform, 0, 20, 50, 20 },
+        { L"Stretch=Uniform, only Width set", xaml_media::Stretch::Uniform, 50, 0, 50, 20 },
+    };
+
+    std::vector<xaml_controls::Image^> images;
+    auto releaseElements = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            images.clear();
+        });
+    });
+
+    RunOnUIThread([&]()
+    {
+        auto source = ref new xaml_imaging::WriteableBitmap(100, 40);
+        auto collapsed = ref new xaml_controls::StackPanel();
+        collapsed->Visibility = xaml::Visibility::Collapsed;
+        for (const auto& sizeCase : cases)
+        {
+            auto image = ref new xaml_controls::Image();
+            image->Stretch = sizeCase.stretch;
+            if (sizeCase.width > 0)
+            {
+                image->Width = sizeCase.width;
+            }
+            if (sizeCase.height > 0)
+            {
+                image->Height = sizeCase.height;
+            }
+            image->Source = source;
+            collapsed->Children->Append(image);
+            images.push_back(image);
+        }
+        auto root = ref new xaml_controls::Canvas();
+        root->Children->Append(collapsed);
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    // The images compute their size when they update their state before a frame: tick the UI thread until they have.
+    bool sized = false;
+    for (int attempt = 0; attempt < 20 && !sized; ++attempt)
+    {
+        RunOnUIThread([&]()
+        {
+            sized = std::all_of(images.begin(), images.end(), [](xaml_controls::Image^ image) { return image->ActualWidth > 0 && image->ActualHeight > 0; });
+        });
+        if (!sized)
+        {
+            wh->SynchronouslyTickUIThread(1);
+        }
+    }
+
+    struct Observed { float desiredWidth; float desiredHeight; double actualWidth; double actualHeight; };
+    std::vector<Observed> observed;
+    RunOnUIThread([&]()
+    {
+        for (auto image : images)
+        {
+            observed.push_back({ image->DesiredSize.Width, image->DesiredSize.Height, image->ActualWidth, image->ActualHeight });
+        }
+    });
+
+    VERIFY_ARE_EQUAL(ARRAYSIZE(cases), observed.size());
+    for (size_t i = 0; i < observed.size() && i < ARRAYSIZE(cases); ++i)
+    {
+        const auto& sizeCase = cases[i];
+        LOG_OUTPUT(L"%s: actual size %.1f x %.1f, desired size %.1f x %.1f.", sizeCase.description,
+            observed[i].actualWidth, observed[i].actualHeight, observed[i].desiredWidth, observed[i].desiredHeight);
+        // Never measured.
+        VERIFY_ARE_EQUAL(0.0f, observed[i].desiredWidth);
+        VERIFY_ARE_EQUAL(0.0f, observed[i].desiredHeight);
+        VERIFY_ARE_EQUAL(sizeCase.expectedWidth, observed[i].actualWidth);
+        VERIFY_ARE_EQUAL(sizeCase.expectedHeight, observed[i].actualHeight);
+    }
+}
+
+//------------------------------------------------------------------------
+//
+// With includeAllElements, hit testing skips the bounds checks and asks every element whether its content is hit. An
+// Image hit-tests the rectangle that draws its source: a sourced Image is found where it is drawn and not elsewhere,
+// and an Image without a source is not found at all, while its parent Border (no background) is.
+//
+//------------------------------------------------------------------------
+void ImageDecodeCoverageIntegrationTests::VerifyImageHitTestingIncludesAllElements()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+    xaml_controls::Canvas^ root = nullptr;
+    xaml_controls::Image^ sourced = nullptr;
+    xaml_controls::Border^ frame = nullptr;
+    xaml_controls::Image^ sourceless = nullptr;
+    auto releaseElements = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            sourceless = nullptr;
+            frame = nullptr;
+            sourced = nullptr;
+            root = nullptr;
+        });
+    });
+
+    RunOnUIThread([&]()
+    {
+        sourced = ref new xaml_controls::Image();
+        sourced->Width = 50;
+        sourced->Height = 50;
+        sourced->Stretch = xaml_media::Stretch::Fill;
+        sourced->Source = ref new xaml_imaging::WriteableBitmap(50, 50);
+        xaml_controls::Canvas::SetLeft(sourced, 10);
+        xaml_controls::Canvas::SetTop(sourced, 10);
+
+        sourceless = ref new xaml_controls::Image();
+        sourceless->Width = 40;
+        sourceless->Height = 40;
+        sourceless->Stretch = xaml_media::Stretch::Fill;
+        frame = ref new xaml_controls::Border();
+        frame->Width = 60;
+        frame->Height = 60;
+        frame->Child = sourceless;
+        xaml_controls::Canvas::SetLeft(frame, 100);
+        xaml_controls::Canvas::SetTop(frame, 10);
+
+        root = ref new xaml_controls::Canvas();
+        root->Children->Append(sourced);
+        root->Children->Append(frame);
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    wf::Point sourcedOrigin;
+    wf::Point sourcelessOrigin;
+    RunOnUIThread([&]()
+    {
+        sourcedOrigin = sourced->TransformToVisual(nullptr)->TransformPoint(wf::Point(0, 0));
+        sourcelessOrigin = sourceless->TransformToVisual(nullptr)->TransformPoint(wf::Point(0, 0));
+    });
+    LOG_OUTPUT(L"Sourced image at (%.0f, %.0f), sourceless image at (%.0f, %.0f).", sourcedOrigin.X, sourcedOrigin.Y, sourcelessOrigin.X, sourcelessOrigin.Y);
+
+    struct Hits
+    {
+        bool sourced = false;
+        bool frame = false;
+        bool sourceless = false;
+    };
+    // Hit tests a 10x10 rect (or its top-left point) at an offset from an element origin, including all elements.
+    auto hitTest = [&](const wchar_t* description, const wf::Point& origin, float dx, float dy, bool usePoint)
+    {
+        Hits hits;
+        RunOnUIThread([&]()
+        {
+            const wf::Point point(origin.X + dx, origin.Y + dy);
+            auto elements = usePoint ?
+                xaml_media::VisualTreeHelper::FindElementsInHostCoordinates(point, root, true /*includeAllElements*/) :
+                xaml_media::VisualTreeHelper::FindElementsInHostCoordinates(wf::Rect(point.X, point.Y, 10, 10), root, true /*includeAllElements*/);
+            hits.sourced = ContainsElement(elements, sourced);
+            hits.frame = ContainsElement(elements, frame);
+            hits.sourceless = ContainsElement(elements, sourceless);
+        });
+        LOG_OUTPUT(L"%s: sourced image %d, border %d, sourceless image %d.", description, hits.sourced, hits.frame, hits.sourceless);
+        return hits;
+    };
+
+    Hits hits = hitTest(L"Rect inside the sourced image", sourcedOrigin, 20, 20, false);
+    VERIFY_IS_TRUE(hits.sourced);
+    VERIFY_IS_FALSE(hits.frame);
+
+    hits = hitTest(L"Rect below the sourced image", sourcedOrigin, 0, 60, false);
+    VERIFY_IS_FALSE(hits.sourced);
+    VERIFY_IS_FALSE(hits.frame);
+
+    hits = hitTest(L"Point inside the sourceless image", sourcelessOrigin, 20, 20, true);
+    VERIFY_IS_TRUE(hits.frame);
+    VERIFY_IS_FALSE(hits.sourceless);
+    VERIFY_IS_FALSE(hits.sourced);
+
+    hits = hitTest(L"Rect inside the sourceless image", sourcelessOrigin, 15, 15, false);
+    VERIFY_IS_TRUE(hits.frame);
+    VERIFY_IS_FALSE(hits.sourceless);
+
+    LOG_OUTPUT(L"> Giving the sourceless image a source.");
+    RunOnUIThread([&]()
+    {
+        sourceless->Source = ref new xaml_imaging::WriteableBitmap(40, 40);
+    });
+    wh->WaitForIdle();
+
+    hits = hitTest(L"Point inside the image with its new source", sourcelessOrigin, 20, 20, true);
+    VERIFY_IS_TRUE(hits.sourceless);
+    VERIFY_IS_TRUE(hits.frame);
+
+    hits = hitTest(L"Rect inside the image with its new source", sourcelessOrigin, 15, 15, false);
+    VERIFY_IS_TRUE(hits.sourceless);
 }
 
 } } } } } }

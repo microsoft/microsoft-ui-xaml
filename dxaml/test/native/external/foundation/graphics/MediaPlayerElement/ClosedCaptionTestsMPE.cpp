@@ -17,8 +17,11 @@
 #include <MUX-ETWEvents.h>
 #include <TreeHelper.h>
 #include <WindowsNumerics.h>
+#include "../../../tools/ETW/Profiler/XamlProfilerTraceSession.h"
 #include <algorithm>
 #include <atomic>
+
+#pragma comment(lib, "tdh.lib")
 
 using namespace ::Windows::Foundation;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -1844,6 +1847,60 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     VERIFY_IS_TRUE(shadow->Color.R == 0 && shadow->Color.G == 0 && shadow->Color.B == 0, L"Drop shadow is black");
                 });
             }
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: the drop shadow caption's LayerVisual is traced by the XAML profiler
+        //------------------------------------------------------------------------
+        void MediaCCTestsMPE::UserCaptionDropShadowLayerVisualIsTracedByProfiler()
+        {
+            namespace profiler = Microsoft::UI::Xaml::Tests::Tools::ETW::Profiler;
+            TestCleanupWrapper cleanup;
+            CaptionSettingsScope captionSettings;
+            captionSettings.Apply(CaptionSettings());
+
+            MediaHelperMPE mediaHelper;
+            MediaPlayerElement^ mpe = mediaHelper.GetMediaPlayerElement();
+            SetupCaptionTracks(mediaHelper, GetResourcesPath(), { CreateCaptionTrack({ CreateTextCue(1000, 3000, L"Traced shadow", CreateStyle(L"default", 20), nullptr) }) });
+
+            const std::wstring layerVisualName = L"Composition.LayerVisual";
+            auto countLayerVisuals = [&](const std::vector<profiler::ProfilerEvent>& events)
+            {
+                return static_cast<int>(std::count_if(events.begin(), events.end(), [&](const profiler::ProfilerEvent& e) { return e.resourceName == layerVisualName; }));
+            };
+            // Shows the caption while a private profiler session records the graphics resources the process creates.
+            auto traceCaptionShown = [&]()
+            {
+                profiler::XamlProfilerTraceSession session(L"GraphicsResourceCreated");
+                session.Start();
+                SeekAndWaitForCueAdded(mpe, 2000);
+                TestServices::WindowHelper->WaitForIdle();
+                return session.StopAndCollect();
+            };
+
+            LOG_OUTPUT(L"> Show the caption without an edge effect.");
+            const auto plainEvents = traceCaptionShown();
+            SeekAndWaitForCueRemoved(mpe, 5500);
+
+            LOG_OUTPUT(L"> Show the caption with a drop shadow.");
+            CaptionSettings settings;
+            settings.edgeEffect = wmcc::ClosedCaptionEdgeEffect::DropShadow;
+            captionSettings.Apply(settings);
+            const auto shadowEvents = traceCaptionShown();
+
+            bool textInLayerVisual = false;
+            RunOnUIThread([&]()
+            {
+                auto caption = FindRenderedCaption(mpe, L"Traced shadow");
+                auto layerVisual = dynamic_cast<Microsoft::UI::Composition::LayerVisual^>(xaml_hosting::ElementCompositionPreview::GetElementVisual(caption.captionText));
+                textInLayerVisual = layerVisual != nullptr && dynamic_cast<Microsoft::UI::Composition::DropShadow^>(layerVisual->Shadow) != nullptr;
+            });
+            LOG_OUTPUT(L"LayerVisual creations: without edge effect %d of %d, with drop shadow %d of %d.",
+                countLayerVisuals(plainEvents), static_cast<int>(plainEvents.size()), countLayerVisuals(shadowEvents), static_cast<int>(shadowEvents.size()));
+            VERIFY_IS_TRUE(textInLayerVisual, L"The drop shadow is applied to the LayerVisual of the caption text");
+            // Every shown caption TextBlock gets its hand-off LayerVisual (the cue styler takes its compositor from it).
+            VERIFY_ARE_EQUAL(1, countLayerVisuals(plainEvents));
+            VERIFY_ARE_EQUAL(1, countLayerVisuals(shadowEvents));
         }
 
     } } }

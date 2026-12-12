@@ -162,6 +162,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(SettingAccessKeyDuringAKModeFiresAKEvents)
+            TEST_METHOD_PROPERTY(L"Description", L"An AccessKey set on a live element while access key mode is active shows its key tip right away and can be invoked by typing it; an AccessKey set outside access key mode shows no key tip until the mode is entered.")
+            TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ScopeOwnerLeavingTreeShouldUpdateScope)
             TEST_METHOD_PROPERTY(L"Description", L"When the scope owner leaves the tree, we should update the scope to it's parent")
             TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")

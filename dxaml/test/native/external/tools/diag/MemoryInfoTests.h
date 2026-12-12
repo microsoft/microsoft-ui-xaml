@@ -31,6 +31,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that private IMemoryInfoPrivate::GetCountOfDescendantUIElements returns the expected values when virtualization is in play.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TestGetCountOfDescendantUIElementsOnNonUIElementTracesObjectIdentity)
+                TEST_METHOD_PROPERTY(L"Description", L"GetCountOfDescendantUIElements on a Brush returns 0, and its GetElementCount start/stop events identify the Brush by a non-zero objectpointer without an ElementId, while the events for a Grid carry an ElementId and no objectpointer.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(TestGetEstimatedSizeOfDescendantImages)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that private IMemoryInfoPrivate::GetEstimatedSizeOfDescendantImages returns the expected values.")
             END_TEST_METHOD()

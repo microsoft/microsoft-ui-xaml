@@ -33,6 +33,14 @@ public:
     BEGIN_TEST_METHOD(VerifyAnimatedGifDeviceLostWithPendingFrame)
         TEST_METHOD_PROPERTY(L"Description", L"Simulates a device lost right after an animated GIF frame was presented, while the next frame waits to be shown; the image keeps showing a frame and IsPlaying stays true.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyStretchNoneImageWithoutLayoutUsesNaturalSize)
+        TEST_METHOD_PROPERTY(L"Description", L"Images that are never measured (under a collapsed panel) with only Height or only Width set report the natural size for the other dimension with Stretch=None, and the aspect-ratio size with Stretch=Uniform.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyImageHitTestingIncludesAllElements)
+        TEST_METHOD_PROPERTY(L"Description", L"FindElementsInHostCoordinates with includeAllElements finds an Image with a source for an overlapping rect and not for a disjoint one, and skips an Image without a source (point and rect) while finding its parent, until the Image gets a source.")
+    END_TEST_METHOD()
 };
 
 } } } } } }

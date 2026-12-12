@@ -650,6 +650,99 @@ void TransformToVisualTests::ProjectedTextBlockAlphaMask()
     });
 }
 
+void TransformToVisualTests::DegenerateProjectionAndTransformCases()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    Grid^ root = nullptr;
+    Border^ zeroWidth = nullptr;
+    Border^ scaled = nullptr;
+    ScaleTransform^ scale = nullptr;
+    auto releaseElements = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                scale = nullptr;
+                scaled = nullptr;
+                zeroWidth = nullptr;
+                root = nullptr;
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Releasing the test objects on the UI thread failed.");
+        }
+    });
+
+    RunOnUIThread([&]()
+    {
+        root = safe_cast<Grid^>(xaml_markup::XamlReader::Load(
+            L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' "
+            L"      Width='400' Height='400' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"  <Border x:Name='zeroWidth' Width='0' Height='50' Margin='30,100,0,0' HorizontalAlignment='Left' VerticalAlignment='Top' Background='Red'>"
+            L"    <Border.Projection><PlaneProjection RotationY='40'/></Border.Projection>"
+            L"  </Border>"
+            L"  <Border x:Name='scaled' Width='50' Height='50' Margin='60,200,0,0' HorizontalAlignment='Left' VerticalAlignment='Top' Background='Blue'>"
+            L"    <Border.RenderTransform><ScaleTransform x:Name='scale' ScaleX='0'/></Border.RenderTransform>"
+            L"  </Border>"
+            L"</Grid>"));
+        zeroWidth = safe_cast<Border^>(root->FindName(L"zeroWidth"));
+        scaled = safe_cast<Border^>(root->FindName(L"scaled"));
+        scale = safe_cast<ScaleTransform^>(root->FindName(L"scale"));
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    LOG_OUTPUT(L"> A projected element without width is transformed by its offset only.");
+    bool zeroWidthIsMatrix = false, zeroWidthOffsetOnly = false;
+    RunOnUIThread([&]()
+    {
+        auto transform = dynamic_cast<MatrixTransform^>(zeroWidth->TransformToVisual(root));
+        zeroWidthIsMatrix = transform != nullptr;
+        zeroWidthOffsetOnly = zeroWidthIsMatrix && AreClose(wf::Point(30, 110), transform->TransformPoint(wf::Point(0, 10)));
+    });
+    VERIFY_IS_TRUE(zeroWidthIsMatrix);
+    VERIFY_IS_TRUE(zeroWidthOffsetOnly);
+
+    RunOnUIThread([&]() { zeroWidth->Width = 100; });
+    wh->WaitForIdle();
+    bool sizedIsMatrix = true;
+    RunOnUIThread([&]()
+    {
+        sizedIsMatrix = dynamic_cast<MatrixTransform^>(zeroWidth->TransformToVisual(root)) != nullptr;
+    });
+    // With a width, the projection makes the transform 3D.
+    VERIFY_IS_FALSE(sizedIsMatrix);
+
+    LOG_OUTPUT(L"> The transform into an element scaled to zero width can't be inverted and is the identity.");
+    bool singularIsMatrix = false, singularKeepsOrigin = false, singularKeepsPoint = false;
+    RunOnUIThread([&]()
+    {
+        auto transform = dynamic_cast<MatrixTransform^>(root->TransformToVisual(scaled));
+        singularIsMatrix = transform != nullptr;
+        if (singularIsMatrix)
+        {
+            singularKeepsOrigin = AreClose(wf::Point(0, 0), transform->TransformPoint(wf::Point(0, 0)));
+            singularKeepsPoint = AreClose(wf::Point(70, 205), transform->TransformPoint(wf::Point(70, 205)));
+        }
+    });
+    VERIFY_IS_TRUE(singularIsMatrix);
+    VERIFY_IS_TRUE(singularKeepsOrigin);
+    VERIFY_IS_TRUE(singularKeepsPoint);
+
+    RunOnUIThread([&]() { scale->ScaleX = 2; });
+    wh->WaitForIdle();
+    bool invertedAfterScale = false;
+    RunOnUIThread([&]()
+    {
+        invertedAfterScale = AreClose(wf::Point(5, 5), root->TransformToVisual(scaled)->TransformPoint(wf::Point(70, 205)));
+    });
+    VERIFY_IS_TRUE(invertedAfterScale);
+}
+
 void TransformToVisualTests::SingularMatrix3DProjectionTransform()
 {
     TestCleanupWrapper cleanup;

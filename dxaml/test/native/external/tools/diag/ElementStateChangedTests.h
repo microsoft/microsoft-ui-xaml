@@ -58,6 +58,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
             END_TEST_METHOD()
             TEST_METHOD(VerifyPathToFlyoutPresenterStyle)
+            BEGIN_TEST_METHOD(VerifyStyleTargetTypeMismatchSetFromCodeReportsInvalidResource)
+                TEST_METHOD_PROPERTY(L"Description", L"Under XAML Diagnostics, setting a Style whose TargetType doesn't match from code on a Button (one in a panel and one that is an item of an ItemsControl) doesn't throw and keeps the previous matching Style, which reported no error, and reports ErrorInvalidResource for that Button.")
+            END_TEST_METHOD()
         };
     }
 } } } } }

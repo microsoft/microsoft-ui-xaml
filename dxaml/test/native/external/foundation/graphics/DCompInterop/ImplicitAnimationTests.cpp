@@ -8068,4 +8068,222 @@ Microsoft::UI::Composition::Compositor^ ImplicitAnimationTests::GetCompositor()
     return Microsoft::UI::Xaml::Media::CompositionTarget::GetCompositorForCurrentThread();
 }
 
+void ImplicitAnimationTests::ImplicitAnimationsSurviveDeviceLostAndClosedAnimation()
+{
+    TestCleanupWrapper cleanup;
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+
+    auto wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverride(wf::Size(400, 400));
+
+    StackPanel^ panel;
+    xaml_shapes::Rectangle^ hidden;
+    Visual^ handoffVisual;
+    ScalarKeyFrameAnimation^ hideAnimation;
+    auto hiddenUnloadedCount = std::make_shared<int>(0);
+    auto hiddenUnloadedRegistration = CreateSafeEventRegistration(FrameworkElement, Unloaded);
+    // The Unloaded handlers run on the UI thread, so the counters are read there too.
+    auto readCount = [](const std::shared_ptr<int>& count) { int value = -1; RunOnUIThread([&]() { value = *count; }); return value; };
+
+    RunOnUIThread([&]()
+    {
+        panel = ref new StackPanel();
+        hidden = ref new xaml_shapes::Rectangle();
+        hidden->Width = 50;
+        hidden->Height = 50;
+        hidden->Fill = ref new SolidColorBrush(mu::Colors::Red);
+        panel->Children->Append(hidden);
+        wh->WindowContent = panel;
+        hiddenUnloadedRegistration.Attach(hidden, [hiddenUnloadedCount]() { ++*hiddenUnloadedCount; });
+
+        handoffVisual = safe_cast<Visual^>(ElementCompositionPreview::GetElementVisual(hidden));
+        hideAnimation = CreateOpacityKFA(1000);
+        hideAnimation->InsertKeyFrame(1.0f, 0.0f);
+        ElementCompositionPreview::SetImplicitHideAnimation(hidden, hideAnimation);
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Remove the child; its 1000 s Hide animation keeps it in the panel's unloading storage.");
+        panel->Children->RemoveAt(0);
+    });
+    wh->WaitForIdle();
+    const bool keptVisibleBeforeDeviceLost = wh->IsKeepingVisible(hidden);
+    const int unloadedBeforeDeviceLost = readCount(hiddenUnloadedCount);
+
+    LOG_OUTPUT(L"> Simulate a device lost while the child is unloading.");
+    wh->SimulateDeviceLost();
+    wh->WaitForIdle();
+    const bool keptVisibleAfterDeviceLost = wh->IsKeepingVisible(hidden);
+    const int unloadedAfterDeviceLost = readCount(hiddenUnloadedCount);
+    LOG_OUTPUT(L"Kept visible before %d / after device lost %d, Unloaded %d / %d",
+        keptVisibleBeforeDeviceLost, keptVisibleAfterDeviceLost, unloadedBeforeDeviceLost, unloadedAfterDeviceLost);
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Stop the Hide animation.");
+        handoffVisual->StopAnimationGroup(hideAnimation);
+    });
+    wh->WaitForImplicitShowHideComplete();
+    wh->WaitForIdle();
+    bool keptVisibleAfterStop = true;
+    int unloadedAfterStop = 0;
+    for (int attempt = 0; attempt < 10 && (keptVisibleAfterStop || unloadedAfterStop == 0); ++attempt)
+    {
+        wh->WaitForIdle();
+        keptVisibleAfterStop = wh->IsKeepingVisible(hidden);
+        unloadedAfterStop = readCount(hiddenUnloadedCount);
+    }
+    LOG_OUTPUT(L"After stop: kept visible %d, Unloaded %d", keptVisibleAfterStop, unloadedAfterStop);
+
+    VERIFY_IS_TRUE(keptVisibleBeforeDeviceLost);
+    VERIFY_ARE_EQUAL(0, unloadedBeforeDeviceLost);
+    VERIFY_IS_TRUE(keptVisibleAfterDeviceLost);
+    VERIFY_ARE_EQUAL(0, unloadedAfterDeviceLost);
+    VERIFY_IS_FALSE(keptVisibleAfterStop);
+    VERIFY_ARE_EQUAL(1, unloadedAfterStop);
+
+    xaml_shapes::Rectangle^ shown;
+    ScalarKeyFrameAnimation^ showAnimation;
+    auto shownUnloadedCount = std::make_shared<int>(0);
+    auto shownUnloadedRegistration = CreateSafeEventRegistration(FrameworkElement, Unloaded);
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Add an element with a 1000 s Show animation.");
+        shown = ref new xaml_shapes::Rectangle();
+        shown->Width = 50;
+        shown->Height = 50;
+        shown->Fill = ref new SolidColorBrush(mu::Colors::Blue);
+        showAnimation = CreateOpacityKFA(1000);
+        showAnimation->InsertKeyFrame(0.0f, 1.0f);
+        showAnimation->InsertKeyFrame(1.0f, 1.0f);
+        ElementCompositionPreview::SetImplicitShowAnimation(shown, showAnimation);
+        panel->Children->Append(shown);
+        shownUnloadedRegistration.Attach(shown, [shownUnloadedCount]() { ++*shownUnloadedCount; });
+    });
+    wh->WaitForIdle();
+
+    HRESULT closeHr = E_FAIL, removeHr = E_FAIL;
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Close the running Show animation, then remove the element.");
+        wrl::ComPtr<ABI::Windows::Foundation::IClosable> closable;
+        closeHr = reinterpret_cast<IUnknown*>(showAnimation)->QueryInterface(IID_PPV_ARGS(&closable));
+        if (SUCCEEDED(closeHr))
+        {
+            closeHr = closable->Close();
+        }
+        try
+        {
+            panel->Children->RemoveAt(0);
+            removeHr = S_OK;
+        }
+        catch (Platform::Exception^ e)
+        {
+            removeHr = e->HResult;
+        }
+    });
+    wh->WaitForImplicitShowHideComplete();
+    bool shownKeptVisible = true;
+    int shownUnloaded = 0;
+    for (int attempt = 0; attempt < 10 && (shownKeptVisible || shownUnloaded == 0); ++attempt)
+    {
+        wh->WaitForIdle();
+        shownKeptVisible = wh->IsKeepingVisible(shown);
+        shownUnloaded = readCount(shownUnloadedCount);
+    }
+    LOG_OUTPUT(L"Close 0x%08X, remove 0x%08X, kept visible %d, Unloaded %d", closeHr, removeHr, shownKeptVisible, shownUnloaded);
+    VERIFY_ARE_EQUAL(S_OK, closeHr);
+    VERIFY_ARE_EQUAL(S_OK, removeHr);
+    VERIFY_IS_FALSE(shownKeptVisible);
+    VERIFY_ARE_EQUAL(1, shownUnloaded);
+    unsigned int childCount = 99;
+    RunOnUIThread([&]() { childCount = panel->Children->Size; });
+    VERIFY_ARE_EQUAL(0u, childCount);
+}
+
+void ImplicitAnimationTests::HideAnimationOnDetachedElementKeepsOnlyItsOwnSubtreeVisible()
+{
+    TestCleanupWrapper cleanup;
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+
+    auto wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverride(wf::Size(400, 400));
+
+    StackPanel^ panel;
+    xaml_shapes::Rectangle^ detached;
+    xaml_shapes::Rectangle^ plain;
+    Visual^ detachedVisual;
+    ScalarKeyFrameAnimation^ hideAnimation;
+    auto plainUnloadedCount = std::make_shared<int>(0);
+    auto plainUnloadedRegistration = CreateSafeEventRegistration(FrameworkElement, Unloaded);
+    auto readCount = [](const std::shared_ptr<int>& count) { int value = -1; RunOnUIThread([&]() { value = *count; }); return value; };
+    auto makeRectangle = [](::Windows::UI::Color color)
+    {
+        auto rectangle = ref new xaml_shapes::Rectangle();
+        rectangle->Width = 50;
+        rectangle->Height = 50;
+        rectangle->Fill = ref new SolidColorBrush(color);
+        return rectangle;
+    };
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Give an element that is not in the tree a 1000 s Hide animation.");
+        detached = makeRectangle(mu::Colors::Red);
+        detachedVisual = safe_cast<Visual^>(ElementCompositionPreview::GetElementVisual(detached));
+        hideAnimation = CreateOpacityKFA(1000);
+        hideAnimation->InsertKeyFrame(1.0f, 0.0f);
+        ElementCompositionPreview::SetImplicitHideAnimation(detached, hideAnimation);
+
+        panel = ref new StackPanel();
+        plain = makeRectangle(mu::Colors::Blue);
+        panel->Children->Append(plain);
+        wh->WindowContent = panel;
+        plainUnloadedRegistration.Attach(plain, [plainUnloadedCount]() { ++*plainUnloadedCount; });
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Remove a child without a Hide animation; the detached element's animation is not under it.");
+        panel->Children->RemoveAt(0);
+    });
+    wh->WaitForIdle();
+    const bool plainKeptVisible = wh->IsKeepingVisible(plain);
+    const int plainUnloaded = readCount(plainUnloadedCount);
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Add the element with the Hide animation to the panel, then remove it.");
+        panel->Children->Append(detached);
+    });
+    wh->WaitForIdle();
+    RunOnUIThread([&]() { panel->Children->RemoveAt(0); });
+    wh->WaitForIdle();
+    const bool animatedKeptVisible = wh->IsKeepingVisible(detached);
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Stop the Hide animation.");
+        detachedVisual->StopAnimationGroup(hideAnimation);
+    });
+    wh->WaitForImplicitShowHideComplete();
+    bool animatedKeptVisibleAfterStop = true;
+    for (int attempt = 0; attempt < 10 && animatedKeptVisibleAfterStop; ++attempt)
+    {
+        wh->WaitForIdle();
+        animatedKeptVisibleAfterStop = wh->IsKeepingVisible(detached);
+    }
+    LOG_OUTPUT(L"Plain child: kept visible %d, Unloaded %d. Animated element: kept visible %d, after stop %d.",
+        plainKeptVisible, plainUnloaded, animatedKeptVisible, animatedKeptVisibleAfterStop);
+
+    VERIFY_IS_FALSE(plainKeptVisible);
+    VERIFY_ARE_EQUAL(1, plainUnloaded);
+    VERIFY_IS_TRUE(animatedKeptVisible);
+    VERIFY_IS_FALSE(animatedKeptVisibleAfterStop);
+}
+
 }}}}}}

@@ -174,6 +174,18 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Simulates SurfacePresenter where the root is null. XamlIslandRoots not needed.
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(HitTestReportsBoundsStatsWhenInputTracingEnabled)
+        TEST_METHOD_PROPERTY(L"Description", L"With the Xaml provider's input keyword enabled, a programmatic hit test still returns the element under the point (and not one elsewhere) and reports the OuterBoundsStats event.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ProgrammaticHitTestOnDetachedSubtree)
+        TEST_METHOD_PROPERTY(L"Description", L"Programmatic point and rect hit tests on a subtree that was never in a visual tree succeed and return no elements, in particular none of the live window's elements or open popups, which a point hit test on the live content returns.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(RoundedBorderWithoutBackgroundInScrollViewerHitsOnlyStroke)
+        TEST_METHOD_PROPERTY(L"Description", L"A scrollable rounded Border without a Background (its stroke is drawn after its child) is hit by a point on its stroke and, as an ancestor, by a point on its child, but not by a point in its empty interior.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(HitTestPathCurveSegments)
         TEST_METHOD_PROPERTY(L"Description", L"Filled Paths whose PathGeometry has cubic, quadratic and poly-quadratic Bezier segments are hit inside their curves and missed between the curves and their control points; a hollow (IsFilled=False) figure is not hit while the filled figures around it are")
     END_TEST_METHOD()

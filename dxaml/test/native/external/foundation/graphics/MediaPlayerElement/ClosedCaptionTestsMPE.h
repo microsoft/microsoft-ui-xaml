@@ -149,6 +149,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"The drop shadow caption edge effect applies a size dependent drop shadow to the caption text instead of offset copies.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(UserCaptionDropShadowLayerVisualIsTracedByProfiler)
+                TEST_METHOD_PROPERTY(L"Description", L"With the XAML profiler tracing graphics resources, showing a caption logs the creation of exactly one LayerVisual (the hand-off visual of the caption text), both without an edge effect and with a drop shadow, which is applied to that LayerVisual.")
+                TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // After caption playback, a test host that goes on to run other classes did not exit (also seen for UserCaptionDropShadowEdgeEffect).
+            END_TEST_METHOD()
+
         private:
             inline Platform::String^ GetResourcesPath() const;
 

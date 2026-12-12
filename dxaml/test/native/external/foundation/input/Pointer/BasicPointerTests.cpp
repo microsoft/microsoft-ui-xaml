@@ -7,6 +7,7 @@
 #include <TestEvent.h>
 #include <TestCleanupWrapper.h>
 #include <SafeEventRegistration.h>
+#include <DisableErrorReportingScopeGuard.h>
 
 using namespace Windows::UI::Core;
 using namespace Microsoft::UI::Xaml;
@@ -201,6 +202,112 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_IS_TRUE(top > 58);
                 VERIFY_IS_TRUE(top < 60);
             });
+        }
+
+        void BasicPointerTests::CapturePointerFailsOnHitTestInvisibleElement()
+        {
+            TestCleanupWrapper cleanup;
+            DisableErrorReportingScopeGuard disableErrorReporting;
+
+            struct CaptureObservations
+            {
+                int pressedCount = 0;
+                int captureLostCount = 0;
+                HRESULT hiddenCaptureHr = S_OK;
+                bool hiddenHasCaptures = true;
+                HRESULT targetCaptureHr = E_FAIL;
+                bool targetCaptured = false;
+                unsigned int targetCaptureCount = 0;
+            };
+            auto observations = std::make_shared<CaptureObservations>();
+            auto pressedEvent = std::make_shared<Event>();
+            auto captureLostEvent = std::make_shared<Event>();
+            auto pressedRegistration = CreateSafeEventRegistration(UIElement, PointerPressed);
+            auto captureLostRegistration = CreateSafeEventRegistration(UIElement, PointerCaptureLost);
+
+            Microsoft::UI::Xaml::Shapes::Rectangle^ target = nullptr;
+            Microsoft::UI::Xaml::Shapes::Rectangle^ hidden = nullptr;
+            bool hiddenCapturesAfterRelease = true;
+            bool targetCapturesAfterRelease = true;
+
+            RunOnUIThread([&]()
+            {
+                StackPanel^ panel = ref new StackPanel();
+                panel->Orientation = Orientation::Horizontal;
+                panel->HorizontalAlignment = HorizontalAlignment::Left;
+                panel->VerticalAlignment = VerticalAlignment::Top;
+                target = ref new Microsoft::UI::Xaml::Shapes::Rectangle();
+                target->Width = 100;
+                target->Height = 100;
+                target->Fill = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+                hidden = ref new Microsoft::UI::Xaml::Shapes::Rectangle();
+                hidden->Width = 100;
+                hidden->Height = 100;
+                hidden->Fill = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+                hidden->IsHitTestVisible = false;
+                panel->Children->Append(target);
+                panel->Children->Append(hidden);
+                TestServices::WindowHelper->WindowContent = panel;
+
+                // Exceptions are caught in the handler: one escaping an input event handler would crash the app.
+                pressedRegistration.Attach(target, ref new PointerEventHandler([observations, pressedEvent, hidden](Platform::Object^ sender, PointerRoutedEventArgs^ args)
+                {
+                    observations->pressedCount++;
+                    try
+                    {
+                        hidden->CapturePointer(args->Pointer);
+                        observations->hiddenCaptureHr = S_OK;
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        observations->hiddenCaptureHr = e->HResult;
+                    }
+                    observations->hiddenHasCaptures = hidden->PointerCaptures != nullptr && hidden->PointerCaptures->Size > 0;
+
+                    UIElement^ pressed = safe_cast<UIElement^>(sender);
+                    try
+                    {
+                        observations->targetCaptured = pressed->CapturePointer(args->Pointer);
+                        observations->targetCaptureHr = S_OK;
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        observations->targetCaptureHr = e->HResult;
+                    }
+                    observations->targetCaptureCount = pressed->PointerCaptures != nullptr ? pressed->PointerCaptures->Size : 0;
+                    pressedEvent->Set();
+                }));
+                captureLostRegistration.Attach(target, ref new PointerEventHandler([observations, captureLostEvent](Platform::Object^, PointerRoutedEventArgs^)
+                {
+                    observations->captureLostCount++;
+                    captureLostEvent->Set();
+                }));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"> Click the element that is hit-test visible.");
+            TestServices::InputHelper->LeftMouseClick(target);
+            pressedEvent->WaitForDefault();
+            captureLostEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                hiddenCapturesAfterRelease = hidden->PointerCaptures != nullptr && hidden->PointerCaptures->Size > 0;
+                targetCapturesAfterRelease = target->PointerCaptures != nullptr && target->PointerCaptures->Size > 0;
+            });
+
+            LOG_OUTPUT(L"Hidden capture 0x%08X, target capture 0x%08X (%d, %u captures), capture lost %d",
+                observations->hiddenCaptureHr, observations->targetCaptureHr, observations->targetCaptured, observations->targetCaptureCount, observations->captureLostCount);
+            VERIFY_ARE_EQUAL(1, observations->pressedCount);
+            VERIFY_ARE_EQUAL(E_INVALIDARG, observations->hiddenCaptureHr);
+            VERIFY_IS_FALSE(observations->hiddenHasCaptures);
+            VERIFY_ARE_EQUAL(S_OK, observations->targetCaptureHr);
+            VERIFY_IS_TRUE(observations->targetCaptured);
+            VERIFY_ARE_EQUAL(1u, observations->targetCaptureCount);
+            VERIFY_IS_TRUE(observations->captureLostCount > 0);
+            VERIFY_IS_FALSE(targetCapturesAfterRelease);
+            VERIFY_IS_FALSE(hiddenCapturesAfterRelease);
         }
 
         // Call VisualTreeHelper.FindElementsInHostCoordinates(Point) on the given target

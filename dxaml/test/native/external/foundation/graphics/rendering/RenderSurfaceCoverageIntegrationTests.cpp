@@ -697,6 +697,107 @@ void RenderSurfaceCoverageIntegrationTests::VerifyVirtualSurfaceImageSourceTrims
 
 //------------------------------------------------------------------------
 //
+// A 2000x2000 VirtualSurfaceImageSource is the Source of a 1000x1000 Image (Stretch=Fill: one DIP is two VSIS pixels)
+// in a 200x200 ScrollViewer. Its visible bounds are the Image's visible part, in VSIS pixels.
+//
+//------------------------------------------------------------------------
+void RenderSurfaceCoverageIntegrationTests::VerifyVirtualSurfaceImageSourceOnImageReportsVisibleBounds()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+    wh->SetWindowSizeOverrideWithScale(wf::Size(400, 400), 1.0f);
+
+    auto painter = std::make_shared<SurfacePainter>();
+    VERIFY_SUCCEEDED(painter->Initialize());
+
+    xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+    xaml_imaging::VirtualSurfaceImageSource^ vsis = nullptr;
+    wrl::ComPtr<IVirtualSurfaceImageSourceNative> vsisNative;
+    wrl::ComPtr<UpdateRecorder> recorder;
+    auto releaseElements = wil::scope_exit([&]()
+    {
+        ReleaseOnUIThread([&]()
+        {
+            if (vsisNative)
+            {
+                vsisNative->RegisterForUpdatesNeeded(nullptr);
+            }
+            recorder = nullptr;
+            vsisNative = nullptr;
+            vsis = nullptr;
+            scrollViewer = nullptr;
+        });
+    });
+
+    HRESULT setupResult = E_PENDING;
+    RunOnUIThread([&]()
+    {
+        vsis = ref new xaml_imaging::VirtualSurfaceImageSource(2000, 2000);
+        setupResult = reinterpret_cast<IUnknown*>(vsis)->QueryInterface(IID_PPV_ARGS(&vsisNative));
+        if (SUCCEEDED(setupResult))
+        {
+            setupResult = vsisNative->SetDevice(painter->DxgiDevice());
+        }
+        if (SUCCEEDED(setupResult))
+        {
+            recorder = wrl::Make<UpdateRecorder>(vsisNative.Get(), painter);
+            setupResult = vsisNative->RegisterForUpdatesNeeded(recorder.Get());
+        }
+
+        auto image = ref new xaml_controls::Image();
+        image->Width = 1000;
+        image->Height = 1000;
+        image->Stretch = xaml_media::Stretch::Fill;
+        image->Source = vsis;
+
+        scrollViewer = ref new xaml_controls::ScrollViewer();
+        scrollViewer->Width = 200;
+        scrollViewer->Height = 200;
+        scrollViewer->HorizontalScrollMode = xaml_controls::ScrollMode::Enabled;
+        scrollViewer->VerticalScrollMode = xaml_controls::ScrollMode::Enabled;
+        scrollViewer->HorizontalScrollBarVisibility = xaml_controls::ScrollBarVisibility::Hidden;
+        scrollViewer->VerticalScrollBarVisibility = xaml_controls::ScrollBarVisibility::Hidden;
+        scrollViewer->Content = image;
+
+        auto root = ref new xaml_controls::Canvas();
+        root->Children->Append(scrollViewer);
+        wh->WindowContent = root;
+    });
+    VERIFY_SUCCEEDED(setupResult);
+    wh->WaitForIdle();
+
+    auto verifyAt = [&](double offsetX, double offsetY, const RECT& expected)
+    {
+        LOG_OUTPUT(L"> Scrolling to (%.0f, %.0f).", offsetX, offsetY);
+        RunOnUIThread([&]()
+        {
+            scrollViewer->ChangeView(offsetX, offsetY, nullptr, true /*disableAnimation*/);
+        });
+        wh->WaitForIdle();
+        double horizontalOffset = -1, verticalOffset = -1;
+        HRESULT recorderHr = E_PENDING, boundsHr = E_PENDING;
+        RECT visible = {};
+        RunOnUIThread([&]()
+        {
+            horizontalOffset = scrollViewer->HorizontalOffset;
+            verticalOffset = scrollViewer->VerticalOffset;
+            recorderHr = recorder->Failure();
+            boundsHr = vsisNative->GetVisibleBounds(&visible);
+        });
+        VERIFY_IS_TRUE(fabs(horizontalOffset - offsetX) < 0.5);
+        VERIFY_IS_TRUE(fabs(verticalOffset - offsetY) < 0.5);
+        VERIFY_SUCCEEDED(recorderHr);
+        VERIFY_SUCCEEDED(boundsHr);
+        VerifyRect(visible, expected);
+    };
+
+    verifyAt(0, 0, { 0, 0, 400, 400 });
+    verifyAt(100, 150, { 200, 300, 600, 700 });
+    verifyAt(800, 800, { 1600, 1600, 2000, 2000 });
+}
+
+//------------------------------------------------------------------------
+//
 // With TraceDCompSurfaces and TraceDCompSurfaceUpdates on, every DComp surface drawn in a frame is saved after the
 // commit as %TEMP%\DCompSurfaceDump_<frame>_<surface>_Whole.png, plus one file per update rect named
 // ..._<left>_<top>_<width>X<height>.png. TEMP points at a new directory of this test for the duration, so no other

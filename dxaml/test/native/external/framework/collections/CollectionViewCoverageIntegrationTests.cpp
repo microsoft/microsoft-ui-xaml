@@ -404,6 +404,39 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void CollectionViewCoverageIntegrationTests::CurrentChangingEventArgsConstructorSetsIsCancelable()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        RunOnUIThread([]()
+        {
+            auto cancelable = ref new xaml_data::CurrentChangingEventArgs(true);
+            VERIFY_IS_TRUE(cancelable->IsCancelable);
+            VERIFY_IS_FALSE(cancelable->Cancel);
+            cancelable->Cancel = true;
+            VERIFY_IS_TRUE(cancelable->Cancel);
+            cancelable->Cancel = false;
+            VERIFY_IS_FALSE(cancelable->Cancel);
+
+            LOG_OUTPUT(L"Non-cancelable args reject Cancel and stay uncancelled.");
+            auto nonCancelable = ref new xaml_data::CurrentChangingEventArgs(false);
+            VERIFY_IS_FALSE(nonCancelable->IsCancelable);
+            VERIFY_IS_FALSE(nonCancelable->Cancel);
+            VERIFY_THROWS_SPECIFIC_WINRT(
+                nonCancelable->Cancel = true,
+                Platform::Exception^,
+                [](Platform::Exception^ e) { return e->HResult == E_UNEXPECTED; });
+            VERIFY_IS_FALSE(nonCancelable->Cancel);
+            VERIFY_IS_FALSE(nonCancelable->IsCancelable);
+
+            LOG_OUTPUT(L"The default constructor creates cancelable args.");
+            auto defaultArgs = ref new xaml_data::CurrentChangingEventArgs();
+            VERIFY_IS_TRUE(defaultArgs->IsCancelable);
+            VERIFY_IS_FALSE(defaultArgs->Cancel);
+        });
+    }
+
     void CollectionViewCoverageIntegrationTests::RemovingItemBeforeCurrentShiftsCurrentPosition()
     {
         TestCleanupWrapper cleanup;

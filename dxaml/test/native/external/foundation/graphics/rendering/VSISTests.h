@@ -48,6 +48,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validate bounds of VSIS in shared ancestor scenario")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(VisibleBoundsIgnoreHiddenSingularAndResourceParents)
+        TEST_METHOD_PROPERTY(L"Description", L"The visible bounds of a VSIS whose ImageBrush is shared by several Borders come only from the visible Border, not from one under a transparent parent, one with a singular RenderTransform or one in a ResourceDictionary (laid out at 100x100), even though those cover the hidden half of the VSIS; a VSIS whose ImageBrush is scaled to zero width has empty visible bounds.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(NegativeCases)
         TEST_METHOD_PROPERTY(L"Description", L"Validate various expected failure conditions")
     END_TEST_METHOD()

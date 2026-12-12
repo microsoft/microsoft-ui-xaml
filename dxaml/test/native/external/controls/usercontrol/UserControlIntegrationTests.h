@@ -41,6 +41,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the Loading event fires when the UserControl is measured for the first time.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ElementNameBindingOnUserControlSearchesParentScope)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an ElementName binding on a UserControl's own property finds an element of the scope the UserControl is placed in: it has no value while the UserControl is detached, resolves once it is added next to the source, follows source changes, and a binding declared in markup resolves on load.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ElementNameBindingInUserControlResourcesSearchesDefinitionScope)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an ElementName binding on a resource in UserControl.Resources resolves in the UserControl's own namescope (not the namescope the UserControl is placed in, which has an element with the same name) and follows source changes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ElementNameBindingOnNestedUserControlSearchesOuterUserControlScope)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an ElementName binding on a UserControl that is the content of another UserControl resolves in the outer UserControl's namescope, not in the namescope the outer UserControl is placed in (which has an element with the same name), and follows only that element's changes.")
+        END_TEST_METHOD()
+
         //
         // Platform:Desktop
         //

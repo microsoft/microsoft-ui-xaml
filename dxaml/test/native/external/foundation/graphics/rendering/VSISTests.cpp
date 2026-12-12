@@ -452,6 +452,151 @@ void VSISTests::MultiVSISBounds()
     });
 }
 
+// One 100x100 VSIS fills, through a shared ImageBrush, a Border half outside the window (x = -50), a Border under a
+// Grid with Opacity 0, a Border at (0,0) with a singular RenderTransform and a Border in a ResourceDictionary that was
+// measured and arranged at 100x100. Only the visible half of the first Border counts, although the other Borders would
+// cover the hidden half. A second VSIS fills a Border through an ImageBrush scaled to zero width.
+void VSISTests::VisibleBoundsIgnoreHiddenSingularAndResourceParents()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 400), 1.0f);
+
+    Grid^ hiddenParent = nullptr;
+    Border^ singular = nullptr;
+    Border^ resourceBorder = nullptr;
+    ScaleTransform^ brushScale = nullptr;
+    VirtualSurfaceImageSource^ shared = nullptr;
+    VirtualSurfaceImageSource^ scaled = nullptr;
+    auto releaseElements = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                hiddenParent = nullptr;
+                singular = nullptr;
+                resourceBorder = nullptr;
+                brushScale = nullptr;
+                shared = nullptr;
+                scaled = nullptr;
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Releasing the test objects on the UI thread failed.");
+        }
+    });
+
+    RunOnUIThread([&]()
+    {
+        shared = ref new VirtualSurfaceImageSource(100, 100);
+        auto sharedBrush = ref new ImageBrush();
+        sharedBrush->ImageSource = shared;
+        auto makeBorder = [&](ImageBrush^ brush, double left, double top)
+        {
+            auto border = ref new Border();
+            border->Width = 100;
+            border->Height = 100;
+            border->Background = brush;
+            Canvas::SetLeft(border, left);
+            Canvas::SetTop(border, top);
+            return border;
+        };
+
+        auto root = ref new Canvas();
+        root->Children->Append(makeBorder(sharedBrush, -50, 0));
+
+        hiddenParent = ref new Grid();
+        hiddenParent->Opacity = 0;
+        hiddenParent->Children->Append(makeBorder(sharedBrush, 0, 0));
+        Canvas::SetTop(hiddenParent, 150);
+        root->Children->Append(hiddenParent);
+
+        singular = makeBorder(sharedBrush, 0, 0);
+        auto singularTransform = ref new MatrixTransform();
+        singularTransform->Matrix = MatrixHelper::FromElements(1, 1, 1, 1, 0, 0);
+        singular->RenderTransform = singularTransform;
+        root->Children->Append(singular);
+
+        resourceBorder = makeBorder(sharedBrush, 0, 0);
+        root->Resources->Insert(L"resourceBorder", resourceBorder);
+
+        scaled = ref new VirtualSurfaceImageSource(100, 100);
+        brushScale = ref new ScaleTransform();
+        brushScale->ScaleX = 0;
+        auto scaledBrush = ref new ImageBrush();
+        scaledBrush->ImageSource = scaled;
+        scaledBrush->Transform = brushScale;
+        root->Children->Append(makeBorder(scaledBrush, 200, 150));
+
+        TestServices::WindowHelper->WindowContent = root;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    LOG_OUTPUT(L"> Laying out the ResourceDictionary Border by hand at 100x100; it still must not count.");
+    RunOnUIThread([&]()
+    {
+        resourceBorder->Measure(wf::Size(100, 100));
+        resourceBorder->Arrange(wf::Rect(0, 0, 100, 100));
+    });
+    TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+    TestServices::WindowHelper->WaitForIdle();
+
+    auto verifyVisibleBounds = [&](const wchar_t* description, VirtualSurfaceImageSource^ vsis, const RECT& expected)
+    {
+        RECT visible = {};
+        HRESULT hr = E_PENDING;
+        RunOnUIThread([&]()
+        {
+            ComPtr<IVirtualSurfaceImageSourceNative> vsisNative;
+            hr = reinterpret_cast<IUnknown*>(vsis)->QueryInterface(IID_PPV_ARGS(&vsisNative));
+            if (SUCCEEDED(hr))
+            {
+                hr = vsisNative->GetVisibleBounds(&visible);
+            }
+        });
+        LOG_OUTPUT(L"%s: {%d, %d, %d, %d}, expected {%d, %d, %d, %d}", description,
+            visible.left, visible.top, visible.right, visible.bottom, expected.left, expected.top, expected.right, expected.bottom);
+        VERIFY_SUCCEEDED(hr);
+        VERIFY_IS_TRUE(visible == expected);
+    };
+    auto changeAndWait = [&](std::function<void()> change)
+    {
+        RunOnUIThread(change);
+        TestServices::WindowHelper->WaitForIdle();
+    };
+
+    const RECT visibleHalf = { 50, 0, 100, 100 };
+    const RECT whole = { 0, 0, 100, 100 };
+    const RECT empty = { 0, 0, 0, 0 };
+    // The singular Border at (0,0) and the 100x100 resource Border would both cover the hidden left half of the shared
+    // VSIS if they counted, so the visible bounds must be exactly the visible half of the first Border.
+    double resourceWidth = -1, resourceHeight = -1;
+    RunOnUIThread([&]()
+    {
+        resourceWidth = resourceBorder->ActualWidth;
+        resourceHeight = resourceBorder->ActualHeight;
+    });
+    VERIFY_ARE_EQUAL(100.0, resourceWidth);
+    VERIFY_ARE_EQUAL(100.0, resourceHeight);
+    verifyVisibleBounds(L"Shared VSIS", shared, visibleHalf);
+    verifyVisibleBounds(L"VSIS with the zero-width brush", scaled, empty);
+
+    LOG_OUTPUT(L"> Making the transparent parent opaque adds its Border.");
+    changeAndWait([&]() { hiddenParent->Opacity = 1; });
+    verifyVisibleBounds(L"Shared VSIS with the opaque parent", shared, whole);
+    changeAndWait([&]() { hiddenParent->Opacity = 0; });
+    verifyVisibleBounds(L"Shared VSIS with the transparent parent again", shared, visibleHalf);
+
+    LOG_OUTPUT(L"> Removing the singular transform adds its Border.");
+    changeAndWait([&]() { singular->RenderTransform = nullptr; });
+    verifyVisibleBounds(L"Shared VSIS without the singular transform", shared, whole);
+
+    LOG_OUTPUT(L"> Scaling the brush back to full width shows the whole second VSIS.");
+    changeAndWait([&]() { brushScale->ScaleX = 1; });
+    verifyVisibleBounds(L"VSIS with the full-width brush", scaled, whole);
+}
+
 void VSISTests::NegativeCases()
 {
     RunOnUIThread([&]()

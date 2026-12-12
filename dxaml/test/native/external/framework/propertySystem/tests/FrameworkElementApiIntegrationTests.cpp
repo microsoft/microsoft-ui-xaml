@@ -484,6 +484,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void FrameworkElementApiIntegrationTests::FrameworkElementRejectsInvalidLanguage()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        RunOnUIThread([]()
+        {
+            auto element = ref new xaml_controls::Border();
+            element->Language = L"de-DE";
+            VERIFY_ARE_EQUAL(0, wcscmp(L"de-DE", element->Language->Data()));
+
+            LOG_OUTPUT(L"A language tag with invalid characters is rejected with E_DO_INVALID_CONTENT and the current language is kept.");
+            VERIFY_THROWS_SPECIFIC_WINRT(
+                element->Language = L"en_US!",
+                Platform::Exception^,
+                [](Platform::Exception^ e) { return e->HResult == static_cast<HRESULT>(0x800F0904) /* E_DO_INVALID_CONTENT */; });
+            VERIFY_ARE_EQUAL(0, wcscmp(L"de-DE", element->Language->Data()));
+
+            LOG_OUTPUT(L"Another valid tag is accepted afterwards.");
+            element->Language = L"fr-CA";
+            VERIFY_ARE_EQUAL(0, wcscmp(L"fr-CA", element->Language->Data()));
+        });
+    }
+
     void FrameworkElementApiIntegrationTests::ContentAutomationNameUsesStringableContent()
     {
         TestCleanupWrapper cleanup;
