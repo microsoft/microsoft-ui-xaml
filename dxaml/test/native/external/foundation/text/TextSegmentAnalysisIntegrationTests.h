@@ -31,7 +31,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyCombiningMarkAfterSubstitutedDigitStaysInItsCluster)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that a combining acute accent after a digit stays in the digit's cluster both with native digit substitution (Language bn-BD) and without it (en-US): the position between digit and mark is drawn at a cluster edge and hit testing across the cluster returns only its leading or trailing boundary.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a combining acute accent after a digit stays in the digit's cluster both with native digit substitution (Language bn-BD) and without it (en-US): the position between digit and mark is drawn at a cluster edge, hit testing across the cluster returns only its leading or trailing boundary, and the substituted cluster is laid out with a different width than the Western one. Skipped where bn-BD does not use native digit substitution.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
     };

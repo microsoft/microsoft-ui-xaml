@@ -311,6 +311,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(700, 500), 1.0f);
 
+        // Environment precondition: bn-BD substitutes native Bengali digits for "0"-"9".
+        int digitSubstitution = -1;
+        const int read = ::GetLocaleInfoEx(L"bn-BD", LOCALE_IDIGITSUBSTITUTION | LOCALE_RETURN_NUMBER,
+            reinterpret_cast<LPWSTR>(&digitSubstitution), sizeof(digitSubstitution) / sizeof(wchar_t));
+        wchar_t nativeDigits[11] = {};
+        ::GetLocaleInfoEx(L"bn-BD", LOCALE_SNATIVEDIGITS, nativeDigits, ARRAYSIZE(nativeDigits));
+        LOG_OUTPUT(L"bn-BD digit substitution %d, native zero U+%04X", digitSubstitution, static_cast<unsigned int>(nativeDigits[0]));
+        if (read == 0 || digitSubstitution != 2 || nativeDigits[0] != L'\u09E6')
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"bn-BD does not use native Bengali digit substitution on this machine.");
+            return;
+        }
+
         // bn-BD substitutes native (Bengali) digits for "0"-"9"; en-US keeps the Western digits. In both, a COMBINING
         // ACUTE ACCENT after the digit '2' belongs to that digit's cluster.
         const wchar_t* const languages[] = { L"bn-BD", L"en-US" };
@@ -326,42 +339,59 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         });
 
-        for (size_t i = 0; i < ARRAYSIZE(languages); i++)
+        struct Cluster
         {
-            float leading = 0, trailing = 0, inside = 0, y = 0;
+            float leading = 0, trailing = 0, inside = 0;
             int startOffset = 0, endOffset = 0;
             std::vector<int> hits;
-            RunOnUIThread([&]()
+        };
+        Cluster clusters[ARRAYSIZE(languages)];
+        RunOnUIThread([&]()
+        {
+            for (size_t i = 0; i < ARRAYSIZE(languages); i++)
             {
                 auto at = [&](int offset) { return runs[i]->ContentStart->GetPositionAtOffset(offset, xaml_docs::LogicalDirection::Forward); };
+                Cluster& cluster = clusters[i];
                 const wf::Rect leadingRect = at(1)->GetCharacterRect(xaml_docs::LogicalDirection::Forward);
-                leading = leadingRect.X;
-                y = leadingRect.Y + leadingRect.Height / 2;
-                inside = CaretX(at(2), xaml_docs::LogicalDirection::Forward);
-                trailing = CaretX(at(3), xaml_docs::LogicalDirection::Backward);
-                startOffset = at(1)->Offset;
-                endOffset = at(3)->Offset;
+                cluster.leading = leadingRect.X;
+                const float y = leadingRect.Y + leadingRect.Height / 2;
+                cluster.inside = CaretX(at(2), xaml_docs::LogicalDirection::Forward);
+                cluster.trailing = CaretX(at(3), xaml_docs::LogicalDirection::Backward);
+                cluster.startOffset = at(1)->Offset;
+                cluster.endOffset = at(3)->Offset;
                 for (int step = 1; step < 10; step++)
                 {
-                    hits.push_back(OffsetAtPoint(blocks[i], leading + (trailing - leading) * step / 10.0f, y));
+                    cluster.hits.push_back(OffsetAtPoint(blocks[i], cluster.leading + (cluster.trailing - cluster.leading) * step / 10.0f, y));
                 }
-            });
+            }
+        });
+
+        for (size_t i = 0; i < ARRAYSIZE(languages); i++)
+        {
+            const Cluster& cluster = clusters[i];
             std::wstring hitList;
-            for (int hit : hits)
+            for (int hit : cluster.hits)
             {
                 hitList += std::to_wstring(hit) + L" ";
             }
-            LOG_OUTPUT(L"%s: cluster %f-%f (offsets %d-%d), in-cluster caret %f, hits %s", languages[i], leading, trailing, startOffset, endOffset, inside, hitList.c_str());
+            LOG_OUTPUT(L"%s: cluster %f-%f (offsets %d-%d), in-cluster caret %f, hits %s", languages[i],
+                cluster.leading, cluster.trailing, cluster.startOffset, cluster.endOffset, cluster.inside, hitList.c_str());
 
-            VERIFY_IS_GREATER_THAN(trailing - leading, 5.0f);
-            VERIFY_IS_TRUE(IsAtEitherEdge(inside, leading, trailing), L"The position between the digit and its mark is drawn at a cluster edge");
-            for (int hit : hits)
+            VERIFY_IS_GREATER_THAN(cluster.trailing - cluster.leading, 5.0f);
+            VERIFY_IS_TRUE(IsAtEitherEdge(cluster.inside, cluster.leading, cluster.trailing), L"The position between the digit and its mark is drawn at a cluster edge");
+            for (int hit : cluster.hits)
             {
-                VERIFY_IS_TRUE(hit == startOffset || hit == endOffset, L"Hit testing inside the cluster returns only its boundaries");
+                VERIFY_IS_TRUE(hit == cluster.startOffset || hit == cluster.endOffset, L"Hit testing inside the cluster returns only its boundaries");
             }
-            VERIFY_ARE_EQUAL(startOffset, hits.front());
-            VERIFY_ARE_EQUAL(endOffset, hits.back());
+            VERIFY_ARE_EQUAL(cluster.startOffset, cluster.hits.front());
+            VERIFY_ARE_EQUAL(cluster.endOffset, cluster.hits.back());
         }
-    }
 
+        // The bn-BD digit really is substituted: its cluster (a Bengali digit two with the mark) is laid out with a
+        // different width than the Western digit two of the en-US Run.
+        const float bengaliWidth = clusters[0].trailing - clusters[0].leading;
+        const float westernWidth = clusters[1].trailing - clusters[1].leading;
+        LOG_OUTPUT(L"Cluster width bn-BD %f, en-US %f", bengaliWidth, westernWidth);
+        VERIFY_IS_GREATER_THAN(std::abs(bengaliWidth - westernWidth), 1.0f);
+    }
 } } } } } }
