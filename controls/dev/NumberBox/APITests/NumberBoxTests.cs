@@ -219,6 +219,138 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        public void VerifyValueIsRecoercedWhenRangeChangesAfterValue()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                // A recycled ListView container gets the new item's Value before its Minimum/Maximum (#10182).
+                var numberBox = new NumberBox() { Minimum = 3, Value = 3 };
+                numberBox.Value = 1;
+                Verify.AreEqual(3.0, numberBox.Value, "Value below the current Minimum is coerced up to Minimum.");
+                numberBox.Minimum = 1;
+                Verify.AreEqual(1.0, numberBox.Value, "Lowering Minimum must restore the Value that was requested before it.");
+
+                numberBox = new NumberBox() { Maximum = 3, Value = 3 };
+                numberBox.Value = 5;
+                Verify.AreEqual(3.0, numberBox.Value, "Value above the current Maximum is coerced down to Maximum.");
+                numberBox.Maximum = 10;
+                Verify.AreEqual(5.0, numberBox.Value, "Raising Maximum must restore the Value that was requested before it.");
+
+                numberBox = new NumberBox() { Minimum = 0, Maximum = 10, Value = 5 };
+                numberBox.Value = 20;
+                Verify.AreEqual(10.0, numberBox.Value, "Value above Maximum stays coerced while the range does not change.");
+                numberBox.Minimum = 2;
+                Verify.AreEqual(10.0, numberBox.Value, "The requested Value is still above the new range, so it is coerced to Maximum again.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyTextInputKeepsCoercedValueWhenRangeChanges()
+        {
+            var numberBox = SetupNumberBox();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                numberBox.Maximum = 10;
+                numberBox.Text = "20";
+                Verify.AreEqual(10.0, numberBox.Value, "Text above Maximum is coerced to Maximum.");
+
+                numberBox.Maximum = 30;
+                Verify.AreEqual(10.0, numberBox.Value, "Raising Maximum must not bring back out-of-range text input.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyRebindingDoesNotCorruptTwoWayBoundValue()
+        {
+            NumberBox numberBox = null;
+            var first = new NumberBoxRangeTestItem() { Min = 3, Current = 3 };
+            var second = new NumberBoxRangeTestItem() { Min = 1, Current = 1 };
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = (NumberBox)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                    @"<NumberBox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                        Value='{Binding Current, Mode=TwoWay}'
+                        Minimum='{Binding Min}' />");
+                numberBox.DataContext = first;
+                Content = numberBox;
+                Content.UpdateLayout();
+                Verify.AreEqual(3.0, numberBox.Value);
+
+                numberBox.DataContext = second;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1.0, numberBox.Minimum);
+                Verify.AreEqual(1.0, second.Current, "Rebinding must not write the previous item's Minimum into the new item's Value.");
+                Verify.AreEqual(3.0, first.Current, "The previous item must keep its Value.");
+                Verify.AreEqual(1.0, numberBox.Value, "After rebinding, NumberBox must show the new item's Value, not one clamped to the previous item's Minimum.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyListViewReorderDoesNotCorruptXBindTwoWayValue()
+        {
+            NumberBoxRangeBindingControl control = null;
+            global::System.Collections.ObjectModel.ObservableCollection<NumberBoxRangeTestItem> items = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Same template and data as the issue (#10182): Value="{x:Bind Current, Mode=TwoWay}" Minimum="{x:Bind Min}".
+                control = new NumberBoxRangeBindingControl();
+                items = control.Items;
+                items.Add(new NumberBoxRangeTestItem() { Min = 3, Current = 3 });
+                items.Add(new NumberBoxRangeTestItem() { Min = 1, Current = 1 });
+                items.Add(new NumberBoxRangeTestItem() { Min = 4, Current = 4 });
+                items.Add(new NumberBoxRangeTestItem() { Min = 2, Current = 2 });
+                Content = control;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Same bubble sort as the issue, ordering by Min.
+                for (int i = items.Count - 1; i >= 0; i--)
+                {
+                    for (int j = 1; j <= i; j++)
+                    {
+                        if (items[j - 1].Min > items[j].Min)
+                        {
+                            items.Move(j - 1, j);
+                        }
+                    }
+                }
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBoxes = new List<NumberBox>();
+                foreach (var item in items)
+                {
+                    var container = (ListViewItem)control.ListView.ContainerFromItem(item);
+                    Verify.IsNotNull(container);
+                    var numberBox = TestUtilities.FindDescendents<NumberBox>(container).Single();
+                    numberBoxes.Add(numberBox);
+                    Log.Comment($"Item Min={item.Min} Current={item.Current}; NumberBox Minimum={numberBox.Minimum} Value={numberBox.Value}");
+                }
+
+                for (int i = 0; i < items.Count; i++)
+                {
+                    Verify.AreEqual(items[i].Min, items[i].Current, "Reordering the ListView must not change any item's two-way bound Value.");
+                    Verify.AreEqual(items[i].Current, numberBoxes[i].Value, "Each NumberBox must show its own item's Value after reordering.");
+                }
+            });
+        }
+
         private NumberBox SetupNumberBox()
         {
             NumberBox numberBox = null;
