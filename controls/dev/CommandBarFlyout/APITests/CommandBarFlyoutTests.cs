@@ -9,6 +9,7 @@ using System.Linq;
 using System.Threading;
 using Windows.Foundation.Metadata;
 using Windows.System;
+using Windows.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -71,6 +72,148 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
 
             CloseFlyout(commandBarFlyout);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a realized CommandBarFlyout overflow follows changes to the command bar theme.")]
+        public void VerifyFlyoutCommandBarThemeChanges()
+        {
+            VerifyFlyoutThemeChanges(changeTargetTheme: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a realized CommandBarFlyout overflow follows changes to its target's theme.")]
+        public void VerifyFlyoutTargetThemeChanges()
+        {
+            VerifyFlyoutThemeChanges(changeTargetTheme: true);
+        }
+
+        private void VerifyFlyoutThemeChanges(bool changeTargetTheme)
+        {
+            CommandBarFlyout flyout;
+            Button target;
+            CommandBarFlyoutCommandBar commandBar = null;
+            Grid primaryContent = null;
+            Grid overflowRoot = null;
+            Grid overflowContent = null;
+            AppBarButton primaryCommand = null;
+            AppBarButton secondaryCommand = null;
+            bool disableLongAnimations = false;
+
+            SetupCommandBarFlyoutTest(out flyout, out target);
+            RunOnUIThread.Execute(() =>
+            {
+                disableLongAnimations = MUXControlsTestApp.App.DisableLongAnimations;
+                MUXControlsTestApp.App.DisableLongAnimations = false;
+                target.Flyout = flyout;
+                target.RequestedTheme = ElementTheme.Light;
+                primaryCommand = (AppBarButton)flyout.PrimaryCommands[0];
+                secondaryCommand = (AppBarButton)flyout.SecondaryCommands[0];
+            });
+
+            try
+            {
+                OpenFlyout(flyout, target);
+                RunOnUIThread.Execute(() =>
+                {
+                    commandBar = VisualTreeHelper.GetOpenPopupsForXamlRoot(target.XamlRoot)
+                        .SelectMany(popup => TestUtilities.FindDescendents<CommandBarFlyoutCommandBar>(popup)).Single();
+
+                    // Use solid theme resources to distinguish brush updates from the system backdrop.
+                    commandBar.SystemBackdrop = null;
+                    foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
+                    {
+                        var resources = new ResourceDictionary();
+                        resources["CommandBarFlyoutBackground"] = new SolidColorBrush(
+                            theme == ElementTheme.Light ? Colors.White : Colors.Black);
+                        resources["CommandBarFlyoutAppBarButtonForeground"] = new SolidColorBrush(
+                            theme == ElementTheme.Light ? Colors.Blue : Colors.Yellow);
+                        commandBar.Resources.ThemeDictionaries[theme.ToString()] = resources;
+                    }
+
+                    commandBar.IsOpen = true;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var templateRoot = (FrameworkElement)VisualTreeHelper.GetChild(commandBar, 0);
+                    primaryContent = (Grid)templateRoot.FindName("ContentRoot");
+                    overflowRoot = (Grid)templateRoot.FindName("OuterOverflowContentRootV2");
+                    overflowContent = (Grid)templateRoot.FindName("OverflowContentRoot");
+                });
+
+                foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light, ElementTheme.Dark })
+                {
+                    if (theme == ElementTheme.Light)
+                    {
+                        RunOnUIThread.Execute(() => commandBar.IsOpen = false);
+                        IdleSynchronizer.Wait();
+                    }
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (changeTargetTheme)
+                        {
+                            target.RequestedTheme = theme;
+                        }
+                        else
+                        {
+                            commandBar.RequestedTheme = theme;
+                        }
+                    });
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => commandBar.IsOpen = true);
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Log.Comment("Verifying open primary and overflow content in " + theme);
+                        Log.Comment("Actual themes: command bar=" + commandBar.ActualTheme +
+                            ", primary=" + primaryCommand.ActualTheme + ", overflow=" + overflowRoot.ActualTheme +
+                            ", secondary=" + secondaryCommand.ActualTheme);
+                        Verify.AreEqual(theme, commandBar.ActualTheme);
+                        Verify.AreEqual(theme, primaryCommand.ActualTheme);
+                        Verify.AreEqual(theme, overflowRoot.ActualTheme);
+                        Verify.AreEqual(theme, secondaryCommand.ActualTheme);
+
+                        var background = theme == ElementTheme.Light ? Colors.White : Colors.Black;
+                        var foreground = theme == ElementTheme.Light ? Colors.Blue : Colors.Yellow;
+                        Verify.AreEqual(background, ((SolidColorBrush)primaryContent.Background).Color);
+                        Verify.AreEqual(background, ((SolidColorBrush)overflowContent.Background).Color);
+                        Verify.AreEqual(foreground, ((SolidColorBrush)primaryCommand.Foreground).Color);
+                        Verify.AreEqual(foreground, ((SolidColorBrush)secondaryCommand.Foreground).Color);
+                        var secondaryLabel = TestUtilities.FindDescendents<TextBlock>(secondaryCommand)
+                            .Single(textBlock => textBlock.Name == "TextLabel");
+                        Verify.AreEqual(foreground, ((SolidColorBrush)secondaryLabel.Foreground).Color);
+
+                        commandBar.IsOpen = false;
+                    });
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => commandBar.IsOpen = true);
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual(theme, overflowRoot.ActualTheme);
+                        Verify.AreEqual(theme, secondaryCommand.ActualTheme);
+                    });
+                }
+            }
+            finally
+            {
+                try
+                {
+                    bool isOpen = false;
+                    RunOnUIThread.Execute(() => isOpen = flyout.IsOpen);
+                    if (isOpen)
+                    {
+                        CloseFlyout(flyout);
+                    }
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => MUXControlsTestApp.App.DisableLongAnimations = disableLongAnimations);
+                }
+            }
         }
 
         private enum CommandBarSizingOptions
