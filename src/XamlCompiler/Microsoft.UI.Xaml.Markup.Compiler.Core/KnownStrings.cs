@@ -60,6 +60,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public const string ObsoleteAttribute = "System.ObsoleteAttribute";
         public const string Uri = "System.Uri";
 
+        // System.Runtime.CompilerServices
+        public const string IUnion = "System.Runtime.CompilerServices.IUnion";
+        public const string UnionAttribute = "System.Runtime.CompilerServices.UnionAttribute";
+
         // System.Collections
         public const string IList = "System.Collections.Generic.IList`1";
         public const string ICollection = "System.Collections.Generic.ICollection`1";

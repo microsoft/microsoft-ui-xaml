@@ -80,6 +80,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\CodeGenerators\TypeInfoDefinition.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\CodeGenerators\PageDefinition.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Utilities\XamlTypeExtensions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Utilities\WellKnownPublicKeyTokens.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Lmr\MetadataReader\ArrayFabricatedMethodInfo.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Lmr\MetadataReader\AssemblyFactory.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Lmr\MetadataReader\AssemblyNameHelper.cs" />
@@ -187,6 +188,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\XamlTypeNameConverter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\ForwardDeclaringNamespace.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\XamlProjectInfo.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\UnionTypeSupport.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\ClassName.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\XamlFileCodeInfo.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Microsoft\Xaml\XamlCompiler\TypeForCodeGen.cs" />
