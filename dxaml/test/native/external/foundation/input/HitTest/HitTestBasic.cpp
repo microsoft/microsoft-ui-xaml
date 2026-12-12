@@ -1743,6 +1743,107 @@ void HitTestBasic::ProgrammaticHitTestWithEmptyTree()
     });
 }
 
+void HitTestBasic::HitTestPathCurveSegments()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(700, 500));
+
+    // No Stretch and no Geometry.Transform, so the segments reach the hit test sink as they are, in the Path's local space.
+    Platform::String^ xaml =
+            L"<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Width='700' Height='500'>"
+            L"  <Path x:Name='cubic' Canvas.Left='20' Canvas.Top='10' Fill='Red'><Path.Data><PathGeometry><PathGeometry.Figures>"
+            L"    <PathFigure StartPoint='0,0' IsClosed='True'><PathFigure.Segments>"
+            L"      <BezierSegment Point1='0,200' Point2='300,200' Point3='300,0'/>"
+            L"    </PathFigure.Segments></PathFigure>"
+            L"  </PathGeometry.Figures></PathGeometry></Path.Data></Path>"
+            L"  <Path x:Name='quadratic' Canvas.Left='360' Canvas.Top='10' Fill='Red'><Path.Data><PathGeometry><PathGeometry.Figures>"
+            L"    <PathFigure StartPoint='0,0' IsClosed='True'><PathFigure.Segments>"
+            L"      <QuadraticBezierSegment Point1='150,300' Point2='300,0'/>"
+            L"    </PathFigure.Segments></PathFigure>"
+            L"  </PathGeometry.Figures></PathGeometry></Path.Data></Path>"
+            L"  <Path x:Name='polyQuadratic' Canvas.Left='20' Canvas.Top='190' Fill='Red'><Path.Data><PathGeometry><PathGeometry.Figures>"
+            L"    <PathFigure StartPoint='0,0' IsClosed='True'><PathFigure.Segments>"
+            L"      <PolyQuadraticBezierSegment Points='150,300 300,0 450,200 600,0'/>"
+            L"    </PathFigure.Segments></PathFigure>"
+            L"  </PathGeometry.Figures></PathGeometry></Path.Data></Path>"
+            L"  <Path x:Name='figures' Canvas.Left='20' Canvas.Top='370' Fill='Red'><Path.Data><PathGeometry><PathGeometry.Figures>"
+            L"    <PathFigure StartPoint='0,0' IsClosed='True'><PathFigure.Segments><PolyLineSegment Points='100,0 100,80 0,80'/></PathFigure.Segments></PathFigure>"
+            L"    <PathFigure StartPoint='150,0' IsClosed='True' IsFilled='False'><PathFigure.Segments><PolyLineSegment Points='250,0 250,80 150,80'/></PathFigure.Segments></PathFigure>"
+            L"    <PathFigure StartPoint='300,0' IsClosed='True'><PathFigure.Segments><PolyLineSegment Points='350,0 350,80 300,80'/></PathFigure.Segments></PathFigure>"
+            L"  </PathGeometry.Figures></PathGeometry></Path.Data></Path>"
+            L"</Canvas>";
+
+    Canvas^ root = nullptr;
+    HRESULT loadResult = E_UNEXPECTED;
+    RunOnUIThread([&]()
+    {
+        try
+        {
+            root = safe_cast<Canvas^>(XamlReader::Load(xaml));
+            TestServices::WindowHelper->WindowContent = root;
+            loadResult = S_OK;
+        }
+        catch (Platform::Exception^ e)
+        {
+            loadResult = e->HResult;
+        }
+    });
+    VERIFY_SUCCEEDED(loadResult);
+    TestServices::WindowHelper->WaitForIdle();
+
+    // Expected results come from the curve equations (each point is at least 5 DIPs away from its curve), not from rendering:
+    // - cubic, from (0,0) with controls (0,200), (300,200) to (300,0): x = 900t^2 - 600t^3, y = 600t(1 - t), so the curve
+    //   is at y = 95.7 for x = 31 and at y = 122.8 for x = 240.
+    // - quadratic, from (0,0) with control (150,300) to (300,0): y = 2x(1 - x/300), so y = 96 for x = 60 and y = 112.5 for
+    //   x = 225.
+    // - poly-quadratic: the same first curve, then from (300,0) with control (450,200) to (600,0): y = 64 for x = 360.
+    // Every miss point is inside the control point polygon and has y < 150 (the lowest point of the curves), so only the
+    // curve itself excludes it.
+    struct PathPoint
+    {
+        const wchar_t* pathName;
+        wf::Point local;
+        bool expectHit;
+    };
+    const PathPoint checks[] =
+    {
+        { L"cubic", wf::Point(31, 86), true },
+        { L"cubic", wf::Point(31, 106), false },
+        { L"cubic", wf::Point(240, 112), true },
+        { L"cubic", wf::Point(240, 133), false },
+        { L"quadratic", wf::Point(60, 86), true },
+        { L"quadratic", wf::Point(60, 106), false },
+        { L"quadratic", wf::Point(225, 102), true },
+        { L"quadratic", wf::Point(225, 123), false },
+        { L"polyQuadratic", wf::Point(60, 86), true },
+        { L"polyQuadratic", wf::Point(60, 106), false },
+        { L"polyQuadratic", wf::Point(360, 54), true },
+        { L"polyQuadratic", wf::Point(360, 74), false },
+        // The hollow middle figure contributes nothing to the fill; the filled figures before and after it do.
+        { L"figures", wf::Point(50, 40), true },
+        { L"figures", wf::Point(200, 40), false },
+        { L"figures", wf::Point(325, 40), true },
+    };
+
+    for (const PathPoint& check : checks)
+    {
+        UIElement^ path = nullptr;
+        wf::Point hostPoint;
+        RunOnUIThread([&]()
+        {
+            path = dynamic_cast<xaml_shapes::Path^>(root->FindName(ref new Platform::String(check.pathName)));
+            if (path != nullptr)
+            {
+                hostPoint = path->TransformToVisual(root)->TransformPoint(check.local);
+            }
+        });
+        VERIFY_IS_NOT_NULL(path);
+
+        LOG_OUTPUT(L"%s local (%f, %f) at (%f, %f): expecting %s", check.pathName, check.local.X, check.local.Y, hostPoint.X, hostPoint.Y, check.expectHit ? L"hit" : L"miss");
+        VERIFY_ARE_EQUAL(check.expectHit, VerifyPointContainsElementWithVisualTreeHelper(root, path, hostPoint));
+    }
+}
+
 // return points of bounds of given UIElement in the coordinate space of the XamlRoot of root
 // need to run only in UI thread
 std::vector<wf::Point> HitTestBasic::GetHitTestingPoints(FrameworkElement^ element, UIElement^ root, float offset)

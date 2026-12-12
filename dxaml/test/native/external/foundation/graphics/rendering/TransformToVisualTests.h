@@ -51,6 +51,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"TextBlock.GetAlphaMask returns a mask for a TextBlock inside a translated parent that has a PlaneProjection.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(SingularMatrix3DProjectionTransform)
+        TEST_METHOD_PROPERTY(L"Description", L"A Matrix3DProjection with M11 = 0 collapses the element onto one vertical line when transforming to the parent, and, being non-invertible, leaves root points unprojected when transforming back; M11 = 0.5 maps both ways.")
+    END_TEST_METHOD()
+
 private:
     inline Platform::String^ GetResourcesPath() const;
 };

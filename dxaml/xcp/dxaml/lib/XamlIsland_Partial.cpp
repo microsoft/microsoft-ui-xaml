@@ -42,7 +42,9 @@ _Check_return_ HRESULT XamlIsland::Initialize()
 {
     IFC_RETURN(WeakReferenceSourceNoThreadId::Initialize());
 
-    ctl::ComPtr<IActivationFactory> activationFactory(CreateActivationFactory_WindowsXamlManager());
+    ctl::ComPtr<IActivationFactory> activationFactory;
+    activationFactory.Attach(CreateActivationFactory_WindowsXamlManager());
+    IFCPTR_RETURN(activationFactory.Get());
     ctl::ComPtr<xaml_hosting::IWindowsXamlManagerStatics> coreFactory;
     IFC_RETURN(activationFactory.As(&coreFactory));
     ctl::ComPtr<xaml_hosting::IWindowsXamlManager> core;

@@ -557,6 +557,7 @@ steps:
   - ${{ each step in parameters.prePublishSymbolsSteps }}:
     - ${{ step }}
 
+  # Authenticate symbol publishing with the job's System.AccessToken instead of relying on an external PAT.
   - task: PublishSymbols@2
     displayName: 'Publish full symbols to internal symbol server'
     condition: and(succeeded(), ne(variables['Build.Repository.Provider'], 'GitHub'), ne(variables['Build.Repository.Provider'], 'GitHubEnterprise'))
@@ -564,6 +565,7 @@ steps:
       SearchPattern: '${{ parameters.buildArtifactsDirectory }}\bin\$(buildOutput)$(normalizedConfiguration)\Symbols\Product\**\*.pdb'
       SymbolServerType: 'TeamServices'
       IndexSources: ${{ parameters.indexSources }}
+      Pat: $(System.AccessToken)
     # There is a bug which causes this task to fail if LIB includes an inaccessible path (even though it does not depend on it).
     # To work around this issue, we just force LIB to be any dir that we know exists.
     env:
@@ -577,6 +579,7 @@ steps:
       inputs:
         SearchPattern: '${{ parameters.buildArtifactsDirectory }}\bin\$(buildOutput)$(normalizedConfiguration)\Symbols\Test\TestInfra\**\*.pdb'
         SymbolServerType: 'TeamServices'
+        Pat: $(System.AccessToken)
       env:
         LIB: $(Build.SourcesDirectory)
 

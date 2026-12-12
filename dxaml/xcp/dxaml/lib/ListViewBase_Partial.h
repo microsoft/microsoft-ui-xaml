@@ -128,6 +128,11 @@ namespace DirectUI
             // change handler.
             BOOLEAN m_isInItemReorderAfterDrop;
 
+            // While ReorderItemsTo selects the moved items again, the indexes it tracks. SelectionChanged
+            // handlers can change the items then, so OnItemsChanged keeps these indexes pointing at the
+            // same items, and sets an index to -1 if its item is removed or replaced.
+            std::vector<INT*> m_reorderTrackedIndexes;
+
             // TRUE if there is a drag and drop started by this ListViewBase and
             // the user is dragging over this ListViewBase. NOT VALID outside of
             // a drag and drop (could be TRUE or FALSE).
@@ -177,6 +182,7 @@ namespace DirectUI
 
             // True when items are getting fetched from AcynLoadOperation for Increment Loading
             BOOLEAN m_isLoadAsyncInProgress;
+            BOOLEAN m_isIncrementalLoadingCheckPending;
 
             XDOUBLE m_maxContentWidth;
             XDOUBLE m_maxContentHeight;
@@ -565,6 +571,9 @@ namespace DirectUI
             // Additional note: this is really only an issue if this control has focus when the selection mode changes.
             // Which is the case on phone when the user is using the (phone) AppBar since the latter don't take focus.
             BOOLEAN m_isInOnSelectionModeChanged;
+
+            // Item index that keyboard navigation has already scrolled into view with focus padding.
+            INT m_indexScrolledForKeyboardFocus = -1;
 
             ctl::EventPtr<UIElementGettingFocusEventCallback> m_gettingFocusHandler;
 
@@ -1076,6 +1085,33 @@ namespace DirectUI
                 _In_ bool isBackward,
                 _Out_ INT* index);
 
+            _Check_return_ HRESULT ScrollIntoViewWithFocusPadding(
+                _In_ UIElement* element,
+                _In_ INT itemIndex);
+
+            _Check_return_ HRESULT GetFocusBounds(
+                _In_ UIElement* element,
+                _In_ UIElement* target,
+                _Out_ XRECTF* elementBounds,
+                _Out_ XRECTF* focusBounds,
+                _Out_ bool* isAvailable);
+
+            // Offset for the ScrollIntoView realizing an item ahead of a keyboard focus change, so it lands at its padded position.
+            _Check_return_ HRESULT GetFocusPaddingScrollOffset(
+                _In_ INT itemIndex,
+                _Out_ DOUBLE* offset);
+
+            _Check_return_ HRESULT IsElementFullyVisibleInViewport(
+                _In_ UIElement* element,
+                _In_ INT itemIndex,
+                _Out_ bool* isFullyVisible,
+                _Out_opt_ bool* startsBeforeViewport = nullptr);
+
+            // Whether keyboard navigation already scrolled this item into view and its container is still fully visible.
+            _Check_return_ HRESULT IsAlreadyScrolledForKeyboardFocus(
+                _In_ INT index,
+                _Out_ bool* isAlreadyScrolled);
+
             // Focus a ListViewBaseItem at the given index and optionally scroll it
             // into view.
             _Check_return_ HRESULT SetFocusedItem(
@@ -1237,6 +1273,9 @@ namespace DirectUI
                 _In_ DragDropMessageType type,
                 _In_ wf::Point dragPoint);
 
+            // CanReorderItems, unless ItemsSource is a view that sorts or filters.
+            _Check_return_ HRESULT GetCanReorderItemsOverItemsSource(_Out_ BOOLEAN* pCanReorder, bool isForVisualState = false);
+
             // Returns whether the passed item is the one being dragged over
             BOOLEAN IsDragOverItem(
                 _In_ ListViewBaseItem* pItem);
@@ -1380,6 +1419,26 @@ namespace DirectUI
             // * ItemsHost is an IItemLookupPanel
             _Check_return_ HRESULT IsNotGroupingAndHostIsLookupPanel(
                 _Out_ BOOLEAN* pResult);
+
+            _Check_return_ HRESULT IsItemsSourceSortedOrFiltered(
+                _Out_ bool* pIsShaped,
+                bool includeAppViews = true,
+                _Out_opt_ bool* pIsChanging = nullptr);
+            _Check_return_ HRESULT ComputeIsItemsSourceSortedOrFiltered(
+                _Out_ bool* pIsShaped,
+                bool includeAppViews,
+                _Out_opt_ bool* pIsChanging);
+
+            // Cache for container visual states; cleared on an ItemsSource or items change. Leaves app views out (the
+            // drag itself checks them). A rule change that moves no item raises nothing, so it can be stale until the
+            // next items change.
+            bool m_isReorderBlockedByView = false;
+            bool m_isReorderBlockedByViewValid = false;
+
+            // Computed once per drag on DragEnter: DragOver runs at pointer-move rate, and an app view's getters are
+            // app code.
+            bool m_isItemsSourceShapedDuringDrag = false;
+            bool m_isItemsSourceShapedDuringDragValid = false;
 
             // Complete a drop gesture.
             _Check_return_ HRESULT CompleteDrop();

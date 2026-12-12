@@ -10,8 +10,10 @@
     <Import_RootNamespace>ScrollPresenter_InteractionTests</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterHelpersCoverageInteractionTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterTestsBase.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterTestsWithAutomationPeer.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterTestsWithInputHelper.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterCoverageInteractionTests.cs" />
   </ItemGroup>
 </Project>

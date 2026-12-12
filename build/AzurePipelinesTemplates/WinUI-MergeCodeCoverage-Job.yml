@@ -15,13 +15,18 @@ parameters:
   coverageTabLayout: 'PerModuleFolders'
 
 # Merges the per-slice .coverage files from the coverage RunTests job into one report covering
-# every instrumented DLL, then:
-#   - publishes it to the build's Code Coverage tab, by default with each DLL under its own
-#     top-level folder in the Files view (the tab has no other way to separate DLLs: the publish
-#     task always uses an empty build configuration/platform, and OneBranch does not let it
+# every instrumented DLL, then (see Merge-CodeCoverage.ps1):
+#   - counts only source files tracked in git: build output (BuildOutput\, obj\), restored NuGet
+#     packages and files outside the repo are left out of every report and of the tab, and listed
+#     in excluded-files.csv,
+#   - publishes line coverage to the build's Code Coverage tab, by default with each DLL under its
+#     own top-level folder in the Files view (the tab has no other way to separate DLLs: the
+#     publish task always uses an empty build configuration/platform, and OneBranch does not let it
 #     attach its HTML report or a build-summary section),
 #   - writes coverage-report.html (Combined / per-DLL drop-down) and one standalone
-#     "<DLL> (build <BuildId>).html" tree report per view into this job's artifact.
+#     "<DLL> (build <BuildId>).html" line coverage tree report per view into this job's artifact,
+#   - writes "Function coverage - <DLLs> (build <BuildId>).html" plus CSVs (lambdas dropped,
+#     template instantiations merged into one function per definition).
 # Numbers are deduplicated by (file, line) to correct a duplicate-line defect in the native merge
 # engine - see Repair-CodeCoverage.ps1.
 #
@@ -87,7 +92,7 @@ jobs:
     inputs:
       targetType: filePath
       filePath: Helix\common\pipeline\coverage\Merge-CodeCoverage.ps1
-      arguments: -InputDir "$(coverageInputDir)" -OutputDir "$(coverageOutRoot)" -PublishLayout ${{ parameters.coverageTabLayout }}
+      arguments: -InputDir "$(coverageInputDir)" -OutputDir "$(coverageOutRoot)" -PublishLayout ${{ parameters.coverageTabLayout }} -RepoRoot "$(Build.SourcesDirectory)"
 
   - task: PublishCodeCoverageResults@2
     displayName: 'Publish to Code Coverage tab (${{ parameters.coverageTabLayout }})'

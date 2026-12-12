@@ -6,6 +6,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" />
+    <PackageReference Include="Microsoft.Windows.EventTracing.Processing.All" />
   </ItemGroup>
   <ItemGroup>
     <!-- The default marker configuration (MarkerConfig.Default). -->

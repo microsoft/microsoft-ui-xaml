@@ -83,6 +83,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyLayoutAfterChildrenChange)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that the panel lays out correctly after children are removed, added and cleared between layout passes.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyLayoutViaXamlReader)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that RelativePanel properties can be set via XamlReader::Load.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

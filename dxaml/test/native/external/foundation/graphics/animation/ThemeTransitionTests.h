@@ -133,6 +133,10 @@ public:
     BEGIN_TEST_METHOD(CanReshowContentPresenterContentWhileItIsUnloading)
         TEST_METHOD_PROPERTY(L"Description", L"A ContentPresenter that rebuilds its child (e.g. ContentTemplate set to null again) while its UIElement content has an unload transition must keep showing the content instead of failing with E_INVALIDARG (#11047).")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateInputPaneThemeTransitionPropertyAccess)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that an InputPaneThemeTransition created from markup returns the default and then the set value of an attached property that targets DependencyObject, and that reading a FrameworkElement property from it fails with E_UNEXPECTED.")
+    END_TEST_METHOD()
 private:
     void TestThemeTransitionXaml(Platform::String^ path);
 

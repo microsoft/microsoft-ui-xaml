@@ -1220,9 +1220,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("2D navigation with arrow keys", colorSpectrum.HelpText);
 
                 Verify.AreEqual("Red, Hue 0, Saturation 100, Value 100", colorSpectrum.Value);
-                KeyboardHelper.PressKey(Key.Right);
+                using (var waiter = new ValueChangedEventWaiter(colorSpectrum, "Red, Hue 1, Saturation 100, Value 100"))
+                {
+                    KeyboardHelper.PressKey(Key.Right);
+                    waiter.Wait();
+                }
                 Verify.AreEqual("Red, Hue 1, Saturation 100, Value 100", colorSpectrum.Value);
-                KeyboardHelper.PressKey(Key.Right, ModifierKey.Control);
+                using (var waiter = new ValueChangedEventWaiter(colorSpectrum, "Orange, Hue 28, Saturation 100, Value 100"))
+                {
+                    KeyboardHelper.PressKey(Key.Right, ModifierKey.Control);
+                    waiter.Wait();
+                }
                 Verify.AreEqual("Orange, Hue 28, Saturation 100, Value 100", colorSpectrum.Value);
             }
         }
@@ -1236,9 +1244,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 thirdDimensionSlider.SetFocus();
 
                 Verify.AreEqual("100, Red", thirdDimensionSlider.Value);
-                KeyboardHelper.PressKey(Key.Left);
+                using (var waiter = new ValueChangedEventWaiter(thirdDimensionSlider, "99, Red"))
+                {
+                    KeyboardHelper.PressKey(Key.Left);
+                    waiter.Wait();
+                }
                 Verify.AreEqual("99, Red", thirdDimensionSlider.Value);
-                KeyboardHelper.PressKey(Key.Left, ModifierKey.Control);
+                using (var waiter = new ValueChangedEventWaiter(thirdDimensionSlider, "46, Dark red"))
+                {
+                    KeyboardHelper.PressKey(Key.Left, ModifierKey.Control);
+                    waiter.Wait();
+                }
                 Verify.AreEqual("46, Dark red", thirdDimensionSlider.Value);
             }
         }

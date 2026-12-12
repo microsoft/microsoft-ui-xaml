@@ -30,6 +30,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)TreeViewList.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)TreeViewSelectionChangedEventArgs.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ViewModel.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)TreeViewTrace.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Generated\TreeView.properties.cpp" />

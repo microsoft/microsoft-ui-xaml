@@ -284,13 +284,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
 #endif
 
+            // Set() can run on another thread (for example a UIA callback), so reads and resets of the counters take the
+            // same lock that Set() holds while updating them.
             bool HasFired()
             {
+#ifndef __DISABLE_EVENT_MUTEX
+                std::lock_guard<std::recursive_mutex> lock(m_mutex);
+#endif
                 return m_data.HasFired;
             }
 
             void Reset()
             {
+#ifndef __DISABLE_EVENT_MUTEX
+                std::lock_guard<std::recursive_mutex> lock(m_mutex);
+#endif
                 m_data.TimesFired = 0;
                 m_data.HasFired = false;
                 WEX::Common::Throw::LastErrorIf(!::ResetEvent(GetHandle()));
@@ -298,6 +306,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             int TimesFired()
             {
+#ifndef __DISABLE_EVENT_MUTEX
+                std::lock_guard<std::recursive_mutex> lock(m_mutex);
+#endif
                 return m_data.TimesFired;
             }
 

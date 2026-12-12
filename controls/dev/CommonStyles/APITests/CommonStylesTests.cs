@@ -495,6 +495,148 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        public void VerifyRadioMenuFlyoutItemCheckStatesUseSetters()
+        {
+            Button hostButton = null;
+            MenuFlyout plainFlyout = null;
+            MenuFlyout iconFlyout = null;
+            RadioMenuFlyoutItem plainItem1 = null;
+            RadioMenuFlyoutItem plainItem2 = null;
+            RadioMenuFlyoutItem iconItem1 = null;
+            RadioMenuFlyoutItem iconItem2 = null;
+            using var plainOpenedEvent = new ManualResetEvent(false);
+            using var iconOpenedEvent = new ManualResetEvent(false);
+            EventHandler<object> plainOpenedHandler = (s, e) => plainOpenedEvent.Set();
+            EventHandler<object> iconOpenedHandler = (s, e) => iconOpenedEvent.Set();
+
+            RunOnUIThread.Execute(() =>
+            {
+                hostButton = new Button { Content = "Open" };
+
+                plainItem1 = new RadioMenuFlyoutItem { Text = "Plain 1", GroupName = "VerifyCheckStatesPlainGroup", IsChecked = true };
+                plainItem2 = new RadioMenuFlyoutItem { Text = "Plain 2", GroupName = "VerifyCheckStatesPlainGroup" };
+                plainFlyout = new MenuFlyout();
+                plainFlyout.Opened += plainOpenedHandler;
+                plainFlyout.Items.Add(plainItem1);
+                plainFlyout.Items.Add(plainItem2);
+
+                iconItem1 = new RadioMenuFlyoutItem { Text = "Icon 1", GroupName = "VerifyCheckStatesIconGroup", Icon = new SymbolIcon(Symbol.Home), IsChecked = true };
+                iconItem2 = new RadioMenuFlyoutItem { Text = "Icon 2", GroupName = "VerifyCheckStatesIconGroup", Icon = new SymbolIcon(Symbol.Setting) };
+                iconFlyout = new MenuFlyout();
+                iconFlyout.Opened += iconOpenedHandler;
+                iconFlyout.Items.Add(iconItem1);
+                iconFlyout.Items.Add(iconItem2);
+
+                Content = hostButton;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            VisualStateGroup GetCheckStatesGroup(RadioMenuFlyoutItem item)
+            {
+                var layoutRoot = GetVisualChildByName(item, "LayoutRoot");
+                Verify.IsNotNull(layoutRoot, "LayoutRoot should exist in RadioMenuFlyoutItem template.");
+                var group = VisualStateManager.GetVisualStateGroups(layoutRoot).FirstOrDefault(g => g.Name == "CheckStates");
+                Verify.IsNotNull(group, "CheckStates VisualStateGroup should exist.");
+                return group;
+            }
+
+            void VerifyItemVisualState(RadioMenuFlyoutItem item, string expectedState, double expectedCheckOpacity, Visibility expectedIconVisibility)
+            {
+                var group = GetCheckStatesGroup(item);
+                Verify.AreEqual(expectedState, group.CurrentState?.Name, $"Unexpected CheckStates state for '{item.Text}'.");
+                var checkGlyph = GetVisualChildByName(item, "CheckGlyph");
+                var iconRoot = GetVisualChildByName(item, "IconRoot");
+                Verify.IsNotNull(checkGlyph, "CheckGlyph should exist.");
+                Verify.IsNotNull(iconRoot, "IconRoot should exist.");
+                Verify.AreEqual(expectedCheckOpacity, checkGlyph.Opacity, $"Unexpected CheckGlyph.Opacity for '{item.Text}'.");
+                Verify.AreEqual(expectedIconVisibility, iconRoot.Visibility, $"Unexpected IconRoot.Visibility for '{item.Text}'.");
+            }
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    plainFlyout.ShowAt(hostButton);
+                });
+
+                Verify.IsTrue(plainOpenedEvent.WaitOne(TimeSpan.FromSeconds(10)), "Plain MenuFlyout should open.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    // Verify Checked and CheckedWithIcon states use VisualState.Setters instead of a zero-duration Storyboard.
+                    var checkStates = GetCheckStatesGroup(plainItem1);
+                    var checkedState = checkStates.States.FirstOrDefault(s => s.Name == "Checked");
+                    var checkedWithIconState = checkStates.States.FirstOrDefault(s => s.Name == "CheckedWithIcon");
+                    Verify.IsNotNull(checkedState, "Checked state should exist.");
+                    Verify.IsNotNull(checkedWithIconState, "CheckedWithIcon state should exist.");
+                    Verify.IsNull(checkedState.Storyboard, "Checked state should not use a Storyboard.");
+                    Verify.IsGreaterThan(checkedState.Setters.Count, 0, "Checked state should use VisualState.Setters.");
+                    Verify.IsNull(checkedWithIconState.Storyboard, "CheckedWithIcon state should not use a Storyboard.");
+                    Verify.IsGreaterThan(checkedWithIconState.Setters.Count, 2, "CheckedWithIcon state should include CheckGlyph.Opacity in VisualState.Setters.");
+
+                    VerifyItemVisualState(plainItem1, "Checked", 1.0, Visibility.Collapsed);
+                    VerifyItemVisualState(plainItem2, "Unchecked", 0.0, Visibility.Collapsed);
+
+                    plainItem2.IsChecked = true;
+                    VerifyItemVisualState(plainItem1, "Unchecked", 0.0, Visibility.Collapsed);
+                    VerifyItemVisualState(plainItem2, "Checked", 1.0, Visibility.Collapsed);
+
+                    plainItem1.IsChecked = true;
+                    VerifyItemVisualState(plainItem1, "Checked", 1.0, Visibility.Collapsed);
+                    VerifyItemVisualState(plainItem2, "Unchecked", 0.0, Visibility.Collapsed);
+
+                    plainFlyout.Hide();
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    iconFlyout.ShowAt(hostButton);
+                });
+
+                Verify.IsTrue(iconOpenedEvent.WaitOne(TimeSpan.FromSeconds(10)), "Icon MenuFlyout should open.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyItemVisualState(iconItem1, "CheckedWithIcon", 1.0, Visibility.Visible);
+                    VerifyItemVisualState(iconItem2, "UncheckedWithIcon", 0.0, Visibility.Visible);
+
+                    iconItem2.IsChecked = true;
+                    VerifyItemVisualState(iconItem1, "UncheckedWithIcon", 0.0, Visibility.Visible);
+                    VerifyItemVisualState(iconItem2, "CheckedWithIcon", 1.0, Visibility.Visible);
+
+                    iconItem1.IsChecked = true;
+                    VerifyItemVisualState(iconItem1, "CheckedWithIcon", 1.0, Visibility.Visible);
+                    VerifyItemVisualState(iconItem2, "UncheckedWithIcon", 0.0, Visibility.Visible);
+
+                    iconFlyout.Hide();
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (plainFlyout != null)
+                    {
+                        plainFlyout.Opened -= plainOpenedHandler;
+                        plainFlyout.Hide();
+                    }
+                    if (iconFlyout != null)
+                    {
+                        iconFlyout.Opened -= iconOpenedHandler;
+                        iconFlyout.Hide();
+                    }
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
         private string XamlStringForControl(string controlName)
         {
             return $@"<Grid Width='400' Height='400' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'> 

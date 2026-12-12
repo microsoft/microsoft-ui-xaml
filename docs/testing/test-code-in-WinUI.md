@@ -263,23 +263,34 @@ There Two types of MUXC Test: **Interaction Tests** and **API Tests**.
 
 #### API Tests
 
-Tests are compiled directly into MUXControlsTestApp.
+Tests are compiled directly into `MUXControlsTestApp.dll` and run in TAEF's desktop user host:
 
-They are executed by pointing TAEF directly at the .appx file:
-
-```
-te.exe MUXControlsTestApp.appx
+```powershell
+Test\UnpackagedApps\MUXControlsTestApp\te.exe Test\UnpackagedApps\MUXControlsTestApp\MUXControlsTestApp.dll
 ```
 
-(This might be unexpected to some, since TAEF is usually pointed to a .dll rather than to an appx.)
+`CoreClrProfile=localDotNet` selects the app's .NET runtime. The self-contained Windows App SDK module initializer
+and application manifest provide WinRT activation, including on RS5. The desktop API app does not require TAEF's
+`RunAs=UAP` package registration, activation, or removal. Using that host for this app can leave RS5 waiting indefinitely
+in package removal even after XAML has exited.
+The work-item runner and `test\scripts\runtests.ps1` use the app-local TAEF executable so its host has the app's
+embedded WinRT manifest and resolves unpackaged `ms-appx` resources relative to the app directory, not the shared
+test-payload directory. `runtests.ps1` discovers and runs controls API tests separately from the other modules,
+which retain the payload-root launcher. Helix binary lists may contain multiple quoted or unquoted paths, but
+`MUXControlsTestApp.dll` must be the only module in its invocation.
+Before executing tests, `runtests.ps1` lists the selection in each host and skips hosts with no matching tests.
+Logs and other generated files are isolated under `TestResults\payload-root` and `TestResults\controls-api`
+(or the corresponding subdirectories of an explicit `/outputFolder`). An explicit `/logFile` name receives the
+same host-specific suffix, including when its path is absolute. Discovery logs have their own subdirectories.
+The VM runner validates the combined TAEF summaries, so a later passing host cannot mask an earlier failing host.
+`runtests.ps1` also propagates the combined exit code to the PowerShell process used by `runtests.cmd`, including
+failure when neither host has a matching test.
 
-TAEF installs the app, launches it, executes the test, and uninstalls the app when it is done. This functionality is all
-built in to TAEF.
-
-The test code executes in the app process (`MUXControlsTestApp.exe`).
-
-This model of test execution is fairly similar to the MUX tests, with the difference being that we are using a real appx
-for the app, instead of a 'sparse' package of loose files.
+`AssemblyInitialize` runs the XAML message loop on an owned worker, preserving the harness's MTA apartment.
+`AssemblyCleanup` requests
+`Application.Current.Exit()` and joins that thread before returning control to TAEF, including when a shutting-down
+dispatcher rejects the exit request or the app has already exited. The normal cleanup path does not kill the host
+process. The other MUX test suites retain their existing packaged hosting models.
 
 #### Interaction Tests
 

@@ -22,7 +22,7 @@ void SingleSelector::FollowFocus(bool followFocus)
     m_followFocus = followFocus;
 }
 
-void SingleSelector::OnInteractedAction(winrt::IndexPath const& index, bool ctrl, bool shift)
+void SingleSelector::OnInteractedAction(winrt::IndexPath const& index, bool ctrl, bool shift, winrt::ItemContainerInteractionTrigger const& /*interactionTrigger*/)
 {
     ITEMSVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_INT_INT, METH_NAME, this, ctrl, shift);
 
