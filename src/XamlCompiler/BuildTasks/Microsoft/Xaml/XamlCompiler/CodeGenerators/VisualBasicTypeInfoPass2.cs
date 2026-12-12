@@ -1446,7 +1446,7 @@ this.Write("        End Sub\r\n");
          }            
          private void Output_AppMetadataProvider()  
          {                                       
-this.Write("    Partial Public Class ");
+this.Write("    Partial Class ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Model.AppXamlInfo.ShortName));
 

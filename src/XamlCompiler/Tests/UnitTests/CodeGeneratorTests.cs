@@ -149,6 +149,86 @@ namespace UnitTests
             StringAssert.Contains(scrollPresenter.Groups["body"].Value, "userType.SetIsReturnTypeStub();");
         }
 
+        // https://github.com/microsoft/microsoft-ui-xaml/issues/10099
+        [TestMethod]
+        public void CodeGenerator_CSharpAppMetadataProviderUsesAppAccessibility()
+        {
+            string code = GenerateAppTypeInfo(CodeGenLanguage.CSharp, "AppAccessibilityCSharp");
+
+            SyntaxTree generatedTree = CSharpSyntaxTree.ParseText(code);
+            ClassDeclarationSyntax generatedApp = generatedTree.GetRoot()
+                .DescendantNodes()
+                .OfType<ClassDeclarationSyntax>()
+                .Single(type => type.Identifier.ValueText == "App");
+            ClassDeclarationSyntax provider = generatedTree.GetRoot()
+                .DescendantNodes()
+                .OfType<ClassDeclarationSyntax>()
+                .Single(type => type.Identifier.ValueText == "XamlMetaDataProvider");
+            Assert.IsTrue(provider.Modifiers.Any(SyntaxKind.PublicKeyword), provider.Modifiers.ToString());
+
+            // The user's App.xaml.cs owns the App accessibility, for example internal for CA1515.
+            foreach (string userModifier in new[] { "internal", "public", "" })
+            {
+                ClassDeclarationSyntax generatedShape = generatedApp
+                    .WithAttributeLists(default(SyntaxList<AttributeListSyntax>))
+                    .WithBaseList(null)
+                    .WithMembers(default(SyntaxList<MemberDeclarationSyntax>));
+                string source = "namespace MyNamespace { " + generatedShape.NormalizeWhitespace().ToFullString() +
+                    " " + userModifier + " partial class App { } }";
+                CSharpCompilation compilation = CSharpCompilation.Create(
+                    "AppAccessibility",
+                    new[] { CSharpSyntaxTree.ParseText(source) },
+                    new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
+                    new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+                Diagnostic[] errors = compilation.GetDiagnostics()
+                    .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                    .ToArray();
+                Assert.AreEqual(0, errors.Length,
+                    "Generated App partial conflicts with '" + userModifier + " partial class App': " +
+                    string.Join(Environment.NewLine, errors.Select(error => error.ToString())));
+
+                Accessibility expected = userModifier == "public" ? Accessibility.Public : Accessibility.Internal;
+                Assert.AreEqual(expected, compilation.GetTypeByMetadataName("MyNamespace.App").DeclaredAccessibility);
+            }
+        }
+
+        // https://github.com/microsoft/microsoft-ui-xaml/issues/10099
+        [TestMethod]
+        public void CodeGenerator_VisualBasicAppMetadataProviderUsesAppAccessibility()
+        {
+            string code = GenerateAppTypeInfo(CodeGenLanguage.VisualBasic, "AppAccessibilityVisualBasic");
+
+            Assert.IsTrue(Regex.IsMatch(code, @"^\s*Partial Class App\s*$", RegexOptions.Multiline), code);
+            Assert.IsFalse(Regex.IsMatch(code, @"^\s*Partial\s+(Public|Friend)\s+Class App\b", RegexOptions.Multiline), code);
+            Assert.IsTrue(Regex.IsMatch(code, @"^\s*Public NotInheritable Class XamlMetaDataProvider\b", RegexOptions.Multiline), code);
+        }
+
+        private string GenerateAppTypeInfo(CodeGenLanguage language, string projectName)
+        {
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+    <ScrollView />
+</Page>";
+
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
+            TypeInfoCollector collector = _testHelper.CollectTypes(xaml, schema);
+            CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest),
+                projectName);
+
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateTypeInfo(
+                false,
+                collector.SchemaInfo,
+                context.ProjectInfo,
+                new ClassName("MyNamespace.App"),
+                language);
+
+            Assert.AreEqual(1, pairs.Count);
+            return pairs[0].Contents;
+        }
+
         [TestMethod]
         public void CodeGenerator_NormalUsage()
         {
