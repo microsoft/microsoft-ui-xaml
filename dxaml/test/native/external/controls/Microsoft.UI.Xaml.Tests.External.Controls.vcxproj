@@ -235,6 +235,7 @@
     <ClInclude Include="primitives\popup\PopupAutomationCoverageIntegrationTests.h" />
     <ClInclude Include="primitives\repeatbutton\RepeatButtonIntegrationTests.h" />
     <ClInclude Include="primitives\thumb\ThumbControlIntegrationTests.h" />
+    <ClInclude Include="primitives\thumb\ThumbDragEventArgsCoverageIntegrationTests.h" />
     <ClInclude Include="primitives\thumb\ThumbIntegrationTests.h" />
     <ClInclude Include="primitives\scrollbar\ScrollBarCoverageIntegrationTests.h" />
     <ClInclude Include="primitives\carouselpanel\CarouselPanelIntegrationTests.h" />
@@ -444,6 +445,7 @@
     <ClCompile Include="primitives\popup\PopupAutomationCoverageIntegrationTests.cpp" />
     <ClCompile Include="primitives\repeatbutton\RepeatButtonIntegrationTests.cpp" />
     <ClCompile Include="primitives\thumb\ThumbControlIntegrationTests.cpp" />
+    <ClCompile Include="primitives\thumb\ThumbDragEventArgsCoverageIntegrationTests.cpp" />
     <ClCompile Include="primitives\thumb\ThumbIntegrationTests.cpp" />
     <ClCompile Include="primitives\scrollbar\ScrollBarCoverageIntegrationTests.cpp" />
     <ClCompile Include="primitives\carouselpanel\CarouselPanelIntegrationTests.cpp" />
