@@ -191,6 +191,7 @@
     <ClInclude Include="shell\LockScreenTests.h" />
     <ClInclude Include="shell\StartMenuTests.h" />
     <ClInclude Include="stowed\StowedExceptionTests.h" />
+    <ClInclude Include="text\CompositeFontFamilyIntegrationTests.h" />
     <ClInclude Include="text\ContextMenuTests.h" />
     <ClInclude Include="text\FloatieContextMenuTests.h" />
     <ClInclude Include="text\HyperlinkInTextTests.h" />
@@ -200,16 +201,20 @@
     <ClInclude Include="text\RichEditBoxTOMTests.h" />
     <ClInclude Include="text\RtblHasContentOverflow.h" />
     <ClInclude Include="text\TextBidiTests.h" />
+    <ClInclude Include="text\TextBoxBaseInputScopeIntegrationTests.h" />
     <ClInclude Include="text\TextBoxGenericTests.h" />
     <ClInclude Include="text\TextBoxHeaderTests.h" />
     <ClInclude Include="text\TextBoxkeyInput.h" />
     <ClInclude Include="text\TextBoxPointerTests.h" />
     <ClInclude Include="text\TextBoxScrollingTests.h" />
     <ClInclude Include="text\TextBoxSelectionTests.h" />
+    <ClInclude Include="text\TextContextMenuSpellCheckIntegrationTests.h" />
     <ClInclude Include="text\TextControlsExpansionTests.h" />
     <ClInclude Include="text\TextControlsRenderingTests.h" />
     <ClInclude Include="text\TextControlsSizingTests.h" />
     <ClInclude Include="text\TextFontFallBack.h" />
+    <ClInclude Include="text\TextSegmentAnalysisIntegrationTests.h" />
+    <ClInclude Include="text\WinTextCoreNumberSubstitutionIntegrationTests.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="graphics\animation\DoubleAnimationTests.cpp" />
@@ -344,12 +349,15 @@
     <ClCompile Include="shell\StartMenuTests.cpp" />
     <ClCompile Include="shell\ThemingTests.cpp" />
     <ClCompile Include="stowed\StowedExceptionTests.cpp" />
+    <ClCompile Include="text\CompositeFontFamilyIntegrationTests.cpp" />
     <ClCompile Include="text\ContextMenuTests.cpp" />
     <ClCompile Include="text\FloatieContextMenuTests.cpp" />
     <ClCompile Include="text\InputScopeTests.cpp" />
     <ClCompile Include="text\MisspellingWavyLinesTests.cpp" />
     <ClCompile Include="text\PasswordBoxTests.cpp" />
+    <ClCompile Include="text\TextBoxBaseInputScopeIntegrationTests.cpp" />
     <ClCompile Include="text\TextBoxPointerTests.cpp" />
+    <ClCompile Include="text\TextContextMenuSpellCheckIntegrationTests.cpp" />
     <ClCompile Include="text\TextControlsExpansionTests.cpp" />
     <ClCompile Include="text\TextControlsRenderingTests.cpp" />
     <ClCompile Include="text\TextControlsSizingTests.cpp" />
@@ -362,6 +370,8 @@
     <ClCompile Include="text\TextBoxKeyInput.cpp" />
     <ClCompile Include="text\RichEditBoxTOMTests.cpp" />
     <ClCompile Include="text\TextBoxScrollingTests.cpp" />
+    <ClCompile Include="text\TextSegmentAnalysisIntegrationTests.cpp" />
+    <ClCompile Include="text\WinTextCoreNumberSubstitutionIntegrationTests.cpp" />
     <ClCompile Include="TypeInfo.cpp" />
   </ItemGroup>
   <ItemGroup>
