@@ -1578,6 +1578,7 @@ _Check_return_ HRESULT CTextBlock::GetLineHeight(_Out_ float* baseline, _Out_ fl
     ASSERT(fontLineAdvance > 0);
 
     float scaledFontSize = pTextFormatting->GetScaledFontSize(GetContext()->GetFontScale());
+    float scaledLineHeight = pTextFormatting->GetScaledLineHeight(m_eLineHeight, GetContext()->GetFontScale());
 
     // When LineHeight is 0, all Linestackstrategies behave identical.
     if (m_eLineHeight <= 0)
@@ -1593,20 +1594,20 @@ _Check_return_ HRESULT CTextBlock::GetLineHeight(_Out_ float* baseline, _Out_ fl
             case DirectUI::LineStackingStrategy::BlockLineHeight:
             {
                 float fontBaselineRatio = fontBaseline / fontLineAdvance;
-                *baseline = fontBaselineRatio * m_eLineHeight;
-                *lineAdvance = m_eLineHeight;
+                *baseline = fontBaselineRatio * scaledLineHeight;
+                *lineAdvance = scaledLineHeight;
                 break;
             }
             case DirectUI::LineStackingStrategy::MaxHeight:
             {
                 *baseline = scaledFontSize*fontBaseline;
-                *lineAdvance = std::max(m_eLineHeight, scaledFontSize*fontLineAdvance);
+                *lineAdvance = std::max(scaledLineHeight, scaledFontSize*fontLineAdvance);
                 break;
             }
             case DirectUI::LineStackingStrategy::BaselineToBaseline:
             {
                 *baseline = scaledFontSize*fontBaseline;
-                *lineAdvance = m_eLineHeight;
+                *lineAdvance = scaledLineHeight;
                 break;
             }
             default:
@@ -3176,15 +3177,16 @@ _Check_return_ HRESULT CTextBlock::GetLineStackingOffset(_In_ uint32_t lineCount
         IFC_RETURN(pTextFormatting->m_pFontFamily->GetTextLineBoundsMetrics(GetFontContext(), m_textLineBounds, &fontBaseline, &fontLineAdvance));
         ASSERT(fontLineAdvance > 0);
         float scaledFontSize = pTextFormatting->GetScaledFontSize(GetContext()->GetFontScale());
+        float scaledLineHeight = pTextFormatting->GetScaledLineHeight(m_eLineHeight, GetContext()->GetFontScale());
 
         if (lineCount == 1)
         {
             float fontBaselineRatio = fontBaseline / fontLineAdvance;
-            *offset = (m_eLineHeight - scaledFontSize*fontLineAdvance) * fontBaselineRatio;
+            *offset = (scaledLineHeight - scaledFontSize*fontLineAdvance) * fontBaselineRatio;
         }
         else
         {
-            *offset = m_eLineHeight - scaledFontSize*fontLineAdvance;
+            *offset = scaledLineHeight - scaledFontSize*fontLineAdvance;
         }
     }
     return S_OK;

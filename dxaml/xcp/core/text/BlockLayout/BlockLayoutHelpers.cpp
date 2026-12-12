@@ -666,6 +666,8 @@ _Check_return_ HRESULT BlockLayoutHelpers::GetLineStackingInfo(
         }
     }
 
+    *pLineHeight = pTextFormatting->GetScaledLineHeight(*pLineHeight, pLayoutOwner->GetContext()->GetFontScale());
+
     return S_OK;
 }
 

@@ -193,9 +193,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(LineHeightScaleWithFontScale)
-                TEST_METHOD_PROPERTY(L"Ignore", L"TRUE") //Enable when line height is scaled with font size.
-                TEST_METHOD_PROPERTY(L"Description", L"Validate line height will scale propotionally with font scale.")
-                TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+                TEST_METHOD_PROPERTY(L"Description", L"Validate opted-in line height scaling in both TextBlock engines and RichTextBlock.")
+                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{LineHeightTextScaling:true}")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(LegacyLineHeightWithFontScale)
+                TEST_METHOD_PROPERTY(L"Description", L"Validate that explicit line heights retain legacy behavior without the opt-in.")
+                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{LineHeightTextScaling:false}")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
@@ -286,6 +291,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
         private:
+            void VerifyLineHeightScaling(bool enabled);
+
             void TextBlockSelectionInternal(
                 Microsoft::UI::Xaml::Tests::Common::DCompRendering rendering);
 
