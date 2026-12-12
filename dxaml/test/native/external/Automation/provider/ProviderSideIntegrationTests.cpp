@@ -11,6 +11,7 @@
 #include <collection.h>
 #include <vector>
 #include <string>
+#include "UiaCoverageTestHelpers.h"
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -439,6 +440,43 @@ namespace ProviderSideMocks {
         }
     };
 
+    // A peer that derives directly from AutomationPeer, reports itself as keyboard focusable and overrides nothing else.
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class FocusableBaseOnlyPeer sealed : public xaml_automation_peers::AutomationPeer
+    {
+    public:
+        FocusableBaseOnlyPeer() {}
+
+    protected:
+        bool IsKeyboardFocusableCore() override
+        {
+            return true;
+        }
+    };
+
+    // Button peer whose Name and ItemStatus are app state that can change without any property of the Button changing.
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class StatefulButtonPeer sealed : public xaml_automation_peers::ButtonAutomationPeer
+    {
+    public:
+        StatefulButtonPeer(xaml_controls::Button^ owner) : xaml_automation_peers::ButtonAutomationPeer(owner), m_name(L""), m_itemStatus(L"") {}
+
+    internal:
+        Platform::String^ m_name;
+        Platform::String^ m_itemStatus;
+
+    protected:
+        Platform::String^ GetNameCore() override
+        {
+            return m_name;
+        }
+
+        Platform::String^ GetItemStatusCore() override
+        {
+            return m_itemStatus;
+        }
+    };
+
     enum class MockPeerKind
     {
         Pattern,
@@ -446,6 +484,7 @@ namespace ProviderSideMocks {
         Text,
         TextOnly,
         ContextMenu,
+        Stateful,
     };
 
     // A Button whose automation peer is one of the mocks above.
@@ -464,6 +503,7 @@ namespace ProviderSideMocks {
             case MockPeerKind::Drag: return ref new DragMockPeer(this);
             case MockPeerKind::Text: return ref new TextMockPeer(this);
             case MockPeerKind::TextOnly: return ref new TextOnlyMockPeer(this);
+            case MockPeerKind::Stateful: return ref new StatefulButtonPeer(this);
             default: return ref new ContextMenuRecordingPeer(this);
             }
         }
@@ -793,6 +833,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_FALSE(peer->IsKeyboardFocusable());
             VERIFY_IS_FALSE(peer->IsOffscreen());
             VERIFY_IS_FALSE(peer->IsRequiredForForm());
+
+            // A peer that reports itself as not keyboard focusable never has keyboard focus, and a peer without an element
+            // owner has no culture to read.
+            VERIFY_IS_FALSE(peer->HasKeyboardFocus());
+            VERIFY_ARE_EQUAL(static_cast<int>(UIA_E_ELEMENTNOTAVAILABLE), static_cast<int>(UiaCoverage::CaptureHResult([&]() { peer->GetCulture(); })));
 
             auto controlledPeers = peer->GetControlledPeers();
             VERIFY_IS_TRUE(controlledPeers == nullptr || controlledPeers->Size == 0);
@@ -1576,5 +1621,280 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_NOT_NULL(iface.Get());
             }
         });
+    }
+
+    namespace
+    {
+        // What the focus checks of VerifyKeyboardFocusOfPeerWithoutElement observed on the UI thread.
+        struct FocusObservation
+        {
+            bool firstFocusedWithoutListener = true;
+            bool firstBefore = true;
+            bool secondBefore = true;
+            bool firstAfterFirstFocus = false;
+            bool secondAfterFirstFocus = true;
+            bool firstAfterSecondFocus = true;
+            bool secondAfterSecondFocus = false;
+        };
+
+        bool HasPropertyChangeText(
+            const std::vector<UiaCoverage::UiaEventRecord>& records,
+            PROPERTYID propertyId,
+            const wchar_t* senderAutomationId,
+            const wchar_t* text)
+        {
+            for (const auto& record : records)
+            {
+                if (record.kind == UiaCoverage::UiaEventKind::PropertyChanged &&
+                    record.propertyId == propertyId &&
+                    record.senderAutomationId == senderAutomationId &&
+                    record.text == text)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    void ProviderSideIntegrationTests::VerifyKeyboardFocusOfPeerWithoutElement()
+    {
+        TestCleanupWrapper cleanup;
+
+        FocusableBaseOnlyPeer^ first = nullptr;
+        FocusableBaseOnlyPeer^ second = nullptr;
+        auto releaseObjects = wil::scope_exit([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                first = nullptr;
+                second = nullptr;
+            });
+        });
+        UiaCoverage::UiaClientScope client;
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(ref new xaml_controls::TextBlock());
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        FocusObservation observed;
+        RunOnUIThread([&]()
+        {
+            first = ref new FocusableBaseOnlyPeer();
+            second = ref new FocusableBaseOnlyPeer();
+
+            // No UIA client listens for focus changes yet: the focus request is ignored.
+            first->SetFocus();
+            observed.firstFocusedWithoutListener = first->HasKeyboardFocus();
+        });
+
+        // Automation focus of a peer that has no element is only tracked while a UIA client listens for focus changes
+        // (asserted above and below). The client's handler is not asserted on: only its subscription matters here.
+        HRESULT subscribed = E_PENDING;
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement*, UiaCoverage::RecordingUiaEventHandler* handler)
+        {
+            auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation);
+            subscribed = automation->AddFocusChangedEventHandler(cacheRequest.Get(), handler);
+        });
+        VERIFY_SUCCEEDED(subscribed);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            observed.firstBefore = first->HasKeyboardFocus();
+            observed.secondBefore = second->HasKeyboardFocus();
+
+            first->SetFocus();
+            observed.firstAfterFirstFocus = first->HasKeyboardFocus();
+            observed.secondAfterFirstFocus = second->HasKeyboardFocus();
+
+            second->SetFocus();
+            observed.firstAfterSecondFocus = first->HasKeyboardFocus();
+            observed.secondAfterSecondFocus = second->HasKeyboardFocus();
+        });
+
+        VERIFY_IS_FALSE(observed.firstFocusedWithoutListener);
+        VERIFY_IS_FALSE(observed.firstBefore);
+        VERIFY_IS_FALSE(observed.secondBefore);
+        VERIFY_IS_TRUE(observed.firstAfterFirstFocus);
+        VERIFY_IS_FALSE(observed.secondAfterFirstFocus);
+        VERIFY_IS_FALSE(observed.firstAfterSecondFocus);
+        VERIFY_IS_TRUE(observed.secondAfterSecondFocus);
+    }
+
+    void ProviderSideIntegrationTests::VerifyInvalidatePeerRaisesPropertyChangesThroughUia()
+    {
+        TestCleanupWrapper cleanup;
+
+        MockPeerHostButton^ host = nullptr;
+        StatefulButtonPeer^ peer = nullptr;
+        auto releaseObjects = wil::scope_exit([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                host = nullptr;
+                peer = nullptr;
+            });
+        });
+        UiaCoverage::UiaClientScope client;
+        auto handler = client.Handler();
+
+        RunOnUIThread([&]()
+        {
+            host = ref new MockPeerHostButton(MockPeerKind::Stateful);
+            host->Content = ref new Platform::String(L"State host");
+            xaml_automation::AutomationProperties::SetAutomationId(host, L"StateHost");
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(host);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool found = false;
+        HRESULT subscribed = E_PENDING;
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement* hostElement, UiaCoverage::RecordingUiaEventHandler* recorder)
+        {
+            auto element = UiaCoverage::FindByAutomationId(automation, hostElement, L"StateHost");
+            found = element.Get() != nullptr;
+            if (found)
+            {
+                auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation);
+                std::vector<PROPERTYID> propertyIds = { UIA_NamePropertyId, UIA_ItemStatusPropertyId };
+                subscribed = automation->AddPropertyChangedEventHandlerNativeArray(
+                    element.Get(), TreeScope_Element, cacheRequest.Get(), recorder, propertyIds.data(), static_cast<int>(propertyIds.size()));
+            }
+        });
+        VERIFY_IS_TRUE(found);
+        VERIFY_SUCCEEDED(subscribed);
+        TestServices::WindowHelper->WaitForIdle();
+
+        const std::chrono::milliseconds timeout(15000);
+
+        LOG_OUTPUT(L"InvalidatePeer makes the peer read its state; the first read is the baseline the next change is compared to.");
+        RunOnUIThread([&]()
+        {
+            peer = static_cast<StatefulButtonPeer^>(xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(host));
+            peer->m_name = L"State name 1";
+            peer->m_itemStatus = L"State status 1";
+            peer->InvalidatePeer();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"The state changes without any property of the Button changing: InvalidatePeer raises the new values.");
+        RunOnUIThread([&]()
+        {
+            peer->m_name = L"State name 2";
+            peer->m_itemStatus = L"State status 2";
+            peer->InvalidatePeer();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        const bool changesDelivered = handler->WaitFor([](const std::vector<UiaCoverage::UiaEventRecord>& records)
+        {
+            return HasPropertyChangeText(records, UIA_NamePropertyId, L"StateHost", L"State name 2") &&
+                HasPropertyChangeText(records, UIA_ItemStatusPropertyId, L"StateHost", L"State status 2");
+        }, timeout);
+        for (const auto& record : handler->Snapshot())
+        {
+            LOG_OUTPUT(L"Received property %d from %s: %s", static_cast<int>(record.propertyId), record.senderAutomationId.c_str(), record.text.c_str());
+        }
+        VERIFY_IS_TRUE(changesDelivered);
+
+        LOG_OUTPUT(L"The UIA client reads the same state from the element.");
+        std::wstring name;
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement* hostElement, UiaCoverage::RecordingUiaEventHandler*)
+        {
+            auto element = UiaCoverage::FindByAutomationId(automation, hostElement, L"StateHost");
+            if (element.Get() != nullptr)
+            {
+                name = UiaCoverage::GetCurrentName(element.Get());
+            }
+        });
+        VERIFY_ARE_EQUAL(std::wstring(L"State name 2"), name);
+    }
+
+    void ProviderSideIntegrationTests::VerifyAutomaticItemStatusChangeIsRaisedToUiaClients()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Button^ button = nullptr;
+        auto releaseObjects = wil::scope_exit([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                button = nullptr;
+            });
+        });
+        UiaCoverage::UiaClientScope client;
+        auto handler = client.Handler();
+
+        RunOnUIThread([&]()
+        {
+            button = ref new xaml_controls::Button();
+            button->Content = ref new Platform::String(L"Status host");
+            xaml_automation::AutomationProperties::SetAutomationId(button, L"AutoStatusHost");
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(button);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool found = false;
+        HRESULT subscribed = E_PENDING;
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement* hostElement, UiaCoverage::RecordingUiaEventHandler* recorder)
+        {
+            auto element = UiaCoverage::FindByAutomationId(automation, hostElement, L"AutoStatusHost");
+            found = element.Get() != nullptr;
+            if (found)
+            {
+                auto cacheRequest = UiaCoverage::CreateAutomationIdCacheRequest(automation);
+                std::vector<PROPERTYID> propertyIds = { UIA_ItemStatusPropertyId };
+                subscribed = automation->AddPropertyChangedEventHandlerNativeArray(
+                    element.Get(), TreeScope_Element, cacheRequest.Get(), recorder, propertyIds.data(), static_cast<int>(propertyIds.size()));
+            }
+        });
+        VERIFY_IS_TRUE(found);
+        VERIFY_SUCCEEDED(subscribed);
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The automatic property changes are evaluated at the end of a layout pass, so every change also changes the Width.
+        LOG_OUTPUT(L"The first pass after the client started listening is the baseline the next change is compared to.");
+        RunOnUIThread([&]()
+        {
+            xaml_automation::AutomationProperties::SetItemStatus(button, L"Auto status 1");
+            button->Width = 100;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"A later pass that does not change the ItemStatus raises nothing for it: the baseline was remembered.");
+        RunOnUIThread([&]()
+        {
+            button->Width = 102;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"The next change is raised to the client with the new value.");
+        RunOnUIThread([&]()
+        {
+            xaml_automation::AutomationProperties::SetItemStatus(button, L"Auto status 2");
+            button->Width = 101;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        const bool changeDelivered = handler->WaitFor([](const std::vector<UiaCoverage::UiaEventRecord>& records)
+        {
+            return HasPropertyChangeText(records, UIA_ItemStatusPropertyId, L"AutoStatusHost", L"Auto status 2");
+        }, std::chrono::milliseconds(15000));
+        const auto records = handler->Snapshot();
+        for (const auto& record : records)
+        {
+            LOG_OUTPUT(L"Received property %d from %s: %s", static_cast<int>(record.propertyId), record.senderAutomationId.c_str(), record.text.c_str());
+        }
+        VERIFY_IS_TRUE(changeDelivered);
+        // The width-only pass came before the status change, so its events (if it had raised any) were queued before the one
+        // that was just awaited. The status that was already the baseline is never raised.
+        VERIFY_IS_FALSE(HasPropertyChangeText(records, UIA_ItemStatusPropertyId, L"AutoStatusHost", L"Auto status 1"));
     }
 } } } } } } // Microsoft::UI::Xaml::Tests::Automation::Provider

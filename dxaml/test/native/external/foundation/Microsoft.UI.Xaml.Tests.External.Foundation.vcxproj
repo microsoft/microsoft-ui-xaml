@@ -171,6 +171,7 @@
     <ClInclude Include="graphics\rendering\DCompTreeHostCoverageIntegrationTests.h" />
     <ClInclude Include="graphics\rendering\RenderTargetBitmapManagerIntegrationTests.h" />
     <ClInclude Include="graphics\SwapChain\SCPTestHelper.h" />
+    <ClInclude Include="graphics\SwapChain\SwapChainBackgroundPanelTests.h" />
     <ClInclude Include="graphics\SwapChain\SwapChainPanelTests.h" />
     <ClInclude Include="hosting\XamlIslandTests.h" />
     <ClInclude Include="hosting\ApplicationCoverageHostingTests.h" />
@@ -383,6 +384,7 @@
     <ClCompile Include="graphics\rendering\DCompTreeHostCoverageIntegrationTests.cpp" />
     <ClCompile Include="graphics\rendering\RenderTargetBitmapManagerIntegrationTests.cpp" />
     <ClCompile Include="graphics\SwapChain\SwapChainPanelTests.cpp" />
+    <ClCompile Include="graphics\SwapChain\SwapChainBackgroundPanelTests.cpp" />
     <ClCompile Include="graphics\SwapChain\SCPTestHelper.cpp" />
     <ClCompile Include="hosting\XamlIslandTests.cpp" />
     <ClCompile Include="hosting\WindowlessXamlIslandTests.cpp" />
