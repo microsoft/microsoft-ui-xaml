@@ -38,6 +38,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     }
     class SpecialTreeViewNode : TreeViewNode { }
 
+    // Picks TemplateA or TemplateB from the first letter of a TreeViewItemSource's Content ("A.12" -> TemplateA).
+    partial class TreeViewKindTemplateSelector : DataTemplateSelector
+    {
+        public DataTemplate TemplateA { get; set; }
+        public DataTemplate TemplateB { get; set; }
+
+        protected override DataTemplate SelectTemplateCore(object item)
+        {
+            var source = item as TreeViewItemSource;
+            if (source == null) return null;
+            return source.Content.StartsWith("A") ? TemplateA : TemplateB;
+        }
+
+        protected override DataTemplate SelectTemplateCore(object item, DependencyObject container)
+        {
+            return SelectTemplateCore(item);
+        }
+    }
+
     [TestClass]
     public partial class TreeViewTests : ApiTestBase
     {
@@ -4327,6 +4346,120 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 items.Add(item);
             }
             return items;
+        }
+
+        // Scenario: Content mode; 100 "A" items followed by 100 "B" items; ItemTemplateSelector returns a DataTemplate
+        //   whose root is a TreeViewItem tagged "A" or "B" (the pattern apps use to bind TreeViewItem.ItemsSource per
+        //   data type). Jump to the end and back, then scroll down step by step, so the panel recycles containers built from
+        //   one template for items that select the other (GitHub #9440, #9189).
+        // Expected: every realized container is the root of the template selected for its item (Tag matches the item's
+        //   kind) and shows that item's content.
+        // Failure means: TreeViewList reused a TreeViewItem created as the root of one DataTemplate for an item that
+        //   selects another template. That container keeps the other template's content and bindings, which show wrong
+        //   data or, with x:Bind, throw an invalid cast and crash the app.
+        [TestMethod]
+        public void TreeViewTemplateSelectorWithTreeViewItemRootsUsesMatchingContainers()
+        {
+            VerifyTemplateSelectorContainersMatchItemsWhileScrolling(templateRootIsTreeViewItem: true);
+        }
+
+        // Scenario: Same as above, but the selected DataTemplates hold a TextBlock (not a TreeViewItem), so TreeViewList
+        //   generates the TreeViewItem containers and applies the selected template as their ContentTemplate.
+        // Expected: every realized container's ContentTemplateRoot comes from the template selected for its item.
+        // Failure means: container recycling no longer re-applies the selected template to recycled TreeViewItems.
+        [TestMethod]
+        public void TreeViewTemplateSelectorWithContentTemplatesUsesMatchingTemplates()
+        {
+            VerifyTemplateSelectorContainersMatchItemsWhileScrolling(templateRootIsTreeViewItem: false);
+        }
+
+        private void VerifyTemplateSelectorContainersMatchItemsWhileScrolling(bool templateRootIsTreeViewItem)
+        {
+            const int itemsPerKind = 100;
+            TreeViewList listControl = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                Func<string, DataTemplate> makeTemplate = (kind) => (DataTemplate)XamlReader.Load(templateRootIsTreeViewItem ?
+                    $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                           <TreeViewItem Tag='{kind}' ItemsSource='{{Binding Children}}' Content='{{Binding Content}}'/>
+                       </DataTemplate>" :
+                    $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                           <TextBlock Tag='{kind}' Text='{{Binding Content}}'/>
+                       </DataTemplate>");
+
+                var items = new ObservableCollection<TreeViewItemSource>();
+                foreach (var kind in new[] { "A", "B" })
+                {
+                    for (int i = 0; i < itemsPerKind; i++)
+                    {
+                        items.Add(new TreeViewItemSource() { Content = $"{kind}.{i}" });
+                    }
+                }
+
+                var treeView = new TreeView() {
+                    Width = 400,
+                    Height = 400,
+                    ItemTemplateSelector = new TreeViewKindTemplateSelector() { TemplateA = makeTemplate("A"), TemplateB = makeTemplate("B") },
+                    ItemsSource = items
+                };
+                Content = treeView;
+                Content.UpdateLayout();
+                listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+            });
+            IdleSynchronizer.Wait();
+
+            Action<string> verifyRealizedContainers = (step) =>
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    int realizedCount = 0;
+                    for (int i = 0; i < listControl.Items.Count; i++)
+                    {
+                        var container = listControl.ContainerFromIndex(i) as TreeViewItem;
+                        if (container == null) continue;
+                        realizedCount++;
+
+                        var item = (TreeViewItemSource)listControl.Items[i];
+                        var expectedKind = item.Content.Substring(0, 1);
+                        var templateRoot = templateRootIsTreeViewItem ? container : container.ContentTemplateRoot as FrameworkElement;
+                        Verify.AreEqual(expectedKind, templateRoot?.Tag as string,
+                            $"{step}: the container of item '{item.Content}' (index {i}) must come from template {expectedKind}");
+                        if (templateRootIsTreeViewItem)
+                        {
+                            Verify.AreEqual(item.Content, container.Content as string, $"{step}: content of item at index {i}");
+                        }
+                    }
+                    Verify.IsGreaterThan(realizedCount, 0, $"{step}: some containers are realized");
+                });
+            };
+
+            Action<Func<ScrollViewer, double>, string> scrollTo = (getOffset, step) =>
+            {
+                double expectedOffset = 0;
+                RunOnUIThread.Execute(() =>
+                {
+                    var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                    expectedOffset = getOffset(scrollViewer);
+                    scrollViewer.ChangeView(null, expectedOffset, null, true /* disableAnimation */);
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                    Verify.IsLessThan(Math.Abs(scrollViewer.VerticalOffset - expectedOffset), 1.0, $"{step}: the list scrolled");
+                });
+                verifyRealizedContainers(step);
+            };
+
+            verifyRealizedContainers("initial");
+            // Jump from the A block to the end of the B block and back, then walk down one viewport at a time.
+            scrollTo((sv) => sv.ScrollableHeight, "after jumping to the end");
+            scrollTo((sv) => 0, "after jumping back to the top");
+            for (int step = 1; step <= 12; step++)
+            {
+                scrollTo((sv) => Math.Min(sv.ScrollableHeight, sv.VerticalOffset + 300), $"after scrolling down step {step}");
+            }
         }
 
         private bool IsMultiSelectCheckBoxChecked(TreeView tree, TreeViewNode node)
