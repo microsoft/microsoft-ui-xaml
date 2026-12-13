@@ -2011,6 +2011,70 @@ void ScrollView::OnKeyDown(winrt::KeyRoutedEventArgs const& e)
     }
 }
 
+void ScrollView::OnPointerWheelChanged(winrt::PointerRoutedEventArgs const& args)
+{
+    __super::OnPointerWheelChanged(args);
+
+    if (args.Handled() ||
+        !m_scrollPresenter ||
+        IsInputKindIgnored(winrt::ScrollingInputKinds::MouseWheel) ||
+        (args.KeyModifiers() & winrt::VirtualKeyModifiers::Control) == winrt::VirtualKeyModifiers::Control)
+    {
+        return;
+    }
+
+    // The ScrollPresenter's InteractionTracker only maps the vertical mouse wheel to vertical scrolling.
+    // Like ScrollViewer, scroll horizontally instead when the content can only scroll horizontally.
+    if (ComputedVerticalScrollMode() != winrt::ScrollingScrollMode::Disabled ||
+        ComputedHorizontalScrollMode() != winrt::ScrollingScrollMode::Enabled)
+    {
+        return;
+    }
+
+    const auto pointerPointProperties = args.GetCurrentPoint(*this).Properties();
+    const int32_t mouseWheelDelta = pointerPointProperties.MouseWheelDelta();
+
+    SCROLLVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH_INT, METH_NAME, this, mouseWheelDelta);
+
+    if (pointerPointProperties.IsHorizontalMouseWheel() || mouseWheelDelta == 0)
+    {
+        return;
+    }
+
+    // Each wheel notch (delta of 120) scrolls 15% of the viewport, like the Left/Right arrow keys.
+    // A notch down (negative delta) moves forward, increasing HorizontalOffset.
+    static constexpr double s_scrollProportionPerNotch = 0.15;
+    static constexpr double s_mouseWheelDeltaPerNotch = 120.0;
+    constexpr double offsetEpsilon = 0.001;
+
+    const auto scrollPresenter = m_scrollPresenter.get().as<winrt::ScrollPresenter>();
+    const double horizontalOffset = scrollPresenter.HorizontalOffset();
+    const double scrollableWidth = ScrollableWidth();
+    const double scrollAmount = scrollPresenter.ActualWidth() * s_scrollProportionPerNotch * std::abs(mouseWheelDelta) / s_mouseWheelDeltaPerNotch;
+
+    if (mouseWheelDelta < 0)
+    {
+        if (horizontalOffset >= scrollableWidth - offsetEpsilon)
+        {
+            return;
+        }
+
+        // Do not overbounce: limit the offset change to the remaining scrollable width.
+        DoScroll(std::min(scrollAmount, scrollableWidth + offsetEpsilon - horizontalOffset), winrt::Orientation::Horizontal);
+    }
+    else
+    {
+        if (horizontalOffset <= offsetEpsilon)
+        {
+            return;
+        }
+
+        DoScroll(-std::min(scrollAmount, horizontalOffset + offsetEpsilon), winrt::Orientation::Horizontal);
+    }
+
+    args.Handled(true);
+}
+
 void ScrollView::HandleKeyDownForStandardScroll(winrt::KeyRoutedEventArgs args)
 {
     SCROLLVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH_STR, METH_NAME, this, TypeLogging::KeyRoutedEventArgsToString(args).c_str());
