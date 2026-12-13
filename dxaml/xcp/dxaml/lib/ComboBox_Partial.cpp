@@ -1486,9 +1486,18 @@ _Check_return_ HRESULT ComboBox::OnSelectionChanged(
 
         // When ComboBox is Editable we need to keep track of the restore index as soon as selection changes, not only
         // on Open as non-editable ComboBox does. This allows us to revert when Selection Trigger is set to Always.
-        if (IsEditable())
+        // Items inserted or removed before the selected item only shift SelectedIndex; the selected item is unchanged,
+        // so there is no selection to revert, and oldSelectedIndex would now point at a different item.
+        if (IsEditable() && !m_restoreIndexSet)
         {
-            if (!m_restoreIndexSet)
+            bool isSameItem = false;
+
+            if (oldSelectedIndex >= 0 && newSelectedIndex >= 0)
+            {
+                IFC_RETURN(PropertyValue::AreEqual(pOldSelectedItem, pNewSelectedItem, &isSameItem));
+            }
+
+            if (!isSameItem)
             {
                 m_restoreIndexSet = true;
                 m_indexToRestoreOnCancel = oldSelectedIndex;
