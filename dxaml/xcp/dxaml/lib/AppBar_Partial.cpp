@@ -1800,21 +1800,21 @@ AppBar::PositionLTEs()
         ctl::ComPtr<xaml_media::IGeneralTransform> transform;
         IFC_RETURN(TransformToVisual(parent.Cast<UIElement>(), &transform));
 
-        // The LTE applies the same RTL flip as we do (CLayoutTransitionElement::GetShouldFlipRTL forwards to us),
-        // so its destination offset must be our unflipped left edge. When our flow direction differs from our
-        // parent's, we are mirrored in place, so our point (0,0) maps to our right edge and (ActualWidth,0) to our left edge.
+        wf::Point offset = {};
+        IFC_RETURN(transform->TransformPoint({ 0, 0 }, &offset));
+
+        // The LTE applies the same RTL flip as we do (CLayoutTransitionElement::GetShouldFlipRTL forwards to us).
+        // When our flow direction differs from our parent's, we are mirrored in place: the flip adds our width to X
+        // in our parent's space, so remove it here or the LTE would add it a second time.
         bool shouldFlipRTL = false;
         bool shouldFlipRTLInPlace = false;
-        static_cast<CUIElement*>(GetHandle())->GetShouldFlipRTL(&shouldFlipRTL, &shouldFlipRTLInPlace);
+        CUIElement* element = static_cast<CUIElement*>(GetHandle());
+        element->GetShouldFlipRTL(&shouldFlipRTL, &shouldFlipRTLInPlace);
 
-        wf::Point origin = {};
         if (shouldFlipRTL && shouldFlipRTLInPlace)
         {
-            origin.X = static_cast<CUIElement*>(GetHandle())->GetActualWidth();
+            offset.X -= element->GetActualWidth();
         }
-
-        wf::Point offset = {};
-        IFC_RETURN(transform->TransformPoint(origin, &offset));
 
         IFC_RETURN(CoreImports::LayoutTransitionElement_SetDestinationOffset(m_layoutTransitionElement, offset.X, offset.Y));
     }
