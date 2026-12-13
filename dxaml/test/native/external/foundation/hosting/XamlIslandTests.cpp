@@ -26,6 +26,7 @@
 #include <detours.h>
 #include <intrin.h>
 #include <utility>
+#include <GeneratedClassProbe.h>
 
 using namespace Microsoft::UI;
 using namespace Microsoft::UI::Composition;
@@ -648,6 +649,8 @@ void XamlIslandTests::ValidateXamlShutdownCompletedOnThreadWithDeferral()
                         VERIFY_IS_FALSE(didWxm2RaiseEvent);
                         didWxm1RaiseEvent = true;
 
+                        // XamlShutdownCompletedOnThreadEventArgs.g.h: internal class IID of the generated class.
+                        ProbeGeneratedClass(args, L"{c21339b3-e8f2-42b1-b5fc-335b78e66879}");
                         deferral = args->GetDispatcherQueueDeferral();
                     });
 
