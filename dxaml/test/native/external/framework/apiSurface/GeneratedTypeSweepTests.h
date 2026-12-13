@@ -45,7 +45,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SweepInternalAndPrivateRoutes)
-            TEST_METHOD_PROPERTY(L"Description", L"Inspects objects that only dedicated routes reach: internal classes created from markup with a using:Microsoft.UI.Xaml.Internal namespace, boxes of enums no public property uses (also unboxed by internal properties), command binding expressions, collection change args, a composed NavigationTransitionInfo's storyboards, a ListView's container recycling context, mouse manipulation inertia and a XamlIsland.")
+            TEST_METHOD_PROPERTY(L"Description", L"Inspects objects that only dedicated routes reach: internal classes created from markup with a using:Microsoft.UI.Xaml.Internal namespace, boxes of enums no public property uses (also unboxed by internal properties), command binding expressions, collection change args, a composed NavigationTransitionInfo's storyboards, a ListView's container recycling context, a failed Frame navigation, bitmap and SVG image source events, mouse manipulation inertia and a XamlIsland.")
         END_TEST_METHOD()
     };
 } } } } } }

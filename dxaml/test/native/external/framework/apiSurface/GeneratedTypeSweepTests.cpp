@@ -5,6 +5,7 @@
 #include "GeneratedTypeSweepTests.h"
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
+#include <DisableErrorReportingScopeGuard.h>
 #include <WindowAutoCloser.h>
 #include <collection.h>
 #include <wrl.h>
@@ -18,6 +19,7 @@
 
 #include "GeneratedTypeSweepTable.h"
 
+#include <atomic>
 #include <functional>
 #include <map>
 #include <set>
@@ -2315,6 +2317,72 @@ void GeneratedTypeSweepTests::SweepInternalAndPrivateRoutes()
         }
         LOG_OUTPUT(L"StopRecycling returned %s", HResultText(recycling->StopRecycling()).c_str());
     });
+
+    // A failure in a Navigated handler is reported through Frame.NavigationFailed.
+    {
+        DisableErrorReportingScopeGuard disableErrorReporting;
+        runStep(L"Frame.NavigationFailed", [&]()
+        {
+            auto frame = ref new xaml_controls::Frame();
+            frame->Navigated += ref new xaml_navigation::NavigatedEventHandler(
+                [](Platform::Object^, xaml_navigation::NavigationEventArgs^)
+                {
+                    throw ref new Platform::NotImplementedException();
+                });
+            frame->NavigationFailed += ref new xaml_navigation::NavigationFailedEventHandler(
+                [context](Platform::Object^, xaml_navigation::NavigationFailedEventArgs^ args)
+                {
+                    args->Handled = true;
+                    context->Inspect(reinterpret_cast<IInspectable*>(args), L"Frame.NavigationFailed");
+                });
+            root->Children->Append(frame);
+            wxaml_interop::TypeName pageType = { L"Microsoft.UI.Xaml.Controls.Page", wxaml_interop::TypeKind::Metadata };
+            Attempt(L"Frame.Navigate", [&]() { frame->Navigate(pageType, L"page"); });
+        });
+    }
+
+    // Image sources that load from the test package: a bitmap reports its download progress, an SVG is opened.
+    auto imageEvents = std::make_shared<std::atomic<int>>(0);
+    runStep(L"image source events", [&]()
+    {
+        auto bitmap = ref new xaml_imaging::BitmapImage();
+        bitmap->DownloadProgress += ref new xaml_imaging::DownloadProgressEventHandler(
+            [context](Platform::Object^, xaml_imaging::DownloadProgressEventArgs^ args)
+            {
+                context->Inspect(reinterpret_cast<IInspectable*>(args), L"BitmapImage.DownloadProgress");
+            });
+        bitmap->ImageOpened += ref new xaml::RoutedEventHandler([imageEvents](Platform::Object^, xaml::RoutedEventArgs^) { ++*imageEvents; });
+        bitmap->ImageFailed += ref new xaml::ExceptionRoutedEventHandler([imageEvents](Platform::Object^, xaml::ExceptionRoutedEventArgs^) { ++*imageEvents; });
+        bitmap->UriSource = ref new wf::Uri(L"ms-appx:///resources/native/external/foundation/graphics/image/rainier_2048x1536.png");
+        auto bitmapImage = ref new xaml_controls::Image();
+        bitmapImage->Width = 40;
+        bitmapImage->Height = 30;
+        bitmapImage->Source = bitmap;
+        root->Children->Append(bitmapImage);
+
+        auto svg = ref new xaml_imaging::SvgImageSource();
+        svg->Opened += ref new wf::TypedEventHandler<xaml_imaging::SvgImageSource^, xaml_imaging::SvgImageSourceOpenedEventArgs^>(
+            [context, imageEvents](xaml_imaging::SvgImageSource^, xaml_imaging::SvgImageSourceOpenedEventArgs^ args)
+            {
+                ++*imageEvents;
+                context->Inspect(reinterpret_cast<IInspectable*>(args), L"SvgImageSource.Opened");
+            });
+        svg->OpenFailed += ref new wf::TypedEventHandler<xaml_imaging::SvgImageSource^, xaml_imaging::SvgImageSourceFailedEventArgs^>(
+            [imageEvents](xaml_imaging::SvgImageSource^, xaml_imaging::SvgImageSourceFailedEventArgs^) { ++*imageEvents; });
+        svg->UriSource = ref new wf::Uri(L"ms-appx:///resources/native/external/foundation/graphics/image/msft.svg");
+        auto svgImage = ref new xaml_controls::Image();
+        svgImage->Width = 40;
+        svgImage->Height = 30;
+        svgImage->Source = svg;
+        root->Children->Append(svgImage);
+    });
+    // Decoding is asynchronous: wait (bounded) until both images reported opened or failed.
+    for (int i = 0; i < 20 && imageEvents->load() < 2; ++i)
+    {
+        TestServices::WindowHelper->WaitForIdle();
+        ::Sleep(100);
+    }
+    LOG_OUTPUT(L"Image source events: %d of 2", imageEvents->load());
 
     // A mouse manipulation with translation inertia.
     LOG_OUTPUT(L"Step: mouse manipulation");

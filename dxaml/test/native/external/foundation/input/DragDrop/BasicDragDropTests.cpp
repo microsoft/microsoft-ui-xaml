@@ -683,7 +683,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 {
                     LOG_OUTPUT(L"Rectangle DragStarting event");
 
-                    // DragUI.g.h: internal class IID of the generated DragUI class.
+                    // Internal class IIDs of the generated DragStartingEventArgs and DragUI classes (DragStartingEventArgs.g.h, DragUI.g.h).
+                    ProbeGeneratedClass(args, L"{200f072c-dafb-4cd3-a06b-8093ca146825}");
                     ProbeGeneratedClass(args->DragUI, L"{f994a62f-b072-4e48-a337-ea367bc1a208}");
                     args->Data->SetText(L"One Two Three");
                     args->Data->RequestedOperation = DataPackageOperation::Copy | DataPackageOperation::Move | DataPackageOperation::Link;
@@ -694,6 +695,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 {
                     LOG_OUTPUT(L"Rectangle DropCompleted event");
 
+                    // DropCompletedEventArgs.g.h: internal class IID of the generated DropCompletedEventArgs class.
+                    ProbeGeneratedClass(args, L"{7c1a59cb-0f5d-4604-9017-2cc8227b0fd5}");
                     VERIFY_ARE_EQUAL(DataPackageOperation::Move, args->DropResult);
                     rectDropCompletedEvent->Set();
                 }));
@@ -706,7 +709,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     auto border = dynamic_cast<Border^>(sender);
                     VERIFY_IS_NOT_NULL(border);
 
-                    // DragUIOverride.g.h: internal class IID of the generated DragUIOverride class.
+                    // Internal class IIDs of the generated DragEventArgs and DragUIOverride classes (DragEventArgs.g.h, DragUIOverride.g.h).
+                    ProbeGeneratedClass(args, L"{9c6b4e13-b6b8-45f9-8a1b-250371c0aeae}");
                     ProbeGeneratedClass(args->DragUIOverride, L"{a1fcdb3c-2a9e-488a-a3e6-3ac7db0e1cfa}");
                     args->AcceptedOperation = DataPackageOperation::Copy;
 
