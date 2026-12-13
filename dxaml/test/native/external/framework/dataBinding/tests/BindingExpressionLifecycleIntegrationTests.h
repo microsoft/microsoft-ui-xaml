@@ -46,6 +46,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(UpdateSourceWithUnresolvedPathIsNoOp)
             TEST_METHOD_PROPERTY(L"Description", L"BindingExpression.UpdateSource on a TwoWay Explicit binding whose path does not exist on the source does not throw and changes neither the source nor the target, while the same call on a binding with a resolvable path writes the target value to the source.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ExpressionKeptAfterTargetReleaseIgnoresSourceChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"A BindingExpression that the app keeps after releasing its target element stays inert: while the target is alive a source change updates it, and after the target is gone, changes of a DependencyObject source property and of a CollectionViewSource's Source are ignored without throwing, and the expressions still report their DataItem.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

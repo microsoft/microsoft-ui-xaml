@@ -31,6 +31,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"currently active VisualState changes nothing, that assigning its Value applies it without another GoToState, "
                 L"and that a setter given a Value while its state is inactive is only applied once that state is entered.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SetterWhoseTargetWasReleasedIsSkippedOnStateChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"A setter added to the active VisualState whose explicit target element the app then releases does not break later state changes: leaving and re-entering the state succeeds and the state's other setter is still unapplied and applied, whether the state is left in the same UI turn as the release or after XAML went idle.")
+        END_TEST_METHOD()
     };
 
 } } } } }

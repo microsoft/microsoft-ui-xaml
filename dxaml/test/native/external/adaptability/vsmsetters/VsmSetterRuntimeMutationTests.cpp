@@ -358,4 +358,76 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void VsmSetterRuntimeMutationTests::SetterWhoseTargetWasReleasedIsSkippedOnStateChanges()
+    {
+        TestCleanupWrapper cleanup;
+
+        for (bool leaveInSameTurn : { true, false })
+        {
+            LOG_OUTPUT(L"Leave State1 %s", leaveInSameTurn ? L"in the turn that releases the target" : L"after XAML went idle");
+            UserControl^ root = nullptr;
+            Border^ border = nullptr;
+            VisualStateGroup^ group = nullptr;
+
+            RunStepOnUIThread(L"Load", [&]()
+            {
+                root = safe_cast<UserControl^>(XamlReader::Load(StringReference(c_heightStateMarkup)));
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunStepOnUIThread(L"Target a detached Border from State1 and release it", [&]()
+            {
+                border = safe_cast<Border^>(root->FindName(L"MyBorder"));
+                group = GetOnlyGroup(border);
+                auto state1 = FindState(group, L"State1");
+
+                // The released element is only referenced by this scope and by the setter's TargetPropertyPath.
+                auto releasedTarget = ref new Border();
+                auto setter = ref new Setter();
+                setter->Target = MakeTargetPropertyPath(releasedTarget, L"Width");
+                setter->Value = BoxDouble(33.0);
+                state1->Setters->Append(setter);
+
+                VERIFY_IS_TRUE(VisualStateManager::GoToState(root, L"State1", false));
+                VerifyCurrentState(group, L"State1");
+                VERIFY_ARE_EQUAL(33.0, releasedTarget->Width, L"Positive control: the added setter applies to its target.");
+                VERIFY_ARE_EQUAL(40.0, border->Height);
+
+                setter = nullptr;
+                releasedTarget = nullptr;
+                if (leaveInSameTurn)
+                {
+                    VERIFY_IS_TRUE(VisualStateManager::GoToState(root, L"State2", false));
+                    VerifyCurrentState(group, L"State2");
+                    VERIFY_IS_TRUE(std::isnan(border->Height), L"Leaving State1 unapplies its other setter.");
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunStepOnUIThread(L"Change states after the release", [&]()
+            {
+                auto release = wil::scope_exit([&]()
+                {
+                    group = nullptr;
+                    border = nullptr;
+                    root = nullptr;
+                    TestServices::WindowHelper->WindowContent = nullptr;
+                });
+
+                if (!leaveInSameTurn)
+                {
+                    VERIFY_IS_TRUE(VisualStateManager::GoToState(root, L"State2", false));
+                    VerifyCurrentState(group, L"State2");
+                    VERIFY_IS_TRUE(std::isnan(border->Height), L"Leaving State1 unapplies its other setter.");
+                }
+
+                VERIFY_IS_TRUE(VisualStateManager::GoToState(root, L"State1", false));
+                VerifyCurrentState(group, L"State1");
+                VERIFY_ARE_EQUAL(40.0, border->Height, L"Re-entering State1 applies its other setter again.");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+    }
 } } } } }

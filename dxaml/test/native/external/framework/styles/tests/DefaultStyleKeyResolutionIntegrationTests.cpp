@@ -144,4 +144,97 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void DefaultStyleKeyResolutionIntegrationTests::UnusableGenericXamlOverrideFallsBackToBuiltInStyles()
+    {
+        TestCleanupWrapper cleanup;
+        auto resetOverride = wil::scope_exit([]()
+        {
+            try
+            {
+                RunOnUIThread([]()
+                {
+                    TestServices::Utilities->SetGenericXamlFilePathForMUX(nullptr);
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Failed to reset the generic.xaml override.");
+            }
+        });
+
+        struct StyleFacts
+        {
+            std::wstring templateTargetType;
+            std::wstring templateRootType;
+            ::Windows::UI::Color background{};
+            bool hasSolidBackground = false;
+        };
+
+        // Shows a new Button and reads what its default style produced.
+        auto showButtonAndReadStyle = [](const wchar_t* label) -> StyleFacts
+        {
+            StyleFacts facts;
+            Button^ button = nullptr;
+            RunOnUIThread([&]()
+            {
+                button = ref new Button();
+                button->Content = ref new String(label);
+                auto root = ref new Grid();
+                root->Children->Append(button);
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto release = wil::scope_exit([&]()
+                {
+                    button = nullptr;
+                    TestServices::WindowHelper->WindowContent = nullptr;
+                });
+                VERIFY_IS_NOT_NULL(button->Template, label);
+                facts.templateTargetType = SafeData(button->Template->TargetType.Name);
+                VERIFY_ARE_EQUAL(1, VisualTreeHelper::GetChildrenCount(button), L"The default template must have been applied.");
+                facts.templateRootType = GetTypeFullName(VisualTreeHelper::GetChild(button, 0));
+                auto background = dynamic_cast<SolidColorBrush^>(button->Background);
+                facts.hasSolidBackground = (background != nullptr);
+                if (background)
+                {
+                    facts.background = background->Color;
+                }
+                LOG_OUTPUT(L"%s: template for '%s', root '%s'", label, facts.templateTargetType.c_str(), facts.templateRootType.c_str());
+                LogColor(label, facts.background);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            return facts;
+        };
+
+        const StyleFacts expected = showButtonAndReadStyle(L"Built-in");
+        VERIFY_IS_TRUE(expected.hasSolidBackground, L"The built-in Button style sets a solid Background.");
+
+        // None of these is a readable XAML file for the override: an indexed package file that is not deployed with the
+        // test package, an indexed resource embedded in the resource index (no file path), and a deployed test file that
+        // is not an indexed package resource.
+        const wchar_t* const overrides[] =
+        {
+            L"ms-appx:///Microsoft.UI.Xaml/Assets/map.html",
+            L"ms-appx:///Microsoft.UI.Xaml/Themes/generic.xbf",
+            L"ms-appx:///resources/native/framework/resourceLoading/genericred.xaml",
+        };
+        for (auto overrideUri : overrides)
+        {
+            LOG_OUTPUT(L"generic.xaml override: %s", overrideUri);
+            RunOnUIThread([&]()
+            {
+                // Clearing the override drops the cached framework styles, so the next control loads them again.
+                TestServices::Utilities->SetGenericXamlFilePathForMUX(nullptr);
+                TestServices::Utilities->SetGenericXamlFilePathForMUX(ref new String(overrideUri));
+            });
+
+            const StyleFacts actual = showButtonAndReadStyle(overrideUri);
+            VERIFY_IS_TRUE(expected.templateTargetType == actual.templateTargetType, L"The built-in Button template must be used.");
+            VERIFY_IS_TRUE(expected.templateRootType == actual.templateRootType, L"The template root must be the built-in one.");
+            VERIFY_IS_TRUE(actual.hasSolidBackground, L"The built-in Background setter must be applied.");
+            VERIFY_IS_TRUE(AreColorsEqual(expected.background, actual.background), L"The Background must be the built-in one.");
+        }
+    }
 } } } } } }

@@ -26,6 +26,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(SetterThemeResourceValueCanBeAssignedToObjectProperty)
             TEST_METHOD_PROPERTY(L"Description", L"On both parser routes, the Value read from a Style setter defined with {ThemeResource} can be assigned to an Object-typed property (FrameworkElement.Tag) and reads back as the same object.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ThemeResourceInTemplateResolvesFromDefinitionScope)
+            TEST_METHOD_PROPERTY(L"Description", L"On both parser routes, a DataTemplate whose content uses {ThemeResource} for resources defined next to the template (a RotateTransform, which can only have one parent, and a brush) still resolves them when the template is applied in another tree where those keys are not in scope: the template content gets the defining dictionary's own resource objects.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

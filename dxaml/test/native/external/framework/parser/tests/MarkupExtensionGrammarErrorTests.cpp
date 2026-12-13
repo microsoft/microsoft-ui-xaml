@@ -223,4 +223,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void MarkupExtensionGrammarErrorTests::VerifyNestedMarkupExtensionAsPositionalBindingPath()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Text parser route only: on the binary (XBFv2) route a nested markup extension in positional position
+        // terminates the process on checked builds (an assert in the binary writer) instead of loading or failing.
+        // Restore the binary route here once that is fixed.
+        RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, false);
+
+        RunOnUIThread([&]()
+        {
+            auto nested = TryLoad(MakeTextBlockMarkup(L"Text", L"{Binding {x:Null}}"));
+            VERIFY_IS_FALSE(nested.threw, L"A nested markup extension is a valid positional Binding argument.");
+            auto reference = TryLoad(MakeTextBlockMarkup(L"Text", L"{Binding}"));
+            VERIFY_IS_FALSE(reference.threw);
+
+            auto nestedText = dynamic_cast<TextBlock^>(nested.root);
+            auto referenceText = dynamic_cast<TextBlock^>(reference.root);
+            VERIFY_IS_NOT_NULL(nestedText);
+            VERIFY_IS_NOT_NULL(referenceText);
+
+            auto expression = nestedText->GetBindingExpression(TextBlock::TextProperty);
+            VERIFY_IS_NOT_NULL(expression, L"Text must be bound.");
+            auto path = expression->ParentBinding->Path;
+            const wchar_t* pathText = (path == nullptr || path->Path == nullptr) ? L"" : path->Path->Data();
+            LOG_OUTPUT(L"Path of '{Binding {x:Null}}': '%s'", pathText);
+            VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(wcslen(pathText)), L"An x:Null positional argument leaves the Binding without a path.");
+
+            for (auto dataContext : { L"first", L"second" })
+            {
+                nestedText->DataContext = ref new String(dataContext);
+                referenceText->DataContext = ref new String(dataContext);
+                LOG_OUTPUT(L"DataContext '%s': nested '%s', reference '%s'", dataContext, nestedText->Text->Data(), referenceText->Text->Data());
+                VERIFY_ARE_EQUAL(0, String::CompareOrdinal(ref new String(dataContext), nestedText->Text), L"The binding shows the DataContext itself.");
+                VERIFY_ARE_EQUAL(0, String::CompareOrdinal(referenceText->Text, nestedText->Text), L"Same result as '{Binding}'.");
+            }
+        });
+    }
 } } } } } }

@@ -266,4 +266,70 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void ThemeResourceTextRouteIntegrationTests::ThemeResourceInTemplateResolvesFromDefinitionScope()
+    {
+        TestCleanupWrapper cleanup;
+
+        for (bool enforceXbfV2Stream : { true, false })
+        {
+            RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, enforceXbfV2Stream);
+            LOG_OUTPUT(L"Parser route: EnforceXbfV2Stream=%s", enforceXbfV2Stream ? L"true" : L"false");
+
+            Grid^ definitions = nullptr;
+            ContentControl^ host = nullptr;
+            RunOnUIThread([&]()
+            {
+                // The template and the resources it references are defined in a dictionary that is never part of the
+                // tree in which the template is applied.
+                definitions = safe_cast<Grid^>(XamlReader::Load(
+                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"<Grid.Resources>"
+                    L"<RotateTransform x:Key='TemplateRotation' Angle='5'/>"
+                    L"<SolidColorBrush x:Key='TemplateBrush' Color='Red'/>"
+                    L"<DataTemplate x:Key='Template'>"
+                    L"<Border Width='10' Height='10' RenderTransform='{ThemeResource TemplateRotation}' Background='{ThemeResource TemplateBrush}'/>"
+                    L"</DataTemplate>"
+                    L"</Grid.Resources></Grid>"));
+
+                host = ref new ContentControl();
+                host->ContentTemplate = safe_cast<DataTemplate^>(definitions->Resources->Lookup(StringReference(L"Template")));
+                host->Content = L"content";
+                auto root = ref new Grid();
+                root->Children->Append(host);
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto release = wil::scope_exit([&]()
+                {
+                    host = nullptr;
+                    definitions = nullptr;
+                    TestServices::WindowHelper->WindowContent = nullptr;
+                });
+
+                auto expectedRotation = definitions->Resources->Lookup(StringReference(L"TemplateRotation"));
+                auto expectedBrush = definitions->Resources->Lookup(StringReference(L"TemplateBrush"));
+
+                VERIFY_IS_TRUE(VisualTreeHelper::GetChildrenCount(host) > 0, L"The template must have been applied.");
+                auto presenter = VisualTreeHelper::GetChild(host, 0);
+                VERIFY_IS_TRUE(VisualTreeHelper::GetChildrenCount(presenter) > 0);
+                auto border = dynamic_cast<Border^>(VisualTreeHelper::GetChild(presenter, 0));
+                VERIFY_IS_NOT_NULL(border, L"The template content is a Border.");
+
+                auto rotation = dynamic_cast<RotateTransform^>(border->RenderTransform);
+                VERIFY_IS_NOT_NULL(rotation, L"RenderTransform must resolve to the template's RotateTransform resource.");
+                LOG_OUTPUT(L"Resolved rotation angle: %f", rotation->Angle);
+                VERIFY_ARE_EQUAL(5.0, rotation->Angle);
+                VERIFY_IS_TRUE(AreSameObject(expectedRotation, rotation), L"The template content gets the defining dictionary's RotateTransform.");
+
+                auto brush = dynamic_cast<SolidColorBrush^>(border->Background);
+                VERIFY_IS_NOT_NULL(brush, L"Background must resolve to the template's brush resource.");
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Red, brush->Color);
+                VERIFY_IS_TRUE(AreSameObject(expectedBrush, brush), L"The template content gets the defining dictionary's brush.");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+    }
 } } } } } }

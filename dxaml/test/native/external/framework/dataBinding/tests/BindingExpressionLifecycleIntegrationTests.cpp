@@ -7,6 +7,7 @@
 #include <RuntimeEnabledFeatureOverride.h>
 #include <CustomPropertySupport.h>
 #include <cmath>
+#include <collection.h>
 #include "BindingExpressionLifecycleIntegrationTests.h"
 
 using namespace Platform;
@@ -712,4 +713,69 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void BindingExpressionLifecycleIntegrationTests::ExpressionKeptAfterTargetReleaseIgnoresSourceChanges()
+    {
+        TestCleanupWrapper cleanup;
+
+        Border^ source = nullptr;
+        CollectionViewSource^ viewSource = nullptr;
+        BindingExpression^ sourceExpression = nullptr;
+        BindingExpression^ viewExpression = nullptr;
+
+        RunOnUIThreadChecked(L"Bind two detached TextBlocks", [&]()
+        {
+            source = ref new Border();
+            source->Tag = L"first";
+            auto items = ref new Platform::Collections::Vector<Platform::Object^>();
+            items->Append(L"item");
+            viewSource = ref new CollectionViewSource();
+            viewSource->Source = items;
+
+            // The targets only live in this scope; the test keeps nothing but their binding expressions.
+            auto sourceTarget = ref new TextBlock();
+            auto sourceBinding = MakeBinding(L"Tag");
+            sourceBinding->Source = source;
+            sourceTarget->SetBinding(TextBlock::TextProperty, sourceBinding);
+            VERIFY_ARE_EQUAL(0, String::CompareOrdinal(L"first", sourceTarget->Text));
+
+            // Positive control: while the target is alive, a source change reaches it.
+            source->Tag = L"second";
+            VERIFY_ARE_EQUAL(0, String::CompareOrdinal(L"second", sourceTarget->Text), L"A live binding follows the source.");
+
+            auto viewTarget = ref new TextBlock();
+            auto viewBinding = MakeBinding(nullptr);
+            viewBinding->Source = viewSource;
+            viewTarget->SetBinding(FrameworkElement::TagProperty, viewBinding);
+
+            sourceExpression = sourceTarget->GetBindingExpression(TextBlock::TextProperty);
+            viewExpression = viewTarget->GetBindingExpression(FrameworkElement::TagProperty);
+            VERIFY_IS_NOT_NULL(sourceExpression);
+            VERIFY_IS_NOT_NULL(viewExpression);
+        });
+
+        // Let XAML finish releasing the targets.
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThreadChecked(L"Change the sources after the targets are gone", [&]()
+        {
+            auto release = wil::scope_exit([&]()
+            {
+                sourceExpression = nullptr;
+                viewExpression = nullptr;
+                viewSource = nullptr;
+                source = nullptr;
+            });
+
+            source->Tag = L"third";
+            auto items = ref new Platform::Collections::Vector<Platform::Object^>();
+            items->Append(L"other item");
+            viewSource->Source = items;
+
+            VERIFY_IS_TRUE(AreSameObject(source, sourceExpression->DataItem), L"The expression still reports its source.");
+            VERIFY_IS_NOT_NULL(viewExpression->DataItem, L"The CollectionViewSource expression still reports a data item.");
+            LOG_OUTPUT(L"Source changes after the targets were released were ignored without an exception.");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
 } } } } } }

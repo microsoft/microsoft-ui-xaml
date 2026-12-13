@@ -42,6 +42,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(BindingFailedTraceReportsTargetNameAndNullValues)
             TEST_METHOD_PROPERTY(L"Description", L"With binding tracing forced, a conversion failure on a named target reports the target's x:Name, a converter that returns null for a Double target property reports a value of type 'null'; each target falls back to its property default. Runs on both parser routes.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ThemeChangeLosingFallbackThemeResourceKeepsValue)
+            TEST_METHOD_PROPERTY(L"Description", L"On both parser routes, a binding that shows its FallbackValue, given as a {ThemeResource}, keeps showing the last resolved value without throwing when the element's theme changes to a theme dictionary that no longer contains the key.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

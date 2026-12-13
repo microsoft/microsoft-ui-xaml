@@ -682,4 +682,58 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
     }
 
+    void BindingConversionFailureIntegrationTests::ThemeChangeLosingFallbackThemeResourceKeepsValue()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        RunOnBothParserRoutes([&]()
+        {
+            Grid^ root = nullptr;
+            Microsoft::UI::Xaml::Shapes::Rectangle^ rectangle = nullptr;
+            RunOnUIThreadChecked(L"Load", [&]()
+            {
+                // The binding has no source, so it shows its FallbackValue, a theme resource defined for both themes.
+                root = safe_cast<Grid^>(XamlReader::Load(
+                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' RequestedTheme='Light'>"
+                    L"<Grid.Resources><ResourceDictionary><ResourceDictionary.ThemeDictionaries>"
+                    L"<ResourceDictionary x:Key='Light'><SolidColorBrush x:Key='FallbackBrush' Color='Red'/></ResourceDictionary>"
+                    L"<ResourceDictionary x:Key='Dark'><SolidColorBrush x:Key='FallbackBrush' Color='Blue'/></ResourceDictionary>"
+                    L"</ResourceDictionary.ThemeDictionaries></ResourceDictionary></Grid.Resources>"
+                    L"<Rectangle x:Name='rectangle' Width='10' Height='10' Fill='{Binding NoSuchPath, FallbackValue={ThemeResource FallbackBrush}}'/></Grid>"));
+                rectangle = safe_cast<Microsoft::UI::Xaml::Shapes::Rectangle^>(root->FindName(L"rectangle"));
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThreadChecked(L"Remove the Dark resource and switch to Dark", [&]()
+            {
+                auto before = dynamic_cast<SolidColorBrush^>(rectangle->Fill);
+                VERIFY_IS_NOT_NULL(before, L"The fallback brush is shown.");
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Red, before->Color, L"The Light fallback brush is shown.");
+
+                auto dark = safe_cast<ResourceDictionary^>(root->Resources->ThemeDictionaries->Lookup(StringReference(L"Dark")));
+                dark->Remove(StringReference(L"FallbackBrush"));
+                VERIFY_IS_FALSE(dark->HasKey(StringReference(L"FallbackBrush")));
+
+                root->RequestedTheme = ElementTheme::Dark;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThreadChecked(L"Read after the theme change", [&]()
+            {
+                auto release = wil::scope_exit([&]()
+                {
+                    rectangle = nullptr;
+                    root = nullptr;
+                });
+
+                VERIFY_ARE_EQUAL(ElementTheme::Dark, root->ActualTheme, L"The theme change happened.");
+                auto after = dynamic_cast<SolidColorBrush^>(rectangle->Fill);
+                VERIFY_IS_NOT_NULL(after, L"The binding still shows a brush.");
+                LOG_OUTPUT(L"Fill after the theme change: A=%u R=%u G=%u B=%u", after->Color.A, after->Color.R, after->Color.G, after->Color.B);
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Red, after->Color, L"Without a Dark resource the last resolved fallback value is kept.");
+            });
+        });
+    }
 } } } } } }

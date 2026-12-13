@@ -28,6 +28,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"missing type, missing value, extra positional argument, trailing comma) produces different diagnoses, and that "
                 L"well-formed named and positional arguments load.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyNestedMarkupExtensionAsPositionalBindingPath)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies on the text parser route that a markup extension nested as the positional argument of a Binding ('{Binding {x:Null}}') is accepted as the Binding's Path: the binding has no path and, like '{Binding}', shows the DataContext itself and follows DataContext changes.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

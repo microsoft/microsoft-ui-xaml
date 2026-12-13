@@ -22,6 +22,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(BuiltInTypeNameDefaultStyleKeyUsesFrameworkStyle)
             TEST_METHOD_PROPERTY(L"Description", L"A Button subclass whose DefaultStyleKey is the boxed TypeName of Button gets the framework Button default style: the same ControlTemplate target type, template root type and default Background as a plain Button.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UnusableGenericXamlOverrideFallsBackToBuiltInStyles)
+            TEST_METHOD_PROPERTY(L"Description", L"When the generic.xaml override path (the hook behind the Microsoft.UI.Xaml.Controls generic.xaml lookup) names a package resource that has no readable XAML file (an indexed file that is not deployed, an embedded resource without a file path, or a deployed file that is not an indexed resource), controls still get the built-in default style: same template target type, template root type and default Background as before the override.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
