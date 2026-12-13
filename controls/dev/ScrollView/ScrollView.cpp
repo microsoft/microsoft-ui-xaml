@@ -2052,6 +2052,8 @@ void ScrollView::OnPointerWheelChanged(winrt::PointerRoutedEventArgs const& args
     const double scrollableWidth = ScrollableWidth();
     const double scrollAmount = scrollPresenter.ActualWidth() * s_scrollProportionPerNotch * std::abs(mouseWheelDelta) / s_mouseWheelDeltaPerNotch;
 
+    double horizontalOffsetDelta = 0.0;
+
     if (mouseWheelDelta < 0)
     {
         if (horizontalOffset >= scrollableWidth - offsetEpsilon)
@@ -2060,7 +2062,7 @@ void ScrollView::OnPointerWheelChanged(winrt::PointerRoutedEventArgs const& args
         }
 
         // Do not overbounce: limit the offset change to the remaining scrollable width.
-        DoScroll(std::min(scrollAmount, scrollableWidth + offsetEpsilon - horizontalOffset), winrt::Orientation::Horizontal);
+        horizontalOffsetDelta = std::min(scrollAmount, scrollableWidth + offsetEpsilon - horizontalOffset);
     }
     else
     {
@@ -2069,8 +2071,16 @@ void ScrollView::OnPointerWheelChanged(winrt::PointerRoutedEventArgs const& args
             return;
         }
 
-        DoScroll(-std::min(scrollAmount, horizontalOffset + offsetEpsilon), winrt::Orientation::Horizontal);
+        horizontalOffsetDelta = -std::min(scrollAmount, horizontalOffset + offsetEpsilon);
     }
+
+    // With animations, DoScroll adds InteractionTracker velocity, whose X axis is the opposite of HorizontalOffset in RightToLeft.
+    if (SharedHelpers::IsAnimationsEnabled() && FlowDirection() == winrt::FlowDirection::RightToLeft)
+    {
+        horizontalOffsetDelta = -horizontalOffsetDelta;
+    }
+
+    DoScroll(horizontalOffsetDelta, winrt::Orientation::Horizontal);
 
     args.Handled(true);
 }

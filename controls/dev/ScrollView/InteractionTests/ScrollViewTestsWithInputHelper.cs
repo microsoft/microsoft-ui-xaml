@@ -412,15 +412,68 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Log.Comment("Rotating the mouse wheel one notch down");
                 InputHelper.RotateWheel(scrollPresenter31, -120);
-                TryWaitForScrollViewManipulationEnd("scrollView31");
+                double horizontalOffset = WaitForHorizontalOffset(offset => offset > 1.0);
 
-                double horizontalOffset;
                 double verticalOffset;
                 float zoomFactor;
                 GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
                 Verify.IsGreaterThan(horizontalOffset, 1.0, "A vertical mouse wheel notch down scrolls the ScrollView horizontally");
                 Verify.AreEqual(0.0, verticalOffset, "VerticalOffset stays 0");
             }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Rotates the vertical mouse wheel over a RightToLeft ScrollView whose VerticalScrollMode is Disabled and verifies a notch down increases HorizontalOffset and a notch up decreases it (#10607).")]
+        public void ScrollHorizontallyWithMouseWheelWhenVerticalScrollModeIsDisabledInRTL()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ScrollView Tests", "navigateToSimpleContents" }))
+            {
+                UIObject img32;
+                ScrollPresenter scrollPresenter32;
+
+                SetupScrollViewTestWithImage("32", out img32, out scrollPresenter32);
+
+                double horizontalOffset;
+                double verticalOffset;
+                float zoomFactor;
+                GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+                Verify.AreEqual(0.0, horizontalOffset, "Precondition: HorizontalOffset is 0");
+
+                Log.Comment("Rotating the mouse wheel one notch down");
+                InputHelper.RotateWheel(scrollPresenter32, -120);
+                double offsetAfterNotchDown = WaitForHorizontalOffset(offset => offset > 1.0);
+                Verify.IsGreaterThan(offsetAfterNotchDown, 1.0, "A vertical mouse wheel notch down increases HorizontalOffset in RightToLeft");
+
+                Log.Comment("Rotating the mouse wheel one notch up");
+                InputHelper.RotateWheel(scrollPresenter32, 120);
+                double offsetAfterNotchUp = WaitForHorizontalOffset(offset => offset < offsetAfterNotchDown);
+                Verify.IsLessThan(offsetAfterNotchUp, offsetAfterNotchDown, "A vertical mouse wheel notch up decreases HorizontalOffset in RightToLeft");
+                GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+                Verify.AreEqual(0.0, verticalOffset, "VerticalOffset stays 0");
+            }
+        }
+
+        // Polls the HorizontalOffset until it satisfies the predicate and stops changing, or about 5 seconds elapse.
+        private double WaitForHorizontalOffset(Func<double, bool> predicate)
+        {
+            double horizontalOffset;
+            double verticalOffset;
+            float zoomFactor;
+            double previousOffset = double.NaN;
+
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                Thread.Sleep(250);
+                GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+                if (predicate(horizontalOffset) && horizontalOffset == previousOffset)
+                {
+                    break;
+                }
+                previousOffset = horizontalOffset;
+            }
+
+            GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+            return horizontalOffset;
         }
 
         [TestMethod]
