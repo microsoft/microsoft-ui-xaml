@@ -36,6 +36,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyContextFlyoutClosedAfterFocusMovedKeepsSelectionAndHidesHighlight)
             TEST_METHOD_PROPERTY(L"Description", L"A TextBlock whose context flyout took focus keeps its selection highlighted; after focus moves to a Button and the flyout closes, the Button keeps focus, the selection text is kept and no highlight pixels remain. When Esc closes the flyout instead, focus returns to the TextBlock and the highlight has the same pixel count as before.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCaretBrowsingCaretStopsBlinkingAfterTimeout)
+            TEST_METHOD_PROPERTY(L"Description", L"With caret browsing on, the caret of a focused TextBlock blinks (captures with and without caret pixels) right after it is placed; after the 5 s energy-saving timeout it stays shown in every capture of two blink cycles at the same position; Right moves the caret by one character and the caret blinks again.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

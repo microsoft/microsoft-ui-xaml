@@ -30,6 +30,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyOverflowRemeasuresEmbeddedElementAndClearsBreakWhenContentFits)
             TEST_METHOD_PROPERTY(L"Description", L"A Button in an InlineUIContainer shown by a RichTextBlockOverflow takes its new Width when it changes together with the overflow's MaxLines, and when the overflow grows so that all remaining text fits, it no longer reports overflow content and the next overflow shows nothing.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyOverflowMaxLinesFromInt32ResourceLimitsLines)
+            TEST_METHOD_PROPERTY(L"Description", L"On both parser routes (XBFv2 stream and direct), a RichTextBlockOverflow whose MaxLines comes from an x:Int32 StaticResource of 2 shows exactly two of the remaining one-line paragraphs and reports overflow content, one of 0 shows all of the remaining text, and one of -1 makes XamlReader.Load fail with E_XAML_PARSE (0x802B000A) while the same resource loads on Canvas.ZIndex.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

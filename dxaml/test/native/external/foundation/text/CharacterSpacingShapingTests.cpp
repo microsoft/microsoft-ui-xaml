@@ -28,6 +28,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             std::wstring text;
             bool bold;
+            // Font of this Run; null keeps the TextBlock's Segoe UI.
+            const wchar_t* fontFamily = nullptr;
         };
 
         // A Segoe UI TextBlock without wrapping whose Runs alternate weights as given (different weights are shaped
@@ -48,6 +50,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 if (spec.bold)
                 {
                     run->FontWeight = Microsoft::UI::Text::FontWeights::Bold;
+                }
+                if (spec.fontFamily)
+                {
+                    run->FontFamily = ref new xaml_media::FontFamily(ref new Platform::String(spec.fontFamily));
                 }
                 block->Inlines->Append(run);
             }
@@ -324,8 +330,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void CharacterSpacingShapingTests::VerifyCharacterSpacingSkipsCombiningMarksAndOghamSpaceMark()
     {
         // Catches: spacing applied to a combining mark, a mark left behind (not moved back with its base) when its base
-        // gets the spacing - inside a run and for a run's last character - and Ogham space marks spaced like
-        // ordinary characters.
+        // gets the spacing - inside a run and for a run's last character - Ogham space marks spaced like ordinary
+        // characters (with font fallback, and inside one font run where they follow a spaced letter), and letters of a
+        // cursive script spaced although only its word spaces are spacing opportunities.
         TestCleanupWrapper cleanup;
         TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(800, 600), 1.0f);
 
@@ -336,6 +343,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         const std::vector<RunSpec> markAtRunEndControl = { { L"ax", false }, { L"cd", true } };
         const std::vector<RunSpec> oghamThenX = { { L"\u1680\u1680\u1680x", false } };
         const std::vector<RunSpec> oghamBetween = { { L"a\u1680\u1680\u1680b", false } };
+        // Segoe UI has no Ogham glyphs (the marks above fall back to another font and form their own run); Segoe UI
+        // Historic has Latin and Ogham glyphs, so 'a', the marks and 'b' are shaped as one run.
+        const std::vector<RunSpec> oghamInOneFontRun = { { L"a\u1680\u1680b", false, L"Segoe UI Historic" }, { L"x", true } };
+        // Arabic SEEN, space, SEEN, space, SEEN, followed by a bold run.
+        const std::vector<RunSpec> arabicWords = { { L"\u0633 \u0633 \u0633", false }, { L"x", true } };
 
         // At font size 20 a spacing of 500 is 10 px.
         const std::vector<double> widths = MeasureWidths(
@@ -349,12 +361,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             { oghamThenX, 500 },
             { oghamBetween, 0 },
             { oghamBetween, 500 },
+            { oghamInOneFontRun, 0 },
+            { oghamInOneFontRun, 500 },
+            { arabicWords, 0 },
+            { arabicWords, 500 },
         });
         VerifyWidth(widths[0], widths[1], L"Precondition: the dot below adds no width");
         VerifyWidth(widths[1] + 2 * 10.0, widths[2], L"'x' + dot, 'b', 'c': spacing after 'x' and 'b' only");
         VerifyWidth(widths[3] + 3 * 10.0, widths[4], L"'a', 'x' + dot, bold 'c', 'd': spacing after 'a', 'x' and 'c' only");
         VerifyWidth(widths[5], widths[6], L"Three Ogham space marks and 'x': no spacing at all");
         VerifyWidth(widths[7] + 10.0, widths[8], L"'a', three Ogham space marks, 'b': spacing after 'a' only");
+        VerifyWidth(widths[9] + 2 * 10.0, widths[10], L"'a', two Ogham space marks, 'b' in one Segoe UI Historic run, bold 'x': spacing after 'a' and 'b' only");
+        VerifyWidth(widths[11] + 3 * 10.0, widths[12], L"Arabic seen, space, seen, space, seen, bold 'x': spacing after the two spaces and the run's last letter only");
 
         // At font size 40 a spacing of 500 is 20 px: a dot left at the spaced pen position would be 20 px to the right
         // of its base glyph.

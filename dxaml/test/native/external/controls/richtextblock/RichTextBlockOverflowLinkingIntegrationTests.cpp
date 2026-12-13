@@ -9,6 +9,7 @@
 #include <TestCleanupWrapper.h>
 #include <ControlHelper.h>
 #include <DisableErrorReportingScopeGuard.h>
+#include <RuntimeEnabledFeatureOverride.h>
 
 #include <cmath>
 #include <functional>
@@ -401,6 +402,140 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0, maxLines);
         VERIFY_ARE_EQUAL(linked1.end, state1.end, L"overflow1 shows two paragraphs again");
         VERIFY_ARE_EQUAL(linked2.start, state2.start);
+    }
+
+    // Catches a MaxLines check that skips values the parser passes as Int32 objects ({StaticResource} of an x:Int32):
+    // a negative resource would be accepted, or zero rejected, or a positive one would not limit the overflow.
+    void RichTextBlockOverflowLinkingIntegrationTests::VerifyOverflowMaxLinesFromInt32ResourceLimitsLines()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 600), 1.0f);
+
+        const HRESULT xamlParseFailed = static_cast<HRESULT>(0x802B000A);
+        auto load = [](const std::wstring& body, xaml::FrameworkElement^* root)
+        {
+            HRESULT hr = E_PENDING;
+            RunOnUIThread([&]()
+            {
+                DisableErrorReportingScopeGuard disableErrorReporting;
+                try
+                {
+                    *root = safe_cast<xaml::FrameworkElement^>(xaml_markup::XamlReader::Load(ref new Platform::String((std::wstring(
+                        L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                        L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' HorizontalAlignment='Left' VerticalAlignment='Top'>") + body + L"</StackPanel>").c_str())));
+                    hr = S_OK;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    hr = e->HResult;
+                }
+            });
+            return hr;
+        };
+        auto resource = [](const wchar_t* value)
+        {
+            return std::wstring(L"<StackPanel.Resources><x:Int32 x:Key='lines'>") + value + L"</x:Int32></StackPanel.Resources>";
+        };
+
+        // The test infrastructure loads XAML through an XBFv2 stream by default; cover the direct ObjectWriter route too.
+        for (bool enforceXbfV2Stream : { true, false })
+        {
+            RuntimeEnabledFeatureOverride xbfRoute(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, enforceXbfV2Stream);
+            LOG_OUTPUT(L"Parser route: EnforceXbfV2Stream=%d", enforceXbfV2Stream ? 1 : 0);
+
+            for (const wchar_t* value : { L"2", L"0" })
+            {
+                xaml::FrameworkElement^ root = nullptr;
+                xaml_controls::RichTextBlock^ richTextBlock = nullptr;
+                xaml_controls::RichTextBlockOverflow^ overflow = nullptr;
+                xaml_controls::RichTextBlockOverflow^ nextOverflow = nullptr;
+                std::vector<xaml_docs::Run^> runs;
+                auto releaseElements = wil::scope_exit([&]()
+                {
+                    try
+                    {
+                        RunOnUIThread([&]()
+                        {
+                            TestServices::WindowHelper->WindowContent = nullptr;
+                            root = nullptr;
+                            richTextBlock = nullptr;
+                            overflow = nullptr;
+                            nextOverflow = nullptr;
+                            runs.clear();
+                        });
+                    }
+                    catch (...)
+                    {
+                    }
+                });
+
+                const HRESULT loadHr = load(resource(value) + L"<RichTextBlockOverflow x:Name='overflow' MaxLines='{StaticResource lines}'/>", &root);
+                LOG_OUTPUT(L"MaxLines from an x:Int32 resource %s: load 0x%08x", value, loadHr);
+                VERIFY_ARE_EQUAL(S_OK, loadHr);
+                VERIFY_IS_NOT_NULL(root);
+                RunOnUIThread([&]()
+                {
+                    overflow = safe_cast<xaml_controls::RichTextBlockOverflow^>(root->FindName(L"overflow"));
+                    richTextBlock = CreateOneLineRichTextBlockWithParagraphs(6, L"P", runs);
+                    LinkOverflow(richTextBlock, overflow, 300);
+                    // The end of the last overflow of a chain is the end of the content, so the lines shown are read
+                    // from where the next overflow starts.
+                    nextOverflow = CreateOverflow(300);
+                    overflow->OverflowContentTarget = nextOverflow;
+                    auto panel = safe_cast<xaml_controls::Panel^>(root);
+                    panel->Children->InsertAt(0, richTextBlock);
+                    panel->Children->Append(nextOverflow);
+                    TestServices::WindowHelper->WindowContent = root;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                int maxLines = -1;
+                OverflowState state;
+                int paragraph2Start = -1;
+                int paragraph3Start = -1;
+                int contentEnd = -1;
+                RunOnUIThread([&]()
+                {
+                    maxLines = overflow->MaxLines;
+                    state = ReadOverflow(overflow, nextOverflow, richTextBlock, richTextBlock);
+                    paragraph2Start = runs[2]->ContentStart->Offset;
+                    paragraph3Start = runs[3]->ContentStart->Offset;
+                    contentEnd = runs[5]->ContentEnd->Offset;
+                });
+                LOG_OUTPUT(L"MaxLines %d, overflow %d..%d, overflow content %d", maxLines, state.start, state.end, state.hasOverflowContent ? 1 : 0);
+                VERIFY_IS_TRUE(state.sourceIsA);
+                VERIFY_IS_TRUE(state.targetIsOverflow2);
+                if (std::wstring(value) == L"2")
+                {
+                    VERIFY_ARE_EQUAL(2, maxLines);
+                    VERIFY_IS_GREATER_THAN(state.end, paragraph2Start, L"The overflow shows two paragraphs");
+                    VERIFY_IS_LESS_THAN(state.end, paragraph3Start, L"The overflow shows no third paragraph");
+                    VERIFY_IS_TRUE(state.hasOverflowContent, L"The rest of the text does not fit");
+                }
+                else
+                {
+                    VERIFY_ARE_EQUAL(0, maxLines);
+                    VERIFY_IS_GREATER_THAN_OR_EQUAL(state.end, contentEnd, L"With no line limit the overflow shows the rest of the text");
+                    VERIFY_IS_FALSE(state.hasOverflowContent);
+                }
+            }
+
+            // A negative Int32 resource is rejected by MaxLines; the same resource is valid for Canvas.ZIndex.
+            xaml::FrameworkElement^ rejected = nullptr;
+            xaml::FrameworkElement^ accepted = nullptr;
+            const HRESULT rejectedHr = load(resource(L"-1") + L"<RichTextBlockOverflow MaxLines='{StaticResource lines}'/>", &rejected);
+            const HRESULT acceptedHr = load(resource(L"-1") + L"<Border Canvas.ZIndex='{StaticResource lines}'/>", &accepted);
+            const bool rejectedLoaded = rejected != nullptr;
+            RunOnUIThread([&]()
+            {
+                rejected = nullptr;
+                accepted = nullptr;
+            });
+            LOG_OUTPUT(L"MaxLines from an x:Int32 resource -1: load 0x%08x; Canvas.ZIndex from it: load 0x%08x", rejectedHr, acceptedHr);
+            VERIFY_ARE_EQUAL(xamlParseFailed, rejectedHr);
+            VERIFY_IS_FALSE(rejectedLoaded);
+            VERIFY_ARE_EQUAL(S_OK, acceptedHr);
+        }
     }
 
     // Catches an overflow that is itself measure-dirty but does not measure its dirty embedded elements (the Button

@@ -800,4 +800,119 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(focusedHighlight, CountPixelsOfColor(textBlock, highlight), L"The focused selection is highlighted again");
     }
 
+    // Catches a caret browsing caret that keeps blinking after the energy-saving timeout (the timeout handler does not
+    // pause the blink storyboard) and a caret move that does not restart the blinking.
+    void TextSelectionKeyboardRoutingIntegrationTests::VerifyCaretBrowsingCaretStopsBlinkingAfterTimeout()
+    {
+        TestCleanupWrapper cleanup;
+
+        const UINT blinkTime = ::GetCaretBlinkTime();
+        if (!::GetSystemMetrics(SM_CARETBLINKINGENABLED) || blinkTime == 0 || blinkTime > 1000)
+        {
+            LOG_OUTPUT(L"Caret blinking is off or slower than 1 s on this machine (blink time %u ms); there is no blinking to time out.", blinkTime);
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped);
+            return;
+        }
+
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+
+        auto counts = std::make_shared<EventCounts>();
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::Border^ border = nullptr;
+        xaml_controls::TextBlock^ textBlock = nullptr;
+        xaml_docs::Run^ run = nullptr;
+        auto releaseElements = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    root = nullptr;
+                    border = nullptr;
+                    textBlock = nullptr;
+                    run = nullptr;
+                });
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            // Red text on black: the caret, which inverts what is under it, is the only content with green and blue.
+            textBlock = ref new xaml_controls::TextBlock();
+            textBlock->FontSize = 20;
+            textBlock->Foreground = ref new xaml_media::SolidColorBrush(OpaqueColor(255, 0, 0));
+            textBlock->IsTextSelectionEnabled = true;
+            run = MakeRun(L"caret timeout");
+            textBlock->Inlines->Append(run);
+            border = ref new xaml_controls::Border();
+            border->Background = ref new xaml_media::SolidColorBrush(OpaqueColor(0, 0, 0));
+            border->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            border->Child = textBlock;
+            root = CreateTopLeftPanel();
+            root->Children->Append(border);
+            CountKeyEvents(root, counts);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        const int runStart = ContentOffset(run);
+
+        // Caret browsing is a process-wide setting with no getter: start from the off state that the other caret
+        // browsing tests use and go back to it on every exit path.
+        TestServices::WindowHelper->SetCaretBrowsingModeGlobal(false, false);
+        TestServices::WindowHelper->SetCaretBrowsingModeGlobal(true, false);
+        auto caretBrowsingOff = wil::scope_exit([]()
+        {
+            try { TestServices::WindowHelper->SetCaretBrowsingModeGlobal(false, false); } catch (...) {}
+        });
+
+        // Samples the caret for 'duration' and reports whether captures with and without caret pixels were seen.
+        auto sampleCaret = [&](std::chrono::milliseconds duration, bool& sawShown, bool& sawHidden, const wchar_t* what)
+        {
+            sawShown = false;
+            sawHidden = false;
+            int samples = 0;
+            const auto end = std::chrono::steady_clock::now() + duration;
+            do
+            {
+                const int pixels = CaretPixels(border, 0, INT_MAX);
+                sawShown = sawShown || pixels > 0;
+                sawHidden = sawHidden || pixels == 0;
+                samples++;
+            } while (std::chrono::steady_clock::now() < end);
+            LOG_OUTPUT(L"%s: %d captures, caret shown in some %d, hidden in some %d", what, samples, sawShown ? 1 : 0, sawHidden ? 1 : 0);
+        };
+
+        FocusTestHelper::EnsureFocus(textBlock, xaml::FocusState::Keyboard);
+        const auto caretPlaced = std::chrono::steady_clock::now();
+        TestServices::WindowHelper->WaitForIdle();
+        VerifySelection(textBlock, runStart, runStart, L"", L"Keyboard focus puts the caret at the first character");
+
+        bool sawShown = false;
+        bool sawHidden = false;
+        sampleCaret(2 * CaretBlinkCycle(), sawShown, sawHidden, L"Right after the caret is placed");
+        VERIFY_IS_TRUE(sawShown && sawHidden, L"The caret blinks");
+
+        // TextSelectionManager stops the blinking after 5 s, rounded down to whole blink periods. The blink storyboard
+        // shows the caret for the first half of each period, so the caret stops in its shown state.
+        const auto timeout = std::chrono::milliseconds(5000) + CaretBlinkCycle();
+        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - caretPlaced);
+        if (elapsed < timeout)
+        {
+            ::Sleep(static_cast<DWORD>((timeout - elapsed).count()));
+        }
+        sampleCaret(2 * CaretBlinkCycle(), sawShown, sawHidden, L"After the blink timeout");
+        VERIFY_IS_TRUE(sawShown, L"The caret is still shown after the timeout");
+        VERIFY_IS_FALSE(sawHidden, L"The caret no longer blinks after the timeout");
+        VerifySelection(textBlock, runStart, runStart, L"", L"The caret position is kept");
+
+        // Moving the caret restarts the blinking at the new position.
+        PressKeys(L"$d$_right#$u$_right", counts, 1);
+        VerifySelection(textBlock, runStart + 1, runStart + 1, L"", L"Right moves the caret by one character");
+        sampleCaret(2 * CaretBlinkCycle(), sawShown, sawHidden, L"After Right");
+        VERIFY_IS_TRUE(sawShown && sawHidden, L"The caret blinks again after it moved");
+    }
+
 } } } } } }
