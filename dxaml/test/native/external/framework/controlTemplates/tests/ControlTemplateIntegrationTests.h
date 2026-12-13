@@ -79,6 +79,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"Description", L"Check that the default ControlTemplate TargetType is Control.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(TemplateBindingInItemsPanelTemplateLoadsItemsHost)
+            TEST_METHOD_PROPERTY(L"Description", L"An ItemsControl whose ItemsPanelTemplate's StackPanel has a TemplateBinding loads; its ItemsPanelRoot is that StackPanel and hosts all three items.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(TemplateBindingFailuresFallBackOrThrow)
             TEST_METHOD_PROPERTY(L"Description", L"A TemplateBinding from the object-typed Content to a double property applies compatible values and falls back to the default value for incompatible ones; a TemplateBinding between double properties propagates a rejected value as an exception and keeps the target value; {TemplateBinding} outside a template fails to load.")
         END_TEST_METHOD()
