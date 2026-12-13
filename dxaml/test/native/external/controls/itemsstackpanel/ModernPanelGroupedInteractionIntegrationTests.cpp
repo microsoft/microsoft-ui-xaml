@@ -722,4 +722,315 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
+    void ModernPanelGroupedInteractionIntegrationTests::MutationsAndJumpsAroundTrackedAndEmptyElements()
+    {
+        TestCleanupWrapper cleanup;
+        // Focus assertions require the test window to be the foreground window.
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        LOG_OUTPUT(L"ItemsWrapGrid: insert an item before the scrolled viewport.");
+        {
+            auto scene = LoadFlat(200, L"Height='200'", L"<ItemsWrapGrid Orientation='Horizontal' ItemWidth='100' ItemHeight='40'/>", L"40");
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            VERIFY_IS_NOT_NULL(scene.viewer);
+            if (scene.viewer)
+            {
+                ScrollTo(scene.viewer, 0, 1000);
+                RunOnUIThread([&]()
+                {
+                    auto items = safe_cast<Platform::Collections::Vector<Platform::Object^>^>(scene.list->ItemsSource);
+                    items->InsertAt(0, ref new Platform::String(L"inserted"));
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    const int firstVisible = safe_cast<xaml_controls::ItemsWrapGrid^>(scene.panel)->FirstVisibleIndex;
+                    LOG_OUTPUT(L"Offset %.1f, first visible item %d", scene.viewer->VerticalOffset, firstVisible);
+                    VERIFY_ARE_EQUAL(201u, scene.list->Items->Size);
+                    VERIFY_IS_GREATER_THAN(firstVisible, 0);
+                    VERIFY_IS_NOT_NULL(scene.list->ContainerFromIndex(firstVisible));
+                });
+            }
+        }
+
+        LOG_OUTPUT(L"Jump into a long run of empty groups (headers only).");
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 200; ++i)
+            {
+                groups->Append(ref new Platform::Collections::Vector<Platform::Object^>());
+            }
+            auto scene = LoadGrouped(groups, L"Width='300' Height='300'", L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False'/>",
+                L"<Setter Property='Height' Value='40'/>", L"<Setter Property='Height' Value='30'/>", false);
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            VERIFY_IS_NOT_NULL(scene.viewer);
+            if (scene.viewer)
+            {
+                ScrollTo(scene.viewer, 0, 3000);
+                RunOnUIThread([&]()
+                {
+                    LOG_OUTPUT(L"Offset after the jump: %.1f", scene.viewer->VerticalOffset);
+                    VERIFY_IS_GREATER_THAN(scene.viewer->VerticalOffset, 2000.0);
+                    VERIFY_IS_NOT_NULL(FindHeader(scene.list, groups->GetAt(100)));
+                });
+            }
+        }
+
+        LOG_OUTPUT(L"HidesIfEmpty: remove the only item of the group whose header is first visible.");
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 30; ++i)
+            {
+                auto group = ref new Platform::Collections::Vector<Platform::Object^>();
+                group->Append(ref new Platform::String((L"g" + std::to_wstring(i)).c_str()));
+                groups->Append(group);
+            }
+            auto scene = LoadGrouped(groups, L"Width='300' Height='300'", L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False'/>",
+                L"<Setter Property='Height' Value='40'/>", L"<Setter Property='Height' Value='30'/>", true);
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            VERIFY_IS_NOT_NULL(scene.viewer);
+            if (scene.viewer)
+            {
+                // Every group is a 30px header followed by one 40px item: group 10's header is at 700.
+                ScrollTo(scene.viewer, 0, 700);
+                RunOnUIThread([&]()
+                {
+                    VERIFY_IS_NOT_NULL(FindHeader(scene.list, groups->GetAt(10)));
+                    safe_cast<Platform::Collections::Vector<Platform::Object^>^>(groups->GetAt(10))->RemoveAt(0);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    auto hiddenHeader = FindHeader(scene.list, groups->GetAt(10));
+                    LOG_OUTPUT(L"Offset after the removal: %.1f; header of the emptied group realized: %d", scene.viewer->VerticalOffset, hiddenHeader != nullptr);
+                    VERIFY_IS_NOT_NULL(FindHeader(scene.list, groups->GetAt(11)));
+                    VERIFY_ARE_EQUAL(29u, scene.list->Items->Size);
+                });
+            }
+        }
+
+        LOG_OUTPUT(L"PageDown while two items taller than the viewport are both partly visible.");
+        {
+            auto scene = LoadFlat(10, L"Height='200'", L"<ItemsStackPanel/>", L"300");
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            VERIFY_IS_NOT_NULL(scene.viewer);
+            if (scene.viewer)
+            {
+                FocusItem(scene.list, 0);
+                // Item 0 spans 0-300 and item 1 300-600: the viewport 200-400 shows only parts of both.
+                ScrollTo(scene.viewer, 0, 200);
+                VERIFY_ARE_EQUAL(0, FocusedIndex(scene.list));
+                TestServices::KeyboardHelper->PageDown();
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_IS_GREATER_THAN(FocusedIndex(scene.list), 0);
+            }
+        }
+
+        LOG_OUTPUT(L"Insert a non-empty group between a leading empty group and a non-empty group at offset 0.");
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            groups->Append(ref new Platform::Collections::Vector<Platform::Object^>());
+            auto lastGroup = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (const wchar_t* item : { L"a", L"b", L"c" })
+            {
+                lastGroup->Append(ref new Platform::String(item));
+            }
+            groups->Append(lastGroup);
+            auto scene = LoadGrouped(groups, L"Width='300' Height='400'", L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False'/>",
+                L"<Setter Property='Height' Value='40'/>", L"<Setter Property='Height' Value='30'/>", false);
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            RunOnUIThread([&]()
+            {
+                auto inserted = ref new Platform::Collections::Vector<Platform::Object^>();
+                inserted->Append(ref new Platform::String(L"n0"));
+                inserted->Append(ref new Platform::String(L"n1"));
+                groups->InsertAt(1, inserted);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(5u, scene.list->Items->Size);
+                VERIFY_IS_NOT_NULL(FindHeader(scene.list, groups->GetAt(1)));
+                VERIFY_IS_NOT_NULL(scene.list->ContainerFromIndex(0));
+                VERIFY_IS_NOT_NULL(scene.list->ContainerFromIndex(1));
+            });
+        }
+
+        LOG_OUTPUT(L"HidesIfEmpty without a cache: remove the only item of the group whose header is first realized.");
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 30; ++i)
+            {
+                auto group = ref new Platform::Collections::Vector<Platform::Object^>();
+                group->Append(ref new Platform::String((L"g" + std::to_wstring(i)).c_str()));
+                groups->Append(group);
+            }
+            auto scene = LoadGrouped(groups, L"Width='300' Height='300'", L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False' CacheLength='0'/>",
+                L"<Setter Property='Height' Value='40'/>", L"<Setter Property='Height' Value='30'/>", true);
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            VERIFY_IS_NOT_NULL(scene.viewer);
+            if (scene.viewer)
+            {
+                // Group 10's header spans 700-730; at 705 it is the first realized element.
+                ScrollTo(scene.viewer, 0, 705);
+                RunOnUIThread([&]()
+                {
+                    LOG_OUTPUT(L"First visible item before the removal: %d", safe_cast<xaml_controls::ItemsStackPanel^>(scene.panel)->FirstVisibleIndex);
+                    VERIFY_IS_NOT_NULL(FindHeader(scene.list, groups->GetAt(10)));
+                    safe_cast<Platform::Collections::Vector<Platform::Object^>^>(groups->GetAt(10))->RemoveAt(0);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    LOG_OUTPUT(L"Offset after the removal: %.1f", scene.viewer->VerticalOffset);
+                    VERIFY_IS_NOT_NULL(FindHeader(scene.list, groups->GetAt(11)));
+                    VERIFY_ARE_EQUAL(29u, scene.list->Items->Size);
+                });
+            }
+        }
+
+        LOG_OUTPUT(L"Shrink the cache and scroll between widely padded empty-group headers (no item container realized).");
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 30; ++i)
+            {
+                groups->Append(ref new Platform::Collections::Vector<Platform::Object^>());
+            }
+            auto lastGroup = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (const wchar_t* item : { L"z0", L"z1", L"z2" })
+            {
+                lastGroup->Append(ref new Platform::String(item));
+            }
+            groups->Append(lastGroup);
+            auto scene = LoadGrouped(groups, L"Width='300' Height='280'", L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False' GroupPadding='0,0,0,300'/>",
+                L"<Setter Property='Height' Value='40'/>", L"<Setter Property='Height' Value='30'/>", false);
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            VERIFY_IS_NOT_NULL(scene.viewer);
+            if (scene.viewer)
+            {
+                RunOnUIThread([&]()
+                {
+                    for (unsigned int g = 0; g < 3; ++g)
+                    {
+                        auto header = FindHeader(scene.list, groups->GetAt(g));
+                        const auto offset = header ? header->TransformToVisual(scene.panel)->TransformPoint(wf::Point(0, 0)) : wf::Point(-1, -1);
+                        LOG_OUTPUT(L"Header %u realized: %d at %.1f", g, header != nullptr, offset.Y);
+                    }
+                    // One callback: no layout pass between the smaller cache and the jump.
+                    safe_cast<xaml_controls::ItemsStackPanel^>(scene.panel)->CacheLength = 0.0;
+                    scene.viewer->ChangeView(nullptr, 370.0, nullptr, true /*disableAnimation*/);
+                    scene.list->UpdateLayout();
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    LOG_OUTPUT(L"Offset after the jump: %.1f", scene.viewer->VerticalOffset);
+                    VERIFY_IS_GREATER_THAN(scene.viewer->VerticalOffset, 300.0);
+                    VERIFY_ARE_EQUAL(3u, scene.list->Items->Size);
+                });
+            }
+        }
+
+        LOG_OUTPUT(L"Append an empty group while an app CollectionGroups handler that runs before the panel's adds an item to the first group.");
+        {
+            auto groups = ModernPanelGeometry::MakeNumberedGroups({ 2, 2, 2 });
+            auto scene = LoadGrouped(groups, L"Width='300' Height='400'", L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False'/>",
+                L"<Setter Property='Height' Value='40'/>", L"<Setter Property='Height' Value='30'/>", false);
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            struct GroupsLog
+            {
+                bool armed = false;
+                int inserts = 0;
+                HRESULT appendResult = E_PENDING;
+                HRESULT addResult = E_PENDING;
+                Platform::Collections::Vector<Platform::Object^>^ firstGroup;
+            };
+            auto groupsLog = std::make_shared<GroupsLog>();
+            groupsLog->firstGroup = safe_cast<Platform::Collections::Vector<Platform::Object^>^>(groups->GetAt(0));
+            wfc::IObservableVector<Platform::Object^>^ collectionGroups = nullptr;
+            ::Windows::Foundation::EventRegistrationToken groupsToken{};
+            auto removeGroupsHandler = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        if (collectionGroups)
+                        {
+                            collectionGroups->VectorChanged -= groupsToken;
+                            collectionGroups = nullptr;
+                        }
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to remove the CollectionGroups handler.");
+                }
+            });
+            RunOnUIThread([&]()
+            {
+                auto cvs = safe_cast<xaml_data::CollectionViewSource^>(scene.root->FindName(L"cvs"));
+                collectionGroups = cvs->View->CollectionGroups;
+                groupsToken = collectionGroups->VectorChanged += ref new wfc::VectorChangedEventHandler<Platform::Object^>(
+                    [groupsLog](wfc::IObservableVector<Platform::Object^>^, wfc::IVectorChangedEventArgs^ args)
+                    {
+                        if (!groupsLog->armed || args->CollectionChange != wfc::CollectionChange::ItemInserted)
+                        {
+                            return;
+                        }
+                        groupsLog->armed = false;
+                        ++groupsLog->inserts;
+                        try
+                        {
+                            groupsLog->firstGroup->Append(ref new Platform::String(L"added"));
+                            groupsLog->addResult = S_OK;
+                        }
+                        catch (Platform::Exception^ e)
+                        {
+                            groupsLog->addResult = e->HResult;
+                        }
+                    });
+                // A new items panel subscribes to CollectionGroups after the handler above, so that handler runs first.
+                scene.list->ItemsPanel = safe_cast<xaml_controls::ItemsPanelTemplate^>(xaml_markup::XamlReader::Load(
+                    L"<ItemsPanelTemplate " ITEMS_COVERAGE_XMLNS L"><ItemsStackPanel AreStickyGroupHeadersEnabled='False'/></ItemsPanelTemplate>"));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                scene.panel = scene.list->ItemsPanelRoot;
+                VERIFY_IS_NOT_NULL(scene.panel);
+                VERIFY_ARE_EQUAL(6u, scene.list->Items->Size);
+                groupsLog->armed = true;
+                try
+                {
+                    groups->Append(ref new Platform::Collections::Vector<Platform::Object^>());
+                    groupsLog->appendResult = S_OK;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    groupsLog->appendResult = e->HResult;
+                }
+                groupsLog->armed = false;
+                // The panel saw the new item before the new group, so its group cache now has one entry too many; a
+                // source change makes it rebuild everything before the next layout pass.
+                scene.list->ItemsSource = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"Empty group appended: 0x%08x; group inserts seen by the app handler: %d; item added from it: 0x%08x; first group size %u",
+                    groupsLog->appendResult, groupsLog->inserts, groupsLog->addResult, groupsLog->firstGroup->Size);
+                VERIFY_ARE_EQUAL(S_OK, groupsLog->appendResult);
+                VERIFY_ARE_EQUAL(1, groupsLog->inserts);
+                VERIFY_ARE_EQUAL(S_OK, groupsLog->addResult);
+                VERIFY_ARE_EQUAL(3u, groupsLog->firstGroup->Size);
+                VERIFY_ARE_EQUAL(0u, scene.list->Items->Size);
+            });
+        }
+    }
+
 } } } } } }
