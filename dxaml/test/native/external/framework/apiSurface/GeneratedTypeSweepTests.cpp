@@ -382,14 +382,19 @@ namespace
         return factory->ActivateInstance(&instance);
     }
 
+    // The step a composition reached: getting the typed activation factory, or the factory's create method.
+    enum class CompositionStage { Factory, Create };
+
     template <typename TFactory, typename TInstance>
     HRESULT ComposePlain(
         const wchar_t* runtimeClassName,
         HRESULT (STDMETHODCALLTYPE TFactory::*create)(IInspectable*, IInspectable**, TInstance**),
-        IInspectable* outer, IInspectable** inner, IInspectable** instance)
+        IInspectable* outer, IInspectable** inner, IInspectable** instance, CompositionStage& stage)
     {
+        stage = CompositionStage::Factory;
         ComPtr<TFactory> factory;
         RETURN_IF_FAILED(GetFactory(runtimeClassName, factory));
+        stage = CompositionStage::Create;
         ComPtr<TInstance> typed;
         RETURN_IF_FAILED((factory.Get()->*create)(outer, inner, &typed));
         *instance = typed.Detach();
@@ -400,12 +405,14 @@ namespace
     HRESULT ComposeOwned(
         const wchar_t* runtimeClassName,
         HRESULT (STDMETHODCALLTYPE TFactory::*create)(TOwner*, IInspectable*, IInspectable**, TInstance**),
-        IInspectable* ownerObject, IInspectable* outer, IInspectable** inner, IInspectable** instance)
+        IInspectable* ownerObject, IInspectable* outer, IInspectable** inner, IInspectable** instance, CompositionStage& stage)
     {
+        stage = CompositionStage::Factory;
         ComPtr<TFactory> factory;
         RETURN_IF_FAILED(GetFactory(runtimeClassName, factory));
         ComPtr<TOwner> owner;
         RETURN_IF_FAILED(ownerObject->QueryInterface(IID_PPV_ARGS(&owner)));
+        stage = CompositionStage::Create;
         ComPtr<TInstance> typed;
         RETURN_IF_FAILED((factory.Get()->*create)(owner.Get(), outer, inner, &typed));
         *instance = typed.Detach();
@@ -416,12 +423,14 @@ namespace
     HRESULT ComposeItem(
         const wchar_t* runtimeClassName,
         HRESULT (STDMETHODCALLTYPE TFactory::*create)(IInspectable*, TParent*, IInspectable*, IInspectable**, TInstance**),
-        IInspectable* item, IInspectable* parentPeer, IInspectable* outer, IInspectable** inner, IInspectable** instance)
+        IInspectable* item, IInspectable* parentPeer, IInspectable* outer, IInspectable** inner, IInspectable** instance, CompositionStage& stage)
     {
+        stage = CompositionStage::Factory;
         ComPtr<TFactory> factory;
         RETURN_IF_FAILED(GetFactory(runtimeClassName, factory));
         ComPtr<TParent> parent;
         RETURN_IF_FAILED(parentPeer->QueryInterface(IID_PPV_ARGS(&parent)));
+        stage = CompositionStage::Create;
         ComPtr<TInstance> typed;
         RETURN_IF_FAILED((factory.Get()->*create)(item, parent.Get(), outer, inner, &typed));
         *instance = typed.Detach();
@@ -433,7 +442,7 @@ namespace
         const wchar_t* RuntimeClassName;
         const wchar_t* Related; // owner element class or parent peer's element class
         enum class Kind { Plain, Owned, Item } Kind;
-        std::function<HRESULT(IInspectable* related, IInspectable* outer, IInspectable** inner, IInspectable** instance)> Create;
+        std::function<HRESULT(IInspectable* related, IInspectable* outer, IInspectable** inner, IInspectable** instance, CompositionStage& stage)> Create;
     };
 
     std::vector<Composable> GetComposables()
@@ -441,18 +450,18 @@ namespace
         std::vector<Composable> composables;
 #define GENERATED_TYPE_SWEEP_PLAIN(factory, method, runtimeClassName) \
         composables.push_back({ runtimeClassName, L"", Composable::Kind::Plain, \
-            [](IInspectable*, IInspectable* outer, IInspectable** inner, IInspectable** instance) \
-            { return ComposePlain(runtimeClassName, &factory::method, outer, inner, instance); } });
+            [](IInspectable*, IInspectable* outer, IInspectable** inner, IInspectable** instance, CompositionStage& stage) \
+            { return ComposePlain(runtimeClassName, &factory::method, outer, inner, instance, stage); } });
 #define GENERATED_TYPE_SWEEP_OWNED(factory, method, runtimeClassName, ownerClassName) \
         composables.push_back({ runtimeClassName, ownerClassName, Composable::Kind::Owned, \
-            [](IInspectable* owner, IInspectable* outer, IInspectable** inner, IInspectable** instance) \
-            { return ComposeOwned(runtimeClassName, &factory::method, owner, outer, inner, instance); } });
+            [](IInspectable* owner, IInspectable* outer, IInspectable** inner, IInspectable** instance, CompositionStage& stage) \
+            { return ComposeOwned(runtimeClassName, &factory::method, owner, outer, inner, instance, stage); } });
 #define GENERATED_TYPE_SWEEP_ITEM(factory, method, runtimeClassName, parentClassName) \
         composables.push_back({ runtimeClassName, parentClassName, Composable::Kind::Item, \
-            [](IInspectable* parent, IInspectable* outer, IInspectable** inner, IInspectable** instance) \
+            [](IInspectable* parent, IInspectable* outer, IInspectable** inner, IInspectable** instance, CompositionStage& stage) \
             { \
                 auto item = ::Windows::Foundation::PropertyValue::CreateString(L"GeneratedTypeSweepItem"); \
-                return ComposeItem(runtimeClassName, &factory::method, reinterpret_cast<IInspectable*>(item), parent, outer, inner, instance); \
+                return ComposeItem(runtimeClassName, &factory::method, reinterpret_cast<IInspectable*>(item), parent, outer, inner, instance, stage); \
             } });
 
         GENERATED_TYPE_SWEEP_COMPOSABLES(GENERATED_TYPE_SWEEP_PLAIN)
@@ -515,31 +524,32 @@ namespace
 
     struct ExpectedCompositionFailure
     {
+        CompositionStage Stage;
         HRESULT Result;
         const wchar_t* Reason;
     };
 
-    // Composed classes the product rejects with an app outer object, with the exact HRESULT. The factories of the abstract
-    // bases activate the abstract core type (ActivationAPI::ActivateInstance), which has no instance; apps derive from a
-    // concrete subclass instead. Composition of any other class must succeed.
+    // Composed classes the product rejects with an app outer object, with the step and the exact HRESULT. The factories of
+    // the abstract bases activate the abstract core type (ActivationAPI::ActivateInstance), which has no instance; apps
+    // derive from a concrete subclass instead. Composition of any other class must succeed.
     const std::map<std::wstring, ExpectedCompositionFailure> c_expectedCompositionFailures =
     {
-        { L"Microsoft.UI.Xaml.Media.Brush", { E_FAIL, L"abstract core type" } },
-        { L"Microsoft.UI.Xaml.Media.CacheMode", { E_FAIL, L"abstract core type" } },
-        { L"Microsoft.UI.Xaml.Media.GradientBrush", { E_UNEXPECTED, L"abstract core type" } },
-        { L"Microsoft.UI.Xaml.Media.Animation.ColorKeyFrame", { E_UNEXPECTED, L"abstract core type" } },
-        { L"Microsoft.UI.Xaml.Media.Animation.DoubleKeyFrame", { E_UNEXPECTED, L"abstract core type" } },
-        { L"Microsoft.UI.Xaml.Media.Animation.ObjectKeyFrame", { E_UNEXPECTED, L"abstract core type" } },
-        { L"Microsoft.UI.Xaml.Media.Animation.PointKeyFrame", { E_UNEXPECTED, L"abstract core type" } },
-        { L"Microsoft.UI.Xaml.Media.Media3D.Transform3D", { E_NOINTERFACE, L"abstract core type" } },
-        { L"Microsoft.UI.Xaml.Shapes.Shape", { E_NOINTERFACE, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.Brush", { CompositionStage::Create, E_FAIL, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.CacheMode", { CompositionStage::Create, E_FAIL, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.GradientBrush", { CompositionStage::Create, E_UNEXPECTED, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.Animation.ColorKeyFrame", { CompositionStage::Create, E_UNEXPECTED, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.Animation.DoubleKeyFrame", { CompositionStage::Create, E_UNEXPECTED, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.Animation.ObjectKeyFrame", { CompositionStage::Create, E_UNEXPECTED, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.Animation.PointKeyFrame", { CompositionStage::Create, E_UNEXPECTED, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.Media3D.Transform3D", { CompositionStage::Create, E_NOINTERFACE, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Shapes.Shape", { CompositionStage::Create, E_NOINTERFACE, L"abstract core type" } },
 #if !WI_IS_FEATURE_PRESENT(Feature_CommandingImprovements)
-        { L"Microsoft.UI.Xaml.Controls.CommandingContainer", { E_NOINTERFACE, L"Feature_CommandingImprovements is compiled out" } },
+        { L"Microsoft.UI.Xaml.Controls.CommandingContainer", { CompositionStage::Factory, E_NOINTERFACE, L"Feature_CommandingImprovements is compiled out" } },
 #endif
 #if !WI_IS_FEATURE_PRESENT(Feature_Xaml2018)
-        { L"Microsoft.UI.Xaml.FrameworkElementEx", { E_NOINTERFACE, L"Feature_Xaml2018 is compiled out" } },
-        { L"Microsoft.UI.Xaml.InteractionBase", { E_NOINTERFACE, L"Feature_Xaml2018 is compiled out" } },
-        { L"Microsoft.UI.Xaml.PanelEx", { E_NOINTERFACE, L"Feature_Xaml2018 is compiled out" } },
+        { L"Microsoft.UI.Xaml.FrameworkElementEx", { CompositionStage::Factory, E_NOINTERFACE, L"Feature_Xaml2018 is compiled out" } },
+        { L"Microsoft.UI.Xaml.InteractionBase", { CompositionStage::Factory, E_NOINTERFACE, L"Feature_Xaml2018 is compiled out" } },
+        { L"Microsoft.UI.Xaml.PanelEx", { CompositionStage::Factory, E_NOINTERFACE, L"Feature_Xaml2018 is compiled out" } },
 #endif
     };
 
@@ -1144,22 +1154,24 @@ void GeneratedTypeSweepTests::SweepComposedGeneratedTypes()
             }
 
             ComPtr<SweepOuter> outer;
+            CompositionStage stage = CompositionStage::Factory;
             const HRESULT hr = wrl::MakeAndInitialize<SweepOuter>(&outer,
                 SweepOuter::Creator([&](IInspectable* outerObject, IInspectable** inner, IInspectable** instance)
                 {
-                    return composable.Create(related.Get(), outerObject, inner, instance);
+                    return composable.Create(related.Get(), outerObject, inner, instance, stage);
                 }));
+            const wchar_t* stageName = (stage == CompositionStage::Factory) ? L"getting the factory" : L"creating the instance";
             if (FAILED(hr) || !outer)
             {
                 const auto expected = c_expectedCompositionFailures.find(composable.RuntimeClassName);
-                if (expected != c_expectedCompositionFailures.end() && hr == expected->second.Result)
+                if (expected != c_expectedCompositionFailures.end() && stage == expected->second.Stage && hr == expected->second.Result)
                 {
                     ++rejected;
-                    LOG_OUTPUT(L"%s: composition rejected as expected with %s (%s)", composable.RuntimeClassName, HResultText(hr).c_str(), expected->second.Reason);
+                    LOG_OUTPUT(L"%s: composition rejected as expected while %s with %s (%s)", composable.RuntimeClassName, stageName, HResultText(hr).c_str(), expected->second.Reason);
                     continue;
                 }
                 ++failed;
-                LOG_OUTPUT(L"%s: composition failed with %s", composable.RuntimeClassName, HResultText(hr).c_str());
+                LOG_OUTPUT(L"%s: composition failed while %s with %s", composable.RuntimeClassName, stageName, HResultText(hr).c_str());
                 continue;
             }
             ++composed;
@@ -2292,8 +2304,9 @@ void GeneratedTypeSweepTests::SweepInternalAndPrivateRoutes()
             const HRESULT hr = wrl::MakeAndInitialize<SweepOuter>(&outer,
                 SweepOuter::Creator([](IInspectable* outerObject, IInspectable** inner, IInspectable** instance)
                 {
+                    CompositionStage stage = CompositionStage::Factory;
                     return ComposePlain(RuntimeClass_Microsoft_UI_Xaml_Media_Animation_NavigationTransitionInfo,
-                        &abi_xaml::Media::Animation::INavigationTransitionInfoFactory::CreateInstance, outerObject, inner, instance);
+                        &abi_xaml::Media::Animation::INavigationTransitionInfoFactory::CreateInstance, outerObject, inner, instance, stage);
                 }));
             if (FAILED(hr) || !outer)
             {
