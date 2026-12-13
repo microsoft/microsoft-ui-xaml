@@ -58,7 +58,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(FocusedGroupHeaderKeysAndListFocus)
-            TEST_METHOD_PROPERTY(L"Description", L"In an ItemsStackPanel ListView, Down from an empty group's header moves focus off it, Focus() on the (non-tab-stop) ListView keeps focus on the focused group header, Home/End from a header with only disabled items keep focus in the list, and focusing a tab-stop ListView after the groups before a focused header were removed focuses the ListView.")
+            TEST_METHOD_PROPERTY(L"Description", L"In an ItemsStackPanel ListView, Down from an empty group's header moves focus off it, Focus() on the (non-tab-stop) ListView keeps focus on the focused group header, Home/End from a header with only disabled items keep focus in the list, and focusing a tab-stop ListView after the groups before a focused header were removed succeeds and leaves focus on the ListView or one of its items.")
         END_TEST_METHOD()
 
     private:
