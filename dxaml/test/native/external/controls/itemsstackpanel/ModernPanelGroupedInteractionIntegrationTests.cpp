@@ -945,6 +945,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 bool armed = false;
                 int inserts = 0;
+                HRESULT appendResult = E_PENDING;
                 HRESULT addResult = E_PENDING;
                 Platform::Collections::Vector<Platform::Object^>^ firstGroup;
             };
@@ -1007,10 +1008,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 try
                 {
                     groups->Append(ref new Platform::Collections::Vector<Platform::Object^>());
+                    groupsLog->appendResult = S_OK;
                 }
                 catch (Platform::Exception^ e)
                 {
-                    LOG_OUTPUT(L"Appending the empty group failed: 0x%08x", e->HResult);
+                    groupsLog->appendResult = e->HResult;
                 }
                 groupsLog->armed = false;
                 // The panel saw the new item before the new group, so its group cache now has one entry too many; a
@@ -1020,8 +1022,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->WaitForIdle();
             RunOnUIThread([&]()
             {
-                LOG_OUTPUT(L"Group inserts seen by the app handler: %d; item added from it: 0x%08x; first group size %u",
-                    groupsLog->inserts, groupsLog->addResult, groupsLog->firstGroup->Size);
+                LOG_OUTPUT(L"Empty group appended: 0x%08x; group inserts seen by the app handler: %d; item added from it: 0x%08x; first group size %u",
+                    groupsLog->appendResult, groupsLog->inserts, groupsLog->addResult, groupsLog->firstGroup->Size);
+                VERIFY_ARE_EQUAL(S_OK, groupsLog->appendResult);
                 VERIFY_ARE_EQUAL(1, groupsLog->inserts);
                 VERIFY_ARE_EQUAL(S_OK, groupsLog->addResult);
                 VERIFY_ARE_EQUAL(3u, groupsLog->firstGroup->Size);
