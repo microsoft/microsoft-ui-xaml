@@ -856,7 +856,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
 
         [TestMethod]
         [TestProperty("IsolationLevel", "Method")]
-        [Description("XamlBindingHelper.ConvertValue boxes members of enum types that no projected property exposes (CollectionViewSortDirection and the framework-internal GestureModes, MarkupExtensionType, PointerDirection and TextOptions enums); storing two different boxes on an Object attached property compares them by value, which unboxes both.")]
+        [Description("XamlBindingHelper.ConvertValue boxes members of enum types that no projected property exposes (CollectionViewSortDirection and the framework-internal GestureModes, MarkupExtensionType, PointerDirection and TextOptions enums); storing two different boxes on an Object attached property compares them by value, and storing a box on a property of the enum's own type unboxes it.")]
         public void VerifyScenarioEnumBoxComparisons()
         {
             var recorder = new ScenarioRecorder("EnumBoxes");
@@ -901,6 +901,44 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                             InspectableAbiHelper.Release(first);
                             InspectableAbiHelper.Release(second);
                             holder.ClearValue(store);
+                        }
+                    }
+                }
+
+                // Storing a box on a property of the enum's own type unboxes it through the enum's case. The properties are
+                // not public; their identifiers come from Style setters, which resolve them by name.
+                var typedCases = new (string TargetType, string Property, string TypeName, string Value)[]
+                {
+                    ("TextBlock", "TextOptions.TextFormattingMode", "Microsoft.UI.Xaml.Media.TextFormattingMode", "1"),
+                    ("TextBlock", "TextOptions.TextHintingMode", "Microsoft.UI.Xaml.Media.TextHintingMode", "1"),
+                    ("TextBlock", "TextOptions.TextRenderingMode", "Microsoft.UI.Xaml.Media.TextRenderingMode", "3"),
+                };
+                foreach (var typedCase in typedCases)
+                {
+                    string label = $"{typedCase.TargetType}.{typedCase.Property}";
+                    DependencyObject target = null;
+                    DependencyProperty property = null;
+                    if (!recorder.Run($"{label}: load target and setter", () =>
+                        {
+                            target = (DependencyObject)XamlReader.Load($"<{typedCase.TargetType} xmlns='{PresentationXmlns}'/>");
+                            var style = (Style)XamlReader.Load($"<Style xmlns='{PresentationXmlns}' TargetType='{typedCase.TargetType}'><Setter Property='{typedCase.Property}' Value='{typedCase.Value}'/></Style>");
+                            property = ((Setter)style.Setters[0]).Property;
+                        }))
+                    {
+                        continue;
+                    }
+                    using (var binding = new EnumBoxStore(target, property))
+                    {
+                        IntPtr box = IntPtr.Zero;
+                        try
+                        {
+                            int convertHr = binding.ConvertValue(typedCase.TypeName, typedCase.Value, out box);
+                            int storeHr = convertHr < 0 ? convertHr : binding.SetValue(box);
+                            recorder.Require($"{label}: ConvertValue 0x{convertHr:X8}, SetValue 0x{storeHr:X8}", convertHr == 0 && storeHr == 0);
+                        }
+                        finally
+                        {
+                            InspectableAbiHelper.Release(box);
                         }
                     }
                 }
