@@ -597,6 +597,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             bool haveElement = false;
             std::vector<Call> nullOutputs;
             std::vector<Call> malformedArrays;
+            bool malformedArraysAllocated = false;
             HRESULT windowRuntimeId = E_PENDING;
             HRESULT windowFirstChild = E_PENDING;
             HRESULT windowFocus = E_PENDING;
@@ -656,6 +657,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             using OwnedSafeArray = wil::unique_any<SAFEARRAY*, decltype(&::SafeArrayDestroy), ::SafeArrayDestroy>;
             OwnedSafeArray twoDimensional(SafeArrayCreate(VT_R8, 2, bounds));
             OwnedSafeArray integers(SafeArrayCreateVector(VT_I4, 0, 2));
+            r.malformedArraysAllocated = twoDimensional && integers;
             struct ArrayCase
             {
                 const wchar_t* name;
@@ -693,6 +695,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_SUCCEEDED(r.windowFirstChild);
         VERIFY_SUCCEEDED(r.windowFocus);
 
+        VERIFY_IS_TRUE(r.malformedArraysAllocated);
         VERIFY_ARE_EQUAL(static_cast<size_t>(3), r.malformedArrays.size());
         for (const auto& call : r.malformedArrays)
         {

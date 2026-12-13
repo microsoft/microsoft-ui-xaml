@@ -592,32 +592,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     {
         TestCleanupWrapper cleanup;
 
+        // One storyboard per target: SkipToFill stops at the first animation that fails, so targets sharing a storyboard
+        // would leave the later ones unapplied.
+        static const wchar_t* const targetNames[] = { L"Orientation", L"HorizontalAlignment", L"Color" };
+        constexpr size_t targetCount = ARRAYSIZE(targetNames);
         struct Observed
         {
             int unhandled = 0;
-            HRESULT begin = E_PENDING;
-            HRESULT skipToFill = E_PENDING;
-            HRESULT stop = E_PENDING;
+            HRESULT begin[targetCount] = { E_PENDING, E_PENDING, E_PENDING };
+            HRESULT skipToFill[targetCount] = { E_PENDING, E_PENDING, E_PENDING };
+            HRESULT stop[targetCount] = { E_PENDING, E_PENDING, E_PENDING };
             mux::Controls::Orientation orientation = mux::Controls::Orientation::Horizontal;
             mux::HorizontalAlignment alignment = mux::HorizontalAlignment::Left;
             bool colorUnchanged = false;
         };
         auto observed = std::make_shared<Observed>();
         wfx::EventRegistrationToken unhandledToken = {};
-        mux::Media::Animation::Storyboard^ storyboard = nullptr;
+        std::vector<mux::Media::Animation::Storyboard^> storyboards;
 
-        // Mark any reported animation failure handled, and remove the handler and stop the storyboard on any exit.
+        // Mark any reported animation failure handled, and remove the handler and stop the storyboards on any exit.
         auto restore = wil::scope_exit([&]()
         {
             try
             {
                 RunOnUIThread([&]()
                 {
-                    if (storyboard)
+                    for (auto storyboard : storyboards)
                     {
-                        storyboard->Stop();
-                        storyboard = nullptr;
+                        try { storyboard->Stop(); } catch (...) {}
                     }
+                    storyboards.clear();
                     if (unhandledToken.Value != 0)
                     {
                         mux::Application::Current->UnhandledException -= unhandledToken;
@@ -652,30 +656,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
                 // An ObjectAnimationUsingKeyFrames whose only key frame has no Value animates an enum, another enum
                 // and a Color property: the null object cannot be converted to those value types.
-                storyboard = ref new mux::Media::Animation::Storyboard();
-                auto addTarget = [&](mux::DependencyObject^ target, Platform::String^ property)
+                mux::DependencyObject^ targets[] = { panel, panel, brush };
+                static_assert(ARRAYSIZE(targets) == ARRAYSIZE(targetNames), "one target per name");
+                for (size_t i = 0; i < ARRAYSIZE(targets); ++i)
                 {
                     auto animation = ref new mux::Media::Animation::ObjectAnimationUsingKeyFrames();
                     auto frame = ref new mux::Media::Animation::DiscreteObjectKeyFrame();
                     frame->KeyTime = mux::Media::Animation::KeyTimeHelper::FromTimeSpan(wfx::TimeSpan{ 0 });
                     animation->KeyFrames->Append(frame);
-                    mux::Media::Animation::Storyboard::SetTarget(animation, target);
-                    mux::Media::Animation::Storyboard::SetTargetProperty(animation, property);
+                    mux::Media::Animation::Storyboard::SetTarget(animation, targets[i]);
+                    mux::Media::Animation::Storyboard::SetTargetProperty(animation, ref new Platform::String(targetNames[i]));
+                    auto storyboard = ref new mux::Media::Animation::Storyboard();
                     storyboard->Children->Append(animation);
-                };
-                addTarget(panel, L"Orientation");
-                addTarget(panel, L"HorizontalAlignment");
-                addTarget(brush, L"Color");
+                    storyboards.push_back(storyboard);
+                }
             });
             TestServices::WindowHelper->WaitForIdle();
 
-            // Begin, SkipToFill and Stop in one UI thread turn: SkipToFill applies the key frame values synchronously, and
-            // stopping before the next frame keeps the failing animations out of the frame ticks.
+            // Begin, SkipToFill and Stop each storyboard in one UI thread turn: SkipToFill applies the key frame value
+            // synchronously, and stopping before the next frame keeps the failing animation out of the frame ticks.
             RunOnUIThread([&]()
             {
-                observed->begin = CiCaptureHResult([&]() { storyboard->Begin(); });
-                observed->skipToFill = CiCaptureHResult([&]() { storyboard->SkipToFill(); });
-                observed->stop = CiCaptureHResult([&]() { storyboard->Stop(); });
+                for (size_t i = 0; i < storyboards.size() && i < ARRAYSIZE(targetNames); ++i)
+                {
+                    auto storyboard = storyboards[i];
+                    observed->begin[i] = CiCaptureHResult([&]() { storyboard->Begin(); });
+                    observed->skipToFill[i] = CiCaptureHResult([&]() { storyboard->SkipToFill(); });
+                    observed->stop[i] = CiCaptureHResult([&]() { storyboard->Stop(); });
+                }
             });
             TestServices::WindowHelper->WaitForIdle();
         }
@@ -690,13 +698,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             unhandled = observed->unhandled;
         });
 
-        LOG_OUTPUT(L"Begin 0x%08X; SkipToFill 0x%08X; Stop 0x%08X; Orientation %d; HorizontalAlignment %d; color unchanged %d; unhandled reports %d.",
-            static_cast<unsigned int>(observed->begin), static_cast<unsigned int>(observed->skipToFill), static_cast<unsigned int>(observed->stop),
+        LOG_OUTPUT(L"Orientation %d; HorizontalAlignment %d; color unchanged %d; unhandled reports %d.",
             static_cast<int>(observed->orientation), static_cast<int>(observed->alignment), observed->colorUnchanged, unhandled);
-        VERIFY_ARE_EQUAL(S_OK, observed->begin);
-        // The failed animated value is originated as E_NER_ARGUMENT_EXCEPTION (CAnimation::DoAnimationValueOperation).
-        VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x800F1001), observed->skipToFill);
-        VERIFY_ARE_EQUAL(S_OK, observed->stop);
+        for (size_t i = 0; i < targetCount; ++i)
+        {
+            LOG_OUTPUT(L"%s: Begin 0x%08X; SkipToFill 0x%08X; Stop 0x%08X.", targetNames[i],
+                static_cast<unsigned int>(observed->begin[i]), static_cast<unsigned int>(observed->skipToFill[i]), static_cast<unsigned int>(observed->stop[i]));
+            VERIFY_ARE_EQUAL(S_OK, observed->begin[i], targetNames[i]);
+            // The failed animated value is originated as E_NER_ARGUMENT_EXCEPTION (CAnimation::DoAnimationValueOperation).
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x800F1001), observed->skipToFill[i], targetNames[i]);
+            VERIFY_ARE_EQUAL(S_OK, observed->stop[i], targetNames[i]);
+        }
         VERIFY_ARE_EQUAL(mux::Controls::Orientation::Vertical, observed->orientation);
         VERIFY_ARE_EQUAL(mux::HorizontalAlignment::Stretch, observed->alignment);
         VERIFY_IS_TRUE(observed->colorUnchanged);

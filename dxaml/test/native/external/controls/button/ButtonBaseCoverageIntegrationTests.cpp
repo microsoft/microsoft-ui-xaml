@@ -280,13 +280,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Holds Space, then presses and releases another key before Space goes up; reads IsPressed while Space is still down.
         bool pressedWithSpaceDown = false;
         bool pressedAfterOtherKey = true;
+        bool spaceDown = false;
+        bool otherKeyDown = false;
+        // Releases keys still held when a wait or a verify fails before their key-up, so later input tests are not affected.
+        auto releaseKeysOnExit = wil::scope_exit([&]()
+        {
+            if (otherKeyDown)
+            {
+                try { TestServices::KeyboardHelper->PressKeySequence(L"$u$_a"); } catch (...) {}
+            }
+            if (spaceDown)
+            {
+                try { TestServices::KeyboardHelper->PressKeySequence(L"$u$_space"); } catch (...) {}
+            }
+        });
+        spaceDown = true;
         TestServices::KeyboardHelper->PressKeySequence(L"$d$_space");
         TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]() { pressedWithSpaceDown = button->IsPressed; });
+        otherKeyDown = true;
         TestServices::KeyboardHelper->PressKeySequence(L"$d$_a#$u$_a");
+        otherKeyDown = false;
         TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]() { pressedAfterOtherKey = button->IsPressed; });
         TestServices::KeyboardHelper->PressKeySequence(L"$u$_space");
+        spaceDown = false;
         TestServices::WindowHelper->WaitForIdle();
 
         int clicksAfterCanceledPress = -1;
