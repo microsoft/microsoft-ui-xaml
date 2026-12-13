@@ -54,7 +54,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(LeftRightMoveWithinHorizontalGroupPanel)
-            TEST_METHOD_PROPERTY(L"Description", L"In a legacy grouped ListView whose group panels are horizontal StackPanels, Right/Left move to the next/previous item of the group; with FlowDirection=RightToLeft, Left moves to the next item and Right to the previous one; Up from the first item of a group after an empty group keeps focus in the list.")
+            TEST_METHOD_PROPERTY(L"Description", L"In a legacy grouped ListView whose group panels are horizontal StackPanels, Right/Left move to the next/previous item of the group; with FlowDirection=RightToLeft, Left moves to the next item and Right to the previous one; Up from the first item of a group after an empty group keeps focus on that item.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(FocusedGroupHeaderKeysAndListFocus)

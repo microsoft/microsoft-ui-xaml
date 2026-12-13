@@ -2361,4 +2361,103 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_GREATER_THAN(log->dragOvers, 0);
     }
 
+    void ListViewBaseCoverageIntegrationTests::GroupedVirtualizingStackPanelReorderDragWhileScrolling()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureForegroundWindow();
+        auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+        for (int g = 0; g < 20; ++g)
+        {
+            groups->Append(MakeItems(3, (L"g" + std::to_wstring(g) + L"i").c_str()));
+        }
+        auto list = LoadNamed<xaml_controls::ListView>(ref new Platform::String(
+            L"<Grid " XAML_NAMESPACES L" Width='400' Height='600' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"  <Grid.Resources><CollectionViewSource x:Name='cvs' IsSourceGrouped='True'/></Grid.Resources>"
+            L"  <ListView x:Name='list' ItemsSource='{Binding Source={StaticResource cvs}}' Width='300' Height='300' HorizontalAlignment='Left' VerticalAlignment='Top'"
+            L"            CanReorderItems='True' AllowDrop='True' CanDragItems='True'>"
+            L"    <ListView.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListView.ItemsPanel>"
+            L"    <ListView.ItemContainerStyle><Style TargetType='ListViewItem'><Setter Property='Height' Value='40'/><Setter Property='MinHeight' Value='0'/></Style></ListView.ItemContainerStyle>"
+            L"    <ListView.GroupStyle><GroupStyle HidesIfEmpty='False'>"
+            L"      <GroupStyle.HeaderTemplate><DataTemplate><Border Height='20'/></DataTemplate></GroupStyle.HeaderTemplate>"
+            L"    </GroupStyle></ListView.GroupStyle>"
+            L"  </ListView>"
+            L"</Grid>"));
+        RunOnUIThread([&]() { safe_cast<xaml_data::CollectionViewSource^>(list->FindName(L"cvs"))->Source = groups; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto log = std::make_shared<DragLog>();
+        auto startingRegistration = CreateSafeEventRegistration(xaml_controls::ListViewBase, DragItemsStarting);
+        auto completedRegistration = CreateSafeEventRegistration(xaml_controls::ListViewBase, DragItemsCompleted);
+        xaml::DragEventHandler^ dragOverHandler = nullptr;
+        xaml::FrameworkElement^ first = nullptr;
+        xaml::FrameworkElement^ second = nullptr;
+        xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+        RunOnUIThread([&]()
+        {
+            AttachDragLog(list, log, startingRegistration, completedRegistration, &dragOverHandler);
+            VERIFY_ARE_EQUAL(60u, list->Items->Size);
+            LOG_OUTPUT(L"Items panel: %s", list->ItemsPanelRoot ? list->ItemsPanelRoot->GetType()->FullName->Data() : L"<none>");
+            first = dynamic_cast<xaml::FrameworkElement^>(list->ContainerFromIndex(0));
+            second = dynamic_cast<xaml::FrameworkElement^>(list->ContainerFromIndex(1));
+            scrollViewer = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(list);
+        });
+        auto removeDragOverHandler = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    if (dragOverHandler)
+                    {
+                        list->RemoveHandler(xaml::UIElement::DragOverEvent, dragOverHandler);
+                    }
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Failed to remove the DragOver handler.");
+            }
+        });
+        VERIFY_IS_NOT_NULL(first);
+        VERIFY_IS_NOT_NULL(second);
+        VERIFY_IS_NOT_NULL(scrollViewer);
+        if (!first || !second || !scrollViewer)
+        {
+            return;
+        }
+
+        // While the drag of the first item is held, scroll the list far down (the groups before the viewport are
+        // cleaned up, except the one that holds the dragged item) and back to the top before the drop.
+        const auto overSecond = ControlHelper::GetCenterOfElement(second);
+        double scrolledOffset = -1;
+        const bool completed = DragAlongPath(first, { overSecond, wf::Point(overSecond.X + 2.0f, overSecond.Y) }, log, [&]()
+        {
+            {
+                // A key press during the drag (the list is in an exclusive interaction); no event wait, the drag may consume it.
+                KeyboardInjectionIgnoreEventWaitOverride kbdInjectionOverride(KeyboardWaitKind::None);
+                TestServices::KeyboardHelper->PressKeySequence(L"$d$_down#$u$_down");
+            }
+            TestServices::WindowHelper->SynchronouslyTickUIThread(10);
+            // VirtualizingStackPanel scrolls in item (here: group) units, so the offset is clamped to the last group.
+            RunOnUIThread([&]() { scrollViewer->ChangeView(nullptr, 1500.0, nullptr, true /*disableAnimation*/); });
+            for (int tick = 0; tick < 40 && scrolledOffset < 10.0; ++tick)
+            {
+                TestServices::WindowHelper->SynchronouslyTickUIThread(5);
+                RunOnUIThread([&]() { scrolledOffset = scrollViewer->VerticalOffset; });
+            }
+            RunOnUIThread([&]() { scrollViewer->ChangeView(nullptr, 0.0, nullptr, true /*disableAnimation*/); });
+            TestServices::WindowHelper->SynchronouslyTickUIThread(10);
+            TestServices::InputHelper->MoveMouse(wf::Point(overSecond.X + 1.0f, overSecond.Y));
+            TestServices::WindowHelper->SynchronouslyTickUIThread(10);
+        });
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Offset while scrolled during the drag: %.1f; drags started %d, completed %d; items %u", scrolledOffset, log->starting, log->completed, list->Items->Size);
+            VERIFY_ARE_EQUAL(60u, list->Items->Size);
+        });
+        VERIFY_IS_TRUE(completed);
+        VERIFY_ARE_EQUAL(1, log->starting);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(scrolledOffset, 10.0);
+    }
+
 } } } } } }

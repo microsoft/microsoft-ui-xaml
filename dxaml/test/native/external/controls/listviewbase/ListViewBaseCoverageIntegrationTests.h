@@ -90,7 +90,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(PendingScrollIntoViewSuppliesTabStopCandidate)
-            TEST_METHOD_PROPERTY(L"Description", L"Moving focus with Tab into a ListView right after ScrollIntoView (same UI tick, list never focused) focuses an item of the list, for ungrouped and grouped ItemsStackPanel lists, and focuses an item or group header when the target is a group; ScrollIntoView of the last item, after a smaller cache and a jump left the focused first item outside the realization window, completes without changing the items.")
+            TEST_METHOD_PROPERTY(L"Description", L"Moving focus with Tab into a ListView right after ScrollIntoView (same UI tick, list never focused) focuses an item of the list, for ungrouped and grouped ItemsStackPanel lists, and focuses an item or group header when the target is a group; ScrollIntoView of the last item, after a smaller cache and a jump left the focused first item outside the realization window, completes and keeps the item count.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(MouseReorderTracksFocusedItemAndItemChangesDuringDrag)
@@ -106,7 +106,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(GroupedReorderDragOverHeaderAndGroupPadding)
-            TEST_METHOD_PROPERTY(L"Description", L"A mouse drag in a grouped ItemsStackPanel ListView with group padding, held over a group header and then over the padding below a group, raises DragOver, completes, and leaves the items unchanged.")
+            TEST_METHOD_PROPERTY(L"Description", L"A mouse drag in a grouped ItemsStackPanel ListView with group padding, held over a group header and then over the padding below a group, raises DragOver, completes, and keeps the item count.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GroupedVirtualizingStackPanelReorderDragWhileScrolling)
+            TEST_METHOD_PROPERTY(L"Description", L"A mouse drag of the first item of a grouped ListView with a VirtualizingStackPanel items panel, during which Down is pressed and the list is scrolled far down and back, completes and keeps the item count.")
         END_TEST_METHOD()
     };
 

@@ -583,7 +583,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 auto focused = xaml_input::FocusManager::GetFocusedElement(list->XamlRoot);
                 LOG_OUTPUT(L"After 'up': focused item %d", GetFocusedIndex(list));
                 VERIFY_IS_NOT_NULL(focused);
-                VERIFY_ARE_NOT_EQUAL(1, GetFocusedIndex(list));
+                VERIFY_ARE_EQUAL(0, GetFocusedIndex(list));
             });
         }
     }
