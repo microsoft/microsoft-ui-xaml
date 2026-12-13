@@ -33,7 +33,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SetterWhoseTargetWasReleasedIsSkippedOnStateChanges)
-            TEST_METHOD_PROPERTY(L"Description", L"A setter added to the active VisualState whose explicit target element the app then releases does not break later state changes: leaving and re-entering the state succeeds and the state's other setter is still unapplied and applied, whether the state is left in the same UI turn as the release or after XAML went idle.")
+            TEST_METHOD_PROPERTY(L"Description", L"A setter added to a VisualState that is then entered, whose explicit target element the app releases while the state is active, does not break later state changes: leaving and re-entering the state succeeds and the state's other setter is still unapplied and applied, whether the state is left in the same UI turn as the release or after XAML went idle.")
         END_TEST_METHOD()
     };
 
