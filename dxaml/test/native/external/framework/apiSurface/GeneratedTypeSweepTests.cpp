@@ -503,22 +503,44 @@ namespace
         L"Microsoft.UI.Xaml.Media.Animation.ConnectedAnimationConfiguration",
     };
 
-    // Composed classes that are unavailable or terminate the test host when composed with an app outer object here.
+    // Composed classes that terminate the test host (access violation) when composed with an app outer object here.
     const std::map<std::wstring, const wchar_t*> c_compositionSkips =
     {
-#if !WI_IS_FEATURE_PRESENT(Feature_CommandingImprovements)
-        { L"Microsoft.UI.Xaml.Controls.CommandingContainer", L"CommandingImprovements is compiled out" },
-#endif
-#if !WI_IS_FEATURE_PRESENT(Feature_Xaml2018)
-        { L"Microsoft.UI.Xaml.FrameworkElementEx", L"Xaml2018 is compiled out" },
-        { L"Microsoft.UI.Xaml.InteractionBase", L"Xaml2018 is compiled out" },
-        { L"Microsoft.UI.Xaml.PanelEx", L"Xaml2018 is compiled out" },
-#endif
         { L"Microsoft.UI.Xaml.DispatcherTimer", L"composition terminates the test host" },
         { L"Microsoft.UI.Xaml.Controls.TimePicker", L"releasing the composed object terminates the test host" },
         { L"Microsoft.UI.Xaml.Automation.Peers.MediaPlayerElementAutomationPeer", L"composition over a detached MediaPlayerElement terminates the test host" },
         { L"Microsoft.UI.Xaml.Automation.Peers.MediaTransportControlsAutomationPeer", L"composition over a detached MediaTransportControls terminates the test host" },
         { L"Microsoft.UI.Xaml.Automation.Peers.SplitMenuFlyoutItemAutomationPeer", L"composition over a detached SplitMenuFlyoutItem terminates the test host" },
+    };
+
+    struct ExpectedCompositionFailure
+    {
+        HRESULT Result;
+        const wchar_t* Reason;
+    };
+
+    // Composed classes the product rejects with an app outer object, with the exact HRESULT. The factories of the abstract
+    // bases activate the abstract core type (ActivationAPI::ActivateInstance), which has no instance; apps derive from a
+    // concrete subclass instead. Composition of any other class must succeed.
+    const std::map<std::wstring, ExpectedCompositionFailure> c_expectedCompositionFailures =
+    {
+        { L"Microsoft.UI.Xaml.Media.Brush", { E_FAIL, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.CacheMode", { E_FAIL, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.GradientBrush", { E_UNEXPECTED, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.Animation.ColorKeyFrame", { E_UNEXPECTED, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.Animation.DoubleKeyFrame", { E_UNEXPECTED, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.Animation.ObjectKeyFrame", { E_UNEXPECTED, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.Animation.PointKeyFrame", { E_UNEXPECTED, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Media.Media3D.Transform3D", { E_NOINTERFACE, L"abstract core type" } },
+        { L"Microsoft.UI.Xaml.Shapes.Shape", { E_NOINTERFACE, L"abstract core type" } },
+#if !WI_IS_FEATURE_PRESENT(Feature_CommandingImprovements)
+        { L"Microsoft.UI.Xaml.Controls.CommandingContainer", { E_NOINTERFACE, L"Feature_CommandingImprovements is compiled out" } },
+#endif
+#if !WI_IS_FEATURE_PRESENT(Feature_Xaml2018)
+        { L"Microsoft.UI.Xaml.FrameworkElementEx", { E_NOINTERFACE, L"Feature_Xaml2018 is compiled out" } },
+        { L"Microsoft.UI.Xaml.InteractionBase", { E_NOINTERFACE, L"Feature_Xaml2018 is compiled out" } },
+        { L"Microsoft.UI.Xaml.PanelEx", { E_NOINTERFACE, L"Feature_Xaml2018 is compiled out" } },
+#endif
     };
 
     // Internal markup extension classes: creating one as a markup root element trips a chk assert in the parser.
@@ -1067,6 +1089,7 @@ void GeneratedTypeSweepTests::SweepComposedGeneratedTypes()
     SweepContext context;
     size_t composed = 0;
     size_t failed = 0;
+    size_t rejected = 0;
     size_t skipped = 0;
 
     RunOnUIThread([&]()
@@ -1128,6 +1151,13 @@ void GeneratedTypeSweepTests::SweepComposedGeneratedTypes()
                 }));
             if (FAILED(hr) || !outer)
             {
+                const auto expected = c_expectedCompositionFailures.find(composable.RuntimeClassName);
+                if (expected != c_expectedCompositionFailures.end() && hr == expected->second.Result)
+                {
+                    ++rejected;
+                    LOG_OUTPUT(L"%s: composition rejected as expected with %s (%s)", composable.RuntimeClassName, HResultText(hr).c_str(), expected->second.Reason);
+                    continue;
+                }
                 ++failed;
                 LOG_OUTPUT(L"%s: composition failed with %s", composable.RuntimeClassName, HResultText(hr).c_str());
                 continue;
@@ -1141,8 +1171,10 @@ void GeneratedTypeSweepTests::SweepComposedGeneratedTypes()
         context.Release();
     });
 
-    LOG_OUTPUT(L"Composed %u classes, skipped %u, %u failures.", static_cast<unsigned int>(composed), static_cast<unsigned int>(skipped), static_cast<unsigned int>(failed));
+    LOG_OUTPUT(L"Composed %u classes, skipped %u, %u rejected as expected, %u failures.", static_cast<unsigned int>(composed), static_cast<unsigned int>(skipped),
+        static_cast<unsigned int>(rejected), static_cast<unsigned int>(failed));
     VERIFY_IS_TRUE(composed > 0);
+    VERIFY_ARE_EQUAL(static_cast<unsigned int>(c_expectedCompositionFailures.size()), static_cast<unsigned int>(rejected));
     VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(failed));
     VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(context.Failures()));
 }

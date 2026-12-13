@@ -33,7 +33,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SweepComposedGeneratedTypes)
-            TEST_METHOD_PROPERTY(L"Description", L"Composes every composable public class of the table (plain factories, automation peers with an owner element, item automation peers with a parent peer and an item) with an app outer object, inspects the composed object and asks the non-delegating inner object for its IIDs and runtime class name.")
+            TEST_METHOD_PROPERTY(L"Description", L"Composes every composable public class of the table (plain factories, automation peers with an owner element, item automation peers with a parent peer and an item) with an app outer object, inspects the composed object and asks the non-delegating inner object for its IIDs and runtime class name. Each composition must succeed, except the abstract bases and compiled-out features the product rejects, which must fail with their exact HRESULT.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SweepVisualTreeAndAutomationPeers)
