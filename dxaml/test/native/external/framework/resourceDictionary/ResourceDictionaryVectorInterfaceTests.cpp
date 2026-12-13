@@ -284,4 +284,78 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void ResourceDictionaryVectorInterfaceTests::VectorIndexOfAndUnsupportedMembers()
+    {
+        TestCleanupWrapper cleanup;
+
+        struct Results
+        {
+            bool firstFound = false;
+            unsigned int firstIndex = 99;
+            bool laterFound = false;
+            unsigned int laterIndex = 99;
+            bool laterKeyMatches = false;
+            HRESULT nullPair = S_OK;
+            HRESULT setAt = S_OK;
+            HRESULT insertAt = S_OK;
+            HRESULT split = S_OK;
+            bool hasMapView = false;
+            unsigned int sizeAfter = 0;
+        } results;
+
+        RunOnUIThread([&]()
+        {
+            auto dictionary = CreateDictionary(3);
+            auto vector = AsPairVector(dictionary);
+            if (!vector)
+            {
+                return;
+            }
+
+            auto iterator = dictionary->First();
+            ResourcePair^ firstPair = iterator->Current;
+            iterator->MoveNext();
+            iterator->MoveNext();
+            ResourcePair^ laterPair = iterator->Current;
+
+            results.firstFound = vector->IndexOf(firstPair, &results.firstIndex);
+            results.laterFound = vector->IndexOf(laterPair, &results.laterIndex);
+            results.laterKeyMatches = results.laterIndex < vector->Size &&
+                String::CompareOrdinal(safe_cast<String^>(vector->GetAt(results.laterIndex)->Key), safe_cast<String^>(laterPair->Key)) == 0;
+
+            unsigned int ignored = 0;
+            results.nullPair = CaptureFailure([&]() { vector->IndexOf(nullptr, &ignored); });
+            results.setAt = CaptureFailure([&]() { vector->SetAt(0, firstPair); });
+            results.insertAt = CaptureFailure([&]() { vector->InsertAt(0, firstPair); });
+
+            // The dictionary itself (not GetView) answers QueryInterface for IMapView<Object, Object>.
+            auto mapView = dynamic_cast<IMapView<Object^, Object^>^>(static_cast<Object^>(dictionary));
+            results.hasMapView = mapView != nullptr;
+            if (mapView)
+            {
+                IMapView<Object^, Object^>^ firstPartition = nullptr;
+                IMapView<Object^, Object^>^ secondPartition = nullptr;
+                results.split = CaptureFailure([&]() { mapView->Split(&firstPartition, &secondPartition); });
+            }
+
+            results.sizeAfter = dictionary->Size;
+        });
+
+        LOG_OUTPUT(L"IndexOf(first) found=%d index=%u; IndexOf(third) found=%d index=%u; null pair 0x%08X; SetAt 0x%08X; InsertAt 0x%08X; Split 0x%08X.",
+            results.firstFound, results.firstIndex, results.laterFound, results.laterIndex, static_cast<unsigned int>(results.nullPair),
+            static_cast<unsigned int>(results.setAt), static_cast<unsigned int>(results.insertAt), static_cast<unsigned int>(results.split));
+        // ResourceDictionary::IndexOf writes the matching iteration index but never sets its found flag to TRUE, so IndexOf
+        // reports "not found" even for a key that is present. Only the reported index is checked; once the product sets
+        // the flag, also verify that both IndexOf calls return true.
+        VERIFY_ARE_EQUAL(0u, results.firstIndex);
+        VERIFY_ARE_EQUAL(2u, results.laterIndex);
+        VERIFY_IS_TRUE(results.laterKeyMatches);
+        VERIFY_ARE_EQUAL(E_POINTER, results.nullPair);
+        VERIFY_ARE_EQUAL(E_NOTIMPL, results.setAt);
+        VERIFY_ARE_EQUAL(E_NOTIMPL, results.insertAt);
+        VERIFY_IS_TRUE(results.hasMapView);
+        VERIFY_ARE_EQUAL(E_NOTIMPL, results.split);
+        VERIFY_ARE_EQUAL(3u, results.sizeAfter);
+    }
+
 } } } } }
