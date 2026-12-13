@@ -1698,6 +1698,147 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             IsTextTrimmedBindingHelper(L"textBlockSlowPath");
         }
 
+        void TextBlockTests::SelectionAfterCrLfInPlainText()
+        {
+            TestCleanupWrapper cleanup;
+
+            struct Case
+            {
+                const wchar_t* name;
+                const wchar_t* text;
+                const wchar_t* clickedWord;    // double-clicked in the middle of its third character, or nullptr
+                const wchar_t* expectedWord;
+            };
+            const Case cases[] =
+            {
+                { L"CRLF and a space", L"FirstLine\r\n Second", L"Second", L"Second" },
+                { L"CRLF", L"first line\r\nsecond line", L"second", L"second " },
+                { L"LF and a space", L"FirstLine\n Second", L"Second", L"Second" },
+                { L"surrogate pair", L"ab" L"\U0001F600" L"cd ef", nullptr, nullptr },
+            };
+
+            auto escape = [](Platform::String^ s)
+            {
+                std::wstring escaped;
+                for (const wchar_t* c = s->Data(); *c; c++)
+                {
+                    if (*c == L'\r')
+                    {
+                        escaped += L"\\r";
+                    }
+                    else if (*c == L'\n')
+                    {
+                        escaped += L"\\n";
+                    }
+                    else if (*c >= 0xD800 && *c <= 0xDFFF)
+                    {
+                        wchar_t b[8];
+                        swprintf_s(b, L"<%04x>", *c);
+                        escaped += b;
+                    }
+                    else
+                    {
+                        escaped += *c;
+                    }
+                }
+                return escaped;
+            };
+
+            for (const auto& testCase : cases)
+            {
+                const std::wstring text = testCase.text;
+                TextBlock^ textBlock = nullptr;
+                RunOnUIThread([&]()
+                {
+                    textBlock = ref new TextBlock();
+                    textBlock->FontFamily = ref new FontFamily(L"Segoe UI");
+                    textBlock->FontSize = 20;
+                    textBlock->IsTextSelectionEnabled = true;
+                    textBlock->Width = 300;
+                    textBlock->HorizontalAlignment = HorizontalAlignment::Left;
+                    textBlock->VerticalAlignment = VerticalAlignment::Top;
+                    textBlock->Margin = Thickness{ 20, 20, 0, 0 };
+                    textBlock->Text = ref new Platform::String(testCase.text);
+                    auto root = ref new Grid();
+                    root->Children->Append(textBlock);
+                    TestServices::WindowHelper->WindowContent = root;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                // One-position steps: each character outside a CR+LF or a surrogate pair is selected on its own. A position
+                // inside a CR+LF or a surrogate pair isn't an insertion position, so steps there may take the whole sequence.
+                RunOnUIThread([&]()
+                {
+                    std::wstring log;
+                    bool allSingle = true;
+                    for (size_t k = 0; k < text.size(); k++)
+                    {
+                        // In plain Text, character k is at offset k + 2 from ContentStart.
+                        auto from = textBlock->ContentStart->GetPositionAtOffset(static_cast<int>(k) + 2, LogicalDirection::Forward);
+                        auto to = from->GetPositionAtOffset(1, LogicalDirection::Forward);
+                        textBlock->Select(from, to);
+                        const std::wstring selected = escape(textBlock->SelectedText);
+                        log += L" " + std::to_wstring(k) + L":" + selected;
+                        const wchar_t c = text[k];
+                        const bool inSequence =
+                            (c == L'\r' && k + 1 < text.size() && text[k + 1] == L'\n') ||
+                            (c == L'\n' && k > 0 && text[k - 1] == L'\r') ||
+                            (c >= 0xD800 && c <= 0xDFFF);
+                        if (!inSequence && selected != escape(ref new Platform::String(std::wstring(1, c).c_str())))
+                        {
+                            allSingle = false;
+                        }
+                    }
+                    LOG_OUTPUT(L"%s, one-character steps by character index:%s", testCase.name, log.c_str());
+                    VERIFY_IS_TRUE(allSingle);
+                    textBlock->Select(textBlock->ContentStart, textBlock->ContentStart);
+                });
+
+                if (testCase.clickedWord == nullptr)
+                {
+                    continue;
+                }
+
+                // Mouse double-clicks: in the middle of the word's third character, and on the character before the word
+                // (the space), 2 pixels left of the word, or at the start of the line when the word starts it.
+                for (int onWord = 1; onWord >= 0; onWord--)
+                {
+                    wf::Point screen;
+                    RunOnUIThread([&]()
+                    {
+                        textBlock->Select(textBlock->ContentStart, textBlock->ContentStart);
+                        const size_t k = text.find(testCase.clickedWord) + (onWord ? 2 : 0);
+                        auto pointer = textBlock->ContentStart->GetPositionAtOffset(static_cast<int>(k) + 2, LogicalDirection::Forward);
+                        const wf::Rect lead = pointer->GetCharacterRect(LogicalDirection::Forward);
+                        const wf::Rect trail = pointer->GetPositionAtOffset(1, LogicalDirection::Forward)->GetCharacterRect(LogicalDirection::Backward);
+                        const float x = onWord ? (lead.X + trail.X) / 2 : (lead.X > 3.0f ? lead.X - 2.0f : 1.0f);
+                        screen = textBlock->TransformToVisual(nullptr)->TransformPoint(wf::Point(x, lead.Y + lead.Height / 2));
+                    });
+                    Sleep(::GetDoubleClickTime() + 100);
+                    TestServices::InputHelper->LeftMouseClick(screen);
+                    TestServices::InputHelper->LeftMouseClick(screen);
+                    TestServices::WindowHelper->WaitForIdle();
+
+                    RunOnUIThread([&]()
+                    {
+                        const std::wstring selected = textBlock->SelectedText->Data();
+                        LOG_OUTPUT(L"%s, double-click %s %s: selected \"%s\"", testCase.name, onWord ? L"on the third letter of" : L"just before",
+                            testCase.clickedWord, escape(textBlock->SelectedText).c_str());
+                        if (onWord)
+                        {
+                            VERIFY_ARE_EQUAL(std::wstring(testCase.expectedWord), selected);
+                        }
+                        else
+                        {
+                            // Whatever it selects, it doesn't cut the first letter off the word.
+                            const std::wstring tail = std::wstring(testCase.clickedWord).substr(1);
+                            VERIFY_IS_TRUE(selected.find(tail) == std::wstring::npos || selected.find(testCase.clickedWord) != std::wstring::npos);
+                        }
+                    });
+                }
+            }
+        }
+
         void TextBlockTests::RasterizationScale()
         {
             WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
