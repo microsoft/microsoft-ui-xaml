@@ -5,7 +5,8 @@
 
 #include <string>
 
-// String helpers shared by the text control integration tests (TextBox, PasswordBox, RichEditBox) of this project.
+// String helpers shared by the text control integration tests (TextBox, PasswordBox, RichEditBox) and the Automation
+// project's Hyperlink automation peer tests (External.Automation has controls\inc on its include path).
 namespace TextStringTestHelpers {
 
     // The characters of 'value', or an empty string for a null (empty) Platform::String.
