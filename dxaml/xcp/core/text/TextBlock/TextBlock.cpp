@@ -1349,6 +1349,13 @@ _Check_return_ HRESULT CTextBlock::ConfigureDWriteTextLayout(
         IFC_RETURN(dwriteFactory->CreateEllipsisTrimmingSign(trimmingFormat.Get(), &pTrimmingSign));
         IFC_RETURN(m_pTextLayout->SetTrimming(&trimmingOptions, pTrimmingSign.Get()));
     }
+    else
+    {
+        // The layout is reused across measures. Clear the trimming that MaxLines (in MeasureOverride) or an earlier
+        // TextTrimming value set on it, or the text stays trimmed at the slot height once MaxLines no longer cuts it.
+        const DWRITE_TRIMMING noTrimming = { DWRITE_TRIMMING_GRANULARITY_NONE, 0, 0 };
+        IFC_RETURN(m_pTextLayout->SetTrimming(&noTrimming, nullptr));
+    }
 
     Microsoft::WRL::ComPtr<IDWriteTextFormat1> pTextFormat1;
     IFC_RETURN(m_pTextLayout.As(&pTextFormat1));
