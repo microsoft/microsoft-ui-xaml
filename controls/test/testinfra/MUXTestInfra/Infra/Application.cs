@@ -3,9 +3,11 @@
 
 using System;
 using System.Diagnostics;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common;
+using Microsoft.Win32.SafeHandles;
 using Windows.Management.Deployment;
 using Common;
 using System.Linq;
@@ -161,21 +163,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                 }
 
                 // A prior failed launch can leave behind an orphaned app window whose UIA tree
-                // never connected. Confirm it is genuinely unhealthy before terminating and relaunching.
-                if (doLaunch && (CoreWindow == null || !TryWaitForAutomationHelpers(CoreWindow, maxRetries: 3, out _, out _)))
+                // never connected. Open and validate the process handle before probing so the
+                // same handle is retained across polling, diagnostics, and termination.
+                if (doLaunch)
                 {
-                    Log.Warning("Pre-existing application window is missing required automation helpers; terminating and relaunching.");
-                    ElementCache.Clear();
-                    Wait.ResetIdleHelper();
-
-                    if (!TryTerminateWindow(CoreWindow, trackedProcess: null))
+                    using (TrackedWindowProcess existingProcess = TrackedWindowProcess.TryOpen(CoreWindow))
                     {
-                        throw new InvalidOperationException("Pre-existing application window is missing required automation helpers and could not be terminated before relaunch.");
-                    }
+                        if (CoreWindow == null || !TryWaitForAutomationHelpers(CoreWindow, maxRetries: 3, existingProcess, out _, out _))
+                        {
+                            Log.Warning("Pre-existing application window is missing required automation helpers; terminating and relaunching.");
+                            ElementCache.Clear();
+                            Wait.ResetIdleHelper();
 
-                    CoreWindow = null;
-                    ApplicationFrameWindow = null;
-                    didFindWindow = false;
+                            if (!TryTerminateWindow(existingProcess))
+                            {
+                                throw new InvalidOperationException("Pre-existing application window is missing required automation helpers and could not be terminated before relaunch.");
+                            }
+
+                            CoreWindow = null;
+                            ApplicationFrameWindow = null;
+                            didFindWindow = false;
+                        }
+                    }
                 }
             }
 
@@ -347,46 +356,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             Verify.IsNotNull(coreWindow, "coreWindow");
 
-            Process launchedProcess = TryOpenWindowProcess(coreWindow);
-            bool launchSucceeded = false;
-
-            try
+            using (TrackedWindowProcess launchedProcess = TrackedWindowProcess.TryOpen(coreWindow))
             {
-                Log.Comment("Waiting for the close-app invoker to be found to signal that the app has launched successfully...");
+                bool launchSucceeded = false;
 
-                if (!TryWaitForAutomationHelpers(coreWindow, AutomationHelperPollRetries, out UIObject unhandledExceptionTextBox, out bool processExited, launchedProcess))
+                try
                 {
-                    LogDumpWindowTree(coreWindow);
-                    throw new UIObjectNotFoundException(
-                        processExited
-                            ? "Application process exited before required automation helpers became available."
-                            : "Unable to find required automation helpers after launching application.");
+                    Log.Comment("Waiting for the close-app invoker to be found to signal that the app has launched successfully...");
+
+                    if (!TryWaitForAutomationHelpers(coreWindow, AutomationHelperPollRetries, launchedProcess, out UIObject unhandledExceptionTextBox, out bool processExited))
+                    {
+                        LogDumpWindowTree(coreWindow);
+                        string detail = processExited && launchedProcess != null && launchedProcess.TryGetExitCode(out uint exitCode)
+                            ? string.Format("Application process {0} exited with code 0x{1:X} before required automation helpers became available.", launchedProcess.ProcessId, exitCode)
+                            : processExited
+                                ? "Application process exited before required automation helpers became available."
+                                : "Unable to find required automation helpers after launching application.";
+                        throw new UIObjectNotFoundException(detail);
+                    }
+
+                    var unhandledExceptionReportingTextBox = new Edit(unhandledExceptionTextBox);
+                    var valueChangedSource = new PropertyChangedEventSource(unhandledExceptionReportingTextBox, Scope.Element, UIProperty.Get("Value.Value"));
+                    valueChangedSource.Start(new TestAppCrashDetector());
+
+                    Log.Comment("15056441 tracing, device family:" + global::Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamily);
+
+                    launchSucceeded = true;
+                    return coreWindow;
                 }
-
-                var unhandledExceptionReportingTextBox = new Edit(unhandledExceptionTextBox);
-                var valueChangedSource = new PropertyChangedEventSource(unhandledExceptionReportingTextBox, Scope.Element, UIProperty.Get("Value.Value"));
-                valueChangedSource.Start(new TestAppCrashDetector());
-
-                Log.Comment("15056441 tracing, device family:" + global::Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamily);
-
-                launchSucceeded = true;
-                return coreWindow;
-            }
-            finally
-            {
-                if (!launchSucceeded)
+                finally
                 {
-                    try
+                    if (!launchSucceeded)
                     {
-                        TryTerminateWindow(coreWindow, launchedProcess);
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Warning("Failed to clean up application after launch failure: {0}", ex.Message);
+                        try
+                        {
+                            TryTerminateWindow(launchedProcess);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warning("Failed to clean up application after launch failure: {0}", ex.Message);
+                        }
                     }
                 }
-
-                launchedProcess?.Dispose();
             }
         }
 
@@ -403,12 +414,192 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             UnhandledExceptionReportingTextBoxAutomationId,
         };
 
+        private sealed class TrackedWindowProcess : IDisposable
+        {
+            private readonly SafeProcessHandle _handle;
+
+            private TrackedWindowProcess(SafeProcessHandle handle, uint processId, string processName)
+            {
+                _handle = handle;
+                ProcessId = processId;
+                ProcessName = processName;
+            }
+
+            public uint ProcessId { get; }
+            public string ProcessName { get; }
+
+            public bool IsApplicationFrameHost =>
+                string.Equals(ProcessName, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase);
+
+            public bool HasExited
+            {
+                get
+                {
+                    if (_handle.IsInvalid || _handle.IsClosed)
+                    {
+                        return false;
+                    }
+
+                    return NativeMethods.WaitForSingleObject(_handle, 0) == NativeMethods.WAIT_OBJECT_0;
+                }
+            }
+
+            public static TrackedWindowProcess TryOpen(UIObject coreWindow)
+            {
+                if (coreWindow == null)
+                {
+                    return null;
+                }
+
+                IntPtr hwnd;
+                try
+                {
+                    hwnd = coreWindow.NativeWindowHandle;
+                }
+                catch (Exception ex)
+                {
+                    Log.Comment("TrackedWindowProcess.TryOpen: Unable to read NativeWindowHandle: {0}", ex.Message);
+                    return null;
+                }
+
+                if (hwnd == IntPtr.Zero)
+                {
+                    return null;
+                }
+
+                if (NativeMethods.GetWindowThreadProcessId(hwnd, out uint processId) == 0 || processId == 0)
+                {
+                    Log.Comment("TrackedWindowProcess.TryOpen: Window handle 0x{0:X} has no owning process.", hwnd.ToInt64());
+                    return null;
+                }
+
+                IntPtr rawHandle = NativeMethods.OpenProcess(
+                    NativeMethods.ProcessAccessFlags.PROCESS_QUERY_LIMITED_INFORMATION |
+                    NativeMethods.ProcessAccessFlags.PROCESS_TERMINATE |
+                    NativeMethods.ProcessAccessFlags.SYNCHRONIZE,
+                    false /*bInheritHandle*/,
+                    processId);
+
+                if (rawHandle == IntPtr.Zero)
+                {
+                    Log.Comment("TrackedWindowProcess.TryOpen: OpenProcess({0}) failed with Win32 error {1}.", processId, Marshal.GetLastWin32Error());
+                    return null;
+                }
+
+                var safeHandle = new SafeProcessHandle(rawHandle, ownsHandle: true);
+                if (safeHandle.IsInvalid)
+                {
+                    safeHandle.Dispose();
+                    return null;
+                }
+
+                // Re-verify HWND ownership while holding the open handle so PID reuse before OpenProcess cannot slip through.
+                if (NativeMethods.GetWindowThreadProcessId(hwnd, out uint confirmedProcessId) == 0 || confirmedProcessId != processId)
+                {
+                    Log.Comment("TrackedWindowProcess.TryOpen: Window handle 0x{0:X} changed owner from {1} to {2}; discarding handle.", hwnd.ToInt64(), processId, confirmedProcessId);
+                    safeHandle.Dispose();
+                    return null;
+                }
+
+                string processName = QueryProcessName(safeHandle);
+                return new TrackedWindowProcess(safeHandle, processId, processName);
+            }
+
+            public bool TryGetExitCode(out uint exitCode)
+            {
+                exitCode = 0;
+                if (_handle.IsInvalid || _handle.IsClosed)
+                {
+                    return false;
+                }
+
+                return NativeMethods.GetExitCodeProcess(_handle, out exitCode) && exitCode != NativeMethods.STILL_ACTIVE;
+            }
+
+            public bool TryTerminate(string expectedProcessName = null, uint waitTimeoutMs = 10000)
+            {
+                if (_handle.IsInvalid || _handle.IsClosed)
+                {
+                    return false;
+                }
+
+                if (HasExited)
+                {
+                    return true;
+                }
+
+                if (string.IsNullOrEmpty(ProcessName))
+                {
+                    Log.Warning("TrackedWindowProcess.TryTerminate: Refusing to terminate process {0} because its image name could not be verified.", ProcessId);
+                    return false;
+                }
+
+                if (IsApplicationFrameHost)
+                {
+                    Log.Warning("TrackedWindowProcess.TryTerminate: Refusing to terminate ApplicationFrameHost ({0}).", ProcessId);
+                    return false;
+                }
+
+                if (!string.IsNullOrEmpty(expectedProcessName) &&
+                    !string.Equals(ProcessName, expectedProcessName, StringComparison.OrdinalIgnoreCase))
+                {
+                    Log.Warning(
+                        "TrackedWindowProcess.TryTerminate: Refusing to terminate process {0} ({1}); expected {2}.",
+                        ProcessId,
+                        ProcessName,
+                        expectedProcessName);
+                    return false;
+                }
+
+                Log.Comment("Killing process {0} ({1})", ProcessId, ProcessName);
+                if (!NativeMethods.TerminateProcess(_handle, 0xffffffff))
+                {
+                    int error = Marshal.GetLastWin32Error();
+                    if (!HasExited)
+                    {
+                        Log.Warning("TrackedWindowProcess.TryTerminate: TerminateProcess({0}) failed with Win32 error {1}.", ProcessId, error);
+                        return false;
+                    }
+                }
+
+                return NativeMethods.WaitForSingleObject(_handle, waitTimeoutMs) == NativeMethods.WAIT_OBJECT_0;
+            }
+
+            public void Dispose()
+            {
+                _handle.Dispose();
+            }
+
+            private static string QueryProcessName(SafeProcessHandle handle)
+            {
+                int capacity = 1024;
+                for (int attempt = 0; attempt < 2; ++attempt)
+                {
+                    var buffer = new StringBuilder(capacity);
+                    uint length = (uint)buffer.Capacity;
+                    if (NativeMethods.QueryFullProcessImageName(handle, 0, buffer, ref length) && length > 0)
+                    {
+                        return Path.GetFileNameWithoutExtension(buffer.ToString(0, (int)length));
+                    }
+
+                    if (Marshal.GetLastWin32Error() != NativeMethods.ERROR_INSUFFICIENT_BUFFER)
+                    {
+                        break;
+                    }
+
+                    capacity = 32768;
+                }
+
+                return string.Empty;
+            }
+        }
+
         private static bool TryWaitForAutomationHelpers(
             UIObject coreWindow,
             int maxRetries,
+            TrackedWindowProcess trackedProcess,
             out UIObject unhandledExceptionTextBox,
-            out bool processExited,
-            Process trackedProcess = null)
+            out bool processExited)
         {
             unhandledExceptionTextBox = null;
             processExited = false;
@@ -418,161 +609,82 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                 return false;
             }
 
-            Process ownedProcess = trackedProcess == null ? TryOpenWindowProcess(coreWindow) : null;
-            Process processToWatch = trackedProcess ?? ownedProcess;
+            bool foundCloseAppInvoker = false;
 
-            try
+            for (int retries = 0; retries < maxRetries; ++retries)
             {
-                bool foundCloseAppInvoker = false;
-
-                for (int retries = 0; retries < maxRetries; ++retries)
+                if (trackedProcess != null && trackedProcess.HasExited)
                 {
-                    if (HasProcessExited(processToWatch))
-                    {
-                        Log.Warning("Application process exited while waiting for automation helpers.");
-                        processExited = true;
-                        return false;
-                    }
-
-                    bool allHelpersFound = true;
-                    unhandledExceptionTextBox = null;
-
-                    foreach (string automationId in RequiredAutomationHelperIds)
-                    {
-                        if (!coreWindow.Descendants.TryFind(UICondition.CreateFromId(automationId), out UIObject helper))
-                        {
-                            allHelpersFound = false;
-                            break;
-                        }
-
-                        if (automationId == CloseAppInvokerAutomationId && !foundCloseAppInvoker)
-                        {
-                            Log.Comment("Invoker found!");
-                            foundCloseAppInvoker = true;
-                        }
-                        else if (automationId == UnhandledExceptionReportingTextBoxAutomationId)
-                        {
-                            unhandledExceptionTextBox = helper;
-                        }
-                    }
-
-                    if (allHelpersFound && unhandledExceptionTextBox != null)
-                    {
-                        return true;
-                    }
-
-                    if (retries + 1 < maxRetries)
-                    {
-                        Log.Comment(
-                            foundCloseAppInvoker
-                                ? "Automation helpers not fully available yet. Sleeping for 500 ms before trying again..."
-                                : "Invoker not found. Sleeping for 500 ms before trying again...");
-                        Thread.Sleep(500);
-                    }
-                }
-
-                if (HasProcessExited(processToWatch))
-                {
-                    Log.Warning("Application process exited while waiting for automation helpers.");
+                    LogProcessExit("Application process exited while waiting for automation helpers", trackedProcess);
                     processExited = true;
+                    return false;
                 }
 
-                return false;
-            }
-            finally
-            {
-                ownedProcess?.Dispose();
-            }
-        }
+                bool allHelpersFound = true;
+                unhandledExceptionTextBox = null;
 
-        private static Process TryOpenWindowProcess(UIObject coreWindow)
-        {
-            if (coreWindow == null)
-            {
-                return null;
-            }
-
-            try
-            {
-                int processId = coreWindow.ProcessId;
-                if (processId <= 0)
+                foreach (string automationId in RequiredAutomationHelperIds)
                 {
-                    return null;
-                }
-
-                Process process = Process.GetProcessById(processId);
-                try
-                {
-                    // Touch HasExited immediately to pin the underlying OS process handle against PID reuse.
-                    _ = process.HasExited;
-                    return process;
-                }
-                catch
-                {
-                    process.Dispose();
-                    throw;
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Comment("TryOpenWindowProcess: Unable to open process for CoreWindow: {0}", ex.Message);
-                return null;
-            }
-        }
-
-        private static bool HasProcessExited(Process process)
-        {
-            if (process == null)
-            {
-                return false;
-            }
-
-            try
-            {
-                return process.HasExited;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        private bool TryTerminateWindow(UIObject coreWindow, Process trackedProcess)
-        {
-            Process ownedProcess = trackedProcess == null ? TryOpenWindowProcess(coreWindow) : null;
-            Process processToKill = trackedProcess ?? ownedProcess;
-            bool processTerminated = (processToKill == null);
-
-            try
-            {
-                if (processToKill != null)
-                {
-                    try
+                    if (!coreWindow.Descendants.TryFind(UICondition.CreateFromId(automationId), out UIObject helper))
                     {
-                        if (processToKill.HasExited)
-                        {
-                            processTerminated = true;
-                        }
-                        else if (string.Equals(processToKill.ProcessName, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
-                        {
-                            Log.Warning("TryTerminateWindow: Refusing to terminate ApplicationFrameHost.");
-                        }
-                        else
-                        {
-                            processTerminated = KillProcessAndWaitForExit(processToKill);
-                        }
+                        allHelpersFound = false;
+                        break;
                     }
-                    catch (Exception ex)
+
+                    if (automationId == CloseAppInvokerAutomationId && !foundCloseAppInvoker)
                     {
-                        Log.Warning("TryTerminateWindow: Failed to terminate process: {0}", ex.Message);
+                        Log.Comment("Invoker found!");
+                        foundCloseAppInvoker = true;
+                    }
+                    else if (automationId == UnhandledExceptionReportingTextBoxAutomationId)
+                    {
+                        unhandledExceptionTextBox = helper;
                     }
                 }
-            }
-            finally
-            {
-                ownedProcess?.Dispose();
+
+                if (allHelpersFound && unhandledExceptionTextBox != null)
+                {
+                    return true;
+                }
+
+                if (retries + 1 < maxRetries)
+                {
+                    Log.Comment(
+                        foundCloseAppInvoker
+                            ? "Automation helpers not fully available yet. Sleeping for 500 ms before trying again..."
+                            : "Invoker not found. Sleeping for 500 ms before trying again...");
+                    Thread.Sleep(500);
+                }
             }
 
+            if (trackedProcess != null && trackedProcess.HasExited)
+            {
+                LogProcessExit("Application process exited while waiting for automation helpers", trackedProcess);
+                processExited = true;
+            }
+
+            return false;
+        }
+
+        private static void LogProcessExit(string message, TrackedWindowProcess trackedProcess)
+        {
+            if (trackedProcess.TryGetExitCode(out uint exitCode))
+            {
+                Log.Warning("{0} (PID {1}, exit code 0x{2:X}).", message, trackedProcess.ProcessId, exitCode);
+            }
+            else
+            {
+                Log.Warning("{0} (PID {1}).", message, trackedProcess.ProcessId);
+            }
+        }
+
+        private bool TryTerminateWindow(TrackedWindowProcess trackedProcess)
+        {
+            string expectedProcessName = !string.IsNullOrEmpty(_appProcessName)
+                ? Path.GetFileNameWithoutExtension(_appProcessName)
+                : (!string.IsNullOrEmpty(_unpackagedExePath) ? Path.GetFileNameWithoutExtension(_unpackagedExePath) : null);
+
+            bool processTerminated = trackedProcess == null || trackedProcess.TryTerminate(expectedProcessName);
             bool windowClosed = WaitForWindowToClose(_windowCondition.OrWith(_appFrameWindowCondition));
             return processTerminated && windowClosed;
         }
@@ -1106,10 +1218,41 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                 PROCESS_ALL_ACCESS = 0x1F0FFF
             }
 
+            public const uint WAIT_OBJECT_0 = 0x00000000;
+            public const uint STILL_ACTIVE = 259;
+            public const int ERROR_INSUFFICIENT_BUFFER = 122;
+
+            [DllImport("user32.dll", SetLastError = true)]
+            public static extern uint GetWindowThreadProcessId(
+                IntPtr hWnd,
+                out uint lpdwProcessId);
+
             [DllImport("kernel32.dll", SetLastError = true)]
             public static extern bool GetExitCodeProcess(
                 IntPtr hProcess,
                 out uint lpExitCode);
+
+            [DllImport("kernel32.dll", SetLastError = true)]
+            public static extern bool GetExitCodeProcess(
+                SafeProcessHandle hProcess,
+                out uint lpExitCode);
+
+            [DllImport("kernel32.dll", SetLastError = true)]
+            public static extern bool TerminateProcess(
+                SafeProcessHandle hProcess,
+                uint uExitCode);
+
+            [DllImport("kernel32.dll", SetLastError = true)]
+            public static extern uint WaitForSingleObject(
+                SafeProcessHandle hHandle,
+                uint dwMilliseconds);
+
+            [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+            public static extern bool QueryFullProcessImageName(
+                SafeProcessHandle hProcess,
+                uint dwFlags,
+                StringBuilder lpExeName,
+                ref uint lpdwSize);
 
             [DllImport("kernel32.dll", SetLastError = true)]
             public static extern bool CloseHandle(IntPtr hObject);
