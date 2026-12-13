@@ -8,6 +8,7 @@
 #include <TestEvent.h>
 #include <TestCleanupWrapper.h>
 #include <ControlHelper.h>
+#include <KeyboardInjectionOverride.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -282,16 +283,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         bool pressedAfterOtherKey = true;
         bool spaceDown = false;
         bool otherKeyDown = false;
-        // Releases keys still held when a wait or a verify fails before their key-up, so later input tests are not affected.
+        // Releases keys still held when an injection, a wait or a verify fails before their key-up, so later input tests
+        // are not affected. The key-ups are injected without another wait.
         auto releaseKeysOnExit = wil::scope_exit([&]()
         {
             if (otherKeyDown)
             {
-                try { TestServices::KeyboardHelper->PressKeySequence(L"$u$_a"); } catch (...) {}
+                ReleaseKeysNoThrow({ L"a" });
             }
             if (spaceDown)
             {
-                try { TestServices::KeyboardHelper->PressKeySequence(L"$u$_space"); } catch (...) {}
+                ReleaseKeysNoThrow({ L"space" });
             }
         });
         spaceDown = true;
@@ -322,7 +324,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0, clicksAfterCanceledPress);
 
         LOG_OUTPUT(L"A plain Space press still clicks the Button.");
+        spaceDown = true;
         TestServices::KeyboardHelper->PressKeySequence(L"$d$_space#$u$_space");
+        spaceDown = false;
         clickEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
         int clicksAfterSpace = -1;

@@ -11,6 +11,7 @@
 #include <ControlHelper.h>
 #include <FlyoutHelper.h>
 #include <DisableErrorReportingScopeGuard.h>
+#include <KeyboardInjectionOverride.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -720,7 +721,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(firstFocused);
         TestServices::WindowHelper->WaitForIdle();
 
+        // Releases Space and Down without another wait if the sequence throws before their key-ups, so later input tests
+        // are not affected. Declared after the hide guards so the keys are released first.
+        bool keysMayBeHeld = true;
+        auto releaseKeysOnExit = wil::scope_exit([&keysMayBeHeld]()
+        {
+            if (keysMayBeHeld)
+            {
+                ReleaseKeysNoThrow({ L"down", L"space" });
+            }
+        });
         TestServices::KeyboardHelper->PressKeySequence(L"$d$_space#$d$_down#$u$_down#$u$_space");
+        keysMayBeHeld = false;
         TestServices::WindowHelper->WaitForIdle();
 
         bool secondFocused = false;
