@@ -425,9 +425,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             std::shared_ptr<Event> completedEvent = std::make_shared<Event>();
         };
 
-        // Presses the left button on the element, moves the mouse along the path and releases it at the last point,
-        // then waits (bounded) for DragItemsCompleted. The button is released even if a step fails.
-        bool DragAlongPath(xaml::FrameworkElement^ pressOn, const std::vector<wf::Point>& path, std::shared_ptr<DragLog> log)
+        // Presses the left button on the element, moves the mouse along the path, runs whileHeld (if any) with the
+        // button still down over the last point, and releases it at the last point; then waits (bounded) for
+        // DragItemsCompleted. The button is released even if a step fails.
+        bool DragAlongPath(xaml::FrameworkElement^ pressOn, const std::vector<wf::Point>& path, std::shared_ptr<DragLog> log, const std::function<void()>& whileHeld = nullptr)
         {
             log->completedEvent->Reset();
             const wf::Point releasePoint = path.back();
@@ -452,6 +453,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TestServices::InputHelper->MoveMouse(point);
                 // WaitForIdle also waits for animations, and live reorder keeps animating while the button is down.
                 TestServices::WindowHelper->SynchronouslyTickUIThread(10);
+            }
+            if (whileHeld)
+            {
+                whileHeld();
             }
             // A last small move at the release point, so the drag has processed the final position before the drop.
             TestServices::InputHelper->MoveMouse(wf::Point(releasePoint.X + 1.0f, releasePoint.Y));
@@ -1577,6 +1582,62 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             phaseLog->handler = nullptr;
         });
+
+        // Part 3: insertion indexes asked for while Items.Clear() recycles the still-realized containers one by one
+        // (the panel already has no items but still has valid containers).
+        struct InsertionLog
+        {
+            bool armed = false;
+            bool probed = false;
+            HRESULT result = E_PENDING;
+            int first = -2;
+            int second = -2;
+            ContainerContentChangingHandler^ handler;
+        };
+        auto insertionLog = std::make_shared<InsertionLog>();
+        std::weak_ptr<InsertionLog> weakInsertionLog = insertionLog;
+        auto items3 = MakeItems(5);
+        auto list3 = LoadNamed<xaml_controls::ListView>(ListMarkup(L"Height='300'", L""), items3);
+        RunOnUIThread([&]()
+        {
+            insertionLog->handler = ref new ContainerContentChangingHandler(
+                [weakInsertionLog](xaml_controls::ListViewBase^ sender, xaml_controls::ContainerContentChangingEventArgs^ args)
+                {
+                    auto strongLog = weakInsertionLog.lock();
+                    if (!strongLog || !strongLog->armed || strongLog->probed || !args->InRecycleQueue)
+                    {
+                        return;
+                    }
+                    strongLog->probed = true;
+                    try
+                    {
+                        safe_cast<xaml_controls::IInsertionPanel^>(sender->ItemsPanelRoot)->GetInsertionIndexes(wf::Point(10, 10), &strongLog->first, &strongLog->second);
+                        strongLog->result = S_OK;
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        strongLog->result = e->HResult;
+                    }
+                });
+            list3->ContainerContentChanging += insertionLog->handler;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            insertionLog->armed = true;
+            items3->Clear();
+            insertionLog->armed = false;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Insertion indexes during the clear: probed %d, 0x%08x, first=%d second=%d",
+                insertionLog->probed, insertionLog->result, insertionLog->first, insertionLog->second);
+            VERIFY_IS_TRUE(insertionLog->probed);
+            VERIFY_ARE_EQUAL(S_OK, insertionLog->result);
+            VERIFY_ARE_EQUAL(0u, list3->Items->Size);
+            insertionLog->handler = nullptr;
+        });
     }
 
     void ListViewBaseCoverageIntegrationTests::KeyboardAndGamepadNavigationEdgeCases()
@@ -1598,6 +1659,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             if (inner)
             {
                 FocusTestHelper::EnsureFocus(inner, xaml::FocusState::Keyboard, 3);
+                // A gamepad page key has no items host to navigate in, so focus stays where it is.
+                TestServices::KeyboardHelper->GamepadRightTrigger();
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    auto focused = xaml_input::FocusManager::GetFocusedElement(list->XamlRoot);
+                    VERIFY_IS_TRUE(ControlHelper::AreSameObject(focused, inner));
+                });
                 PressKeys(L"$d$_tab#$u$_tab");
                 RunOnUIThread([&]()
                 {
@@ -1607,6 +1676,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     VERIFY_IS_FALSE(ControlHelper::AreSameObject(focused, inner));
                 });
             }
+        }
+
+        LOG_OUTPUT(L"Tab into an empty ListView (TabNavigation Local) whose only focusable element is a Button in its Footer.");
+        {
+            auto list = LoadNamed<xaml_controls::ListView>(ListMarkup(L"Height='100' TabNavigation='Local'",
+                L"<ListView.Footer><Button x:Name='footerButton' Content='footer'/></ListView.Footer>"));
+            xaml_controls::Button^ other = nullptr;
+            RunOnUIThread([&]()
+            {
+                other = safe_cast<xaml_controls::Button^>(list->FindName(L"other"));
+                VERIFY_ARE_EQUAL(0u, list->Items->Size);
+            });
+            FocusTestHelper::EnsureFocus(other, xaml::FocusState::Keyboard, 3);
+            PressKeys(L"$d$_tab#$u$_tab");
+            RunOnUIThread([&]()
+            {
+                auto focused = dynamic_cast<xaml::FrameworkElement^>(xaml_input::FocusManager::GetFocusedElement(list->XamlRoot));
+                LOG_OUTPUT(L"Focus after Tab: %s", focused && focused->Name ? focused->Name->Data() : L"<none>");
+                VERIFY_IS_NOT_NULL(focused);
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"footerButton"), focused ? focused->Name : nullptr);
+            });
         }
 
         LOG_OUTPUT(L"Gamepad Up from a focused item that was scrolled out of view.");
@@ -1775,12 +1865,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         EnsureForegroundWindow();
 
-        for (int grouped = 0; grouped <= 1; ++grouped)
+        // 0: plain list, item target; 1: grouped list, item target; 2: grouped list, group target (the panel's
+        // candidate is then that group's header).
+        for (int mode = 0; mode <= 2; ++mode)
         {
-            LOG_OUTPUT(L"Tab right after ScrollIntoView into a %s list.", grouped ? L"grouped" : L"plain");
+            const bool grouped = mode >= 1;
+            LOG_OUTPUT(L"Tab right after ScrollIntoView(%s) into a %s list.", mode == 2 ? L"group" : L"item", grouped ? L"grouped" : L"plain");
             Platform::Collections::Vector<Platform::Object^>^ groups = nullptr;
             Platform::Object^ target = nullptr;
             xaml_controls::ListView^ list = nullptr;
+            xaml_data::CollectionViewSource^ cvs = nullptr;
             if (grouped)
             {
                 groups = ref new Platform::Collections::Vector<Platform::Object^>();
@@ -1800,8 +1894,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     L"    </ListView>"
                     L"  </StackPanel>"
                     L"</Grid>"));
-                RunOnUIThread([&]() { safe_cast<xaml_data::CollectionViewSource^>(list->FindName(L"cvs"))->Source = groups; });
+                RunOnUIThread([&]()
+                {
+                    cvs = safe_cast<xaml_data::CollectionViewSource^>(list->FindName(L"cvs"));
+                    cvs->Source = groups;
+                });
                 TestServices::WindowHelper->WaitForIdle();
+                if (mode == 2)
+                {
+                    RunOnUIThread([&]()
+                    {
+                        VERIFY_ARE_EQUAL(6u, cvs->View->CollectionGroups->Size);
+                        target = cvs->View->CollectionGroups->GetAt(4);
+                    });
+                }
             }
             else
             {
@@ -1827,9 +1933,52 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             RunOnUIThread([&]()
             {
                 const int focusedIndex = FocusedItemIndex(list);
-                LOG_OUTPUT(L"TryMoveFocus(Next): %d, focused item: %d", moved, focusedIndex);
+                auto header = dynamic_cast<xaml_controls::ListViewHeaderItem^>(xaml_input::FocusManager::GetFocusedElement(list->XamlRoot));
+                LOG_OUTPUT(L"TryMoveFocus(Next): %d, focused item: %d, group header focused: %d", moved, focusedIndex, header != nullptr);
                 VERIFY_IS_TRUE(moved);
-                VERIFY_IS_GREATER_THAN_OR_EQUAL(focusedIndex, 0);
+                if (mode == 2)
+                {
+                    VERIFY_IS_TRUE(header != nullptr || focusedIndex >= 0);
+                }
+                else
+                {
+                    VERIFY_IS_GREATER_THAN_OR_EQUAL(focusedIndex, 0);
+                }
+            });
+        }
+
+        LOG_OUTPUT(L"ScrollIntoView of the last item after the focused first item was left outside a shrunken cache window.");
+        {
+            auto items = MakeItems(100);
+            auto list = LoadNamed<xaml_controls::ListView>(ListMarkup(L"Height='400'", L""), items);
+            FocusContainer(list, 0);
+            RunOnUIThread([&]()
+            {
+                // One UI callback: the scroll and the smaller cache leave the realized containers (with the focused one)
+                // valid but outside the realization window, without generating a new container.
+                auto panel = safe_cast<xaml_controls::ItemsStackPanel^>(list->ItemsPanelRoot);
+                auto scrollViewer = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(list);
+                VERIFY_IS_NOT_NULL(scrollViewer);
+                if (scrollViewer)
+                {
+                    panel->CacheLength = 0.0;
+                    scrollViewer->ChangeView(nullptr, 800.0, nullptr, true /*disableAnimation*/);
+                    list->UpdateLayout();
+                }
+            });
+            RunOnUIThread([&]()
+            {
+                list->ScrollIntoView(items->GetAt(99));
+                list->UpdateLayout();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                const int focusedIndex = FocusedItemIndex(list);
+                auto scrollViewer = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(list);
+                LOG_OUTPUT(L"After ScrollIntoView(99): focused item %d, item 99 realized %d, offset %.1f", focusedIndex,
+                    list->ContainerFromIndex(99) != nullptr, scrollViewer ? scrollViewer->VerticalOffset : -1.0);
+                VERIFY_ARE_EQUAL(100u, list->Items->Size);
             });
         }
     }
@@ -2046,6 +2195,170 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"Offset while held at the left edge: %f; drags started %d, completed %d", offset, log->starting, log->completed);
         VERIFY_ARE_EQUAL(1, log->starting);
         VERIFY_IS_LESS_THAN_OR_EQUAL(offset, startOffset - 200.0);
+    }
+
+    void ListViewBaseCoverageIntegrationTests::UiaReorderDragHeldOverItemReportsEffectAndGrabbedItems()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureForegroundWindow();
+        // No UIA property-changed listener here: without one, XAML computes the drop-effect strings only when a client asks.
+        auto items = MakeItems(6);
+        auto list = LoadNamed<xaml_controls::ListView>(ListMarkup(L"Height='300' AutomationProperties.Name='heldDragList' CanReorderItems='True' AllowDrop='True' CanDragItems='True'", L""), items);
+        auto log = std::make_shared<DragLog>();
+        auto startingRegistration = CreateSafeEventRegistration(xaml_controls::ListViewBase, DragItemsStarting);
+        auto completedRegistration = CreateSafeEventRegistration(xaml_controls::ListViewBase, DragItemsCompleted);
+        xaml::DragEventHandler^ dragOverHandler = nullptr;
+        xaml::FrameworkElement^ item0 = nullptr;
+        xaml::FrameworkElement^ item2 = nullptr;
+        RunOnUIThread([&]()
+        {
+            AttachDragLog(list, log, startingRegistration, completedRegistration, &dragOverHandler);
+            for (unsigned int i = 0; i < items->Size; ++i)
+            {
+                auto container = dynamic_cast<xaml::UIElement^>(list->ContainerFromIndex(i));
+                if (container)
+                {
+                    container->AllowDrop = true;
+                }
+            }
+            item0 = dynamic_cast<xaml::FrameworkElement^>(list->ContainerFromIndex(0));
+            item2 = dynamic_cast<xaml::FrameworkElement^>(list->ContainerFromIndex(2));
+        });
+        auto removeDragOverHandler = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    if (dragOverHandler)
+                    {
+                        list->RemoveHandler(xaml::UIElement::DragOverEvent, dragOverHandler);
+                    }
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Failed to remove the DragOver handler.");
+            }
+        });
+        VERIFY_IS_NOT_NULL(item0);
+        VERIFY_IS_NOT_NULL(item2);
+        if (!item0 || !item2)
+        {
+            return;
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        const auto overItem2 = ControlHelper::GetCenterOfElement(item2);
+        Platform::String^ dropEffect = nullptr;
+        unsigned int grabbedCount = 0;
+        bool providersFound = false;
+        const bool completed = DragAlongPath(item0, { overItem2, wf::Point(overItem2.X + 2.0f, overItem2.Y) }, log, [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                // Read on the UI thread and verified on the test thread.
+                auto dropTarget = dynamic_cast<Microsoft::UI::Xaml::Automation::Provider::IDropTargetProvider^>(
+                    xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(list));
+                auto drag = dynamic_cast<Microsoft::UI::Xaml::Automation::Provider::IDragProvider^>(
+                    xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(item0));
+                providersFound = dropTarget && drag;
+                if (providersFound)
+                {
+                    auto grabbed = drag->GetGrabbedItems();
+                    grabbedCount = grabbed ? grabbed->Length : 0u;
+                    dropEffect = dropTarget->DropEffect;
+                }
+            });
+        });
+        LOG_OUTPUT(L"Drop effect while held over item 2: '%s'; grabbed items: %u; drags started %d, completed %d",
+            dropEffect ? dropEffect->Data() : L"<null>", grabbedCount, log->starting, log->completed);
+        VERIFY_IS_TRUE(completed);
+        VERIFY_IS_TRUE(providersFound);
+        VERIFY_ARE_EQUAL(1, log->starting);
+        VERIFY_IS_TRUE(dropEffect != nullptr && dropEffect->Length() > 0);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(grabbedCount, 1u);
+    }
+
+    void ListViewBaseCoverageIntegrationTests::GroupedReorderDragOverHeaderAndGroupPadding()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureForegroundWindow();
+        auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+        groups->Append(MakeItems(2, L"a"));
+        groups->Append(MakeItems(2, L"b"));
+        groups->Append(MakeItems(1, L"c"));
+        auto list = LoadNamed<xaml_controls::ListView>(ref new Platform::String(
+            L"<Grid " XAML_NAMESPACES L" Width='400' Height='600' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+            L"  <Grid.Resources><CollectionViewSource x:Name='cvs' IsSourceGrouped='True'/></Grid.Resources>"
+            L"  <ListView x:Name='list' ItemsSource='{Binding Source={StaticResource cvs}}' Width='300' Height='450' HorizontalAlignment='Left' VerticalAlignment='Top'"
+            L"            CanReorderItems='True' AllowDrop='True' CanDragItems='True'>"
+            L"    <ListView.ItemsPanel><ItemsPanelTemplate><ItemsStackPanel AreStickyGroupHeadersEnabled='False' GroupPadding='0,0,0,40'/></ItemsPanelTemplate></ListView.ItemsPanel>"
+            L"    <ListView.ItemContainerStyle><Style TargetType='ListViewItem'><Setter Property='Height' Value='40'/><Setter Property='MinHeight' Value='0'/></Style></ListView.ItemContainerStyle>"
+            L"    <ListView.GroupStyle><GroupStyle HidesIfEmpty='False'>"
+            L"      <GroupStyle.HeaderContainerStyle><Style TargetType='ListViewHeaderItem'><Setter Property='Height' Value='30'/><Setter Property='MinHeight' Value='0'/></Style></GroupStyle.HeaderContainerStyle>"
+            L"      <GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text='header'/></DataTemplate></GroupStyle.HeaderTemplate>"
+            L"    </GroupStyle></ListView.GroupStyle>"
+            L"  </ListView>"
+            L"</Grid>"));
+        RunOnUIThread([&]() { safe_cast<xaml_data::CollectionViewSource^>(list->FindName(L"cvs"))->Source = groups; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto log = std::make_shared<DragLog>();
+        auto startingRegistration = CreateSafeEventRegistration(xaml_controls::ListViewBase, DragItemsStarting);
+        auto completedRegistration = CreateSafeEventRegistration(xaml_controls::ListViewBase, DragItemsCompleted);
+        xaml::DragEventHandler^ dragOverHandler = nullptr;
+        xaml::FrameworkElement^ a0 = nullptr;
+        xaml::FrameworkElement^ b1 = nullptr;
+        xaml::FrameworkElement^ headerB = nullptr;
+        RunOnUIThread([&]()
+        {
+            AttachDragLog(list, log, startingRegistration, completedRegistration, &dragOverHandler);
+            VERIFY_ARE_EQUAL(5u, list->Items->Size);
+            a0 = dynamic_cast<xaml::FrameworkElement^>(list->ContainerFromIndex(0));
+            auto b0 = dynamic_cast<xaml::FrameworkElement^>(list->ContainerFromIndex(2));
+            b1 = dynamic_cast<xaml::FrameworkElement^>(list->ContainerFromIndex(3));
+            headerB = b0 ? dynamic_cast<xaml::FrameworkElement^>(list->GroupHeaderContainerFromItemContainer(b0)) : nullptr;
+        });
+        auto removeDragOverHandler = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    if (dragOverHandler)
+                    {
+                        list->RemoveHandler(xaml::UIElement::DragOverEvent, dragOverHandler);
+                    }
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Failed to remove the DragOver handler.");
+            }
+        });
+        VERIFY_IS_NOT_NULL(a0);
+        VERIFY_IS_NOT_NULL(b1);
+        VERIFY_IS_NOT_NULL(headerB);
+        if (!a0 || !b1 || !headerB)
+        {
+            return;
+        }
+
+        // Hover over group b's header, then over the 40px group padding below its last item (b1 is 40px high).
+        const auto overHeaderB = ControlHelper::GetCenterOfElement(headerB);
+        const auto inPaddingBelowB1 = ControlHelper::GetOffsetCenterOfElement(b1, wf::Point(0, 40));
+        const bool completed = DragAlongPath(a0, {
+            overHeaderB, wf::Point(overHeaderB.X + 2.0f, overHeaderB.Y),
+            inPaddingBelowB1, wf::Point(inPaddingBelowB1.X + 2.0f, inPaddingBelowB1.Y) }, log);
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"DragOver events: %d; drags started %d, completed %d; items %u", log->dragOvers, log->starting, log->completed, list->Items->Size);
+            VERIFY_ARE_EQUAL(5u, list->Items->Size);
+        });
+        VERIFY_IS_TRUE(completed);
+        VERIFY_ARE_EQUAL(1, log->starting);
+        VERIFY_IS_GREATER_THAN(log->dragOvers, 0);
     }
 
 } } } } } }

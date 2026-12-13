@@ -54,11 +54,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(LeftRightMoveWithinHorizontalGroupPanel)
-            TEST_METHOD_PROPERTY(L"Description", L"In a legacy grouped ListView whose group panels are horizontal StackPanels, Right/Left move to the next/previous item of the group; with FlowDirection=RightToLeft, Left moves to the next item and Right to the previous one.")
+            TEST_METHOD_PROPERTY(L"Description", L"In a legacy grouped ListView whose group panels are horizontal StackPanels, Right/Left move to the next/previous item of the group; with FlowDirection=RightToLeft, Left moves to the next item and Right to the previous one; Up from the first item of a group after an empty group keeps focus in the list.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(FocusedGroupHeaderKeysAndListFocus)
-            TEST_METHOD_PROPERTY(L"Description", L"In an ItemsStackPanel ListView, Down from an empty group's header moves focus off it, Focus() on the (non-tab-stop) ListView keeps focus on the focused group header, Home/End from a header with only disabled items keep focus in the list, and focusing a tab-stop ListView after the groups before a focused header were removed succeeds and leaves focus on the ListView or one of its items.")
+            TEST_METHOD_PROPERTY(L"Description", L"In an ItemsStackPanel ListView, Down from an empty group's header moves focus off it, Focus() on the (non-tab-stop) ListView keeps focus on the focused group header, Home/End from a header with only disabled items (also a single disabled item) keep focus on a header, Tab back into the list after its last focused item was disabled focuses a header or item, and focusing a tab-stop ListView after the groups before a focused header were removed succeeds and leaves focus on the ListView or one of its items.")
         END_TEST_METHOD()
 
     private:

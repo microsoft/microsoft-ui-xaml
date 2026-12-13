@@ -78,11 +78,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ContainerContentChangingRecycleRegistrationAndLowerPhase)
-            TEST_METHOD_PROPERTY(L"Description", L"A callback registered for a container entering the recycle queue does not stall the list while items are removed, and containers that ask for phases 1 or 3, then for a lower phase 2 from phase 3, get exactly those phases.")
+            TEST_METHOD_PROPERTY(L"Description", L"A callback registered for a container entering the recycle queue does not stall the list while items are removed, and containers that ask for phases 1 or 3, then for a lower phase 2 from phase 3, get exactly those phases; the items panel answers GetInsertionIndexes from a recycle-queue callback while Items.Clear() recycles its containers.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(KeyboardAndGamepadNavigationEdgeCases)
-            TEST_METHOD_PROPERTY(L"Description", L"Tab from an element of a ListView template without an ItemsPresenter (TabNavigation Local) leaves the ListView; gamepad Up from a focused item scrolled out of view focuses the first visible item; gamepad Up from the first item focuses a Hyperlink in the ListView Header.")
+            TEST_METHOD_PROPERTY(L"Description", L"A gamepad trigger on an element of a ListView template without an ItemsPresenter keeps focus there and Tab (TabNavigation Local) leaves the ListView; Tab into an empty Local-navigation ListView focuses the Button in its Footer; gamepad Up from a focused item scrolled out of view focuses the first visible item; gamepad Up from the first item focuses a Hyperlink in the ListView Header.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(UiaDropTargetEffectAndItemPeerRelease)
@@ -90,7 +90,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(PendingScrollIntoViewSuppliesTabStopCandidate)
-            TEST_METHOD_PROPERTY(L"Description", L"Moving focus with Tab into a ListView right after ScrollIntoView (same UI tick, list never focused) focuses an item of the list, for ungrouped and grouped ItemsStackPanel lists.")
+            TEST_METHOD_PROPERTY(L"Description", L"Moving focus with Tab into a ListView right after ScrollIntoView (same UI tick, list never focused) focuses an item of the list, for ungrouped and grouped ItemsStackPanel lists, and focuses an item or group header when the target is a group; ScrollIntoView of the last item, after a smaller cache and a jump left the focused first item outside the realization window, completes without changing the items.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(MouseReorderTracksFocusedItemAndItemChangesDuringDrag)
@@ -99,6 +99,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(HorizontalReorderDragNearLeftEdgeScrollsBack)
             TEST_METHOD_PROPERTY(L"Description", L"Dragging an item of a scrolled horizontal ListView next to its left edge scrolls the list back (edge scrolling), and dropping ends the drag.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UiaReorderDragHeldOverItemReportsEffectAndGrabbedItems)
+            TEST_METHOD_PROPERTY(L"Description", L"While a mouse drag of item 0 is held over item 2 (containers accept drops, no UIA listener), the ListView peer's IDropTargetProvider reports a non-empty drop effect and item 0's IDragProvider reports at most one grabbed item; the drag then completes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GroupedReorderDragOverHeaderAndGroupPadding)
+            TEST_METHOD_PROPERTY(L"Description", L"A mouse drag in a grouped ItemsStackPanel ListView with group padding, held over a group header and then over the padding below a group, raises DragOver, completes, and leaves the items unchanged.")
         END_TEST_METHOD()
     };
 

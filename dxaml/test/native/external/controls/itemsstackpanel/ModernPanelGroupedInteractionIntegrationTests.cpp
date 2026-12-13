@@ -829,6 +829,111 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_GREATER_THAN(FocusedIndex(scene.list), 0);
             }
         }
+
+        LOG_OUTPUT(L"Insert a non-empty group between a leading empty group and a non-empty group at offset 0.");
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            groups->Append(ref new Platform::Collections::Vector<Platform::Object^>());
+            auto lastGroup = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (const wchar_t* item : { L"a", L"b", L"c" })
+            {
+                lastGroup->Append(ref new Platform::String(item));
+            }
+            groups->Append(lastGroup);
+            auto scene = LoadGrouped(groups, L"Width='300' Height='400'", L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False'/>",
+                L"<Setter Property='Height' Value='40'/>", L"<Setter Property='Height' Value='30'/>", false);
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            RunOnUIThread([&]()
+            {
+                auto inserted = ref new Platform::Collections::Vector<Platform::Object^>();
+                inserted->Append(ref new Platform::String(L"n0"));
+                inserted->Append(ref new Platform::String(L"n1"));
+                groups->InsertAt(1, inserted);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(5u, scene.list->Items->Size);
+                VERIFY_IS_NOT_NULL(FindHeader(scene.list, groups->GetAt(1)));
+                VERIFY_IS_NOT_NULL(scene.list->ContainerFromIndex(0));
+                VERIFY_IS_NOT_NULL(scene.list->ContainerFromIndex(1));
+            });
+        }
+
+        LOG_OUTPUT(L"HidesIfEmpty without a cache: remove the only item of the group whose header is first realized.");
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 30; ++i)
+            {
+                auto group = ref new Platform::Collections::Vector<Platform::Object^>();
+                group->Append(ref new Platform::String((L"g" + std::to_wstring(i)).c_str()));
+                groups->Append(group);
+            }
+            auto scene = LoadGrouped(groups, L"Width='300' Height='300'", L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False' CacheLength='0'/>",
+                L"<Setter Property='Height' Value='40'/>", L"<Setter Property='Height' Value='30'/>", true);
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            VERIFY_IS_NOT_NULL(scene.viewer);
+            if (scene.viewer)
+            {
+                // Group 10's header spans 700-730; at 705 it is the first realized element.
+                ScrollTo(scene.viewer, 0, 705);
+                RunOnUIThread([&]()
+                {
+                    LOG_OUTPUT(L"First visible item before the removal: %d", safe_cast<xaml_controls::ItemsStackPanel^>(scene.panel)->FirstVisibleIndex);
+                    VERIFY_IS_NOT_NULL(FindHeader(scene.list, groups->GetAt(10)));
+                    safe_cast<Platform::Collections::Vector<Platform::Object^>^>(groups->GetAt(10))->RemoveAt(0);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    LOG_OUTPUT(L"Offset after the removal: %.1f", scene.viewer->VerticalOffset);
+                    VERIFY_IS_NOT_NULL(FindHeader(scene.list, groups->GetAt(11)));
+                    VERIFY_ARE_EQUAL(29u, scene.list->Items->Size);
+                });
+            }
+        }
+
+        LOG_OUTPUT(L"Shrink the cache and scroll between widely padded empty-group headers (no item container realized).");
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (int i = 0; i < 30; ++i)
+            {
+                groups->Append(ref new Platform::Collections::Vector<Platform::Object^>());
+            }
+            auto lastGroup = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (const wchar_t* item : { L"z0", L"z1", L"z2" })
+            {
+                lastGroup->Append(ref new Platform::String(item));
+            }
+            groups->Append(lastGroup);
+            auto scene = LoadGrouped(groups, L"Width='300' Height='280'", L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False' GroupPadding='0,0,0,300'/>",
+                L"<Setter Property='Height' Value='40'/>", L"<Setter Property='Height' Value='30'/>", false);
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            VERIFY_IS_NOT_NULL(scene.viewer);
+            if (scene.viewer)
+            {
+                RunOnUIThread([&]()
+                {
+                    for (unsigned int g = 0; g < 3; ++g)
+                    {
+                        auto header = FindHeader(scene.list, groups->GetAt(g));
+                        const auto offset = header ? header->TransformToVisual(scene.panel)->TransformPoint(wf::Point(0, 0)) : wf::Point(-1, -1);
+                        LOG_OUTPUT(L"Header %u realized: %d at %.1f", g, header != nullptr, offset.Y);
+                    }
+                    // One callback: no layout pass between the smaller cache and the jump.
+                    safe_cast<xaml_controls::ItemsStackPanel^>(scene.panel)->CacheLength = 0.0;
+                    scene.viewer->ChangeView(nullptr, 370.0, nullptr, true /*disableAnimation*/);
+                    scene.list->UpdateLayout();
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    LOG_OUTPUT(L"Offset after the jump: %.1f", scene.viewer->VerticalOffset);
+                    VERIFY_IS_GREATER_THAN(scene.viewer->VerticalOffset, 300.0);
+                    VERIFY_ARE_EQUAL(3u, scene.list->Items->Size);
+                });
+            }
+        }
     }
 
 } } } } } }

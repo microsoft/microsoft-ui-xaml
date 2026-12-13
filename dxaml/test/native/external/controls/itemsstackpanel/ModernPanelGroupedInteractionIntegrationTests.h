@@ -67,7 +67,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(MutationsAndJumpsAroundTrackedAndEmptyElements)
-            TEST_METHOD_PROPERTY(L"Description", L"A scrolled ItemsWrapGrid keeps working after an insert before the viewport; a jump into a long run of empty groups realizes the headers there; removing the only item of the first visible group (HidesIfEmpty) keeps the next group's header realized; PageDown with two partly visible items taller than the viewport moves focus forward.")
+            TEST_METHOD_PROPERTY(L"Description", L"A scrolled ItemsWrapGrid keeps working after an insert before the viewport; a jump into a long run of empty groups realizes the headers there; removing the only item of the first visible group (HidesIfEmpty) keeps the next group's header realized; PageDown with two partly visible items taller than the viewport moves focus forward; inserting a non-empty group after a leading empty group at offset 0 realizes its header and items; without a cache, removing the only item of the first realized group (HidesIfEmpty) keeps the next header realized; shrinking the cache and jumping between widely padded empty-group headers keeps the list working.")
         END_TEST_METHOD()
     };
 

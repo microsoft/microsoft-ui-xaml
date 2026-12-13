@@ -82,6 +82,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(ZoomInToViewWithOnlyEmptyGroupsCompletes)
             TEST_METHOD_PROPERTY(L"Description", L"Zooming in with Enter from a group tile into a grouped ListView whose groups are all empty (no item can take focus) completes the view change and activates the zoomed-in view.")
         END_TEST_METHOD()
+
+                    BEGIN_TEST_METHOD(ZoomInToViewWithEmptyListCompletes)
+                        TEST_METHOD_PROPERTY(L"Description", L"Zooming in with Enter from a tile of the zoomed-out view into an ungrouped zoomed-in ListView that has no items completes the view change and activates the zoomed-in view.")
+                    END_TEST_METHOD()
     };
 
 } } } } } }

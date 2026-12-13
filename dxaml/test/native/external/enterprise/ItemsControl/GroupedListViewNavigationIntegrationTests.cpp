@@ -568,6 +568,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             PressAndVerifyFocus(list, rightToLeft ? L"left" : L"right", 2);  // next item of the group
             PressAndVerifyFocus(list, rightToLeft ? L"right" : L"left", 1);  // previous item of the group
         }
+
+        LOG_OUTPUT(L"Up from the first item of a group whose previous group is empty (vertical group panels).");
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            groups->Append(MakeGroup({}));
+            groups->Append(MakeGroup({ L"b0", L"b1" }));
+            auto list = LoadGroupedList(LegacyGroupedListMarkup(L"Vertical", L"LeftToRight"), groups);
+            FocusItem(list, 0);
+            TestServices::KeyboardHelper->PressKeySequence(L"$d$_up#$u$_up");
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto focused = xaml_input::FocusManager::GetFocusedElement(list->XamlRoot);
+                LOG_OUTPUT(L"After 'up': focused item %d", GetFocusedIndex(list));
+                VERIFY_IS_NOT_NULL(focused);
+                VERIFY_ARE_NOT_EQUAL(1, GetFocusedIndex(list));
+            });
+        }
     }
 
     void GroupedListViewNavigationIntegrationTests::FocusedGroupHeaderKeysAndListFocus()
@@ -628,6 +646,52 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 const auto focus = PressAndDescribeFocus(list, groups, sequence);
                 VERIFY_IS_TRUE(focus.rfind(L"header", 0) == 0);
+            }
+        }
+
+        LOG_OUTPUT(L"End from a group header when the list has a single, disabled item.");
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            groups->Append(MakeGroup({ L"a0" }));
+            groups->Append(MakeGroup({}));
+            auto list = LoadGroupedList(ModernGroupedListMarkup(L"Height='400'"), groups);
+            RunOnUIThread([&]()
+            {
+                auto container = dynamic_cast<xaml_controls::Control^>(list->ContainerFromIndex(0));
+                VERIFY_IS_NOT_NULL(container);
+                if (container)
+                {
+                    container->IsEnabled = false;
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            FocusModernHeader(list, groups, 0);
+            const auto focus = PressAndDescribeFocus(list, groups, L"$d$_end#$u$_end");
+            VERIFY_IS_TRUE(focus.rfind(L"header", 0) == 0);
+        }
+
+        LOG_OUTPUT(L"Tab back into the list after its last focused item (the last of its group) was disabled.");
+        {
+            auto groups = ref new Platform::Collections::Vector<Platform::Object^>();
+            groups->Append(MakeGroup({ L"a0", L"a1" }));
+            groups->Append(MakeGroup({ L"b0", L"b1" }));
+            auto list = LoadGroupedList(ModernGroupedListMarkup(L"Height='400'"), groups);
+            xaml_controls::Control^ lastItemOfFirstGroup = nullptr;
+            xaml_controls::Button^ before = nullptr;
+            RunOnUIThread([&]()
+            {
+                lastItemOfFirstGroup = dynamic_cast<xaml_controls::Control^>(list->ContainerFromIndex(1));
+                before = safe_cast<xaml_controls::Button^>(list->FindName(L"before"));
+            });
+            VERIFY_IS_NOT_NULL(lastItemOfFirstGroup);
+            if (lastItemOfFirstGroup)
+            {
+                FocusTestHelper::EnsureFocus(lastItemOfFirstGroup, xaml::FocusState::Keyboard, 3);
+                FocusTestHelper::EnsureFocus(before, xaml::FocusState::Keyboard, 3);
+                RunOnUIThread([&]() { lastItemOfFirstGroup->IsEnabled = false; });
+                TestServices::WindowHelper->WaitForIdle();
+                const auto focus = PressAndDescribeFocus(list, groups, L"$d$_tab#$u$_tab");
+                VERIFY_IS_TRUE(focus.rfind(L"header", 0) == 0 || focus.rfind(L"item", 0) == 0);
             }
         }
 
