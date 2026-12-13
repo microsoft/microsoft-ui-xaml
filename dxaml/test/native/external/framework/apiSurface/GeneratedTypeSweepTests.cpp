@@ -610,7 +610,7 @@ namespace
         }
     }
 
-    // Inspects a XAML object    // Inspects a XAML object and everything an automation client can reach from it.
+    // Inspects a XAML object and everything an automation client can reach from it.
     class TreeSweeper
     {
     public:
@@ -1125,7 +1125,8 @@ void GeneratedTypeSweepTests::SweepVisualTreeAndAutomationPeers()
             [&]() { safe_cast<xaml_controls::Button^>(find(L"menuButton"))->Flyout->Hide(); } },
         { L"reopen MenuFlyout (items measured with accelerator text)",
             [&]() -> xaml::DependencyObject^ { auto button = safe_cast<xaml_controls::Button^>(find(L"menuButton")); button->Flyout->ShowAt(button); return button; },
-            [&]() { safe_cast<xaml_controls::Button^>(find(L"menuButton"))->Flyout->Hide(); } },        { L"open Flyout",
+            [&]() { safe_cast<xaml_controls::Button^>(find(L"menuButton"))->Flyout->Hide(); } },
+        { L"open Flyout",
             [&]() -> xaml::DependencyObject^ { auto button = safe_cast<xaml_controls::Button^>(find(L"flyoutButton")); button->Flyout->ShowAt(button); return button; },
             [&]() { safe_cast<xaml_controls::Button^>(find(L"flyoutButton"))->Flyout->Hide(); } },
         { L"open ToolTip",
@@ -1325,31 +1326,40 @@ void GeneratedTypeSweepTests::SweepEventArgsAndScenarioObjects()
     };
 
     // App-wide handlers are removed, and the dialog is closed, even if a step fails.
+    auto releaseScene = [&]()
+    {
+        try { xaml_media::CompositionTarget::Rendering -= renderingToken; } catch (Platform::Exception^) {}
+        try { xaml_media::CompositionTarget::Rendered -= renderedToken; } catch (Platform::Exception^) {}
+        try { xaml_input::FocusManager::GotFocus -= gotFocusToken; } catch (Platform::Exception^) {}
+        try { xaml_input::FocusManager::LostFocus -= lostFocusToken; } catch (Platform::Exception^) {}
+        try { xaml_input::FocusManager::GettingFocus -= gettingFocusToken; } catch (Platform::Exception^) {}
+        try { xaml_input::FocusManager::LosingFocus -= losingFocusToken; } catch (Platform::Exception^) {}
+        try { xaml::Application::Current->DebugSettings->BindingFailed -= bindingFailedToken; } catch (Platform::Exception^) {}
+        try { xaml::Application::Current->DebugSettings->XamlResourceReferenceFailed -= resourceFailedToken; } catch (Platform::Exception^) {}
+        try { if (xamlRoot) { xamlRoot->Changed -= xamlRootChangedToken; } } catch (Platform::Exception^) {}
+        if (focusManagerPrivate)
+        {
+            std::ignore = focusManagerPrivate->remove_FocusedElementRemoved(focusedElementRemovedToken);
+            focusManagerPrivate.Reset();
+        }
+        try { if (dialog) { dialog->Hide(); } } catch (Platform::Exception^) {}
+        dialog = nullptr;
+        surface = nullptr;
+        xamlRoot = nullptr;
+        root = nullptr;
+        context->Release();
+    };
+    // wil::scope_exit is noexcept: a failure to reach the UI thread is logged, not rethrown.
     auto removeHandlers = wil::scope_exit([&]()
     {
-        RunOnUIThread([&]()
+        try
         {
-            try { xaml_media::CompositionTarget::Rendering -= renderingToken; } catch (Platform::Exception^) {}
-            try { xaml_media::CompositionTarget::Rendered -= renderedToken; } catch (Platform::Exception^) {}
-            try { xaml_input::FocusManager::GotFocus -= gotFocusToken; } catch (Platform::Exception^) {}
-            try { xaml_input::FocusManager::LostFocus -= lostFocusToken; } catch (Platform::Exception^) {}
-            try { xaml_input::FocusManager::GettingFocus -= gettingFocusToken; } catch (Platform::Exception^) {}
-            try { xaml_input::FocusManager::LosingFocus -= losingFocusToken; } catch (Platform::Exception^) {}
-            try { xaml::Application::Current->DebugSettings->BindingFailed -= bindingFailedToken; } catch (Platform::Exception^) {}
-            try { xaml::Application::Current->DebugSettings->XamlResourceReferenceFailed -= resourceFailedToken; } catch (Platform::Exception^) {}
-            try { if (xamlRoot) { xamlRoot->Changed -= xamlRootChangedToken; } } catch (Platform::Exception^) {}
-            if (focusManagerPrivate)
-            {
-                std::ignore = focusManagerPrivate->remove_FocusedElementRemoved(focusedElementRemovedToken);
-                focusManagerPrivate.Reset();
-            }
-            try { if (dialog) { dialog->Hide(); } } catch (Platform::Exception^) {}
-            dialog = nullptr;
-            surface = nullptr;
-            xamlRoot = nullptr;
-            root = nullptr;
-            context->Release();
-        });
+            RunOnUIThread([&]() { releaseScene(); });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Releasing the event scene failed.");
+        }
     });
 
     // Raise DebugSettings.BindingFailed and XamlResourceReferenceFailed without a debugger attached.
@@ -1870,13 +1880,18 @@ void GeneratedTypeSweepTests::SweepEventArgsAndScenarioObjects()
         }
     });
 
-    // The counters are read on the UI thread: app-wide handlers (CompositionTarget.Rendering) still update them there.
+    // The counters are read on the UI thread (app-wide handlers such as CompositionTarget.Rendering update them there)
+    // and verified on the test thread.
+    size_t inspected = 0;
+    size_t failures = 0;
     RunOnUIThread([&]()
     {
         context->Report(L"SweepEventArgsAndScenarioObjects");
-        VERIFY_IS_TRUE(context->Inspected() > 0);
-        VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(context->Failures()));
+        inspected = context->Inspected();
+        failures = context->Failures();
     });
+    VERIFY_IS_TRUE(inspected > 0);
+    VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(failures));
 }
 
 } } } } } }
