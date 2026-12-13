@@ -558,6 +558,7 @@ namespace
                 inspect(element->Projection);
                 inspect(element->CacheMode);
                 inspect(element->Shadow);
+                inspect(element->TransformToVisual(nullptr));
                 inspect(xaml_automation::AutomationProperties::GetAnnotations(element));
                 inspect(xaml_automation::AutomationProperties::GetControlledPeers(element));
                 inspect(xaml_automation::AutomationProperties::GetDescribedBy(element));
@@ -567,6 +568,10 @@ namespace
         if (auto control = dynamic_cast<xaml_controls::Control^>(object))
         {
             guarded(L"Control", [&]() { inspect(control->Template); inspect(control->FontFamily); inspect(control->Foreground); inspect(control->Background); inspect(control->BorderBrush); });
+        }
+        if (auto presenter = dynamic_cast<xaml_controls::ContentPresenter^>(object))
+        {
+            guarded(L"ContentPresenter", [&]() { inspect(presenter->ContentTemplate); });
         }
         if (auto textBox = dynamic_cast<xaml_controls::TextBox^>(object))
         {
@@ -775,6 +780,7 @@ namespace
       <ComboBox x:Name="comboBox" SelectedIndex="0" Header="Combo"><x:String>One</x:String><x:String>Two</x:String><ComboBoxItem Content="Three"/></ComboBox>
       <ComboBox IsEditable="True" SelectedIndex="0"><x:String>Edit</x:String></ComboBox>
       <ListBox SelectedIndex="0"><x:String>One</x:String><ListBoxItem Content="Two"/></ListBox>
+      <ListBox DisplayMemberPath="Length"><x:String>display member</x:String></ListBox>
       <ListView x:Name="listView" SelectionMode="Multiple" Header="Header" Height="120"><x:String>One</x:String><x:String>Two</x:String><ListViewItem Content="Three"/></ListView>
       <GridView x:Name="gridView" Height="120"><x:String>One</x:String><x:String>Two</x:String><GridViewItem Content="Three"/></GridView>
       <FlipView Height="60"><x:String>One</x:String><FlipViewItem Content="Two"/></FlipView>
@@ -1117,7 +1123,9 @@ void GeneratedTypeSweepTests::SweepVisualTreeAndAutomationPeers()
         { L"open MenuFlyout",
             [&]() -> xaml::DependencyObject^ { auto button = safe_cast<xaml_controls::Button^>(find(L"menuButton")); button->Flyout->ShowAt(button); return button; },
             [&]() { safe_cast<xaml_controls::Button^>(find(L"menuButton"))->Flyout->Hide(); } },
-        { L"open Flyout",
+        { L"reopen MenuFlyout (items measured with accelerator text)",
+            [&]() -> xaml::DependencyObject^ { auto button = safe_cast<xaml_controls::Button^>(find(L"menuButton")); button->Flyout->ShowAt(button); return button; },
+            [&]() { safe_cast<xaml_controls::Button^>(find(L"menuButton"))->Flyout->Hide(); } },        { L"open Flyout",
             [&]() -> xaml::DependencyObject^ { auto button = safe_cast<xaml_controls::Button^>(find(L"flyoutButton")); button->Flyout->ShowAt(button); return button; },
             [&]() { safe_cast<xaml_controls::Button^>(find(L"flyoutButton"))->Flyout->Hide(); } },
         { L"open ToolTip",
