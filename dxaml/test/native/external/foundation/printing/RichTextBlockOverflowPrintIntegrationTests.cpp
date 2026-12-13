@@ -12,6 +12,7 @@
 #include <TestCleanupWrapper.h>
 #include <XamlTailored.h>
 
+#include <cstdlib>
 #include <string>
 
 using namespace test_infra;
@@ -28,12 +29,44 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         const wf::Point c_richTextBlockOrigin(10, 10);
         const wf::Point c_overflowOrigin(10, 100);
 
+        // Per-channel tolerance for a pixel to count as a given highlight colour.
+        const int c_highlightTolerance = 40;
+
+        bool IsNearColor(int red, int green, int blue, ::Windows::UI::Color color)
+        {
+            return std::abs(red - static_cast<int>(color.R)) <= c_highlightTolerance
+                && std::abs(green - static_cast<int>(color.G)) <= c_highlightTolerance
+                && std::abs(blue - static_cast<int>(color.B)) <= c_highlightTolerance;
+        }
+
+        // UI thread. The overflow prints its part of the selection with the core's text selection background brush, the
+        // theme resource SystemColorHighlightBrush (GetSysColor(COLOR_HIGHLIGHT)), which depends on the machine's settings.
+        ::Windows::UI::Color GetSystemHighlightColor()
+        {
+            return safe_cast<::Windows::UI::Color>(xaml::Application::Current->Resources->Lookup(L"SystemColorHighlightColor"));
+        }
+
+        // Whether highlight pixels of this colour can be told apart from the red text, its anti-aliasing and the white page,
+        // which all lie on the line from (255,0,0) to (255,255,255).
+        bool IsDistinctFromRedTextOnWhite(::Windows::UI::Color color)
+        {
+            for (int t = 0; t <= 255; ++t)
+            {
+                if (IsNearColor(255, t, t, color))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         // Pixel counts of a printed page region, sampled once per DIP (the preview is printed at 96 dpi).
         struct RegionInk
         {
             int samples = 0;
             int red = 0;        // the red text
-            int highlight = 0;  // any blue selection highlight; red text, its anti-aliasing and the white page all have red >= 128
+            int highlight = 0;  // a blue selection highlight (red text, its anti-aliasing and the white page all have red >= 128)
+                                // or the system highlight colour
             int pureBlue = 0;   // the RichTextBlock's SelectionHighlightColor
         };
 
@@ -125,7 +158,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return wf::Rect(origin.X + a.X, origin.Y + a.Y, b.X - a.X, a.Height);
         }
 
-        RegionInk MeasureRegion(TextPrintPreviewHarness& preview, const wchar_t* name, wf::Rect rect)
+        RegionInk MeasureRegion(TextPrintPreviewHarness& preview, const wchar_t* name, wf::Rect rect, ::Windows::UI::Color systemHighlight)
         {
             RegionInk ink;
             bool insideImage = true;
@@ -148,7 +181,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     {
                         ++ink.red;
                     }
-                    if (red < 128 && blue > 150)
+                    if ((red < 128 && blue > 150) || IsNearColor(red, green, blue, systemHighlight))
                     {
                         ++ink.highlight;
                     }
@@ -167,7 +200,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
         // Prints the scene with "bbbb", the paragraph break and "cccc" selected, while the RichTextBlock (or a Button) has focus.
-        PrintedPage PrintSelectedScene(bool focusRichTextBlock)
+        PrintedPage PrintSelectedScene(bool focusRichTextBlock, ::Windows::UI::Color systemHighlight)
         {
             TextPrintPreviewHarness preview(c_pageWidth, c_pageHeight);
             PrintScene scene;
@@ -235,13 +268,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
 
             PrintedPage printed;
-            printed.masterSelected = MeasureRegion(preview, L"RichTextBlock 'bbbb'", masterSelected);
-            printed.masterUnselected = MeasureRegion(preview, L"RichTextBlock 'aaaa'", masterUnselected);
-            printed.overflowSelected = MeasureRegion(preview, L"overflow 'cccc'", overflowSelected);
-            printed.overflowUnselected = MeasureRegion(preview, L"overflow 'dddd'", overflowUnselected);
-            printed.overflowSecondLine = MeasureRegion(preview, L"overflow second line", overflowSecondLine);
-            printed.betweenElements = MeasureRegion(preview, L"between the RichTextBlock and the overflow", wf::Rect(10, 45, 300, 50));
-            printed.belowOverflow = MeasureRegion(preview, L"below the overflow", wf::Rect(10, 165, 300, 30));
+            printed.masterSelected = MeasureRegion(preview, L"RichTextBlock 'bbbb'", masterSelected, systemHighlight);
+            printed.masterUnselected = MeasureRegion(preview, L"RichTextBlock 'aaaa'", masterUnselected, systemHighlight);
+            printed.overflowSelected = MeasureRegion(preview, L"overflow 'cccc'", overflowSelected, systemHighlight);
+            printed.overflowUnselected = MeasureRegion(preview, L"overflow 'dddd'", overflowUnselected, systemHighlight);
+            printed.overflowSecondLine = MeasureRegion(preview, L"overflow second line", overflowSecondLine, systemHighlight);
+            printed.betweenElements = MeasureRegion(preview, L"between the RichTextBlock and the overflow", wf::Rect(10, 45, 300, 50), systemHighlight);
+            printed.belowOverflow = MeasureRegion(preview, L"below the overflow", wf::Rect(10, 165, 300, 30), systemHighlight);
             return printed;
         }
     }
@@ -273,8 +306,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 500), 1.0f);
 
+        ::Windows::UI::Color systemHighlight = {};
+        RunOnUIThread([&]() { systemHighlight = GetSystemHighlightColor(); });
+        LOG_OUTPUT(L"System highlight colour: #%02X%02X%02X.", systemHighlight.R, systemHighlight.G, systemHighlight.B);
+        if (!IsDistinctFromRedTextOnWhite(systemHighlight))
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"The system highlight colour cannot be told apart from the red text on the white page.");
+            return;
+        }
+
         LOG_OUTPUT(L"Print while the RichTextBlock has focus: the selection is visible.");
-        const PrintedPage focused = PrintSelectedScene(true);
+        const PrintedPage focused = PrintSelectedScene(true, systemHighlight);
 
         // The RichTextBlock fills its selected characters with its SelectionHighlightColor.
         VERIFY_IS_GREATER_THAN(focused.masterSelected.pureBlue * 2, focused.masterSelected.samples);
@@ -284,7 +326,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Known product issue: CRichTextBlockOverflow::D2DPreChildrenRenderVirtual passes isHighContrast=TRUE to
         // TextSelectionManager::D2DRender, so the overflow prints its part of the selection in the system highlight colour
         // instead of the RichTextBlock's SelectionHighlightColor (the RichTextBlock and the live overflow render path use
-        // SelectionHighlightColor). The overflow is therefore checked for a highlight of any colour; once the print path
+        // SelectionHighlightColor). The overflow is therefore checked for a highlight in either colour; once the print path
         // passes the real high-contrast state, also assert focused.overflowSelected.pureBlue like the master check above.
         VERIFY_IS_GREATER_THAN(focused.overflowSelected.highlight * 2, focused.overflowSelected.samples);
         VERIFY_ARE_EQUAL(0, focused.overflowUnselected.highlight);
@@ -297,7 +339,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0, focused.belowOverflow.red + focused.belowOverflow.highlight);
 
         LOG_OUTPUT(L"Print the same selection while a Button has focus: the selection is hidden.");
-        const PrintedPage unfocused = PrintSelectedScene(false);
+        const PrintedPage unfocused = PrintSelectedScene(false, systemHighlight);
         VERIFY_ARE_EQUAL(0, unfocused.masterSelected.highlight);
         VERIFY_IS_GREATER_THAN(unfocused.masterSelected.red, 0);
         VERIFY_ARE_EQUAL(0, unfocused.overflowSelected.highlight);
