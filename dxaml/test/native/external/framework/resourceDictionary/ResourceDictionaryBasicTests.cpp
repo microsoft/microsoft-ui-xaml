@@ -6092,6 +6092,108 @@ namespace Microsoft { namespace UI { namespace Xaml {
             VerifyXamlResourceReferenceTraceDeferredTemplateHelper(L"ThemeMiss", L"MissingThemeResource_%0_%1");
         }
 
+        // Loads markup with a missing StaticResource and returns the XamlResourceReferenceFailed trace message.
+        Platform::String^ CaptureMissingResourceTraceMessage(Platform::String^ xamlString)
+        {
+            xaml::DebugSettings^ debugSettings = nullptr;
+            bool originalTracing = false;
+            auto registration = CreateSafeEventRegistration(DebugSettings, XamlResourceReferenceFailed);
+            auto message = std::make_shared<std::wstring>();
+
+            TestServices::Utilities->SetForceDebugSettingsTracingEvents(TRUE);
+            auto restore = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        if (registration.IsAttached())
+                        {
+                            registration.Detach();
+                        }
+                        if (debugSettings != nullptr)
+                        {
+                            debugSettings->IsXamlResourceReferenceTracingEnabled = originalTracing;
+                        }
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to restore DebugSettings resource reference tracing.");
+                }
+                try
+                {
+                    TestServices::Utilities->SetForceDebugSettingsTracingEvents(FALSE);
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to reset forced DebugSettings tracing events.");
+                }
+            });
+
+            RunOnUIThread([&]()
+            {
+                debugSettings = Application::Current->DebugSettings;
+                originalTracing = debugSettings->IsXamlResourceReferenceTracingEnabled;
+                debugSettings->IsXamlResourceReferenceTracingEnabled = TRUE;
+                registration.Attach(
+                    debugSettings,
+                    ref new TypedEventHandler<xaml::DebugSettings^, xaml::XamlResourceReferenceFailedEventArgs^>(
+                        [message](Platform::Object^, xaml::XamlResourceReferenceFailedEventArgs^ eventArgs)
+                        {
+                            *message = eventArgs->Message->Data();
+                        }));
+
+                VERIFY_THROWS_WINRT(XamlReader::Load(xamlString), Platform::COMException^, L"Resource lookup failures always throw");
+            });
+
+            LOG_OUTPUT(L"Trace: %s", message->c_str());
+            return ref new Platform::String(message->c_str());
+        }
+
+        void ResourceDictionaryBasicTests::VerifyXamlResourceReferenceTraceNamesHighContrastTheme()
+        {
+            TestCleanupWrapper cleanup;
+            auto resetTheme = wil::scope_exit([]()
+            {
+                try
+                {
+                    RunOnUIThread([]() { TestServices::ThemingHelper->HighContrastTheme = HighContrastTheme::None; });
+                }
+                catch (...)
+                {
+                }
+            });
+
+            Platform::String^ xamlString =
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel.Resources>"
+                L"    <ResourceDictionary>"
+                L"      <ResourceDictionary.ThemeDictionaries>"
+                L"        <ResourceDictionary x:Key='Default'><x:String x:Key='present'>default</x:String></ResourceDictionary>"
+                L"        <ResourceDictionary x:Key='HighContrast'><x:String x:Key='present'>contrast</x:String></ResourceDictionary>"
+                L"      </ResourceDictionary.ThemeDictionaries>"
+                L"    </ResourceDictionary>"
+                L"  </StackPanel.Resources>"
+                L"  <TextBlock Text='{StaticResource unit36aMissingThemeKey}'/>"
+                L"</StackPanel>";
+
+            const std::pair<HighContrastTheme, const wchar_t*> themes[] =
+            {
+                { HighContrastTheme::White, L"active theme: 'HighContrastWhite | " },
+                { HighContrastTheme::Black, L"active theme: 'HighContrastBlack | " },
+                { HighContrastTheme::Custom, L"active theme: 'HighContrastCustom | " },
+            };
+            for (const auto& theme : themes)
+            {
+                RunOnUIThread([&]() { TestServices::ThemingHelper->HighContrastTheme = theme.first; });
+                TestServices::WindowHelper->WaitForIdle();
+                std::wstring message = CaptureMissingResourceTraceMessage(xamlString)->Data();
+                VERIFY_IS_TRUE(message.find(theme.second) != std::wstring::npos, theme.second);
+            }
+        }
+
         void ResourceDictionaryBasicTests::VerifyXamlResourceReferenceTraceSimpleStaticResource()
         {
             Platform::String^ xamlString =
