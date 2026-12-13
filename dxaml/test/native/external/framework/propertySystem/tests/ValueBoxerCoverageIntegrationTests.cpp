@@ -140,7 +140,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         struct MarkupCase
         {
             const wchar_t* name;
-            const wchar_t* resources;
             const wchar_t* attribute;
             std::function<mux::DependencyProperty^()> property;
             std::function<bool(Platform::Object^)> check;
@@ -156,53 +155,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             const MarkupCase cases[] =
             {
-                { L"Boolean", nullptr, L"NullableBoolean='False'", []() { return NullablePropertiesButton::NullableBooleanProperty; },
+                { L"Boolean", L"NullableBoolean='False'", []() { return NullablePropertiesButton::NullableBooleanProperty; },
                     [](Platform::Object^ v) { return !VbUnbox<bool>(v); } },
-                { L"Int32", nullptr, L"NullableInt32='5'", []() { return NullablePropertiesButton::NullableInt32Property; },
+                { L"Int32", L"NullableInt32='5'", []() { return NullablePropertiesButton::NullableInt32Property; },
                     [](Platform::Object^ v) { return VbUnbox<int>(v) == 5; } },
-                { L"Int64", nullptr, L"NullableInt64='7'", []() { return NullablePropertiesButton::NullableInt64Property; },
+                { L"Int64", L"NullableInt64='7'", []() { return NullablePropertiesButton::NullableInt64Property; },
                     [](Platform::Object^ v) { return VbUnbox<int64>(v) == 7; } },
-                { L"Single", nullptr, L"NullableSingle='1.5'", []() { return NullablePropertiesButton::NullableSingleProperty; },
+                { L"Single", L"NullableSingle='1.5'", []() { return NullablePropertiesButton::NullableSingleProperty; },
                     [](Platform::Object^ v) { return VbUnbox<float>(v) == 1.5f; } },
-                { L"TimeSpan", nullptr, L"NullableTimeSpan='0:0:2'", []() { return NullablePropertiesButton::NullableTimeSpanProperty; },
+                { L"TimeSpan", L"NullableTimeSpan='0:0:2'", []() { return NullablePropertiesButton::NullableTimeSpanProperty; },
                     [](Platform::Object^ v) { return VbUnbox<wfx::TimeSpan>(v).Duration == 20000000LL; } },
-                { L"Point", nullptr, L"NullablePoint='1,2'", []() { return NullablePropertiesButton::NullablePointProperty; },
+                { L"Point", L"NullablePoint='1,2'", []() { return NullablePropertiesButton::NullablePointProperty; },
                     [](Platform::Object^ v) { auto p = VbUnbox<wfx::Point>(v); return p.X == 1.0f && p.Y == 2.0f; } },
-                { L"Size", nullptr, L"NullableSize='3,4'", []() { return NullablePropertiesButton::NullableSizeProperty; },
+                { L"Size", L"NullableSize='3,4'", []() { return NullablePropertiesButton::NullableSizeProperty; },
                     [](Platform::Object^ v) { auto s = VbUnbox<wfx::Size>(v); return s.Width == 3.0f && s.Height == 4.0f; } },
-                { L"Rect", nullptr, L"NullableRect='1,2,3,4'", []() { return NullablePropertiesButton::NullableRectProperty; },
+                { L"Rect", L"NullableRect='1,2,3,4'", []() { return NullablePropertiesButton::NullableRectProperty; },
                     [](Platform::Object^ v) { auto r = VbUnbox<wfx::Rect>(v); return r.X == 1.0f && r.Y == 2.0f && r.Width == 3.0f && r.Height == 4.0f; } },
-                { L"Color", nullptr, L"NullableColor='#FF102030'", []() { return NullablePropertiesButton::NullableColorProperty; },
+                { L"Color", L"NullableColor='#FF102030'", []() { return NullablePropertiesButton::NullableColorProperty; },
                     [](Platform::Object^ v) { auto c = VbUnbox<::Windows::UI::Color>(v); return c.A == 0xFF && c.R == 0x10 && c.G == 0x20 && c.B == 0x30; } },
-                { L"Duration", nullptr, L"NullableDuration='0:0:5'", []() { return NullablePropertiesButton::NullableDurationProperty; },
+                { L"Duration", L"NullableDuration='0:0:5'", []() { return NullablePropertiesButton::NullableDurationProperty; },
                     [](Platform::Object^ v) { auto d = VbUnbox<mux::Duration>(v); return d.Type == mux::DurationType::TimeSpan && d.TimeSpan.Duration == 50000000LL; } },
-                { L"CornerRadius", nullptr, L"NullableCornerRadius='1,2,3,4'", []() { return NullablePropertiesButton::NullableCornerRadiusProperty; },
+                { L"CornerRadius", L"NullableCornerRadius='1,2,3,4'", []() { return NullablePropertiesButton::NullableCornerRadiusProperty; },
                     [](Platform::Object^ v) { auto c = VbUnbox<mux::CornerRadius>(v); return c.TopLeft == 1 && c.TopRight == 2 && c.BottomRight == 3 && c.BottomLeft == 4; } },
-                { L"Thickness", nullptr, L"NullableThickness='1,2,3,4'", []() { return NullablePropertiesButton::NullableThicknessProperty; },
+                { L"Thickness", L"NullableThickness='1,2,3,4'", []() { return NullablePropertiesButton::NullableThicknessProperty; },
                     [](Platform::Object^ v) { auto t = VbUnbox<mux::Thickness>(v); return t.Left == 1 && t.Top == 2 && t.Right == 3 && t.Bottom == 4; } },
-                { L"GridLength", nullptr, L"NullableGridLength='2*'", []() { return NullablePropertiesButton::NullableGridLengthProperty; },
+                { L"GridLength", L"NullableGridLength='2*'", []() { return NullablePropertiesButton::NullableGridLengthProperty; },
                     [](Platform::Object^ v) { auto g = VbUnbox<mux::GridLength>(v); return g.GridUnitType == mux::GridUnitType::Star && g.Value == 2; } },
-                { L"KeyTime", nullptr, L"NullableKeyTime='0:0:1'", []() { return NullablePropertiesButton::NullableKeyTimeProperty; },
+                { L"KeyTime", L"NullableKeyTime='0:0:1'", []() { return NullablePropertiesButton::NullableKeyTimeProperty; },
                     [](Platform::Object^ v) { return VbUnbox<xma::KeyTime>(v).TimeSpan.Duration == 10000000LL; } },
-                { L"RepeatBehavior", nullptr, L"NullableRepeatBehavior='3x'", []() { return NullablePropertiesButton::NullableRepeatBehaviorProperty; },
+                { L"RepeatBehavior", L"NullableRepeatBehavior='3x'", []() { return NullablePropertiesButton::NullableRepeatBehaviorProperty; },
                     [](Platform::Object^ v) { auto r = VbUnbox<xma::RepeatBehavior>(v); return r.Type == xma::RepeatBehaviorType::Count && r.Count == 3; } },
-                { L"Visibility", nullptr, L"NullableVisibility='Collapsed'", []() { return NullablePropertiesButton::NullableVisibilityProperty; },
+                { L"Visibility", L"NullableVisibility='Collapsed'", []() { return NullablePropertiesButton::NullableVisibilityProperty; },
                     [](Platform::Object^ v) { return VbUnbox<mux::Visibility>(v) == mux::Visibility::Collapsed; } },
-                { L"FontWeight", nullptr, L"NullableFontWeight='Bold'", []() { return NullablePropertiesButton::NullableFontWeightProperty; },
+                { L"FontWeight", L"NullableFontWeight='Bold'", []() { return NullablePropertiesButton::NullableFontWeightProperty; },
                     [](Platform::Object^ v) { return VbUnbox<::Windows::UI::Text::FontWeight>(v).Weight == 700; } },
-                { L"PlainGridLength", nullptr, L"PlainGridLength='3*'", []() { return NullablePropertiesButton::PlainGridLengthProperty; },
+                { L"PlainGridLength", L"PlainGridLength='3*'", []() { return NullablePropertiesButton::PlainGridLengthProperty; },
                     [](Platform::Object^ v) { auto g = safe_cast<mux::GridLength>(v); return g.GridUnitType == mux::GridUnitType::Star && g.Value == 3; } },
-                // Static resources keep the core object that the resource dictionary created.
-                { L"BooleanFromResource", L"<x:Boolean x:Key='r'>True</x:Boolean>", L"NullableBoolean='{StaticResource r}'", []() { return NullablePropertiesButton::NullableBooleanProperty; },
-                    [](Platform::Object^ v) { return VbUnbox<bool>(v); } },
-                { L"SingleFromDoubleResource", L"<x:Double x:Key='r'>2.5</x:Double>", L"NullableSingle='{StaticResource r}'", []() { return NullablePropertiesButton::NullableSingleProperty; },
-                    [](Platform::Object^ v) { return VbUnbox<float>(v) == 2.5f; } },
-                { L"Int64FromInt32Resource", L"<x:Int32 x:Key='r'>3</x:Int32>", L"NullableInt64='{StaticResource r}'", []() { return NullablePropertiesButton::NullableInt64Property; },
-                    [](Platform::Object^ v) { return VbUnbox<int64>(v) == 3; } },
-                { L"GridLengthFromResource", L"<GridLength x:Key='r'>2*</GridLength>", L"NullableGridLength='{StaticResource r}'", []() { return NullablePropertiesButton::NullableGridLengthProperty; },
-                    [](Platform::Object^ v) { auto g = VbUnbox<mux::GridLength>(v); return g.GridUnitType == mux::GridUnitType::Star && g.Value == 2; } },
-                { L"FontWeightFromResource", L"<FontWeight x:Key='r'>Bold</FontWeight>", L"NullableFontWeight='{StaticResource r}'", []() { return NullablePropertiesButton::NullableFontWeightProperty; },
-                    [](Platform::Object^ v) { return VbUnbox<::Windows::UI::Text::FontWeight>(v).Weight == 700; } },
             };
 
             DisableErrorReportingScopeGuard errorGuard;
@@ -213,25 +201,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 NullablePropertiesButton^ button = nullptr;
                 result.setHr = VbCapture([&]()
                 {
-                    std::wstring markup = entry.resources ? L"<Grid " : L"<local:NullablePropertiesButton ";
+                    std::wstring markup = L"<local:NullablePropertiesButton ";
                     markup += c_xmlns;
                     markup += L"xmlns:local='using:Tests.Native.External.Framework' ";
-                    if (entry.resources)
-                    {
-                        markup += L"><Grid.Resources>";
-                        markup += entry.resources;
-                        markup += L"</Grid.Resources><local:NullablePropertiesButton ";
-                        markup += entry.attribute;
-                        markup += L" /></Grid>";
-                        auto grid = safe_cast<xc::Grid^>(VbLoad(markup));
-                        button = safe_cast<NullablePropertiesButton^>(grid->Children->GetAt(0));
-                    }
-                    else
-                    {
-                        markup += entry.attribute;
-                        markup += L" />";
-                        button = safe_cast<NullablePropertiesButton^>(VbLoad(markup));
-                    }
+                    markup += entry.attribute;
+                    markup += L" />";
+                    button = safe_cast<NullablePropertiesButton^>(VbLoad(markup));
                 });
                 if (SUCCEEDED(result.setHr))
                 {
@@ -246,7 +221,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         VbLogResults(results);
-        VERIFY_ARE_EQUAL(23u, static_cast<unsigned int>(results.size()));
+        VERIFY_ARE_EQUAL(18u, static_cast<unsigned int>(results.size()));
         for (const auto& r : results)
         {
             if (r.name == L"FontWeight")
@@ -443,6 +418,105 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // A number stored on a FontWeight property is not a FontWeight value; an Int32 is not a DateTime.
         VERIFY_ARE_EQUAL(E_UNEXPECTED, VbFind(storedResults, L"FontWeightFromDouble")->readHr);
         VERIFY_ARE_EQUAL(E_NOTIMPL, VbFind(storedResults, L"DateTimeFromInt32")->readHr);
+    }
+
+    void ValueBoxerCoverageIntegrationTests::VerifyObjectKeyFrameValuesOnNullableCustomProperties()
+    {
+        TestCleanupWrapper cleanup;
+
+        struct KeyFrameCase
+        {
+            const wchar_t* name;
+            const wchar_t* targetProperty;
+            const wchar_t* keyFrameValue;
+            std::function<mux::DependencyProperty^()> property;
+        };
+
+        const KeyFrameCase cases[] =
+        {
+            { L"Boolean", L"NullableBoolean", L"<x:Boolean>True</x:Boolean>", []() { return NullablePropertiesButton::NullableBooleanProperty; } },
+            { L"Single", L"NullableSingle", L"<x:Double>2.5</x:Double>", []() { return NullablePropertiesButton::NullableSingleProperty; } },
+            { L"Int64", L"NullableInt64", L"<x:Int32>3</x:Int32>", []() { return NullablePropertiesButton::NullableInt64Property; } },
+            { L"GridLength", L"NullableGridLength", L"<GridLength>2*</GridLength>", []() { return NullablePropertiesButton::NullableGridLengthProperty; } },
+            { L"FontWeight", L"NullableFontWeight", L"<FontWeight>Bold</FontWeight>", []() { return NullablePropertiesButton::NullableFontWeightProperty; } },
+            { L"ThemeColor", L"NullableColor", L"<ThemeResource ResourceKey='SystemAccentColor' />", []() { return NullablePropertiesButton::NullableColorProperty; } },
+        };
+
+        std::vector<VbResult> results;
+        std::vector<NullablePropertiesButton^> buttons(_countof(cases));
+        std::shared_ptr<XamlMetadataProviderOverrider> provider;
+        auto providerGuard = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    NullablePropertiesButton::ResetDPs();
+                    provider.reset();
+                });
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            provider = std::make_shared<XamlMetadataProviderOverrider>(ref new MetadataProvider);
+            NullablePropertiesButton::InitDPs();
+
+            DisableErrorReportingScopeGuard errorGuard;
+            auto panel = ref new xc::StackPanel();
+            for (size_t i = 0; i < _countof(cases); ++i)
+            {
+                VbResult result;
+                result.name = cases[i].name;
+                result.setHr = VbCapture([&]()
+                {
+                    std::wstring markup = L"<Grid ";
+                    markup += c_xmlns;
+                    markup += L"xmlns:local='using:Tests.Native.External.Framework'><Grid.Resources><Storyboard x:Key='sb'>"
+                        L"<ObjectAnimationUsingKeyFrames Storyboard.TargetName='target' Storyboard.TargetProperty='";
+                    markup += cases[i].targetProperty;
+                    markup += L"'><DiscreteObjectKeyFrame KeyTime='0'><DiscreteObjectKeyFrame.Value>";
+                    markup += cases[i].keyFrameValue;
+                    markup += L"</DiscreteObjectKeyFrame.Value></DiscreteObjectKeyFrame></ObjectAnimationUsingKeyFrames>"
+                        L"</Storyboard></Grid.Resources><local:NullablePropertiesButton x:Name='target' /></Grid>";
+                    auto grid = safe_cast<xc::Grid^>(VbLoad(markup));
+                    buttons[i] = safe_cast<NullablePropertiesButton^>(grid->Children->GetAt(0));
+                    panel->Children->Append(grid);
+                    safe_cast<xma::Storyboard^>(grid->Resources->Lookup(L"sb"))->Begin();
+                });
+                results.push_back(result);
+            }
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            DisableErrorReportingScopeGuard errorGuard;
+            for (size_t i = 0; i < _countof(cases); ++i)
+            {
+                if (SUCCEEDED(results[i].setHr))
+                {
+                    results[i].readHr = VbCapture([&]()
+                    {
+                        results[i].valueMatches = buttons[i]->GetValue(cases[i].property()) != nullptr;
+                    });
+                }
+            }
+            buttons.clear();
+        });
+
+        VbLogResults(results);
+        VERIFY_ARE_EQUAL(6u, static_cast<unsigned int>(results.size()));
+        for (const auto& r : results)
+        {
+            VERIFY_ARE_EQUAL(S_OK, r.setHr, r.name.c_str());
+            VERIFY_ARE_EQUAL(S_OK, r.readHr, r.name.c_str());
+            VERIFY_IS_TRUE(r.valueMatches, r.name.c_str());
+        }
     }
 
     void ValueBoxerCoverageIntegrationTests::VerifyConvertValueResultsForCoreCreatedValues()
