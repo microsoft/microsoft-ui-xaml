@@ -604,7 +604,7 @@ void FrameworkElement::NotifyOfDataContextChange(_In_ const DataContextChangedPa
             IFC(PropagateDataContextChanged(*pArgsToForward));
 
             // If there is a ToolTip registered for this element, we need to push the new DataContext to it.
-            IFC(ToolTipServiceFactory::GetToolTipObjectStatic(this, &spToolTip));
+            IFC(ToolTipService::EnsureToolTipObject(this, &spToolTip));
             if (spToolTip != nullptr)
             {
                 if (pArgsToForward->m_fResolvedNewDataContext)

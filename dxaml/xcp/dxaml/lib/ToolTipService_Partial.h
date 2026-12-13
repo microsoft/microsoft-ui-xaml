@@ -9,6 +9,8 @@
 
 #include "WeakReferenceSource.h"
 #include "DXamlTypes.h"
+#include <memory>
+#include <unordered_map>
 
 // Timer constants for showing/hiding ToolTips.
 // The default values for mouse delay and show duration are only used if the calls to fetch those SystemParameters fail.
@@ -24,6 +26,13 @@ constexpr INT64 s_safeZoneCheckTimerDuration = 10000000L;   // 1s
 namespace DirectUI
 {
     class ToolTip;
+    struct DeferredToolTipRegistration;
+
+    struct DeferredToolTipRegistry
+    {
+        SRWLOCK lock = SRWLOCK_INIT;
+        std::unordered_map<CDependencyObject*, std::weak_ptr<DeferredToolTipRegistration>> registrations;
+    };
 
     class ToolTipServiceMetadata:
         public ctl::WeakReferenceSource
@@ -141,7 +150,8 @@ namespace DirectUI
                 _In_ xaml::IDependencyObject* pOwner,
                 _In_ xaml::IFrameworkElement* pContainer,
                 _In_ IInspectable* pToolTipAsIInspectable,
-                _In_ const bool isKeyboardAcceleratorToolTip);
+                _In_ const bool isKeyboardAcceleratorToolTip,
+                _In_ const bool canDeferText = false);
 
             static _Check_return_ HRESULT RegisterToolTipFromCore(
                 _In_ CDependencyObject* owner,
@@ -220,6 +230,10 @@ namespace DirectUI
             static void GetActualToolTipObjectStatic(
                     _In_ xaml::IDependencyObject* pElement,
                     _Outptr_result_maybenull_ xaml_controls::IToolTip** ppValue);
+
+            static _Check_return_ HRESULT EnsureToolTipObject(
+                _In_ xaml::IDependencyObject* owner,
+                _Outptr_result_maybenull_ xaml_controls::IToolTip** value);
 
         private:
             static INT64 s_lastToolTipOpenedTime;    // Ticks since last open.

@@ -40,6 +40,54 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD();
 
+        BEGIN_TEST_METHOD(TextToolTipOpensOnFirstHover)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipOpensOnFirstKeyboardFocus)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipOpensOnFirstTouch)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipChangesAndClearsBeforeFirstInput)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipMaterializesForObjectQueries)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipPreservesHelpText)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipRespectsEarlierHandledPointer)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipPrecedesLaterHandledPointer)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipClearsInsidePointerHandler)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipCoexistsWithKeyboardAccelerator)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipInControlTemplate)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextToolTipDoesNotKeepOwnerAlive)
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateUIETreeForKeyboard)
             TEST_METHOD_PROPERTY(L"Description", L"Validates the UI element tree of ToolTip in various visual states when opened by a keyboard.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
@@ -339,6 +387,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         };
 
         static xaml_controls::Button^ SetupToolTipTest();
+        static xaml_controls::ToolTip^ FindOpenTextToolTip(xaml::UIElement^ owner);
+        static xaml_controls::ToolTip^ WaitForOpenTextToolTip(xaml::UIElement^ owner);
+        static void FocusTextToolTipWithKeyboard(xaml_controls::Button^ owner);
         xaml_controls::Button^ SetupOutOfWindowToolTipTest();
         xaml_controls::Button^ SetupScaledToolTipTest();
 

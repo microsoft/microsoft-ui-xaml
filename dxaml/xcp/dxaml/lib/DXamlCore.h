@@ -48,6 +48,7 @@ namespace DirectUI
     class BuildTreeService;
     class BudgetManager;
     class ToolTipServiceMetadata;
+    struct DeferredToolTipRegistry;
     class FlyoutMetadata;
     class ThemeResourceExpression;
     interface IUntypedEventSource;
@@ -385,6 +386,11 @@ namespace DirectUI
         _Check_return_ HRESULT GetToolTipServiceMetadata(
             _Out_ ToolTipServiceMetadata*& pToolTipServiceMetadata,
             bool createIfNeeded = true);
+
+        std::shared_ptr<DeferredToolTipRegistry>& GetDeferredToolTipRegistry()
+        {
+            return m_deferredToolTipRegistry;
+        }
 
         _Check_return_ HRESULT GetFlyoutMetadata(_Out_ FlyoutMetadata** ppFlyoutMetadata);
 
@@ -862,5 +868,6 @@ namespace DirectUI
         static bool s_enableNotifyEndOfReferenceTrackingOnThread;
         static HANDLE s_diagnosticToolingEvent;
         wrl::ComPtr<msy::IDispatcherQueueController> m_dispatcherQueueController;
+        std::shared_ptr<DeferredToolTipRegistry> m_deferredToolTipRegistry;
     };
 }
