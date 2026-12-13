@@ -2567,6 +2567,34 @@ void XamlWinRTCompInteropUnrestrictedTests::HitTestHandOffVisualTranslateWithTra
     TestServices::InputHelper->Tap(wf::Point(235, 235));
     pointerPressedEvent->WaitForDefault();
     pointerPressedEvent->Reset();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"Setting the HandOff visual's Offset to (250, 250)");
+        handOffVisual->Offset = {250, 250, 0};
+    });
+    wh->WaitForIdle();
+    wh->SynchronouslyTickUIThread(2);
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"Changing Translation facade to (40, 40, 56) and re-arranging in place");
+        border->Translation = {40, 40, 56};
+        border->InvalidateArrange();
+    });
+    wh->WaitForIdle();
+    wh->SynchronouslyTickUIThread(2);
+
+    LOG_OUTPUT(L"Tapping the rendered Border (310..390) - expect hit");
+    TestServices::InputHelper->Tap(wf::Point(350, 350));
+    pointerPressedEvent->WaitForDefault();
+    pointerPressedEvent->Reset();
+
+    LOG_OUTPUT(L"Tapping where the layout offset would replace the app's Offset (180..260) - expect miss");
+    TestServices::InputHelper->Tap(wf::Point(220, 220));
+    pointerPressedEvent->WaitForNoThrow(std::chrono::milliseconds(1000));
+    VERIFY_IS_FALSE(pointerPressedEvent->HasFired());
+    pointerPressedEvent->Reset();
 }
 
 // Verifies TransformToVisual works properly on element with Projection and HandOff visual
