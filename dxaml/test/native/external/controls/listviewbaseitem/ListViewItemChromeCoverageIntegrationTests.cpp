@@ -1769,4 +1769,61 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
+    void ListViewItemChromeCoverageIntegrationTests::ItemBorderBrushIsDrawnWithRoundedCorners()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+
+        for (const wchar_t* type : { L"ListView", L"GridView" })
+        {
+            auto list = LoadList(type, L"",
+                L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>"
+                L"<Setter Property='BorderBrush' Value='#FFFF0000'/><Setter Property='BorderThickness' Value='3'/>");
+            if (!list)
+            {
+                return;
+            }
+            xaml_primitives::SelectorItem^ roundedItem = nullptr;
+            xaml_primitives::SelectorItem^ squareItem = nullptr;
+            double cornerRadius = 0;
+            RunOnUIThread([&]()
+            {
+                roundedItem = ItemAt(list, 0);
+                squareItem = ItemAt(list, 1);
+                auto roundedPresenter = PresenterOf(roundedItem);
+                auto squarePresenter = PresenterOf(squareItem);
+                if (roundedPresenter && squarePresenter)
+                {
+                    // Same value as the ListViewItemCornerRadius/GridViewItemCornerRadius theme resources.
+                    roundedPresenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(4);
+                    squarePresenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(0);
+                    cornerRadius = roundedPresenter->CornerRadius.TopLeft;
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_ARE_EQUAL(4.0, cornerRadius);
+
+            // The middle of each of the four edges, inside the 3px border.
+            auto verifyEdges = [&](xaml_primitives::SelectorItem^ item, const wchar_t* label)
+            {
+                auto capture = CaptureElement(item);
+                const double w = capture->width;
+                const double h = capture->height;
+                const struct { const wchar_t* edge; double fx; double fy; } points[] = {
+                    { L"left", 1.5 / w, 0.5 }, { L"top", 0.5, 1.5 / h }, { L"right", (w - 1.5) / w, 0.5 }, { L"bottom", 0.5, (h - 1.5) / h } };
+                for (const auto& point : points)
+                {
+                    ::Windows::UI::Color color = {};
+                    VERIFY_IS_TRUE(PixelAt(*capture, point.fx, point.fy, &color));
+                    LOG_OUTPUT(L"%s %s: %s edge pixel ARGB=(%d,%d,%d,%d)", type, label, point.edge, color.A, color.R, color.G, color.B);
+                    VERIFY_IS_TRUE(color.A > 200 && IsCloseTo(color, 255, 0, 0));
+                }
+            };
+
+            // CornerRadius 0 already draws the border on main; this is the control for the rounded case below.
+            verifyEdges(squareItem, L"CornerRadius=0 presenter");
+            verifyEdges(roundedItem, L"CornerRadius=4 presenter");
+        }
+    }
+
 } } } } } }

@@ -89,6 +89,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(DottedLineFocusVisualIsDrawnByItemChrome)
             TEST_METHOD_PROPERTY(L"Description", L"With Application.FocusVisualKind DottedLine, a keyboard-focused ListView or GridView item is framed in FocusBorderBrush and FocusSecondaryBorderBrush (neither when unfocused); a focused GridView item under the pointer keeps only FocusBorderBrush.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ItemBorderBrushIsDrawnWithRoundedCorners)
+            TEST_METHOD_PROPERTY(L"Description", L"GitHub #6595: a ListView or GridView item's BorderBrush and BorderThickness are drawn along its edges both when the item presenter's CornerRadius is 4 (the value the default ListViewItem/GridViewItem templates use) and when it is 0.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
