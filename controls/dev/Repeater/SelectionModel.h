@@ -65,6 +65,7 @@ public:
 
     void SelectAll();
     void SelectAllFlat();
+    void InvertSelectionFlat();
     void ClearSelection();
 
 #pragma endregion

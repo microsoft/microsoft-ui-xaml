@@ -480,6 +480,46 @@ void SelectionModel::SelectAllFlat()
     OnSelectionChanged();
 }
 
+void SelectionModel::InvertSelectionFlat()
+{
+    MUX_ASSERT(!m_singleSelect);
+    const int count = m_rootNode->DataCount();
+    if (count == 0)
+    {
+        return;
+    }
+
+    const std::vector<int> selected = m_rootNode->SelectedIndices();
+    int anchorIndex = selected.empty() ? m_rootNode->AnchorIndex() : selected.front();
+    if ((selected.empty() && count == 1) || (!selected.empty() && selected.front() == 1))
+    {
+        // The old final SelectRange(0, 0) moved the anchor to zero.
+        anchorIndex = 0;
+    }
+
+    ClearSelection(false /*resetAnchor*/, false /*raiseSelectionChanged*/);
+
+    // Select the gaps between the previously selected indices (sorted, unique).
+    int start = 0;
+    for (const int index : selected)
+    {
+        if (index > start)
+        {
+            m_rootNode->SelectRange(IndexRange(start, index - 1), true /* select */);
+        }
+        start = index + 1;
+    }
+
+    if (start < count)
+    {
+        m_rootNode->SelectRange(IndexRange(start, count - 1), true /* select */);
+    }
+
+    // Clearing the node also clears its anchor, even when resetAnchor is false.
+    m_rootNode->AnchorIndex(anchorIndex);
+    OnSelectionChanged();
+}
+
 void SelectionModel::ClearSelection()
 {
     ClearSelection(true /*resetAnchor*/, true /* raiseSelectionChanged */);

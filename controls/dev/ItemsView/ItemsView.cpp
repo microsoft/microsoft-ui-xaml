@@ -166,17 +166,22 @@ void ItemsView::InvertSelection()
     {
         if (auto const& itemsSourceView = itemsRepeater.ItemsSourceView())
         {
+            if (!m_selectionModel.SingleSelect())
+            {
+                // TODO: Update once ItemsView has grouping.
+                winrt::get_self<SelectionModel>(m_selectionModel)->InvertSelectionFlat();
+                return;
+            }
+
             const auto selectedIndices = m_selectionModel.SelectedIndices();
             int indexEnd = itemsSourceView.Count() - 1;
 
-            // We loop backwards through the selected indices so we can deselect as we go
+            // Single selection has different semantics for one-item ranges.
             for (int i = selectedIndices.Size() - 1; i >= 0; i--)
             {
                 auto indexPath = selectedIndices.GetAt(i);
-                // TODO: Update once ItemsView has grouping.
                 int index = indexPath.GetAt(0);
 
-                // Select all the unselected items
                 if (index < indexEnd)
                 {
                     auto startIndex = winrt::IndexPath::CreateFrom(index + 1);
@@ -188,7 +193,6 @@ void ItemsView::InvertSelection()
                 indexEnd = index - 1;
             }
 
-            // Select the remaining unselected items at the beginning of the collection
             if (indexEnd >= 0)
             {
                 auto startIndex = winrt::IndexPath::CreateFrom(0);

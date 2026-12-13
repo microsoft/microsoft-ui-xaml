@@ -537,6 +537,142 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies InvertSelection selects the complement and raises SelectionChanged once.")]
+        public void VerifyInvertSelectionRaisesSelectionChangedOnce()
+        {
+            ItemsView itemsView = null;
+            List<int> itemsSource = new List<int>(Enumerable.Range(0, 20));
+            AutoResetEvent itemsViewLoadedEvent = new AutoResetEvent(false);
+            int selectionChangedCount = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsView = new ItemsView() { ItemsSource = itemsSource, SelectionMode = ItemsViewSelectionMode.Multiple };
+                itemsView.SelectionChanged += (sender, args) => selectionChangedCount++;
+                SetupDefaultUI(itemsView, itemsViewLoadedEvent);
+            });
+
+            WaitForEvent("Waiting for Loaded event", itemsViewLoadedEvent);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var selectionModel = ItemsViewTestHooks.GetSelectionModel(itemsView);
+                foreach (var selectionMode in new[] { ItemsViewSelectionMode.Multiple, ItemsViewSelectionMode.Extended })
+                {
+                    itemsView.SelectionMode = selectionMode;
+                    foreach (int[] initial in new[] { new[] { 1, 2, 5, 6, 7, 19 }, new[] { 3, 8, 12 } })
+                    {
+                        itemsView.DeselectAll();
+                        foreach (int index in initial)
+                        {
+                            itemsView.Select(index);
+                        }
+
+                        int[] complement = Enumerable.Range(0, itemsSource.Count).Except(initial).ToArray();
+                        selectionChangedCount = 0;
+                        itemsView.InvertSelection();
+                        Verify.AreEqual(1, selectionChangedCount, "One SelectionChanged per InvertSelection.");
+                        Verify.AreEqual(string.Join(",", complement), string.Join(",", itemsView.SelectedItems.Cast<int>()));
+                        Verify.AreEqual(complement[0], itemsView.SelectedItem);
+                        Verify.AreEqual(initial[0] == 1 ? 0 : initial[0], selectionModel.AnchorIndex.GetAt(0),
+                            "Inversion preserves the previous implementation's anchor.");
+
+                        selectionChangedCount = 0;
+                        itemsView.InvertSelection();
+                        Verify.AreEqual(1, selectionChangedCount);
+                        Verify.AreEqual(string.Join(",", initial), string.Join(",", itemsView.SelectedItems.Cast<int>()));
+                    }
+                }
+
+                selectionChangedCount = 0;
+                itemsView.SelectAll();
+                Verify.AreEqual(1, selectionChangedCount, "SelectAll already raises one SelectionChanged.");
+                selectionChangedCount = 0;
+                itemsView.InvertSelection();
+                Verify.AreEqual(1, selectionChangedCount);
+                Verify.AreEqual(0, itemsView.SelectedItems.Count, "Inverting a full selection selects nothing.");
+                Verify.IsNull(itemsView.SelectedItem);
+                Verify.AreEqual(0, selectionModel.AnchorIndex.GetAt(0));
+
+                selectionChangedCount = 0;
+                itemsView.InvertSelection();
+                Verify.AreEqual(1, selectionChangedCount);
+                Verify.AreEqual(itemsSource.Count, itemsView.SelectedItems.Count, "Inverting an empty selection selects all.");
+
+                itemsView.ItemsSource = new int[0];
+                selectionChangedCount = 0;
+                itemsView.InvertSelection();
+                Verify.AreEqual(0, selectionChangedCount, "An empty source has no selection to invert.");
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, itemsView.SelectedItems.Count);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyInvertSelectionPreservesSingleSelectionBehavior()
+        {
+            ItemsView itemsView = null;
+            using (var loaded = new AutoResetEvent(false))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    itemsView = new ItemsView { ItemsSource = Enumerable.Range(0, 5).ToArray() };
+                    SetupDefaultUI(itemsView, loaded);
+                });
+                WaitForEvent("Waiting for Loaded event", loaded);
+                RunOnUIThread.Execute(() =>
+                {
+                    itemsView.Select(1);
+                    itemsView.InvertSelection();
+                    Verify.AreEqual("0", string.Join(",", itemsView.SelectedItems.Cast<int>()),
+                        "A final one-item range still replaces the selection in Single mode.");
+                    Verify.AreEqual(0, ItemsViewTestHooks.GetSelectionModel(itemsView).AnchorIndex.GetAt(0));
+                });
+            }
+        }
+
+        [TestMethod]
+        public void VerifyInvertSelectionChangedHandlerCanChangeSelection()
+        {
+            ItemsView itemsView = null;
+            using (var loaded = new AutoResetEvent(false))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    itemsView = new ItemsView
+                    {
+                        ItemsSource = Enumerable.Range(0, 5).ToArray(),
+                        SelectionMode = ItemsViewSelectionMode.Multiple
+                    };
+                    SetupDefaultUI(itemsView, loaded);
+                });
+                WaitForEvent("Waiting for Loaded event", loaded);
+                RunOnUIThread.Execute(() =>
+                {
+                    itemsView.Select(2);
+                    int eventCount = 0;
+                    itemsView.SelectionChanged += (sender, args) =>
+                    {
+                        if (++eventCount == 1)
+                        {
+                            Verify.AreEqual("0,1,3,4", string.Join(",", itemsView.SelectedItems.Cast<int>()),
+                                "The event handler sees the complete complement.");
+                            itemsView.Select(2);
+                        }
+                    };
+                    itemsView.InvertSelection();
+                    Verify.AreEqual(2, eventCount, "One inversion event and one reentrant selection event.");
+                    Verify.AreEqual("0,1,2,3,4", string.Join(",", itemsView.SelectedItems.Cast<int>()));
+                });
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Select an item, scroll to recycle selected item, scroll back to ensure selection persisted across recycling")]
         public void VerifySelectionPersistsAfterRecycling()
         {
