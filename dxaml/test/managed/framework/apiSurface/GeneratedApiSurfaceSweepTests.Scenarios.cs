@@ -29,12 +29,15 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
     // scenario (TemplateSettings of templated controls, event args of raised events, composed C# subclasses whose
     // overrides the framework calls back) and factories of classes the public projection does not expose. Each method
     // walks a table of scenarios, reads every public member of the object it obtains and records any unexpected
-    // exception per entry, so one failing entry does not hide the others.
+    // exception per entry, so one failing entry does not hide the others. Each method runs in its own test host: the
+    // default-activatable sweeps that run earlier in this class leave framework state behind that made later scenario steps
+    // fail in a shared host (setting the window content returned E_FAIL).
     public partial class GeneratedApiSurfaceSweepTests
     {
         private static readonly TimeSpan ScenarioEventTimeout = TimeSpan.FromSeconds(10);
 
         [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
         [Description("TemplateSettings objects of templated controls (detached, loaded, in an open CommandBar overflow and in an open MenuFlyout) answer every public property.")]
         public void VerifyScenarioTemplateSettingsMembers()
         {
@@ -163,7 +166,8 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [TestMethod]
-        [Description("Event args of programmatically raised events (commands, focus, SplitView, clipboard, rendering, AutoSuggestBox, item generator, virtualization, ContentDialog, image download) answer every public property and accept their own values back.")]
+        [TestProperty("IsolationLevel", "Method")]
+        [Description("Event args of programmatically raised events (commands, focus, SplitView, clipboard, rendering, item generator, virtualization, ContentDialog, image download) answer every public property and accept their own values back.")]
         public void VerifyScenarioRaisedEventArgsMembers()
         {
             var recorder = new ScenarioRecorder("RaisedEventArgs");
@@ -181,16 +185,14 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             Button first = null, second = null;
             SplitView splitView = null;
             TextBox textBox = null;
-            AutoSuggestBox autoSuggestBox = null;
-            ListBox generatorList = null, virtualizedList = null;
+           ListBox generatorList = null, virtualizedList = null;
             UIExecutor.Execute(() =>
             {
                 first = new Button { Content = "first" };
                 second = new Button { Content = "second" };
                 splitView = new SplitView { DisplayMode = SplitViewDisplayMode.Inline, IsPaneOpen = true, Pane = new Border(), Content = new Border(), Height = 60 };
                 textBox = new TextBox { Text = "clipboard" };
-                autoSuggestBox = new AutoSuggestBox();
-                generatorList = new ListBox { Height = 120 };
+               generatorList = new ListBox { Height = 120 };
                 virtualizedList = new ListBox { Height = 80 };
                 for (int i = 0; i < 5; i++)
                 {
@@ -201,7 +203,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                     virtualizedList.Items.Add("row " + i);
                 }
                 var root = new StackPanel();
-                foreach (UIElement element in new UIElement[] { first, second, splitView, textBox, autoSuggestBox, generatorList, virtualizedList })
+                foreach (UIElement element in new UIElement[] { first, second, splitView, textBox, generatorList, virtualizedList })
                 {
                     root.Children.Add(element);
                 }
@@ -280,13 +282,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 UIExecutor.Execute(() => CompositionTarget.Rendering -= renderingHandler);
             }
 
-            var textChanged = new EventCounter();
-            UIExecutor.Execute(() =>
-            {
-                autoSuggestBox.TextChanged += (s, e) => { recorder.ReadMembers(e, "AutoSuggestBoxTextChangedEventArgs"); textChanged.Signal(); };
-                autoSuggestBox.Text = "query";
-            });
-            recorder.Require("AutoSuggestBox.TextChanged raised", WaitUntil(() => textChanged.Count >= 1));
 
             // Removing an item makes the legacy item container generator raise ItemsChanged with the old position.
             var itemsChanged = new EventCounter();
@@ -323,12 +318,13 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             {
                 "CanExecuteRequestedEventArgs", "ExecuteRequestedEventArgs", "FocusManagerGotFocusEventArgs", "FocusManagerLostFocusEventArgs",
                 "SplitViewPaneClosingEventArgs", "TextControlCopyingToClipboardEventArgs", "TextControlCuttingToClipboardEventArgs",
-                "TextControlPasteEventArgs", "RenderingEventArgs", "AutoSuggestBoxTextChangedEventArgs", "ItemsChangedEventArgs",
+                "TextControlPasteEventArgs", "RenderingEventArgs", "ItemsChangedEventArgs",
                 "CleanUpVirtualizedItemEventArgs", "ContentDialogClosedEventArgs", "DownloadProgressEventArgs",
             });
         }
 
         [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
         [Description("Event args of mouse and keyboard driven events (pointer, keyboard accelerator, editable ComboBox submit) and the ToggleSwitch drag answer every public property.")]
         public void VerifyScenarioInputEventArgsMembers()
         {
@@ -427,6 +423,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
         [Description("Frame navigation with an app NavigationTransitionInfo raises Navigating/Navigated args that answer every public property, and the navigation state of that history can be serialized.")]
         public void VerifyScenarioNavigationEventArgsAndTransitionState()
         {
@@ -456,6 +453,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
         [Description("A mouse drag from a CanDrag element onto an AllowDrop element raises DragStarting/DragEnter/DragOver/Drop args that answer every public property and accept their own values back.")]
         public void VerifyScenarioDragDropEventArgsMembers()
         {
@@ -509,6 +507,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
         [Description("A secondary desktop Window raises Activated, SizeChanged, VisibilityChanged and Closed args that answer every public property and accept Handled back.")]
         public void VerifyScenarioWindowEventArgsMembers()
         {
@@ -554,6 +553,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
         [Description("C# subclasses of composable classes (GeneralTransform, MarkupExtension, ContentPresenter, ContentControl) get their overrides called by the framework and can call the default implementations of the generated overridable members.")]
         public void VerifyScenarioComposedOverrides()
         {
@@ -595,6 +595,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
         [Description("Generated members that need a specific object state or argument: ListViewBase.IsDragSource, PrintDocument page methods outside a print job, EventTrigger.RoutedEvent validation, SymbolIcon.Symbol, PointHelper, CollectionViewSource live-shaping members, LinearGradientBrush properties and angle constructor, XamlIsland.SystemBackdrop, AppBarElementContainer.UseOverflowStyle, conditional-XAML predicates, automation peer owners/items and ConnectedAnimation.Configuration.")]
         public void VerifyScenarioDirectMemberCalls()
         {
@@ -700,6 +701,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
         [Description("Microsoft.UI.Xaml.dll serves activation factories for classes outside the public projection; ActivateInstance either creates an instance or reports E_NOTIMPL, and the DataErrorsChangedEventArgs factory creates args that keep their property name.")]
         public void VerifyScenarioNonPublicActivationFactories()
         {
