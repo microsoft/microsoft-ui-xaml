@@ -41,6 +41,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that ItemsStackPanels can stack items in a vertical orientation.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(KeepLastItemInViewAppendAtEndDoesNotBounceOffsetBySubPixels)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that appending an item and scrolling to the end of a KeepLastItemInView ListView does not move the ScrollViewer by sub-pixel float noise, which can feed a layout cycle (GitHub #11128).")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CacheIsUpdatedDuringScrolling)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that ItemsStackPanels properly updated their cached elements during scrolling.")
         END_TEST_METHOD()
