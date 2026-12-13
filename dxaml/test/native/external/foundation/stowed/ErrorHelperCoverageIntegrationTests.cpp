@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 #include <wrl/event.h>
+#include <GeneratedClassProbe.h>
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -347,6 +348,8 @@ void ErrorHelperCoverageIntegrationTests::FailingLoadedHandlerIsReportedAsUnhand
         unhandledToken = Application::Current->UnhandledException += ref new UnhandledExceptionEventHandler(
             [reports](Platform::Object^, UnhandledExceptionEventArgs^ args)
             {
+                // UnhandledExceptionEventArgs.g.h: internal class IID of the generated UnhandledExceptionEventArgs class.
+                ProbeGeneratedClass(args, L"{09a587f5-1500-4d9f-8a68-772c490dc433}");
                 UnhandledReport report;
                 report.hr = args->Exception.Value;
                 report.message = args->Message != nullptr ? std::wstring(args->Message->Data()) : std::wstring();
