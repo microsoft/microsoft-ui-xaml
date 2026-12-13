@@ -1000,15 +1000,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 LOG_OUTPUT(L"Failed to remove the UnhandledException handler.");
             }
         });
-        // The load error is reported from the panel's Loaded handler. Whether it reaches Application.UnhandledException
-        // depends on the test host, so the handler only keeps it from failing the app and its count is logged.
+        auto unexpectedCount = std::make_shared<int>(0);
+        auto lastUnexpectedHr = std::make_shared<HRESULT>(S_OK);
+        // Hub::OnPanelLoaded originates E_INVALIDARG for the out-of-range index. Whether it reaches
+        // Application.UnhandledException depends on the test host, so only that HRESULT is handled and its count is logged;
+        // any other error is left unhandled and recorded so that it fails the test.
         RunOnUIThread([&]()
         {
             unhandledToken = xaml::Application::Current->UnhandledException += ref new xaml::UnhandledExceptionEventHandler(
-                [unhandledCount](Platform::Object^, xaml::UnhandledExceptionEventArgs^ args)
+                [unhandledCount, unexpectedCount, lastUnexpectedHr](Platform::Object^, xaml::UnhandledExceptionEventArgs^ args)
                 {
-                    ++*unhandledCount;
-                    args->Handled = true;
+                    const HRESULT hr = args->Exception.Value;
+                    if (hr == E_INVALIDARG)
+                    {
+                        ++*unhandledCount;
+                        args->Handled = true;
+                    }
+                    else
+                    {
+                        ++*unexpectedCount;
+                        *lastUnexpectedHr = hr;
+                    }
                 });
         });
 
@@ -1028,7 +1040,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 return;
             }
-            LOG_OUTPUT(L"Application.UnhandledException was raised %d time(s).", *unhandledCount);
+            LOG_OUTPUT(L"Application.UnhandledException was raised %d time(s) with E_INVALIDARG.", *unhandledCount);
+            if (*unexpectedCount != 0)
+            {
+                LOG_OUTPUT(L"Unexpected unhandled error(s): %d, last HRESULT 0x%08X.", *unexpectedCount, static_cast<unsigned int>(*lastUnexpectedHr));
+            }
+            VERIFY_ARE_EQUAL(0, *unexpectedCount);
             VERIFY_ARE_EQUAL(2, hub->DefaultSectionIndex);
             VERIFY_ARE_EQUAL(2u, hub->Sections->Size);
             auto scrollViewer = dynamic_cast<xaml_controls::ScrollViewer^>(TreeHelper::GetVisualChildByName(hub, L"ScrollViewer"));

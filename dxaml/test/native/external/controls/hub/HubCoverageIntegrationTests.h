@@ -71,7 +71,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DefaultSectionIndexOutOfRangeFailsPanelLoad)
-            TEST_METHOD_PROPERTY(L"Description", L"A Hub whose DefaultSectionIndex is not smaller than its section count loads without scrolling or moving focus to any section; any error its panel load reports is handled and only logged, because whether it reaches Application.UnhandledException depends on the test host.")
+            TEST_METHOD_PROPERTY(L"Description", L"A Hub whose DefaultSectionIndex is not smaller than its section count loads without scrolling or moving focus to any section; only the E_INVALIDARG its panel load reports is handled and its count logged, because whether it reaches Application.UnhandledException depends on the test host; any other unhandled error fails the test.")
         END_TEST_METHOD()
     };
 
