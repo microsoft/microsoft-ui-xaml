@@ -203,7 +203,20 @@ namespace
                 }
             }
 
-            QueryReportedIids(object, identity.Get(), source);
+            // The Microsoft.UI.Xaml.Controls*.dll binaries are built with C++/WinRT 2.0.230706.1, whose GetIids for a type that
+            // composes a XAML class (TextCommandBarFlyout composes FlyoutBase) returns a pointer past the type's own IIDs into
+            // its CoTaskMemAlloc block (NonDelegatingGetIids assigns the result of std::copy back to *array; fixed in
+            // 2.0.250303.1). Reading that array overruns the block and freeing it corrupts the heap (the test host ends with
+            // 0xC0000374 on Windows 11 25H2 x86). Their objects are not asked for their IIDs; restore the call once those
+            // binaries move to a fixed C++/WinRT.
+            if (!IsBuiltWithFaultyGetIids(vtable))
+            {
+                QueryReportedIids(object, identity.Get(), source);
+            }
+            else
+            {
+                LOG_OUTPUT(L"%s [%s]: GetIids not asked (Microsoft.UI.Xaml.Controls C++/WinRT GetIids defect)", source.c_str(), className.c_str());
+            }
 
             for (const GUID& iid : c_internalInterfaceIids)
             {
@@ -297,6 +310,31 @@ namespace
         size_t Failures() const { return m_failures; }
 
     private:
+        // Whether the object whose vtable this is lives in one of the Microsoft.UI.Xaml.Controls*.dll binaries.
+        bool IsBuiltWithFaultyGetIids(const void* vtable)
+        {
+            HMODULE module = nullptr;
+            if (!::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                    static_cast<LPCWSTR>(vtable), &module))
+            {
+                return false;
+            }
+            const auto known = m_faultyGetIidsModules.find(module);
+            if (known != m_faultyGetIidsModules.end())
+            {
+                return known->second;
+            }
+
+            wchar_t path[MAX_PATH] = {};
+            const DWORD length = ::GetModuleFileNameW(module, path, ARRAYSIZE(path));
+            const wchar_t* name = wcsrchr(path, L'\\');
+            name = (name != nullptr) ? name + 1 : path;
+            constexpr wchar_t c_controlsPrefix[] = L"Microsoft.UI.Xaml.Controls";
+            const bool faulty = length != 0 && _wcsnicmp(name, c_controlsPrefix, ARRAYSIZE(c_controlsPrefix) - 1) == 0;
+            m_faultyGetIidsModules.emplace(module, faulty);
+            return faulty;
+        }
+
         void QueryReportedIids(_In_ IInspectable* object, _In_ IUnknown* identity, const std::wstring& source)
         {
             ULONG count = 0;
@@ -319,6 +357,7 @@ namespace
         std::vector<std::wstring> m_firstSource;
         std::set<std::pair<void*, std::wstring>> m_seen;
         ComPtr<abi_xaml::IDependencyProperty> m_itemStatusProperty;
+        std::map<HMODULE, bool> m_faultyGetIidsModules;
         size_t m_inspected = 0;
         size_t m_failures = 0;
     };
@@ -1253,9 +1292,12 @@ void GeneratedTypeSweepTests::SweepVisualTreeAndAutomationPeers()
 
     RunOnUIThread([&]()
     {
+        // Each step is logged before it runs, so a step that ends the test host is the last one in the log.
+        LOG_OUTPUT(L"Step: the scene's visual tree and automation peers");
         sweeper->SweepElement(root, 0);
 
         // The ancestors of the content (the island's internal root elements).
+        LOG_OUTPUT(L"Step: content ancestors");
         Attempt(L"content ancestors", [&]()
         {
             xaml::DependencyObject^ topmost = nullptr;
@@ -1269,6 +1311,7 @@ void GeneratedTypeSweepTests::SweepVisualTreeAndAutomationPeers()
         });
 
         // The internal group header mapping of a grouped ListView (ItemsControl forwards it to its items panel).
+        LOG_OUTPUT(L"Step: IGroupHeaderMapping");
         Attempt(L"IGroupHeaderMapping", [&]()
         {
             auto list = safe_cast<xaml_controls::ListView^>(root->FindName(L"groupedList"));
@@ -1295,6 +1338,7 @@ void GeneratedTypeSweepTests::SweepVisualTreeAndAutomationPeers()
         });
 
         // Internal classes that the markup parser can create directly.
+        LOG_OUTPUT(L"Step: internal classes created from markup");
         for (const TypeRow& row : c_typeRows)
         {
             if (row.RuntimeClassName[0] != L'\0' || c_markupSkips.count(row.Name) != 0)
