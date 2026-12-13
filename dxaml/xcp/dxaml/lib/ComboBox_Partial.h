@@ -192,6 +192,10 @@ namespace DirectUI
         _Check_return_ HRESULT OnItemsChanged(
             _In_ wfc::IVectorChangedEventArgs* e) override;
 
+        _Check_return_ HRESULT NotifyOfSourceChanged(
+            _In_ wfc::IObservableVector<IInspectable*>* pSender,
+            _In_ wfc::IVectorChangedEventArgs* e) noexcept override;
+
     private:
 
         _Check_return_ HRESULT GetNonPannablePopupLayout(
@@ -723,5 +727,8 @@ private: // members to support small form factor mode
         int m_indexToRestoreOnCancel{ -1 };
         int m_indexForcedToUnselectedVisual = -1;
         int m_indexForcedToSelectedVisual = -1;
+
+        // True while Selector processes an Items change, when it may move SelectedIndex without changing SelectedItem.
+        bool m_isProcessingItemsChanged = false;
     };
 }

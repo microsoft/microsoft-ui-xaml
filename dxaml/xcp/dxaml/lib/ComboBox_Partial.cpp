@@ -1486,13 +1486,13 @@ _Check_return_ HRESULT ComboBox::OnSelectionChanged(
 
         // When ComboBox is Editable we need to keep track of the restore index as soon as selection changes, not only
         // on Open as non-editable ComboBox does. This allows us to revert when Selection Trigger is set to Always.
-        // Items inserted or removed before the selected item only shift SelectedIndex; the selected item is unchanged,
-        // so there is no selection to revert, and oldSelectedIndex would now point at a different item.
+        // When Selector moves SelectedIndex because items were inserted or removed before the selected item, the selected
+        // item is unchanged, so there is no selection to revert, and oldSelectedIndex would now point at a different item.
         if (IsEditable() && !m_restoreIndexSet)
         {
             bool isSameItem = false;
 
-            if (oldSelectedIndex >= 0 && newSelectedIndex >= 0)
+            if (m_isProcessingItemsChanged && oldSelectedIndex >= 0 && newSelectedIndex >= 0)
             {
                 IFC_RETURN(PropertyValue::AreEqual(pOldSelectedItem, pNewSelectedItem, &isSameItem));
             }
@@ -3803,7 +3803,9 @@ _Check_return_ HRESULT ComboBox::OnItemsChanged(
     IFC(get_IsDropDownOpen(&isDropDownOpen));
     ResetItemLayoutHeightCache();
 
+    m_isProcessingItemsChanged = true;
     IFC(ComboBoxGenerated::OnItemsChanged(e));
+    m_isProcessingItemsChanged = false;
 
     if (IsSmallFormFactor())
     {
@@ -3834,6 +3836,18 @@ _Check_return_ HRESULT ComboBox::OnItemsChanged(
     }
 
 Cleanup:
+    m_isProcessingItemsChanged = false;
+    RRETURN(hr);
+}
+
+// Selector shifts SelectedIndex for an inserted item here, and for a removed item in OnItemsChanged.
+_Check_return_ HRESULT ComboBox::NotifyOfSourceChanged(
+    _In_ wfc::IObservableVector<IInspectable*>* pSender,
+    _In_ wfc::IVectorChangedEventArgs* e) noexcept
+{
+    m_isProcessingItemsChanged = true;
+    const HRESULT hr = ComboBoxGenerated::NotifyOfSourceChanged(pSender, e);
+    m_isProcessingItemsChanged = false;
     RRETURN(hr);
 }
 
