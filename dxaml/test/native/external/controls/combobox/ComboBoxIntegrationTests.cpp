@@ -4823,6 +4823,77 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ComboBoxHelper::VerifySelectedIndex(comboBox, originalSelectedIndex + 1);
     }
 
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterItemsShift()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        Platform::Collections::Vector<Platform::String^>^ items = nullptr;
+
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, Loaded);
+
+        RunOnUIThread([&]()
+        {
+            items = ref new Platform::Collections::Vector<Platform::String^>();
+            items->Append(L"Customer 1");
+            items->Append(L"Customer 2");
+            items->Append(L"Customer 3");
+
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->Width = 222;
+            comboBox->Margin = xaml::ThicknessHelper::FromUniformLength(25);
+            comboBox->IsEditable = true;
+            comboBox->ItemsSource = items;
+            comboBox->SelectedIndex = 2;
+
+            loadedRegistration.Attach(comboBox, [loadedEvent]() { loadedEvent->Set(); });
+
+            auto rootPanel = ref new xaml_controls::Grid();
+            rootPanel->Margin = xaml::ThicknessHelper::FromLengths(0, 25, 0, 0);
+            rootPanel->Children->Append(comboBox);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifySelection = [&](int expectedIndex)
+        {
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"SelectedIndex=%d SelectedItem=%s", comboBox->SelectedIndex, comboBox->SelectedItem ? comboBox->SelectedItem->ToString()->Data() : L"<null>");
+                VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+                VERIFY_ARE_EQUAL(expectedIndex, comboBox->SelectedIndex);
+                VERIFY_IS_NOT_NULL(comboBox->SelectedItem);
+                VERIFY_ARE_EQUAL(safe_cast<Platform::String^>(comboBox->SelectedItem), ref new Platform::String(L"Customer 3"));
+            });
+        };
+
+        verifySelection(2);
+
+        auto runScenario = [&](std::function<void()> changeItems, int expectedIndex, ComboBoxHelper::CloseMethod closeMethod)
+        {
+            RunOnUIThread([&]() { changeItems(); });
+            TestServices::WindowHelper->WaitForIdle();
+            verifySelection(expectedIndex);
+
+            ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
+            LOG_OUTPUT(L"Cancel the drop-down without picking an item.");
+            ComboBoxHelper::CloseComboBox(comboBox, closeMethod);
+            verifySelection(expectedIndex);
+        };
+
+        LOG_OUTPUT(L"Insert an item before the selected item, then cancel with Escape.");
+        runScenario([&]() { items->InsertAt(0, L"Customer 4"); }, 3, ComboBoxHelper::CloseMethod::Keyboard);
+
+        LOG_OUTPUT(L"Insert an item before the selected item, then cancel by clicking outside the drop-down.");
+        runScenario([&]() { items->InsertAt(0, L"Customer 5"); }, 4, ComboBoxHelper::CloseMethod::Mouse);
+
+        LOG_OUTPUT(L"Remove an item before the selected item, then cancel with Escape.");
+        runScenario([&]() { items->RemoveAt(0); }, 3, ComboBoxHelper::CloseMethod::Keyboard);
+    }
+
     void ComboBoxIntegrationTests::ValidateEditableComboBoxHasLightDismissLayer()
     {
         WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);

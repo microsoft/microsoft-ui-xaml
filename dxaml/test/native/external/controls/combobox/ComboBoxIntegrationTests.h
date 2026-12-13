@@ -437,6 +437,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that opening a ComboBox, picking an item, opening it again, and then closing without selecting anything doesn't revert the selection back to the first index.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsSelectedItemAfterItemsShift)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that cancelling an editable ComboBox's drop-down keeps the selected item after items were inserted or removed before it while the drop-down was closed (GitHub issue #9654).")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateEditableComboBoxHasLightDismissLayer)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that an open editable combo box has a light-dismiss layer that catches input before it can go elsewhere.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
