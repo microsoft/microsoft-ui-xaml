@@ -88,8 +88,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto rootElement = ih_cast<xaml_controls::Grid>(root.Handle);
             RunOnUIThread([&]()
             {
+                auto releaseRoot = wil::scope_exit([&]() { rootElement = nullptr; });
                 VERIFY_IS_NOT_NULL(dynamic_cast<ResourceDictionary^>(rootElement->Resources->Lookup(ref new Platform::String(L"nested"))));
-                rootElement = nullptr;
             });
             ::Windows::Foundation::Uri^ uri = nullptr;
             RunOnUIThread([&]()

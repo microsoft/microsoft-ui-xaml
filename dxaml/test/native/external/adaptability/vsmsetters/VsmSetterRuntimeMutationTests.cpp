@@ -418,9 +418,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     TestServices::WindowHelper->WindowContent = nullptr;
                 });
 
+                VERIFY_IS_NULL(releasedTargetWeak.Resolve<Border>(), L"The released target element no longer exists.");
                 if (!leaveInSameTurn)
                 {
-                    VERIFY_IS_NULL(releasedTargetWeak.Resolve<Border>(), L"The released target element no longer exists.");
                     VERIFY_IS_TRUE(VisualStateManager::GoToState(root, L"State2", false));
                     VerifyCurrentState(group, L"State2");
                     VERIFY_IS_TRUE(std::isnan(border->Height), L"Leaving State1 unapplies its other setter.");
