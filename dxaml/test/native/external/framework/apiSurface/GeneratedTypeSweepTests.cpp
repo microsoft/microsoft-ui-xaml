@@ -1531,7 +1531,17 @@ void GeneratedTypeSweepTests::SweepEventArgsAndScenarioObjects()
 
     // Raise DebugSettings.BindingFailed and XamlResourceReferenceFailed without a debugger attached.
     TestServices::Utilities->SetForceDebugSettingsTracingEvents(TRUE);
-    auto stopForcedTracing = wil::scope_exit([]() { TestServices::Utilities->SetForceDebugSettingsTracingEvents(FALSE); });
+    auto stopForcedTracing = wil::scope_exit([]()
+    {
+        try
+        {
+            TestServices::Utilities->SetForceDebugSettingsTracingEvents(FALSE);
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Restoring forced DebugSettings tracing events failed.");
+        }
+    });
 
     runStep(L"load scene and register handlers", [&]()
     {
