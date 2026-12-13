@@ -10,6 +10,8 @@
 #include <SafeEventRegistration.h>
 #include <Microsoft.UI.Xaml.hosting.referencetracker.h>
 #include <Collection.h>
+#include <MUX-ETWEvents.h>
+#include "../ETW/Profiler/XamlProfilerTraceSession.h"
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Markup;
@@ -189,6 +191,112 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     VERIFY_ARE_EQUAL(gridMemoryInfo->GetCountOfDescendantUIElements(), 58);
                 }
             });
+        }
+
+        void MemoryInfoTests::TestGetCountOfDescendantUIElementsOnNonUIElementTracesObjectIdentity()
+        {
+            TestCleanupWrapper cleanup;
+            using ETW::Profiler::XamlProfilerTraceSession;
+
+            xaml_controls::Grid^ grid = nullptr;
+            xaml_media::SolidColorBrush^ brush = nullptr;
+            auto releaseElements = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        brush = nullptr;
+                        grid = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Releasing the test objects on the UI thread failed.");
+                }
+            });
+
+            RunOnUIThread([&]()
+            {
+                brush = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+                grid = ref new xaml_controls::Grid();
+                grid->Background = brush;
+                grid->Children->Append(ref new xaml_controls::Border());
+                TestServices::WindowHelper->WindowContent = grid;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            UINT64 brushCount = ULLONG_MAX;
+            UINT64 gridCount = 0;
+            std::vector<ETW::Profiler::ProfilerEvent> events;
+            {
+                // GetElementCountBegin/End are traced at the verbose level with the Core keyword.
+                XamlProfilerTraceSession session(L"GetElementCount", WINDOWS_UI_XAML_ETW_PROVIDER, TRACE_LEVEL_VERBOSE, WINDOWS_UI_XAML_ETW_PROVIDER_KEYWORD_Core);
+                session.Start();
+                HRESULT countResult = E_PENDING;
+                RunOnUIThread([&]()
+                {
+                    try
+                    {
+                        Microsoft::WRL::ComPtr<IReferenceTracker> tracker;
+                        THROW_IF_FAILED(reinterpret_cast<IUnknown*>(grid)->QueryInterface(IID_PPV_ARGS(&tracker)));
+                        Microsoft::WRL::ComPtr<IReferenceTrackerManager> manager;
+                        THROW_IF_FAILED(tracker->GetReferenceTrackerManager(&manager));
+                        THROW_IF_FAILED(manager->ReferenceTrackingStarted());
+                        auto guard = wil::scope_exit([manager]
+                        {
+                            if (FAILED(manager->ReferenceTrackingCompleted()))
+                            {
+                                LOG_OUTPUT(L"ReferenceTrackingCompleted failed.");
+                            }
+                        });
+                        brushCount = safe_cast<xaml::IMemoryInfoPrivate^>(brush)->GetCountOfDescendantUIElements();
+                        gridCount = safe_cast<xaml::IMemoryInfoPrivate^>(grid)->GetCountOfDescendantUIElements();
+                        countResult = S_OK;
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        countResult = e->HResult;
+                    }
+                    catch (...)
+                    {
+                        countResult = wil::ResultFromCaughtException();
+                    }
+                });
+                events = session.StopAndCollect();
+                VERIFY_SUCCEEDED(countResult);
+            }
+
+            LOG_OUTPUT(L"Counts: brush %I64u, grid %I64u; %u GetElementCount events.", brushCount, gridCount, static_cast<unsigned int>(events.size()));
+            for (const auto& e : events)
+            {
+                LOG_OUTPUT(L"  opcode %u, objectpointer %d 0x%I64x, ElementId %d 0x%I64x", e.opcode,
+                    e.Has(L"objectpointer"), e.Number(L"objectpointer"), e.Has(L"ElementId"), e.Number(L"ElementId"));
+            }
+            VERIFY_ARE_EQUAL(0ULL, brushCount);
+            VERIFY_IS_GREATER_THAN(gridCount, 0ULL);
+
+            // A start and a stop event per call, the brush first.
+            VERIFY_ARE_EQUAL(4u, static_cast<unsigned int>(events.size()));
+            for (size_t i = 0; i < events.size(); ++i)
+            {
+                VERIFY_ARE_EQUAL(static_cast<UCHAR>(i % 2 == 0 ? EVENT_TRACE_TYPE_START : EVENT_TRACE_TYPE_END), events[i].opcode);
+            }
+
+            LOG_OUTPUT(L"The brush is identified by its object pointer only.");
+            const uint64_t brushPointer = events[0].Number(L"objectpointer");
+            VERIFY_ARE_NOT_EQUAL(0ULL, brushPointer);
+            VERIFY_ARE_EQUAL(brushPointer, events[1].Number(L"objectpointer"));
+            VERIFY_IS_FALSE(events[0].Has(L"ElementId"));
+            VERIFY_IS_FALSE(events[1].Has(L"ElementId"));
+
+            LOG_OUTPUT(L"The Grid is identified by its element id only.");
+            const uint64_t gridId = events[2].Number(L"ElementId");
+            VERIFY_ARE_NOT_EQUAL(0ULL, gridId);
+            VERIFY_ARE_NOT_EQUAL(brushPointer, gridId);
+            VERIFY_ARE_EQUAL(gridId, events[3].Number(L"ElementId"));
+            VERIFY_IS_FALSE(events[2].Has(L"objectpointer"));
+            VERIFY_IS_FALSE(events[3].Has(L"objectpointer"));
         }
 
         void MemoryInfoTests::TestGetEstimatedSizeOfDescendantImages()

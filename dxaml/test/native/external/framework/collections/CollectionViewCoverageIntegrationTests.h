@@ -33,6 +33,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"A CurrentChanging handler that cancels makes every MoveCurrentTo* call return false without moving or raising CurrentChanged; after the handler is removed moves succeed, and a source removal raises a non-cancelable CurrentChanging.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(CurrentChangingEventArgsConstructorSetsIsCancelable)
+            TEST_METHOD_PROPERTY(L"Description", L"CurrentChangingEventArgs created as cancelable start uncancelled and accept Cancel; created as non-cancelable they reject Cancel with E_UNEXPECTED and stay uncancelled; the default constructor creates cancelable args.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(RemovingItemBeforeCurrentShiftsCurrentPosition)
             TEST_METHOD_PROPERTY(L"Description", L"Removing a source item before the current item decrements CurrentPosition (only CurrentPosition changes), removing a later item changes nothing, and removing the current item moves currency to the next item.")
         END_TEST_METHOD()

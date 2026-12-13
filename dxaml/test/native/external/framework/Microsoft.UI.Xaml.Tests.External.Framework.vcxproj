@@ -165,6 +165,8 @@
       <DependentUpon>customTypes\XDeferCustomPageResourcesDT.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="dataBinding\tests\BindingPathStepCoverageIntegrationTests.h" />
+    <ClInclude Include="dataBinding\tests\BindingCoverageTestHelpers.h" />
+    <ClInclude Include="dataBinding\tests\IntIndexerPathStepCoverageIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\BindingIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\PropertyPathAccessIntegrationTests.h" />
     <ClInclude Include="dataBinding\tests\DefaultValueConverterIntegrationTests.h" />
@@ -214,6 +216,7 @@
     <ClInclude Include="resourceDictionary\ResourceDictionaryBasicTests.h" />
     <ClInclude Include="resourceDictionary\ScopedResourcesTests.h" />
     <ClInclude Include="resourceDictionary\ResourceDictionaryVectorInterfaceTests.h" />
+    <ClInclude Include="resourceLoading\tests\CustomXamlResourceLoaderDefaultBehaviorTests.h" />
     <ClInclude Include="resourceLoading\tests\CustomResourceLoader.h" />
     <ClInclude Include="resourceLoading\tests\ResourceLoadingIntegrationTests.h" />
     <ClInclude Include="resourceLoading\tests\AppDataUriCoverageTests.h" />
@@ -221,10 +224,12 @@
     <ClInclude Include="styles\tests\StyleIntegrationTests.h" />
     <ClInclude Include="styles\tests\StyleWithXBindTests.h" />
     <ClInclude Include="styles\tests\TestCustomResourceLoader.h" />
+    <ClInclude Include="vsm\tests\CustomVisualStateManagerBatchContextIntegrationTests.h" />
     <ClInclude Include="vsm\tests\VsmIntegrationTests.h" />
     <ClInclude Include="vsm\tests\VisualStateGroupEventsTests.h" />
     <ClInclude Include="vsm\tests\OptimizedVisualStateManagerIntegrationTests.h" />
     <ClInclude Include="vsm\tests\VisualTransitionInterruptIntegrationTests.h" />
+    <ClInclude Include="vsm\tests\VsmGeneratedTransitionCoverageIntegrationTests.h" />
     <ClInclude Include="xdefer\tests\ElementDeferralTests.h" />
     <ClInclude Include="xdefer\tests\ElementTraits.h" />
   </ItemGroup>
@@ -271,6 +276,7 @@
     <ClCompile Include="customTypes\XDeferCustomPageNested.xaml.cpp" />
     <ClCompile Include="customTypes\XDeferCustomPageResourcesDT.xaml.cpp" />
     <ClCompile Include="dataBinding\tests\BindingPathStepCoverageIntegrationTests.cpp" />
+    <ClCompile Include="dataBinding\tests\IntIndexerPathStepCoverageIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\BindingIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\PropertyPathAccessIntegrationTests.cpp" />
     <ClCompile Include="dataBinding\tests\DefaultValueConverterIntegrationTests.cpp" />
@@ -315,6 +321,7 @@
     <ClCompile Include="resourceDictionary\MergedDictionariesTests.cpp" />
     <ClCompile Include="resourceDictionary\ScopedResourcesTests.cpp" />
     <ClCompile Include="resourceDictionary\ResourceDictionaryVectorInterfaceTests.cpp" />
+    <ClCompile Include="resourceLoading\tests\CustomXamlResourceLoaderDefaultBehaviorTests.cpp" />
     <ClCompile Include="resourceLoading\tests\ResourceLoadingIntegrationTests.cpp" />
     <ClCompile Include="resourceLoading\tests\CustomResourceLoader.cpp" />
     <ClCompile Include="resourceLoading\tests\AppDataUriCoverageTests.cpp" />
@@ -322,10 +329,12 @@
     <ClCompile Include="styles\tests\StyleIntegrationTests.cpp" />
     <ClCompile Include="styles\tests\StyleWithXBindTests.cpp" />
     <ClCompile Include="styles\tests\TestCustomResourceLoader.cpp" />
+    <ClCompile Include="vsm\tests\CustomVisualStateManagerBatchContextIntegrationTests.cpp" />
     <ClCompile Include="vsm\tests\VsmIntegrationTests.cpp" />
     <ClCompile Include="vsm\tests\VisualStateGroupEventsTests.cpp" />
     <ClCompile Include="vsm\tests\OptimizedVisualStateManagerIntegrationTests.cpp" />
     <ClCompile Include="vsm\tests\VisualTransitionInterruptIntegrationTests.cpp" />
+    <ClCompile Include="vsm\tests\VsmGeneratedTransitionCoverageIntegrationTests.cpp" />
     <ClCompile Include="xdefer\tests\ElementDeferralTests.cpp" />
   </ItemGroup>
   <ItemGroup>

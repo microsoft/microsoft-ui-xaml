@@ -941,6 +941,9 @@ namespace Private.Infrastructure
         HRESULT GetDeallocationCount([out, retval] UINT64* count);
 
         HRESULT ResetDeviceAndVisualsWithoutUIThreadTick();
+
+        // Same as InjectWindowMessage, but also returns whether XAML reports the message as handled.
+        HRESULT InjectWindowMessageAndGetHandled([in] UINT msg, [in] UINT wParam, [in] UINT lParam, [in] Microsoft.UI.Xaml.XamlRoot* xamlRoot, [out, retval] boolean* handled);
     }
 
     [version(NTDDI_WIN10_RS3)]
