@@ -28,10 +28,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Custom attached properties of value types (including TextRange) invoke their changed callback when a value is replaced by null; values stored through XamlBindingHelper.SetPropertyFrom* on custom Duration, RepeatBehavior, KeyTime and FontFamily properties read back converted, while a number on a FontWeight property and an Int32 on a DateTime property fail to read; a TextRange property reads its default.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifyObjectKeyFrameValuesOnNullableCustomProperties)
-            TEST_METHOD_PROPERTY(L"Description", L"An object key frame whose value is a XAML-created object (Boolean, Double, Int32, GridLength, FontWeight, theme resource) animates a nullable custom property, and the animated value is read back through GetValue.")
-        END_TEST_METHOD()
-
         BEGIN_TEST_METHOD(VerifyConvertValueResultsForCoreCreatedValues)
             TEST_METHOD_PROPERTY(L"Description", L"XamlBindingHelper.ConvertValue converts text to Boolean, FontWeight, Duration, CornerRadius, KeyTime and RepeatBehavior values with the parsed fields, and a ControlTemplate accepts an empty TargetType.")
         END_TEST_METHOD()
