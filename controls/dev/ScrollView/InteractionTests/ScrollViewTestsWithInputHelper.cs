@@ -400,6 +400,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Rotates the vertical mouse wheel over a ScrollView whose VerticalScrollMode is Disabled and verifies it scrolls horizontally (#10607).")]
+        public void ScrollHorizontallyWithMouseWheelWhenVerticalScrollModeIsDisabled()
+        {
+            using (var setup = new TestSetupHelper(new[] { "ScrollView Tests", "navigateToSimpleContents" }))
+            {
+                UIObject img31;
+                ScrollPresenter scrollPresenter31;
+
+                SetupScrollViewTestWithImage("31", out img31, out scrollPresenter31);
+
+                Log.Comment("Rotating the mouse wheel one notch down");
+                InputHelper.RotateWheel(scrollPresenter31, -120);
+                TryWaitForScrollViewManipulationEnd("scrollView31");
+
+                double horizontalOffset;
+                double verticalOffset;
+                float zoomFactor;
+                GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
+                Verify.IsGreaterThan(horizontalOffset, 1.0, "A vertical mouse wheel notch down scrolls the ScrollView horizontally");
+                Verify.AreEqual(0.0, verticalOffset, "VerticalOffset stays 0");
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Tests GamePad interaction")]
         public void VerifyScrollViewGamePadInteraction()
         {
