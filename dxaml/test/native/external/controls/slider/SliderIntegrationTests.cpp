@@ -1149,6 +1149,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             slider->Maximum = 10;
             slider->SmallChange = 3;
         });
+        LOG_OUTPUT(L"Home jumps to Minimum.");
+        VERIFY_ARE_EQUAL(0.0, pressAndRead([]() { TestServices::KeyboardHelper->PressKeySequence(L"$d$_home#$u$_home"); }).value);
         VERIFY_ARE_EQUAL(10.0, pressAndRead([]() { TestServices::KeyboardHelper->End(); }).value);
         VERIFY_ARE_EQUAL(9.0, pressAndRead(left).value);
         VERIFY_ARE_EQUAL(6.0, pressAndRead(left).value);
