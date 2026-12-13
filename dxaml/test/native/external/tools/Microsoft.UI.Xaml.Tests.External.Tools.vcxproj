@@ -83,6 +83,7 @@
     <ClInclude Include="diag\SourceInfoTests.h" />
     <ClInclude Include="diag\SetterTargetAndPropertyNameDiagnosticsTests.h" />
     <ClInclude Include="diag\ResourceDictionaryDiagnosticsTests.h" />
+    <ClInclude Include="diag\XamlPredicateDiagnosticsTests.h" />
     <ClInclude Include="diag\StyleTests.h" />
     <ClInclude Include="diag\Win32InteropTests.h" />
     <ClInclude Include="diag\XamlDiagnosticsTestBase.h" />
@@ -122,6 +123,7 @@
     <ClCompile Include="diag\MemoryInfoTests.cpp" />
     <ClCompile Include="diag\SetterTargetAndPropertyNameDiagnosticsTests.cpp" />
     <ClCompile Include="diag\ResourceDictionaryDiagnosticsTests.cpp" />
+    <ClCompile Include="diag\XamlPredicateDiagnosticsTests.cpp" />
     <ClCompile Include="diag\Win32InteropTests.cpp" />
     <ClCompile Include="diag\StyleTests.cpp" />
     <ClCompile Include="ETW\InputEvents\PointerInputTests.cpp" />
