@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "GeneratedTypeSweepTests.h"
 #include <XamlTailored.h>
+#include <FeatureFlags.h>
 #include <TestCleanupWrapper.h>
 #include <DisableErrorReportingScopeGuard.h>
 #include <WindowAutoCloser.h>
@@ -502,9 +503,17 @@ namespace
         L"Microsoft.UI.Xaml.Media.Animation.ConnectedAnimationConfiguration",
     };
 
-    // Composed classes that terminate the test host (access violation) when composed with an app outer object here.
+    // Composed classes that are unavailable or terminate the test host when composed with an app outer object here.
     const std::map<std::wstring, const wchar_t*> c_compositionSkips =
     {
+#if !WI_IS_FEATURE_PRESENT(Feature_CommandingImprovements)
+        { L"Microsoft.UI.Xaml.Controls.CommandingContainer", L"CommandingImprovements is compiled out" },
+#endif
+#if !WI_IS_FEATURE_PRESENT(Feature_Xaml2018)
+        { L"Microsoft.UI.Xaml.FrameworkElementEx", L"Xaml2018 is compiled out" },
+        { L"Microsoft.UI.Xaml.InteractionBase", L"Xaml2018 is compiled out" },
+        { L"Microsoft.UI.Xaml.PanelEx", L"Xaml2018 is compiled out" },
+#endif
         { L"Microsoft.UI.Xaml.DispatcherTimer", L"composition terminates the test host" },
         { L"Microsoft.UI.Xaml.Controls.TimePicker", L"releasing the composed object terminates the test host" },
         { L"Microsoft.UI.Xaml.Automation.Peers.MediaPlayerElementAutomationPeer", L"composition over a detached MediaPlayerElement terminates the test host" },
@@ -1134,6 +1143,7 @@ void GeneratedTypeSweepTests::SweepComposedGeneratedTypes()
 
     LOG_OUTPUT(L"Composed %u classes, skipped %u, %u failures.", static_cast<unsigned int>(composed), static_cast<unsigned int>(skipped), static_cast<unsigned int>(failed));
     VERIFY_IS_TRUE(composed > 0);
+    VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(failed));
     VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(context.Failures()));
 }
 
