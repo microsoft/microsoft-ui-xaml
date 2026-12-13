@@ -15,6 +15,7 @@
 #include <ControlHelper.h>
 #include <HostingCoverageTestHelpers.h>
 #include <wil/resource.h>
+#include <GeneratedClassProbe.h>
 
 using namespace ::Windows::Foundation;
 using namespace Microsoft::UI::Xaml;
@@ -682,6 +683,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 {
                     LOG_OUTPUT(L"Rectangle DragStarting event");
 
+                    // DragUI.g.h: internal class IID of the generated DragUI class.
+                    ProbeGeneratedClass(args->DragUI, L"{f994a62f-b072-4e48-a337-ea367bc1a208}");
                     args->Data->SetText(L"One Two Three");
                     args->Data->RequestedOperation = DataPackageOperation::Copy | DataPackageOperation::Move | DataPackageOperation::Link;
                     args->Cancel = false;
@@ -703,6 +706,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     auto border = dynamic_cast<Border^>(sender);
                     VERIFY_IS_NOT_NULL(border);
 
+                    // DragUIOverride.g.h: internal class IID of the generated DragUIOverride class.
+                    ProbeGeneratedClass(args->DragUIOverride, L"{a1fcdb3c-2a9e-488a-a3e6-3ac7db0e1cfa}");
                     args->AcceptedOperation = DataPackageOperation::Copy;
 
                     // Do not use the deferral. asyncCompleted will be set after the parent is called.
@@ -727,6 +732,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     // Use the deferral. asyncCompleted will be set before the parent is called.
                     dragDeferral = args->GetDeferral();
                     LOG_OUTPUT(L"Got the deferral");
+                    // DragOperationDeferral.g.h: internal class IID of the generated DragOperationDeferral class.
+                    ProbeGeneratedClass(dragDeferral, L"{e447a787-543a-435d-9b6b-c2ea37275011}");
 
                     args->AcceptedOperation = DataPackageOperation::Copy;
 

@@ -29,6 +29,28 @@ using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 using namespace WEX::Logging;
 
+namespace GeneratedTypeSweepLocal
+{
+    // Returns the same template for every item: an ItemsControl with an ItemTemplateSelector and no ItemTemplate hands
+    // its items panel a container recycling context.
+    [wf::Metadata::WebHostHidden]
+    public ref class SweepTemplateSelector sealed : public xaml_controls::DataTemplateSelector
+    {
+    public:
+        property xaml::DataTemplate^ ItemTemplate;
+
+        xaml::DataTemplate^ SelectTemplateCore(Platform::Object^ item) override
+        {
+            return ItemTemplate;
+        }
+
+        xaml::DataTemplate^ SelectTemplateCore(Platform::Object^ item, xaml::DependencyObject^ container) override
+        {
+            return ItemTemplate;
+        }
+    };
+}
+
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Framework { namespace ApiSurface {
 
@@ -60,6 +82,17 @@ namespace
 
     // An IID no XAML object implements.
     constexpr GUID c_unknownIid = { 0x5b0d3e57, 0x1f4a, 0x4c3e, { 0x9a, 0x61, 0x2d, 0x7c, 0x83, 0x55, 0x0e, 0x19 } };
+
+    // Internal interfaces that some generated classes answer besides their class IID: DirectUI::IXamlPredicate
+    // (IXamlPredicate.g.h, conditional XAML namespace predicates) and the internal IVector<T*> of the ParametricCurve,
+    // ParametricCurveSegment and PointerKeyFrame collections (dxaml\xcp\dxaml\lib\JoltCollections.h).
+    constexpr GUID c_internalInterfaceIids[] =
+    {
+        { 0x9d571fda, 0xed2c, 0x42c7, { 0x9f, 0x0f, 0xe2, 0x01, 0x18, 0x0f, 0xbb, 0x96 } },
+        { 0x852b656f, 0x4e8a, 0x495b, { 0x96, 0xb9, 0x7f, 0xe9, 0xed, 0x5f, 0x29, 0x34 } },
+        { 0xbd6681c2, 0x837c, 0x4352, { 0xb5, 0x10, 0x2a, 0xc0, 0x82, 0x28, 0x1e, 0x0a } },
+        { 0x23cdcc52, 0x6b38, 0x447a, { 0xb0, 0x6b, 0xfa, 0x51, 0x4f, 0xed, 0xdc, 0x8f } },
+    };
 
     struct TypeRow
     {
@@ -169,6 +202,15 @@ namespace
 
             QueryReportedIids(object, identity.Get(), source);
 
+            for (const GUID& iid : c_internalInterfaceIids)
+            {
+                void* result = nullptr;
+                if (SUCCEEDED(identity->QueryInterface(iid, &result)) && result != nullptr)
+                {
+                    identity->Release();
+                }
+            }
+
             void* unknownResult = nullptr;
             if (SUCCEEDED(identity->QueryInterface(c_unknownIid, &unknownResult)))
             {
@@ -187,6 +229,17 @@ namespace
                 if (FAILED(hr))
                 {
                     LOG_OUTPUT(L"%s: GetValue(AutomationProperties.ItemStatus) returned %s", source.c_str(), HResultText(hr).c_str());
+                    // The class lookup of XamlBindingHelper.ConvertValue asks the object for its type index without the
+                    // property system's checks; its result is not needed.
+                    try
+                    {
+                        wxaml_interop::TypeName stringType = { L"String", wxaml_interop::TypeKind::Primitive };
+                        xaml_markup::XamlBindingHelper::ConvertValue(stringType, reinterpret_cast<Platform::Object^>(object));
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        LOG_OUTPUT(L"%s: XamlBindingHelper.ConvertValue threw %s", source.c_str(), HResultText(e->HResult).c_str());
+                    }
                 }
             }
             return true;
@@ -290,6 +343,27 @@ namespace
 
     private:
         IInspectable* m_innerNoRef = nullptr;
+    };
+
+    // Internal DXaml interfaces that ItemsControl implements, declared with the vtable order of their generated
+    // headers (dxaml\xcp\dxaml\lib\winrtgeneratedclasses\IGroupHeaderMapping.g.h, IContainerRecyclingContext.g.h).
+    struct __declspec(uuid("785ff7cd-7787-45bd-bc64-5fa4b48d619e")) __declspec(novtable) ISweepGroupHeaderMapping : public IInspectable
+    {
+        virtual HRESULT STDMETHODCALLTYPE GroupFromHeader(abi_xaml::IDependencyObject* header, IInspectable** group) = 0;
+        virtual HRESULT STDMETHODCALLTYPE HeaderFromGroup(IInspectable* group, abi_xaml::IDependencyObject** header) = 0;
+        virtual HRESULT STDMETHODCALLTYPE IndexFromHeader(abi_xaml::IDependencyObject* header, BOOLEAN excludeHiddenEmptyGroups, INT* index) = 0;
+        virtual HRESULT STDMETHODCALLTYPE HeaderFromIndex(INT index, abi_xaml::IDependencyObject** header) = 0;
+        virtual HRESULT STDMETHODCALLTYPE GroupHeaderContainerFromItemContainer(abi_xaml::IDependencyObject* itemContainer, abi_xaml::IDependencyObject** header) = 0;
+    };
+
+    struct __declspec(uuid("2c7129ba-4044-40ed-bdbd-41513f58039c")) __declspec(novtable) ISweepContainerRecyclingContext : public IInspectable
+    {
+        virtual HRESULT STDMETHODCALLTYPE get_SelectedContainer(abi_xaml::IUIElement** value) = 0;
+        virtual HRESULT STDMETHODCALLTYPE put_SelectedContainer(abi_xaml::IUIElement* value) = 0;
+        virtual HRESULT STDMETHODCALLTYPE PrepareForItemRecycling(IInspectable* item) = 0;
+        virtual HRESULT STDMETHODCALLTYPE IsCompatible(abi_xaml::IUIElement* candidate, BOOLEAN* compatible) = 0;
+        virtual HRESULT STDMETHODCALLTYPE ConfigureSelectedContainer(abi_xaml::IUIElement* container) = 0;
+        virtual HRESULT STDMETHODCALLTYPE StopRecycling() = 0;
     };
 
     template <typename TInterface>
@@ -415,6 +489,15 @@ namespace
     const std::map<std::wstring, const wchar_t*> c_factorySkips =
     {
         { L"Microsoft.UI.Xaml.Hosting.DesktopWindowXamlSource", L"inspecting the factory terminates the test host" },
+    };
+
+    // Public classes that are not registered for RoGetActivationFactory but whose DLL activation factory creates an
+    // instance of the class itself (the base classes of other public classes).
+    const std::set<std::wstring> c_unregisteredActivations =
+    {
+        L"Microsoft.UI.Xaml.Controls.MenuFlyoutItemBase",
+        L"Microsoft.UI.Xaml.Documents.TextHighlighterBase",
+        L"Microsoft.UI.Xaml.Media.Animation.ConnectedAnimationConfiguration",
     };
 
     // Composed classes that terminate the test host (access violation) when composed with an app outer object here.
@@ -685,7 +768,9 @@ namespace
             {
                 try
                 {
-                    m_context.Inspect(reinterpret_cast<IInspectable*>(peer->GetPattern(static_cast<xaml_automation_peers::PatternInterface>(pattern))), L"pattern provider");
+                    auto provider = peer->GetPattern(static_cast<xaml_automation_peers::PatternInterface>(pattern));
+                    m_context.Inspect(reinterpret_cast<IInspectable*>(provider), L"pattern provider");
+                    SweepPatternObjects(peer, provider, depth);
                 }
                 catch (Platform::Exception^)
                 {
@@ -714,6 +799,42 @@ namespace
         size_t Peers() const { return m_peers; }
 
     private:
+        // Objects that pattern providers hand out: the document range of a text provider and the header peers (as UIA
+        // providers) of a table item.
+        void SweepPatternObjects(xaml_automation_peers::AutomationPeer^ peer, Platform::Object^ provider, int depth)
+        {
+            if (auto text = dynamic_cast<xaml_automation::Provider::ITextProvider^>(provider))
+            {
+                m_context.Inspect(reinterpret_cast<IInspectable*>(text->DocumentRange), L"text pattern document range");
+            }
+            if (auto tableItem = dynamic_cast<xaml_automation::Provider::ITableItemProvider^>(provider))
+            {
+                SweepProviderPeers(peer, tableItem->GetRowHeaderItems(), depth);
+                SweepProviderPeers(peer, tableItem->GetColumnHeaderItems(), depth);
+            }
+        }
+
+        void SweepProviderPeers(xaml_automation_peers::AutomationPeer^ peer, Platform::Array<xaml_automation::Provider::IRawElementProviderSimple^>^ providers, int depth)
+        {
+            ComPtr<abi_xaml::Automation::Peers::IAutomationPeerProtected> peerProtected;
+            if (providers == nullptr || FAILED(reinterpret_cast<IInspectable*>(peer)->QueryInterface(IID_PPV_ARGS(&peerProtected))))
+            {
+                return;
+            }
+            for (unsigned int i = 0; i < providers->Length; ++i)
+            {
+                xaml_automation::Provider::IRawElementProviderSimple^ provider = providers[i];
+                ComPtr<abi_xaml::Automation::Provider::IIRawElementProviderSimple> rawProvider;
+                ComPtr<abi_xaml::Automation::Peers::IAutomationPeer> providerPeer;
+                if (provider != nullptr &&
+                    SUCCEEDED(reinterpret_cast<IInspectable*>(provider)->QueryInterface(IID_PPV_ARGS(&rawProvider))) &&
+                    SUCCEEDED(peerProtected->PeerFromProvider(rawProvider.Get(), &providerPeer)) && providerPeer)
+                {
+                    SweepPeer(reinterpret_cast<xaml_automation_peers::AutomationPeer^>(providerPeer.Get()), depth + 1);
+                }
+            }
+        }
+
         void SweepTemplateSettings(xaml::DependencyObject^ element)
         {
             const std::wstring source = L"template settings";
@@ -798,6 +919,8 @@ namespace
       <ListView x:Name="viewList" Height="40"/>
       <TextBlock x:Name="highlighted" Text="highlighted"/>
       <Grid AutomationProperties.LandmarkType="Navigation" AutomationProperties.Name="landmark"><Button Content="in landmark"/></Grid>
+      <Grid AutomationProperties.Name="named container"><Button Content="in named container"/></Grid>
+      <Border Width="40" Height="40"><Border.Projection><PlaneProjection RotationY="30"/></Border.Projection><Border Width="10" Height="10" Background="Green"/></Border>
       <ContentControl Content="content"/>
       <UserControl><TextBlock Text="user control"/></UserControl>
       <Border BorderThickness="1" BorderBrush="Red"><Viewbox Height="20"><TextBlock Text="viewbox"/></Viewbox></Border>
@@ -825,6 +948,18 @@ void GeneratedTypeSweepTests::SweepActivatableGeneratedTypes()
     RunOnUIThread([&]()
     {
         context.Initialize();
+
+        // Not every class is registered for RoGetActivationFactory (event args, collections): their activation factories
+        // are asked from Microsoft.UI.Xaml.dll itself.
+        using GetActivationFactoryFunction = HRESULT(WINAPI*)(HSTRING, IActivationFactory**);
+        const auto getMuxFactory = reinterpret_cast<GetActivationFactoryFunction>(
+            ::GetProcAddress(::GetModuleHandleW(L"Microsoft.UI.Xaml.dll"), "DllGetActivationFactory"));
+        if (getMuxFactory == nullptr)
+        {
+            ++factoryFailures;
+            LOG_OUTPUT(L"Microsoft.UI.Xaml.dll!DllGetActivationFactory was not found.");
+        }
+
         for (const TypeRow& row : c_typeRows)
         {
             if (!row.Activatable)
@@ -840,7 +975,17 @@ void GeneratedTypeSweepTests::SweepActivatableGeneratedTypes()
             }
 
             ComPtr<IInspectable> instance;
-            const HRESULT hr = Activate(row.RuntimeClassName, instance);
+            HRESULT hr = Activate(row.RuntimeClassName, instance);
+            if (hr == REGDB_E_CLASSNOTREG && getMuxFactory != nullptr && c_unregisteredActivations.count(row.RuntimeClassName) != 0)
+            {
+                ComPtr<IActivationFactory> factory;
+                hr = getMuxFactory(HStringReference(row.RuntimeClassName).Get(), &factory);
+                if (SUCCEEDED(hr))
+                {
+                    hr = factory->ActivateInstance(&instance);
+                }
+                LOG_OUTPUT(L"%s: activated through the DLL's activation factory (%s)", row.RuntimeClassName, HResultText(hr).c_str());
+            }
             if (hr == E_NOTIMPL || hr == REGDB_E_CLASSNOTREG)
             {
                 // The factory has no default constructor (automation peers need an owner) or the class is not
@@ -859,16 +1004,7 @@ void GeneratedTypeSweepTests::SweepActivatableGeneratedTypes()
             context.Inspect(instance.Get(), row.RuntimeClassName, false /*dedupe*/);
         }
 
-        // The activation factory of every class the DLL serves (including the static helper classes), asked from the
-        // DLL itself: not every class is registered for RoGetActivationFactory (event args, collections).
-        using GetActivationFactoryFunction = HRESULT(WINAPI*)(HSTRING, IActivationFactory**);
-        const auto getMuxFactory = reinterpret_cast<GetActivationFactoryFunction>(
-            ::GetProcAddress(::GetModuleHandleW(L"Microsoft.UI.Xaml.dll"), "DllGetActivationFactory"));
-        if (getMuxFactory == nullptr)
-        {
-            ++factoryFailures;
-            LOG_OUTPUT(L"Microsoft.UI.Xaml.dll!DllGetActivationFactory was not found.");
-        }
+        // The activation factory of every class the DLL serves (including the static helper classes).
         const wchar_t* const factoryNames[] =
         {
 #define GENERATED_TYPE_SWEEP_FACTORY(runtimeClassName) runtimeClassName,
@@ -1076,6 +1212,32 @@ void GeneratedTypeSweepTests::SweepVisualTreeAndAutomationPeers()
             sweeper->SweepElement(topmost, 0);
         });
 
+        // The internal group header mapping of a grouped ListView (ItemsControl forwards it to its items panel).
+        Attempt(L"IGroupHeaderMapping", [&]()
+        {
+            auto list = safe_cast<xaml_controls::ListView^>(root->FindName(L"groupedList"));
+            ComPtr<ISweepGroupHeaderMapping> mapping;
+            if (FAILED(reinterpret_cast<IInspectable*>(list)->QueryInterface(IID_PPV_ARGS(&mapping))))
+            {
+                LOG_OUTPUT(L"IGroupHeaderMapping: not implemented");
+                return;
+            }
+            auto view = dynamic_cast<xaml_data::ICollectionView^>(list->ItemsSource);
+            ComPtr<abi_xaml::IDependencyObject> header;
+            if (view != nullptr && view->CollectionGroups->Size > 0)
+            {
+                const HRESULT headerHr = mapping->HeaderFromGroup(reinterpret_cast<IInspectable*>(view->CollectionGroups->GetAt(0)), &header);
+                LOG_OUTPUT(L"IGroupHeaderMapping.HeaderFromGroup returned %s", HResultText(headerHr).c_str());
+            }
+            if (!header)
+            {
+                reinterpret_cast<IInspectable*>(list)->QueryInterface(IID_PPV_ARGS(&header));
+            }
+            ComPtr<IInspectable> group;
+            const HRESULT groupHr = mapping->GroupFromHeader(header.Get(), &group);
+            LOG_OUTPUT(L"IGroupHeaderMapping.GroupFromHeader returned %s", HResultText(groupHr).c_str());
+        });
+
         // Internal classes that the markup parser can create directly.
         for (const TypeRow& row : c_typeRows)
         {
@@ -1090,10 +1252,13 @@ void GeneratedTypeSweepTests::SweepVisualTreeAndAutomationPeers()
                 LOG_OUTPUT(L"%s: created from markup", row.Name);
                 context.Inspect(reinterpret_cast<IInspectable*>(created), L"internal class from markup");
                 SweepRelatedObjects(context, created);
-                // Detached internal elements whose automation peers can be created on their own.
+                // Detached internal elements whose automation peers can be created on their own (some of them start
+                // collapsed, and collapsed elements get no peer).
                 if (c_markupPeerOwners.count(row.Name) != 0)
                 {
-                    sweeper->SweepPeer(xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(safe_cast<xaml::UIElement^>(created)), 0);
+                    auto createdElement = safe_cast<xaml::UIElement^>(created);
+                    createdElement->Visibility = xaml::Visibility::Visible;
+                    sweeper->SweepPeer(xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(createdElement), 0);
                 }
             }
             catch (Platform::Exception^)
@@ -1706,6 +1871,7 @@ void GeneratedTypeSweepTests::SweepEventArgsAndScenarioObjects()
             { L"NotifyCollectionChangedEventArgs", [&]() -> Platform::Object^ { return ref new xaml_interop::NotifyCollectionChangedEventArgs(xaml_interop::NotifyCollectionChangedAction::Reset, nullptr, nullptr, -1, -1); } },
             { L"SelectionChangedEventArgs", [&]() -> Platform::Object^ { return ref new xaml_controls::SelectionChangedEventArgs(ref new Platform::Collections::Vector<Platform::Object^>(), ref new Platform::Collections::Vector<Platform::Object^>()); } },
             { L"FontFamily", [&]() -> Platform::Object^ { return ref new xaml_media::FontFamily(L"Segoe UI"); } },
+            { L"LinearGradientBrush (stops, angle)", [&]() -> Platform::Object^ { return ref new xaml_media::LinearGradientBrush(ref new xaml_media::GradientStopCollection(), 45.0); } },
             { L"SurfaceImageSource", [&]() -> Platform::Object^ { return ref new xaml_imaging::SurfaceImageSource(1, 1); } },
             { L"SurfaceImageSource (opaque)", [&]() -> Platform::Object^ { return ref new xaml_imaging::SurfaceImageSource(1, 1, true); } },
             { L"VirtualSurfaceImageSource", [&]() -> Platform::Object^ { return ref new xaml_imaging::VirtualSurfaceImageSource(1, 1); } },
@@ -1887,6 +2053,304 @@ void GeneratedTypeSweepTests::SweepEventArgsAndScenarioObjects()
     RunOnUIThread([&]()
     {
         context->Report(L"SweepEventArgsAndScenarioObjects");
+        inspected = context->Inspected();
+        failures = context->Failures();
+    });
+    VERIFY_IS_TRUE(inspected > 0);
+    VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(failures));
+}
+
+namespace
+{
+    // Internal classes (namespace Microsoft.UI.Xaml.Internal) that are not created from markup, with the reason.
+    const std::map<std::wstring, const wchar_t*> c_internalMarkupSkips =
+    {
+        { L"TemplateContent", L"inspecting or releasing a TemplateContent created from markup terminates the test host (access violation)" },
+        { L"VisualStateGroupCollection", L"creating it as a markup root trips a chk assert in the parser" },
+    };
+
+    // Enum types that no public property uses: XamlBindingHelper.ConvertValue creates their boxes from a member name.
+    const std::pair<const wchar_t*, const wchar_t*> c_unusedEnumValues[] =
+    {
+        { L"Microsoft.UI.Xaml.Data.CollectionViewSortDirection", L"Descending" },
+        { L"Microsoft.UI.Xaml.Input.GestureModes", L"Tapped" },
+        { L"Microsoft.UI.Xaml.MarkupExtensionType", L"Binding" },
+        { L"Microsoft.UI.Xaml.Internal.PointerDirection", L"PointerDirection_YAxis" },
+        { L"Microsoft.UI.Xaml.Printing.PrintDocumentFormat", L"Vector" },
+        { L"Microsoft.UI.Xaml.Media.TextFormattingMode", L"Display" },
+        { L"Microsoft.UI.Xaml.Media.TextHintingMode", L"Animated" },
+        { L"Microsoft.UI.Xaml.Media.TextRenderingMode", L"ClearType" },
+    };
+
+    // Internal enum-typed properties: setting a box on them makes the property system unbox it with the property's type.
+    struct InternalEnumProperty
+    {
+        const wchar_t* Property;
+        const wchar_t* OwnerMarkup; // nullptr: the value is set on a Border (the owner check then rejects it)
+        const wchar_t* EnumType;
+        const wchar_t* Value;
+    };
+    const InternalEnumProperty c_internalEnumProperties[] =
+    {
+        { L"i:ExternalObjectReference.MarkupExtensionType", nullptr, L"Microsoft.UI.Xaml.MarkupExtensionType", L"Binding" },
+        { L"i:PointerAnimationUsingKeyFrames.PointerSource", L"<i:PointerAnimationUsingKeyFrames xmlns:i='using:Microsoft.UI.Xaml.Internal'/>",
+            L"Microsoft.UI.Xaml.Internal.PointerDirection", L"PointerDirection_XAxis" },
+    };
+
+    Platform::Object^ ConvertToEnumBox(const wchar_t* enumType, const wchar_t* value)
+    {
+        wxaml_interop::TypeName type = { ref new Platform::String(enumType), wxaml_interop::TypeKind::Metadata };
+        return xaml_markup::XamlBindingHelper::ConvertValue(type, ref new Platform::String(value));
+    }
+}
+
+void GeneratedTypeSweepTests::SweepInternalAndPrivateRoutes()
+{
+    TestCleanupWrapper cleanup;
+    auto context = std::make_shared<SweepContext>();
+    xaml_controls::StackPanel^ root = nullptr;
+    xaml_controls::ListView^ list = nullptr;
+    xaml_controls::Border^ manipulationTarget = nullptr;
+
+    auto runStep = [&](const wchar_t* name, const std::function<void()>& step)
+    {
+        LOG_OUTPUT(L"Step: %s", name);
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                step();
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"%s threw %s", name, HResultText(e->HResult).c_str());
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    };
+
+    // wil::scope_exit is noexcept: a failure to reach the UI thread is logged, not rethrown.
+    auto releaseScene = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                list = nullptr;
+                manipulationTarget = nullptr;
+                root = nullptr;
+                context->Release();
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Releasing the route scene failed.");
+        }
+    });
+
+    // The presentation XML namespace does not include Microsoft.UI.Xaml.Internal; a using: namespace resolves it.
+    runStep(L"internal classes from markup", [&]()
+    {
+        context->Initialize();
+        for (const TypeRow& row : c_typeRows)
+        {
+            if (row.RuntimeClassName[0] != L'\0' || c_markupSkips.count(row.Name) != 0)
+            {
+                continue;
+            }
+            const auto skip = c_internalMarkupSkips.find(row.Name);
+            if (skip != c_internalMarkupSkips.end())
+            {
+                LOG_OUTPUT(L"%s: skipped (%s)", row.Name, skip->second);
+                continue;
+            }
+            const std::wstring markup = std::wstring(L"<i:") + row.Name + L" xmlns:i='using:Microsoft.UI.Xaml.Internal'/>";
+            try
+            {
+                LOG_OUTPUT(L"%s: loading from internal markup", row.Name);
+                auto created = xaml_markup::XamlReader::Load(Platform::StringReference(markup.c_str()));
+                LOG_OUTPUT(L"%s: created from internal markup", row.Name);
+                context->Inspect(reinterpret_cast<IInspectable*>(created), L"internal class from internal markup");
+            }
+            catch (Platform::Exception^)
+            {
+            }
+        }
+    });
+
+    runStep(L"enum boxes and internal enum properties", [&]()
+    {
+        for (const auto& entry : c_unusedEnumValues)
+        {
+            Attempt(entry.first, [&]()
+            {
+                context->Inspect(reinterpret_cast<IInspectable*>(ConvertToEnumBox(entry.first, entry.second)), L"enum box");
+            });
+        }
+        for (const InternalEnumProperty& entry : c_internalEnumProperties)
+        {
+            Attempt(entry.Property, [&]()
+            {
+                const std::wstring markup = std::wstring(L"<Setter xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:i='using:Microsoft.UI.Xaml.Internal' Property='")
+                    + entry.Property + L"'/>";
+                auto setter = safe_cast<xaml::Setter^>(xaml_markup::XamlReader::Load(Platform::StringReference(markup.c_str())));
+                auto owner = entry.OwnerMarkup
+                    ? safe_cast<xaml::DependencyObject^>(xaml_markup::XamlReader::Load(Platform::StringReference(entry.OwnerMarkup)))
+                    : ref new xaml_controls::Border();
+                owner->SetValue(setter->Property, ConvertToEnumBox(entry.EnumType, entry.Value));
+            });
+        }
+    });
+
+    runStep(L"binding expressions, binding sources, collection changes and transition storyboards", [&]()
+    {
+        Attempt(L"Button.Command binding expressions", [&]()
+        {
+            // The command's label and access key are bound to the button with direct-source binding expressions.
+            auto button = ref new xaml_controls::Button();
+            button->Command = ref new xaml_input::XamlUICommand();
+            context->Inspect(reinterpret_cast<IInspectable*>(button->ReadLocalValue(xaml_controls::ContentControl::ContentProperty)), L"Button.Command binding expression");
+            context->Inspect(reinterpret_cast<IInspectable*>(button->ReadLocalValue(xaml::UIElement::AccessKeyProperty)), L"Button.Command binding expression");
+        });
+        Attempt(L"ScalarTransition binding source", [&]()
+        {
+            auto text = ref new xaml_controls::TextBlock();
+            auto binding = ref new xaml_data::Binding();
+            binding->Source = ref new xaml::ScalarTransition();
+            binding->Path = ref new xaml::PropertyPath(L"Duration");
+            text->SetBinding(xaml_controls::TextBlock::TextProperty, binding);
+        });
+        Attempt(L"CommandBar.PrimaryCommands.VectorChanged", [&]()
+        {
+            auto commandBar = ref new xaml_controls::CommandBar();
+            commandBar->PrimaryCommands->VectorChanged +=
+                ref new ::Windows::Foundation::Collections::VectorChangedEventHandler<xaml_controls::ICommandBarElement^>(
+                    [context](::Windows::Foundation::Collections::IObservableVector<xaml_controls::ICommandBarElement^>^, ::Windows::Foundation::Collections::IVectorChangedEventArgs^ args)
+                    {
+                        context->Inspect(reinterpret_cast<IInspectable*>(args), L"CommandBar.PrimaryCommands.VectorChanged");
+                    });
+            commandBar->PrimaryCommands->Append(ref new xaml_controls::AppBarButton());
+        });
+        Attempt(L"composed NavigationTransitionInfo.CreateStoryboards", [&]()
+        {
+            // An app class derived from NavigationTransitionInfo: the base class creates the storyboards.
+            ComPtr<SweepOuter> outer;
+            const HRESULT hr = wrl::MakeAndInitialize<SweepOuter>(&outer,
+                SweepOuter::Creator([](IInspectable* outerObject, IInspectable** inner, IInspectable** instance)
+                {
+                    return ComposePlain(RuntimeClass_Microsoft_UI_Xaml_Media_Animation_NavigationTransitionInfo,
+                        &abi_xaml::Media::Animation::INavigationTransitionInfoFactory::CreateInstance, outerObject, inner, instance);
+                }));
+            if (FAILED(hr) || !outer)
+            {
+                LOG_OUTPUT(L"Composing NavigationTransitionInfo failed with %s", HResultText(hr).c_str());
+                return;
+            }
+            auto info = dynamic_cast<xaml_animation::INavigationTransitionInfoPrivate^>(reinterpret_cast<Platform::Object^>(static_cast<IInspectable*>(outer.Get())));
+            if (info != nullptr)
+            {
+                auto storyboards = ref new Platform::Collections::Vector<xaml_animation::Storyboard^>();
+                info->CreateStoryboards(ref new xaml_controls::Border(), xaml_animation::NavigationTrigger::NavigatingTo, storyboards);
+            }
+        });
+    });
+
+    runStep(L"load the live scene", [&]()
+    {
+        root = ref new xaml_controls::StackPanel();
+
+        auto selector = ref new GeneratedTypeSweepLocal::SweepTemplateSelector();
+        selector->ItemTemplate = safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(
+            L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}'/></DataTemplate>"));
+        list = ref new xaml_controls::ListView();
+        list->Height = 100;
+        list->ItemTemplateSelector = selector;
+        for (int i = 0; i < 50; ++i)
+        {
+            list->Items->Append(i.ToString());
+        }
+        root->Children->Append(list);
+
+        manipulationTarget = ref new xaml_controls::Border();
+        manipulationTarget->Width = 240;
+        manipulationTarget->Height = 80;
+        manipulationTarget->Background = ref new xaml_media::SolidColorBrush(::Microsoft::UI::Colors::Red);
+        manipulationTarget->ManipulationMode = xaml_input::ManipulationModes::All;
+        manipulationTarget->ManipulationInertiaStarting += ref new xaml_input::ManipulationInertiaStartingEventHandler(
+            [context](Platform::Object^, xaml_input::ManipulationInertiaStartingRoutedEventArgs^ args)
+            {
+                context->Inspect(reinterpret_cast<IInspectable*>(args), L"UIElement.ManipulationInertiaStarting");
+                context->Inspect(reinterpret_cast<IInspectable*>(args->TranslationBehavior), L"UIElement.ManipulationInertiaStarting");
+                context->Inspect(reinterpret_cast<IInspectable*>(args->RotationBehavior), L"UIElement.ManipulationInertiaStarting");
+                context->Inspect(reinterpret_cast<IInspectable*>(args->ExpansionBehavior), L"UIElement.ManipulationInertiaStarting");
+            });
+        root->Children->Append(manipulationTarget);
+
+        TestServices::WindowHelper->WindowContent = root;
+    });
+    if (!list || !manipulationTarget)
+    {
+        VERIFY_FAIL(L"The route scene could not be set up.");
+        return;
+    }
+
+    // Scrolling makes the items panel recycle containers through the ListView's recycling context.
+    runStep(L"scroll the list", [&]() { list->ScrollIntoView(list->Items->GetAt(list->Items->Size - 1)); });
+    runStep(L"IContainerRecyclingContext", [&]()
+    {
+        ComPtr<ISweepContainerRecyclingContext> recycling;
+        if (FAILED(reinterpret_cast<IInspectable*>(list)->QueryInterface(IID_PPV_ARGS(&recycling))))
+        {
+            LOG_OUTPUT(L"IContainerRecyclingContext: not implemented");
+            return;
+        }
+        LOG_OUTPUT(L"PrepareForItemRecycling returned %s", HResultText(recycling->PrepareForItemRecycling(reinterpret_cast<IInspectable*>(list->Items->GetAt(0)))).c_str());
+        // A content control that was never virtualized is asked for its selected content template.
+        auto candidate = ref new xaml_controls::ContentControl();
+        ComPtr<abi_xaml::IUIElement> candidateElement;
+        if (SUCCEEDED(reinterpret_cast<IInspectable*>(candidate)->QueryInterface(IID_PPV_ARGS(&candidateElement))))
+        {
+            BOOLEAN compatible = FALSE;
+            LOG_OUTPUT(L"IsCompatible returned %s", HResultText(recycling->IsCompatible(candidateElement.Get(), &compatible)).c_str());
+        }
+        LOG_OUTPUT(L"StopRecycling returned %s", HResultText(recycling->StopRecycling()).c_str());
+    });
+
+    // A mouse manipulation with translation inertia.
+    LOG_OUTPUT(L"Step: mouse manipulation");
+    {
+        xaml::FrameworkElement^ target = nullptr;
+        RunOnUIThread([&]() { target = manipulationTarget; });
+        // InputHelper::MouseDrag leaves the button pressed.
+        auto releaseButton = wil::scope_exit([&]()
+        {
+            try
+            {
+                TestServices::InputHelper->MouseButtonUp(target, 100, 0, MouseButton::Left);
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the mouse button failed.");
+            }
+        });
+        TestServices::InputHelper->MouseDrag(target, -100, 0, target, 100, 0, MouseButton::Left);
+        releaseButton.reset();
+        RunOnUIThread([&]() { target = nullptr; });
+    }
+    TestServices::WindowHelper->WaitForIdle();
+
+    runStep(L"XamlIsland", [&]()
+    {
+        auto island = ref new xaml::XamlIsland();
+        context->Inspect(reinterpret_cast<IInspectable*>(island), L"XamlIsland", false /*dedupe*/);
+        delete island;
+    });
+
+    size_t inspected = 0;
+    size_t failures = 0;
+    RunOnUIThread([&]()
+    {
+        context->Report(L"SweepInternalAndPrivateRoutes");
         inspected = context->Inspected();
         failures = context->Failures();
     });

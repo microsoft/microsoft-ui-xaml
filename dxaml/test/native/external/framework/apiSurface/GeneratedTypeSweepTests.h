@@ -29,7 +29,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(SweepActivatableGeneratedTypes)
-            TEST_METHOD_PROPERTY(L"Description", L"Activates every default-activatable public class of the table through its activation factory and inspects each instance: every internal class IID, GetIids (each IID queried back), GetRuntimeClassName, an unknown IID (E_NOINTERFACE) and, for dependency objects, GetValue of a DependencyObject-targeted attached property. Each activation must succeed. Then inspects the activation factory of every generated class the DLL serves (asked from Microsoft.UI.Xaml.dll!DllGetActivationFactory).")
+            TEST_METHOD_PROPERTY(L"Description", L"Activates every default-activatable public class of the table through its activation factory (the DLL's own factory for the base classes that are not registered for activation) and inspects each instance: every internal class IID, GetIids (each IID queried back), GetRuntimeClassName, an unknown IID (E_NOINTERFACE) and, for dependency objects, GetValue of a DependencyObject-targeted attached property. Each activation must succeed. Then inspects the activation factory of every generated class the DLL serves (asked from Microsoft.UI.Xaml.dll!DllGetActivationFactory).")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SweepComposedGeneratedTypes)
@@ -42,6 +42,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         BEGIN_TEST_METHOD(SweepEventArgsAndScenarioObjects)
             TEST_METHOD_PROPERTY(L"Description", L"Raises the events of text, date/time, range, split view, scroll viewer, focus, items, frame, flyout, hyperlink, command, content dialog, image source, binding and rendering scenarios and inspects every event args object the handlers receive, plus objects that are only created with constructor arguments.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SweepInternalAndPrivateRoutes)
+            TEST_METHOD_PROPERTY(L"Description", L"Inspects objects that only dedicated routes reach: internal classes created from markup with a using:Microsoft.UI.Xaml.Internal namespace, boxes of enums no public property uses (also unboxed by internal properties), command binding expressions, collection change args, a composed NavigationTransitionInfo's storyboards, a ListView's container recycling context, mouse manipulation inertia and a XamlIsland.")
         END_TEST_METHOD()
     };
 } } } } } }
