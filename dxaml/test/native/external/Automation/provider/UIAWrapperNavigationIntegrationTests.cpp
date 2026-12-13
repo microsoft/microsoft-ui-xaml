@@ -176,6 +176,28 @@ namespace WrapperNavigationMocks
     private:
         Platform::Object^ m_result;
     };
+
+    // TextBox peer that reports no automation children, so last-child navigation of the TextBox falls back to the
+    // windowless text provider (the same provider that first-child navigation always returns for a TextBox).
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class ChildlessTextBoxPeer sealed : public xaml_automation_peers::TextBoxAutomationPeer
+    {
+    internal:
+        ChildlessTextBoxPeer(xaml_controls::TextBox^ owner) : xaml_automation_peers::TextBoxAutomationPeer(owner) {}
+
+    protected:
+        wfc::IVector<xaml_automation_peers::AutomationPeer^>^ GetChildrenCore() override { return nullptr; }
+    };
+
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class ChildlessPeerTextBox sealed : public xaml_controls::TextBox
+    {
+    protected:
+        xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
+        {
+            return ref new ChildlessTextBoxPeer(this);
+        }
+    };
 }
 
 #pragma warning(pop)
@@ -703,6 +725,43 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(r.focused);
         VERIFY_ARE_EQUAL(S_OK, r.focus);
         VERIFY_IS_TRUE(r.focusIsNative);
+    }
+
+    void UIAWrapperNavigationIntegrationTests::VerifyNativeTextContentIsLastChildOfChildlessTextBoxPeer()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto textBox = ref new WrapperNavigationMocks::ChildlessPeerTextBox();
+            textBox->Text = L"Text content";
+            xaml_automation::AutomationProperties::SetAutomationId(textBox, L"ChildlessPeerTextBox");
+            // A C++/CX-derived control cannot be the window content itself.
+            auto panel = ref new xaml_controls::StackPanel();
+            panel->Children->Append(textBox);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            auto automation = CreateUiaClient();
+            auto host = GetHostElement(automation.Get());
+            VERIFY_IS_NOT_NULL(host.Get());
+            wrl::ComPtr<IUIAutomationTreeWalker> walker;
+            VERIFY_SUCCEEDED(automation->get_RawViewWalker(&walker));
+            auto textBox = FindByAutomationId(automation.Get(), host.Get(), L"ChildlessPeerTextBox");
+            VERIFY_IS_NOT_NULL(textBox.Get());
+
+            // The peer has no children, so the last child is the windowless text provider, which is also the first child.
+            wrl::ComPtr<IUIAutomationElement> first;
+            wrl::ComPtr<IUIAutomationElement> last;
+            VERIFY_SUCCEEDED(walker->GetFirstChildElement(textBox.Get(), &first));
+            VERIFY_SUCCEEDED(walker->GetLastChildElement(textBox.Get(), &last));
+            VERIFY_IS_NOT_NULL(first.Get());
+            VERIFY_IS_NOT_NULL(last.Get());
+            VERIFY_IS_TRUE(AreSameElement(automation.Get(), first.Get(), last.Get()));
+        });
     }
 
     void UIAWrapperNavigationIntegrationTests::VerifyRootPeerEventsSourceIsReturnedAsWindowChild()
