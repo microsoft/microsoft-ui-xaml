@@ -512,6 +512,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->WindowContent = root;
         });
         TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_NOT_NULL(root);
 
         RunOnUIThread([&]()
         {
@@ -639,6 +640,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->WindowContent = root;
         });
         TestServices::WindowHelper->WaitForIdle();
+        // RunOnUIThread does not rethrow setup failures, so check that every case was built before using them.
+        VERIFY_ARE_EQUAL(static_cast<size_t>(_countof(cases)), children.size());
 
         RunOnUIThread([&]()
         {
