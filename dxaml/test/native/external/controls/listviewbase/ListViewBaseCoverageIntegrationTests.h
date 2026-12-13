@@ -78,7 +78,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ContainerContentChangingRecycleRegistrationAndLowerPhase)
-            TEST_METHOD_PROPERTY(L"Description", L"A callback registered for a container entering the recycle queue does not stall the list while items are removed, and containers that ask for phases 1 or 3, then for a lower phase 2 from phase 3, get exactly those phases; the items panel answers GetInsertionIndexes from a recycle-queue callback while Items.Clear() recycles its containers.")
+            TEST_METHOD_PROPERTY(L"Description", L"A callback registered for a container entering the recycle queue does not stall the list while items are removed, and containers that ask for phases 1 or 3, then for a lower phase 2 from phase 3, get exactly those phases; the items panel answers GetInsertionIndexes from a recycle-queue callback while Items.Clear() recycles its containers; after the last item is removed from the first phase-1 callback the remaining five containers get exactly one phase-1 callback each; a ScrollIntoView plus UpdateLayout from a phase-1 callback after a jump succeeds and realizes the target item.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(KeyboardAndGamepadNavigationEdgeCases)
@@ -90,7 +90,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(PendingScrollIntoViewSuppliesTabStopCandidate)
-            TEST_METHOD_PROPERTY(L"Description", L"Moving focus with Tab into a ListView right after ScrollIntoView (same UI tick, list never focused) focuses an item of the list, for ungrouped and grouped ItemsStackPanel lists, and focuses an item or group header when the target is a group; ScrollIntoView of the last item, after a smaller cache and a jump left the focused first item outside the realization window, completes and keeps the item count.")
+            TEST_METHOD_PROPERTY(L"Description", L"Moving focus with Tab into a ListView right after ScrollIntoView (same UI tick, list never focused) focuses an item of the list, for ungrouped and grouped ItemsStackPanel lists, and focuses an item or group header when the target is a group; ScrollIntoView of the last item, called once from a ViewChanging handler of a jump that leaves the focused first item outside the new window, succeeds, realizes the last item and keeps the item count.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(MouseReorderTracksFocusedItemAndItemChangesDuringDrag)

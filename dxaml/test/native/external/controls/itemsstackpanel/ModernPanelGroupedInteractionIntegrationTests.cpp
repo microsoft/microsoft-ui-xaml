@@ -934,6 +934,100 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 });
             }
         }
+
+        LOG_OUTPUT(L"Append an empty group while an app CollectionGroups handler that runs before the panel's adds an item to the first group.");
+        {
+            auto groups = ModernPanelGeometry::MakeNumberedGroups({ 2, 2, 2 });
+            auto scene = LoadGrouped(groups, L"Width='300' Height='400'", L"<ItemsStackPanel AreStickyGroupHeadersEnabled='False'/>",
+                L"<Setter Property='Height' Value='40'/>", L"<Setter Property='Height' Value='30'/>", false);
+            ModernPanelGeometry::SceneReleaseGuard<Scene> releaseScene(scene);
+            struct GroupsLog
+            {
+                bool armed = false;
+                int inserts = 0;
+                HRESULT addResult = E_PENDING;
+                Platform::Collections::Vector<Platform::Object^>^ firstGroup;
+            };
+            auto groupsLog = std::make_shared<GroupsLog>();
+            groupsLog->firstGroup = safe_cast<Platform::Collections::Vector<Platform::Object^>^>(groups->GetAt(0));
+            wfc::IObservableVector<Platform::Object^>^ collectionGroups = nullptr;
+            ::Windows::Foundation::EventRegistrationToken groupsToken{};
+            auto removeGroupsHandler = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        if (collectionGroups)
+                        {
+                            collectionGroups->VectorChanged -= groupsToken;
+                            collectionGroups = nullptr;
+                        }
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to remove the CollectionGroups handler.");
+                }
+            });
+            RunOnUIThread([&]()
+            {
+                auto cvs = safe_cast<xaml_data::CollectionViewSource^>(scene.root->FindName(L"cvs"));
+                collectionGroups = cvs->View->CollectionGroups;
+                groupsToken = collectionGroups->VectorChanged += ref new wfc::VectorChangedEventHandler<Platform::Object^>(
+                    [groupsLog](wfc::IObservableVector<Platform::Object^>^, wfc::IVectorChangedEventArgs^ args)
+                    {
+                        if (!groupsLog->armed || args->CollectionChange != wfc::CollectionChange::ItemInserted)
+                        {
+                            return;
+                        }
+                        groupsLog->armed = false;
+                        ++groupsLog->inserts;
+                        try
+                        {
+                            groupsLog->firstGroup->Append(ref new Platform::String(L"added"));
+                            groupsLog->addResult = S_OK;
+                        }
+                        catch (Platform::Exception^ e)
+                        {
+                            groupsLog->addResult = e->HResult;
+                        }
+                    });
+                // A new items panel subscribes to CollectionGroups after the handler above, so that handler runs first.
+                scene.list->ItemsPanel = safe_cast<xaml_controls::ItemsPanelTemplate^>(xaml_markup::XamlReader::Load(
+                    L"<ItemsPanelTemplate " ITEMS_COVERAGE_XMLNS L"><ItemsStackPanel AreStickyGroupHeadersEnabled='False'/></ItemsPanelTemplate>"));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                scene.panel = scene.list->ItemsPanelRoot;
+                VERIFY_IS_NOT_NULL(scene.panel);
+                VERIFY_ARE_EQUAL(6u, scene.list->Items->Size);
+                groupsLog->armed = true;
+                try
+                {
+                    groups->Append(ref new Platform::Collections::Vector<Platform::Object^>());
+                }
+                catch (Platform::Exception^ e)
+                {
+                    LOG_OUTPUT(L"Appending the empty group failed: 0x%08x", e->HResult);
+                }
+                groupsLog->armed = false;
+                // The panel saw the new item before the new group, so its group cache now has one entry too many; a
+                // source change makes it rebuild everything before the next layout pass.
+                scene.list->ItemsSource = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"Group inserts seen by the app handler: %d; item added from it: 0x%08x; first group size %u",
+                    groupsLog->inserts, groupsLog->addResult, groupsLog->firstGroup->Size);
+                VERIFY_ARE_EQUAL(1, groupsLog->inserts);
+                VERIFY_ARE_EQUAL(S_OK, groupsLog->addResult);
+                VERIFY_ARE_EQUAL(3u, groupsLog->firstGroup->Size);
+                VERIFY_ARE_EQUAL(0u, scene.list->Items->Size);
+            });
+        }
     }
 
 } } } } } }

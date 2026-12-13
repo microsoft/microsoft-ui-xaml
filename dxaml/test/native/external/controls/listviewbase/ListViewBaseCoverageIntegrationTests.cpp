@@ -1638,6 +1638,151 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(0u, list3->Items->Size);
             insertionLog->handler = nullptr;
         });
+
+        // Part 4: from the first phase-1 callback the app removes the last item. The build pass has not fetched that
+        // position yet, so it finds no container there and skips it.
+        struct RemovalLog
+        {
+            bool removed = false;
+            HRESULT removeResult = E_PENDING;
+            int phase1Calls = 0;
+            std::shared_ptr<Event> fiveCalls = std::make_shared<Event>();
+            Platform::Collections::Vector<Platform::Object^>^ items;
+            ContainerContentChangingHandler^ handler;
+        };
+        auto removalLog = std::make_shared<RemovalLog>();
+        std::weak_ptr<RemovalLog> weakRemovalLog = removalLog;
+        removalLog->items = MakeItems(6);
+        auto list4 = LoadNamed<xaml_controls::ListView>(ListMarkup(L"Height='400' ShowsScrollingPlaceholders='False'", L""), nullptr);
+        RunOnUIThread([&]()
+        {
+            removalLog->handler = ref new ContainerContentChangingHandler(
+                [weakRemovalLog](xaml_controls::ListViewBase^, xaml_controls::ContainerContentChangingEventArgs^ args)
+                {
+                    auto strongLog = weakRemovalLog.lock();
+                    if (!strongLog || args->InRecycleQueue)
+                    {
+                        return;
+                    }
+                    if (args->Phase == 0)
+                    {
+                        args->RegisterUpdateCallback(1u, strongLog->handler);
+                        return;
+                    }
+                    if (!strongLog->removed)
+                    {
+                        strongLog->removed = true;
+                        try
+                        {
+                            strongLog->items->RemoveAt(strongLog->items->Size - 1);
+                            strongLog->removeResult = S_OK;
+                        }
+                        catch (Platform::Exception^ e)
+                        {
+                            strongLog->removeResult = e->HResult;
+                        }
+                    }
+                    if (++strongLog->phase1Calls == 5)
+                    {
+                        strongLog->fiveCalls->Set();
+                    }
+                });
+            list4->ContainerContentChanging += removalLog->handler;
+            // A one-second budget keeps the whole phase-1 pass in one build call.
+            list4->SetDesiredContainerUpdateDuration(wf::TimeSpan{ 10000000 });
+            list4->ItemsSource = removalLog->items;
+        });
+        const bool removalPassDone = removalLog->fiveCalls->WaitForNoThrow(std::chrono::milliseconds(10000));
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Last item removed from the first phase-1 callback: %d (0x%08x); phase-1 callbacks: %d; items left: %u",
+                removalLog->removed, removalLog->removeResult, removalLog->phase1Calls, list4->Items->Size);
+            VERIFY_IS_TRUE(removalPassDone);
+            VERIFY_ARE_EQUAL(S_OK, removalLog->removeResult);
+            VERIFY_ARE_EQUAL(5, removalLog->phase1Calls);
+            VERIFY_ARE_EQUAL(5u, list4->Items->Size);
+            for (int i = 0; i < 5; ++i)
+            {
+                VERIFY_IS_NOT_NULL(list4->ContainerFromIndex(i));
+            }
+            removalLog->handler = nullptr;
+            removalLog->items = nullptr;
+        });
+
+        // Part 5: after a jump, the phase-1 callback of the first visible container scrolls far away and updates the
+        // layout. All containers are recycled and prepared again (as placeholders) for the new window, including the one
+        // whose callback is running.
+        struct JumpLog
+        {
+            bool armed = false;
+            bool jumped = false;
+            HRESULT jumpResult = E_PENDING;
+            int phase1Calls = 0;
+            Platform::Object^ target;
+            ContainerContentChangingHandler^ handler;
+        };
+        auto jumpLog = std::make_shared<JumpLog>();
+        std::weak_ptr<JumpLog> weakJumpLog = jumpLog;
+        auto items5 = MakeItems(100);
+        jumpLog->target = items5->GetAt(60);
+        auto list5 = LoadNamed<xaml_controls::ListView>(ListMarkup(L"Height='210'",
+            L"<ListView.ItemsPanel><ItemsPanelTemplate><ItemsStackPanel CacheLength='0'/></ItemsPanelTemplate></ListView.ItemsPanel>"), items5);
+        xaml_controls::ScrollViewer^ viewer5 = nullptr;
+        RunOnUIThread([&]()
+        {
+            viewer5 = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(list5);
+            jumpLog->handler = ref new ContainerContentChangingHandler(
+                [weakJumpLog](xaml_controls::ListViewBase^ sender, xaml_controls::ContainerContentChangingEventArgs^ args)
+                {
+                    auto strongLog = weakJumpLog.lock();
+                    if (!strongLog || args->InRecycleQueue)
+                    {
+                        return;
+                    }
+                    if (args->Phase == 0)
+                    {
+                        args->RegisterUpdateCallback(1u, strongLog->handler);
+                        return;
+                    }
+                    ++strongLog->phase1Calls;
+                    if (strongLog->armed && !strongLog->jumped)
+                    {
+                        strongLog->jumped = true;
+                        try
+                        {
+                            sender->ScrollIntoView(strongLog->target);
+                            sender->UpdateLayout();
+                            strongLog->jumpResult = S_OK;
+                        }
+                        catch (Platform::Exception^ e)
+                        {
+                            strongLog->jumpResult = e->HResult;
+                        }
+                    }
+                });
+            list5->ContainerContentChanging += jumpLog->handler;
+            list5->SetDesiredContainerUpdateDuration(wf::TimeSpan{ 10000000 });
+        });
+        VERIFY_IS_NOT_NULL(viewer5);
+        RunOnUIThread([&]()
+        {
+            jumpLog->armed = true;
+            viewer5->ChangeView(nullptr, 1000.0, nullptr, true /*disableAnimation*/);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            jumpLog->armed = false;
+            LOG_OUTPUT(L"Jump from a phase-1 callback: %d (0x%08x); phase-1 callbacks: %d; offset %.1f; item 60 realized %d",
+                jumpLog->jumped, jumpLog->jumpResult, jumpLog->phase1Calls, viewer5->VerticalOffset, list5->ContainerFromIndex(60) != nullptr);
+            VERIFY_IS_TRUE(jumpLog->jumped);
+            VERIFY_ARE_EQUAL(S_OK, jumpLog->jumpResult);
+            VERIFY_IS_NOT_NULL(list5->ContainerFromIndex(60));
+            VERIFY_ARE_EQUAL(100u, list5->Items->Size);
+            jumpLog->handler = nullptr;
+            jumpLog->target = nullptr;
+        });
     }
 
     void ListViewBaseCoverageIntegrationTests::KeyboardAndGamepadNavigationEdgeCases()
@@ -1902,11 +2047,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TestServices::WindowHelper->WaitForIdle();
                 if (mode == 2)
                 {
-                    RunOnUIThread([&]()
-                    {
-                        VERIFY_ARE_EQUAL(6u, cvs->View->CollectionGroups->Size);
-                        target = cvs->View->CollectionGroups->GetAt(4);
-                    });
+                    RunOnUIThread([&]() { VERIFY_ARE_EQUAL(6u, cvs->View->CollectionGroups->Size); });
+                    // ScrollIntoView recognizes a group by its source data (ICollectionViewGroup.Group), not by the
+                    // CollectionViewGroup object.
+                    target = groups->GetAt(4);
                 }
             }
             else
@@ -1947,39 +2091,88 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         }
 
-        LOG_OUTPUT(L"ScrollIntoView of the last item after the focused first item was left outside a shrunken cache window.");
+        LOG_OUTPUT(L"ScrollIntoView of the last item from a ViewChanging handler, while the focused first item is outside the new window.");
         {
             auto items = MakeItems(100);
             auto list = LoadNamed<xaml_controls::ListView>(ListMarkup(L"Height='400'", L""), items);
             FocusContainer(list, 0);
+            xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+            int lastRealized = -1;
             RunOnUIThread([&]()
             {
-                // One UI callback: the scroll and the smaller cache leave the realized containers (with the focused one)
-                // valid but outside the realization window, without generating a new container.
-                auto panel = safe_cast<xaml_controls::ItemsStackPanel^>(list->ItemsPanelRoot);
-                auto scrollViewer = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(list);
-                VERIFY_IS_NOT_NULL(scrollViewer);
-                if (scrollViewer)
+                scrollViewer = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(list);
+                for (unsigned int i = 0; i < items->Size; ++i)
                 {
-                    panel->CacheLength = 0.0;
-                    scrollViewer->ChangeView(nullptr, 800.0, nullptr, true /*disableAnimation*/);
-                    list->UpdateLayout();
+                    if (list->ContainerFromIndex(i))
+                    {
+                        lastRealized = static_cast<int>(i);
+                    }
                 }
             });
+            LOG_OUTPUT(L"Last realized item at offset 0: %d", lastRealized);
+            VERIFY_IS_NOT_NULL(scrollViewer);
+            // The jump below must leave items 0 and 1 above the new 400px window while that window still ends inside
+            // the last realized item.
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(lastRealized, 13);
+
+            // The panel updates its realization window (without the cache) in its own ViewChanging handler, which was
+            // registered first; a ScrollIntoView from this later handler runs before the next measure, so the focused
+            // item 0 and item 1 are still valid containers outside that window.
+            struct ViewChangingLog
+            {
+                bool armed = false;
+                int calls = 0;
+                HRESULT result = E_PENDING;
+            };
+            auto viewChangingLog = std::make_shared<ViewChangingLog>();
+            auto viewChangingRegistration = CreateSafeEventRegistration(xaml_controls::ScrollViewer, ViewChanging);
+            Platform::WeakReference weakList(list);
+            Platform::Object^ lastItem = items->GetAt(99);
             RunOnUIThread([&]()
             {
-                list->ScrollIntoView(items->GetAt(99));
-                list->UpdateLayout();
+                viewChangingRegistration.Attach(scrollViewer, ref new wf::EventHandler<xaml_controls::ScrollViewerViewChangingEventArgs^>(
+                    [viewChangingLog, weakList, lastItem](Platform::Object^, xaml_controls::ScrollViewerViewChangingEventArgs^)
+                    {
+                        if (!viewChangingLog->armed)
+                        {
+                            return;
+                        }
+                        viewChangingLog->armed = false;
+                        ++viewChangingLog->calls;
+                        try
+                        {
+                            auto strongList = weakList.Resolve<xaml_controls::ListView>();
+                            if (strongList)
+                            {
+                                strongList->ScrollIntoView(lastItem);
+                                viewChangingLog->result = S_OK;
+                            }
+                        }
+                        catch (Platform::Exception^ e)
+                        {
+                            viewChangingLog->result = e->HResult;
+                        }
+                    }));
+            });
+            const double jumpOffset = lastRealized * 40.0 + 30.0 - 400.0;
+            RunOnUIThread([&]()
+            {
+                viewChangingLog->armed = true;
+                scrollViewer->ChangeView(nullptr, jumpOffset, nullptr, true /*disableAnimation*/);
             });
             TestServices::WindowHelper->WaitForIdle();
             RunOnUIThread([&]()
             {
-                const int focusedIndex = FocusedItemIndex(list);
-                auto scrollViewer = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(list);
-                LOG_OUTPUT(L"After ScrollIntoView(99): focused item %d, item 99 realized %d, offset %.1f", focusedIndex,
-                    list->ContainerFromIndex(99) != nullptr, scrollViewer ? scrollViewer->VerticalOffset : -1.0);
+                viewChangingLog->armed = false;
+                LOG_OUTPUT(L"Jump to %.1f: ScrollIntoView from ViewChanging called %d time(s), 0x%08x; offset now %.1f, item 99 realized %d, focused item %d",
+                    jumpOffset, viewChangingLog->calls, viewChangingLog->result, scrollViewer->VerticalOffset,
+                    list->ContainerFromIndex(99) != nullptr, FocusedItemIndex(list));
+                VERIFY_ARE_EQUAL(1, viewChangingLog->calls);
+                VERIFY_ARE_EQUAL(S_OK, viewChangingLog->result);
+                VERIFY_IS_NOT_NULL(list->ContainerFromIndex(99));
                 VERIFY_ARE_EQUAL(100u, list->Items->Size);
             });
+            viewChangingRegistration.Detach();
         }
     }
 
