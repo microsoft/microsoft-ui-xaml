@@ -15,6 +15,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterBringIntoViewTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterCoverageTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterHelpersCoverageTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterCollapsedBringIntoViewTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterLayoutTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterSnapPointTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterViewChangeTests.cs" />

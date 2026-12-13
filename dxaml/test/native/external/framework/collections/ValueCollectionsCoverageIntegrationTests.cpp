@@ -249,6 +249,103 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ValueCollectionsCoverageIntegrationTests::PointCollectionRemovalRemeasuresLivePolyline()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_shapes::Polyline^ polyline = nullptr;
+        // Release the Polyline on the UI thread on every path, also after a failed check.
+        auto releasePolyline = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]() { polyline = nullptr; });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the Polyline failed.");
+            }
+        });
+        LoadContent([&]()
+        {
+            polyline = ref new xaml_shapes::Polyline();
+            polyline->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            polyline->VerticalAlignment = xaml::VerticalAlignment::Top;
+            polyline->Points->Append(wf::Point(0, 0));
+            polyline->Points->Append(wf::Point(100, 0));
+            polyline->Points->Append(wf::Point(200, 60));
+            auto root = ref new xaml_controls::Grid();
+            root->Children->Append(polyline);
+            return root;
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto points = polyline->Points;
+            // Every change must make the live Polyline measure again; UpdateLayout then reports the new bounds.
+            auto verifyLayout = [&](std::initializer_list<wf::Point> expected, float width, float height)
+            {
+                VerifySequence(std::vector<wf::Point>(expected), ReadAll<wf::Point>(points), SamePoint);
+                polyline->UpdateLayout();
+                VERIFY_ARE_EQUAL(width, polyline->DesiredSize.Width);
+                VERIFY_ARE_EQUAL(height, polyline->DesiredSize.Height);
+            };
+
+            verifyLayout({ wf::Point(0, 0), wf::Point(100, 0), wf::Point(200, 60) }, 200.0f, 60.0f);
+
+            LOG_OUTPUT(L"RemoveAt(2) removes the farthest point.");
+            points->RemoveAt(2);
+            verifyLayout({ wf::Point(0, 0), wf::Point(100, 0) }, 100.0f, 0.0f);
+
+            LOG_OUTPUT(L"RemoveAt past the end fails with E_BOUNDS and keeps the points.");
+            VERIFY_ARE_EQUAL(E_BOUNDS, CaptureHResult([points]() { points->RemoveAt(2); }));
+            VerifySequence({ wf::Point(0, 0), wf::Point(100, 0) }, ReadAll<wf::Point>(points), SamePoint);
+
+            LOG_OUTPUT(L"Append adds a point at the end.");
+            points->Append(wf::Point(150, 10));
+            verifyLayout({ wf::Point(0, 0), wf::Point(100, 0), wf::Point(150, 10) }, 150.0f, 10.0f);
+
+            LOG_OUTPUT(L"SetAt replaces the first point.");
+            points->SetAt(0, wf::Point(30, 80));
+            verifyLayout({ wf::Point(30, 80), wf::Point(100, 0), wf::Point(150, 10) }, 150.0f, 80.0f);
+
+            LOG_OUTPUT(L"RemoveAtEnd removes the last point.");
+            points->RemoveAtEnd();
+            verifyLayout({ wf::Point(30, 80), wf::Point(100, 0) }, 100.0f, 80.0f);
+        });
+    }
+
+    void ValueCollectionsCoverageIntegrationTests::PointCollectionMarkupItemsMustBePoints()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        HRESULT doubleItemHr = S_OK;
+        HRESULT pointItemsHr = E_FAIL;
+        std::vector<wf::Point> pointItems;
+        RunOnUIThread([&]()
+        {
+            auto load = [](const wchar_t* items)
+            {
+                return safe_cast<xaml_shapes::Polyline^>(xaml_markup::XamlReader::Load(
+                    ref new Platform::String(L"<Polyline xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"<Polyline.Points><PointCollection>") + ref new Platform::String(items) + L"</PointCollection></Polyline.Points></Polyline>"));
+            };
+
+            LOG_OUTPUT(L"An x:Double item is not a point.");
+            doubleItemHr = CaptureHResult([load]() { load(L"<x:Double>1</x:Double>"); });
+
+            LOG_OUTPUT(L"Point items load in order.");
+            pointItemsHr = CaptureHResult([&]()
+            {
+                pointItems = ReadAll<wf::Point>(load(L"<Point>10,20</Point><Point>-5,7</Point>")->Points);
+            });
+        });
+
+        VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A) /* E_XAMLPARSEFAILED */, doubleItemHr);
+        VERIFY_ARE_EQUAL(S_OK, pointItemsHr);
+        VerifySequence({ wf::Point(10, 20), wf::Point(-5, 7) }, pointItems, SamePoint);
+    }
+
     void ValueCollectionsCoverageIntegrationTests::DoubleCollectionIteratorAndNullViewOut()
     {
         TestCleanupWrapper cleanup;
