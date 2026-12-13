@@ -347,7 +347,28 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 acceleratorOwner.KeyboardAccelerators.Add(accelerator);
                 comboBox = new ComboBox { IsEditable = true, Width = 160 };
                 comboBox.Items.Add("one");
-                toggleSwitch = new ToggleSwitch();
+                // A template with the optional SwitchCurtain part (the default template has none), so a knob drag also
+                // moves the curtain.
+                toggleSwitch = (ToggleSwitch)XamlReader.Load(
+                    $@"<ToggleSwitch xmlns='{PresentationXmlns}' xmlns:x='{XamlXmlns}'>
+                         <ToggleSwitch.Template>
+                           <ControlTemplate TargetType='ToggleSwitch'>
+                             <Grid Width='160' Height='40' Background='Transparent'>
+                               <Border x:Name='SwitchCurtainBounds' Width='80' HorizontalAlignment='Left'>
+                                 <Border x:Name='SwitchCurtain' Width='80' Background='Gray'>
+                                   <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+                                 </Border>
+                               </Border>
+                               <Border x:Name='SwitchKnobBounds' Width='80' HorizontalAlignment='Left'>
+                                 <Border x:Name='SwitchKnob' Width='20' Height='20' HorizontalAlignment='Left' Background='Black'>
+                                   <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+                                 </Border>
+                               </Border>
+                               <Thumb x:Name='SwitchThumb' Width='80' HorizontalAlignment='Left' Opacity='0'/>
+                             </Grid>
+                           </ControlTemplate>
+                         </ToggleSwitch.Template>
+                       </ToggleSwitch>");
                 var root = new StackPanel();
                 foreach (UIElement element in new UIElement[] { pointerTarget, acceleratorOwner, comboBox, toggleSwitch })
                 {
@@ -382,7 +403,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             TestServices.KeyboardHelper.Enter();
             recorder.Require("ComboBox.TextSubmitted raised", WaitUntil(() => submitted.Count >= 1));
 
-            // Dragging the knob updates the curtain/knob offsets of the ToggleSwitch TemplateSettings.
+            // Dragging the thumb of the curtain template updates the curtain/knob offsets of the ToggleSwitch TemplateSettings.
             FrameworkElement thumb = null;
             UIExecutor.Execute(() => thumb = FindDescendantByName(toggleSwitch, "SwitchThumb") as FrameworkElement);
             if (recorder.Require("ToggleSwitch SwitchThumb template part found", thumb != null))
@@ -628,8 +649,10 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                     object instance = null;
                     if (recorder.Run($"XamlReader.Load({predicate})", () => instance = XamlReader.Load($"<{predicate} xmlns='{PresentationXmlns}'/>")))
                     {
-                        recorder.Run($"{predicate}.Evaluate(null)", () => recorder.Require($"{predicate}: Evaluate(null) rejects the null arguments",
-                            EvaluatePredicateWithNullArguments(instance) == InspectableAbiHelper.E_INVALIDARG));
+                        recorder.Run($"{predicate}.Evaluate(null, result)", () => recorder.Require($"{predicate}: Evaluate rejects null arguments",
+                            EvaluatePredicateWithNullPointer(instance, nullArguments: true) == InspectableAbiHelper.E_INVALIDARG));
+                        recorder.Run($"{predicate}.Evaluate(arguments, null)", () => recorder.Require($"{predicate}: Evaluate rejects a null result pointer",
+                            EvaluatePredicateWithNullPointer(instance, nullArguments: false) == InspectableAbiHelper.E_INVALIDARG));
                     }
                 }
             });
@@ -842,12 +865,14 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         }
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-        private delegate int EvaluatePredicateFn(IntPtr self, IntPtr arguments, out byte result);
+        private delegate int EvaluatePredicateFn(IntPtr self, IntPtr arguments, IntPtr result);
 
         // DirectUI::IXamlPredicate (winrtgeneratedclasses\IXamlPredicate.g.h): Evaluate is vtable slot 6.
         private static readonly Guid IID_IXamlPredicate = new Guid("9d571fda-ed2c-42c7-9f0f-e201180fbb96");
 
-        private static int EvaluatePredicateWithNullArguments(object predicate)
+        // Calls Evaluate with either a null argument vector or a null result pointer. In the second case the argument is
+        // the predicate's own (non-null) pointer: Evaluate checks the result pointer before it reads the arguments.
+        private static int EvaluatePredicateWithNullPointer(object predicate, bool nullArguments)
         {
             IntPtr inspectable = InspectableAbiHelper.GetInspectable(predicate);
             try
@@ -859,7 +884,16 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 }
                 try
                 {
-                    return ((EvaluatePredicateFn)GetSlot(xamlPredicate, 6, typeof(EvaluatePredicateFn)))(xamlPredicate, IntPtr.Zero, out byte unused);
+                    IntPtr result = Marshal.AllocCoTaskMem(sizeof(int));
+                    try
+                    {
+                        return ((EvaluatePredicateFn)GetSlot(xamlPredicate, 6, typeof(EvaluatePredicateFn)))(
+                            xamlPredicate, nullArguments ? IntPtr.Zero : xamlPredicate, nullArguments ? result : IntPtr.Zero);
+                    }
+                    finally
+                    {
+                        Marshal.FreeCoTaskMem(result);
+                    }
                 }
                 finally
                 {
