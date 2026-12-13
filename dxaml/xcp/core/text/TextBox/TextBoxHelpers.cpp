@@ -895,6 +895,11 @@ _Check_return_ HRESULT CTextBoxHelpers::GetText(
     return S_OK;
 }
 
+static _Check_return_ HRESULT MoveToWordBeforeNewline(
+    _In_    ITextContainer *pTextContainer,
+    _In_    TagConversion   tagConversion,
+    _Inout_ CTextPosition  *pPosition);
+
 //------------------------------------------------------------------------
 //
 //  Method:  SelectWord
@@ -919,6 +924,8 @@ _Check_return_ HRESULT CTextBoxHelpers::SelectWordFromTextPosition(
     bool isValidPosition = true;
 
     ASSERT(forwardFindBoundaryType != FindBoundaryType::Backward);
+
+    IFC_RETURN(MoveToWordBeforeNewline(pTextContainer, tagConversion, &hitPosition));
 
     IFC_RETURN(GetAdjacentWordSelectionBoundaryPosition(
         pTextContainer,
@@ -1058,6 +1065,49 @@ private:
     ITextContainer* m_pTextContainerNoRef;
     const TagConversion m_tagConversion;
 };
+
+//------------------------------------------------------------------------
+//
+//  Method:   MoveToWordBeforeNewline
+//
+//  Synopsis:
+//      On the latter half of a word's last character, the hit position is the
+//  one after that character. When the character read there is a newline (a
+//  line break, or an inline element boundary or the end of the text read as a
+//  tag), the forward word search from it ends after that newline, and the word
+//  selection would hold the newline alone. Move such a position back into the
+//  word, so the word ending there is selected, as on the character's first half.
+//
+//------------------------------------------------------------------------
+static _Check_return_ HRESULT MoveToWordBeforeNewline(
+    _In_    ITextContainer *pTextContainer,
+    _In_    TagConversion   tagConversion,
+    _Inout_ CTextPosition  *pPosition)
+{
+    CTextContainerWrapper backend(pTextContainer, tagConversion);
+    XUINT32 offset = 0;
+
+    IFC_RETURN(pPosition->GetOffset(&offset));
+
+    if (offset > 0 && IsXamlNewline(backend.GetCharacter(offset)))
+    {
+        const WCHAR previous = backend.GetCharacter(offset - 1);
+
+        if (!IsXamlNewline(previous) && !IsXamlWhitespace(previous))
+        {
+            bool found = false;
+            CTextPosition previousPosition;
+
+            IFC_RETURN(pPosition->GetPreviousInsertionPosition(&found, &previousPosition));
+            if (found)
+            {
+                *pPosition = previousPosition;
+            }
+        }
+    }
+
+    return S_OK;
+}
 
 //------------------------------------------------------------------------
 //
