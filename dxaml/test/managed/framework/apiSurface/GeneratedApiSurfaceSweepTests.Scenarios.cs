@@ -167,7 +167,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
 
         [TestMethod]
         [TestProperty("IsolationLevel", "Method")]
-        [Description("Event args of programmatically raised events (commands, focus, SplitView, clipboard, rendering, item generator, virtualization, ContentDialog, image download) answer every public property and accept their own values back.")]
+        [Description("Event args of programmatically raised events (commands, focus, SplitView, clipboard, rendering, item generator, virtualization, ContentDialog, image download) answer every public property and accept their own values back; a key forwarded to an open ContentDialog's LayoutRoot accelerators comes back as handled without impeding text input.")]
         public void VerifyScenarioRaisedEventArgsMembers()
         {
             var recorder = new ScenarioRecorder("RaisedEventArgs");
@@ -454,7 +454,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
 
         [TestMethod]
         [TestProperty("IsolationLevel", "Method")]
-        [Description("A mouse drag from a CanDrag element onto an AllowDrop element raises DragStarting/DragEnter/DragOver/Drop args that answer every public property and accept their own values back.")]
+        [Description("A mouse drag from a CanDrag element onto an AllowDrop element raises DragStarting/DragEnter/DragOver/Drop args that answer every public property and accept their own values back; the internal deferral target of DragStartingEventArgs rejects a null source.")]
         public void VerifyScenarioDragDropEventArgsMembers()
         {
             var recorder = new ScenarioRecorder("DragDropEventArgs");
@@ -470,6 +470,12 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 {
                     recorder.ReadMembers(e, "DragStartingEventArgs");
                     recorder.Run("DragStartingEventArgs.Data.SetText", () => e.Data.SetText("sweep"));
+                    // The internal IDragOperationDeferralTarget.SetAcceptedOperation (slot 8) rejects a null source.
+                    recorder.Run("DragStartingEventArgs IDragOperationDeferralTarget.SetAcceptedOperation(null)", () =>
+                    {
+                        int hr = CallSlotWithInt32(e, IID_IDragOperationDeferralTarget, 8, IntPtr.Zero, 0);
+                        recorder.Require($"SetAcceptedOperation(null) returned 0x{hr:X8}, expected E_INVALIDARG", hr == InspectableAbiHelper.E_INVALIDARG);
+                    });
                     dragStarting.Signal();
                 };
                 source.DropCompleted += (s, e) => { recorder.ReadMembers(e, "DropCompletedEventArgs"); dropCompleted.Signal(); };
@@ -754,6 +760,155 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             recorder.Report(minimumPassed: 15, requiredLabels: Array.Empty<string>());
         }
 
+        [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
+        [Description("Generated members that only Microsoft.UI.Xaml.dll-internal interfaces or non-projected instances reach: the argument checks of the back-button listener, group-header mapping and scroll-info interfaces, the deferred-work shutdown of the tree builder, the automation peer of a layout transition element, a non-composed MarkupExtension, a GeneralTransform composed with a test outer object, the GroupDescription override forwarder and PrintDocument.AddPage during a print preview.")]
+        public void VerifyScenarioInternalInterfaceCalls()
+        {
+            var recorder = new ScenarioRecorder("InternalInterfaces");
+            Border transitionSource = null;
+            StackPanel root = null;
+            UIExecutor.Execute(() =>
+            {
+                transitionSource = new Border { Width = 40, Height = 40, Background = new SolidColorBrush(Microsoft.UI.Colors.Gray) };
+                root = new StackPanel();
+                root.Children.Add(transitionSource);
+                TestServices.WindowHelper.WindowContent = root;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                // Each row QueryInterfaces a framework object for an internal interface and calls one vtable slot with a
+                // null argument that the generated argument check rejects before the implementation runs.
+                IntPtr nonNullArgument = InspectableAbiHelper.GetInspectable(transitionSource);
+                try
+                {
+                    // Arguments are built from the address of a zeroed [out] slot, which the rejected call never writes.
+                    var rows = new (string Label, object Target, Guid Iid, int Slot, Func<IntPtr, IntPtr[]> Arguments)[]
+                    {
+                        ("MediaTransportControls IBackButtonPressedListener.OnBackButtonPressed(null)", new MediaTransportControls(), IID_IBackButtonPressedListener, 6, result => new[] { IntPtr.Zero }),
+                        ("ItemsControl IGroupHeaderMapping.GroupFromHeader(null, result)", new ItemsControl(), IID_IGroupHeaderMapping, 6, result => new[] { IntPtr.Zero, result }),
+                        ("ItemsControl IGroupHeaderMapping.GroupFromHeader(header, null)", new ItemsControl(), IID_IGroupHeaderMapping, 6, result => new[] { nonNullArgument, IntPtr.Zero }),
+                        ("ItemsControl IGroupHeaderMapping.HeaderFromGroup(null, result)", new ItemsControl(), IID_IGroupHeaderMapping, 7, result => new[] { IntPtr.Zero, result }),
+                        ("ItemsControl IGroupHeaderMapping.HeaderFromGroup(group, null)", new ItemsControl(), IID_IGroupHeaderMapping, 7, result => new[] { nonNullArgument, IntPtr.Zero }),
+                        ("VirtualizingStackPanel IScrollInfo.get_MinHorizontalOffset(null)", new VirtualizingStackPanel(), IID_IScrollInfo, 14, result => new[] { IntPtr.Zero }),
+                        ("VirtualizingStackPanel IScrollInfo.get_MinVerticalOffset(null)", new VirtualizingStackPanel(), IID_IScrollInfo, 15, result => new[] { IntPtr.Zero }),
+                    };
+                    foreach (var row in rows)
+                    {
+                        using (var result = new OutPointer())
+                        {
+                            IntPtr[] arguments = row.Arguments(result.Address);
+                            recorder.Run(row.Label, () =>
+                            {
+                                int hr = CallSlot(row.Target, row.Iid, row.Slot, arguments);
+                                recorder.Require($"{row.Label} returned 0x{hr:X8}, expected E_INVALIDARG", hr == InspectableAbiHelper.E_INVALIDARG);
+                            });
+                        }
+                    }
+                }
+                finally
+                {
+                    InspectableAbiHelper.Release(nonNullArgument);
+                }
+
+                // ITreeBuilder.ShutDownDeferredWork (slot 10) on a list without an items host has nothing to shut down.
+                recorder.Run("ListView ITreeBuilder.ShutDownDeferredWork", () =>
+                {
+                    int hr = CallSlot(new ListView(), IID_ITreeBuilder, 10);
+                    recorder.Require($"ListView ITreeBuilder.ShutDownDeferredWork returned 0x{hr:X8}", hr == 0);
+                });
+
+                // A layout transition element is a UIElement that is not a FrameworkElement, so its automation peer request
+                // reaches the generated UIElement.OnCreateAutomationPeer (IUIElementOverrides slot 6).
+                UIElement transitionElement = null;
+                if (recorder.Run("LayoutTransitionElementUtilities.CreateLayoutTransitionElement",
+                    () => transitionElement = Microsoft.UI.Xaml.Internal.LayoutTransitionElementUtilities.CreateLayoutTransitionElement(transitionSource, root)))
+                {
+                    try
+                    {
+                        using (var peer = new OutPointer())
+                        {
+                            int hr = CallSlot(transitionElement, IID_IUIElementOverrides, 6, peer.Address);
+                            recorder.Require($"Layout transition element OnCreateAutomationPeer returned 0x{hr:X8}", hr >= 0);
+                        }
+                    }
+                    finally
+                    {
+                        recorder.Run("LayoutTransitionElementUtilities.DestroyLayoutTransitionElement",
+                            () => Microsoft.UI.Xaml.Internal.LayoutTransitionElementUtilities.DestroyLayoutTransitionElement(transitionSource, root, transitionElement));
+                    }
+                }
+
+                VerifyNonComposedMarkupExtension(recorder);
+                VerifyComposedGeneralTransformInverse(recorder);
+
+                var groupDescription = new SweepGroupDescription();
+                recorder.Run("GroupDescription.GroupNameFromItemCore (default)", () => recorder.Require("The default GroupNameFromItemCore returns null",
+                    groupDescription.CallDefaultGroupNameFromItemCore("item") == null));
+            });
+
+            VerifyPreviewStageAddPage(recorder);
+
+            recorder.Report(minimumPassed: 12, requiredLabels: Array.Empty<string>());
+        }
+
+        [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
+        [Description("XamlBindingHelper.ConvertValue boxes members of enum types that no projected property exposes (CollectionViewSortDirection and the framework-internal GestureModes, MarkupExtensionType, PointerDirection and TextOptions enums); storing two different boxes on an Object attached property compares them by value, which unboxes both.")]
+        public void VerifyScenarioEnumBoxComparisons()
+        {
+            var recorder = new ScenarioRecorder("EnumBoxes");
+            var cases = new (string TypeName, string First, string Second)[]
+            {
+                ("Microsoft.UI.Xaml.Data.CollectionViewSortDirection", "Ascending", "Descending"),
+                ("Microsoft.UI.Xaml.Input.GestureModes", "1", "2"),
+                ("Microsoft.UI.Xaml.MarkupExtensionType", "1", "2"),
+                ("Microsoft.UI.Xaml.Internal.PointerDirection", "0", "1"),
+                ("Microsoft.UI.Xaml.Media.TextFormattingMode", "0", "1"),
+                ("Microsoft.UI.Xaml.Media.TextHintingMode", "0", "1"),
+                ("Microsoft.UI.Xaml.Media.TextRenderingMode", "1", "3"),
+            };
+
+            UIExecutor.Execute(() =>
+            {
+                int changes = 0;
+                DependencyProperty store = DependencyProperty.RegisterAttached("GeneratedApiSweepEnumBoxStore", typeof(object), typeof(GeneratedApiSurfaceSweepTests),
+                    new PropertyMetadata(null, (d, e) => changes++));
+                var holder = new Border();
+                using (var binding = new EnumBoxStore(holder, store))
+                {
+                    foreach (var enumCase in cases)
+                    {
+                        IntPtr first = IntPtr.Zero, second = IntPtr.Zero;
+                        try
+                        {
+                            int firstHr = binding.ConvertValue(enumCase.TypeName, enumCase.First, out first);
+                            int secondHr = binding.ConvertValue(enumCase.TypeName, enumCase.Second, out second);
+                            if (!recorder.Require($"{enumCase.TypeName}: ConvertValue returned 0x{firstHr:X8} / 0x{secondHr:X8}", firstHr == 0 && secondHr == 0 && first != IntPtr.Zero && second != IntPtr.Zero))
+                            {
+                                continue;
+                            }
+                            int before = changes;
+                            int storeFirstHr = binding.SetValue(first);
+                            int storeSecondHr = binding.SetValue(second);
+                            recorder.Require($"{enumCase.TypeName}: SetValue returned 0x{storeFirstHr:X8} / 0x{storeSecondHr:X8}", storeFirstHr == 0 && storeSecondHr == 0);
+                            recorder.Require($"{enumCase.TypeName}: two different members raised the changed callback {changes - before} times, expected 2", changes - before == 2);
+                        }
+                        finally
+                        {
+                            InspectableAbiHelper.Release(first);
+                            InspectableAbiHelper.Release(second);
+                            holder.ClearValue(store);
+                        }
+                    }
+                }
+            });
+
+            recorder.Report(minimumPassed: cases.Length * 3, requiredLabels: Array.Empty<string>());
+        }
+
         #region Scenario helpers
 
         private static void ReadTemplateSettings(ScenarioRecorder recorder, Control control, string label)
@@ -818,16 +973,21 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             var opened = new EventCounter();
             var closedEvents = new EventCounter();
             ContentDialog dialog = null;
+            Button dialogButton = null;
             try
             {
                 UIExecutor.Execute(() =>
                 {
-                    dialog = new ContentDialog { Content = "dialog", CloseButtonText = "close", XamlRoot = ((UIElement)TestServices.WindowHelper.WindowContent).XamlRoot };
+                    dialogButton = new Button { Content = "dialog" };
+                    dialog = new ContentDialog { Content = dialogButton, CloseButtonText = "close", XamlRoot = ((UIElement)TestServices.WindowHelper.WindowContent).XamlRoot };
                     dialog.Opened += (s, e) => opened.Signal();
                     dialog.Closed += (s, e) => { recorder.ReadMembers(e, "ContentDialogClosedEventArgs"); closedEvents.Signal(); };
                     recorder.Run("ContentDialog.ShowAsync", () => { _ = dialog.ShowAsync(); });
                 });
-                recorder.Require("ContentDialog.Opened raised", WaitUntil(() => opened.Count >= 1));
+                if (recorder.Require("ContentDialog.Opened raised", WaitUntil(() => opened.Count >= 1)))
+                {
+                    ForwardKeyToContentDialogLayoutRoot(recorder, dialog, dialogButton);
+                }
             }
             finally
             {
@@ -837,6 +997,56 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                 }
             }
             recorder.Require("ContentDialog.Closed raised", WaitUntil(() => closedEvents.Count >= 1));
+        }
+
+        // An open ContentDialog marks keys that reach the ProcessKeyboardAccelerators event of its LayoutRoot part as handled
+        // without impeding text input. A Control whose own ProcessKeyboardAccelerators handler forwards the key to that
+        // LayoutRoot gets the flag back, and the Control's KeyDown processing copies it into the KeyRoutedEventArgs.
+        private static void ForwardKeyToContentDialogLayoutRoot(ScenarioRecorder recorder, ContentDialog dialog, Button dialogButton)
+        {
+            var forwarded = new EventCounter();
+            UIElement layoutRoot = null;
+            bool forwarding = false;
+            TypedEventHandler<UIElement, ProcessKeyboardAcceleratorEventArgs> handler = (s, e) =>
+            {
+                // TryInvokeKeyboardAccelerator raises the event on the LayoutRoot's descendants, this button included.
+                if (forwarding)
+                {
+                    return;
+                }
+                forwarding = true;
+                try
+                {
+                    recorder.Run("ContentDialog LayoutRoot.TryInvokeKeyboardAccelerator", () => layoutRoot.TryInvokeKeyboardAccelerator(e));
+                    forwarded.Signal();
+                }
+                finally
+                {
+                    forwarding = false;
+                }
+            };
+            UIExecutor.Execute(() =>
+            {
+                layoutRoot = FindDescendantByName(dialog, "LayoutRoot") as UIElement;
+                if (layoutRoot != null)
+                {
+                    dialogButton.ProcessKeyboardAccelerators += handler;
+                }
+            });
+            if (!recorder.Require("ContentDialog LayoutRoot template part found", layoutRoot != null))
+            {
+                return;
+            }
+            try
+            {
+                FocusHelper.EnsureFocus(dialogButton, FocusState.Keyboard);
+                TestServices.KeyboardHelper.PressKeySequence("$d$_ctrlscan#$d$_q#$u$_q#$u$_ctrlscan");
+                recorder.Require("ProcessKeyboardAccelerators forwarded to the ContentDialog LayoutRoot", WaitUntil(() => forwarded.Count >= 1));
+            }
+            finally
+            {
+                UIExecutor.Execute(() => dialogButton.ProcessKeyboardAccelerators -= handler);
+            }
         }
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
@@ -997,6 +1207,336 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             finally
             {
                 WindowsDeleteString(value);
+            }
+        }
+
+        // Internal (DirectUI) interfaces of Microsoft.UI.Xaml.dll (winrtgeneratedclasses\I*.g.h) and the FrameworkUdk
+        // back-button listener; their methods are called through the vtable.
+        private static readonly Guid IID_IBackButtonPressedListener = new Guid("9804facf-195d-5ea9-9fc0-218b11aea7eb");
+        private static readonly Guid IID_IGroupHeaderMapping = new Guid("785ff7cd-7787-45bd-bc64-5fa4b48d619e");
+        private static readonly Guid IID_IScrollInfo = new Guid("7a0b0a1e-b4eb-4451-88ad-98721a8d5881");
+        private static readonly Guid IID_ITreeBuilder = new Guid("a28ba838-4842-42bd-abdd-8d271c1b6d3e");
+        private static readonly Guid IID_IDragOperationDeferralTarget = new Guid("3fdacf14-c29f-4963-856e-ec390d1f1107");
+
+        // Projected interfaces that the C# projection does not let a test call directly.
+        private static readonly Guid IID_IUIElementOverrides = new Guid("9034f41e-ab7b-59e7-8168-50de6b689dde");
+        private static readonly Guid IID_IMarkupExtensionFactory = new Guid("20651afa-5f3a-5f0c-adb1-b6551f53a6a0");
+        private static readonly Guid IID_IMarkupExtensionOverrides = new Guid("a12aa575-5d31-5b68-a30f-8495412a351d");
+        private static readonly Guid IID_IXamlBindingHelperStatics = new Guid("93c7dad3-f9c2-5372-84dc-9e9c4661d083");
+        private static readonly Guid IID_IDependencyObject = new Guid("e7beaee7-160e-50f7-8789-d63463f979fa");
+        private static readonly Guid IID_IDependencyProperty = new Guid("960eab49-9672-58a0-995b-3a42e5ea6278");
+        private static readonly Guid IID_IGeneralTransformFactory = new Guid("2f1025a3-5391-5d1b-8382-3caaa1d26a96");
+
+        // Windows SDK printing interfaces (DocumentSource.h, printpreview.h).
+        private static readonly Guid IID_IPrintDocumentPageSource = new Guid("a96bb1db-172e-4667-82b5-ad97a252318f");
+        private const int E_UNEXPECTED = unchecked((int)0x8000FFFF);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int NoArgumentFn(IntPtr self);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int OnePointerFn(IntPtr self, IntPtr first);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int TwoPointerFn(IntPtr self, IntPtr first, IntPtr second);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int PointerAndInt32Fn(IntPtr self, IntPtr first, int second);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int CreateComposableInstanceFn(IntPtr self, IntPtr outer, out IntPtr inner, out IntPtr instance);
+
+        // QueryInterfaces a projected object for an interface and calls one vtable slot with pointer arguments.
+        private static int CallSlot(object target, Guid iid, int slot, params IntPtr[] arguments)
+        {
+            return CallTyped(target, iid, typed =>
+            {
+                switch (arguments.Length)
+                {
+                    case 0:
+                        return ((NoArgumentFn)GetSlot(typed, slot, typeof(NoArgumentFn)))(typed);
+                    case 1:
+                        return ((OnePointerFn)GetSlot(typed, slot, typeof(OnePointerFn)))(typed, arguments[0]);
+                    case 2:
+                        return ((TwoPointerFn)GetSlot(typed, slot, typeof(TwoPointerFn)))(typed, arguments[0], arguments[1]);
+                    default:
+                        throw new ArgumentException($"CallSlot supports up to two arguments, got {arguments.Length}.");
+                }
+            });
+        }
+
+        private static int CallSlotWithInt32(object target, Guid iid, int slot, IntPtr first, int second)
+        {
+            return CallTyped(target, iid, typed => ((PointerAndInt32Fn)GetSlot(typed, slot, typeof(PointerAndInt32Fn)))(typed, first, second));
+        }
+
+        // Returns the QueryInterface failure, or the result of 'call' on the interface pointer.
+        private static int CallTyped(object target, Guid iid, Func<IntPtr, int> call)
+        {
+            IntPtr inspectable = InspectableAbiHelper.GetInspectable(target);
+            try
+            {
+                int hr = InspectableAbiHelper.QueryInterface(inspectable, iid, out IntPtr typed, out IntPtr _);
+                if (hr < 0)
+                {
+                    return hr;
+                }
+                try
+                {
+                    return call(typed);
+                }
+                finally
+                {
+                    InspectableAbiHelper.Release(typed);
+                }
+            }
+            finally
+            {
+                InspectableAbiHelper.Release(inspectable);
+                GC.KeepAlive(target);
+            }
+        }
+
+        // The MarkupExtension factory is aggregable, not abstract: CreateInstance without an outer object creates a
+        // non-composed instance, whose default ProvideValue(serviceProvider) calls ProvideValue through the non-composed
+        // branch of the generated dispatcher.
+        private static void VerifyNonComposedMarkupExtension(ScenarioRecorder recorder)
+        {
+            int hr = InspectableAbiHelper.GetMuxActivationFactory("Microsoft.UI.Xaml.Markup.MarkupExtension", out IntPtr factory);
+            if (!recorder.Require($"MarkupExtension factory: 0x{hr:X8}", hr == 0 && factory != IntPtr.Zero))
+            {
+                return;
+            }
+            IntPtr typedFactory = IntPtr.Zero, inner = IntPtr.Zero, instance = IntPtr.Zero, overrides = IntPtr.Zero;
+            try
+            {
+                hr = InspectableAbiHelper.QueryInterface(factory, IID_IMarkupExtensionFactory, out typedFactory, out IntPtr _);
+                if (!recorder.Require($"QI IMarkupExtensionFactory: 0x{hr:X8}", hr == 0))
+                {
+                    return;
+                }
+                hr = ((CreateComposableInstanceFn)GetSlot(typedFactory, 6, typeof(CreateComposableInstanceFn)))(typedFactory, IntPtr.Zero, out inner, out instance);
+                if (!recorder.Require($"MarkupExtension CreateInstance without an outer object: 0x{hr:X8}", hr == 0 && instance != IntPtr.Zero))
+                {
+                    return;
+                }
+                hr = InspectableAbiHelper.QueryInterface(instance, IID_IMarkupExtensionOverrides, out overrides, out IntPtr _);
+                if (!recorder.Require($"QI IMarkupExtensionOverrides: 0x{hr:X8}", hr == 0))
+                {
+                    return;
+                }
+                using (var value = new OutPointer())
+                {
+                    // ProvideValueWithIXamlServiceProvider (slot 7) only checks that the service provider is not null.
+                    hr = ((TwoPointerFn)GetSlot(overrides, 7, typeof(TwoPointerFn)))(overrides, instance, value.Address);
+                    recorder.Require($"Non-composed MarkupExtension.ProvideValue(serviceProvider): 0x{hr:X8}", hr == 0 && value.Value == IntPtr.Zero);
+                }
+            }
+            finally
+            {
+                InspectableAbiHelper.Release(overrides);
+                InspectableAbiHelper.Release(instance);
+                InspectableAbiHelper.Release(inner);
+                InspectableAbiHelper.Release(typedFactory);
+                InspectableAbiHelper.Release(factory);
+            }
+        }
+
+        // A composed GeneralTransform whose outer object is a test COM object: the generated get_Inverse calls the outer's
+        // IGeneralTransformOverrides.get_InverseCore (CsWinRT subclasses do not route that property override).
+        private static void VerifyComposedGeneralTransformInverse(ScenarioRecorder recorder)
+        {
+            int hr = InspectableAbiHelper.GetMuxActivationFactory("Microsoft.UI.Xaml.Media.GeneralTransform", out IntPtr factory);
+            if (!recorder.Require($"GeneralTransform factory: 0x{hr:X8}", hr == 0 && factory != IntPtr.Zero))
+            {
+                return;
+            }
+            var outer = new SweepGeneralTransformOuter();
+            IntPtr outerUnknown = Marshal.GetIUnknownForObject(outer);
+            IntPtr typedFactory = IntPtr.Zero, inner = IntPtr.Zero, instance = IntPtr.Zero;
+            try
+            {
+                hr = InspectableAbiHelper.QueryInterface(factory, IID_IGeneralTransformFactory, out typedFactory, out IntPtr _);
+                if (!recorder.Require($"QI IGeneralTransformFactory: 0x{hr:X8}", hr == 0))
+                {
+                    return;
+                }
+                hr = ((CreateComposableInstanceFn)GetSlot(typedFactory, 6, typeof(CreateComposableInstanceFn)))(typedFactory, outerUnknown, out inner, out instance);
+                if (!recorder.Require($"GeneralTransform CreateInstance with a test outer object: 0x{hr:X8}", hr == 0 && instance != IntPtr.Zero))
+                {
+                    return;
+                }
+                using (var inverse = new OutPointer())
+                {
+                    // IGeneralTransform.get_Inverse is slot 6.
+                    hr = ((OnePointerFn)GetSlot(instance, 6, typeof(OnePointerFn)))(instance, inverse.Address);
+                    recorder.Require($"Composed GeneralTransform.Inverse: 0x{hr:X8}", hr == 0 && inverse.Value == IntPtr.Zero);
+                }
+                recorder.Require($"The outer object's InverseCore was called {outer.InverseCoreCalls} times, expected 1", outer.InverseCoreCalls == 1);
+            }
+            finally
+            {
+                // 'instance' delegates its reference counting to the outer object; 'inner' owns the framework object.
+                InspectableAbiHelper.Release(instance);
+                InspectableAbiHelper.Release(inner);
+                InspectableAbiHelper.Release(typedFactory);
+                InspectableAbiHelper.Release(factory);
+                Marshal.Release(outerUnknown);
+                GC.KeepAlive(outer);
+            }
+        }
+
+        // Between IPrintDocumentPageSource.GetPreviewPageCollection and MakeDocument a PrintDocument is in its preview
+        // stage, where AddPage reaches the core print document and is rejected without printing. The document package
+        // target is a test double; GetPreviewPageCollection is called from the test thread, as a print dialog would call
+        // it from a worker thread, and the document handles it on the UI thread.
+        private static void VerifyPreviewStageAddPage(ScenarioRecorder recorder)
+        {
+            PrintDocument printDocument = null;
+            IntPtr pageSource = IntPtr.Zero;
+            UIExecutor.Execute(() =>
+            {
+                printDocument = new PrintDocument();
+                IntPtr documentSource = InspectableAbiHelper.GetInspectable(printDocument.DocumentSource);
+                try
+                {
+                    int hr = InspectableAbiHelper.QueryInterface(documentSource, IID_IPrintDocumentPageSource, out pageSource, out IntPtr _);
+                    recorder.Require($"QI IPrintDocumentPageSource: 0x{hr:X8}", hr == 0);
+                }
+                finally
+                {
+                    InspectableAbiHelper.Release(documentSource);
+                }
+            });
+            if (pageSource == IntPtr.Zero)
+            {
+                return;
+            }
+
+            var packageTarget = new SweepPrintDocumentPackageTarget();
+            IntPtr target = Marshal.GetComInterfaceForObject(packageTarget, typeof(ISweepPrintDocumentPackageTarget));
+            try
+            {
+                using (var collection = new OutPointer())
+                {
+                    // IPrintDocumentPageSource.GetPreviewPageCollection is slot 3 (IUnknown-based interface).
+                    int hr = ((TwoPointerFn)GetSlot(pageSource, 3, typeof(TwoPointerFn)))(pageSource, target, collection.Address);
+                    recorder.Require($"GetPreviewPageCollection: 0x{hr:X8}", hr == 0);
+                }
+                recorder.Require("The PrintDocument requested the DXGI preview package target", WaitUntil(() => packageTarget.PreviewTargetRequests >= 1));
+                TestServices.WindowHelper.WaitForIdle();
+                UIExecutor.Execute(() => recorder.Expect("PrintDocument.AddPage(page) in the preview stage", E_UNEXPECTED, () => printDocument.AddPage(new Border())));
+            }
+            finally
+            {
+                Marshal.Release(target);
+                InspectableAbiHelper.Release(pageSource);
+                GC.KeepAlive(packageTarget);
+            }
+        }
+
+        // A zeroed native slot for an [out] interface pointer; releases whatever the callee wrote.
+        private sealed class OutPointer : IDisposable
+        {
+            public OutPointer()
+            {
+                Address = Marshal.AllocCoTaskMem(IntPtr.Size);
+                Marshal.WriteIntPtr(Address, IntPtr.Zero);
+            }
+
+            public IntPtr Address { get; }
+
+            public IntPtr Value => Marshal.ReadIntPtr(Address);
+
+            public void Dispose()
+            {
+                InspectableAbiHelper.Release(Value);
+                Marshal.FreeCoTaskMem(Address);
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct TypeNameAbi
+        {
+            public IntPtr Name;
+            public int Kind;
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int ConvertValueFn(IntPtr self, TypeNameAbi type, IntPtr value, out IntPtr result);
+
+        // Converts strings to enum boxes with XamlBindingHelper.ConvertValue (IXamlBindingHelperStatics slot 11) and stores
+        // them on one property of one object with IDependencyObject.SetValue (slot 7). Both run through the ABI because
+        // the C# projection cannot name the framework-internal enum types nor marshal boxes of them.
+        private sealed class EnumBoxStore : IDisposable
+        {
+            private const int TypeKindMetadata = 1;
+            private readonly IntPtr _statics;
+            private readonly IntPtr _holder;
+            private readonly IntPtr _property;
+
+            public EnumBoxStore(DependencyObject holder, DependencyProperty property)
+            {
+                Marshal.ThrowExceptionForHR(InspectableAbiHelper.GetMuxActivationFactory("Microsoft.UI.Xaml.Markup.XamlBindingHelper", out IntPtr factory));
+                try
+                {
+                    _statics = QueryOrThrow(factory, IID_IXamlBindingHelperStatics);
+                }
+                finally
+                {
+                    InspectableAbiHelper.Release(factory);
+                }
+                _holder = QueryProjectedOrThrow(holder, IID_IDependencyObject);
+                _property = QueryProjectedOrThrow(property, IID_IDependencyProperty);
+            }
+
+            public int ConvertValue(string typeName, string text, out IntPtr box)
+            {
+                box = IntPtr.Zero;
+                int hr = WindowsCreateString(typeName, typeName.Length, out IntPtr name);
+                if (hr < 0)
+                {
+                    return hr;
+                }
+                IntPtr value = global::WinRT.MarshalInspectable<object>.FromManaged(text);
+                try
+                {
+                    var type = new TypeNameAbi { Name = name, Kind = TypeKindMetadata };
+                    return ((ConvertValueFn)GetSlot(_statics, 11, typeof(ConvertValueFn)))(_statics, type, value, out box);
+                }
+                finally
+                {
+                    global::WinRT.MarshalInspectable<object>.DisposeAbi(value);
+                    WindowsDeleteString(name);
+                }
+            }
+
+            public int SetValue(IntPtr value) => ((TwoPointerFn)GetSlot(_holder, 7, typeof(TwoPointerFn)))(_holder, _property, value);
+
+            public void Dispose()
+            {
+                InspectableAbiHelper.Release(_property);
+                InspectableAbiHelper.Release(_holder);
+                InspectableAbiHelper.Release(_statics);
+            }
+
+            private static IntPtr QueryProjectedOrThrow(object projected, Guid iid)
+            {
+                IntPtr inspectable = InspectableAbiHelper.GetInspectable(projected);
+                try
+                {
+                    return QueryOrThrow(inspectable, iid);
+                }
+                finally
+                {
+                    InspectableAbiHelper.Release(inspectable);
+                }
+            }
+
+            private static IntPtr QueryOrThrow(IntPtr pointer, Guid iid)
+            {
+                Marshal.ThrowExceptionForHR(InspectableAbiHelper.QueryInterface(pointer, iid, out IntPtr typed, out IntPtr _));
+                return typed;
             }
         }
 
@@ -1280,6 +1820,166 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
         public object CallDefaultProvideValue() => base.ProvideValue();
 
         public object CallDefaultProvideValueWithProvider() => base.ProvideValue(null);
+    }
+
+    internal sealed partial class SweepGroupDescription : GroupDescription
+    {
+        public object CallDefaultGroupNameFromItemCore(object item) => base.GroupNameFromItemCore(item, 0, string.Empty);
+    }
+
+    // IGeneralTransformOverrides (IInspectable-based): the three IInspectable methods precede get_InverseCore.
+    [ComImport]
+    [Guid("ce8970f1-83f8-543f-9cf5-439c461601f1")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface ISweepGeneralTransformOverrides
+    {
+        [PreserveSig]
+        int GetIids(out uint count, out IntPtr iids);
+
+        [PreserveSig]
+        int GetRuntimeClassName(out IntPtr className);
+
+        [PreserveSig]
+        int GetTrustLevel(out int trustLevel);
+
+        [PreserveSig]
+        int GetInverseCore(out IntPtr value);
+
+        [PreserveSig]
+        int TryTransformCore(Point inPoint, out Point outPoint, out byte succeeded);
+
+        [PreserveSig]
+        int TransformBoundsCore(Rect rect, out Rect result);
+    }
+
+    // Outer (controlling) object of a composed GeneralTransform. It answers IGeneralTransformOverrides, and IInspectable
+    // with the same vtable; the framework never asks the outer object for anything else in this scenario.
+    [ComVisible(true)]
+    internal sealed class SweepGeneralTransformOuter : ISweepGeneralTransformOverrides, ICustomQueryInterface
+    {
+        private static readonly Guid IID_IInspectable = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
+
+        public int InverseCoreCalls { get; private set; }
+
+        public int GetIids(out uint count, out IntPtr iids)
+        {
+            count = 0;
+            iids = IntPtr.Zero;
+            return 0;
+        }
+
+        public int GetRuntimeClassName(out IntPtr className)
+        {
+            className = IntPtr.Zero;
+            return 0;
+        }
+
+        public int GetTrustLevel(out int trustLevel)
+        {
+            trustLevel = 0;
+            return 0;
+        }
+
+        public int GetInverseCore(out IntPtr value)
+        {
+            InverseCoreCalls++;
+            value = IntPtr.Zero;
+            return 0;
+        }
+
+        public int TryTransformCore(Point inPoint, out Point outPoint, out byte succeeded)
+        {
+            outPoint = inPoint;
+            succeeded = 1;
+            return 0;
+        }
+
+        public int TransformBoundsCore(Rect rect, out Rect result)
+        {
+            result = rect;
+            return 0;
+        }
+
+        public CustomQueryInterfaceResult GetInterface(ref Guid iid, out IntPtr ppv)
+        {
+            if (iid == IID_IInspectable)
+            {
+                ppv = Marshal.GetComInterfaceForObject(this, typeof(ISweepGeneralTransformOverrides), CustomQueryInterfaceMode.Ignore);
+                return CustomQueryInterfaceResult.Handled;
+            }
+            ppv = IntPtr.Zero;
+            return CustomQueryInterfaceResult.NotHandled;
+        }
+    }
+
+    // IPrintDocumentPackageTarget (DocumentTarget.h).
+    [ComImport]
+    [Guid("1b8efec4-3019-4c27-964e-367202156906")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface ISweepPrintDocumentPackageTarget
+    {
+        [PreserveSig]
+        int GetPackageTargetTypes(out uint targetCount, out IntPtr targetTypes);
+
+        [PreserveSig]
+        int GetPackageTarget(ref Guid targetType, ref Guid riid, out IntPtr target);
+
+        [PreserveSig]
+        int Cancel();
+    }
+
+    // IPrintPreviewDxgiPackageTarget (printpreview.h); its IID is also the ID_PREVIEWPACKAGETARGET_DXGI target type.
+    [ComImport]
+    [Guid("1a6dd0ad-1e2a-4e99-a5ba-91f17818290e")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface ISweepPrintPreviewDxgiPackageTarget
+    {
+        [PreserveSig]
+        int SetJobPageCount(int countType, uint count);
+
+        [PreserveSig]
+        int DrawPage(uint jobPageNumber, IntPtr pageImage, float dpiX, float dpiY);
+
+        [PreserveSig]
+        int InvalidatePreview();
+    }
+
+    // Document package target of a print preview that never renders: it only hands out its DXGI preview target.
+    [ComVisible(true)]
+    internal sealed class SweepPrintDocumentPackageTarget : ISweepPrintDocumentPackageTarget, ISweepPrintPreviewDxgiPackageTarget
+    {
+        private const int E_NOINTERFACE = unchecked((int)0x80004002);
+        private static readonly Guid IID_IPrintPreviewDxgiPackageTarget = new Guid("1a6dd0ad-1e2a-4e99-a5ba-91f17818290e");
+        private int _previewTargetRequests;
+
+        public int PreviewTargetRequests => Volatile.Read(ref _previewTargetRequests);
+
+        public int GetPackageTargetTypes(out uint targetCount, out IntPtr targetTypes)
+        {
+            targetCount = 0;
+            targetTypes = IntPtr.Zero;
+            return 0;
+        }
+
+        public int GetPackageTarget(ref Guid targetType, ref Guid riid, out IntPtr target)
+        {
+            if (targetType == IID_IPrintPreviewDxgiPackageTarget && riid == IID_IPrintPreviewDxgiPackageTarget)
+            {
+                Interlocked.Increment(ref _previewTargetRequests);
+                target = Marshal.GetComInterfaceForObject(this, typeof(ISweepPrintPreviewDxgiPackageTarget));
+                return 0;
+            }
+            target = IntPtr.Zero;
+            return E_NOINTERFACE;
+        }
+
+        public int Cancel() => 0;
+
+        public int SetJobPageCount(int countType, uint count) => 0;
+
+        public int DrawPage(uint jobPageNumber, IntPtr pageImage, float dpiX, float dpiY) => 0;
+
+        public int InvalidatePreview() => 0;
     }
 
     internal sealed partial class SweepAutomationPeerHost : ContentControl
