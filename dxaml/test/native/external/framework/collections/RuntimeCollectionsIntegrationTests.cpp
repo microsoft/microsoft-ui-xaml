@@ -146,6 +146,21 @@ namespace RuntimeCollectionsTestTypes
             Raise(mux_interop::NotifyCollectionChangedAction::Move, movedItems, static_cast<int>(newIndex), static_cast<int>(oldIndex));
         }
 
+        // Inserts several items and raises a single multi-item Add notification after the source is updated.
+        void InsertRange(unsigned int index, std::initializer_list<const wchar_t*> items)
+        {
+            auto newItems = ref new BindableTestSource({});
+            unsigned int position = index;
+            for (auto item : items)
+            {
+                auto value = ref new Platform::String(item);
+                m_items.insert(m_items.begin() + position++, value);
+                newItems->m_items.push_back(value);
+            }
+            m_collectionChanged(this, ref new mux_interop::NotifyCollectionChangedEventArgs(
+                mux_interop::NotifyCollectionChangedAction::Add, newItems, nullptr, static_cast<int>(index), -1));
+        }
+
     public:
         event mux_interop::NotifyCollectionChangedEventHandler^ CollectionChanged
         {
@@ -1006,6 +1021,30 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifyText(L"b,c,a", JoinItems(view->GetView()));
             view->Append(Str(L"d"));
             VerifyText(L"b,c,a,d", source->Joined());
+
+            LOG_OUTPUT(L"A two-item Add is projected as two insertions, during which an item in neither the source nor the change is not found.");
+            auto rangeObservations = std::make_shared<std::vector<std::pair<HRESULT, bool>>>();
+            auto rangeToken = view->VectorChanged += ref new wfc::VectorChangedEventHandler<Platform::Object^>(
+                [rangeObservations](wfc::IObservableVector<Platform::Object^>^ sender, wfc::IVectorChangedEventArgs^)
+            {
+                bool missingFound = true;
+                const HRESULT indexOfHr = CaptureHResult([&]()
+                {
+                    unsigned int missingIndex = 0;
+                    missingFound = sender->IndexOf(Str(L"q"), &missingIndex);
+                });
+                rangeObservations->emplace_back(indexOfHr, missingFound);
+            });
+            const HRESULT rangeHr = CaptureHResult([&]() { source->InsertRange(1, { L"x", L"y" }); });
+            view->VectorChanged -= rangeToken;
+            VERIFY_ARE_EQUAL(S_OK, rangeHr);
+            VerifyText(L"b,x,y,c,a,d", source->Joined());
+            VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(rangeObservations->size()));
+            for (const auto& observation : *rangeObservations)
+            {
+                VERIFY_ARE_EQUAL(S_OK, observation.first);
+                VERIFY_IS_FALSE(observation.second);
+            }
         });
     }
 

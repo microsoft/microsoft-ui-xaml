@@ -21,11 +21,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(VerifyNullableCustomPropertiesReadMarkupText)
-            TEST_METHOD_PROPERTY(L"Description", L"For each nullable (IReference) custom dependency property of a custom control, a value set as XAML attribute text is kept as text and converted to the property's value type when read (Boolean, Int32, Int64, Single, TimeSpan, Point, Size, Rect, Color, Duration, CornerRadius, Thickness, GridLength, KeyTime, RepeatBehavior, Visibility); FontWeight text is rejected; a GridLength property set from markup reads back the parsed value.")
+            TEST_METHOD_PROPERTY(L"Description", L"For each nullable (IReference) custom dependency property of a custom control, a value set as XAML attribute text is kept as text and converted to the property's value type when read (Boolean, Int32, Int64, Single, TimeSpan, Point, Size, Rect, Color, Duration, CornerRadius, Thickness, GridLength, KeyTime, RepeatBehavior, Visibility); FontWeight text is rejected; values taken from static resources (Boolean, Double, Int32, GridLength, FontWeight) are read back through the nullable properties; a GridLength property set from markup reads back the parsed value.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyCustomPropertiesUnboxNullAndOtherStoredValues)
-            TEST_METHOD_PROPERTY(L"Description", L"Custom attached properties of value types invoke their changed callback when a value is replaced by null; values stored through XamlBindingHelper.SetPropertyFrom* on custom Duration, RepeatBehavior, KeyTime and FontFamily properties read back converted, while a number on a FontWeight property and an Int32 on a DateTime property fail to read; a TextRange property reads its default.")
+            TEST_METHOD_PROPERTY(L"Description", L"Custom attached properties of value types (including TextRange) invoke their changed callback when a value is replaced by null; values stored through XamlBindingHelper.SetPropertyFrom* on custom Duration, RepeatBehavior, KeyTime and FontFamily properties read back converted, while a number on a FontWeight property and an Int32 on a DateTime property fail to read; a TextRange property reads its default.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyConvertValueResultsForCoreCreatedValues)
