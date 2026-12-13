@@ -105,6 +105,7 @@
     <ClInclude Include="graphics\rendering\BrushTests.h" />
     <ClInclude Include="graphics\rendering\ColorStringTests.h" />
     <ClInclude Include="graphics\rendering\CaretBrowsingAutomationIntegrationTests.h" />
+    <ClInclude Include="graphics\rendering\GeometryMathBoundaryTests.h" />
     <ClInclude Include="graphics\rendering\CaretBrowsingTests.h" />
     <ClInclude Include="graphics\rendering\ChromeFocusRectangleTests.h" />
     <ClInclude Include="graphics\rendering\ColorTextTests.h" />
@@ -195,6 +196,11 @@
     <ClInclude Include="text\FloatieContextMenuTests.h" />
     <ClInclude Include="text\HyperlinkInTextTests.h" />
     <ClInclude Include="text\InputScopeTests.h" />
+    <ClInclude Include="printing\RichTextBlockOverflowPrintIntegrationTests.h" />
+    <ClInclude Include="printing\TextPrintPreviewHarness.h" />
+    <ClInclude Include="text\CharacterSpacingShapingTests.h" />
+    <ClInclude Include="text\GlyphsElementIntegrationTests.h" />
+    <ClInclude Include="text\HyperlinkCaretFocusIntegrationTests.h" />
     <ClInclude Include="text\MisspellingWavyLinesTests.h" />
     <ClInclude Include="text\PasswordBoxTests.h" />
     <ClInclude Include="text\RichEditBoxTOMTests.h" />
@@ -204,6 +210,10 @@
     <ClInclude Include="text\TextBoxHeaderTests.h" />
     <ClInclude Include="text\TextBoxkeyInput.h" />
     <ClInclude Include="text\TextBoxPointerTests.h" />
+    <ClInclude Include="text\TextIntegrationTestHelpers.h" />
+    <ClInclude Include="text\TextSelectionInputRoutingIntegrationTests.h" />
+    <ClInclude Include="text\TextSelectionKeyboardRoutingIntegrationTests.h" />
+    <ClInclude Include="text\TextSelectionWordBreakIntegrationTests.h" />
     <ClInclude Include="text\TextBoxScrollingTests.h" />
     <ClInclude Include="text\TextBoxSelectionTests.h" />
     <ClInclude Include="text\TextControlsExpansionTests.h" />
@@ -286,6 +296,7 @@
     <ClCompile Include="graphics\rendering\ThemeShadowTests.cpp" />
     <ClCompile Include="graphics\rendering\CaretBrowsingTests.cpp" />
     <ClCompile Include="graphics\rendering\CaretBrowsingAutomationIntegrationTests.cpp" />
+    <ClCompile Include="graphics\rendering\GeometryMathBoundaryTests.cpp" />
     <ClCompile Include="graphics\rendering\PlaneProjectionTests.cpp" />
     <ClCompile Include="graphics\rendering\FontFamilyModelTests.cpp" />
     <ClCompile Include="graphics\SwapChain\SwapChainPanelTests.cpp" />
@@ -342,6 +353,10 @@
     <ClCompile Include="shell\BlockingAppFocusTests.cpp" />
     <ClCompile Include="shell\LockScreenTests.cpp" />
     <ClCompile Include="shell\StartMenuTests.cpp" />
+    <ClCompile Include="printing\RichTextBlockOverflowPrintIntegrationTests.cpp" />
+    <ClCompile Include="text\CharacterSpacingShapingTests.cpp" />
+    <ClCompile Include="text\GlyphsElementIntegrationTests.cpp" />
+    <ClCompile Include="text\HyperlinkCaretFocusIntegrationTests.cpp" />
     <ClCompile Include="shell\ThemingTests.cpp" />
     <ClCompile Include="stowed\StowedExceptionTests.cpp" />
     <ClCompile Include="text\ContextMenuTests.cpp" />
@@ -355,6 +370,9 @@
     <ClCompile Include="text\TextControlsSizingTests.cpp" />
     <ClCompile Include="text\HyperlinkInTextTests.cpp" />
     <ClCompile Include="text\TextBoxHeaderTests.cpp" />
+    <ClCompile Include="text\TextSelectionInputRoutingIntegrationTests.cpp" />
+    <ClCompile Include="text\TextSelectionKeyboardRoutingIntegrationTests.cpp" />
+    <ClCompile Include="text\TextSelectionWordBreakIntegrationTests.cpp" />
     <ClCompile Include="text\TextFontFallBack.cpp" />
     <ClCompile Include="text\RtblHasContentOverflow.cpp" />
     <ClCompile Include="text\TextBidiTests.cpp" />

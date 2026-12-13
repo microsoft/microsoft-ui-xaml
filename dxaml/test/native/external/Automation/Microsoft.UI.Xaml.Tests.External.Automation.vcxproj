@@ -43,6 +43,7 @@
     <ClInclude Include="automationpeer\FullDescriptionIntegrationTests.h" />
     <ClInclude Include="automationpeer\HeadingLevelIntegrationTests.h" />
     <ClInclude Include="automationpeer\HyperlinkAutomationPeerIntegrationTests.h" />
+    <ClInclude Include="automationpeer\HyperlinkAutomationPeerPropertiesIntegrationTests.h" />
     <ClInclude Include="automationpeer\IsDataValidForFormIntegrationTests.h" />
     <ClInclude Include="automationpeer\IsDialogIntegrationTests.h" />
     <ClInclude Include="automationpeer\IsPeripheralIntegrationTests.h" />
@@ -74,6 +75,7 @@
     <ClCompile Include="automationpeer\AutomationPeerIntegrationTests.cpp" />
     <ClCompile Include="automationpeer\AnnotationsIntegrationTests.cpp" />
     <ClCompile Include="automationpeer\HyperlinkAutomationPeerIntegrationTests.cpp" />
+    <ClCompile Include="automationpeer\HyperlinkAutomationPeerPropertiesIntegrationTests.cpp" />
     <ClCompile Include="automationpeer\LandmarksIntegrationTests.cpp" />
     <ClCompile Include="automationpeer\IsPeripheralIntegrationTests.cpp" />
     <ClCompile Include="automationpeer\IsDataValidForFormIntegrationTests.cpp" />
