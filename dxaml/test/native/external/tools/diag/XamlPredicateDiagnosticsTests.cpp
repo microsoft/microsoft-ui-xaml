@@ -161,6 +161,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             bool contractMajorIsKnown = false;
             bool contractMajorMinorIsKnown = false;
             bool absentContractIsKnown = true;
+            // The highest installed major version N of the contract, so that version arguments discriminate:
+            // N and N.0 are present, N.65535 and 65535 are not.
+            unsigned short highestMajor = 0;
+            bool highestMajorIsKnown = false;
+            bool highestMajorZeroIsKnown = false;
+            bool highestMajorMaxMinorIsKnown = true;
+            bool maxMajorIsKnown = true;
+            bool maxMajorZeroIsKnown = true;
             RunOnUIThread([&]()
             {
                 using ::Windows::Foundation::Metadata::ApiInformation;
@@ -169,12 +177,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 contractMajorIsKnown = ApiInformation::IsApiContractPresent(ref new Platform::String(c_presentContract), 1);
                 contractMajorMinorIsKnown = ApiInformation::IsApiContractPresent(ref new Platform::String(c_presentContract), 1, 0);
                 absentContractIsKnown = ApiInformation::IsApiContractPresent(ref new Platform::String(c_absentContract), 1);
+
+                auto contract = ref new Platform::String(c_presentContract);
+                while (highestMajor < 1000 && ApiInformation::IsApiContractPresent(contract, static_cast<unsigned short>(highestMajor + 1)))
+                {
+                    ++highestMajor;
+                }
+                highestMajorIsKnown = ApiInformation::IsApiContractPresent(contract, highestMajor);
+                highestMajorZeroIsKnown = ApiInformation::IsApiContractPresent(contract, highestMajor, 0);
+                highestMajorMaxMinorIsKnown = ApiInformation::IsApiContractPresent(contract, highestMajor, 65535);
+                maxMajorIsKnown = ApiInformation::IsApiContractPresent(contract, 65535);
+                maxMajorZeroIsKnown = ApiInformation::IsApiContractPresent(contract, 65535, 0);
             });
             VERIFY_IS_TRUE(presentPropertyIsKnown, L"Precondition: ApiInformation reports Uri.Host.");
             VERIFY_IS_FALSE(absentPropertyIsKnown, L"Precondition: ApiInformation does not report the made-up property.");
             VERIFY_IS_TRUE(contractMajorIsKnown, L"Precondition: ApiInformation reports UniversalApiContract 1.");
             VERIFY_IS_TRUE(contractMajorMinorIsKnown, L"Precondition: ApiInformation reports UniversalApiContract 1.0.");
             VERIFY_IS_FALSE(absentContractIsKnown, L"Precondition: ApiInformation does not report the made-up contract.");
+            LOG_OUTPUT(L"Highest installed UniversalApiContract major version: %u", static_cast<unsigned int>(highestMajor));
+            VERIFY_IS_TRUE(highestMajor >= 1 && highestMajor < 1000, L"Precondition: a highest installed major version was found.");
+            VERIFY_IS_TRUE(highestMajorIsKnown, L"Precondition: ApiInformation reports the highest major version.");
+            VERIFY_IS_TRUE(highestMajorZeroIsKnown, L"Precondition: ApiInformation reports the highest major version with minor 0.");
+            VERIFY_IS_FALSE(highestMajorMaxMinorIsKnown, L"Precondition: ApiInformation does not report the highest major version with minor 65535.");
+            VERIFY_IS_FALSE(maxMajorIsKnown, L"Precondition: ApiInformation does not report major version 65535.");
+            VERIFY_IS_FALSE(maxMajorZeroIsKnown, L"Precondition: ApiInformation does not report version 65535.0.");
+            const auto highestMajorText = std::to_wstring(highestMajor);
 
             const auto propertyPresentInstance = CreateTemporaryInstance(c_isPropertyPresent);
             const auto propertyNotPresentInstance = CreateTemporaryInstance(c_isPropertyNotPresent);
@@ -193,6 +220,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifyPair(contractPresent, contractNotPresent, { c_presentContract, L"1" }, contractMajorIsKnown);
             VerifyPair(contractPresent, contractNotPresent, { c_presentContract, L"1", L"0" }, contractMajorMinorIsKnown);
             VerifyPair(contractPresent, contractNotPresent, { c_absentContract, L"1" }, absentContractIsKnown);
+
+            LOG_OUTPUT(L"Contract predicates: the version arguments are honored.");
+            VerifyPair(contractPresent, contractNotPresent, { c_presentContract, highestMajorText }, highestMajorIsKnown);
+            VerifyPair(contractPresent, contractNotPresent, { c_presentContract, highestMajorText, L"0" }, highestMajorZeroIsKnown);
+            VerifyPair(contractPresent, contractNotPresent, { c_presentContract, highestMajorText, L"65535" }, highestMajorMaxMinorIsKnown);
+            VerifyPair(contractPresent, contractNotPresent, { c_presentContract, L"65535" }, maxMajorIsKnown);
+            VerifyPair(contractPresent, contractNotPresent, { c_presentContract, L"65535", L"0" }, maxMajorZeroIsKnown);
         }
 
         void XamlPredicateDiagnosticsTests::PropertyAndApiContractPredicatesRejectWrongArgumentCounts()

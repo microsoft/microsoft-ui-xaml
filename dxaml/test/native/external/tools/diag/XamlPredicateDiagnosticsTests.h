@@ -28,7 +28,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_CLEANUP(TestCleanup)
 
             BEGIN_TEST_METHOD(PropertyAndApiContractPredicatesMatchApiInformation)
-                TEST_METHOD_PROPERTY(L"Description", L"Validates the conditional XAML predicates IsPropertyPresent, IsPropertyNotPresent, IsApiContractPresent and IsApiContractNotPresent (created through XAML Diagnostics): for a present and an absent property, and for a present contract by major version, by major and minor version, and an absent contract, each predicate returns what Windows.Foundation.Metadata.ApiInformation reports (the NotPresent predicates the negation).")
+                TEST_METHOD_PROPERTY(L"Description", L"Validates the conditional XAML predicates IsPropertyPresent, IsPropertyNotPresent, IsApiContractPresent and IsApiContractNotPresent (created through XAML Diagnostics): for a present and an absent property, and for a present contract by major version and by major and minor version (including versions above the installed one, so the version arguments must be honored), and an absent contract, each predicate returns what Windows.Foundation.Metadata.ApiInformation reports (the NotPresent predicates the negation).")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
