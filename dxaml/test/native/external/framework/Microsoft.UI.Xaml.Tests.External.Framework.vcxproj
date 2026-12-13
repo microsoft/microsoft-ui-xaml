@@ -172,6 +172,7 @@
     <ClInclude Include="dataBinding\tests\DefaultValueConverterIntegrationTests.h" />
     <ClInclude Include="deferral\VisualStateGroupCollectionCustomWriterBasicTests.h" />
     <ClInclude Include="flyweight\FlyweightTests.h" />
+    <ClInclude Include="FrameworkTestHelpers.h" />
     <ClInclude Include="layering\Layering.CustomTypes.h" />
     <ClInclude Include="layering\FrameworkElementExTests.h" />
     <ClInclude Include="layering\InteractionTests.h" />
@@ -197,6 +198,7 @@
     <ClInclude Include="parser\tests\ConditionalXamlTests.h" />
     <ClInclude Include="parser\tests\ParserIntegrationTests.h" />
     <ClInclude Include="parser\tests\CollectionInitializationStringIntegrationTests.h" />
+    <ClInclude Include="parser\tests\StringConversionsCoverageIntegrationTests.h" />
     <ClInclude Include="parser\tests\XamlNodeStreamValidationTests.h" />
     <ClInclude Include="parser\tests\XClassPeerTypeTests.h" />
     <ClInclude Include="parser\tests\MarkupExtensionParsingIntegrationTests.h" />
@@ -207,6 +209,7 @@
     <ClInclude Include="propertySystem\Tests\MyButton.h" />
     <ClInclude Include="propertySystem\Tests\PropertySystemIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\PropertyMetadataFactoryIntegrationTests.h" />
+    <ClInclude Include="propertySystem\Tests\ValueBoxerCoverageIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\EnumBoxingIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\PropertyDefaultValueIntegrationTests.h" />
     <ClInclude Include="propertySystem\Tests\SizeHelperIntegrationTests.h" />
@@ -303,6 +306,7 @@
     <ClCompile Include="parser\tests\ConditionalXamlTests.cpp" />
     <ClCompile Include="parser\tests\ParserIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\CollectionInitializationStringIntegrationTests.cpp" />
+    <ClCompile Include="parser\tests\StringConversionsCoverageIntegrationTests.cpp" />
     <ClCompile Include="parser\tests\XamlNodeStreamValidationTests.cpp" />
     <ClCompile Include="parser\tests\XClassPeerTypeTests.cpp" />
     <ClCompile Include="parser\tests\MarkupExtensionParsingIntegrationTests.cpp" />
@@ -312,6 +316,7 @@
     <ClCompile Include="peers\tests\PeerIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertySystemIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertyMetadataFactoryIntegrationTests.cpp" />
+    <ClCompile Include="propertySystem\Tests\ValueBoxerCoverageIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\EnumBoxingIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\PropertyDefaultValueIntegrationTests.cpp" />
     <ClCompile Include="propertySystem\Tests\SizeHelperIntegrationTests.cpp" />
