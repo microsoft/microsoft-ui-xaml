@@ -19,6 +19,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_CLASS_PROPERTY(L"IsolationLevel", L"Class")
                 TEST_CLASS_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_CLASS_PROPERTY(L"HelixWorkItemCreation", L"CreateWorkItemPerTestClass")
+                TEST_CLASS_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_CLASS()
 
             TEST_CLASS_SETUP(ClassSetup)

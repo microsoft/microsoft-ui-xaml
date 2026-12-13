@@ -44,7 +44,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ThemeChangeLosingFallbackThemeResourceKeepsValue)
-            TEST_METHOD_PROPERTY(L"Description", L"On both parser routes, a binding that shows its FallbackValue, given as a {ThemeResource}, keeps showing the last resolved value without throwing when the element's theme changes to a theme dictionary that no longer contains the key.")
+            TEST_METHOD_PROPERTY(L"Description", L"On both parser routes, a binding that shows its FallbackValue, given as a {ThemeResource}, keeps showing the last resolved value without throwing when the element's theme changes to a theme dictionary that no longer contains the key, while a sibling binding whose key exists in the new theme follows the change.")
         END_TEST_METHOD()
     };
 

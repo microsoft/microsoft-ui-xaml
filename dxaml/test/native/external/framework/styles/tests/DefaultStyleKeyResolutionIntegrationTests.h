@@ -24,7 +24,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(UnusableGenericXamlOverrideFallsBackToBuiltInStyles)
-            TEST_METHOD_PROPERTY(L"Description", L"When the generic.xaml override path (the hook behind the Microsoft.UI.Xaml.Controls generic.xaml lookup) names a package resource that has no readable XAML file (an indexed file that is not deployed, an embedded resource without a file path, or a deployed file that is not an indexed resource), controls still get the built-in default style: same template target type, template root type and default Background as before the override.")
+            TEST_METHOD_PROPERTY(L"Description", L"When the generic.xaml override path (the hook behind the Microsoft.UI.Xaml.Controls generic.xaml lookup) names a package resource-index entry that has no readable file (an entry whose file is not deployed with the test package, and an entry embedded in the resource index without a file path; precondition: no package file exists at either URI), controls still get the built-in default style: same template target type, template root type and default Background as before the override.")
         END_TEST_METHOD()
     };
 

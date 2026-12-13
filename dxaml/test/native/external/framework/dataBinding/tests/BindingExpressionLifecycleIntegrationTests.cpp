@@ -721,6 +721,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         CollectionViewSource^ viewSource = nullptr;
         BindingExpression^ sourceExpression = nullptr;
         BindingExpression^ viewExpression = nullptr;
+        Platform::WeakReference sourceTargetWeak;
+        Platform::WeakReference viewTargetWeak;
 
         RunOnUIThreadChecked(L"Bind two detached TextBlocks", [&]()
         {
@@ -751,6 +753,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             viewExpression = viewTarget->GetBindingExpression(FrameworkElement::TagProperty);
             VERIFY_IS_NOT_NULL(sourceExpression);
             VERIFY_IS_NOT_NULL(viewExpression);
+            sourceTargetWeak = Platform::WeakReference(sourceTarget);
+            viewTargetWeak = Platform::WeakReference(viewTarget);
         });
 
         // Let XAML finish releasing the targets.
@@ -767,6 +771,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 source = nullptr;
             });
 
+            VERIFY_IS_NULL(sourceTargetWeak.Resolve<TextBlock>(), L"The first target element no longer exists.");
+            VERIFY_IS_NULL(viewTargetWeak.Resolve<TextBlock>(), L"The second target element no longer exists.");
+
             source->Tag = L"third";
             auto items = ref new Platform::Collections::Vector<Platform::Object^>();
             items->Append(L"other item");
@@ -774,7 +781,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             VERIFY_IS_TRUE(AreSameObject(source, sourceExpression->DataItem), L"The expression still reports its source.");
             VERIFY_IS_NOT_NULL(viewExpression->DataItem, L"The CollectionViewSource expression still reports a data item.");
-            LOG_OUTPUT(L"Source changes after the targets were released were ignored without an exception.");
         });
         TestServices::WindowHelper->WaitForIdle();
     }

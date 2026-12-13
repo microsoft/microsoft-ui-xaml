@@ -286,8 +286,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     L"<Grid.Resources>"
                     L"<RotateTransform x:Key='TemplateRotation' Angle='5'/>"
                     L"<SolidColorBrush x:Key='TemplateBrush' Color='Red'/>"
+                    L"<Style x:Key='TemplateStyle' TargetType='Border'><Setter Property='Height' Value='12'/></Style>"
                     L"<DataTemplate x:Key='Template'>"
-                    L"<Border Width='10' Height='10' RenderTransform='{ThemeResource TemplateRotation}' Background='{ThemeResource TemplateBrush}'/>"
+                    L"<Border Width='10' Style='{ThemeResource TemplateStyle}' RenderTransform='{ThemeResource TemplateRotation}' Background='{ThemeResource TemplateBrush}'/>"
                     L"</DataTemplate>"
                     L"</Grid.Resources></Grid>"));
 
@@ -311,6 +312,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
                 auto expectedRotation = definitions->Resources->Lookup(StringReference(L"TemplateRotation"));
                 auto expectedBrush = definitions->Resources->Lookup(StringReference(L"TemplateBrush"));
+                auto expectedStyle = definitions->Resources->Lookup(StringReference(L"TemplateStyle"));
 
                 VERIFY_IS_TRUE(VisualTreeHelper::GetChildrenCount(host) > 0, L"The template must have been applied.");
                 auto presenter = VisualTreeHelper::GetChild(host, 0);
@@ -328,6 +330,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_IS_NOT_NULL(brush, L"Background must resolve to the template's brush resource.");
                 VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Red, brush->Color);
                 VERIFY_IS_TRUE(AreSameObject(expectedBrush, brush), L"The template content gets the defining dictionary's brush.");
+
+                VERIFY_IS_NOT_NULL(border->Style, L"Style must resolve to the template's Style resource.");
+                VERIFY_IS_TRUE(AreSameObject(expectedStyle, border->Style), L"The template content gets the defining dictionary's Style.");
+                VERIFY_ARE_EQUAL(12.0, border->Height, L"The resolved Style is applied.");
             });
             TestServices::WindowHelper->WaitForIdle();
         }

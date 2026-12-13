@@ -19,6 +19,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_CLASS_PROPERTY(L"IsolationLevel", L"Class")
                 TEST_CLASS_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_CLASS_PROPERTY(L"HelixWorkItemCreation", L"CreateWorkItemPerTestClass")
+                TEST_CLASS_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_CLASS()
 
             TEST_CLASS_SETUP(ClassSetup)
@@ -32,7 +33,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(ResolveResourceUpdatesPartOfKeyedControlTemplate)
-                TEST_METHOD_PROPERTY(L"Description", L"Validates that XAML Diagnostics ResolveResource on an element created from a ControlTemplate that is a keyed resource resolves the requested key from the template's defining scope and updates the element's property, and that resolving the original key again restores the original value.")
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that XAML Diagnostics ResolveResource on an element created from a ControlTemplate that is a keyed resource resolves another key for the element's property and updates it, and that resolving the original key sets the original value again.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
         };

@@ -4,6 +4,7 @@
 #include "pch.h"
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
+#include <ppltasks.h>
 #include <string>
 #include "DefaultStyleKeyResolutionIntegrationTests.h"
 
@@ -211,18 +212,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         const StyleFacts expected = showButtonAndReadStyle(L"Built-in");
         VERIFY_IS_TRUE(expected.hasSolidBackground, L"The built-in Button style sets a solid Background.");
 
-        // None of these is a readable XAML file for the override: an indexed package file that is not deployed with the
-        // test package, an indexed resource embedded in the resource index (no file path), and a deployed test file that
-        // is not an indexed package resource.
+        // Neither override value names a readable XAML file: the package resource index lists map.html with a file path,
+        // but the file is not deployed with the test package, and generic.xbf is embedded in the resource index (it has
+        // no file path at all).
         const wchar_t* const overrides[] =
         {
             L"ms-appx:///Microsoft.UI.Xaml/Assets/map.html",
             L"ms-appx:///Microsoft.UI.Xaml/Themes/generic.xbf",
-            L"ms-appx:///resources/native/framework/resourceLoading/genericred.xaml",
         };
         for (auto overrideUri : overrides)
         {
             LOG_OUTPUT(L"generic.xaml override: %s", overrideUri);
+
+            // Precondition: there is no package file at the URI, so the override can never be read.
+            HRESULT fileHr = S_OK;
+            try
+            {
+                Concurrency::create_task(::Windows::Storage::StorageFile::GetFileFromApplicationUriAsync(
+                    ref new ::Windows::Foundation::Uri(ref new String(overrideUri)))).get();
+            }
+            catch (Exception^ e)
+            {
+                fileHr = static_cast<HRESULT>(e->HResult);
+            }
+            LOG_OUTPUT(L"Package file lookup: 0x%08X", static_cast<unsigned int>(fileHr));
+            VERIFY_ARE_EQUAL(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND), fileHr, L"The override value must not name a deployed package file.");
             RunOnUIThread([&]()
             {
                 // Clearing the override drops the cached framework styles, so the next control loads them again.

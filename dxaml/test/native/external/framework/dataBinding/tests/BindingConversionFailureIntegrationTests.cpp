@@ -691,17 +691,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         {
             Grid^ root = nullptr;
             Microsoft::UI::Xaml::Shapes::Rectangle^ rectangle = nullptr;
+            Microsoft::UI::Xaml::Shapes::Rectangle^ control = nullptr;
             RunOnUIThreadChecked(L"Load", [&]()
             {
                 // The binding has no source, so it shows its FallbackValue, a theme resource defined for both themes.
                 root = safe_cast<Grid^>(XamlReader::Load(
                     L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' RequestedTheme='Light'>"
                     L"<Grid.Resources><ResourceDictionary><ResourceDictionary.ThemeDictionaries>"
-                    L"<ResourceDictionary x:Key='Light'><SolidColorBrush x:Key='FallbackBrush' Color='Red'/></ResourceDictionary>"
-                    L"<ResourceDictionary x:Key='Dark'><SolidColorBrush x:Key='FallbackBrush' Color='Blue'/></ResourceDictionary>"
+                    L"<ResourceDictionary x:Key='Light'><SolidColorBrush x:Key='FallbackBrush' Color='Red'/><SolidColorBrush x:Key='ControlBrush' Color='Red'/></ResourceDictionary>"
+                    L"<ResourceDictionary x:Key='Dark'><SolidColorBrush x:Key='FallbackBrush' Color='Blue'/><SolidColorBrush x:Key='ControlBrush' Color='Blue'/></ResourceDictionary>"
                     L"</ResourceDictionary.ThemeDictionaries></ResourceDictionary></Grid.Resources>"
-                    L"<Rectangle x:Name='rectangle' Width='10' Height='10' Fill='{Binding NoSuchPath, FallbackValue={ThemeResource FallbackBrush}}'/></Grid>"));
+                    L"<StackPanel>"
+                    L"<Rectangle x:Name='rectangle' Width='10' Height='10' Fill='{Binding NoSuchPath, FallbackValue={ThemeResource FallbackBrush}}'/>"
+                    L"<Rectangle x:Name='control' Width='10' Height='10' Fill='{Binding NoSuchPath, FallbackValue={ThemeResource ControlBrush}}'/>"
+                    L"</StackPanel></Grid>"));
                 rectangle = safe_cast<Microsoft::UI::Xaml::Shapes::Rectangle^>(root->FindName(L"rectangle"));
+                control = safe_cast<Microsoft::UI::Xaml::Shapes::Rectangle^>(root->FindName(L"control"));
                 TestServices::WindowHelper->WindowContent = root;
             });
             TestServices::WindowHelper->WaitForIdle();
@@ -725,10 +730,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 auto release = wil::scope_exit([&]()
                 {
                     rectangle = nullptr;
+                    control = nullptr;
                     root = nullptr;
                 });
 
                 VERIFY_ARE_EQUAL(ElementTheme::Dark, root->ActualTheme, L"The theme change happened.");
+                auto controlBrush = dynamic_cast<SolidColorBrush^>(control->Fill);
+                VERIFY_IS_NOT_NULL(controlBrush);
+                VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Blue, controlBrush->Color, L"Positive control: a FallbackValue theme resource that exists in Dark follows the theme change.");
                 auto after = dynamic_cast<SolidColorBrush^>(rectangle->Fill);
                 VERIFY_IS_NOT_NULL(after, L"The binding still shows a brush.");
                 LOG_OUTPUT(L"Fill after the theme change: A=%u R=%u G=%u B=%u", after->Color.A, after->Color.R, after->Color.G, after->Color.B);

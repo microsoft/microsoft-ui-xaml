@@ -48,7 +48,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ExpressionKeptAfterTargetReleaseIgnoresSourceChanges)
-            TEST_METHOD_PROPERTY(L"Description", L"A BindingExpression that the app keeps after releasing its target element stays inert: while the target is alive a source change updates it, and after the target is gone, changes of a DependencyObject source property and of a CollectionViewSource's Source are ignored without throwing, and the expressions still report their DataItem.")
+            TEST_METHOD_PROPERTY(L"Description", L"Binding expressions that the app keeps after releasing their target elements: while a target is alive a source change updates it; once the target elements no longer exist, changing a DependencyObject source property and a CollectionViewSource's Source does not throw, and the expressions still report their DataItem.")
         END_TEST_METHOD()
     };
 

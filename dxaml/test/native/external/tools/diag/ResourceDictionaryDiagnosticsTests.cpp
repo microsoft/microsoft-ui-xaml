@@ -98,7 +98,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
             auto releaseUri = wil::scope_exit([&]()
             {
-                RunOnUIThread([&]() { uri = nullptr; });
+                try
+                {
+                    RunOnUIThread([&]() { uri = nullptr; });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to release the Uri on the UI thread.");
+                }
             });
             const auto uriHandle = GetInstanceHandle(uri);
             const auto expectedColor = MakeColor(0xFF, 0x00, 0x00, 0xFF);
@@ -168,11 +175,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             xaml_controls::Border^ part = nullptr;
             auto releaseElements = wil::scope_exit([&]()
             {
-                RunOnUIThread([&]()
+                try
                 {
-                    part = nullptr;
-                    button = nullptr;
-                });
+                    RunOnUIThread([&]()
+                    {
+                        part = nullptr;
+                        button = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to release the elements on the UI thread.");
+                }
             });
             RunOnUIThread([&]()
             {

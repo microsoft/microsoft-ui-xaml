@@ -368,6 +368,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             UserControl^ root = nullptr;
             Border^ border = nullptr;
             VisualStateGroup^ group = nullptr;
+            Platform::WeakReference releasedTargetWeak;
 
             RunStepOnUIThread(L"Load", [&]()
             {
@@ -394,6 +395,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VERIFY_ARE_EQUAL(33.0, releasedTarget->Width, L"Positive control: the added setter applies to its target.");
                 VERIFY_ARE_EQUAL(40.0, border->Height);
 
+                releasedTargetWeak = Platform::WeakReference(releasedTarget);
                 setter = nullptr;
                 releasedTarget = nullptr;
                 if (leaveInSameTurn)
@@ -418,6 +420,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
                 if (!leaveInSameTurn)
                 {
+                    VERIFY_IS_NULL(releasedTargetWeak.Resolve<Border>(), L"The released target element no longer exists.");
                     VERIFY_IS_TRUE(VisualStateManager::GoToState(root, L"State2", false));
                     VerifyCurrentState(group, L"State2");
                     VERIFY_IS_TRUE(std::isnan(border->Height), L"Leaving State1 unapplies its other setter.");
