@@ -133,6 +133,30 @@ Describe 'Code coverage ETW / telemetry exclusion' {
         '}')                                          # 19
     Set-Content -Path (Join-Path $src 'Telemetry\T.cpp') -Encoding UTF8 -Value 'void H() { Log(); }'
     Set-Content -Path (Join-Path $src 'stacktrace.cpp') -Encoding UTF8 -Value 'void S() { Walk(); }'
+    Set-Content -Path (Join-Path $src 'p.cpp') -Encoding UTF8 -Value @(
+        'void P()',                                                                      # 1
+        '{',                                                                             # 2
+        '    auto scopeExit = wil::scope_exit([&] { TraceParseBegin(x); });',            # 3  scope_exit
+        '    auto endEvent = wil::scope_exit([&]',                                       # 4  scope_exit (multi-line)
+        '    {',                                                                         # 5
+        '        TraceLoggingWrite(',                                                    # 6
+        '            g_provider, "End");',                                               # 7
+        '    });',                                                                       # 8
+        '    auto cleanup = wil::scope_exit([&] { Release(); TraceParseBegin(L"z"); });', # 9  kept: not trace-only
+        '    if (XamlProfilerTracing::IsProfilerEnabled())',                             # 10 guard (cached ETW state)
+        '    {',                                                                         # 11
+        '        RenderingResourceDiagnostics::LogResourceCreated(kind);',               # 12
+        '    }',                                                                         # 13
+        '    if (!XamlProfilerTracing::IsProfilerEnabled())',                            # 14 kept: negated
+        '    {',                                                                         # 15
+        '        Other();',                                                              # 16
+        '    }',                                                                         # 17
+        '    if (XamlTelemetry::IsEnabled())',                                           # 18 guard
+        '        Log();',                                                                # 19
+        '    XamlProfilerTracing::CompNodeChildInserted(a,',                             # 20 call (2 lines)
+        '        b);',                                                                   # 21
+        '    DoWork();',                                                                 # 22
+        '}')                                                                             # 23
 
     $raw = Join-Path $root 'merged.raw.cobertura.xml'
     $bLines = '<line number="3" hits="1"/><line number="4" hits="1"/><line number="6" hits="0"/><line number="7" hits="0"/><line number="9" hits="1"/><line number="10" hits="1"/><line number="11" hits="1"/><line number="12" hits="0"/><line number="13" hits="0"/><line number="14" hits="1"/>'
@@ -196,5 +220,14 @@ Describe 'Code coverage ETW / telemetry exclusion' {
         ($rows | Measure-Object -Property TotalLines -Sum).Sum | Should Be 13
         Test-Path (Join-Path $plain 'excluded-lines.csv') | Should Be $true
         @(Import-Csv (Join-Path $plain 'excluded-lines.csv')).Count | Should Be 0
+    }
+
+    It 'recognizes trace-only scope_exit lambdas, profiler guards and profiler calls' {
+        $files = [WinUICoverage.CoverageFileFilter]::new([string[]]@('src/p.cpp', 'src/etw.man'), '^[A-Za-z]:[\\/]+(__w|a|_work)[\\/]+\d+[\\/]+s[\\/]+')
+        $filter = [WinUICoverage.TelemetryFilter]::new($root, [string[]]@('src/etw.man'), $files)
+        $lines = $filter.GetLines('C:\__w\1\s\src\p.cpp')
+        $rules = @{ ([WinUICoverage.TelemetryFilter]::ScopeExitRule) = 'S'; ([WinUICoverage.TelemetryFilter]::GuardRule) = 'G'; ([WinUICoverage.TelemetryFilter]::CallRule) = 'C' }
+        (@($lines.Keys | Sort-Object) | ForEach-Object { "$($_):$($rules[$lines[$_]])" }) -join ';' |
+            Should Be '3:S;4:S;5:S;6:S;7:S;8:S;10:G;11:G;12:G;13:G;18:G;19:G;20:C;21:C'
     }
 }

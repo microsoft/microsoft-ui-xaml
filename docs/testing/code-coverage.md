@@ -173,16 +173,20 @@ the same commit always gives the same result (`TelemetryFilter` in `CoverageTool
   `ETW/telemetry-only source file`;
 - **blocks guarded only by an ETW enabled check**, e.g.
   `if (EventEnabledApiFunctionCallStart()) { XamlTelemetry::PublicApiCall(...); }` in every
-  generated `*.g.cpp` (the `if` line, the braces and the body);
+  generated `*.g.cpp`, or `if (XamlProfilerTracing::IsProfilerEnabled()) { ... }` (the cached ETW
+  provider state; also `XamlProfilerTracing::IsEnabled()`, `XamlTelemetry::IsEnabled()`) - the `if`
+  line, the braces and the body;
 - **ETW / telemetry statements** (all of their lines): `TraceLoggingWrite` and friends,
-  `EventWrite*`, `XamlTelemetry::*`, `<Name>Telemetry::*`, MUXC's
+  `EventWrite*`, `XamlTelemetry::*`, `<Name>Telemetry::*`, `XamlProfilerTracing::*`, MUXC's
   `<NAME>_TRACE_INFO`/`_VERBOSE`/... macros, and `Trace<Event>(...)` / `EventWrite<Event>(...)`
-  for every `<event symbol="...">` in a tracked `*.man` manifest.
+  for every `<event symbol="...">` in a tracked `*.man` manifest;
+- **trace-only `wil::scope_exit` declarations** (all of their lines) whose lambda makes only such
+  calls, e.g. the stop event in `auto scopeExit = wil::scope_exit([&] { TraceApiPropertyGetValueStop(...); });`.
 
-The last two are listed line by line in `excluded-lines.csv` (DLL, file, line, hits, rule). Code
-that only looks like diagnostics but has other callers (e.g. `RenderingResourceDiagnostics`,
-`stacktrace.cpp`) still counts. On build 167129763 this left out 7,893 lines (4,951 of them
-covered): Combined line coverage 87.17% -> 87.54%. `Merge-CodeCoverage.ps1 -IncludeTelemetry`
+The last three are listed line by line in `excluded-lines.csv` (DLL, file, line, hits, rule). Code
+that only looks like diagnostics but has other callers (e.g. `RenderingResourceDiagnostics` outside an
+ETW guard, `stacktrace.cpp`) still counts. On nightly 167289611 this leaves out 8,316 lines (5,618 of them
+covered): Combined line coverage 88.57% -> 88.90%. `Merge-CodeCoverage.ps1 -IncludeTelemetry`
 counts telemetry like any other code; without a git checkout nothing is left out.
 
 ## Function coverage

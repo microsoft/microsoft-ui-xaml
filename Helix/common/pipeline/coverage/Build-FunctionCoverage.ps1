@@ -152,7 +152,7 @@ render();
 '@
 
 $title = [System.Net.WebUtility]::HtmlEncode($ReportName)
-$telemetryNote = if ($telemetryFilter) { 'ETW / telemetry code is left out (telemetry-only files, ETW-guarded blocks and ETW / telemetry statements; see excluded-lines.csv). ' } else { '' }
+$telemetryNote = if ($telemetryFilter) { 'ETW / telemetry code is left out (telemetry-only files, ETW-guarded blocks, ETW / telemetry statements and trace-only scope_exit declarations; see excluded-lines.csv). ' } else { '' }
 $html = $template.Replace('__TITLE__', $title).Replace('__TELEMETRY__', $telemetryNote).Replace('__SUMMARY__', $summaryJson).Replace('__DATA__', [WinUICoverage.FunctionCoverage]::ReportDataJson($result))
 $htmlPath = Join-Path $OutputDir (($ReportName -replace '[\\/:*?"<>|]', '_') + '.html')
 [System.IO.File]::WriteAllText($htmlPath, $html, (New-Object System.Text.UTF8Encoding($false)))

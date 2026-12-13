@@ -13,8 +13,8 @@
 #      never reported. Only source files tracked in git under -RepoRoot count: build output
 #      (BuildOutput\, obj\), restored NuGet packages and files outside the repo are excluded from
 #      every report and from the tab (listed in excluded-files.csv). ETW / telemetry code is left
-#      out too (telemetry-only files in excluded-files.csv, ETW-guarded blocks and ETW / telemetry
-#      statements in excluded-lines.csv) unless -IncludeTelemetry.
+#      out too (telemetry-only files in excluded-files.csv, ETW-guarded blocks, ETW / telemetry
+#      statements and trace-only scope_exit declarations in excluded-lines.csv) unless -IncludeTelemetry.
 #   3. New-CoverageHtmlReport.ps1 -> coverage-report.html with a Combined/MUX/MUXC drop-down.
 #   4. Build-CoverageTreeReport.ps1 -> one standalone tree report per view, named
 #      "<DLL> (build <BuildId>).html" (the date instead of the build id outside a pipeline).

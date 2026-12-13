@@ -49,8 +49,8 @@
 #
 # TELEMETRY: with -SourceRoot (a checkout of the built commit), ETW / telemetry code is left out
 # of every output above as well (CoverageTools.cs, TelemetryFilter): telemetry-only files (listed
-# in excluded-files.csv) and, in other files, blocks guarded only by an ETW enabled check and
-# ETW / telemetry statements (listed in excluded-lines.csv). It is decided from the source text
+# in excluded-files.csv) and, in other files, blocks guarded only by an ETW enabled check, ETW /
+# telemetry statements and trace-only scope_exit declarations (listed in excluded-lines.csv). It is decided from the source text
 # and the ETW manifests tracked in git, so the same commit always gives the same result.
 #
 # EXPERIMENTAL QUALITY.

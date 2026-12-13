@@ -86,31 +86,36 @@ namespace WinUICoverage
 
     // Leaves ETW / telemetry code out of the line and function coverage numbers. Decided only from
     // the source text at the built commit and the ETW manifests tracked in git, so the same commit
-    // always gives the same result. Three rules:
+    // always gives the same result. Four rules:
     //   file  - telemetry-only source files, by path (Telemetry\ folders, *TypeLogging.cpp/.h,
     //           MUXC's per-control <Name>Trace.h, XamlTelemetry.h/.cpp);
     //   guard - a block or statement guarded only by an ETW "enabled" check, e.g.
-    //           `if (EventEnabledApiFunctionCallStart()) { XamlTelemetry::PublicApiCall(...); }`;
+    //           `if (EventEnabledApiFunctionCallStart()) { XamlTelemetry::PublicApiCall(...); }` or
+    //           `if (XamlProfilerTracing::IsProfilerEnabled()) { ... }` (the cached ETW provider state);
     //   call  - an ETW / telemetry statement (all of its lines): TraceLoggingWrite and friends,
-    //           EventWrite*, XamlTelemetry::*, <Name>Telemetry::*, MUXC's <NAME>_TRACE_INFO/VERBOSE/...
-    //           macros, and Trace<Event>(...) / EventWrite<Event>(...) for every <event symbol="...">
-    //           declared in a tracked *.man manifest.
+    //           EventWrite*, XamlTelemetry::*, <Name>Telemetry::*, XamlProfilerTracing::*, MUXC's
+    //           <NAME>_TRACE_INFO/VERBOSE/... macros, and Trace<Event>(...) / EventWrite<Event>(...) for
+    //           every <event symbol="..."> declared in a tracked *.man manifest;
+    //   scope_exit - a `wil::scope_exit([...] { ... });` declaration whose lambda only makes such calls
+    //           (the "stop" event of a start/stop pair), all of its lines.
     public sealed class TelemetryFilter
     {
         public const string FileReason = "ETW/telemetry-only source file";
         public const string GuardRule = "guarded by an ETW enabled check";
         public const string CallRule = "ETW/telemetry statement";
+        public const string ScopeExitRule = "ETW/telemetry-only scope_exit";
 
         private static readonly Regex FileRule = new Regex(
             @"(^|/)[Tt]elemetry/|TypeLogging\.(cpp|h)$|/[A-Z]\w*Trace\.(h|cpp)$|(^|/)XamlTelemetry\.(h|cpp)$",
             RegexOptions.CultureInvariant);
         private static readonly Regex Guard = new Regex(
-            @"^\s*if\s*\(\s*(EventEnabled\w+|TraceLoggingProviderEnabled|\w*Trace(Logging)?\w*::\s*\w*IsEnabled\w*)\s*\(.*\)\s*\)\s*$",
+            @"^\s*if\s*\(\s*(EventEnabled\w+|TraceLoggingProviderEnabled|\w*Trace(Logging)?\w*::\s*\w*IsEnabled\w*|\w*(Tracing|Telemetry|Profiler)\w*::\s*Is\w*Enabled\w*)\s*\(.*\)\s*\)\s*$",
             RegexOptions.CultureInvariant);
         private static readonly Regex Call = new Regex(
-            @"^\s*(XamlTelemetry::\w+|TraceLogging(Write|ProviderWrite|WriteActivity)\w*|EventWrite\w*|[A-Z][A-Z0-9]*_TRACE_(INFO|VERBOSE|PERF|ERROR|WARNING|DBG)\w*|TraceLoggingRegister\w*)\s*\(",
+            @"^\s*(XamlTelemetry::\w+|XamlProfilerTracing::\w+|TraceLogging(Write|ProviderWrite|WriteActivity)\w*|EventWrite\w*|[A-Z][A-Z0-9]*_TRACE_(INFO|VERBOSE|PERF|ERROR|WARNING|DBG)\w*|TraceLoggingRegister\w*)\s*\(",
             RegexOptions.CultureInvariant);
         private static readonly Regex TelemetryClassCall = new Regex(@"^\s*(IFC\w*\()?\s*\w*Telemetry::\w+\s*\(", RegexOptions.CultureInvariant);
+        private static readonly Regex ScopeExit = new Regex(@"\bscope_exit\s*\(\s*\[[^\]]*\]\s*(\(\s*\)\s*)?(mutable\s*)?(noexcept\s*)?", RegexOptions.CultureInvariant);
         private static readonly Regex ManifestEvent = new Regex(@"<event\b[^>]*?\bsymbol=""(\w+)""", RegexOptions.CultureInvariant | RegexOptions.Singleline);
         private static readonly Regex StringLiteral = new Regex(@"""(\\.|[^""\\])*""", RegexOptions.CultureInvariant);
 
@@ -186,12 +191,14 @@ namespace WinUICoverage
             return removed;
         }
 
-        // Cheap pre-check: every rule needs one of these tokens on the line.
+        // Cheap pre-check: every rule except scope_exit needs one of these tokens on the line.
         private static bool MayBeTelemetry(string line)
         {
             return line.IndexOf("Trace", StringComparison.Ordinal) >= 0
                 || line.IndexOf("_TRACE_", StringComparison.Ordinal) >= 0
                 || line.IndexOf("Telemetry", StringComparison.Ordinal) >= 0
+                || line.IndexOf("Tracing", StringComparison.Ordinal) >= 0
+                || line.IndexOf("Profiler", StringComparison.Ordinal) >= 0
                 || line.IndexOf("EventEnabled", StringComparison.Ordinal) >= 0
                 || line.IndexOf("EventWrite", StringComparison.Ordinal) >= 0;
         }
@@ -210,6 +217,16 @@ namespace WinUICoverage
             while (i < src.Length)
             {
                 string line = src[i];
+                if (line.IndexOf("scope_exit", StringComparison.Ordinal) >= 0)
+                {
+                    int last = TelemetryScopeExitEnd(src, i);
+                    if (last >= 0)
+                    {
+                        for (int k = i; k <= last; k++) { tel[k + 1] = ScopeExitRule; }
+                        i = last + 1;
+                        continue;
+                    }
+                }
                 if (!MayBeTelemetry(line)) { i++; continue; }
                 if (Guard.IsMatch(line))
                 {
@@ -243,6 +260,62 @@ namespace WinUICoverage
                 }
                 i++;
             }
+        }
+
+        // Last line of a `... scope_exit([...] { <only ETW / telemetry calls> });` declaration that starts
+        // at line i, or -1 when line i has no such declaration (other code in the lambda, nested
+        // blocks, or no lambda body right after the capture list).
+        private int TelemetryScopeExitEnd(string[] src, int i)
+        {
+            Match m = ScopeExit.Match(src[i]);
+            if (!m.Success) { return -1; }
+            var text = new StringBuilder();
+            var lineEnds = new List<int>();
+            for (int j = i; j < Math.Min(i + 30, src.Length); j++)
+            {
+                string code = j == i ? src[j].Substring(m.Index + m.Length) : src[j];
+                int comment = code.IndexOf("//", StringComparison.Ordinal);
+                if (comment >= 0) { code = code.Substring(0, comment); }
+                text.Append(StringLiteral.Replace(code, "\"\"")).Append('\n');
+                lineEnds.Add(text.Length);
+            }
+            string t = text.ToString();
+            int open = t.IndexOf('{');
+            if (open < 0 || t.Substring(0, open).Trim().Length != 0) { return -1; }
+            int depth = 0, close = -1;
+            for (int q = open; q < t.Length && close < 0; q++)
+            {
+                if (t[q] == '{') { depth++; }
+                else if (t[q] == '}' && --depth == 0) { close = q; }
+            }
+            if (close < 0) { return -1; }
+            string body = t.Substring(open + 1, close - open - 1);
+            if (body.IndexOf('{') >= 0) { return -1; }
+            var statements = new List<string>();
+            int parens = 0, start = 0;
+            for (int q = 0; q < body.Length; q++)
+            {
+                if (body[q] == '(') { parens++; }
+                else if (body[q] == ')') { parens--; }
+                else if (body[q] == ';' && parens == 0) { statements.Add(body.Substring(start, q - start)); start = q + 1; }
+            }
+            statements.Add(body.Substring(start));
+            int calls = 0;
+            foreach (string s in statements)
+            {
+                string stmt = s.Replace('\n', ' ').Trim();
+                if (stmt.Length == 0) { continue; }
+                if (!IsCall(stmt)) { return -1; }
+                calls++;
+            }
+            if (calls == 0) { return -1; }
+            int semicolon = t.IndexOf(';', close);
+            int endOffset = semicolon >= 0 ? semicolon : close;
+            for (int k = 0; k < lineEnds.Count; k++)
+            {
+                if (endOffset < lineEnds[k]) { return i + k; }
+            }
+            return -1;
         }
 
         // Last line of the statement starting at line i (parentheses balanced, ends with ';' or ')').
