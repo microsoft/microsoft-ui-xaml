@@ -251,6 +251,61 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: call ConvertBack on CornerRadiusFilterConverters (Top filter and TopLeftValue filter) with values of the
+        //           types their Convert produces, then call Convert again on the same converters.
+        // Expected: ConvertBack is not supported: it fails with E_NOTIMPL instead of returning a value; afterwards Convert
+        //           still filters (Top keeps the top corners, scaled; TopLeftValue returns the top-left radius as a double).
+        // A failure means: the one-way converter silently returns a value from ConvertBack (a TwoWay binding would then
+        //           write a wrong value back to its source), or a failed ConvertBack corrupts the converter.
+        [TestMethod]
+        [TestProperty("Description", "Verifies CornerRadiusFilterConverter.ConvertBack is unsupported and leaves Convert working.")]
+        public void CornerRadiusFilterConverterConvertBackIsNotSupported()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var topConverter = new CornerRadiusFilterConverter() { Filter = CornerRadiusFilterKind.Top, Scale = 2 };
+                var topLeftConverter = new CornerRadiusFilterConverter() { Filter = CornerRadiusFilterKind.TopLeftValue };
+
+                VerifyConvertBackThrows(topConverter, new CornerRadius(12, 12, 0, 0), typeof(CornerRadius), "Top filter");
+                VerifyConvertBackThrows(topLeftConverter, 6.0, typeof(CornerRadius), "TopLeftValue filter");
+
+                object top = null;
+                object topLeft = null;
+                try
+                {
+                    top = topConverter.Convert(new CornerRadius(1, 2, 3, 4), typeof(CornerRadius), null, string.Empty);
+                    topLeft = topLeftConverter.Convert(new CornerRadius(1, 2, 3, 4), typeof(double), null, string.Empty);
+                }
+                catch (Exception e)
+                {
+                    Verify.Fail("Convert after ConvertBack threw " + e.GetType().Name + " 0x" + e.HResult.ToString("X8"));
+                }
+                Verify.AreEqual(new CornerRadius(2, 4, 0, 0), top, "Convert after ConvertBack still applies the Top filter and the scale");
+                Verify.AreEqual(1.0, topLeft, "Convert after ConvertBack still returns the top-left radius");
+            });
+        }
+
+        private static void VerifyConvertBackThrows(CornerRadiusFilterConverter converter, object value, Type targetType, string context)
+        {
+            object result = null;
+            Exception caught = null;
+            try
+            {
+                result = converter.ConvertBack(value, targetType, null, string.Empty);
+            }
+            catch (Exception e)
+            {
+                caught = e;
+            }
+            Verify.IsNotNull(caught, context + ": ConvertBack throws because the converter is one-way");
+            Verify.IsNull(result, context + ": ConvertBack returns no value");
+            if (caught != null)
+            {
+                Log.Comment($"{context}: ConvertBack threw {caught.GetType().Name} (HRESULT 0x{caught.HResult:X8})");
+                Verify.AreEqual(unchecked((int)0x80004001), caught.HResult, context + ": ConvertBack fails with E_NOTIMPL");
+            }
+        }
+
         // https://github.com/microsoft/microsoft-ui-xaml/issues/4320
         // Task 30789390: Re-enable AppBarToggleButton disabled test
         [TestMethod]

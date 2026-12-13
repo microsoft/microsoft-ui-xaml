@@ -17,6 +17,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1Tests.Presenter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1Tests.Recovery.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)NavigationViewTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationViewItemSeparatorStateTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BExpansionTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BItemPresentationTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BPaneMetricsTests.cs" />
