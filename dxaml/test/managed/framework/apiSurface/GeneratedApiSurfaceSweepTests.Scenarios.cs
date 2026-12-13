@@ -460,6 +460,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             var recorder = new ScenarioRecorder("DragDropEventArgs");
             var dragStarting = new EventCounter();
             var dragEnter = new EventCounter();
+            var drop = new EventCounter();
             var dropCompleted = new EventCounter();
             Border source = null, target = null;
             UIExecutor.Execute(() =>
@@ -489,7 +490,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
                     dragEnter.Signal();
                 };
                 target.DragOver += (s, e) => e.AcceptedOperation = global::Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
-                target.Drop += (s, e) => recorder.ReadMembers(e, "DragEventArgs (drop)");
+                target.Drop += (s, e) => { recorder.ReadMembers(e, "DragEventArgs (drop)"); drop.Signal(); };
                 var root = new StackPanel { Orientation = Orientation.Horizontal };
                 root.Children.Add(source);
                 root.Children.Add(target);
@@ -507,9 +508,11 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             {
                 TestServices.InputHelper.MouseButtonUp(target, 0, 0, MouseButton.Left);
             }
+            // DropCompleted can report DropResult=None without the target's Drop handler running, so require Drop itself.
+            recorder.Require("Drop raised on the drop target", WaitUntil(() => drop.Count >= 1));
             recorder.Require("DropCompleted raised on the drag source", WaitUntil(() => dropCompleted.Count >= 1));
 
-            recorder.Report(minimumPassed: 10, requiredLabels: new[] { "DragStartingEventArgs", "DragEventArgs (enter)", "DropCompletedEventArgs" });
+            recorder.Report(minimumPassed: 10, requiredLabels: new[] { "DragStartingEventArgs", "DragEventArgs (enter)", "DragEventArgs (drop)", "DropCompletedEventArgs" });
         }
 
         [TestMethod]
