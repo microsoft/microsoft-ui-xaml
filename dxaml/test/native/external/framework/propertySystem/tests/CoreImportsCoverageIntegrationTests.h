@@ -45,7 +45,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyObjectKeyFrameWithoutValueOnValueTypedTargets)
-            TEST_METHOD_PROPERTY(L"Description", L"A storyboard whose ObjectAnimationUsingKeyFrames key frames have no Value and target two enum properties and a Color property begins and stops without throwing, SkipToFill fails with E_NER_ARGUMENT_EXCEPTION, and the properties keep their previous values.")
+            TEST_METHOD_PROPERTY(L"Description", L"Storyboards (one per target) whose ObjectAnimationUsingKeyFrames key frame has no Value and targets one of two enum properties or a Color property begin and stop without throwing, SkipToFill fails with E_NER_ARGUMENT_EXCEPTION for each, and the properties keep their previous values.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyNestedComponentUidLookupValues)
+            TEST_METHOD_PROPERTY(L"Description", L"Application.LoadComponent of markup with x:Uid elements succeeds as a nested component inside a component folder, and fails with E_XAMLPARSEFAILED when the same markup is addressed with an empty first path segment.")
         END_TEST_METHOD()
     };
 

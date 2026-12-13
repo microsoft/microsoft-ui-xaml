@@ -714,4 +714,46 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(observed->colorUnchanged);
     }
 
+    void CoreImportsCoverageIntegrationTests::VerifyNestedComponentUidLookupValues()
+    {
+        TestCleanupWrapper cleanup;
+
+        // AKScenario.xaml has x:Uid elements; a nested component's x:Uid resources are looked up under its first folder.
+        // The second row addresses the same file with an empty first path segment.
+        struct Row
+        {
+            const wchar_t* name;
+            const wchar_t* uri;
+            HRESULT result;
+        };
+        Row rows[] = {
+            { L"component folder", L"ms-appx:///resources/native/external/foundation/input/AccessKeys/AKScenario.xaml", E_PENDING },
+            { L"empty first segment", L"ms-appx:////resources/native/external/foundation/input/AccessKeys/AKScenario.xaml", E_PENDING },
+        };
+
+        {
+            DisableErrorReportingScopeGuard errorGuard;
+            RunOnUIThread([&]()
+            {
+                for (auto& row : rows)
+                {
+                    row.result = CiCaptureHResult([&]()
+                    {
+                        mux::Application::LoadComponent(ref new xc::Grid(), ref new wfx::Uri(ref new Platform::String(row.uri)),
+                            xc::Primitives::ComponentResourceLocation::Nested);
+                    });
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        for (const auto& row : rows)
+        {
+            LOG_OUTPUT(L"LoadComponent (nested, %s) returned 0x%08X.", row.name, static_cast<unsigned int>(row.result));
+        }
+        VERIFY_ARE_EQUAL(S_OK, rows[0].result);
+        // The same markup addressed with an empty first path segment is not loaded; LoadComponent reports E_XAMLPARSEFAILED.
+        VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), rows[1].result);
+    }
+
 } } } } } }
