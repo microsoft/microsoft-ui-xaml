@@ -56,7 +56,12 @@ def runtime_class_of(abi_name):
 
 
 def main():
-    served = set(re.findall(r'L"([^"]+)"\), &DirectUI::CreateActivationFactory_', read(FACTORIES)))
+    creation_map = re.findall(r'L"([^"]+)"\), &DirectUI::CreateActivationFactory_(\w+)\)', read(FACTORIES))
+    served = set(name for name, _ in creation_map)
+    generated_creators = set()
+    for source_file in glob.glob(os.path.join(GENERATED, '*.g.cpp')):
+        generated_creators.update(re.findall(r'IActivationFactory\* CreateActivationFactory_(\w+)\(\)', read(source_file)))
+    generated_factories = sorted(name for name, creator in creation_map if creator in generated_creators)
     types = []
     activatable = set()
     composables = []
@@ -151,6 +156,13 @@ def main():
     for kind, interface, method_name, runtime_class, owner in composables:
         if kind == 'item':
             lines.append('    X(%s, %s, L"%s", L"%s") \\' % (interface, method_name, runtime_class, resolve_owner(owner)))
+    lines.append('')
+
+    lines.append('')
+    lines.append('// Every runtime class whose activation factory is a generated class served by Microsoft.UI.Xaml.dll: X(runtime class).')
+    lines.append('#define GENERATED_TYPE_SWEEP_FACTORIES(X) \\')
+    for runtime_class in generated_factories:
+        lines.append('    X(L"%s") \\' % runtime_class)
     lines.append('')
 
     with open(OUTPUT, 'w', encoding='utf-8', newline='\r\n') as f:

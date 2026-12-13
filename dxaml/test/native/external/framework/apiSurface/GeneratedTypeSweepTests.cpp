@@ -98,7 +98,11 @@ namespace
             for (const TypeRow& row : c_typeRows)
             {
                 GUID classId = {};
-                VERIFY_SUCCEEDED(::IIDFromString(row.ClassId, &classId));
+                if (FAILED(::IIDFromString(row.ClassId, &classId)))
+                {
+                    ++m_failures;
+                    LOG_OUTPUT(L"%s: invalid class IID %s", row.Name, row.ClassId);
+                }
                 m_classIds.push_back(classId);
             }
             m_firstSource.resize(m_classIds.size());
@@ -407,6 +411,12 @@ namespace
         { L"Microsoft.UI.Xaml.XamlIsland", L"creates a live XAML island" },
     };
 
+    // Activation factories whose inspection terminates the test host (access violation).
+    const std::map<std::wstring, const wchar_t*> c_factorySkips =
+    {
+        { L"Microsoft.UI.Xaml.Hosting.DesktopWindowXamlSource", L"inspecting the factory terminates the test host" },
+    };
+
     // Composed classes that terminate the test host (access violation) when composed with an app outer object here.
     const std::map<std::wstring, const wchar_t*> c_compositionSkips =
     {
@@ -422,6 +432,9 @@ namespace
     {
         L"CustomResource", L"MarkupExtensionBase", L"NullExtension", L"StaticResource", L"TemplateBinding", L"ThemeResource",
     };
+
+    // Internal elements created from markup whose automation peer is swept as well.
+    const std::set<std::wstring> c_markupPeerOwners = { L"AppBarLightDismiss", L"ComboBoxLightDismiss", L"FullWindowMediaRoot" };
 
     // Inspects the objects a XAML object hands out through its properties (collections, template parts' settings,
     // visual state groups, brushes, text pointers, ...). Each getter is isolated: a throwing getter is logged only.
@@ -800,6 +813,8 @@ void GeneratedTypeSweepTests::SweepActivatableGeneratedTypes()
     size_t activationFailures = 0;
     size_t notDefaultActivatable = 0;
     size_t skipped = 0;
+    size_t factories = 0;
+    size_t factoryFailures = 0;
 
     RunOnUIThread([&]()
     {
@@ -837,6 +852,48 @@ void GeneratedTypeSweepTests::SweepActivatableGeneratedTypes()
             ++activated;
             context.Inspect(instance.Get(), row.RuntimeClassName, false /*dedupe*/);
         }
+
+        // The activation factory of every class the DLL serves (including the static helper classes), asked from the
+        // DLL itself: not every class is registered for RoGetActivationFactory (event args, collections).
+        using GetActivationFactoryFunction = HRESULT(WINAPI*)(HSTRING, IActivationFactory**);
+        const auto getMuxFactory = reinterpret_cast<GetActivationFactoryFunction>(
+            ::GetProcAddress(::GetModuleHandleW(L"Microsoft.UI.Xaml.dll"), "DllGetActivationFactory"));
+        if (getMuxFactory == nullptr)
+        {
+            ++factoryFailures;
+            LOG_OUTPUT(L"Microsoft.UI.Xaml.dll!DllGetActivationFactory was not found.");
+        }
+        const wchar_t* const factoryNames[] =
+        {
+#define GENERATED_TYPE_SWEEP_FACTORY(runtimeClassName) runtimeClassName,
+            GENERATED_TYPE_SWEEP_FACTORIES(GENERATED_TYPE_SWEEP_FACTORY)
+#undef GENERATED_TYPE_SWEEP_FACTORY
+        };
+        for (const wchar_t* runtimeClassName : factoryNames)
+        {
+            if (getMuxFactory == nullptr)
+            {
+                break;
+            }
+            const auto factorySkip = c_factorySkips.find(runtimeClassName);
+            if (factorySkip != c_factorySkips.end())
+            {
+                LOG_OUTPUT(L"%s: factory skipped (%s)", runtimeClassName, factorySkip->second);
+                continue;
+            }
+            ComPtr<IActivationFactory> factory;
+            const HRESULT hr = getMuxFactory(HStringReference(runtimeClassName).Get(), &factory);
+            if (FAILED(hr) || !factory)
+            {
+                ++factoryFailures;
+                LOG_OUTPUT(L"%s: getting the activation factory failed with %s", runtimeClassName, HResultText(hr).c_str());
+                continue;
+            }
+            ++factories;
+            LOG_OUTPUT(L"%s: inspecting the activation factory", runtimeClassName);
+            context.Inspect(factory.Get(), std::wstring(runtimeClassName) + L" factory", false /*dedupe*/);
+        }
+
         context.Report(L"SweepActivatableGeneratedTypes");
         context.Release();
     });
@@ -845,7 +902,9 @@ void GeneratedTypeSweepTests::SweepActivatableGeneratedTypes()
         static_cast<unsigned int>(activated), static_cast<unsigned int>(skipped), static_cast<unsigned int>(notDefaultActivatable),
         static_cast<unsigned int>(activationFailures));
     VERIFY_IS_TRUE(activated > 0);
+    LOG_OUTPUT(L"Inspected %u activation factories, %u failures.", static_cast<unsigned int>(factories), static_cast<unsigned int>(factoryFailures));
     VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(activationFailures));
+    VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(factoryFailures));
     VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(context.Failures()));
 }
 
@@ -986,6 +1045,12 @@ void GeneratedTypeSweepTests::SweepVisualTreeAndAutomationPeers()
         });
         TestServices::WindowHelper->WindowContent = root;
     });
+    if (!sweeper || !root)
+    {
+        RunOnUIThread([&]() { sweeper.reset(); root = nullptr; context.Release(); });
+        VERIFY_FAIL(L"The scene could not be set up.");
+        return;
+    }
     TestServices::WindowHelper->WaitForIdle();
 
     RunOnUIThread([&]()
@@ -1019,6 +1084,11 @@ void GeneratedTypeSweepTests::SweepVisualTreeAndAutomationPeers()
                 LOG_OUTPUT(L"%s: created from markup", row.Name);
                 context.Inspect(reinterpret_cast<IInspectable*>(created), L"internal class from markup");
                 SweepRelatedObjects(context, created);
+                // Detached internal elements whose automation peers can be created on their own.
+                if (c_markupPeerOwners.count(row.Name) != 0)
+                {
+                    sweeper->SweepPeer(xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(safe_cast<xaml::UIElement^>(created)), 0);
+                }
             }
             catch (Platform::Exception^)
             {
@@ -1412,6 +1482,12 @@ void GeneratedTypeSweepTests::SweepEventArgsAndScenarioObjects()
         TestServices::WindowHelper->WindowContent = root;
     });
 
+    if (!root)
+    {
+        VERIFY_FAIL(L"The event scene could not be set up.");
+        return;
+    }
+
     runStep(L"XamlRoot.Changed", [&]()
     {
         xamlRoot = root->XamlRoot;
@@ -1685,6 +1761,7 @@ void GeneratedTypeSweepTests::SweepEventArgsAndScenarioObjects()
             window->Content = content;
             window->Activate();
             context->Inspect(reinterpret_cast<IInspectable*>(window.get()), L"Window");
+            Attempt(L"AppWindow.Resize", [&]() { window->AppWindow->Resize(::Windows::Graphics::SizeInt32{ 320, 240 }); });
         });
         runStep(L"window content ancestors", [&]()
         {
@@ -1710,7 +1787,7 @@ void GeneratedTypeSweepTests::SweepEventArgsAndScenarioObjects()
     LOG_OUTPUT(L"Step: keyboard input to the text box");
     TestServices::KeyboardHelper->PressKeySequence(L"x");
     TestServices::KeyboardHelper->PressKeySequence(L"$d$_up#$u$_up");
-    TestServices::KeyboardHelper->PressKeySequence(L"$d$_shift#$d$_f10#$u$_f10#$u$_shift");
+    TestServices::KeyboardHelper->PressKeySequence(L"$d$_apps#$u$_apps");
     TestServices::WindowHelper->WaitForIdle();
     TestServices::KeyboardHelper->Escape();
     TestServices::WindowHelper->WaitForIdle();
@@ -1718,6 +1795,9 @@ void GeneratedTypeSweepTests::SweepEventArgsAndScenarioObjects()
     runStep(L"focus the accelerator button", [&]() { safe_cast<xaml_controls::Control^>(FindIn(root, L"acceleratorButton"))->Focus(xaml::FocusState::Keyboard); });
     LOG_OUTPUT(L"Step: keyboard accelerator");
     TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrl#$d$_shift#$d$_k#$u$_k#$u$_shift#$u$_ctrl");
+    TestServices::WindowHelper->WaitForIdle();
+    // The accelerator button is in the top row, so there is no focus candidate above it.
+    TestServices::KeyboardHelper->PressKeySequence(L"$d$_up#$u$_up");
     TestServices::WindowHelper->WaitForIdle();
 
     runStep(L"focus the editable combo box", [&]() { safe_cast<xaml_controls::Control^>(FindIn(root, L"editableCombo"))->Focus(xaml::FocusState::Keyboard); });
@@ -1782,12 +1862,13 @@ void GeneratedTypeSweepTests::SweepEventArgsAndScenarioObjects()
         }
     });
 
+    // The counters are read on the UI thread: app-wide handlers (CompositionTarget.Rendering) still update them there.
     RunOnUIThread([&]()
     {
         context->Report(L"SweepEventArgsAndScenarioObjects");
+        VERIFY_IS_TRUE(context->Inspected() > 0);
+        VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(context->Failures()));
     });
-    VERIFY_IS_TRUE(context->Inspected() > 0);
-    VERIFY_ARE_EQUAL(0u, static_cast<unsigned int>(context->Failures()));
 }
 
 } } } } } }

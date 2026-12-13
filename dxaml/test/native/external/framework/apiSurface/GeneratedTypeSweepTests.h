@@ -29,7 +29,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(SweepActivatableGeneratedTypes)
-            TEST_METHOD_PROPERTY(L"Description", L"Activates every default-activatable public class of the table through its activation factory and inspects each instance: every internal class IID, GetIids (each IID queried back), GetRuntimeClassName, an unknown IID (E_NOINTERFACE) and, for dependency objects, GetValue of a DependencyObject-targeted attached property. Each activation must succeed.")
+            TEST_METHOD_PROPERTY(L"Description", L"Activates every default-activatable public class of the table through its activation factory and inspects each instance: every internal class IID, GetIids (each IID queried back), GetRuntimeClassName, an unknown IID (E_NOINTERFACE) and, for dependency objects, GetValue of a DependencyObject-targeted attached property. Each activation must succeed. Then inspects the activation factory of every generated class the DLL serves (asked from Microsoft.UI.Xaml.dll!DllGetActivationFactory).")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SweepComposedGeneratedTypes)
