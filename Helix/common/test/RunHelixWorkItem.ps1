@@ -455,6 +455,9 @@ function Get-AppxDeploymentFailureInfo
 {
     # Inspects te.exe's console output for TAEF AppX host-creation failures with extended error 0x80073D05
     # (ERROR_DELETING_EXISTING_APPLICATIONDATA_STORE_FAILED). Returns $null if none occurred.
+    # Requires a TAEF host-creation/package-installation diagnostic so unrelated test-app logs that mention
+    # 0x80073CF6/0x80073D05 do not trigger false positives. Also tracks whether any subsequent test deployed
+    # and ran ([Passed] or [Failed]) after the last live 0x80073D05 error in the same run.
     param ([string] $ConsoleLogPath)
 
     if (-not $ConsoleLogPath -or -not (Test-Path -LiteralPath $ConsoleLogPath -PathType Leaf))
@@ -464,6 +467,7 @@ function Get-AppxDeploymentFailureInfo
 
     $liveCount = 0
     $totalCount = 0
+    $deploymentsAfterLastError = 0
     $inSummary = $false
     $manifestPath = $null
     $sampleError = $null
@@ -475,18 +479,24 @@ function Get-AppxDeploymentFailureInfo
             continue
         }
 
-        if ($line -match '^\s*Summary of Errors Outside of Tests:')
+        if ($line -match '^\s*Summary of (TAEF Warnings|Errors Outside of Tests|Non-passing Tests):')
         {
             $inSummary = $true
             continue
         }
 
-        if (($line -match '0x80073D05') -and ($line -match '0x80073CF6|Package installation call failed|Failed to create the test host process'))
+        $isTaefHostAppxError =
+            ($line -match '0x80073D05') -and
+            ($line -match '(?:Error:\s*)?TAEF:') -and
+            ($line -match 'Failed to create the test host process|Package installation call failed for ')
+
+        if ($isTaefHostAppxError)
         {
             $totalCount++
             if (-not $inSummary)
             {
                 $liveCount++
+                $deploymentsAfterLastError = 0
             }
             if (-not $sampleError)
             {
@@ -496,6 +506,10 @@ function Get-AppxDeploymentFailureInfo
             {
                 $manifestPath = $Matches['Manifest'].Trim()
             }
+        }
+        elseif (-not $inSummary -and ($liveCount -gt 0) -and ($line -match '^\s*EndGroup:\s+.+\s+\[(Passed|Failed)\]\s*$'))
+        {
+            $deploymentsAfterLastError++
         }
     }
 
@@ -522,10 +536,12 @@ function Get-AppxDeploymentFailureInfo
     }
 
     return [pscustomobject]@{
-        Count        = $(if ($liveCount -gt 0) { $liveCount } else { $totalCount })
-        ManifestPath = $manifestPath
-        PackageName  = $packageName
-        SampleError  = $sampleError
+        Count                     = $(if ($liveCount -gt 0) { $liveCount } else { $totalCount })
+        ManifestPath              = $manifestPath
+        PackageName               = $packageName
+        SampleError               = $sampleError
+        DeploymentsAfterLastError = $deploymentsAfterLastError
+        RecoveredLaterInRun       = ($deploymentsAfterLastError -gt 0)
     }
 }
 
@@ -1128,8 +1144,19 @@ if (-not $isLifetimeStress)
         {
             Write-Host "AppX 0x80073D05 recovery completed ($($recoveryResult.Reason)); running the single rerun to verify recovery."
         }
+        else
+        {
+            # A confirmed host-creation failure can produce a well-formed error-only te_original.wtl with zero
+            # StartTest/EndTest rows (so $failedTestQuery is empty and no rerun will verify deployment). Record the
+            # failure marker so the work item cannot silently disappear from a green slice.
+            Write-Host "AppX 0x80073D05 host-creation failure occurred during 'original', but te_original.wtl produced no failed tests to rerun; marking as unverified AppX deployment failure."
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $origAppxFailure -RunName "original" -RecoveryReason "te_original.wtl had no failed tests to rerun, so AppX deployment recovery could not be verified. $($recoveryResult.Reason)"
+        }
     }
 }
+
+$needsAppxVerifyBeforeLoop = $false
+$loopIterations = 9
 
 # The first time, we'll just re-run failed tests once. In many cases, tests fail very rarely, such that
 # a single re-run will be sufficient to detect many unreliable tests.
@@ -1181,6 +1208,10 @@ if ($failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
                 $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $rerunAppxFailure -RunName "rerun" -RecoveryReason "AppX 0x80073D05 persisted on rerun after recovery."
                 $failedTestQuery = $null
             }
+            elseif ($rerunAppxFailure.RecoveredLaterInRun)
+            {
+                Write-Host "AppX 0x80073D05 occurred during 'rerun' ($($rerunAppxFailure.Count) error(s)), but $($rerunAppxFailure.DeploymentsAfterLastError) subsequent test execution(s) deployed and ran; continuing with reruns."
+            }
             else
             {
                 Write-Host "Detected AppX 0x80073D05 deployment failure ($($rerunAppxFailure.Count) error(s)) for package '$($rerunAppxFailure.PackageName)' during te.exe run 'rerun'."
@@ -1191,17 +1222,73 @@ if ($failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
                     $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $rerunAppxFailure -RunName "rerun" -RecoveryReason $recoveryResult.Reason
                     $failedTestQuery = $null
                 }
+                elseif (-not $failedTestQuery)
+                {
+                    Write-Host "AppX 0x80073D05 occurred during 'rerun', but te_rerun.wtl produced no failed tests to verify recovery; marking as unverified AppX deployment failure."
+                    $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $rerunAppxFailure -RunName "rerun" -RecoveryReason "te_rerun.wtl had no failed tests to verify AppX deployment recovery. $($recoveryResult.Reason)"
+                }
                 else
                 {
-                    Write-Host "AppX 0x80073D05 recovery completed ($($recoveryResult.Reason)); continuing with reruns."
+                    # Cleanup exiting 0 does not prove package installation works again. Spend one of the remaining
+                    # 9 rerun attempts on a single verification run before scheduling the remaining 8 loop iterations.
+                    Write-Host "AppX 0x80073D05 recovery completed ($($recoveryResult.Reason)); running a single verification attempt before scheduling the remaining rerun loop."
+                    $needsAppxVerifyBeforeLoop = $true
                 }
             }
         }
     }
 }
 
+# When the first 0x80073D05 occurred on the single rerun and recovery succeeded, use one of the 9 remaining rerun
+# attempts (saved to te_rerun_more.wtl, which ConvertWttLogToXUnit.ps1 merges into rerun results) to verify that
+# AppX deployment actually works before launching /isolationlevel:test for the remaining 8 attempts.
+if ($needsAppxVerifyBeforeLoop -and $failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
+{
+    Write-Host "WorkItemTestAppxVerifyStartTime: $(Get-Date)"
 
-# If there are still failing tests remaining, we'll run them nine more times, so they'll have been run a total of 11 times.
+    Run-Taef -taefAdditionalParams "/select:`"$failedTestQuery`"" -runName "rerun_verify"
+
+    Write-Host "WorkItemTestAppxVerifyEndTime: $(Get-Date)"
+
+    if ($script:teHangReport)
+    {
+        Save-HungTaefLog te_rerun_verify_hung.wtl
+        Copy-Screenshots
+        Copy-MasterFiles
+        $failedTestQuery = $null
+        $verifyAppxFailure = Get-AppxDeploymentFailureInfo -ConsoleLogPath $script:teConsoleLog
+        if ($verifyAppxFailure -and -not $script:appxDeploymentFailureReport)
+        {
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $verifyAppxFailure -RunName "rerun_verify" -RecoveryReason "Verification rerun hit both AppX 0x80073D05 and the hang watchdog."
+        }
+    }
+    else
+    {
+        if (Test-Path .\te.wtl)
+        {
+            Move-Item .\te.wtl te_rerun_more.wtl -Force
+            Copy-Item .\te_rerun_more.wtl $env:HELIX_WORKITEM_UPLOAD_ROOT -Force
+        }
+        Copy-Screenshots
+        Copy-MasterFiles
+
+        $verifyAppxFailure = Get-AppxDeploymentFailureInfo -ConsoleLogPath $script:teConsoleLog
+        if ($verifyAppxFailure -and -not $verifyAppxFailure.RecoveredLaterInRun)
+        {
+            Write-Host "AppX 0x80073D05 deployment failure persisted on the verification attempt ($($verifyAppxFailure.Count) error(s) for package '$($verifyAppxFailure.PackageName)'); skipping the remaining rerun loop."
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $verifyAppxFailure -RunName "rerun_verify" -RecoveryReason "AppX 0x80073D05 persisted on verification rerun after recovery."
+            $failedTestQuery = $null
+        }
+        else
+        {
+            $loopIterations = 8
+        }
+    }
+}
+
+
+# If there are still failing tests remaining, we'll run them nine more times (or eight if one attempt was used to
+# verify AppX recovery), so they'll have been run a total of 11 times.
 # We determine if a test is reported as 'failed' or 'unreliable' by comparing the number of passes to rerunPassesRequiredToAvoidFailure
 # which is specified by the Pipeline.
 # (Skipped for the lifetime stress suite - see the note on the first rerun block above.)
@@ -1209,7 +1296,7 @@ if ($failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
 {
     Write-Host "WorkItemTestLoopStartTime: $(Get-Date)"
 
-    Run-Taef -taefAdditionalParams "/testmode:Loop /Loop:9 /LoopTest:1 /isolationlevel:test /select:`"$failedTestQuery`"" -runName "rerun_multiple"
+    Run-Taef -taefAdditionalParams "/testmode:Loop /Loop:$loopIterations /LoopTest:1 /isolationlevel:test /select:`"$failedTestQuery`"" -runName "rerun_multiple"
     if ($script:teHangReport)
     {
         Save-HungTaefLog te_rerun_multiple_hung.wtl
@@ -1221,9 +1308,13 @@ if ($failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
     }
 
     $loopAppxFailure = Get-AppxDeploymentFailureInfo -ConsoleLogPath $script:teConsoleLog
-    if ($loopAppxFailure -and -not $script:appxDeploymentFailureReport)
+    if ($loopAppxFailure -and -not $loopAppxFailure.RecoveredLaterInRun -and -not $script:appxDeploymentFailureReport)
     {
-        $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $loopAppxFailure -RunName "rerun_multiple" -RecoveryReason "AppX 0x80073D05 occurred during the 9x rerun loop."
+        $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $loopAppxFailure -RunName "rerun_multiple" -RecoveryReason "AppX 0x80073D05 persisted to the end of the rerun loop without subsequent successful deployments."
+    }
+    elseif ($loopAppxFailure -and $loopAppxFailure.RecoveredLaterInRun)
+    {
+        Write-Host "AppX 0x80073D05 occurred during the rerun loop ($($loopAppxFailure.Count) error(s)), but $($loopAppxFailure.DeploymentsAfterLastError) subsequent test execution(s) deployed and ran; keeping retry results without marking the machine wedged."
     }
 
     Copy-Screenshots

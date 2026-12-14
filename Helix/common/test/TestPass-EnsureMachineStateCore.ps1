@@ -54,13 +54,109 @@ function Stop-ProcessAndVerifyExit
     }
 }
 
+function Invoke-BoundedLogman
+{
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$LogmanExecutable,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Action,
+
+        [Parameter(Mandatory = $true)]
+        [string]$TraceName,
+
+        [double]$TimeoutSeconds = 10
+    )
+
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $ext = [IO.Path]::GetExtension($LogmanExecutable)
+    if ($ext -match '^\.(cmd|bat)$')
+    {
+        $psi.FileName = if ($env:ComSpec) { $env:ComSpec } else { Join-Path ([Environment]::GetFolderPath('System')) 'cmd.exe' }
+        $psi.Arguments = "/d /c `"`"$LogmanExecutable`" $Action `"$TraceName`" -ets`""
+    }
+    else
+    {
+        $psi.FileName = $LogmanExecutable
+        $psi.Arguments = "$Action `"$TraceName`" -ets"
+    }
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+
+    $proc = $null
+    try
+    {
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+        $stderrTask = $proc.StandardError.ReadToEndAsync()
+        $timeoutMs = [int][math]::Max(1, [math]::Round($TimeoutSeconds * 1000))
+        $exited = $proc.WaitForExit($timeoutMs)
+
+        if (-not $exited)
+        {
+            $procId = $proc.Id
+            try
+            {
+                $taskkill = Join-Path ([Environment]::GetFolderPath('System')) 'taskkill.exe'
+                if (Test-Path -LiteralPath $taskkill -PathType Leaf)
+                {
+                    $tk = Start-Process -FilePath $taskkill -ArgumentList "/PID $procId /T /F" -NoNewWindow -PassThru -ErrorAction SilentlyContinue
+                    if ($tk)
+                    {
+                        [void]$tk.WaitForExit(3000)
+                        $tk.Dispose()
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                if (-not $proc.HasExited)
+                {
+                    $proc.Kill()
+                    [void]$proc.WaitForExit(2000)
+                }
+            }
+            catch { }
+
+            return [pscustomobject]@{
+                TimedOut = $true
+                ExitCode = -1
+                Output   = ""
+            }
+        }
+
+        $outText = ""
+        if ($stdoutTask.Wait(1000)) { $outText += $stdoutTask.Result }
+        if ($stderrTask.Wait(1000)) { $outText += " " + $stderrTask.Result }
+        return [pscustomobject]@{
+            TimedOut = $false
+            ExitCode = $proc.ExitCode
+            Output   = $outText.Trim()
+        }
+    }
+    finally
+    {
+        if ($proc)
+        {
+            try { $proc.Dispose() } catch { }
+        }
+    }
+}
+
 function Stop-OrphanedTaefEtwTraces
 {
     # When te.exe is forcibly killed (for example by TaefHangWatchdog), its kernel ETW session stays active and causes
-    # subsequent te.exe /enableEtwLogging launches to stall for ~6 minutes (0x800700B7 / 0x800705B4).
+    # subsequent te.exe /enableEtwLogging launches to stall for ~6 minutes (0x800700B7 / 0x800705B4). Both query and
+    # stop are bounded so a stalled logman call can never hang the pre-run path before the watchdog is armed.
     param(
         [string[]]$TraceNames = @("TaefEnableEtwLoggingTrace_Kernel"),
-        [string]$LogmanPath = "logman.exe"
+        [string]$LogmanPath = "logman.exe",
+        [double]$TimeoutSeconds = 10
     )
 
     $logman = Get-Command -Name $LogmanPath -ErrorAction SilentlyContinue
@@ -69,20 +165,34 @@ function Stop-OrphanedTaefEtwTraces
         return
     }
 
-    $prevErrorActionPreference = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
+    $logmanExe = if ($logman.Source) { $logman.Source } else { $LogmanPath }
+    if ($TimeoutSeconds -le 0)
+    {
+        $TimeoutSeconds = 10
+    }
+
     try
     {
         foreach ($traceName in $TraceNames)
         {
-            $null = & $LogmanPath query $traceName -ets 2>&1
-            if ($LASTEXITCODE -eq 0)
+            $queryResult = Invoke-BoundedLogman -LogmanExecutable $logmanExe -Action "query" -TraceName $traceName -TimeoutSeconds $TimeoutSeconds
+            if ($queryResult.TimedOut)
+            {
+                Write-Host "Warning: Timed out after $TimeoutSeconds second(s) querying orphaned TAEF ETW trace '$traceName'; skipping ETW cleanup."
+                continue
+            }
+
+            if ($queryResult.ExitCode -eq 0)
             {
                 Write-Host "Found orphaned TAEF ETW trace '$traceName'; stopping it."
-                $stopOutput = & $LogmanPath stop $traceName -ets 2>&1
-                if ($LASTEXITCODE -ne 0)
+                $stopResult = Invoke-BoundedLogman -LogmanExecutable $logmanExe -Action "stop" -TraceName $traceName -TimeoutSeconds $TimeoutSeconds
+                if ($stopResult.TimedOut)
                 {
-                    Write-Host "Warning: Failed to stop orphaned TAEF ETW trace '$traceName' (exit code $LASTEXITCODE): $($stopOutput -join ' ')"
+                    Write-Host "Warning: Timed out after $TimeoutSeconds second(s) stopping orphaned TAEF ETW trace '$traceName'; continuing."
+                }
+                elseif ($stopResult.ExitCode -ne 0)
+                {
+                    Write-Host "Warning: Failed to stop orphaned TAEF ETW trace '$traceName' (exit code $($stopResult.ExitCode)): $($stopResult.Output)"
                 }
             }
         }
@@ -90,10 +200,6 @@ function Stop-OrphanedTaefEtwTraces
     catch
     {
         Write-Host "Warning: Failed while checking orphaned TAEF ETW traces: $($_.Exception.Message)"
-    }
-    finally
-    {
-        $ErrorActionPreference = $prevErrorActionPreference
     }
 }
 

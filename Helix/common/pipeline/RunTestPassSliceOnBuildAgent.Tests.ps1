@@ -63,24 +63,62 @@ public static class FakeTe
         File.WriteAllText(path, xml, Encoding.Unicode);
     }
 
-    private static void RecordInvocation(string uploadRoot, string allArgs)
+    private static void WriteMultiResultWtt(string path, string testName, string[] results)
+    {
+        StringBuilder sb = new StringBuilder();
+        sb.Append("<?xml version=\"1.0\" encoding=\"UTF-16\" ?>\r\n");
+        sb.Append("<WTT-Logger>\r\n");
+        sb.Append("<RTI ID=\"1\" Frequency=\"10000000\" />\r\n");
+        long ts = 1000;
+        int traceCount = 1;
+        foreach (string result in results)
+        {
+            sb.Append("<StartTest Title=\"" + testName + "\" TUID=\"\" >\r\n");
+            sb.Append("<Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"" + ts + "\" LogSessionId=\"1\" SessionTraceCount=\"" + (traceCount++) + "\"/></Data>\r\n");
+            sb.Append("</StartTest>\r\n");
+            ts += 500;
+            sb.Append("<EndTest Title=\"" + testName + "\" TUID=\"\" Result=\"" + result + "\" Repro=\"\" >\r\n");
+            sb.Append("<Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"" + ts + "\" LogSessionId=\"1\" SessionTraceCount=\"" + (traceCount++) + "\"/></Data>\r\n");
+            sb.Append("</EndTest>\r\n");
+            ts += 500;
+        }
+        sb.Append("</WTT-Logger>\r\n");
+        File.WriteAllText(path, sb.ToString(), Encoding.Unicode);
+    }
+
+    private static void WriteErrorOnlyWtt(string path, string errorText)
+    {
+        string xml =
+            "<?xml version=\"1.0\" encoding=\"UTF-16\" ?>\r\n" +
+            "<WTT-Logger>\r\n" +
+            "<RTI ID=\"1\" Frequency=\"10000000\" />\r\n" +
+            "<Error UserText=\"" + errorText + "\">\r\n" +
+            "<Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"1000\" LogSessionId=\"1\" SessionTraceCount=\"1\"/></Data>\r\n" +
+            "</Error>\r\n" +
+            "</WTT-Logger>\r\n";
+        File.WriteAllText(path, xml, Encoding.Unicode);
+    }
+
+    private static int RecordInvocation(string uploadRoot, string allArgs)
     {
         if (string.IsNullOrEmpty(uploadRoot))
         {
-            return;
+            return 1;
         }
 
         string tag = "original";
         if (allArgs.IndexOf("/testmode:Loop", StringComparison.OrdinalIgnoreCase) >= 0)
         {
-            tag = "loop";
+            tag = allArgs.IndexOf("/Loop:8", StringComparison.OrdinalIgnoreCase) >= 0 ? "loop8" : "loop9";
         }
         else if (allArgs.IndexOf("FakeSuite::", StringComparison.OrdinalIgnoreCase) >= 0)
         {
             tag = "rerun";
         }
 
-        File.AppendAllText(Path.Combine(uploadRoot, "invocations.txt"), tag + Environment.NewLine);
+        string file = Path.Combine(uploadRoot, "invocations.txt");
+        File.AppendAllText(file, tag + Environment.NewLine);
+        return File.ReadAllLines(file).Length;
     }
 
     private static void WriteTruncatedWtt(string path, string testName)
@@ -186,6 +224,103 @@ public static class FakeTe
             Console.WriteLine("EndGroup: FakeSuite::Appx3D05Transient [Passed]");
             WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05Transient", "Pass");
             return 0;
+        }
+
+        if (allArgs.IndexOf("MODE_APPX_3D05_ON_RERUN_STILL_BLOCKED", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            allArgs.IndexOf("FakeSuite::Appx3D05OnRerunBlocked", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            int count = RecordInvocation(uploadRoot, allArgs);
+            if (count == 1)
+            {
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05OnRerunBlocked");
+                Console.WriteLine("Error: Verify: Ordinary assertion failure");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05OnRerunBlocked [Failed]");
+                WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05OnRerunBlocked", "Fail");
+                return 1;
+            }
+
+            Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\fake\\AppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000003}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+            Console.WriteLine("StartGroup: FakeSuite::Appx3D05OnRerunBlocked");
+            Console.WriteLine("EndGroup: FakeSuite::Appx3D05OnRerunBlocked [Blocked]");
+            WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05OnRerunBlocked", "Blocked");
+            return 1;
+        }
+
+        if (allArgs.IndexOf("MODE_APPX_3D05_ON_RERUN_RECOVERED", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            allArgs.IndexOf("FakeSuite::Appx3D05OnRerunRecovered", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            int count = RecordInvocation(uploadRoot, allArgs);
+            if (count == 1)
+            {
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05OnRerunRecovered");
+                Console.WriteLine("Error: Verify: Ordinary assertion failure");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05OnRerunRecovered [Failed]");
+                WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05OnRerunRecovered", "Fail");
+                return 1;
+            }
+
+            if (count == 2)
+            {
+                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\fake\\AppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000004}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05OnRerunRecovered");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05OnRerunRecovered [Blocked]");
+                WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05OnRerunRecovered", "Blocked");
+                return 1;
+            }
+
+            if (allArgs.IndexOf("/testmode:Loop", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                string[] results = new string[8];
+                for (int i = 0; i < 8; i++)
+                {
+                    results[i] = "Pass";
+                    Console.WriteLine("StartGroup: FakeSuite::Appx3D05OnRerunRecovered");
+                    Console.WriteLine("EndGroup: FakeSuite::Appx3D05OnRerunRecovered [Passed]");
+                }
+                WriteMultiResultWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05OnRerunRecovered", results);
+                return 0;
+            }
+
+            Console.WriteLine("StartGroup: FakeSuite::Appx3D05OnRerunRecovered");
+            Console.WriteLine("EndGroup: FakeSuite::Appx3D05OnRerunRecovered [Passed]");
+            WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05OnRerunRecovered", "Pass");
+            return 0;
+        }
+
+        if (allArgs.IndexOf("MODE_APPX_3D05_LOOP_ISOLATED", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            allArgs.IndexOf("FakeSuite::Appx3D05LoopIsolated", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            RecordInvocation(uploadRoot, allArgs);
+            if (allArgs.IndexOf("/testmode:Loop", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\fake\\AppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000005}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05LoopIsolated");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05LoopIsolated [Blocked]");
+                string[] results = new string[9];
+                results[0] = "Blocked";
+                for (int i = 1; i < 9; i++)
+                {
+                    results[i] = "Pass";
+                    Console.WriteLine("StartGroup: FakeSuite::Appx3D05LoopIsolated");
+                    Console.WriteLine("EndGroup: FakeSuite::Appx3D05LoopIsolated [Passed]");
+                }
+                WriteMultiResultWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05LoopIsolated", results);
+                return 1;
+            }
+
+            Console.WriteLine("StartGroup: FakeSuite::Appx3D05LoopIsolated");
+            Console.WriteLine("Error: Verify: Ordinary assertion failure");
+            Console.WriteLine("EndGroup: FakeSuite::Appx3D05LoopIsolated [Failed]");
+            WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05LoopIsolated", "Fail");
+            return 1;
+        }
+
+        if (allArgs.IndexOf("MODE_APPX_3D05_ERROR_ONLY_WTT", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            RecordInvocation(uploadRoot, allArgs);
+            Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\fake\\AppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000006}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+            WriteErrorOnlyWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "TAEF host creation failed with 0x80073D05");
+            return 1;
         }
 
         if (allArgs.IndexOf("MODE_HANG", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -603,5 +738,103 @@ Write-Host 'TestPass-EnsureMachineStateCore.ps1 (stub)'
         $invocations[0] | Should Be 'original'
         $failureText = Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_HungRecovery\AppxDeploymentFailure.txt') -Raw
         $failureText | Should Match 'timed out after 2 seconds'
+    }
+
+    It 'verifies deployment with a single attempt when the first 0x80073D05 happens on rerun and skips the remaining loop if still blocked' {
+        $root = Join-Path $TestDrive 'e2e-appx-rerun-verify-blocked'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_RerunBlocked'; Mode = 'MODE_APPX_3D05_ON_RERUN_STILL_BLOCKED' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Not Be 0
+
+        # original (ordinary fail) -> rerun (0x80073D05, cleanup exits 0) -> single verification attempt (still 0x80073D05); no /Loop run.
+        $invocations = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_RerunBlocked\invocations.txt'))
+        ($invocations -join ',') | Should Be 'original,rerun,rerun'
+
+        $runs = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_RerunBlocked\TaefRuns.json') -Raw | ConvertFrom-Json)
+        (($runs | ForEach-Object { $_.run }) -join ',') | Should Be 'original,rerun,rerun_verify'
+
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_RerunBlocked\te_rerun_more.wtl') | Should Be $true
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_RerunBlocked\te_rerun_multiple.wtl') | Should Be $false
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_RerunBlocked\AppxDeploymentFailure.txt') | Should Be $true
+        Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI1_RerunBlocked.xml') | Should Be $true
+    }
+
+    It 'schedules the remaining 8 loop iterations when the post-recovery verification attempt deploys cleanly' {
+        $root = Join-Path $TestDrive 'e2e-appx-rerun-verify-recovered'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_RerunRecovered'; Mode = 'MODE_APPX_3D05_ON_RERUN_RECOVERED' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Be 0
+
+        $invocations = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_RerunRecovered\invocations.txt'))
+        ($invocations -join ',') | Should Be 'original,rerun,rerun,loop8'
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_RerunRecovered\AppxDeploymentFailure.txt') | Should Be $false
+
+        [xml]$results = Get-Content -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI1_RerunRecovered.xml') -Raw
+        $results.assemblies.assembly.failed | Should Be '0'
+        $results.assemblies.assembly.skipped | Should Be '1'
+    }
+
+    It 'keeps retry results without writing AppxDeploymentFailure.txt when an isolated loop 0x80073D05 is followed by passes' {
+        $root = Join-Path $TestDrive 'e2e-appx-loop-isolated'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_LoopIsolated'; Mode = 'MODE_APPX_3D05_LOOP_ISOLATED' },
+            @{ Name = 'WI2_Pass'; Mode = 'MODE_PASS' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Be 0
+
+        $invocations = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_LoopIsolated\invocations.txt'))
+        ($invocations -join ',') | Should Be 'original,rerun,loop9'
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_LoopIsolated\AppxDeploymentFailure.txt') | Should Be $false
+
+        # 8 passes in the 9x loop exceed the default 5-pass threshold -> reported as Skip (unreliable), 0 failures.
+        [xml]$results = Get-Content -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI1_LoopIsolated.xml') -Raw
+        $results.assemblies.assembly.failed | Should Be '0'
+        $results.assemblies.assembly.skipped | Should Be '1'
+        Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI2_Pass.xml') | Should Be $true
+    }
+
+    It 'writes AppxDeploymentFailure.txt and fails the slice on a well-formed error-only WTT with zero test rows' {
+        $root = Join-Path $TestDrive 'e2e-appx-error-only-wtt'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_ErrorOnlyWtt'; Mode = 'MODE_APPX_3D05_ERROR_ONLY_WTT' },
+            @{ Name = 'WI2_Healthy'; Mode = 'MODE_PASS' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Not Be 0
+
+        $failurePath = Join-Path $harness.UploadDir 'WI1_ErrorOnlyWtt\AppxDeploymentFailure.txt'
+        Test-Path -LiteralPath $failurePath | Should Be $true
+        (Get-Content -LiteralPath $failurePath -Raw) | Should Match 'no failed tests to rerun'
+        Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI1_ErrorOnlyWtt.xml') | Should Be $true
+        Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI2_Healthy.xml') | Should Be $true
     }
 }

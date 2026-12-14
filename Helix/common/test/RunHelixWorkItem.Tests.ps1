@@ -84,10 +84,50 @@ Describe 'AppX 0x80073D05 deployment failure detection' {
         @(
             'StartGroup: FakeSuite::TestA'
             'Note: documentation mentions error 0x80073D05 in a comment'
+            'Note: package installer returned 0x80073CF6 wrapping 0x80073D05'
+            'Error: Package installation ErrorText = Deployment failed with HRESULT 0x80073CF6 (Extended Error Code: 0x80073D05)'
             'EndGroup: FakeSuite::TestA [Passed]'
         ) | Set-Content -LiteralPath $logPath -Encoding UTF8
 
         (Get-AppxDeploymentFailureInfo -ConsoleLogPath $logPath) | Should BeNullOrEmpty
+    }
+
+    It 'distinguishes a loop error followed by successful deployments from a persistent failure' {
+        $errLine = 'Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\fake\AppXManifest.xml. (Extended Error Code: 0x80073D05))'
+
+        $recoveredLog = Join-Path $TestDrive 'loop_recovered.log'
+        @(
+            $errLine
+            'StartGroup: FakeSuite::FlakyTest'
+            'EndGroup: FakeSuite::FlakyTest [Blocked]'
+            'StartGroup: FakeSuite::FlakyTest'
+            'EndGroup: FakeSuite::FlakyTest [Passed]'
+            'StartGroup: FakeSuite::FlakyTest'
+            'EndGroup: FakeSuite::FlakyTest [Passed]'
+            'Summary of Errors Outside of Tests:'
+            "    $errLine"
+        ) | Set-Content -LiteralPath $recoveredLog -Encoding UTF8
+
+        $recoveredInfo = Get-AppxDeploymentFailureInfo -ConsoleLogPath $recoveredLog
+        $recoveredInfo | Should Not BeNullOrEmpty
+        $recoveredInfo.Count | Should Be 1
+        $recoveredInfo.DeploymentsAfterLastError | Should Be 2
+        $recoveredInfo.RecoveredLaterInRun | Should Be $true
+
+        $persistentLog = Join-Path $TestDrive 'loop_persistent.log'
+        @(
+            'StartGroup: FakeSuite::FlakyTest'
+            'EndGroup: FakeSuite::FlakyTest [Passed]'
+            $errLine
+            'StartGroup: FakeSuite::FlakyTest'
+            'EndGroup: FakeSuite::FlakyTest [Blocked]'
+        ) | Set-Content -LiteralPath $persistentLog -Encoding UTF8
+
+        $persistentInfo = Get-AppxDeploymentFailureInfo -ConsoleLogPath $persistentLog
+        $persistentInfo | Should Not BeNullOrEmpty
+        $persistentInfo.Count | Should Be 1
+        $persistentInfo.DeploymentsAfterLastError | Should Be 0
+        $persistentInfo.RecoveredLaterInRun | Should Be $false
     }
 
     It 'detects TAEF 0x80073CF6/0x80073D05 errors, excludes summary duplicates, and reads manifest package name' {
@@ -139,7 +179,7 @@ Describe 'TestPass-EnsureMachineStateCore recovery helpers' {
     $ast = [Management.Automation.Language.Parser]::ParseFile(
         (Join-Path $PSScriptRoot 'TestPass-EnsureMachineStateCore.ps1'), [ref]$tokens, [ref]$errors)
     if ($errors.Count -gt 0) { throw 'TestPass-EnsureMachineStateCore.ps1 does not parse.' }
-    foreach ($fnName in @('Stop-ProcessAndVerifyExit', 'Stop-OrphanedTaefEtwTraces', 'Remove-StaleAppxPackage'))
+    foreach ($fnName in @('Stop-ProcessAndVerifyExit', 'Invoke-BoundedLogman', 'Stop-OrphanedTaefEtwTraces', 'Remove-StaleAppxPackage'))
     {
         $fn = @($ast.FindAll({
             param($node)
@@ -166,8 +206,8 @@ Describe 'TestPass-EnsureMachineStateCore recovery helpers' {
         @"
 @echo off
 echo %*>> "$callsFile"
-if /i "%1"=="query" (
-    if /i "%2"=="ActiveTrace" exit /b 0
+if /i "%~1"=="query" (
+    if /i "%~2"=="ActiveTrace" exit /b 0
     exit /b 1
 )
 exit /b 0
@@ -176,10 +216,36 @@ exit /b 0
         Stop-OrphanedTaefEtwTraces -TraceNames @('MissingTrace', 'ActiveTrace') -LogmanPath $fakeLogman
 
         $calls = @(Get-Content -LiteralPath $callsFile)
-        ($calls -join "`n") | Should Match 'query MissingTrace -ets'
-        ($calls -join "`n") | Should Not Match 'stop MissingTrace -ets'
-        ($calls -join "`n") | Should Match 'query ActiveTrace -ets'
-        ($calls -join "`n") | Should Match 'stop ActiveTrace -ets'
+        ($calls -join "`n") | Should Match 'query "MissingTrace" -ets'
+        ($calls -join "`n") | Should Not Match 'stop "MissingTrace" -ets'
+        ($calls -join "`n") | Should Match 'query "ActiveTrace" -ets'
+        ($calls -join "`n") | Should Match 'stop "ActiveTrace" -ets'
+    }
+
+    It 'bounds a non-returning logman stop call, warns on timeout, and continues without hanging' {
+        $callsFile = Join-Path $TestDrive 'logman-hang-calls.txt'
+        $pingExe = Join-Path ([Environment]::GetFolderPath('System')) 'PING.EXE'
+        $fakeLogman = Join-Path $TestDrive 'fake-logman-hang.cmd'
+        @"
+@echo off
+echo %*>> "$callsFile"
+if /i "%~1"=="query" exit /b 0
+if /i "%~1"=="stop" "$pingExe" -n 60 127.0.0.1 >nul
+exit /b 0
+"@ | Set-Content -LiteralPath $fakeLogman -Encoding Ascii
+
+        $script:loggedMessages = @()
+        Mock Write-Host { param($Object) $script:loggedMessages += "$Object" }
+
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        Stop-OrphanedTaefEtwTraces -TraceNames @('HungTrace') -LogmanPath $fakeLogman -TimeoutSeconds 1
+        $sw.Stop()
+
+        ($sw.Elapsed.TotalSeconds -lt 15) | Should Be $true
+        ($script:loggedMessages -join "`n") | Should Match "Warning: Timed out after 1 second\(s\) stopping orphaned TAEF ETW trace 'HungTrace'"
+        $calls = @(Get-Content -LiteralPath $callsFile)
+        ($calls -join "`n") | Should Match 'query "HungTrace" -ets'
+        ($calls -join "`n") | Should Match 'stop "HungTrace" -ets'
     }
 
     It 'removes stale AppX packages and orphaned ApplicationData folders while ignoring unrelated packages' {
