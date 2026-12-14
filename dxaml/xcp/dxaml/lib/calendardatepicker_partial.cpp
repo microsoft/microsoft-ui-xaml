@@ -16,6 +16,7 @@
 #include "localizedResource.h"
 #include <windows.globalization.datetimeformatting.h>
 #include "ElementSoundPlayerService_Partial.h"
+#include <RuntimeEnabledFeatures.h>
 
 REFERENCE_ELEMENT_NAME_IMPL(wf::DateTime, L"Windows.Foundation.DateTime");
 
@@ -473,7 +474,10 @@ _Check_return_ HRESULT CalendarDatePicker::FormatDate()
 
                 // The user's short date format is a user setting and can be one that
                 // DateTimeFormatter rejects. Fall back to a fixed template instead of failing.
-                if (FAILED(spDateTimeFormatterStatics->get_ShortDate(&spDateFormatter)))
+                const bool simulateShortDateFailure = RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector()->IsFeatureEnabled(
+                    RuntimeFeatureBehavior::RuntimeEnabledFeature::SimulateShortDateFormatterFailureForTest);
+
+                if (simulateShortDateFailure || FAILED(spDateTimeFormatterStatics->get_ShortDate(&spDateFormatter)))
                 {
                     ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatterFactory> spFormatterFactory;
 

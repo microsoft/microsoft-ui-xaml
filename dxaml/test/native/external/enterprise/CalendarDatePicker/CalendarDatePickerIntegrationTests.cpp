@@ -13,6 +13,7 @@
 #include <FlyoutHelper.h>
 #include <SafeEventRegistration.h>
 #include <RuntimeEnabledFeaturesEnum.h>
+#include <RuntimeEnabledFeatureOverride.h>
 #include "CalendarDatePickerHelper.h"
 #include <WUCRenderingScopeGuard.h>
 #include "FeatureFlags.h"
@@ -443,6 +444,50 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             LOG_OUTPUT(L"actual text: %s.", dateText->Text->Data());
             VERIFY_IS_TRUE(dateText->Text == L"Monday, January 1, 2001");
+        });
+    }
+
+    void CalendarDatePickerIntegrationTests::CanFormatDateWhenShortDateFormatterUnavailable()
+    {
+        TestCleanupWrapper cleanup;
+
+        // An invalid user short date format makes DateTimeFormatter.ShortDate fail. Simulate that
+        // without touching the machine's regional settings.
+        RuntimeEnabledFeatureOverride simulateShortDateFailure(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::SimulateShortDateFormatterFailureForTest, true);
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::TextBlock^ dateText = nullptr;
+
+        CalendarDatePickerHelper helper;
+        helper.PrepareLoadedEvent();
+        Microsoft::UI::Xaml::Controls::CalendarDatePicker^ cp = helper.GetCalendarDatePicker();
+
+        CreateTestResources(rootPanel);
+
+        RunOnUIThread([&]()
+        {
+            rootPanel->Children->Append(cp);
+            cp->MinDate = ConvertToDateTime(1, 2000, 1, 1);
+            cp->MaxDate = ConvertToDateTime(1, 2002, 1, 1);
+            cp->Date = ConvertToDateTime(1, 2001, 1, 1);
+        });
+
+        helper.WaitForLoaded();
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            dateText = safe_cast<xaml_controls::TextBlock^>(helper.GetTemplateChild(L"DateText"));
+            VERIFY_IS_NOT_NULL(dateText);
+
+            auto fallbackFormatter = ref new Windows::Globalization::DateTimeFormatting::DateTimeFormatter(L"year month day");
+            Platform::String^ expected = fallbackFormatter->Format(ConvertToDateTime(1, 2001, 1, 1));
+
+            LOG_OUTPUT(L"actual text: %s, expected text: %s.", dateText->Text->Data(), expected->Data());
+            VERIFY_IS_FALSE(dateText->Text->IsEmpty());
+            VERIFY_ARE_EQUAL(expected, dateText->Text);
         });
     }
 

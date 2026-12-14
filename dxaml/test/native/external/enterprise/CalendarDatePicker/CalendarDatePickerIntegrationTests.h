@@ -55,6 +55,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the date text will be formatted correctly.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(CanFormatDateWhenShortDateFormatterUnavailable)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the date text falls back to a fixed template when the system short date formatter cannot be created.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(SettingCalendarIdentifierChangesDateFormat)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that changing the CalendarIdentifier also updates the date format.")
         END_TEST_METHOD()
