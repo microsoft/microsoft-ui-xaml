@@ -19,6 +19,7 @@
 #include <InpcDataSource.h>
 #include <Behaviors.h>
 #include <CustomControl.h>
+#include <ControlWithAttachedProperty.h>
 #include <DataStructureHolder.h>
 #include <CustomTypeMetadataProvider.h>
 #include <Converter.h>
@@ -7567,6 +7568,66 @@ namespace Framework { namespace DataBinding {
             auto templateRootTag = safe_cast<Platform::String^>(templateRoot->Tag);
             VERIFY_IS_NOT_NULL(templateRootTag);
             VERIFY_ARE_STRINGS_EQUAL(L"parentTag", templateRootTag->Data());
+        });
+    }
+
+    void BindingIntegrationTests::BindingTransfersGuidToNullableGuidCustomAttachedProperty()
+    {
+        TestCleanupWrapper cleanup;
+
+        const Platform::Guid first(0x11111111, 0x2222, 0x3333, 0x44, 0x44, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55);
+        const Platform::Guid second(0xaaaaaaaa, 0x2222, 0x3333, 0x44, 0x44, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55);
+
+        std::unique_ptr<XamlMetadataProviderOverrider> provider;
+        StackPanel^ root = nullptr;
+        auto clearDPs = wil::scope_exit([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                root = nullptr;
+                ControlWithAttachedProperty::ClearDependencyProperties();
+                provider.reset();
+            });
+        });
+
+        RunOnUIThread([&]()
+        {
+            provider.reset(new XamlMetadataProviderOverrider(ref new MetadataProvider));
+            ControlWithAttachedProperty::RegisterDependencyProperties();
+
+            root = safe_cast<StackPanel^>(XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"    xmlns:local='using:Tests.Native.External.Framework'>"
+                L"  <Button local:ControlWithAttachedProperty.CustomAttachedNullableGuid='{Binding}' />"
+                L"  <Button local:ControlWithAttachedProperty.CustomAttachedGuid='{Binding}' />"
+                L"</StackPanel>"));
+            root->DataContext = PropertyValue::CreateGuid(first);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto nullableTarget = safe_cast<Button^>(root->Children->GetAt(0));
+            auto plainTarget = safe_cast<Button^>(root->Children->GetAt(1));
+
+            LOG_OUTPUT(L"A Guid attached property gets the bound Guid.");
+            VERIFY_IS_TRUE(first == ControlWithAttachedProperty::GetCustomAttachedGuid(plainTarget));
+
+            LOG_OUTPUT(L"An IReference<Guid> (Guid?) attached property gets the bound Guid.");
+            auto value = ControlWithAttachedProperty::GetCustomAttachedNullableGuid(nullableTarget);
+            VERIFY_IS_NOT_NULL(value);
+            VERIFY_IS_TRUE(first == value->Value);
+
+            LOG_OUTPUT(L"A new source value is copied to the IReference<Guid> attached property.");
+            root->DataContext = PropertyValue::CreateGuid(second);
+            value = ControlWithAttachedProperty::GetCustomAttachedNullableGuid(nullableTarget);
+            VERIFY_IS_NOT_NULL(value);
+            VERIFY_IS_TRUE(second == value->Value);
+
+            LOG_OUTPUT(L"An Int32 box is not a Guid, so it is not copied to the IReference<Guid> attached property.");
+            root->DataContext = PropertyValue::CreateInt32(5);
+            VERIFY_IS_NULL(ControlWithAttachedProperty::GetCustomAttachedNullableGuid(nullableTarget));
         });
     }
 
