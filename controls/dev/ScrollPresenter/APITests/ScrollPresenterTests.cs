@@ -889,6 +889,148 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Calls ElementCompositionPreview.GetElementVisual on the loaded ScrollPresenter.Content and verifies it succeeds and the content still scrolls (GH #10974).")]
+        public void GetElementVisualOnContentAfterLoaded()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Rectangle rectangleScrollPresenterContent = null;
+            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+
+            using (var unhandledErrorRecorder = new UnhandledErrorRecorder())
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    rectangleScrollPresenterContent = new Rectangle();
+                    scrollPresenter = new ScrollPresenter();
+
+                    SetupDefaultUI(scrollPresenter, rectangleScrollPresenterContent, scrollPresenterLoadedEvent);
+                });
+
+                WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Visual contentVisual = null;
+                    string error = null;
+
+                    try
+                    {
+                        contentVisual = ElementCompositionPreview.GetElementVisual(rectangleScrollPresenterContent);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex.Message;
+                    }
+
+                    Verify.IsNull(error, "ElementCompositionPreview.GetElementVisual(ScrollPresenter.Content) succeeds after Loaded. Error: " + error);
+                    Verify.IsNotNull(contentVisual);
+                });
+
+                ScrollToWithoutAnimationAndVerify(scrollPresenter, 100.0);
+                unhandledErrorRecorder.VerifyNone("No unhandled error is raised.");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Calls ElementCompositionPreview.GetElementVisual on the ScrollPresenter.Content before it is loaded and verifies the ScrollPresenter loads, scrolls and zooms without error (GH #10974).")]
+        public void GetElementVisualOnContentBeforeLoaded()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Rectangle rectangleScrollPresenterContent = null;
+            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+            AutoResetEvent zoomCompletedEvent = new AutoResetEvent(false);
+
+            using (var unhandledErrorRecorder = new UnhandledErrorRecorder())
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    rectangleScrollPresenterContent = new Rectangle();
+                    scrollPresenter = new ScrollPresenter();
+
+                    Verify.IsNotNull(ElementCompositionPreview.GetElementVisual(rectangleScrollPresenterContent));
+
+                    SetupDefaultUI(scrollPresenter, rectangleScrollPresenterContent, scrollPresenterLoadedEvent);
+                });
+
+                WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
+                IdleSynchronizer.Wait();
+                unhandledErrorRecorder.VerifyNone("No unhandled error is raised while the ScrollPresenter loads.");
+
+                ScrollToWithoutAnimationAndVerify(scrollPresenter, 100.0);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    scrollPresenter.ZoomCompleted += (sender, args) => zoomCompletedEvent.Set();
+                    scrollPresenter.ZoomTo(2.0f, null, new ScrollingZoomOptions(ScrollingAnimationMode.Disabled));
+                });
+
+                WaitForEvent("Waiting for ZoomCompleted event", zoomCompletedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(2.0f, scrollPresenter.ZoomFactor);
+                });
+
+                unhandledErrorRecorder.VerifyNone("No unhandled error is raised while the ScrollPresenter scrolls and zooms.");
+            }
+        }
+
+        private void ScrollToWithoutAnimationAndVerify(ScrollPresenter scrollPresenter, double verticalOffset)
+        {
+            AutoResetEvent scrollCompletedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                scrollPresenter.ScrollCompleted += (sender, args) => scrollCompletedEvent.Set();
+                scrollPresenter.ScrollTo(0.0, verticalOffset, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled));
+            });
+
+            WaitForEvent("Waiting for ScrollCompleted event", scrollCompletedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(verticalOffset, scrollPresenter.VerticalOffset);
+            });
+        }
+
+        // Errors raised by product code from XAML callbacks (Loaded, layout) are reported through Application.UnhandledException.
+        // They are recorded and marked handled so that the test fails on them instead of the test host terminating.
+        private sealed class UnhandledErrorRecorder : IDisposable
+        {
+            private readonly Microsoft.UI.Xaml.UnhandledExceptionEventHandler handler;
+            private readonly List<string> errors = new List<string>();
+
+            public UnhandledErrorRecorder()
+            {
+                handler = (s, e) =>
+                {
+                    lock (errors)
+                    {
+                        errors.Add(e.Message);
+                    }
+                    e.Handled = true;
+                };
+                RunOnUIThread.Execute(() => Application.Current.UnhandledException += handler);
+            }
+
+            public void VerifyNone(string message)
+            {
+                lock (errors)
+                {
+                    Verify.AreEqual(0, errors.Count, message + (errors.Count == 0 ? "" : " Errors: " + string.Join(" | ", errors)));
+                }
+            }
+
+            public void Dispose()
+            {
+                RunOnUIThread.Execute(() => Application.Current.UnhandledException -= handler);
+            }
+        }
+
         private void SetupDefaultUI(
             ScrollPresenter scrollPresenter,
             Rectangle rectangleScrollPresenterContent,
