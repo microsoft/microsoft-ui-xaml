@@ -35,6 +35,41 @@ namespace WinUITestInfra
         private const int IDOK = 1;
         private const int IDCANCEL = 2;
 
+        // Known TAEF hosts and WinUI test apps (matching TestPass-EnsureMachineState*.ps1 and
+        // TestPass-OneTimeMachineSetup.ps1 LocalDumps entries). Production cleanup only acts on
+        // crash dialogs correlated to these executables so unrelated desktop apps are never touched.
+        public static readonly string[] DefaultKnownTestProcesses = new string[]
+        {
+            "te",
+            "te.processhost",
+            "taefhostapp",
+            "TaefHostAppManaged",
+            "MUXControlsTestApp",
+            "MUXControlsTestApp.TAEF.Desktop",
+            "IXMPTestApp",
+            "NugetPackageTestApp",
+            "NugetPackageTestAppCX",
+            "AppThatUsesMUXIndirectly",
+            "AppUIBasics",
+            "WinUIGallery.Desktop",
+            "WinUICsDesktopSampleApp",
+            "WinUICppDesktopSampleApp",
+            "WinUICppIslandsSampleApp",
+            "DisableXamlGeneratedMainCs",
+            "DisableXamlGeneratedMainNoCtorCs",
+            "DisableXamlGeneratedMainCpp",
+            "DisableXamlGeneratedMainNoCtorCpp"
+        };
+
+        private static readonly string[] HardErrorTitleSuffixes = new string[]
+        {
+            " - Application Error",
+            " - System Error",
+            " - Entry Point Not Found",
+            " - Bad Image",
+            " - Fatal Application Exit"
+        };
+
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
         [DllImport("user32.dll")]
@@ -75,42 +110,170 @@ namespace WinUITestInfra
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
-        public static bool IsWerFaultProcess(string processName)
+        private static string NormalizeProcessName(string name)
         {
-            if (string.IsNullOrEmpty(processName))
+            if (string.IsNullOrWhiteSpace(name))
             {
-                return false;
+                return string.Empty;
             }
 
-            return string.Equals(processName, "WerFault", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(processName, "WerFaultSecure", StringComparison.OrdinalIgnoreCase);
+            string trimmed = name.Trim();
+            if (trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                trimmed = trimmed.Substring(0, trimmed.Length - 4);
+            }
+
+            return trimmed;
         }
 
-        public static bool IsErrorDialog(string className, string title, string processName)
+        public static bool IsWerFaultProcess(string processName)
         {
-            if (IsWerFaultProcess(processName))
-            {
-                return true;
-            }
+            string normalized = NormalizeProcessName(processName);
+            return string.Equals(normalized, "WerFault", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(normalized, "WerFaultSecure", StringComparison.OrdinalIgnoreCase);
+        }
 
-            if (!string.Equals(className, "#32770", StringComparison.Ordinal))
+        private static bool IsKnownTestProcess(string processName, string[] knownTestProcesses)
+        {
+            string normalized = NormalizeProcessName(processName);
+            if (string.IsNullOrEmpty(normalized) || knownTestProcesses == null)
             {
                 return false;
+            }
+
+            foreach (string candidate in knownTestProcesses)
+            {
+                if (string.Equals(normalized, NormalizeProcessName(candidate), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string ExtractExecutableFromCaptionPrefix(string prefix)
+        {
+            if (string.IsNullOrWhiteSpace(prefix))
+            {
+                return string.Empty;
+            }
+
+            string trimmed = prefix.Trim();
+            int separatorIndex = trimmed.LastIndexOf(": ", StringComparison.Ordinal);
+            if (separatorIndex >= 0)
+            {
+                trimmed = trimmed.Substring(separatorIndex + 2).Trim();
+            }
+
+            return NormalizeProcessName(trimmed);
+        }
+
+        private static string ExtractFaultingExecutableFromHardErrorTitle(string title)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                return string.Empty;
+            }
+
+            string trimmed = title.Trim();
+            foreach (string suffix in HardErrorTitleSuffixes)
+            {
+                if (trimmed.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    string prefix = trimmed.Substring(0, trimmed.Length - suffix.Length);
+                    return ExtractExecutableFromCaptionPrefix(prefix);
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private static string ExtractFaultingExecutableFromWerTitle(string title)
+        {
+            string fromHardError = ExtractFaultingExecutableFromHardErrorTitle(title);
+            if (!string.IsNullOrEmpty(fromHardError))
+            {
+                return fromHardError;
             }
 
             if (string.IsNullOrWhiteSpace(title))
             {
-                return false;
+                return string.Empty;
             }
 
             string trimmed = title.Trim();
-            return trimmed.EndsWith(" - Application Error", StringComparison.OrdinalIgnoreCase)
-                || trimmed.EndsWith(" - System Error", StringComparison.OrdinalIgnoreCase)
-                || trimmed.EndsWith(" - Entry Point Not Found", StringComparison.OrdinalIgnoreCase)
-                || trimmed.EndsWith(" - Bad Image", StringComparison.OrdinalIgnoreCase)
-                || trimmed.EndsWith(" - Fatal Application Exit", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(trimmed, "Microsoft Visual C++ Runtime Library", StringComparison.OrdinalIgnoreCase)
-                || trimmed.IndexOf(" has stopped working", StringComparison.OrdinalIgnoreCase) >= 0;
+            const string stoppedWorkingSuffix = " has stopped working";
+            if (trimmed.EndsWith(stoppedWorkingSuffix, StringComparison.OrdinalIgnoreCase))
+            {
+                string prefix = trimmed.Substring(0, trimmed.Length - stoppedWorkingSuffix.Length);
+                return ExtractExecutableFromCaptionPrefix(prefix);
+            }
+
+            return string.Empty;
+        }
+
+        private static bool IsRecognizedInProcessErrorTitle(string title)
+        {
+            if (!string.IsNullOrEmpty(ExtractFaultingExecutableFromHardErrorTitle(title)))
+            {
+                return true;
+            }
+
+            string trimmed = title.Trim();
+            return string.Equals(trimmed, "Microsoft Visual C++ Runtime Library", StringComparison.OrdinalIgnoreCase)
+                || trimmed.EndsWith(" has stopped working", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsErrorDialog(string className, string title, string processName)
+        {
+            return IsErrorDialog(className, title, processName, DefaultKnownTestProcesses);
+        }
+
+        public static bool IsErrorDialog(string className, string title, string processName, string[] knownTestProcesses)
+        {
+            if (string.IsNullOrWhiteSpace(title) || knownTestProcesses == null || knownTestProcesses.Length == 0)
+            {
+                return false;
+            }
+
+            string normalizedOwner = NormalizeProcessName(processName);
+            if (string.IsNullOrEmpty(normalizedOwner))
+            {
+                return false;
+            }
+
+            bool isDialogClass = string.Equals(className, "#32770", StringComparison.Ordinal);
+
+            // Hard-error #32770 dialogs owned by csrss.exe: require the faulting executable named
+            // in the caption (e.g., "<Window>: TE.ProcessHost.exe - Application Error") to match a
+            // known test host or test app.
+            if (string.Equals(normalizedOwner, "csrss", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!isDialogClass)
+                {
+                    return false;
+                }
+
+                string faultingExe = ExtractFaultingExecutableFromHardErrorTitle(title);
+                return IsKnownTestProcess(faultingExe, knownTestProcesses);
+            }
+
+            // WER dialogs owned by WerFault/WerFaultSecure: only act when the caption explicitly
+            // identifies a known test host or test app; skip uncorrelated or generic WER windows.
+            if (IsWerFaultProcess(normalizedOwner))
+            {
+                string faultingExe = ExtractFaultingExecutableFromWerTitle(title);
+                return IsKnownTestProcess(faultingExe, knownTestProcesses);
+            }
+
+            // In-process modal error/CRT dialogs owned directly by a known test host or test app.
+            if (isDialogClass && IsKnownTestProcess(normalizedOwner, knownTestProcesses))
+            {
+                return IsRecognizedInProcessErrorTitle(title);
+            }
+
+            return false;
         }
 
         private static string GetWindowTextSafe(IntPtr hWnd)
@@ -201,7 +364,107 @@ namespace WinUITestInfra
             return !IsWindow(hWnd) || !IsWindowVisible(hWnd);
         }
 
+        private static void DismissMatchedDialog(ErrorDialogDismissResult item, int effectiveTimeout)
+        {
+            int lastError = 0;
+            int halfTimeout = Math.Max(50, effectiveTimeout / 2);
+            int buttonId = 0;
+            IntPtr buttonHwnd = FindDismissButton(item.Handle, out buttonId);
+            if (buttonHwnd != IntPtr.Zero)
+            {
+                if (buttonId > 0)
+                {
+                    if (!PostMessageW(item.Handle, WM_COMMAND, new IntPtr(buttonId), buttonHwnd))
+                    {
+                        lastError = Marshal.GetLastWin32Error();
+                    }
+                }
+                else
+                {
+                    if (!PostMessageW(buttonHwnd, BM_CLICK, IntPtr.Zero, IntPtr.Zero))
+                    {
+                        lastError = Marshal.GetLastWin32Error();
+                    }
+                }
+
+                if (WaitForWindowGone(item.Handle, halfTimeout))
+                {
+                    item.Dismissed = true;
+                    item.Method = "PostMessage";
+                    item.LastError = lastError;
+                    return;
+                }
+            }
+
+            if (!PostMessageW(item.Handle, WM_CLOSE, IntPtr.Zero, IntPtr.Zero) && lastError == 0)
+            {
+                lastError = Marshal.GetLastWin32Error();
+            }
+
+            item.LastError = lastError;
+            if (WaitForWindowGone(item.Handle, effectiveTimeout))
+            {
+                item.Dismissed = true;
+                item.Method = "PostMessage";
+                return;
+            }
+
+            // Do not force-kill csrss.exe or WerFault.exe (a visible reporter may still be writing a dump).
+            item.Dismissed = false;
+            item.Method = "Failed";
+        }
+
+        public static ErrorDialogDismissResult DismissErrorDialogWindow(IntPtr hWnd, int expectedProcessId, int waitTimeoutMs)
+        {
+            return DismissErrorDialogWindow(hWnd, expectedProcessId, waitTimeoutMs, DefaultKnownTestProcesses);
+        }
+
+        public static ErrorDialogDismissResult DismissErrorDialogWindow(
+            IntPtr hWnd,
+            int expectedProcessId,
+            int waitTimeoutMs,
+            string[] knownTestProcesses)
+        {
+            if (hWnd == IntPtr.Zero || expectedProcessId <= 0 || !IsWindow(hWnd) || !IsWindowVisible(hWnd))
+            {
+                return null;
+            }
+
+            uint rawPid = 0;
+            GetWindowThreadProcessId(hWnd, out rawPid);
+            int actualPid = unchecked((int)rawPid);
+            if (actualPid != expectedProcessId)
+            {
+                return null;
+            }
+
+            string className = GetClassNameSafe(hWnd);
+            string title = GetWindowTextSafe(hWnd);
+            string processName = GetProcessNameSafe(actualPid);
+            if (!IsErrorDialog(className, title, processName, knownTestProcesses))
+            {
+                return null;
+            }
+
+            ErrorDialogDismissResult item = new ErrorDialogDismissResult
+            {
+                Handle = hWnd,
+                Title = title,
+                ClassName = className,
+                ProcessId = actualPid,
+                ProcessName = processName
+            };
+
+            DismissMatchedDialog(item, Math.Max(100, waitTimeoutMs));
+            return item;
+        }
+
         public static ErrorDialogDismissResult[] DismissLingeringErrorDialogs(int waitTimeoutMs)
+        {
+            return DismissLingeringErrorDialogs(waitTimeoutMs, DefaultKnownTestProcesses);
+        }
+
+        public static ErrorDialogDismissResult[] DismissLingeringErrorDialogs(int waitTimeoutMs, string[] knownTestProcesses)
         {
             int effectiveTimeout = Math.Max(100, waitTimeoutMs);
             List<ErrorDialogDismissResult> matches = new List<ErrorDialogDismissResult>();
@@ -220,7 +483,7 @@ namespace WinUITestInfra
                 int pid = unchecked((int)rawPid);
                 string processName = GetProcessNameSafe(pid);
 
-                if (IsErrorDialog(className, title, processName))
+                if (IsErrorDialog(className, title, processName, knownTestProcesses))
                 {
                     matches.Add(new ErrorDialogDismissResult
                     {
@@ -237,74 +500,7 @@ namespace WinUITestInfra
 
             foreach (ErrorDialogDismissResult item in matches)
             {
-                int lastError = 0;
-                int halfTimeout = Math.Max(50, effectiveTimeout / 2);
-                int buttonId = 0;
-                IntPtr buttonHwnd = FindDismissButton(item.Handle, out buttonId);
-                if (buttonHwnd != IntPtr.Zero)
-                {
-                    if (buttonId > 0)
-                    {
-                        if (!PostMessageW(item.Handle, WM_COMMAND, new IntPtr(buttonId), buttonHwnd))
-                        {
-                            lastError = Marshal.GetLastWin32Error();
-                        }
-                    }
-                    else
-                    {
-                        if (!PostMessageW(buttonHwnd, BM_CLICK, IntPtr.Zero, IntPtr.Zero))
-                        {
-                            lastError = Marshal.GetLastWin32Error();
-                        }
-                    }
-
-                    if (WaitForWindowGone(item.Handle, halfTimeout))
-                    {
-                        item.Dismissed = true;
-                        item.Method = "PostMessage";
-                        item.LastError = lastError;
-                        continue;
-                    }
-                }
-
-                if (!PostMessageW(item.Handle, WM_CLOSE, IntPtr.Zero, IntPtr.Zero) && lastError == 0)
-                {
-                    lastError = Marshal.GetLastWin32Error();
-                }
-
-                item.LastError = lastError;
-                if (WaitForWindowGone(item.Handle, effectiveTimeout))
-                {
-                    item.Dismissed = true;
-                    item.Method = "PostMessage";
-                    continue;
-                }
-
-                // Never terminate system processes such as csrss.exe; only terminate WerFault UI processes.
-                if (IsWerFaultProcess(item.ProcessName) && item.ProcessId > 0)
-                {
-                    try
-                    {
-                        using (Process proc = Process.GetProcessById(item.ProcessId))
-                        {
-                            proc.Kill();
-                            proc.WaitForExit(effectiveTimeout);
-                        }
-                    }
-                    catch
-                    {
-                    }
-
-                    if (WaitForWindowGone(item.Handle, effectiveTimeout))
-                    {
-                        item.Dismissed = true;
-                        item.Method = "KillWerFault";
-                        continue;
-                    }
-                }
-
-                item.Dismissed = false;
-                item.Method = "Failed";
+                DismissMatchedDialog(item, effectiveTimeout);
             }
 
             return matches.ToArray();
@@ -317,10 +513,28 @@ namespace WinUITestInfra
 function Clear-LingeringErrorDialogs
 {
     param(
-        [int]$WaitTimeoutMilliseconds = 1000
+        [int]$WaitTimeoutMilliseconds = 1000,
+        [IntPtr]$TargetHandle = [IntPtr]::Zero,
+        [int]$TargetProcessId = 0,
+        [string[]]$KnownTestProcesses = [WinUITestInfra.ErrorDialogCleaner]::DefaultKnownTestProcesses
     )
 
-    $results = @([WinUITestInfra.ErrorDialogCleaner]::DismissLingeringErrorDialogs($WaitTimeoutMilliseconds))
+    if ($TargetHandle -ne [IntPtr]::Zero -or $TargetProcessId -gt 0)
+    {
+        $single = [WinUITestInfra.ErrorDialogCleaner]::DismissErrorDialogWindow(
+            $TargetHandle,
+            $TargetProcessId,
+            $WaitTimeoutMilliseconds,
+            $KnownTestProcesses)
+        $results = if ($null -ne $single) { @($single) } else { @() }
+    }
+    else
+    {
+        $results = @([WinUITestInfra.ErrorDialogCleaner]::DismissLingeringErrorDialogs(
+            $WaitTimeoutMilliseconds,
+            $KnownTestProcesses))
+    }
+
     foreach ($result in $results)
     {
         if ($result.Dismissed)
@@ -341,7 +555,7 @@ if ($FunctionsOnly.IsPresent)
     return
 }
 
-﻿Write-Host "TestPass-EnsureMachineStateCore.ps1"
+Write-Host "TestPass-EnsureMachineStateCore.ps1"
 
 # List all processes to aid debugging:
 Write-Host "(Skipping process listing to save time)"

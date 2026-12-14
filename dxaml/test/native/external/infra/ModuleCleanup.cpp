@@ -101,8 +101,12 @@ namespace {
         _CrtSetReportMode(_CRT_ERROR,  _CRTDBG_MODE_DEBUG);
         _CrtSetReportMode(_CRT_WARN,   _CRTDBG_MODE_DEBUG);
         _CrtSetReportHookW2(_CRT_RPTHOOK_INSTALL, CrashOnCrtFailure);
-#endif
         _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#else
+        // In Release builds, suppress the CRT abort message box while preserving
+        // _CALL_REPORTFAULT so abort() still triggers WER/LocalDumps collection.
+        _set_abort_behavior(0, _WRITE_ABORT_MSG);
+#endif
         const UINT prevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
         SetErrorMode(prevErrorMode | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     }
