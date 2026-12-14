@@ -3,6 +3,7 @@
 
 #include "precomp.h"
 #include "PropertyProviderPropertyAccess.h"
+#include "DynamicValueConverter.h"
 #include "XamlTelemetry.h"
 
 using namespace DirectUI;
@@ -85,15 +86,14 @@ PropertyProviderPropertyAccess::CreateInstance(
         }
     }
 
-    // Translate to a primitive WinRT type (int, string, ..., object). Keep a Nullable<T> (IReference<T>) of a
-    // primitive T, so a TwoWay binding converts the value it writes back to T (DynamicValueConverter::ConvertBack).
+    // A Nullable<T> (IReference<T>) property of a primitive T is reported as Object like other complex types, but
+    // remember T so SetValue can convert a TwoWay value to it (a double written back to a float?, for example).
     const CClassInfo* pBoxedType = pPropertyType ? MetadataAPI::TryGetBoxedType(pPropertyType) : nullptr;
     const CClassInfo* pPrimitiveBoxedType = nullptr;
     IFC_RETURN(MetadataAPI::GetPrimitiveClassInfo(pBoxedType, &pPrimitiveBoxedType));
-    if (pPrimitiveBoxedType->GetIndex() == KnownTypeIndex::Object)
-    {
-        IFC_RETURN(MetadataAPI::GetPrimitiveClassInfo(pPropertyType, &pPropertyType));
-    }
+
+    // Translate to a primitive WinRT type (int, string, ..., object).
+    IFC_RETURN(MetadataAPI::GetPrimitiveClassInfo(pPropertyType, &pPropertyType));
 
     ctl::ComPtr<PropertyProviderPropertyAccess> spResult;
     IFC_RETURN(ctl::make<PropertyProviderPropertyAccess>(&spResult));
@@ -102,6 +102,10 @@ PropertyProviderPropertyAccess::CreateInstance(
         pSource,
         spProperty.Get(),
         pPropertyType);
+    if (pPrimitiveBoxedType->GetIndex() != KnownTypeIndex::Object)
+    {
+        spResult->m_pBoxedPropertyType = pPrimitiveBoxedType;
+    }
 
     if (fListenToChanges)
     {
@@ -133,6 +137,23 @@ HRESULT
 PropertyProviderPropertyAccess::SetValue(_In_ IInspectable *pValue)
 {
     IFCEXPECT_RETURN(IsConnected());
+
+    ctl::ComPtr<IInspectable> spConverted;
+    if (m_pBoxedPropertyType && !PropertyValue::IsNullOrEmpty(pValue))
+    {
+        ctl::ComPtr<IValueConverterInternal> spConverter;
+        IFC_RETURN(DynamicValueConverter::CreateConverter(&spConverter));
+        if (SUCCEEDED(spConverter->ConvertBack(pValue, m_pBoxedPropertyType, nullptr, &spConverted)))
+        {
+            pValue = spConverted.Get();
+        }
+        else
+        {
+            // Let the property's setter decide, as before.
+            IFC_RETURN(ErrorHelper::ClearError());
+        }
+    }
+
     IFC_RETURN(m_tpProperty->SetValue(m_tpSource.Get(), pValue));
     return S_OK;
 }

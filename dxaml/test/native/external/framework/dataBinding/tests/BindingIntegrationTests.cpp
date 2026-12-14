@@ -7811,6 +7811,24 @@ namespace Framework { namespace DataBinding {
         }
     };
 
+    // Passes values through and records the target type of the last ConvertBack call.
+    ref class TargetTypeRecordingConverter sealed : public IValueConverter
+    {
+    public:
+        property String^ LastConvertBackTargetType;
+
+        virtual Object^ Convert(Object^ value, wxaml_interop::TypeName, Object^, String^)
+        {
+            return value;
+        }
+
+        virtual Object^ ConvertBack(Object^ value, wxaml_interop::TypeName targetType, Object^, String^)
+        {
+            LastConvertBackTargetType = targetType.Name;
+            return value;
+        }
+    };
+
     void BindingIntegrationTests::BindingWritesDoubleBackToNullableSingleSource()
     {
         TestCleanupWrapper cleanup;
@@ -7901,6 +7919,28 @@ namespace Framework { namespace DataBinding {
             singleDPSlider->Value = 7;
             VERIFY_IS_NOT_NULL(dependencySource->NullableSingle);
             VERIFY_ARE_EQUAL(7.0f, dependencySource->NullableSingle->Value);
+
+            LOG_OUTPUT(L"With a pass-through converter, ConvertBack still gets the target type Object and its double is converted to float.");
+            auto converter = ref new TargetTypeRecordingConverter();
+            auto converterBinding = ref new Binding();
+            converterBinding->Path = ref new PropertyPath(L"Rate");
+            converterBinding->Mode = BindingMode::TwoWay;
+            converterBinding->Converter = converter;
+            rateSlider2->SetBinding(RangeBase::ValueProperty, converterBinding);
+            rateSlider2->Value = 8;
+            VERIFY_ARE_EQUAL(String::CompareOrdinal(L"Object", converter->LastConvertBackTargetType), 0);
+            VERIFY_IS_NOT_NULL(viewModel->Rate);
+            VERIFY_ARE_EQUAL(8.0f, viewModel->Rate->Value);
+
+            LOG_OUTPUT(L"Null is still written back to a float? property.");
+            auto nullBinding = ref new Binding();
+            nullBinding->Path = ref new PropertyPath(L"Rate");
+            nullBinding->Mode = BindingMode::TwoWay;
+            nullBinding->Source = viewModel;
+            auto tagHolder = ref new Button();
+            tagHolder->SetBinding(FrameworkElement::TagProperty, nullBinding);
+            tagHolder->Tag = nullptr;
+            VERIFY_IS_NULL(viewModel->Rate);
         });
     }
 
