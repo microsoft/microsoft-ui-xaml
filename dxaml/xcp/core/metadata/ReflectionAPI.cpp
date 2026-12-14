@@ -194,6 +194,29 @@ _Check_return_ HRESULT MetadataAPI::GetRuntimeClassName(_In_ IInspectable* insta
 }
 
 
+// Gets the IPropertyValue type of an IReference<T> box for a built-in T, e.g. PropertyType_DateTime for DateTime.
+static bool TryGetPropertyTypeOfBuiltinBox(_In_ KnownTypeIndex typeIndex, _Out_ wf::PropertyType* propertyType)
+{
+    switch (typeIndex)
+    {
+    case KnownTypeIndex::Boolean:  *propertyType = wf::PropertyType_Boolean;  return true;
+    case KnownTypeIndex::Char16:   *propertyType = wf::PropertyType_Char16;   return true;
+    case KnownTypeIndex::Int16:    *propertyType = wf::PropertyType_Int16;    return true;
+    case KnownTypeIndex::UInt16:   *propertyType = wf::PropertyType_UInt16;   return true;
+    case KnownTypeIndex::Int32:    *propertyType = wf::PropertyType_Int32;    return true;
+    case KnownTypeIndex::Int64:    *propertyType = wf::PropertyType_Int64;    return true;
+    case KnownTypeIndex::Float:    *propertyType = wf::PropertyType_Single;   return true;
+    case KnownTypeIndex::Double:   *propertyType = wf::PropertyType_Double;   return true;
+    case KnownTypeIndex::Point:    *propertyType = wf::PropertyType_Point;    return true;
+    case KnownTypeIndex::Size:     *propertyType = wf::PropertyType_Size;     return true;
+    case KnownTypeIndex::Rect:     *propertyType = wf::PropertyType_Rect;     return true;
+    case KnownTypeIndex::TimeSpan: *propertyType = wf::PropertyType_TimeSpan; return true;
+    case KnownTypeIndex::DateTime: *propertyType = wf::PropertyType_DateTime; return true;
+    case KnownTypeIndex::Guid:     *propertyType = wf::PropertyType_Guid;     return true;
+    default:                       *propertyType = wf::PropertyType_Empty;    return false;
+    }
+}
+
 // Determines whether the specified object is an instance of the specified type.
 _Check_return_ HRESULT MetadataAPI::IsInstanceOfType(_In_ IInspectable* pInstance, _In_ const CClassInfo* pType, _Out_ bool* pbIsInstanceOfType)
 {
@@ -255,26 +278,19 @@ _Check_return_ HRESULT MetadataAPI::IsInstanceOfType(_In_ IInspectable* pInstanc
 
     if (!*pbIsInstanceOfType && pInstance)
     {
-        // A type that represents a boxed type, e.g. IReference<DateTime> for a DateTimeOffset? property,
-        // accepts the values of its boxed type, the same way CValueBoxer::UnboxObjectValue treats it.
+        // A type that represents IReference<T> for a built-in T, e.g. IReference<DateTime> for a DateTimeOffset?
+        // property, accepts a box of exactly that T. CValueBoxer::UnboxObjectValue treats these types the same way.
         const CClassInfo* pBoxedType = TryGetBoxedType(pType);
-        if (pBoxedType != nullptr)
+        wf::PropertyType expectedPropertyType = wf::PropertyType_Empty;
+        if (pBoxedType != nullptr && TryGetPropertyTypeOfBuiltinBox(pBoxedType->GetIndex(), &expectedPropertyType))
         {
-            if (pBoxedType->GetIndex() == KnownTypeIndex::DateTime)
+            ctl::ComPtr<wf::IPropertyValue> spPropertyValue;
+            spPropertyValue.Attach(ctl::get_property_value(pInstance));
+            if (spPropertyValue)
             {
-                // GetClassInfoFromWinRTPropertyType doesn't map PropertyType_DateTime, so check the box directly.
-                ctl::ComPtr<wf::IPropertyValue> spPropertyValue;
-                spPropertyValue.Attach(ctl::get_property_value(pInstance));
                 wf::PropertyType propertyType = wf::PropertyType_Empty;
-                if (spPropertyValue)
-                {
-                    IFC(spPropertyValue->get_Type(&propertyType));
-                }
-                *pbIsInstanceOfType = (propertyType == wf::PropertyType_DateTime);
-            }
-            else
-            {
-                IFC(IsInstanceOfType(pInstance, pBoxedType, pbIsInstanceOfType));
+                IFC(spPropertyValue->get_Type(&propertyType));
+                *pbIsInstanceOfType = (propertyType == expectedPropertyType);
             }
         }
     }

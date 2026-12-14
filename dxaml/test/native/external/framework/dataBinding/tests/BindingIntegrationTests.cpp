@@ -7751,6 +7751,29 @@ namespace Framework { namespace DataBinding {
         VERIFY_IS_TRUE(hasBindingExpression);
     }
 
+    // Returns a fixed value for every Convert call.
+    ref class FixedValueConverter sealed : public IValueConverter
+    {
+    public:
+        FixedValueConverter(Object^ value)
+            : m_value(value)
+        {
+        }
+
+        virtual Object^ Convert(Object^, wxaml_interop::TypeName, Object^, String^)
+        {
+            return m_value;
+        }
+
+        virtual Object^ ConvertBack(Object^ value, wxaml_interop::TypeName, Object^, String^)
+        {
+            return value;
+        }
+
+    private:
+        Object^ m_value;
+    };
+
     void BindingIntegrationTests::BindingTransfersValuesOfNullableCustomProperties()
     {
         TestCleanupWrapper cleanup;
@@ -7818,6 +7841,13 @@ namespace Framework { namespace DataBinding {
             LOG_OUTPUT(L"Source to target: null is copied to the target.");
             source->NullableDateTime = nullptr;
             VERIFY_IS_NULL(target->NullableDateTime);
+
+            LOG_OUTPUT(L"A UInt32 box is not an IReference<Int32> value, so it is not copied to an IReference<Int32> property.");
+            auto int32Binding = ref new Binding();
+            int32Binding->Source = source;
+            int32Binding->Converter = ref new FixedValueConverter(PropertyValue::CreateUInt32(42));
+            target->SetBinding(NullablePropertiesButton::NullableInt32Property, int32Binding);
+            VERIFY_IS_NULL(target->GetValue(NullablePropertiesButton::NullableInt32Property));
         });
     }
 
