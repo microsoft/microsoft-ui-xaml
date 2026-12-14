@@ -542,6 +542,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(BindingWritesDoubleBackToNullableSingleSource)
+                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} from a double Value property writes a new value back to a float? (IReference<Single>) property of an ICustomPropertyProvider source and to an IReference<Single> dependency property as a float, as it does for a double? property; a second Value bound to the same float? property follows it.")
+            END_TEST_METHOD()
+
         private:
         };
 

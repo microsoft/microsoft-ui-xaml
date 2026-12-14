@@ -22,6 +22,9 @@
 #include <DataStructureHolder.h>
 #include <CustomTypeMetadataProvider.h>
 #include <Converter.h>
+#include <XamlMetadataProviderOverrider.h>
+#include <NullablePropertiesButton.h>
+#include "CustomTypes.XamlTypeInfo.g.h"
 #include "..\..\FrameworkTestHelpers.h"
 
 using namespace Platform;
@@ -7746,6 +7749,159 @@ namespace Framework { namespace DataBinding {
         VERIFY_IS_TRUE(targetTagWasSet);
         VERIFY_IS_TRUE(tagIsBindingValue);
         VERIFY_IS_TRUE(hasBindingExpression);
+    }
+
+    // A view model reached through ICustomPropertyProvider, like a C# object without [Bindable]. Rate is a float?
+    // (IReference<Single>) and Price a double? (IReference<Double>). Like a typed C# setter, each setter takes only
+    // null or a box of exactly its type.
+    ref class NullableNumbersSource sealed : public ICustomPropertyProvider, public INotifyPropertyChanged
+    {
+    public:
+        property IBox<float>^ Rate;
+        property IBox<double>^ Price;
+
+        virtual event PropertyChangedEventHandler^ PropertyChanged;
+
+        void Raise(String^ name)
+        {
+            PropertyChanged(this, ref new PropertyChangedEventArgs(name));
+        }
+
+        virtual ICustomProperty^ GetCustomProperty(String^ name)
+        {
+            if (name == L"Rate")
+            {
+                return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Single>"),
+                    ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Rate; }),
+                    ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Rate = safe_cast<IBox<float>^>(value); })));
+            }
+            if (name == L"Price")
+            {
+                return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Double>"),
+                    ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Price; }),
+                    ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Price = safe_cast<IBox<double>^>(value); })));
+            }
+            return nullptr;
+        }
+
+        virtual ICustomProperty^ GetIndexedProperty(String^, wxaml_interop::TypeName)
+        {
+            return nullptr;
+        }
+
+        virtual String^ GetStringRepresentation()
+        {
+            return L"NullableNumbersSource";
+        }
+
+        virtual property wxaml_interop::TypeName Type
+        {
+            wxaml_interop::TypeName get()
+            {
+                wxaml_interop::TypeName typeName = { L"Object", wxaml_interop::TypeKind::Primitive };
+                return typeName;
+            }
+        }
+
+    private:
+        static wxaml_interop::TypeName ReferenceTypeName(String^ name)
+        {
+            wxaml_interop::TypeName typeName = { name, wxaml_interop::TypeKind::Metadata };
+            return typeName;
+        }
+    };
+
+    void BindingIntegrationTests::BindingWritesDoubleBackToNullableSingleSource()
+    {
+        TestCleanupWrapper cleanup;
+
+        std::unique_ptr<XamlMetadataProviderOverrider> provider;
+        NullableNumbersSource^ viewModel = nullptr;
+        NullablePropertiesButton^ dependencySource = nullptr;
+        Slider^ rateSlider = nullptr;
+        Slider^ rateSlider2 = nullptr;
+        Slider^ priceSlider = nullptr;
+        Slider^ singleDPSlider = nullptr;
+        auto resetDPs = wil::scope_exit([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                viewModel = nullptr;
+                dependencySource = nullptr;
+                rateSlider = rateSlider2 = priceSlider = singleDPSlider = nullptr;
+                NullablePropertiesButton::ResetDPs();
+                provider.reset();
+            });
+        });
+
+        RunOnUIThread([&]()
+        {
+            // The app's metadata provider describes IReference<Single> as a boxed Single, as the XAML compiler does for float?.
+            provider.reset(new XamlMetadataProviderOverrider(ref new MetadataProvider));
+            NullablePropertiesButton::InitDPs();
+
+            viewModel = ref new NullableNumbersSource();
+            viewModel->Rate = 3.0f;
+            viewModel->Price = 3.0;
+            dependencySource = ref new NullablePropertiesButton();
+            dependencySource->NullableSingle = 3.0f;
+
+            auto makeSlider = [](String^ path, Object^ source)
+            {
+                auto slider = ref new Slider();
+                auto binding = ref new Binding();
+                binding->Path = ref new PropertyPath(path);
+                binding->Mode = BindingMode::TwoWay;
+                binding->UpdateSourceTrigger = UpdateSourceTrigger::PropertyChanged;
+                if (source)
+                {
+                    binding->Source = source;
+                }
+                slider->SetBinding(RangeBase::ValueProperty, binding);
+                return slider;
+            };
+
+            rateSlider = makeSlider(L"Rate", nullptr);
+            rateSlider2 = makeSlider(L"Rate", nullptr);
+            priceSlider = makeSlider(L"Price", nullptr);
+            singleDPSlider = makeSlider(L"NullableSingle", dependencySource);
+
+            auto root = ref new StackPanel();
+            root->DataContext = viewModel;
+            root->Children->Append(rateSlider);
+            root->Children->Append(rateSlider2);
+            root->Children->Append(priceSlider);
+            root->Children->Append(singleDPSlider);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Source to target: the float? and double? values reach the double Value property.");
+            VERIFY_ARE_EQUAL(3.0, rateSlider->Value);
+            VERIFY_ARE_EQUAL(3.0, priceSlider->Value);
+            VERIFY_ARE_EQUAL(3.0, singleDPSlider->Value);
+
+            LOG_OUTPUT(L"Target to source: a double written back to a double? source property.");
+            priceSlider->Value = 6;
+            VERIFY_IS_NOT_NULL(viewModel->Price);
+            VERIFY_ARE_EQUAL(6.0, viewModel->Price->Value);
+
+            LOG_OUTPUT(L"Target to source: a double written back to a float? property of an ICustomPropertyProvider is converted to float.");
+            rateSlider->Value = 5;
+            VERIFY_IS_NOT_NULL(viewModel->Rate);
+            VERIFY_ARE_EQUAL(5.0f, viewModel->Rate->Value);
+
+            LOG_OUTPUT(L"The other Value bound to the same float? property follows the source.");
+            viewModel->Raise(L"Rate");
+            VERIFY_ARE_EQUAL(5.0, rateSlider2->Value);
+
+            LOG_OUTPUT(L"Target to source: a double written back to an IReference<Single> dependency property is converted to float.");
+            singleDPSlider->Value = 7;
+            VERIFY_IS_NOT_NULL(dependencySource->NullableSingle);
+            VERIFY_ARE_EQUAL(7.0f, dependencySource->NullableSingle->Value);
+        });
     }
 
 } } } } } }
