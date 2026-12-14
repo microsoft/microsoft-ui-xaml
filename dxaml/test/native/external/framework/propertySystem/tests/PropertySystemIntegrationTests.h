@@ -106,6 +106,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(CanSupportInt64CustomDependencyProperty)
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(CustomDependencyPropertyWithEmptyTypeNameDoesNotBreakOtherProperties)
+            TEST_METHOD_PROPERTY(L"Description", L"A custom DP registered with an empty TypeName (what C# passes for typeof(Uri[])) is treated as Object and does not break other DPs.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CanUseCustomDependencyPropertyWithBadDefaultValue)
         END_TEST_METHOD()
 
