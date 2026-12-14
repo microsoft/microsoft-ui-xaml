@@ -47,6 +47,21 @@ Follow these steps:
 
 ## Building WinUI
 
+CI supplements the pinned NuGet compiler installation with matching MsUCRT packages through
+`build\AzurePipelinesTemplates\WinUI-EnableLkgUcrt-Wrapper.yml`. The shared template restores
+x86, amd64, and arm64 packages and selects paths for each project's platform (including ARM64EC).
+It supplies `CustomBeforeDirectoryBuildProps` and `ForceImportAfterCppTargets` hooks and sets
+`WasdkRequireLkgUcrt=true` to reject CRT/STL fallback. WinUI then omits retail SDK CRT overrides;
+Windows SDK UM paths are retained. The wrapper passes `preserveCrtLinkage: true`; shared enforcement
+imports MsUCRT targets for compatible hybrid projects (`UseHybridCrt=true` and
+`CompileDynamicCrt!=true`), using `libcpmt.ucrt.lib` from the matching package.
+For dynamic CRT opt-outs and C++/CX `/MD` projects, it preserves WinUI's linkage choices without
+imposing incompatible package runtime-mode requirements. Matching compiler, header, and library
+input auditing still applies to every mode. The matching package lacks the ordinary dynamic
+CRT/STL and C++/CX runtime libraries, so affected tests must fail closed rather than use retail
+fallback, bypass enforcement, or switch ABI.
+Ordinary local builds without this flag keep their existing SDK behavior.
+
 Starting with a command prompt or PowerShell at the root of your WinUI repo:
 
 1. Initialize to build ([details](#initialize-cmd-or-powershell-with-support-for-vs-build-tools)):

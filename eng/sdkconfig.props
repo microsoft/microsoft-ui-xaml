@@ -67,8 +67,8 @@
     <WindowsSdkVerBinPath>$(WindowsSDKCppRoot)bin\$(WindowsTargetPlatformVersion)\</WindowsSdkVerBinPath>
     <WindowsSDKCppArchRoot>$(NugetPackageDirectory)\$(WindowsSdkNugetPackageName).cpp.$(WindowsSDKArch).$(MicrosoftWindowsSDKCppNugetPackageVersion)\c\</WindowsSDKCppArchRoot>
 
-    <UniversalCRTSdkDir_10>$(WindowsSDKCppRoot)</UniversalCRTSdkDir_10>
-    <UniversalCRTSdkDir>$(WindowsSDKCppRoot)</UniversalCRTSdkDir>
+    <UniversalCRTSdkDir_10 Condition="'$(WasdkRequireLkgUcrt)' != 'true'">$(WindowsSDKCppRoot)</UniversalCRTSdkDir_10>
+    <UniversalCRTSdkDir Condition="'$(WasdkRequireLkgUcrt)' != 'true'">$(WindowsSDKCppRoot)</UniversalCRTSdkDir>
     <WindowsSDK_Desktop_Support>true</WindowsSDK_Desktop_Support>
     <WindowsSDKInstalled>true</WindowsSDKInstalled>
     
@@ -78,11 +78,12 @@
     <WindowsSdxSharedIncludePath>$(WindowsSdkDir_10)\Include\$(WindowsTargetPlatformVersion)\shared</WindowsSdxSharedIncludePath>
     <WindowsSdxWinrtIncludePath>$(WindowsSdkDir_10)\Include\$(WindowsTargetPlatformVersion)\winrt</WindowsSdxWinrtIncludePath>
 
-    <WindowsSdxUcrtIncludePath>$(WindowsSDKCppRoot)Include\$(WindowsTargetPlatformVersion)\ucrt</WindowsSdxUcrtIncludePath>
-    <WindowsSdkUcrtLibPath>$(WindowsSDKCppArchRoot)ucrt\$(WindowsSDKArch)</WindowsSdkUcrtLibPath>
+    <WindowsSdxUcrtIncludePath Condition="'$(WasdkRequireLkgUcrt)' != 'true'">$(WindowsSDKCppRoot)Include\$(WindowsTargetPlatformVersion)\ucrt</WindowsSdxUcrtIncludePath>
+    <WindowsSdkUcrtLibPath Condition="'$(WasdkRequireLkgUcrt)' != 'true'">$(WindowsSDKCppArchRoot)ucrt\$(WindowsSDKArch)</WindowsSdkUcrtLibPath>
     <WindowsSdkUmLibPath>$(WindowsSDKCppArchRoot)um\$(WindowsSDKArch)</WindowsSdkUmLibPath>
-    <INCLUDE>$(WindowsSdxUcrtIncludePath)</INCLUDE>
-    <LIB>$(WindowsSdkUcrtLibPath);$(WindowsSdkUmLibPath)</LIB>
+    <INCLUDE Condition="'$(WasdkRequireLkgUcrt)' != 'true'">$(WindowsSdxUcrtIncludePath)</INCLUDE>
+    <LIB Condition="'$(WasdkRequireLkgUcrt)' != 'true'">$(WindowsSdkUcrtLibPath);$(WindowsSdkUmLibPath)</LIB>
+    <LIB Condition="'$(WasdkRequireLkgUcrt)' == 'true'">$(LIB);$(WindowsSdkUmLibPath)</LIB>
   </PropertyGroup>
 
   <!-- There are some SDK paths that for some reason MSBuild does not add into the INCLUDE/LIB variables and/or put on the  -->
@@ -91,10 +92,11 @@
     <!-- It would be nice if we were to be able to set this here, but because of the way that we sometimes replace %AdditionalIncludeDirectories -->
     <!-- instead of bulding on it, this is tromped on  and we have to rely on the <INCLUDE> property set in the previous section.                -->
     <CLCompile>
-       <AdditionalIncludeDirectories>$(WindowsSdxUcrtIncludePath);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>       
+       <AdditionalIncludeDirectories Condition="'$(WasdkRequireLkgUcrt)' != 'true'">$(WindowsSdxUcrtIncludePath);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </CLCompile>
     <Link>
-      <AdditionalLibraryDirectories>$(WindowsSdkUcrtLibPath);$(WindowsSdkUmLibPath);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories Condition="'$(WasdkRequireLkgUcrt)' != 'true'">$(WindowsSdkUcrtLibPath);$(WindowsSdkUmLibPath);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories Condition="'$(WasdkRequireLkgUcrt)' == 'true'">$(WindowsSdkUmLibPath);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
 </Project>

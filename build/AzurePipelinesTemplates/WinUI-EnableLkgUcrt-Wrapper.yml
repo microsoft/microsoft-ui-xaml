@@ -1,0 +1,34 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+parameters:
+  - name: IsMonobuild
+    type: boolean
+    default: false
+  - name: compilerPackageName
+    type: string
+    default: ''
+  - name: compilerNugetVersion
+    type: string
+    default: ''
+  - name: condition
+    type: string
+    default: succeeded()
+
+steps:
+  - ${{ if eq(parameters.IsMonobuild, true) }}:
+    - template: /Build/WindowsAppSDK/AzurePipelinesTemplates/WindowsAppSDK-EnableLkgUcrt-Steps.yml@self
+      parameters:
+        IsMonobuild: ${{ parameters.IsMonobuild }}
+        preserveCrtLinkage: true
+        compilerPackageName: ${{ parameters.compilerPackageName }}
+        compilerNugetVersion: ${{ parameters.compilerNugetVersion }}
+        condition: ${{ parameters.condition }}
+  - ${{ else }}:
+    - template: /Build/WindowsAppSDK/AzurePipelinesTemplates/WindowsAppSDK-EnableLkgUcrt-Steps.yml@WinAppSDK
+      parameters:
+        IsMonobuild: ${{ parameters.IsMonobuild }}
+        preserveCrtLinkage: true
+        compilerPackageName: ${{ parameters.compilerPackageName }}
+        compilerNugetVersion: ${{ parameters.compilerNugetVersion }}
+        condition: ${{ parameters.condition }}

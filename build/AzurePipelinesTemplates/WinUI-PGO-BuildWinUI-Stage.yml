@@ -60,6 +60,11 @@ stages:
         nuget install $env:LkgVcToolsName -version $env:LkgVcToolsVersion -source $(WinUILKGCompilerFeedUri) -ConfigFile $(Build.SourcesDirectory)\nuget.config
       displayName: Install native compiler override
 
+    - template: WinUI-EnableLkgUcrt-Wrapper.yml
+      parameters:
+        compilerPackageName: $(compilerOverridePackageName)
+        compilerNugetVersion: $(compilerOverrideNupkgVersion)
+
     # When we build the XAML compiler as part of the same build that consumes the XAML compiler,
     # we can hit build breaks caused by MSBuild instances trying to produce DLLs that it's
     # already loaded.  To avoid that, we'll build the parts of the XAML compiler we need to build

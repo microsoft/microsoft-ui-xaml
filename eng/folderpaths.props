@@ -241,7 +241,7 @@
     <objtarget Condition="'$(arch)' != 'x86'">$(arch)</objtarget>
 
     <WindowsUmLibPath>$(WindowsSDKCppArchRoot)um\$(WindowsSDKArch)</WindowsUmLibPath>
-    <UCRTPath>$(WindowsSDKCppArchRoot)ucrt\$(WindowsSDKArch)</UCRTPath>
+    <UCRTPath Condition="'$(WasdkRequireLkgUcrt)' != 'true'">$(WindowsSDKCppArchRoot)ucrt\$(WindowsSDKArch)</UCRTPath>
 
     <AppAnalysisPath>$(XamlSourcePath)\xcp\dxaml\tools\AppAnalysis</AppAnalysisPath>
 

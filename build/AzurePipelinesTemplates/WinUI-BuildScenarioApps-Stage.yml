@@ -180,6 +180,11 @@ stages:
         nuget install $env:LkgVcToolsName -version $env:LkgVcToolsVersion -source $(WinUILKGCompilerFeedUri) -ConfigFile $(Build.SourcesDirectory)\nuget.config
       displayName: Install native compiler override
 
+    - template: WinUI-EnableLkgUcrt-Wrapper.yml
+      parameters:
+        compilerPackageName: $(compilerOverridePackageName)
+        compilerNugetVersion: $(compilerOverrideNupkgVersion)
+
     - template: WinUI-BuildSampleApps-Steps.yml
       parameters:
         pipelineKind: ${{ parameters.pipelineKind }}

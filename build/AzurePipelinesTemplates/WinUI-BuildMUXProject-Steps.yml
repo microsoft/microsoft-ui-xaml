@@ -226,6 +226,12 @@ steps:
       nuget install $env:LkgVcToolsName -version $env:LkgVcToolsVersion -source $(WinUILKGCompilerFeedUri) -ConfigFile $(Build.SourcesDirectory)\nuget.config
     displayName: Install native compiler override
 
+  - template: WinUI-EnableLkgUcrt-Wrapper.yml
+    parameters:
+      IsMonobuild: ${{ eq(parameters.IsMonobuild, 'true') }}
+      compilerPackageName: $(compilerOverridePackageName)
+      compilerNugetVersion: $(compilerOverrideNupkgVersion)
+
   # Inject the Azure Maps token into the MapControl test page. Standalone only — the MapControl
   # test page is part of MUXControls.sln test infra which monobuild does NOT build (gated by IsMonobuild).
   - ${{ if ne(parameters.IsMonobuild, 'true') }}:

@@ -129,7 +129,8 @@
   <ItemGroup Condition="'$(UseHybridCrt)'=='true'">
     <CrtLib Include="$(UCRTPath)\ucrt.lib"/>
     <CrtLib Include="$(VisualStudioLibPath)libcmt.lib"/>
-    <CrtLib Include="$(VisualStudioLibPath)libcpmt.lib"/>
+    <CrtLib Include="$(VisualStudioLibPath)libcpmt.lib" Condition="'$(WasdkRequireLkgUcrt)' != 'true'"/>
+    <CrtLib Include="libcpmt.ucrt.lib" Condition="'$(WasdkRequireLkgUcrt)' == 'true'"/>
     <CrtLib Include="$(VisualStudioLibPath)libvcruntime.lib"/>
   </ItemGroup>
 
@@ -143,7 +144,9 @@
     CRT libs are explicitly added last to the link inputs. -->
   <Target Name="AddCrtLibs" BeforeTargets="Link">
     <ItemGroup>
-      <Link Include="@(CrtLib)"/>
+      <Link Include="@(CrtLib)" Condition="'$(WasdkRequireLkgUcrt)' != 'true'"/>
+      <!-- Resolve through the enforced LKG/MsUCRT library paths instead of absolute SDK/VS paths. -->
+      <Link Include="@(CrtLib->'%(Filename)%(Extension)')" Condition="'$(WasdkRequireLkgUcrt)' == 'true'"/>
     </ItemGroup>
   </Target>
 
