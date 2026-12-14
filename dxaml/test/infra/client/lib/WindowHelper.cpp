@@ -2813,6 +2813,20 @@ HRESULT WindowHelper::InjectWindowMessage(_In_ UINT msg, _In_ UINT wParam, _In_ 
     COM_END
 }
 
+HRESULT WindowHelper::InjectWindowMessageAndGetHandled(_In_ UINT msg, _In_ UINT wParam, _In_ UINT lParam, _In_ xaml::IXamlRoot* xamlRoot, _Out_ boolean* handled)
+{
+    COM_START_GROUP(L"WindowHelper::InjectWindowMessageAndGetHandled")
+    {
+        *handled = false;
+        boolean result = false;
+        RunOnUIThread([&] () {
+            result = GetTestHooks()->InjectWindowMessage(msg, wParam, lParam, xamlRoot);
+        });
+        *handled = result;
+    }
+    COM_END
+}
+
 HRESULT WindowHelper::SendWindowMessage(_In_ UINT msg, _In_ UINT wParam, _In_ UINT lParam, _Out_opt_ UINT* returnValue)
 {
     LRESULT result = ::SendMessage(GetCurrentWindowHandle(), msg, wParam, lParam);

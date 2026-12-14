@@ -34,6 +34,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyTextRangeInterfacesAndCloneIndependence)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a XAML text range and its clone report ITextRangeProvider and that a clone moves independently of its source.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyTextProviderInterfacesAndAttachedProperties)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the Text pattern object of a TextBlock reports ITextProvider among its queryable interfaces and, being a DependencyObject, stores and returns attached automation properties.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
