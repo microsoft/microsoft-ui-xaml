@@ -2847,8 +2847,26 @@ IFACEMETHODIMP ScrollViewer::OnPointerWheelChanged(
 
                 if (isScrollContentPresenterScrollClient)
                 {
-                    // Give DirectManipulation an opportunity to handle the mouse wheel message
-                    IFC(ProcessPureInertiaInputMessage(messageZoomDirection, &handled));
+                    BOOLEAN isScrollInertiaEnabled = TRUE;
+
+                    if (messageZoomDirection == ZoomDirection_None && !IsInDirectManipulation())
+                    {
+                        IFC(get_IsScrollInertiaEnabled(&isScrollInertiaEnabled));
+                    }
+
+                    if (isScrollInertiaEnabled)
+                    {
+                        // Give DirectManipulation an opportunity to handle the mouse wheel message
+                        IFC(ProcessPureInertiaInputMessage(messageZoomDirection, &handled));
+                    }
+                    else
+                    {
+                        // Without DMConfigurationPanInertia in the non-touch configuration, DirectManipulation moves the
+                        // content past its ends for a wheel delta and has no inertia phase to bring it back, so the
+                        // content stays drawn beyond its edge. Scroll the offset directly instead.
+                        IFC(spPointerProperties->get_IsHorizontalMouseWheel(&isHorizontalMouseWheel));
+                        IFC(ScrollForMouseWheelWithoutInertia(mouseWheelDelta, isHorizontalMouseWheel, &handled));
+                    }
                     IFC(pArgs->put_Handled(handled));
                 }
                 else
@@ -2891,6 +2909,76 @@ IFACEMETHODIMP ScrollViewer::OnPointerWheelChanged(
 Cleanup:
     m_handleScrollInfoWheelEvent = TRUE;
     RRETURN(hr);
+}
+
+// Scrolls by a mouse-wheel delta without DirectManipulation, for a ScrollViewer whose IsScrollInertiaEnabled is False.
+// The axis is the one DirectManipulation uses with the non-touch configuration (GetNonTouchManipulationConfiguration):
+// the tilt wheel pans X when HorizontalScrollMode is not Disabled; the vertical wheel pans Y when VerticalScrollMode is
+// not Disabled, else X when HorizontalScrollMode is not Disabled. The ScrollContentPresenter clamps the offset.
+// isHandled is False when no axis applies, like DirectManipulation ignoring the wheel, so a parent can handle it.
+_Check_return_ HRESULT ScrollViewer::ScrollForMouseWheelWithoutInertia(
+    _In_ INT mouseWheelDelta,
+    _In_ BOOLEAN isHorizontalMouseWheel,
+    _Out_ BOOLEAN* pIsHandled)
+{
+    ctl::ComPtr<IScrollInfo> spScrollInfo;
+    xaml_controls::ScrollMode horizontalScrollMode = xaml_controls::ScrollMode_Disabled;
+    xaml_controls::ScrollMode verticalScrollMode = xaml_controls::ScrollMode_Disabled;
+
+    *pIsHandled = FALSE;
+
+    IFC_RETURN(GetEffectiveHorizontalScrollMode(TRUE /*canUseCachedProperty*/, horizontalScrollMode));
+    IFC_RETURN(GetEffectiveVerticalScrollMode(TRUE /*canUseCachedProperty*/, verticalScrollMode));
+
+    const bool canPanX = horizontalScrollMode != xaml_controls::ScrollMode_Disabled;
+    const bool canPanY = verticalScrollMode != xaml_controls::ScrollMode_Disabled;
+    const bool scrollHorizontally = isHorizontalMouseWheel || !canPanY;
+
+    if (scrollHorizontally ? !canPanX : !canPanY)
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(get_ScrollInfo(&spScrollInfo));
+    if (!spScrollInfo)
+    {
+        return S_OK;
+    }
+
+    DOUBLE offset = 0.0;
+    DOUBLE viewportWidth = 0.0;
+    DOUBLE viewportHeight = 0.0;
+
+    IFC_RETURN(spScrollInfo->get_ViewportWidth(&viewportWidth));
+    IFC_RETURN(spScrollInfo->get_ViewportHeight(&viewportHeight));
+
+    const wf::Size viewportSize = { static_cast<FLOAT>(viewportWidth), static_cast<FLOAT>(viewportHeight) };
+    const UINT absoluteDelta = static_cast<UINT>(mouseWheelDelta < 0 ? -mouseWheelDelta : mouseWheelDelta);
+
+    if (scrollHorizontally)
+    {
+        DOUBLE pixelDelta = GetHorizontalScrollWheelDelta(viewportSize, absoluteDelta);
+
+        // Like DirectManipulation, a positive tilt delta and a negative vertical delta increase the offset, in both
+        // flow directions.
+        if (isHorizontalMouseWheel ? mouseWheelDelta < 0 : mouseWheelDelta > 0)
+        {
+            pixelDelta = -pixelDelta;
+        }
+
+        IFC_RETURN(spScrollInfo->get_HorizontalOffset(&offset));
+        IFC_RETURN(spScrollInfo->SetHorizontalOffset(offset + pixelDelta));
+    }
+    else
+    {
+        const DOUBLE pixelDelta = GetVerticalScrollWheelDelta(viewportSize, absoluteDelta);
+
+        IFC_RETURN(spScrollInfo->get_VerticalOffset(&offset));
+        IFC_RETURN(spScrollInfo->SetVerticalOffset(mouseWheelDelta < 0 ? offset + pixelDelta : offset - pixelDelta));
+    }
+
+    *pIsHandled = TRUE;
+    return S_OK;
 }
 
 // Bring a child element into view.
