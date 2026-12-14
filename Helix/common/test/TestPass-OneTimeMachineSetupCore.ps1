@@ -99,6 +99,22 @@ if([Environment]::Is64BitOperatingSystem -and ![Environment]::Is64BitProcess)
     $nativeCmdPath = "$env:SystemRoot\sysnative\cmd.exe"
 }
 
+if($runningInHelix)
+{
+    # Suppress interactive WER and OS hard-error "Application Error" popups that otherwise linger over
+    # the desktop after a crashed test host and block subsequent work items. LocalDumps collection below
+    # continues to run normally with DontShowUI = 1.
+    Write-Host "Suppressing interactive Windows Error Reporting and application error dialogs"
+    & $nativeCmdPath /c reg add "HKLM\Software\Microsoft\Windows\Windows Error Reporting" /v DontShowUI /t REG_DWORD /d 1 /f /reg:32
+    & $nativeCmdPath /c reg add "HKLM\Software\Policies\Microsoft\Windows\Windows Error Reporting" /v DontShowUI /t REG_DWORD /d 1 /f /reg:32
+    if([Environment]::Is64BitOperatingSystem)
+    {
+        & $nativeCmdPath /c reg add "HKLM\Software\Microsoft\Windows\Windows Error Reporting" /v DontShowUI /t REG_DWORD /d 1 /f /reg:64
+        & $nativeCmdPath /c reg add "HKLM\Software\Policies\Microsoft\Windows\Windows Error Reporting" /v DontShowUI /t REG_DWORD /d 1 /f /reg:64
+    }
+    & $nativeCmdPath /c reg add "HKLM\System\CurrentControlSet\Control\Windows" /v ErrorMode /t REG_DWORD /d 2 /f
+}
+
 $dumpFolder = $env:HELIX_DUMP_FOLDER
 if(!$dumpFolder)
 {

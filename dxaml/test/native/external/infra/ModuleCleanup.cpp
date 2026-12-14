@@ -65,13 +65,13 @@ namespace StringHelpers
     }
 }
 
-// In debug builds, suppress CRT dialog boxes that hang automated test
-// runs, and crash immediately on CRT asserts/errors.  TAEF spawns
-// multiple Te.ProcessHost.exe processes; ModuleSetup only runs in one
-// of them.  A static constructor runs in ALL processes that load this
-// DLL, so the suppression is always active.
-#ifdef _DEBUG
+// Suppress Windows crash/GP-fault error boxes and CRT dialog boxes that hang
+// automated test runs or leave modal "Application Error" dialogs over the
+// desktop.  TAEF spawns multiple Te.ProcessHost.exe processes; ModuleSetup
+// only runs in one of them.  A static constructor runs in ALL processes that
+// load this DLL, so the suppression is always active.
 namespace {
+#ifdef _DEBUG
     int __cdecl CrashOnCrtFailure(int reportType, wchar_t* filename, int linenumber, wchar_t*, wchar_t* message)
     {
         if (reportType == _CRT_ASSERT || reportType == _CRT_ERROR)
@@ -91,31 +91,32 @@ namespace {
         }
         return -1;  // _CRT_WARN: suppress dialog, keep running
     }
+#endif
 
-    void ApplyCrtSuppression()
+    void ApplyErrorDialogSuppression()
     {
+#ifdef _DEBUG
         _set_error_mode(_OUT_TO_STDERR);
         _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_DEBUG);
         _CrtSetReportMode(_CRT_ERROR,  _CRTDBG_MODE_DEBUG);
         _CrtSetReportMode(_CRT_WARN,   _CRTDBG_MODE_DEBUG);
         _CrtSetReportHookW2(_CRT_RPTHOOK_INSTALL, CrashOnCrtFailure);
+#endif
         _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+        const UINT prevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+        SetErrorMode(prevErrorMode | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     }
 
-    struct CrtSuppressor {
-        CrtSuppressor() { ApplyCrtSuppression(); }
-    } g_crtSuppressor;
+    struct ErrorDialogSuppressor {
+        ErrorDialogSuppressor() { ApplyErrorDialogSuppression(); }
+    } g_errorDialogSuppressor;
 }
-#endif
 
 bool ModuleSetup()
 {
-#ifdef _DEBUG
     // Re-apply: other DLLs loaded since the static constructor may
-    // have overridden our CRT report settings.
-    ApplyCrtSuppression();
-#endif
+    // have overridden our error mode or CRT report settings.
+    ApplyErrorDialogSuppression();
 
     VERIFY_SUCCEEDED(ConfigureResourcesPri(false /* configureManaged */));
     VERIFY_SUCCEEDED(RpcServerStart());
