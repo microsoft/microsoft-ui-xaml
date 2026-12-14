@@ -56,8 +56,8 @@ public:
     BEGIN_TEST_METHOD(RenderingDoesNotStarveInput)
     END_TEST_METHOD()
 
-    BEGIN_TEST_METHOD(NestedTimerDispatchDuringRendering)
-        TEST_METHOD_PROPERTY(L"Description", L"Defer XAML timer work during rendering and resume it after the protected frame returns.")
+    BEGIN_TEST_METHOD(RenderingHandlerNestedPumpDoesNotCrashOrStall)
+        TEST_METHOD_PROPERTY(L"Description", L"A Rendering handler that pumps messages (e.g. an STA lock wait) must not reenter XAML, and the deferred XAML work must run after the handler returns.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(RenderingNeedsVisibleWindowAndDisplayOn)

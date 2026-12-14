@@ -651,15 +651,25 @@ void CompositionTargetTests::RenderingDoesNotStarveInput()
     pointerPressedEvent->WaitForDefault();
 }
 
-void CompositionTargetTests::NestedTimerDispatchDuringRendering()
+// Synopsis: Reproduces microsoft-ui-xaml#11099. A Rendering handler blocks in an STA wait that pumps messages while
+// XAML's reentrancy guard is held. The nested XAML timer tick must be deferred instead of reentering (fail-fast), and
+// the deferred work must still run once the handler returns.
+void CompositionTargetTests::RenderingHandlerNestedPumpDoesNotCrashOrStall()
 {
+    static constexpr int64_t c_sentinelTimerInterval100ns = 100 * 10000; // 100 ms
+    static constexpr DWORD c_nestedWaitTimeoutMs = 5000;
+
     const auto& wh = TestServices::WindowHelper;
+    // When enabled, these checks intentionally fail-fast on any nested pump, which this test exercises.
     RuntimeEnabledFeatureOverride reentrancyChecks(
         RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableReentrancyChecks, false);
     RuntimeEnabledFeatureOverride reentrancyChecksAllowPaused(
         RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableReentrancyChecksAllowPaused, false);
     ::Windows::Foundation::EventRegistrationToken renderingEventToken = {};
     auto renderingCompleted = std::make_shared<Event>();
+    // Recorded on the UI thread and verified on the test thread.
+    auto sentinelFired = std::make_shared<bool>(false);
+    auto waitResult = std::make_shared<HRESULT>(E_PENDING);
 
     TestCleanupWrapper cleanup([&]()
     {
@@ -682,26 +692,29 @@ void CompositionTargetTests::NestedTimerDispatchDuringRendering()
     RunOnUIThread([&]()
     {
         renderingEventToken = CompositionTarget::Rendering::add(
-            ref new ::Windows::Foundation::EventHandler<Platform::Object^>([&](Platform::Object^, Platform::Object^)
+            ref new ::Windows::Foundation::EventHandler<Platform::Object^>(
+                [&renderingEventToken, renderingCompleted, sentinelFired, waitResult](Platform::Object^, Platform::Object^)
         {
+            auto signalCompleted = wil::scope_exit([&] { renderingCompleted->Set(); });
             CompositionTarget::Rendering::remove(renderingEventToken);
             renderingEventToken = {};
 
-            // Queue protected work after this tick was dequeued, so its hasMoreWork may still be false.
-            wh->RequestExecuteImageTaskDispatcher();
+            LOG_OUTPUT(L"> Queueing protected XAML work from inside Rendering");
+            TestServices::WindowHelper->RequestExecuteImageTaskDispatcher();
 
+            wil::unique_event sentinelEvent(wil::EventOptions::ManualReset);
             auto timer = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread()->CreateTimer();
             timer->IsRepeating = false;
             ::Windows::Foundation::TimeSpan interval = {};
-            interval.Duration = 100 * 10000; // 100 ms
+            interval.Duration = c_sentinelTimerInterval100ns;
             timer->Interval = interval;
 
-            bool timerFired = false;
             auto timerToken = timer->Tick += ref new ::Windows::Foundation::TypedEventHandler<
                 Microsoft::UI::Dispatching::DispatcherQueueTimer^, Platform::Object^>(
-                [&](Microsoft::UI::Dispatching::DispatcherQueueTimer^, Platform::Object^)
+                [&sentinelEvent, sentinelFired](Microsoft::UI::Dispatching::DispatcherQueueTimer^, Platform::Object^)
             {
-                timerFired = true;
+                *sentinelFired = true;
+                sentinelEvent.SetEvent();
             });
             TestCleanupWrapper timerCleanup([&]()
             {
@@ -710,29 +723,27 @@ void CompositionTargetTests::NestedTimerDispatchDuringRendering()
             });
             timer->Start();
 
-            // Exercise the same nested CoreMessaging dispatch that an STA COM wait can enter.
-            const auto start = ::GetTickCount64();
-            while (!timerFired && ::GetTickCount64() - start < 5000)
-            {
-                MSG message = {};
-                if (::PeekMessage(&message, nullptr, 0, 0, PM_REMOVE))
-                {
-                    ::TranslateMessage(&message);
-                    ::DispatchMessage(&message);
-                }
-                else
-                {
-                    ::Sleep(1);
-                }
-            }
-            VERIFY_IS_TRUE(timerFired);
-            renderingCompleted->Set();
+            // Same wait the CLR uses for a C# lock on an STA thread; it dispatches the XAML timer nested.
+            LOG_OUTPUT(L"> Pumping via CoWaitForMultipleHandles while the reentrancy guard is held");
+            HANDLE handles[] = { sentinelEvent.get() };
+            DWORD index = 0;
+            *waitResult = ::CoWaitForMultipleHandles(
+                COWAIT_DISPATCH_WINDOW_MESSAGES | COWAIT_DISPATCH_CALLS,
+                c_nestedWaitTimeoutMs,
+                ARRAYSIZE(handles),
+                handles,
+                &index);
         }));
     });
 
     renderingCompleted->WaitForDefault();
+    VERIFY_SUCCEEDED(*waitResult);
+    // Proves the nested wait dispatched DispatcherQueue timers, which is how the XAML timer gets reentered.
+    VERIFY_IS_TRUE(*sentinelFired);
 
-    // This also verifies that the consumed single-shot timer was restarted instead of stranding its queue.
+    // If the skipped single-shot XAML timer were never restarted, XAML would stop ticking and this would time out.
+    LOG_OUTPUT(L"> Verifying XAML still ticks after the handler returns");
+    wh->SynchronouslyTickUIThread(1);
     wh->WaitForIdle();
 }
 
