@@ -279,7 +279,6 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Testing Gravity Configuration")
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
-        TEST_METHOD_PROPERTY(L"Ignore", L"TRUE")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 

@@ -1256,6 +1256,79 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
     }
 
+    void AccessKeyIntegrationTests::SettingAccessKeyDuringAKModeFiresAKEvents()
+    {
+        TestCleanupWrapper cleanup;
+
+        AccessKeyTester spb1(L"spb1");
+        AccessKeyTester spb2(L"spb2");
+        AccessKeyTester spb3(L"spb3");
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ btn2 = nullptr;
+        xaml_controls::Button^ btn3 = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            rootPanel = dynamic_cast<xaml_controls::Grid^> (xaml_markup::XamlReader::Load(
+                L"<Grid x:Name='root' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' >"
+                L"  <StackPanel x:Name='sp'>"
+                L"      <Button x:Name='spb1' Content='ph1b1' AccessKey='1'/>"
+                L"      <Button x:Name='spb2' Content='ph1b2' ExitDisplayModeOnAccessKeyInvoked='false'/>"
+                L"      <Button x:Name='spb3' Content='ph1b3'/>"
+                L"  </StackPanel>"
+                L"</Grid>"));
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+            btn2 = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"spb2"));
+            btn3 = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"spb3"));
+
+            spb1.Attach(rootPanel);
+            spb2.Attach(rootPanel);
+            spb3.Attach(rootPanel);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+        AccessKeyTestHelper::TryMovingFocusToXamlForInit();
+
+        RunOnUIThread([&]
+        {
+            LOG_OUTPUT(L"Setting an access key outside of access key mode");
+            btn3->AccessKey = L"3";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_FALSE(spb3.keyShownEvent->HasFired());
+
+        {
+            EnableAccessKeyMode enterAccessKeyMode;
+
+            spb1.keyShownEvent->WaitForDefault();
+            spb3.keyShownEvent->WaitForDefault();
+            VERIFY_IS_TRUE(spb1.m_isShown);
+            VERIFY_IS_TRUE(spb3.m_isShown);
+            VERIFY_IS_FALSE(spb2.m_isShown);
+
+            RunOnUIThread([&]
+            {
+                LOG_OUTPUT(L"Setting an access key in access key mode");
+                btn2->AccessKey = L"2";
+            });
+
+            spb2.keyShownEvent->WaitForDefault();
+            VERIFY_IS_TRUE(spb2.m_isShown);
+
+            LOG_OUTPUT(L"Press [2] key.");
+            TestServices::KeyboardHelper->PressKeySequence(L"2");
+            spb2.keyInvokedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            VERIFY_ARE_EQUAL(1, spb2.m_executeCount);
+            VERIFY_ARE_EQUAL(0, spb1.m_executeCount);
+            VERIFY_ARE_EQUAL(0, spb3.m_executeCount);
+            enterAccessKeyMode.VerifyAKModeHasNotExited();
+        }
+    }
+
     void AccessKeyIntegrationTests::ScopeOwnerLeavingTreeShouldUpdateScope()
     {
         TestCleanupWrapper cleanup;

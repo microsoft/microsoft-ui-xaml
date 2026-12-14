@@ -2883,10 +2883,9 @@ NavigationViewTip::SelectionTipReason NavigationView::CheckSelectionForTip(const
 
 void NavigationView::CompletePendingSelectionChange()
 {
-    // It may be the case that this item is in a collapsed repeater, in which case
-    // no container will be realized for it.  We'll assume that this this is the case
-    // if the UI thread has fallen idle without any SelectionChanged being raised.
-    // In this case, we'll raise the SelectionChanged at that time, as otherwise it'll never be raised.
+    // Used both for the Low-priority fallback when an unrealized item's container is never
+    // realized (e.g. in a collapsed repeater) and for Normal-priority SelectionChanged(null)
+    // dispatch when clearing selection.
     if (m_isSelectionChangedPending)
     {
         AnimateSelectionChanged(FindLowestLevelContainerToDisplaySelectionIndicator());
