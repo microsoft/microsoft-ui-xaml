@@ -83,13 +83,17 @@
 
     Safeguards: Excludes files already compiled by other means (Roslyn generator output, intermediate
     XAML, SDK AssemblyInfo / GlobalUsings, existing @(Compile)) to avoid CS0101 / CS0111 duplicates.
+    Skips when DesignTimeMarkupCompilation has already populated @(_GeneratedCodeFiles), and tags
+    added items with _WinUIDesignTimeGeneratedXamlItem so
+    RemoveFallbackGeneratedXamlCompileItemsAfterDesignTimeMarkupCompilation can replace them if
+    DesignTimeMarkupCompilation runs after CoreCompile (e.g. Roslyn MSBuildWorkspace / dotnet format).
 
     Limitation: Only re-surfaces files from a prior real build; it does not regenerate them, so a
     fresh/cleaned project shows squiggles until built once.
   -->
   <Target Name="IncludeGeneratedXamlCompileItemsForDesignTime"
           BeforeTargets="CoreCompile"
-          Condition="'$(UsingMicrosoftNETSdk)' == 'true' And '$(DesignTimeBuild)' == 'true' And '$(BuildingInsideVisualStudio)' != 'true' And '$(UseWPF)' != 'true' And '$(UseUwpTools)' != 'true' And Exists('$(IntermediateOutputPath)')">
+          Condition="'$(UsingMicrosoftNETSdk)' == 'true' And '$(DesignTimeBuild)' == 'true' And '$(BuildingInsideVisualStudio)' != 'true' And '$(UseWPF)' != 'true' And '$(UseUwpTools)' != 'true' And '@(_GeneratedCodeFiles)' == '' And Exists('$(IntermediateOutputPath)')">
     <PropertyGroup>
       <!--
         Exclude Roslyn source-generator output, which the generators already add to the compilation.
@@ -103,7 +107,29 @@
                Exclude="$(_WinUIDesignTimeCompilerGeneratedExclude)$(IntermediateOutputPath)generated\**;$(IntermediateOutputPath)intermediatexaml\**;$(IntermediateOutputPath)**\*.AssemblyInfo.g.cs;$(IntermediateOutputPath)**\*.AssemblyAttributes.g.cs;$(IntermediateOutputPath)**\*.GlobalUsings.g.cs;@(Compile)">
         <AutoGen>True</AutoGen>
         <Visible>false</Visible>
+        <_WinUIDesignTimeGeneratedXamlItem>true</_WinUIDesignTimeGeneratedXamlItem>
       </Compile>
+    </ItemGroup>
+  </Target>
+
+  <!--
+    When a non-VS design-time host (such as Roslyn MSBuildWorkspace / dotnet format) runs
+    Compile;CoreCompile;DesignTimeMarkupCompilation, IncludeGeneratedXamlCompileItemsForDesignTime
+    runs before CoreCompile and globs prior-build *.g.cs/*.g.i.cs items, and then
+    DesignTimeMarkupCompilation appends authoritative generated files to @(Compile). Remove the
+    tagged fallback items once _GeneratedCodeFiles are produced, and re-add _GeneratedCodeFiles once
+    so absolute IntermediateOutputPath builds do not lose the authoritative entries.
+  -->
+  <Target Name="RemoveFallbackGeneratedXamlCompileItemsAfterDesignTimeMarkupCompilation"
+          AfterTargets="DesignTimeMarkupCompilation"
+          Condition="'@(_GeneratedCodeFiles)' != ''">
+    <ItemGroup>
+      <_WinUIDesignTimeFallbackCompileItems Include="@(Compile)" Condition="'%(Compile._WinUIDesignTimeGeneratedXamlItem)' == 'true'" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_WinUIDesignTimeFallbackCompileItems)' != ''">
+      <Compile Remove="@(_WinUIDesignTimeFallbackCompileItems)" />
+      <Compile Remove="@(_GeneratedCodeFiles)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
+      <Compile Include="@(_GeneratedCodeFiles)" />
     </ItemGroup>
   </Target>
 
