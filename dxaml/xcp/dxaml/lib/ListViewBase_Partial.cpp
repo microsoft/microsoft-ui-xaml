@@ -3042,12 +3042,25 @@ ListViewBase::OnGettingFocus(_In_ xaml::IUIElement* sender, _In_ xaml_input::IGe
                 }
 
                 // Scroll once, directly to the padded position the focus change would otherwise correct to, unless focus is
-                // not moving to the container after all (a handler canceled the change or focus cannot be redirected).
+                // not moving to the container (or its preserved child) after all (a handler canceled the change or focus
+                // cannot be redirected).
                 BOOLEAN isCanceled = FALSE;
                 IFC_RETURN(args->get_Cancel(&isCanceled));
                 if (focusMoved && !isCanceled)
                 {
-                    IFC_RETURN(ScrollIntoViewWithFocusPadding(focusIndexContainer.Cast<UIElement>(), focusIndex));
+                    ctl::ComPtr<IUIElement> focusTarget;
+                    if (isAncestor)
+                    {
+                        focusTarget = newFocusedElement.AsOrNull<IUIElement>();
+                    }
+                    if (!focusTarget)
+                    {
+                        focusTarget = focusIndexContainer.AsOrNull<IUIElement>();
+                    }
+                    if (focusTarget)
+                    {
+                        IFC_RETURN(ScrollIntoViewWithFocusPadding(focusTarget.Cast<UIElement>(), focusIndex));
+                    }
                 }
             }
         }
