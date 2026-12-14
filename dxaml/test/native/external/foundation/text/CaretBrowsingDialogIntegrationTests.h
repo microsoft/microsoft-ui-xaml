@@ -36,6 +36,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyF7WithoutSelectableTextShowsNoDialog)
             TEST_METHOD_PROPERTY(L"Description", L"F7 shows no dialog when no TextBlock in the content allows text selection, and shows it once a nested TextBlock does.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyF7WithUnlinkedRichTextBlockOverflowShowsDialog)
+            TEST_METHOD_PROPERTY(L"Description", L"F7 does not crash on a RichTextBlockOverflow that no RichTextBlock links to, and still finds the selectable TextBlock after it.")
+        END_TEST_METHOD()
     };
 
 }}}}}}
