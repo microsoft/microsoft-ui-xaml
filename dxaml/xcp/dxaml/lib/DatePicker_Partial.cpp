@@ -66,15 +66,9 @@ DatePicker::~DatePicker()
         VERIFYHR(m_tpAsyncSelectionInfo->Cancel());
     }
 
-    if (m_loadedEventHandler)
-    {
-        IGNOREHR(m_loadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
-    }
-
-    if (m_unloadedEventHandler)
-    {
-        IGNOREHR(m_unloadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
-    }
+    // Don't detach the Loaded and Unloaded handlers here. Removing a handler queries this
+    // object, which isn't safe in a destructor when it is composed. The event pointers
+    // neuter the handlers when they are destroyed.
 
     if (DXamlCore::GetCurrent() != nullptr)
     {
