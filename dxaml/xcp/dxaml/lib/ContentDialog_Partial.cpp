@@ -522,6 +522,14 @@ ContentDialog::HideInternal(_In_ xaml_controls::ContentDialogResult result)
             IFC_RETURN(pEventSource->Raise(this, args.Get()));
         }
 
+        // A Closing handler can cause the dialog to finish closing by another path (for example, an
+        // InPlace dialog reaching its hidden visual state), which retires this manager. Don't arm a
+        // continuation on a retired manager, or a late Complete() could act on a later close.
+        if (closingDeferralManager != m_spClosingDeferralManager)
+        {
+            return S_OK;
+        }
+
         ctl::WeakRefPtr wrThis;
         IFC_RETURN(ctl::AsWeak(this, &wrThis));
         IFC_RETURN(closingDeferralManager->ContinueWith([wrThis, args, result]() mutable
