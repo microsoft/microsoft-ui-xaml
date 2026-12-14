@@ -247,6 +247,45 @@ namespace UnitTests
             AssertGenerated(code, @"obj\d+\.Value\(obj\d+\.Text\(\)\);");
         }
 
+        /// <summary>
+        /// A named element on the page is a member of the page's implementation type, not of its
+        /// projected type, unless the app also declares it in IDL. The reverse assignment of a two
+        /// way binding has to reach it the same way the forward update does.
+        /// </summary>
+        [TestMethod]
+        public void TwoWayBinding_AssignsThroughNamedElementOnPage_CppWinRT()
+        {
+            string code = GenerateBindings(
+                "<StackPanel><dll:NamedElementForPathing x:Name='helper'/>" +
+                "<TextBox Text='{x:Bind helper.Value, Mode=TwoWay}'/></StackPanel>",
+                CodeGenLanguage.CppWinRT);
+
+            const string helper = @"::winrt::get_self<[^>]+>\(GetDataRoot\(\)\)->helper\(\)";
+            AssertGenerated(code, @"if \(" + helper + @" != nullptr\)");
+            AssertGenerated(code, helper + @"\.Value\(obj\d+\.Text\(\)\);");
+            Assert.IsFalse(code.Contains("GetDataRoot().helper()"),
+                "Generated code reaches the named element through the projected page type:" + Environment.NewLine + code);
+        }
+
+        /// <summary>
+        /// When the named element is loaded later (x:Load), its bindings are updated from the same
+        /// expression once it exists.
+        /// </summary>
+        [TestMethod]
+        public void Binding_UpdatesFromDeferredNamedElementOnPage_CppWinRT()
+        {
+            string code = GenerateBindings(
+                "<StackPanel><dll:NamedElementForPathing x:Name='helper' x:Load='False'/>" +
+                "<TextBlock Text='{x:Bind helper.Value}'/></StackPanel>",
+                CodeGenLanguage.CppWinRT);
+
+            AssertGenerated(code,
+                @"UnloadableBindingSourcesToUpdate\.push_back\(\[this\]\(\)\s*\{\s*" +
+                @"[^;]*::winrt::get_self<[^>]+>\(GetDataRoot\(\)\)->helper\(\)");
+            Assert.IsFalse(code.Contains("GetDataRoot().helper()"),
+                "Generated code reaches the named element through the projected page type:" + Environment.NewLine + code);
+        }
+
         [TestMethod]
         public void FunctionBinding_RetrievesNamedElementArgumentInTemplate()
         {
