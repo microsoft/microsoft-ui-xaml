@@ -16,6 +16,7 @@ using System.Security.Cryptography.X509Certificates;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using System.Linq;
+using System.Threading;
 using Windows.Foundation;
 
 using WEX.TestExecution;
@@ -1318,6 +1319,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 bar = new BreadcrumbBar { Width = 900, ItemsSource = new[] { "A", "B", "C", "D" } };
+                SetFixedBreadcrumbItemWidth(bar);
                 bar.ItemClicked += (sender, args) => { clickedItem = args.Item; clickedIndex = args.Index; };
                 Content = bar;
                 Content.UpdateLayout();
@@ -1370,6 +1372,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 bar = new BreadcrumbBar { Width = 140 };
+                SetFixedBreadcrumbItemWidth(bar);
                 Content = bar;
             });
 
@@ -1397,10 +1400,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 OpenBreadcrumbOverflow(bar);
                 RunOnUIThread.Execute(() =>
                 {
-                    Verify.IsGreaterThan(GetBreadcrumbOverflow().ItemsSourceView.Count, 0);
-                    CloseBreadcrumbOverflow();
+                    Verify.IsGreaterThan(GetBreadcrumbOverflow(bar).ItemsSourceView.Count, 0);
                 });
-                IdleSynchronizer.Wait();
+                CloseBreadcrumbOverflow(bar);
             }
         }
 
@@ -1519,6 +1521,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             <TextBlock Text='{Binding}'/>
                         </DataTemplate>")
                 };
+                SetFixedBreadcrumbItemWidth(bar);
                 bar.ItemClicked += (sender, args) => { clickedIndex = args.Index; clickedItem = args.Item; };
                 Content = bar;
                 for (int swap = 0; swap < 4; ++swap)
@@ -1530,10 +1533,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
             OpenBreadcrumbOverflow(bar);
             int hiddenCount = 0;
-            RunOnUIThread.Execute(() =>
+            CloseBreadcrumbOverflow(bar, () =>
             {
                 Verify.AreEqual(-1, clickedIndex, "The ellipsis button opens the flyout, not ItemClicked.");
-                var dropdown = GetBreadcrumbOverflow();
+                var dropdown = GetBreadcrumbOverflow(bar);
                 hiddenCount = dropdown.ItemsSourceView.Count;
                 Verify.IsGreaterThan(hiddenCount, 0);
                 var source = (string[])bar.ItemsSource;
@@ -1549,7 +1552,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(hiddenCount - 1, clickedIndex);
                 Verify.AreEqual(source[hiddenCount - 1], clickedItem);
             });
-            IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
                 bar.Width = 500;
@@ -1558,8 +1560,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             OpenBreadcrumbOverflow(bar);
             RunOnUIThread.Execute(() =>
             {
-                Verify.IsTrue(GetBreadcrumbOverflow().ItemsSourceView.Count < hiddenCount);
-                CloseBreadcrumbOverflow();
+                Verify.IsTrue(GetBreadcrumbOverflow(bar).ItemsSourceView.Count < hiddenCount);
+            });
+            CloseBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() =>
+            {
                 bar.Width = 900;
                 for (int swap = 0; swap < 2; ++swap)
                 {
@@ -1655,6 +1660,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 bar = CreateTextBreadcrumb(new[] { "LongFolderA", "LongFolderB", "Current" });
                 bar.Width = 140;
+                SetFixedBreadcrumbItemWidth(bar);
                 Content = bar;
                 Content.UpdateLayout();
                 bar.ItemsSource = new[] { "LongFolderC", "LongFolderD", "Current" };
@@ -1664,10 +1670,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             OpenBreadcrumbOverflow(bar);
             RunOnUIThread.Execute(() =>
             {
-                Verify.IsNotNull(((BreadcrumbBarItem)GetBreadcrumbOverflow().TryGetElement(0)).ContentTemplate);
-                CloseBreadcrumbOverflow();
+                Verify.IsNotNull(((BreadcrumbBarItem)GetBreadcrumbOverflow(bar).TryGetElement(0)).ContentTemplate);
             });
-            IdleSynchronizer.Wait();
+            CloseBreadcrumbOverflow(bar);
             RunOnUIThread.Execute(() =>
             {
                 bar.ItemTemplate = null;
@@ -1678,15 +1683,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             OpenBreadcrumbOverflow(bar);
             RunOnUIThread.Execute(() =>
             {
-                var dropdown = GetBreadcrumbOverflow();
+                var dropdown = GetBreadcrumbOverflow(bar);
                 for (int i = 0; i < dropdown.ItemsSourceView.Count; ++i)
                 {
                     Verify.IsNull(((BreadcrumbBarItem)dropdown.TryGetElement(i)).ContentTemplate,
                         "A fresh ellipsis factory must not retain a removed dropdown template.");
                 }
-                CloseBreadcrumbOverflow();
             });
-            IdleSynchronizer.Wait();
+            CloseBreadcrumbOverflow(bar);
         }
 
         [TestMethod]
@@ -1698,6 +1702,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 bar = new BreadcrumbBar { Width = 140, ItemsSource = source };
+                SetFixedBreadcrumbItemWidth(bar);
                 Content = bar;
                 Content.UpdateLayout();
                 var repeater = GetBreadcrumbRepeater(bar);
@@ -1724,7 +1729,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             int firstCount = 0;
             RunOnUIThread.Execute(() =>
             {
-                var dropdown = GetBreadcrumbOverflow();
+                var dropdown = GetBreadcrumbOverflow(bar);
                 firstCount = dropdown.ItemsSourceView.Count;
                 weak.Add("dropdown factory", new WeakReference(dropdown.ItemTemplate));
                 weak.Add("dropdown repeater", new WeakReference(dropdown));
@@ -1732,7 +1737,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     weak.Add($"dropdown {weak.Count}", new WeakReference(item));
                 }
-                CloseBreadcrumbOverflow();
+            });
+            CloseBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() =>
+            {
                 bar.Width = 500;
                 Content.UpdateLayout();
             });
@@ -1742,10 +1750,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 Verify.AreEqual(weak["ellipsis"].Target, GetBreadcrumbRepeater(bar).TryGetElement(0),
                     "Resize without replacing ItemsSource must keep the same ellipsis.");
-                Verify.IsTrue(GetBreadcrumbOverflow().ItemsSourceView.Count < firstCount);
-                CloseBreadcrumbOverflow();
+                Verify.IsTrue(GetBreadcrumbOverflow(bar).ItemsSourceView.Count < firstCount);
             });
-            IdleSynchronizer.Wait();
+            CloseBreadcrumbOverflow(bar);
             RunOnUIThread.Execute(() => { Content = null; bar = null; });
             for (int attempt = 0; attempt < 5; ++attempt)
             {
@@ -1788,35 +1795,88 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        private static void SetFixedBreadcrumbItemWidth(BreadcrumbBar bar)
+        {
+            var style = new Style { TargetType = typeof(BreadcrumbBarItem) };
+            style.Setters.Add(new Setter(FrameworkElement.WidthProperty, 100.0));
+            bar.Resources.Add(typeof(BreadcrumbBarItem), style);
+        }
+
+        private static Flyout GetBreadcrumbFlyout(BreadcrumbBar bar)
+        {
+            var ellipsis = (BreadcrumbBarItem)GetBreadcrumbRepeater(bar).TryGetElement(0);
+            var layoutRoot = ellipsis.FindVisualChildByName("PART_LayoutRoot") as FrameworkElement;
+            Verify.IsNotNull(layoutRoot);
+            var flyout = layoutRoot.Resources["PART_EllipsisFlyout"] as Flyout;
+            Verify.IsNotNull(flyout);
+            return flyout;
+        }
+
         private static void OpenBreadcrumbOverflow(BreadcrumbBar bar)
         {
-            RunOnUIThread.Execute(() =>
+            using (var opened = new AutoResetEvent(false))
             {
-                var ellipsis = (BreadcrumbBarItem)GetBreadcrumbRepeater(bar).TryGetElement(0);
-                var button = (Button)ellipsis.FindVisualChildByName("PART_ItemButton");
-                Verify.IsNotNull(button);
-                var peer = new ButtonAutomationPeer(button);
-                var invoke = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
-                Verify.IsNotNull(invoke);
-                invoke.Invoke();
-            });
+                Flyout flyout = null;
+                EventHandler<object> handler = (sender, args) => opened.Set();
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        flyout = GetBreadcrumbFlyout(bar);
+                        flyout.Opened += handler;
+                        var ellipsis = (BreadcrumbBarItem)GetBreadcrumbRepeater(bar).TryGetElement(0);
+                        Verify.IsGreaterThan(LayoutInformation.GetLayoutSlot(ellipsis).Width, 0.0,
+                            "The ellipsis must be arranged before invoking overflow.");
+                        var button = (Button)ellipsis.FindVisualChildByName("PART_ItemButton");
+                        Verify.IsNotNull(button);
+                        var peer = new ButtonAutomationPeer(button);
+                        var invoke = peer.GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                        Verify.IsNotNull(invoke);
+                        invoke.Invoke();
+                    });
+                    Verify.IsTrue(opened.WaitOne(DefaultWaitTimeInMS), "The ellipsis button must open its overflow flyout.");
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => { if (flyout != null) { flyout.Opened -= handler; } });
+                }
+            }
             IdleSynchronizer.Wait();
         }
 
-        private ItemsRepeater GetBreadcrumbOverflow()
+        private static ItemsRepeater GetBreadcrumbOverflow(BreadcrumbBar bar)
         {
-            var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(Content.XamlRoot).Last();
-            var repeater = TestUtilities.FindDescendents<ItemsRepeater>(popup).Single();
+            var flyout = GetBreadcrumbFlyout(bar);
+            Verify.IsTrue(flyout.IsOpen, "The breadcrumb overflow flyout must be open before reading its items.");
+            var repeater = flyout.Content as ItemsRepeater;
             Verify.IsNotNull(repeater);
             return repeater;
         }
 
-        private void CloseBreadcrumbOverflow()
+        private static void CloseBreadcrumbOverflow(BreadcrumbBar bar, Action close = null)
         {
-            foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(Content.XamlRoot))
+            using (var closed = new AutoResetEvent(false))
             {
-                popup.IsOpen = false;
+                Flyout flyout = null;
+                EventHandler<object> handler = (sender, args) => closed.Set();
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        flyout = GetBreadcrumbFlyout(bar);
+                        flyout.Closed += handler;
+                        if (close != null) { close(); }
+                        else { flyout.Hide(); }
+                    });
+                    // Popup.IsOpen becomes false before FlyoutBase finishes closing.
+                    Verify.IsTrue(closed.WaitOne(DefaultWaitTimeInMS), "The overflow flyout must finish closing.");
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => { if (flyout != null) { flyout.Closed -= handler; } });
+                }
             }
+            IdleSynchronizer.Wait();
         }
 
         [TestMethod]
