@@ -2,6 +2,9 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using Common;
+using System.Collections.Generic;
+using Microsoft.UI.Composition;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
@@ -214,6 +217,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 Verify.IsNull(ElementCompositionPreview.GetElementChildVisual(systemBackdropElement),
                     "A SystemBackdropElement with no SystemBackdrop should not create a backdrop visual");
+            });
+        }
+
+        [TestMethod]
+        public void BackdropThemeFollowsElementTheme()
+        {
+            SystemBackdropElement systemBackdropElement = null;
+            ThemeRecordingBackdrop backdrop = null;
+            ElementTheme elementTheme = ElementTheme.Default;
+
+            RunOnUIThread.Execute(() =>
+            {
+                backdrop = new ThemeRecordingBackdrop();
+                systemBackdropElement = new SystemBackdropElement { Width = 200, Height = 200, SystemBackdrop = backdrop };
+
+                var stackPanel = new StackPanel();
+                stackPanel.Children.Add(systemBackdropElement);
+
+                Content = stackPanel;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // The default configuration takes its theme from XamlRoot.Content, so give the element the other theme.
+                var contentTheme = ((FrameworkElement)systemBackdropElement.XamlRoot.Content).ActualTheme;
+                elementTheme = contentTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+                systemBackdropElement.RequestedTheme = elementTheme;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual((SystemBackdropTheme)elementTheme, backdrop.Theme, "Changing the element's theme should update the backdrop's theme");
+
+                backdrop = new ThemeRecordingBackdrop();
+                systemBackdropElement.SystemBackdrop = backdrop;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual((SystemBackdropTheme)elementTheme, backdrop.Theme, "A backdrop connected to a themed element should take the element's theme");
             });
         }
 
@@ -477,6 +524,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(200.0, retrievedRadius.BottomRight, "CornerRadius.BottomRight should be 200.0");
                 Verify.AreEqual(200.0, retrievedRadius.BottomLeft, "CornerRadius.BottomLeft should be 200.0");
             });
+        }
+
+        private partial class ThemeRecordingBackdrop : SystemBackdrop
+        {
+            // The targets are managed wrappers of native backdrop link targets. Keep them alive so their finalizer doesn't
+            // release the native objects on the finalizer thread (see CommandBarFlyoutCoverageTests.RecordingBackdrop).
+            private static readonly List<object> s_keepAlive = new List<object>();
+
+            private ICompositionSupportsSystemBackdrop _target;
+            private XamlRoot _xamlRoot;
+
+            public SystemBackdropTheme? Theme => _target != null ? GetDefaultSystemBackdropConfiguration(_target, _xamlRoot)?.Theme : null;
+
+            protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)
+            {
+                lock (s_keepAlive) { s_keepAlive.Add(connectedTarget); }
+                base.OnTargetConnected(connectedTarget, xamlRoot);
+                _target = connectedTarget;
+                _xamlRoot = xamlRoot;
+            }
+
+            protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop disconnectedTarget)
+            {
+                lock (s_keepAlive) { s_keepAlive.Add(disconnectedTarget); }
+                base.OnTargetDisconnected(disconnectedTarget);
+                _target = null;
+            }
         }
     }
 }
