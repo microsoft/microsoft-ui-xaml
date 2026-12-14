@@ -14,6 +14,7 @@
 
 class HitTestPolygon;
 class CKeyEventArgs;
+class CContentRoot;
 
 namespace Theming {
     enum class Theme : uint8_t;
@@ -258,6 +259,10 @@ public:
     bool WasEverOpened() const { return m_everOpened; }
     bool IsWindowed() const { return !!m_isWindowed; }
     bool WindowedPopupHasFocus() const;
+    static bool IsLightDismissFocusRestoreFeatureEnabled();
+    static bool IslandWindowedPopupHasFocus(_In_opt_ CContentRoot* contentRoot);
+    static HWND GetPopupWin32FocusHwnd(_In_opt_ CContentRoot* contentRoot, _In_ CPopup* popup);
+    static bool ShouldRestoreFocusRequestInputActivation(_In_opt_ CContentRoot* contentRoot, _In_opt_ HWND popupWin32FocusHwnd);
 
     HWND GetPopupPositioningWindow() const;
 
@@ -743,6 +748,9 @@ public:
 
     // CPopup pointers are not ref counted. The caller is expected to iterate this vector immediately then toss the vector.
     std::vector<CPopup*> GetOpenPopupList(bool includeUnloadingPopups);
+
+    // Returns whether any open or unloading windowed popup has Win32 focus. Doesn't allocate.
+    bool HasWindowedPopupWithFocus();
 
     _Check_return_ HRESULT ClearPrintDirtyFlagOnOpenPopups();
 
