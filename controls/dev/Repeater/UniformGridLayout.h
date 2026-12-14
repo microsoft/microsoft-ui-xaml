@@ -11,12 +11,14 @@
 #include "UniformGridLayoutState.h"
 
 class UniformGridLayout :
-    public ReferenceTracker<UniformGridLayout, winrt::implementation::UniformGridLayoutT, VirtualizingLayout>,
+    public winrt::implementation::UniformGridLayoutT<UniformGridLayout, VirtualizingLayout>,
     public IFlowLayoutAlgorithmDelegates,
     public OrientationBasedMeasures,
     public UniformGridLayoutProperties
 {
 public:
+    ForwardRefToBaseReferenceTracker(VirtualizingLayout)
+
     UniformGridLayout();
 
 #pragma region IVirtualizingLayoutOverrides

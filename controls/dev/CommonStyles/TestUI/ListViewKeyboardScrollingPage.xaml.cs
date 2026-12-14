@@ -19,7 +19,9 @@ namespace MUXControlsTestApp
     [TopLevelTestPage(Name = "ListView Keyboard Scrolling")]
     public sealed partial class ListViewKeyboardScrollingPage : TestPage
     {
+        private ListView _keyboardScrollingList;
         private ScrollViewer _scrollViewer;
+        private readonly KeyEventHandler _keyDownHandler;
         private double _lastOffset;
         private int _offsetChanges;
         private bool _cancelFocusChanges;
@@ -39,180 +41,306 @@ namespace MUXControlsTestApp
         private int _selectionScrollAction;
         private int _scrollLayoutAction;
 
-        private double CurrentOffset => VerticalScrolling.IsChecked == true ?
-            _scrollViewer.VerticalOffset : _scrollViewer.HorizontalOffset;
+        private double CurrentOffset => _scrollViewer == null ? 0 :
+            (VerticalScrolling.IsChecked == true ? _scrollViewer.VerticalOffset : _scrollViewer.HorizontalOffset);
 
         public ListViewKeyboardScrollingPage()
         {
             InitializeComponent();
-            KeyboardScrollingList.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnKeyboardScrollKeyDown), true);
-            KeyboardScrollingList.ItemsSource = Enumerable.Range(1, 39).Select(value => value.ToString()).ToList();
-            KeyboardScrollingList.ChoosingGroupHeaderContainer += (sender, args) =>
-            {
-                if (VaryHeaderHeights.IsChecked == true)
-                {
-                    var header = args.GroupHeaderContainer ?? new ListViewHeaderItem();
-                    header.Height = 50 + 30 * args.GroupIndex;
-                    args.GroupHeaderContainer = header;
-                }
-                else
-                {
-                    args.GroupHeaderContainer?.ClearValue(FrameworkElement.HeightProperty);
-                }
-            };
-            KeyboardScrollingList.ContainerContentChanging += (sender, args) =>
-            {
-                if (!args.InRecycleQueue && args.Phase == 0)
-                {
-                    _preparedContainers++;
-                    KeyboardScrollPreparedContainers.Text = _preparedContainers.ToString(CultureInfo.InvariantCulture);
-                    KeyboardScrollPreparedIndices.Text +=
-                        $"{(KeyboardScrollPreparedIndices.Text.Length == 0 ? "" : ",")}{args.ItemIndex}";
-                }
-            };
+            _keyDownHandler = new KeyEventHandler(OnKeyboardScrollKeyDown);
+            _keyboardScrollingList = CreateKeyboardScrollingList();
+            KeyboardScrollingListHost.Child = _keyboardScrollingList;
             Loaded += OnLoaded;
-            KeyboardScrollingList.SelectionChanged += (sender, args) =>
-            {
-                _selectionChanges++;
-                KeyboardScrollSelectionChanges.Text = _selectionChanges.ToString(CultureInfo.InvariantCulture);
-                KeyboardScrollSelectedIndex.Text = KeyboardScrollingList.SelectedIndex.ToString(CultureInfo.InvariantCulture);
-                KeyboardScrollSelectedCount.Text = KeyboardScrollingList.SelectedItems.Count.ToString(CultureInfo.InvariantCulture);
-                if (_scrollAwayOnSelectionChanged)
-                {
-                    // Recycles the containers near the start of the list while keyboard navigation is still in progress.
-                    KeyboardScrollingList.ScrollIntoView(KeyboardScrollingList.Items[KeyboardScrollingList.Items.Count - 1]);
-                    KeyboardScrollingList.UpdateLayout();
-                }
-                int action = _selectionScrollAction;
-                _selectionScrollAction = 0;
-                if (action == 1)
-                {
-                    KeyboardScrollingList.ScrollIntoView(KeyboardScrollingList.Items.Last());
-                }
-                else if (action == 2)
-                {
-                    ((ItemsWrapGrid)KeyboardScrollingList.ItemsPanelRoot).ItemHeight = 200;
-                }
-                else if (action == 3)
-                {
-                    int targetIndex = KeyboardScrollingList.Items.IndexOf(KeyboardScrollingList.SelectedItems.Last());
-                    _scrollViewer.ChangeView(null, targetIndex * 150 + 15, null, true);
-                    KeyboardScrollingList.UpdateLayout();
-                }
-            };
-            KeyboardScrollingList.GettingFocus += (sender, args) =>
-            {
-                if (CommitLayoutDuringFocus.IsChecked == true)
-                {
-                    KeyboardScrollingList.UpdateLayout();
-                }
-                if (_cancelFocusChanges)
-                {
-                    args.Cancel = true;
-                }
-                else if (_redirectFocusChanges)
-                {
-                    args.TrySetNewFocusedElement(RedirectFocusTarget);
-                }
+            Unloaded += OnUnloaded;
+            GotFocus += OnPageGotFocus;
+            KeyboardScrollingRoot.BringIntoViewRequested += OnRootBringIntoViewRequested;
+            UpdateKeyboardScrollSnapshot();
+        }
 
-                if (_disableFocusScrollingDuringFocus)
-                {
-                    _scrollViewer.BringIntoViewOnFocusChange = false;
-                }
-            };
-            GotFocus += (sender, args) =>
+        private ListView CreateKeyboardScrollingList()
+        {
+            var list = (ListView)((DataTemplate)Resources["KeyboardScrollingListTemplate"]).LoadContent();
+            list.PreviewKeyDown += KeyboardScrollingList_PreviewKeyDown;
+            list.AddHandler(UIElement.KeyDownEvent, _keyDownHandler, true);
+            list.ItemsSource = Enumerable.Range(1, 39).Select(value => value.ToString()).ToList();
+            list.ChoosingGroupHeaderContainer += OnChoosingGroupHeaderContainer;
+            list.ContainerContentChanging += OnContainerContentChanging;
+            list.SelectionChanged += OnSelectionChanged;
+            list.GettingFocus += OnListGettingFocus;
+            list.BringIntoViewRequested += OnListBringIntoViewRequested;
+            list.LayoutUpdated += OnListLayoutUpdated;
+            return list;
+        }
+
+        private void DetachKeyboardScrollingList()
+        {
+            if (_scrollViewer != null)
             {
-                var focusedElement = FocusManager.GetFocusedElement(XamlRoot);
-                KeyboardScrollFocusSequence.Text +=
-                    $"{(KeyboardScrollFocusSequence.Text.Length == 0 ? "" : ",")}{focusedElement?.GetType().Name}" +
-                    (focusedElement is ListViewItem focusedItem ? $":{KeyboardScrollingList.IndexFromContainer(focusedItem)}" : "");
-                var item = focusedElement as ListViewItem;
-                if (focusedElement is Button button && NestedFocusTarget.IsChecked == true)
-                {
-                    item = KeyboardScrollingList.ContainerFromItem(button.DataContext) as ListViewItem;
-                }
-                if (item != null)
-                {
-                    _focusChanges++;
-                    KeyboardScrollFocusChanges.Text = _focusChanges.ToString(CultureInfo.InvariantCulture);
-                    KeyboardScrollFocusedIndex.Text = KeyboardScrollingList.IndexFromContainer(item).ToString(CultureInfo.InvariantCulture);
-                    KeyboardScrollFocusedKind.Text = focusedElement is Button ? "Button" : "Item";
-                    KeyboardScrollOffsetAtFocus.Text = CurrentOffset.ToString(CultureInfo.InvariantCulture);
-                    UpdateFocusedBounds();
-                    Rect bounds = item.TransformToVisual(KeyboardScrollingList).TransformBounds(
-                        new Rect(0, 0, item.ActualWidth, item.ActualHeight));
-                    KeyboardScrollTopAtFocus.Text = bounds.Y.ToString(CultureInfo.InvariantCulture);
-                }
-                else if (focusedElement is ListViewHeaderItem)
-                {
-                    _focusChanges++;
-                    KeyboardScrollFocusChanges.Text = _focusChanges.ToString(CultureInfo.InvariantCulture);
-                    KeyboardScrollFocusedIndex.Text = "-1";
-                    KeyboardScrollFocusedKind.Text = "Header";
-                    UpdateFocusedBounds();
-                }
-                else
-                {
-                    KeyboardScrollFocusedIndex.Text = "-1";
-                    KeyboardScrollFocusedKind.Text = "Other";
-                }
-            };
-            KeyboardScrollingList.BringIntoViewRequested += (sender, args) =>
+                _scrollViewer.ViewChanged -= OnViewChanged;
+                _scrollViewer.GettingFocus -= OnScrollViewerGettingFocus;
+                _scrollViewer.ViewChanging -= OnViewChanging;
+                _scrollViewer = null;
+            }
+
+            if (_keyboardScrollingList != null)
             {
-                if (args.TargetElement == _scrollViewer)
-                {
-                    _bringRequests++;
-                    KeyboardScrollBringRequests.Text = _bringRequests.ToString(CultureInfo.InvariantCulture);
-                }
-            };
-            KeyboardScrollingRoot.BringIntoViewRequested += (sender, args) =>
-            {
-                if (args.TargetElement == KeyboardScrollingOuterScroller)
-                {
-                    _ancestorRequests++;
-                    KeyboardScrollAncestorRequests.Text = _ancestorRequests.ToString(CultureInfo.InvariantCulture);
-                }
-            };
+                _keyboardScrollingList.PreviewKeyDown -= KeyboardScrollingList_PreviewKeyDown;
+                _keyboardScrollingList.RemoveHandler(UIElement.KeyDownEvent, _keyDownHandler);
+                _keyboardScrollingList.ChoosingGroupHeaderContainer -= OnChoosingGroupHeaderContainer;
+                _keyboardScrollingList.ContainerContentChanging -= OnContainerContentChanging;
+                _keyboardScrollingList.SelectionChanged -= OnSelectionChanged;
+                _keyboardScrollingList.GettingFocus -= OnListGettingFocus;
+                _keyboardScrollingList.BringIntoViewRequested -= OnListBringIntoViewRequested;
+                _keyboardScrollingList.LayoutUpdated -= OnListLayoutUpdated;
+                _keyboardScrollingList = null;
+            }
+        }
+
+        private void AttachScrollViewer(ListView list)
+        {
+            _scrollViewer = list.FindVisualChildByType<ScrollViewer>();
+            _scrollViewer.ViewChanged += OnViewChanged;
+            // Runs before ListViewBase's own GettingFocus handling, which is registered on the list itself.
+            _scrollViewer.GettingFocus += OnScrollViewerGettingFocus;
+            _scrollViewer.ViewChanging += OnViewChanging;
         }
 
         private void OnLoaded(object sender, RoutedEventArgs args)
         {
-            _scrollViewer = KeyboardScrollingList.FindVisualChildByType<ScrollViewer>();
-            _scrollViewer.ViewChanged += OnViewChanged;
-            // Runs before ListViewBase's own GettingFocus handling, which is registered on the list itself.
-            _scrollViewer.GettingFocus += (sender, args) =>
+            if (_scrollViewer == null && _keyboardScrollingList != null)
             {
-                if (_cancelFocusEntryInScroller)
-                {
-                    args.Cancel = true;
-                }
-            };
-            _scrollViewer.ViewChanging += (sender, args) =>
+                AttachScrollViewer(_keyboardScrollingList);
+            }
+        }
+
+        private void OnUnloaded(object sender, RoutedEventArgs args)
+        {
+            DetachKeyboardScrollingList();
+        }
+
+        private void OnChoosingGroupHeaderContainer(ListViewBase sender, ChoosingGroupHeaderContainerEventArgs args)
+        {
+            if (!ReferenceEquals(sender, _keyboardScrollingList))
+            {
+                return;
+            }
+
+            if (VaryHeaderHeights.IsChecked == true)
+            {
+                var header = args.GroupHeaderContainer ?? new ListViewHeaderItem();
+                header.Height = 50 + 30 * args.GroupIndex;
+                args.GroupHeaderContainer = header;
+            }
+            else
+            {
+                args.GroupHeaderContainer?.ClearValue(FrameworkElement.HeightProperty);
+            }
+        }
+
+        private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+        {
+            if (!ReferenceEquals(sender, _keyboardScrollingList))
+            {
+                return;
+            }
+
+            if (!args.InRecycleQueue && args.Phase == 0)
+            {
+                _preparedContainers++;
+                KeyboardScrollPreparedContainers.Text = _preparedContainers.ToString(CultureInfo.InvariantCulture);
+                KeyboardScrollPreparedIndices.Text +=
+                    $"{(KeyboardScrollPreparedIndices.Text.Length == 0 ? "" : ",")}{args.ItemIndex}";
+            }
+        }
+
+        private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
+        {
+            if (!ReferenceEquals(sender, _keyboardScrollingList))
+            {
+                return;
+            }
+
+            _selectionChanges++;
+            KeyboardScrollSelectionChanges.Text = _selectionChanges.ToString(CultureInfo.InvariantCulture);
+            KeyboardScrollSelectedIndex.Text = _keyboardScrollingList.SelectedIndex.ToString(CultureInfo.InvariantCulture);
+            KeyboardScrollSelectedCount.Text = _keyboardScrollingList.SelectedItems.Count.ToString(CultureInfo.InvariantCulture);
+            UpdateKeyboardScrollSnapshot();
+            if (_scrollAwayOnSelectionChanged)
+            {
+                // Recycles the containers near the start of the list while keyboard navigation is still in progress.
+                _keyboardScrollingList.ScrollIntoView(_keyboardScrollingList.Items[_keyboardScrollingList.Items.Count - 1]);
+                _keyboardScrollingList.UpdateLayout();
+            }
+            int action = _selectionScrollAction;
+            _selectionScrollAction = 0;
+            if (action == 1)
+            {
+                _keyboardScrollingList.ScrollIntoView(_keyboardScrollingList.Items.Last());
+            }
+            else if (action == 2)
+            {
+                ((ItemsWrapGrid)_keyboardScrollingList.ItemsPanelRoot).ItemHeight = 200;
+            }
+            else if (action == 3)
+            {
+                int targetIndex = _keyboardScrollingList.Items.IndexOf(_keyboardScrollingList.SelectedItems.Last());
+                _scrollViewer.ChangeView(null, targetIndex * 150 + 15, null, true);
+                _keyboardScrollingList.UpdateLayout();
+            }
+        }
+
+        private void OnListGettingFocus(UIElement sender, GettingFocusEventArgs args)
+        {
+            if (!ReferenceEquals(sender, _keyboardScrollingList))
+            {
+                return;
+            }
+
+            if (CommitLayoutDuringFocus.IsChecked == true)
+            {
+                _keyboardScrollingList.UpdateLayout();
+            }
+            if (_cancelFocusChanges)
+            {
+                args.Cancel = true;
+            }
+            else if (_redirectFocusChanges)
+            {
+                args.TrySetNewFocusedElement(RedirectFocusTarget);
+            }
+
+            if (_disableFocusScrollingDuringFocus)
+            {
+                _scrollViewer.BringIntoViewOnFocusChange = false;
+            }
+        }
+
+        private void RefreshFocusedElementState()
+        {
+            if (_keyboardScrollingList == null)
+            {
+                return;
+            }
+
+            var focusedElement = FocusManager.GetFocusedElement(XamlRoot);
+            var item = focusedElement as ListViewItem;
+            if (focusedElement is Button button && NestedFocusTarget.IsChecked == true)
+            {
+                item = _keyboardScrollingList.ContainerFromItem(button.DataContext) as ListViewItem;
+            }
+            if (item != null)
+            {
+                KeyboardScrollFocusedIndex.Text = _keyboardScrollingList.IndexFromContainer(item).ToString(CultureInfo.InvariantCulture);
+                KeyboardScrollFocusedKind.Text = focusedElement is Button ? "Button" : "Item";
+                UpdateFocusedBounds();
+            }
+            else if (focusedElement is ListViewHeaderItem)
+            {
+                KeyboardScrollFocusedIndex.Text = "-1";
+                KeyboardScrollFocusedKind.Text = "Header";
+                UpdateFocusedBounds();
+            }
+            else
+            {
+                KeyboardScrollFocusedIndex.Text = "-1";
+                KeyboardScrollFocusedKind.Text = "Other";
+            }
+        }
+
+        private void OnPageGotFocus(object sender, RoutedEventArgs args)
+        {
+            if (_keyboardScrollingList == null)
+            {
+                return;
+            }
+
+            var focusedElement = FocusManager.GetFocusedElement(XamlRoot);
+            KeyboardScrollFocusSequence.Text +=
+                $"{(KeyboardScrollFocusSequence.Text.Length == 0 ? "" : ",")}{focusedElement?.GetType().Name}" +
+                (focusedElement is ListViewItem focusedItem ? $":{_keyboardScrollingList.IndexFromContainer(focusedItem)}" : "");
+            var item = focusedElement as ListViewItem;
+            if (focusedElement is Button button && NestedFocusTarget.IsChecked == true)
+            {
+                item = _keyboardScrollingList.ContainerFromItem(button.DataContext) as ListViewItem;
+            }
+            if (item != null)
+            {
+                _focusChanges++;
+                KeyboardScrollFocusChanges.Text = _focusChanges.ToString(CultureInfo.InvariantCulture);
+                KeyboardScrollOffsetAtFocus.Text = CurrentOffset.ToString(CultureInfo.InvariantCulture);
+                Rect bounds = item.TransformToVisual(_keyboardScrollingList).TransformBounds(
+                    new Rect(0, 0, item.ActualWidth, item.ActualHeight));
+                KeyboardScrollTopAtFocus.Text = bounds.Y.ToString(CultureInfo.InvariantCulture);
+            }
+            else if (focusedElement is ListViewHeaderItem)
+            {
+                _focusChanges++;
+                KeyboardScrollFocusChanges.Text = _focusChanges.ToString(CultureInfo.InvariantCulture);
+            }
+            RefreshFocusedElementState();
+            UpdateKeyboardScrollSnapshot();
+        }
+
+        private void OnListBringIntoViewRequested(UIElement sender, BringIntoViewRequestedEventArgs args)
+        {
+            if (ReferenceEquals(sender, _keyboardScrollingList) && args.TargetElement == _scrollViewer)
+            {
+                _bringRequests++;
+                KeyboardScrollBringRequests.Text = _bringRequests.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        private void OnRootBringIntoViewRequested(UIElement sender, BringIntoViewRequestedEventArgs args)
+        {
+            if (args.TargetElement == KeyboardScrollingOuterScroller)
+            {
+                _ancestorRequests++;
+                KeyboardScrollAncestorRequests.Text = _ancestorRequests.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        private void OnScrollViewerGettingFocus(UIElement sender, GettingFocusEventArgs args)
+        {
+            if (ReferenceEquals(sender, _scrollViewer) && _cancelFocusEntryInScroller)
+            {
+                args.Cancel = true;
+            }
+        }
+
+        private void OnViewChanging(object sender, ScrollViewerViewChangingEventArgs args)
+        {
+            if (ReferenceEquals(sender, _scrollViewer))
             {
                 _viewChangingEvents++;
                 KeyboardScrollViewChangingEvents.Text = _viewChangingEvents.ToString(CultureInfo.InvariantCulture);
-            };
-            KeyboardScrollingList.LayoutUpdated += (sender, args) =>
+            }
+        }
+
+        private void OnListLayoutUpdated(object sender, object args)
+        {
+            int action = _scrollLayoutAction;
+            _scrollLayoutAction = 0;
+            if (action != 0 && _keyboardScrollingList != null)
             {
-                int action = _scrollLayoutAction;
-                _scrollLayoutAction = 0;
-                if (action != 0)
+                var items = (ObservableCollection<string>)_keyboardScrollingList.ItemsSource;
+                if (action == 1)
                 {
-                    var items = (ObservableCollection<string>)KeyboardScrollingList.ItemsSource;
-                    if (action == 1)
-                    {
-                        items.RemoveAt(3);
-                    }
-                    else
-                    {
-                        items.Insert(0, "Inserted");
-                    }
+                    items.RemoveAt(3);
                 }
-            };
+                else
+                {
+                    items.Insert(0, "Inserted");
+                }
+            }
         }
 
         private void OnViewChanged(object sender, ScrollViewerViewChangedEventArgs args)
         {
+            if (!ReferenceEquals(sender, _scrollViewer))
+            {
+                return;
+            }
+
             _viewChangedEvents++;
             KeyboardScrollViewChangedEvents.Text = _viewChangedEvents.ToString(CultureInfo.InvariantCulture);
             double offset = CurrentOffset;
@@ -225,6 +353,7 @@ namespace MUXControlsTestApp
                 KeyboardScrollOffsetHistory.Text +=
                     $"{(KeyboardScrollOffsetHistory.Text.Length == 0 ? "" : ",")}{offset.ToString(CultureInfo.InvariantCulture)}";
                 UpdateFocusedBounds();
+                UpdateKeyboardScrollSnapshot();
             }
 
             if (_resetDiagnosticsAtOffset.HasValue && !args.IsIntermediate &&
@@ -233,6 +362,20 @@ namespace MUXControlsTestApp
                 _resetDiagnosticsAtOffset = null;
                 ResetScrollDiagnostics();
             }
+        }
+
+        private void UpdateKeyboardScrollSnapshot()
+        {
+            KeyboardScrollSnapshot.Text = string.Join("|",
+                KeyboardScrollSelectedIndex.Text,
+                KeyboardScrollOffset.Text,
+                KeyboardScrollChanges.Text,
+                KeyboardScrollChangesAtKeyDown.Text,
+                KeyboardScrollOffsetAtKeyDown.Text,
+                KeyboardScrollFocusedKind.Text,
+                KeyboardScrollFocusedIndex.Text,
+                KeyboardScrollFocusedTop.Text,
+                KeyboardScrollKeysProcessed.Text);
         }
 
         private void ResetScrollDiagnostics()
@@ -257,20 +400,26 @@ namespace MUXControlsTestApp
             KeyboardScrollFocusSequence.Text = "";
             KeyboardScrollOffsetAtFocus.Text = "";
             KeyboardScrollOffsetHistory.Text = "";
-            KeyboardScrollFirstContainerRealizedNow.Text =
-                (KeyboardScrollingList.ContainerFromIndex(0) != null).ToString();
-            KeyboardScrollLastContainerRealizedNow.Text =
-                (KeyboardScrollingList.ContainerFromIndex(KeyboardScrollingList.Items.Count - 1) != null).ToString();
+            if (_keyboardScrollingList != null)
+            {
+                KeyboardScrollFirstContainerRealizedNow.Text =
+                    (_keyboardScrollingList.ContainerFromIndex(0) != null).ToString();
+                KeyboardScrollLastContainerRealizedNow.Text =
+                    (_keyboardScrollingList.ContainerFromIndex(_keyboardScrollingList.Items.Count - 1) != null).ToString();
+            }
+            UpdateKeyboardScrollSnapshot();
         }
 
         private void UpdateFocusedBounds()
         {
-            if (FocusManager.GetFocusedElement(XamlRoot) is FrameworkElement element &&
+            if (_keyboardScrollingList != null &&
+                FocusManager.GetFocusedElement(XamlRoot) is FrameworkElement element &&
                 (element is ListViewItem || element is ListViewHeaderItem))
             {
-                Rect bounds = element.TransformToVisual(KeyboardScrollingList).TransformBounds(
+                Rect bounds = element.TransformToVisual(_keyboardScrollingList).TransformBounds(
                     new Rect(0, 0, element.ActualWidth, element.ActualHeight));
                 KeyboardScrollFocusedTop.Text = bounds.Y.ToString(CultureInfo.InvariantCulture);
+                UpdateKeyboardScrollSnapshot();
             }
         }
 
@@ -296,6 +445,11 @@ namespace MUXControlsTestApp
                 KeyboardScrollOffsetAtKeyDown.Text = CurrentOffset.ToString(CultureInfo.InvariantCulture);
                 KeyboardScrollChangesAtKeyDown.Text = _offsetChanges.ToString(CultureInfo.InvariantCulture);
                 KeyboardScrollKeysProcessed.Text = _navigationKeyCount.ToString(CultureInfo.InvariantCulture);
+                // FocusManager updates synchronously during key handling, while GotFocus is queued asynchronously.
+                // Refresh focused index/kind/bounds here so KeyboardScrollSnapshot never pairs the new offset
+                // with stale focus state from the previous key press.
+                RefreshFocusedElementState();
+                UpdateKeyboardScrollSnapshot();
             }
         }
 
@@ -305,7 +459,7 @@ namespace MUXControlsTestApp
 
         private void CacheLength_SelectionChanged(object sender, SelectionChangedEventArgs args)
         {
-            if (KeyboardScrollingList?.ItemsPanelRoot is ItemsWrapGrid panel)
+            if (_keyboardScrollingList?.ItemsPanelRoot is ItemsWrapGrid panel)
             {
                 panel.CacheLength = CacheLength.SelectedIndex == 0 ? 0 : 2;
             }
@@ -313,6 +467,9 @@ namespace MUXControlsTestApp
 
         private void ResetKeyboardScrolling_Click(object sender, RoutedEventArgs args)
         {
+            // Move focus outside the old ListView before swapping it so removal cannot shift focus into the new one.
+            RedirectFocusTarget.Focus(FocusState.Programmatic);
+
             _cancelFocusChanges = false;
             _redirectFocusChanges = false;
             _disableFocusScrollingDuringFocus = false;
@@ -321,46 +478,25 @@ namespace MUXControlsTestApp
             _cancelFocusEntryInScroller = false;
             _selectionScrollAction = 0;
             _scrollLayoutAction = 0;
+            _lastOffset = 0;
+            _navigationKeyCount = 0;
+
+            DetachKeyboardScrollingList();
+
             bool vertical = VerticalScrolling.IsChecked == true;
-            KeyboardScrollingList.Width = vertical ? ZoomContent.IsChecked == true ? 300 : 200 :
+            // Recreate the ListView on reset so looped test cases get fresh ListView/ScrollViewer/ItemsWrapGrid
+            // isolation without navigating away from and back to the page on every iteration.
+            var list = CreateKeyboardScrollingList();
+            list.Width = vertical ? ZoomContent.IsChecked == true ? 300 : 200 :
                 PartialViewport.IsChecked == true ? 550 : 600;
-            KeyboardScrollingList.Height = vertical ? PartialViewport.IsChecked == true ? 250 : 300 : 150;
-            KeyboardScrollingList.SelectionMode = ExtendedSelection.IsChecked == true ?
+            list.Height = vertical ? PartialViewport.IsChecked == true ? 250 : 300 : 150;
+            list.SelectionMode = ExtendedSelection.IsChecked == true ?
                 ListViewSelectionMode.Extended : ListViewSelectionMode.Single;
-            ScrollViewer.SetHorizontalScrollMode(KeyboardScrollingList, vertical ? ScrollMode.Disabled : ScrollMode.Auto);
-            ScrollViewer.SetVerticalScrollMode(KeyboardScrollingList, vertical ? ScrollMode.Auto : ScrollMode.Disabled);
-            ScrollViewer.SetHorizontalScrollBarVisibility(KeyboardScrollingList, vertical ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Hidden);
-            ScrollViewer.SetVerticalScrollBarVisibility(KeyboardScrollingList, vertical ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Disabled);
-            ((ItemsWrapGrid)KeyboardScrollingList.ItemsPanelRoot).Orientation = vertical ? Orientation.Horizontal : Orientation.Vertical;
-            ((ItemsWrapGrid)KeyboardScrollingList.ItemsPanelRoot).AreStickyGroupHeadersEnabled = DisableStickyHeaders.IsChecked != true;
-            ((ItemsWrapGrid)KeyboardScrollingList.ItemsPanelRoot).ItemHeight = 100;
-            var items = Enumerable.Range(1, 39).Select(value => value.ToString()).ToList();
-            KeyboardScrollingList.GroupStyle.Clear();
-            if (GroupedItems.IsChecked == true)
-            {
-                var source = new CollectionViewSource
-                {
-                    IsSourceGrouped = true,
-                    Source = new[] { items.Take(13).ToList(), items.Skip(13).Take(13).ToList(), items.Skip(26).ToList() }
-                };
-                KeyboardScrollingList.ItemsSource = source.View;
-                var headerStyle = new Style(typeof(ListViewHeaderItem));
-                headerStyle.Setters.Add(new Setter(FrameworkElement.HeightProperty, 50.0));
-                headerStyle.Setters.Add(new Setter(FrameworkElement.WidthProperty, vertical ? 200.0 : 80.0));
-                headerStyle.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0)));
-                headerStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
-                KeyboardScrollingList.GroupStyle.Add(new GroupStyle
-                {
-                    HeaderTemplate = (DataTemplate)Resources["KeyboardScrollGroupHeader"],
-                    HeaderContainerStyle = headerStyle
-                });
-            }
-            else
-            {
-                KeyboardScrollingList.ItemsSource = ScrollLayoutAction.SelectedIndex != 0 ?
-                    new ObservableCollection<string>(items) : items;
-            }
-            KeyboardScrollingList.ItemTemplate = NestedFocusTarget.IsChecked == true ?
+            ScrollViewer.SetHorizontalScrollMode(list, vertical ? ScrollMode.Disabled : ScrollMode.Auto);
+            ScrollViewer.SetVerticalScrollMode(list, vertical ? ScrollMode.Auto : ScrollMode.Disabled);
+            ScrollViewer.SetHorizontalScrollBarVisibility(list, vertical ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Hidden);
+            ScrollViewer.SetVerticalScrollBarVisibility(list, vertical ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Disabled);
+            list.ItemTemplate = NestedFocusTarget.IsChecked == true ?
                 (DataTemplate)Resources["KeyboardScrollNestedButton"] : null;
             if (LargeFocusMargin.IsChecked == true || ScaleItems.IsChecked == true || ItemMargin.SelectedIndex > 0)
             {
@@ -386,49 +522,85 @@ namespace MUXControlsTestApp
                         (vertical ? new Thickness(0, 0, 0, -20) : new Thickness(0, 0, -20, 0)) :
                         (vertical ? new Thickness(0, 10, 0, 0) : new Thickness(10, 0, 0, 0))));
                 }
-                KeyboardScrollingList.ItemContainerStyle = style;
+                list.ItemContainerStyle = style;
             }
-            else
-            {
-                KeyboardScrollingList.ItemContainerStyle = null;
-            }
-            _scrollViewer.BringIntoViewOnFocusChange = DisableFocusScrolling.IsChecked != true;
             if (LocalTabNavigation.IsChecked == true)
             {
-                KeyboardScrollingList.TabNavigation = KeyboardNavigationMode.Local;
-            }
-            else
-            {
-                KeyboardScrollingList.ClearValue(Control.TabNavigationProperty);
+                list.TabNavigation = KeyboardNavigationMode.Local;
             }
             if (ListHeaderFooter.IsChecked == true)
             {
-                KeyboardScrollingList.Header = new Border { Width = 60, Height = 60 };
-                KeyboardScrollingList.Footer = new Border { Width = 60, Height = 60 };
+                list.Header = new Border { Width = 60, Height = 60 };
+                list.Footer = new Border { Width = 60, Height = 60 };
             }
-            else
+
+            _keyboardScrollingList = list;
+            KeyboardScrollingListHost.Child = list;
+            KeyboardScrollingOuterScroller.ChangeView(0, 0, null, true);
+            list.UpdateLayout();
+
+            var panel = (ItemsWrapGrid)list.ItemsPanelRoot;
+            panel.Orientation = vertical ? Orientation.Horizontal : Orientation.Vertical;
+            panel.AreStickyGroupHeadersEnabled = DisableStickyHeaders.IsChecked != true;
+            panel.ItemHeight = 100;
+            panel.CacheLength = CacheLength.SelectedIndex == 0 ? 0 : 2;
+
+            AttachScrollViewer(list);
+            _scrollViewer.BringIntoViewOnFocusChange = DisableFocusScrolling.IsChecked != true;
+
+            var items = Enumerable.Range(1, 39).Select(value => value.ToString()).ToList();
+            if (GroupedItems.IsChecked == true)
             {
-                KeyboardScrollingList.ClearValue(ListViewBase.HeaderProperty);
-                KeyboardScrollingList.ClearValue(ListViewBase.FooterProperty);
+                var source = new CollectionViewSource
+                {
+                    IsSourceGrouped = true,
+                    Source = new[] { items.Take(13).ToList(), items.Skip(13).Take(13).ToList(), items.Skip(26).ToList() }
+                };
+                list.ItemsSource = source.View;
+                var headerStyle = new Style(typeof(ListViewHeaderItem));
+                headerStyle.Setters.Add(new Setter(FrameworkElement.HeightProperty, 50.0));
+                headerStyle.Setters.Add(new Setter(FrameworkElement.WidthProperty, vertical ? 200.0 : 80.0));
+                headerStyle.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0)));
+                headerStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
+                list.GroupStyle.Add(new GroupStyle
+                {
+                    HeaderTemplate = (DataTemplate)Resources["KeyboardScrollGroupHeader"],
+                    HeaderContainerStyle = headerStyle
+                });
             }
+            else if (ScrollLayoutAction.SelectedIndex != 0)
+            {
+                list.ItemsSource = new ObservableCollection<string>(items);
+            }
+
             if (ZoomContent.IsChecked == true)
             {
                 _scrollViewer.ZoomMode = ZoomMode.Enabled;
                 _scrollViewer.ChangeView(null, null, 1.5f, true);
             }
-            else if (Math.Abs(_scrollViewer.ZoomFactor - 1.0f) > 0.01)
-            {
-                _scrollViewer.ChangeView(null, null, 1.0f, true);
-                _scrollViewer.ClearValue(ScrollViewer.ZoomModeProperty);
-            }
+
+            KeyboardScrollOffset.Text = "0";
+            KeyboardScrollOffsetAtKeyDown.Text = "0";
+            KeyboardScrollChangesAtKeyDown.Text = "0";
+            KeyboardScrollLayoutAtKeyDown.Text = "0";
+            KeyboardScrollSelectedIndex.Text = "-1";
+            KeyboardScrollSelectedCount.Text = "0";
+            KeyboardScrollFocusedIndex.Text = "-1";
+            KeyboardScrollFocusedKind.Text = "Other";
+            KeyboardScrollFocusedTop.Text = "0";
+            KeyboardScrollTopAtFocus.Text = "";
+            KeyboardScrollExpectedNestedOffset.Text = "";
+            KeyboardScrollKeysProcessed.Text = "0";
+            ResetScrollDiagnostics();
+
             int index = CancelFocusChanges.IsChecked == true || RedirectFocusChanges.IsChecked == true ||
                 DisableFocusScrollingDuringFocus.IsChecked == true || ScrollLayoutAction.SelectedIndex != 0 ? 2 : 0;
-            KeyboardScrollingList.SelectedIndex = index;
-            KeyboardScrollingList.ScrollIntoView(KeyboardScrollingList.Items[index]);
-            KeyboardScrollingList.UpdateLayout();
-            ((ListViewItem)KeyboardScrollingList.ContainerFromIndex(index)).Focus(FocusState.Keyboard);
+            list.SelectedIndex = index;
+            list.ScrollIntoView(list.Items[index]);
+            list.UpdateLayout();
+            ((ListViewItem)list.ContainerFromIndex(index)).Focus(FocusState.Keyboard);
             KeyboardScrollLastContainerRealized.Text =
-                (KeyboardScrollingList.ContainerFromIndex(38) != null).ToString();
+                (list.ContainerFromIndex(38) != null).ToString();
             _cancelFocusChanges = CancelFocusChanges.IsChecked == true;
             _redirectFocusChanges = RedirectFocusChanges.IsChecked == true;
             _disableFocusScrollingDuringFocus = DisableFocusScrollingDuringFocus.IsChecked == true;
@@ -436,11 +608,12 @@ namespace MUXControlsTestApp
             _selectionScrollAction = SelectionScrollAction.SelectedIndex;
             _navigationKeyCount = 0;
             KeyboardScrollKeysProcessed.Text = "0";
+            UpdateKeyboardScrollSnapshot();
         }
 
         private void PublicScrollIntoView_Click(object sender, RoutedEventArgs args)
         {
-            KeyboardScrollingList.ScrollIntoView(KeyboardScrollingList.Items[10]);
+            _keyboardScrollingList.ScrollIntoView(_keyboardScrollingList.Items[10]);
         }
 
         // Mirrors an app that selects an item and positions the viewport itself, before focus enters the list.
@@ -449,16 +622,16 @@ namespace MUXControlsTestApp
             Control anchor = sender == PrepareFocusEntryAfter ? AfterListFocusTarget : RedirectFocusTarget;
             if (NestedFocusTarget.IsChecked == true)
             {
-                KeyboardScrollingList.SingleSelectionFollowsFocus = true;
-                KeyboardScrollingList.ScrollIntoView(KeyboardScrollingList.Items[10]);
-                KeyboardScrollingList.UpdateLayout();
-                var button = ((ListViewItem)KeyboardScrollingList.ContainerFromIndex(10)).FindVisualChildByType<Button>();
+                _keyboardScrollingList.SingleSelectionFollowsFocus = true;
+                _keyboardScrollingList.ScrollIntoView(_keyboardScrollingList.Items[10]);
+                _keyboardScrollingList.UpdateLayout();
+                var button = ((ListViewItem)_keyboardScrollingList.ContainerFromIndex(10)).FindVisualChildByType<Button>();
                 button.Focus(FocusState.Keyboard);
-                Rect bounds = button.TransformToVisual(KeyboardScrollingList).TransformBounds(
+                Rect bounds = button.TransformToVisual(_keyboardScrollingList).TransformBounds(
                     new Rect(0, 0, button.ActualWidth, button.ActualHeight));
                 KeyboardScrollExpectedNestedOffset.Text =
                     (FocusEntryPosition.SelectedIndex == 1 ?
-                        bounds.Bottom + CurrentOffset + 80 - KeyboardScrollingList.Height :
+                        bounds.Bottom + CurrentOffset + 80 - _keyboardScrollingList.Height :
                         bounds.Y + CurrentOffset - 80)
                     .ToString(CultureInfo.InvariantCulture);
             }
@@ -466,7 +639,7 @@ namespace MUXControlsTestApp
 
             bool vertical = VerticalScrolling.IsChecked == true;
             double itemSize = vertical ? 100 : 200;
-            double viewportSize = vertical ? KeyboardScrollingList.Height : KeyboardScrollingList.Width;
+            double viewportSize = vertical ? _keyboardScrollingList.Height : _keyboardScrollingList.Width;
             int position = FocusEntryPosition.SelectedIndex;
             double offset =
                 position == 0 ? 10 * itemSize :
@@ -475,12 +648,11 @@ namespace MUXControlsTestApp
                 position == 3 ? 15 * itemSize :
                 10.5 * itemSize;
 
-            KeyboardScrollingList.SelectedIndex = 10;
+            _keyboardScrollingList.SelectedIndex = 10;
             if (Math.Abs(CurrentOffset - offset) < 0.01)
             {
                 ResetScrollDiagnostics();
             }
-
             else
             {
                 _resetDiagnosticsAtOffset = offset;
@@ -493,7 +665,7 @@ namespace MUXControlsTestApp
 
         private void PrepareStickyHeader_Click(object sender, RoutedEventArgs args)
         {
-            ((ListViewItem)KeyboardScrollingList.ContainerFromIndex(0)).Focus(FocusState.Keyboard);
+            ((ListViewItem)_keyboardScrollingList.ContainerFromIndex(0)).Focus(FocusState.Keyboard);
             _scrollViewer.ChangeView(null, 150, null, true);
         }
     }

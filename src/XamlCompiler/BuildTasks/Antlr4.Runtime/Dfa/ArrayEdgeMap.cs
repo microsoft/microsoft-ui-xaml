@@ -92,7 +92,7 @@ namespace Antlr4.Runtime.Dfa
                     return null;
                 }
 
-#if NET45PLUS
+#if NET45PLUS || NETCOREAPP
                 return Volatile.Read(ref arrayData[key - minIndex]);
 #else
                 return Interlocked.CompareExchange(ref arrayData[key - minIndex], null, null);

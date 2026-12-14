@@ -15,6 +15,7 @@
 #include <MarkupExtensionTests.CustomButton.h>
 #include <CustomMetadataRegistrar.h>
 #include <RuntimeEnabledFeatureOverride.h>
+#include <GeneratedClassProbe.h>
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -333,6 +334,35 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             });
         }
 
+        void CustomMarkupExtensionTests::VerifyBindingAssignedToMarkupExtensionProperty()
+        {
+            TestCleanupWrapper cleanup;
+
+            Platform::String^ boundTag = nullptr;
+            bool hasBindingExpression = false;
+
+            RunOnUIThread([&]() {
+                // A {Binding} set on a property of a custom markup extension (which is not a DependencyObject) is assigned
+                // as a plain value: the extension receives the Binding object itself as its Source.
+                auto stackPanel = safe_cast<StackPanel^>(XamlReader::Load(
+                    L"<StackPanel"
+                    L"  xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                    L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'"
+                    L"  xmlns:local='using:Tests.Native.External.Framework.MarkupExtensions'>"
+                    L"  <Button x:Name='described'/>"
+                    L"  <TextBlock x:Name='textBlock' Tag='{local:BindingFactoryExtension Path=ElementName,Source={Binding ElementName=described}}' />"
+                    L"</StackPanel>"
+                    ));
+
+                auto textBlock = safe_cast<TextBlock^>(stackPanel->FindName(L"textBlock"));
+                boundTag = dynamic_cast<Platform::String^>(textBlock->Tag);
+                hasBindingExpression = textBlock->GetBindingExpression(FrameworkElement::TagProperty) != nullptr;
+            });
+
+            VERIFY_IS_TRUE(hasBindingExpression);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"described"), boundTag);
+        }
+
         void CustomMarkupExtensionTests::VerifyIProvideValueTarget()
         {
             TestCleanupWrapper cleanup;
@@ -379,6 +409,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 bool callbackInvoked = false;
                 InvokeStaticCallbackExtension::SetStaticCallback([&callbackInvoked](IXamlServiceProvider^ serviceProvider)
                 {
+                    // ParserServiceProvider.g.h: internal class IID of the generated ParserServiceProvider class.
+                    ProbeGeneratedClass(serviceProvider, L"{4958850a-79a7-4dfc-86a5-46709302212b}");
                     auto xamlTypeResolver = safe_cast<IXamlTypeResolver^>(serviceProvider->GetService(TypeName(IXamlTypeResolver::typeid)));
 
                     // Lookup a custom type

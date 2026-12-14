@@ -10,7 +10,7 @@
     <!--
       Always the x64 compiler, whatever the flavor and the machine (it runs emulated on ARM64): the compiler process loads the GenXbf.dll
       of its own architecture from GenXbfPath, and x64 is the only pair every flavor builds. eng\BuildGenXbfForMSBuild always builds the
-      x64 GenXbf.dll (plus x86 for a 32-bit MSBuild, never ARM64), and the win-arm64 compiler is only built in arm64 flavors.
+      x64 GenXbf.dll (plus x86 when MSBuild isn't x64, which no compiler uses; never ARM64), and the win-arm64 compiler is only built in arm64 flavors.
     -->
     <XamlCompilerExePath>$(XamlCompilerOutDir)win-x64\XamlCompiler.exe</XamlCompilerExePath>
     <XamlCompilerPropsAndTargetsDirectory>$(BuildTargetsPackageLocation)\</XamlCompilerPropsAndTargetsDirectory>

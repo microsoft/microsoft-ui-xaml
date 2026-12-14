@@ -11,10 +11,11 @@ namespace WinUIProfiler.Tests.Mcp;
 
 /// <summary>
 /// An event a fixture writes, at a time in milliseconds after the recording started. Marker is the provider of a marker
-/// event (<see cref="XamlProvider.Marker"/>), and null for the others.
+/// event (<see cref="XamlProvider.Marker"/>), and null for the others. EventId is a manifest event's ID, which the
+/// graphics index reads for Direct3D 11 and DxgKrnl events.
 /// </summary>
 internal sealed record FixtureEvent(double Milliseconds, int ThreadId, XamlProvider Provider, bool TraceLogging, string Name,
-    int Opcode, IReadOnlyList<EventField> Fields, MarkerProvider? Marker = null);
+    int Opcode, IReadOnlyList<EventField> Fields, MarkerProvider? Marker = null, int? EventId = null);
 
 /// <summary>
 /// Session files for the tests. The app's own SessionWriter writes them, so its indexes build the frames and objects
@@ -180,7 +181,7 @@ internal sealed class FixtureRecording : IDisposable
         foreach (var item in events)
         {
             Writer.Process(++sequence, new ProfilerEvent(Qpc(item.Milliseconds), item.Milliseconds, SessionFixtures.ProcessId,
-                item.ThreadId, item.Provider, item.TraceLogging, item.Name, item.Opcode, item.Fields, item.Marker));
+                item.ThreadId, item.Provider, item.TraceLogging, item.Name, item.Opcode, item.Fields, item.Marker, item.EventId));
         }
     }
 

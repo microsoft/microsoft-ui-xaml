@@ -168,9 +168,10 @@ CLayoutManager::EnterMeasure(_In_ CUIElement* pElement)
 {
     SetLastExceptionElement(NULL);
 
-    if (++m_cMeasuresOnStack > MaxLayoutDepth)
+    if (m_cMeasuresOnStack >= MaxLayoutDepth)
         IFC_RETURN(E_FAIL);
 
+    ++m_cMeasuresOnStack;
     m_firePostLayoutEvents = TRUE;
 
     return S_OK;
@@ -191,9 +192,10 @@ CLayoutManager::EnterArrange(_In_ CUIElement* pElement)
 {
     SetLastExceptionElement(NULL);
 
-    if (++m_cArrangesOnStack > MaxLayoutDepth)
+    if (m_cArrangesOnStack >= MaxLayoutDepth)
         IFC_RETURN(E_FAIL);
 
+    ++m_cArrangesOnStack;
     m_firePostLayoutEvents = TRUE;
 
     return S_OK;

@@ -9,6 +9,8 @@ class BreadcrumbElementFactory :
     public winrt::implements<BreadcrumbElementFactory, ElementFactory>
 {
 public:
+    ForwardRefToBaseReferenceTracker(ElementFactory)
+
     BreadcrumbElementFactory();
 
     void UserElementFactory(const winrt::IInspectable& newValue);

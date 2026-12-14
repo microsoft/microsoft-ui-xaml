@@ -153,8 +153,10 @@ In the case where a test fails, we re-run it 10 more times. If it passes 5/10 ti
 On the pipeline agents, each te.exe run has a time limit, set by `-TeHangTimeoutMinutes` on
 **RunTestPassSliceOnBuildAgent.ps1** (60 minutes by default). If te.exe is still running when it expires,
 [TaefHangWatchdog.ps1](../../Helix/common/test/TaefHangWatchdog.ps1) writes dumps of te.exe and its test hosts to the
-work item's upload folder, ends them, and records the hang as a failed `<work item>.TaefHang` test. The rest of the
-slice still runs, and then the job fails.
+work item's upload folder, ends them along with any surviving descendant processes, and records the hang as a failed
+`<work item>.TaefHang` test. After an isolated hang the rest of the slice still runs and then the job fails; if
+`-MaxConsecutiveHangs` consecutive work items hang (2 by default), the slice stops early instead of burning the full
+pipeline job timeout on a wedged machine.
 
 A hang dump includes a process's memory only if Windows Error Reporting is set to write full crash dumps of that
 process; otherwise it's a mini dump. While the System Composition tests run, the test host holds a token, so its crash
@@ -168,10 +170,10 @@ console, which it saves as `te_console.log`. It uploads the incomplete log as `t
 running when te.exe exited is reported as failed, so the usual reruns retry it.
 
 The rebuilt log only has the tests te.exe got to. So when the first run's log had to be rebuilt, RunHelixWorkItem.ps1
-runs `te.exe /list` with the work item's selection and checks that every selected test has a result. If one doesn't, or
-the tests can't be listed, it records a failed `<work item>.TaefRunIncomplete` test that names the tests that never ran.
-`/list` names a data-driven test once, so a data-driven test that te.exe was running, or had just run, when it exited
-also fails the check.
+runs `te.exe /list` (bounded by a 3-minute timeout) with the work item's selection and checks that every selected test
+has a result. If one doesn't, or the tests can't be listed (including if `/list` times out), it records a failed
+`<work item>.TaefRunIncomplete` test that names what couldn't be verified or never ran. `/list` names a data-driven test
+once, so a data-driven test that te.exe was running, or had just run, when it exited also fails the check.
 
 Each te.exe run's exit code and log state are recorded in `TaefRuns.json` in the work item's upload folder. A work item
 that has no results, or didn't run every selected test, gets an error; the rest of the slice still runs, and then the

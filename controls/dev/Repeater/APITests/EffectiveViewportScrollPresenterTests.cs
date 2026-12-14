@@ -264,6 +264,253 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: a virtualizing layout whose extent is as wide as the viewport, then one that fits in the viewport and
+        //           later grows past it, as when items are appended.
+        // Expected: the cache buffer grows only where the extent goes on: vertically to its full size and not sideways
+        //           in the first case, not at all in the second until the extent grows, then vertically to full size.
+        // A failure means: ItemsRepeater runs layout passes, one per frame, that realize nothing, or never caches items
+        //           appended to a list that used to fit.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the cache buffer does not grow past the layout extent, and grows again when the extent does.")]
+        public void CacheBufferDoesNotGrowPastLayoutExtent()
+        {
+            foreach (var extent in new[] { new Size(400, 2000), new Size(300, 300) })
+            {
+                ScrollPresenter scrollPresenter = null;
+                ItemsRepeater repeater = null;
+                var currentExtent = extent;
+                var measureRealizationRects = new List<Rect>();
+                var fullHeightEvent = new ManualResetEvent(initialState: false);
+                var framesEvent = new ManualResetEvent(initialState: false);
+                int frames = 0;
+
+                // The buffer grows by one step per frame. 60 frames leave time for the 10 steps to a full buffer, so an
+                // extent that fits in the viewport would show growth if there were any.
+                EventHandler<object> onRendering = (sender, args) =>
+                {
+                    if (++frames == 60)
+                    {
+                        framesEvent.Set();
+                    }
+                };
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment($"Layout extent {extent}, viewport 400 x 400.");
+                    scrollPresenter = new ScrollPresenter { Width = 400, Height = 400 };
+                    repeater = new ItemsRepeater()
+                    {
+                        Layout = new MockVirtualizingLayout
+                        {
+                            MeasureLayoutFunc = (availableSize, context) =>
+                            {
+                                measureRealizationRects.Add(((VirtualizingLayoutContext)context).RealizationRect);
+                                return currentExtent;
+                            },
+                            ArrangeLayoutFunc = (finalSize, context) =>
+                            {
+                                if (((VirtualizingLayoutContext)context).RealizationRect.Height == scrollPresenter.Height * (repeater.VerticalCacheLength + 1))
+                                {
+                                    fullHeightEvent.Set();
+                                }
+
+                                return finalSize;
+                            }
+                        }
+                    };
+
+                    scrollPresenter.Content = repeater;
+                    Content = scrollPresenter;
+                    CompositionTarget.Rendering += onRendering;
+                });
+
+                if (extent.Height > 400 && !fullHeightEvent.WaitOne(500000)) Verify.Fail("Cache full height never reached.");
+                if (!framesEvent.WaitOne(500000)) Verify.Fail("Frames never rendered.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    CompositionTarget.Rendering -= onRendering;
+                    Log.Comment($"Measure passes: {measureRealizationRects.Count}, last realization window: {measureRealizationRects.Last()}");
+                    if (extent.Height > scrollPresenter.Height)
+                    {
+                        var cacheLength = repeater.VerticalCacheLength;
+                        Verify.AreEqual(
+                            new Rect(0, -cacheLength / 2 * scrollPresenter.Height, scrollPresenter.Width, (1 + cacheLength) * scrollPresenter.Height),
+                            measureRealizationRects.Last(),
+                            "The window grows to its full height and not sideways.");
+                        Verify.IsTrue(measureRealizationRects.All(rect => rect.X >= 0 && rect.Width <= scrollPresenter.Width), "Never wider than the viewport.");
+                    }
+                    else
+                    {
+                        Verify.AreEqual(new Rect(0, 0, scrollPresenter.Width, scrollPresenter.Height), measureRealizationRects.Last(),
+                            "The window stays the viewport: the extent fits in it.");
+                        Verify.IsLessThanOrEqual(measureRealizationRects.Count, 3, "No growth passes.");
+
+                        Log.Comment("Grow the extent past the viewport, as when items are appended.");
+                        currentExtent = new Size(extent.Width, 2000);
+                        repeater.InvalidateMeasure();
+                    }
+                });
+
+                if (extent.Height <= 400)
+                {
+                    if (!fullHeightEvent.WaitOne(500000)) Verify.Fail("Cache full height never reached after the extent grew.");
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Log.Comment($"Measure passes: {measureRealizationRects.Count}, last realization window: {measureRealizationRects.Last()}");
+                        var cacheLength = repeater.VerticalCacheLength;
+                        Verify.AreEqual(
+                            new Rect(0, -cacheLength / 2 * scrollPresenter.Height, scrollPresenter.Width, (1 + cacheLength) * scrollPresenter.Height),
+                            measureRealizationRects.Last(),
+                            "The window grows again to its full height and not sideways.");
+                        Verify.IsTrue(measureRealizationRects.All(rect => rect.X >= 0 && rect.Width <= scrollPresenter.Width), "Never wider than the viewport.");
+                    });
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        // Scenario: an ItemsRepeater whose items fit in its ScrollPresenter, loaded and then given a new ItemsSource of the
+        //           same size, so its cache buffer never grows.
+        // Expected: every realized item becomes a scroll anchor candidate after each step.
+        // A failure means: a list that fits in its viewport has no scroll anchor candidates until unrelated layout work.
+        [TestMethod]
+        [TestProperty("Description", "Verifies arranged items become scroll anchor candidates when the cache buffer does not grow.")]
+        public void ArrangedItemsBecomeScrollAnchorCandidatesWithoutCacheGrowth()
+        {
+            const int itemCount = 5;
+            ItemsRepeater repeater = null;
+            var framesEvent = new ManualResetEvent(initialState: false);
+            int frames = 0;
+
+            // Waits enough frames for any layout pass the repeater schedules after a change.
+            EventHandler<object> onRendering = (sender, args) =>
+            {
+                if (++frames == 60)
+                {
+                    framesEvent.Set();
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater()
+                {
+                    ItemsSource = Enumerable.Range(0, itemCount).Select(i => $"Item {i}").ToList(),
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <TextBlock Text='{Binding}' Height='40'/>
+                          </DataTemplate>")
+                };
+
+                Content = new ScrollPresenter { Width = 400, Height = 400, Content = repeater };
+                CompositionTarget.Rendering += onRendering;
+            });
+
+            foreach (var step in new[] { "After loading", "After a same-sized ItemsSource replacement" })
+            {
+                if (!framesEvent.WaitOne(DefaultWaitTimeInMS)) Verify.Fail("Frames never rendered.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var elements = Enumerable.Range(0, itemCount).Select(i => repeater.TryGetElement(i)).ToList();
+                    Log.Comment($"{step}: {elements.Count(e => e != null)} realized, {elements.Count(e => e != null && e.CanBeScrollAnchor)} anchor candidates.");
+                    Verify.IsTrue(elements.All(e => e != null && e.CanBeScrollAnchor), $"{step}, every item is a scroll anchor candidate.");
+
+                    if (step == "After loading")
+                    {
+                        frames = 0;
+                        framesEvent.Reset();
+                        repeater.ItemsSource = Enumerable.Range(0, itemCount).Select(i => $"New item {i}").ToList();
+                    }
+                });
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                CompositionTarget.Rendering -= onRendering;
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        // Scenario: a 30-item ItemsRepeater in a ScrollPresenter whose cache buffer has stopped growing at the layout
+        //           extent, zoomed out to 0.5 without animation.
+        // Expected: every realized item is a scroll anchor candidate after the zoom, including items realized for it.
+        // A failure means: after a zoom, scroll anchoring ignores the repeater's items until unrelated layout work.
+        [TestMethod]
+        [TestProperty("Description", "Verifies realized items are scroll anchor candidates after a non-animated zoom-out.")]
+        public void RealizedItemsAreScrollAnchorCandidatesAfterZoomOut()
+        {
+            const int itemCount = 30;
+            ScrollPresenter scrollPresenter = null;
+            ItemsRepeater repeater = null;
+            var zoomCompletedEvent = new AutoResetEvent(initialState: false);
+            var framesEvent = new ManualResetEvent(initialState: false);
+            int frames = 0;
+
+            // Waits enough frames for the cache buffer growth and any layout pass the repeater schedules after a change.
+            EventHandler<object> onRendering = (sender, args) =>
+            {
+                if (++frames == 60)
+                {
+                    framesEvent.Set();
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater()
+                {
+                    ItemsSource = Enumerable.Range(0, itemCount).Select(i => $"Item {i}").ToList(),
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <TextBlock Text='{Binding}' Height='40'/>
+                          </DataTemplate>")
+                };
+
+                scrollPresenter = new ScrollPresenter { Width = 400, Height = 400, Content = repeater };
+                scrollPresenter.ZoomCompleted += (sender, args) => zoomCompletedEvent.Set();
+                Content = scrollPresenter;
+                CompositionTarget.Rendering += onRendering;
+            });
+
+            if (!framesEvent.WaitOne(DefaultWaitTimeInMS)) Verify.Fail("Frames never rendered.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                frames = 0;
+                framesEvent.Reset();
+                scrollPresenter.ZoomTo(0.5f, Vector2.Zero, new ScrollingZoomOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+            });
+
+            Verify.IsTrue(zoomCompletedEvent.WaitOne(DefaultWaitTimeInMS), "Zoom completed.");
+            if (!framesEvent.WaitOne(DefaultWaitTimeInMS)) Verify.Fail("Frames never rendered.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                CompositionTarget.Rendering -= onRendering;
+                var realized = Enumerable.Range(0, itemCount).Select(i => repeater.TryGetElement(i)).Where(e => e != null).ToList();
+                Log.Comment($"Zoom factor {scrollPresenter.ZoomFactor}: {realized.Count} realized, {realized.Count(e => e.CanBeScrollAnchor)} anchor candidates.");
+                Verify.AreEqual(0.5f, scrollPresenter.ZoomFactor);
+                Verify.IsGreaterThan(realized.Count, 0);
+                Verify.IsTrue(realized.All(e => e.CanBeScrollAnchor), "Every realized item is a scroll anchor candidate.");
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
         [TestMethod]
         public void CanBringIntoViewElements()
         {

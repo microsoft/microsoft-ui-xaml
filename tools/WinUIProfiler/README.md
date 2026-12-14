@@ -25,7 +25,7 @@ missed slots without overlapping captures. Metric polling and UI updates are
 independent. Connection-state, heartbeat and
 new-sample notifications schedule coalesced updates on the UI dispatcher; there
 is no periodic UI refresh timer. State-only notifications do not redraw unchanged
-metric histories. Each series retains at most 481 points and two minutes.
+metric histories. Each live series retains at most 481 points and two minutes.
 Charts start at the left and fill toward the right, then scroll over the latest
 two minutes. Time labels show seconds since the first acquisition. The combined
 CPU/GPU axis is `min(100, 10 * highest available utilization in the visible data)`;
@@ -34,6 +34,56 @@ scale. Disconnect freezes the final history and does not terminate the
 target. Reconnecting starts a new metric scope. Closing the profiler cancels
 connection work, joins polling and disconnects the TAP without killing the target.
 Unavailable and warm-up measurements remain labelled gaps, never invented zeros.
+
+When a live session has a recording, every acquired five-metric reading is queued
+to that process's existing session writer, independently of the display ring.
+The event database retains raw acquisition QPCs, the recorded QPC frequency,
+PID/creation time/instance identity, percent and MiB units, sources, zero values
+and explicit unavailable reasons. These readings share the session's existing
+size limit; oldest readings can be trimmed with the other recorded data.
+There is no decimation. Metric polling is joined before the recording closes.
+
+Opening a saved recording shows its latest retained **Process metrics** charts.
+**Earlier**, **Later** and **Latest** navigate retained windows. Each read and
+chart is bounded to two minutes and 481 acquisitions; keyset paging also exposes
+earlier readings when more than 481 share a time window. Labels remain seconds
+since the original first acquisition, and the panel identifies budget trimming.
+If an actively written recording trims a displayed page before navigation,
+charts reopen the latest retained window instead of reporting an empty history.
+Older recordings and imported ETL traces explicitly report metrics **not recorded**,
+not invented zeros. Changing recordings or starting another target clears the
+previous charts, including pending saved-file reads.
+Metric charts follow the same selected session source as the other tabs: a new
+live recording replaces a file opened during connection setup, while explicitly
+opening a file during an active recording keeps that file selected. Saved loading,
+read-error and empty states do not display the live TAP-authentication prompt.
+
+`ProcessMetricReadings.Payload` is a versioned JSON object. Payload version 1
+defines the stable names `Cpu`, `Gpu`, `WorkingSet`, `PrivateWorkingSet` and
+`PrivateCommit` rather than serializing runtime enum ordinals. Its five-value
+contract is fixed; changing the recorded metric set requires an explicit payload
+version. Readers also accept the initial preview's unversioned arrays using their
+original 0–4 mapping. Unknown payload versions report an error instead of being
+silently reinterpreted. The session schema version is unchanged.
+
+The focused writer-to-reader and shared chart-presentation regressions run with:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- --metric-tests
+```
+
+For a real capture/close/reopen smoke, on an unlocked Windows desktop with the
+built connection payloads and an unpackaged WinUI target:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -c Release -- `
+    --metric-integration C:\Apps\Sample.exe C:\Profiler\ConnectionPayloads C:\Evidence\MetricCapture
+```
+
+This explicitly launches the target, connects the TAP, samples for 123 seconds,
+disconnects, and reopens the saved charts through `SessionSource`, including an
+earlier retained window. It closes only its own target and preserves its recording
+and JSON evidence. It does not automate UI input or verify chart pixels.
 
 The chart visuals, legends and searchable target-selection dialog are declared
 in XAML. Executable and trace file browsing use
@@ -57,7 +107,7 @@ them from a recorded trace (`.etl`) into a session file. The Launch tab shows
 the launch's milestones, including an app's own (see
 [Launch timeline](#launch-timeline)), the Frames tab its UI-thread ticks and
 the regions of interest in them, the Objects tab its UI elements and
-composition visuals, and the CPU tab its sampled call stacks (see
+composition visuals, and the CPU (Sampled) tab its sampled call stacks (see
 [CPU sampling and symbols](#cpu-sampling-and-symbols)).
 There is no heap capture or instrumented-product
 dependency in the app yet. The profiler UI uses its pinned SDK runtime. It
@@ -392,6 +442,22 @@ of that connection. Manual capture is disabled until this initial attempt
 finishes. A failed initial capture is reported without failing the connection;
 **Take tree snapshot** remains available to retry or capture later states.
 Each reconnect takes its own initial snapshot, retaining earlier history.
+
+### Understand missing capture data
+
+Missing data is not a measured zero. Check which feature supplied the data:
+
+| Observation | What remains usable and what to do |
+| --- | --- |
+| Resource capture returns `E_NOINTERFACE` (`0x80004002`) | The target lacks the matching private resource-snapshot contract. Public tree capture is independent. Check the target runtime's diagnostics support; elevation and provider enablement cannot add an interface. The error alone does not identify a required runtime version. |
+| Resource capture returns another failure | Keep the HRESULT. The cause is not established by that code alone; retry and inspect the target runtime's diagnostics. Successfully captured trees remain usable, but resource counters are unknown. |
+| No XAML-Profiler events observed | This does not prove no rendering occurred. Check provider enablement and the target build's instrumentation support, then reproduce activity. The recording alone may not distinguish unsupported instrumentation from no matching activity. |
+| Recording starts on attach | Earlier events were not recorded. Launch through the profiler to capture startup when supported, or record an ETL before starting the app. A later tree snapshot can still contain objects whose earlier history is absent. |
+| A snapshot node has no object history | Creation may predate recording, history may have been trimmed, or the necessary identity events were not observed. Inspect coverage and capture limitations; do not infer that the node did not exist. |
+
+The live process graphs and XAML resource counters are separate measurements.
+The graphs describe the whole target process. Neither a successful tree capture
+nor zero ETW loss proves that every optional measurement was recorded.
 
 The TAP captures exactly two
 trees: the realized XAML visual tree and its publicly exposed Composition visual
@@ -837,10 +903,17 @@ unsigned JSON numbers too. When querying a handle, use JSON's `->` operator
 to retain its exact JSON text; `json_extract`/`->>` can round integers above
 SQLite's signed 64-bit range.
 
-A recording has a shared 500 MB limit across its event and CPU databases. Before a batch would
+A recording has a shared 500 MB limit across its event and CPU databases, including live process
+readings in `ProcessMetricInfo` and `ProcessMetricReadings` in the event database. Before a batch would
 take it past the limit, the oldest data is deleted: the oldest events, with the
 CPU samples from before the first event left, or else, when samples are older
-than every event, the oldest samples. The call stacks and code addresses no
+than every event, the oldest samples. Process readings participate by acquisition
+QPC; event trimming also removes readings before the committed event boundary.
+`ProcessMetricInfo.Trimmed` records metric loss without changing event-only coverage.
+Process metric batches commit main-database retention and insertion together; a
+rejected insert leaves previously saved history intact. CPU cleanup is staged in
+its own transaction and commits only after the main batch's retention is visible.
+The call stacks and code addresses no
 sample has any more go with them. `SessionInfo.CompleteFromSeq` records the
 first event still stored, the connection panel says from when the file is
 complete, and `CpuSampling.Note` says when samples were deleted. Closed
@@ -916,6 +989,9 @@ SELECT sql FROM cpu.sqlite_master WHERE type = 'view';
 | `CompositionLifetimes` | Native resource/proxy generations, observed releases, unknown ends, separate channel representations and capture completeness | `composition --view native`, SQLite analysis |
 | `WinUICompositionCandidates` | All bounded same-thread WinUI/native creation candidates, ranked by proximity; not confirmed ownership | SQLite analysis |
 | `WinUICompositionLifetimes` | One row per WinUI Composition creation counter, its inference confidence and a selected native generation only for a single candidate | `composition`, SQLite analysis |
+| `ElementSurfaces` | Each binding of a visual's brush or mask to a DCompSurface, with the UI element that rendered it, its peer and its composition node (see GPU links below) | `gpu`, agents |
+| `ElementTextures` | Each element/texture link: a binding, an update of its surface's texture, and that texture's allocations at the update | `gpu`, agents |
+| `TextureElements` | Each linked texture with the distinct elements that showed it, and its allocations' bytes, each counted once | `gpu`, agents |
 | `QueryCatalog` | The views and an example query each | Agents |
 
 ```sql
@@ -924,11 +1000,13 @@ SELECT * FROM InterestingRows WHERE RegionId = :region ORDER BY StartSeq;       
 SELECT Seq, Ms, Name, Bucket, Fields FROM TickEvents WHERE TickId = :tick ORDER BY Seq;   -- a tick's events
 SELECT * FROM GraphicsLifetimes WHERE Kind = 'Texture2D' ORDER BY FirstSeq;      -- observed texture lifetimes
 SELECT * FROM GraphicsResourceAllocations WHERE ResourceId = :resource ORDER BY StartSeq;
+SELECT * FROM TextureElements ORDER BY ElementCount DESC;                       -- the textures most elements share
 ```
 
 `InterestingRows` uses the `EventsByType` index. On a 148 MB file, it takes
 about 0.15 s, and `FrameList` about 0.65 s. Files written before the views were
-added are not read; record them again.
+added are not read; record them again. A file written before the GPU views is
+still read: see GPU links below.
 
 SQLite 3.54.0 and 3.54.1 can't read `InterestingRows`, `InterestingRowEvents`
 or `FrameList`: they stop with "VIEWs and/or subqueries nested too deep", a
@@ -942,6 +1020,123 @@ with its parameters' values written in, so that it runs as is in the `sqlite3`
 shell, and how many rows it read. The statements that check a file's version,
 views and columns, and statements that fail, aren't shown. The plugin uses it
 to show the SQL behind each answer (see Copilot plugin below).
+
+### GPU links
+
+Three views link each UI element to the GPU resources it showed: element →
+peer → composition node → visual → DCompSurface → texture → allocation. The
+links are many-to-many: one texture, such as an atlas, can serve many
+elements, and an element's visuals can show many surfaces and textures over
+time. The views read the stored events, so they add no work to recording.
+
+| View | One row per | Key columns |
+| --- | --- | --- |
+| `ElementSurfaces` | Binding of a visual's brush or mask to a DCompSurface (`VisualSurfaceChanged`), with the element that rendered it | `BindingSeq`, `StartMs`, `EndMs`, `EndReason`, `ElementState`, `ElementId`, `PeerHandle`, `CompNodeId`, `VisualId`, `Role`, `SurfaceId`, `SurfaceInitSeq` |
+| `ElementTextures` | Binding × update of its surface's texture (`DCompSurfaceTextureObserved`) × allocation of that texture at the update | The binding's columns and `ObservationMs`, `ObservationTiming`, `TextureHandle`, `TextureGraphicsObjectId`, `TextureResolution`, `Width`, `Height`, `Format`, `DeviceAllocationId`, `AdapterAllocationId`, `AllocationBytes` |
+| `TextureElements` | Texture, with the distinct elements that showed it | `TextureHandle`, `TextureGraphicsObjectId`, `ElementCount`, `SurfaceCount`, `AllocationCount`, `AllocationBytes`, and `Elements`, a JSON array of each element's `ElementId`, `ElementType`, `ElementName`, `ElementObjectId`, `Roles` and `Bindings` |
+
+- A binding starts with a visual's report of a surface for its `Brush` or
+  `Mask` (`Role`); identical reports extend it. `EndReason` is
+  `SurfaceChanged` or `SurfaceCleared` when that role changes,
+  `ElementChanged` or `ElementUnlinked` when the visual's element changes
+  (ending both roles), and `VisualReused` or `SurfaceReused` when a new object
+  reuses the pointer. A null end was not recorded. Equal QPCs are ordered by
+  `Seq`.
+- `ElementState` is `Reported`, `Unattributed` (the event named no element)
+  or `NotRecorded` (a WinUI build whose `VisualSurfaceChanged` has no
+  `UIElementId`). An element is never inferred.
+- `PeerHandle` is the element's latest reported peer when the binding
+  started: null when none was recorded, `0x0000000000000000` when the element
+  reported having none. `CompNodeId` is the composition node of the element's
+  latest `CompPeerLinked`, null when none was recorded or after a
+  `CompPeerUnlinked`. A composition node is not a visual: the views never join
+  `CompNodeId` to `VisualId`.
+- `SurfaceInitSeq` is the surface's `DCompSurfaceInit`. Another
+  `DCompSurfaceInit` of the same pointer is a new surface, except a pointer's
+  first one after a binding named it, which is that surface's late
+  initialization (`SurfaceInitAfterBinding` 1) when the recording has the
+  process's whole history: `Coverage` `ProcessStart`, or a recorded trace with
+  the kernel's process start event, not trimmed and with no lost events.
+  Otherwise it can be a new surface reusing the pointer of one the recording
+  never saw initialized, so it ends the binding like any other
+  (`SurfaceReused`), and `SurfaceInitAfterBinding` is null.
+- `ObservationTiming` is `DuringBinding`, or `BeforeBinding` for the
+  surface's last update before the binding: the content it then showed.
+- `TextureResolution` is `ObservedLifetime` when exactly one recorded
+  Direct3D11 lifetime held the handle at the update, `AddressOnly` when none
+  did and `AmbiguousLifetime` otherwise. Only `ObservedLifetime` rows have a
+  `TextureGraphicsObjectId` and allocations. Allocations, like the texture,
+  are resolved at the update's QPC, with `Seq` breaking ties, from each
+  object's latest start or rundown values then, so events that arrive out of
+  time order don't move them: each device allocation alive then whose
+  `GraphicsLinks` link to the texture held then, when its `hThunkResource`
+  was the texture's `hKMResource` and no other live buffer or texture had
+  that `hKMResource`, and its adapter allocation. They're null when none was
+  recorded, the handle was ambiguous, or a live resource whose history was
+  trimmed could have had it. The adapter allocation, and so
+  `AllocationBytes`, is also null unless exactly one was alive and linked to
+  the device allocation by `AllocationGlobal` then, with the link's
+  `hVidMmGlobalAlloc` and `pDxgAdapter` as both allocations' values then.
+- `AllocationBytes` is the adapter allocation's `allocSize` at the update,
+  from its latest start or rundown with a nonnegative one, and at most
+  2^63-1. It's shared by every element linked to the texture: never add it
+  up or divide it per element. `TextureElements` adds each allocation once,
+  at the largest size an update saw, and caps the total at 2^63-1; its
+  `SurfaceCount` counts a surface pointer again when a new surface reuses
+  it. It groups a texture without a `TextureGraphicsObjectId` by its handle,
+  which can stand for several textures over time.
+- Addresses are text, `0x` and 16 lowercase hex digits, exact for every
+  64-bit pointer. `ElementId` is the core UI element pointer that `objects`
+  shows, not its peer.
+- `LostByEtw`, `DroppedByProfiler` and `CompleteFromSeq` say whether events,
+  and so links, can be missing.
+
+The links come from Microsoft-Windows-XAML-Profiler's surface, peer and
+composition-node events, and the allocations from the Direct3D11 and DxgKrnl
+events (see XAML events below). The provider writes the texture updates only
+at Verbose level, at which the app enables it.
+
+Read them with the CLI:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Cli -- gpu capture.sqlite --element <ElementId> --json
+dotnet run --project .\WinUIProfiler.Cli -- gpu capture.sqlite --view ElementSurfaces --object <ElementObjectId>
+dotnet run --project .\WinUIProfiler.Cli -- gpu capture.sqlite --view TextureElements --count 20 --json
+```
+
+`--element`, `--surface` and `--texture` take an address, in hex with `0x` or
+as a decimal number, `--object` an element's object ID and `--texture-object`
+a `TextureGraphicsObjectId`. A row matches every filter given, and a
+`TextureElements` row matches `--element` and `--object` together when one
+of its elements matches both. `--count` defaults to 1000; 0 reads all. The
+Copilot plugin's `gpu` tool reads the same rows with the same filters (see
+Copilot plugin below), and any SQLite reader can query the views:
+
+```sql
+SELECT * FROM ElementTextures WHERE ElementId = :element ORDER BY ObservationQpc, BindingSeq;
+SELECT t.TextureHandle, t.AllocationBytes, e.value ->> 'ElementId' AS ElementId, e.value ->> 'ElementType' AS ElementType
+FROM TextureElements t, json_each(t.Elements) e
+ORDER BY t.ElementCount DESC, t.TextureHandle;
+```
+
+A file written before the GPU views were added is still read: the app, the
+CLI and the plugin create them as TEMP views on their own read-only
+connection, and the file doesn't change. Another SQLite reader must create
+them first: take their `CREATE VIEW` statements from a newer recording's
+`sqlite_master`, and run them in the order `ElementSurfaces`,
+`ElementTextures`, `TextureElements`, as `CREATE TEMP VIEW`, which
+`sqlite3 -readonly` allows. On a file whose `EventTypes` has no `Launcher`
+column, replace `NOT t.Launcher` with `NOT 0`, and on one whose `SessionInfo`
+has no `ProcessStartQpc` column, replace `s.ProcessStartQpc` with `NULL`.
+`SessionFile.EnsureGpuViews` (`Storage\SessionFile.Gpu.cs`) does all of this.
+`ElementTextures` and
+`TextureElements` need the `GraphicsObjects` and `GraphicsLinks` tables; a
+file without them has only `ElementSurfaces`. The focused checks run with
+`--gpu-tests`:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -- --gpu-tests
+```
 
 ### UI elements
 
@@ -1106,6 +1301,60 @@ Limits:
 - There is no CPU time per row: that needs the kernel's context switch events.
 - WinAppSDK 1.4 and earlier trigger regions with `ApiFunctionCall` events,
   which are not read.
+
+### Investigate one slow update
+
+Start with a saved session from a repeatable action in your app, such as opening
+a page. Keep the original ETL too if you want CPU (Precise) analysis.
+
+1. Choose **Open session file...**, then **Frames** and **Slow ticks (over
+   16.7 ms)**. Select a tick. Check its thread, start and duration, and the
+   recording's coverage and lost/dropped-event notes before comparing it with
+   another run. A long tick is elapsed time, not necessarily CPU work.
+2. Inspect the selected tick's events. Filter by `ApplyTemplate` or a relevant
+   operation and follow an event's object link to **Objects**. Template calls
+   do not each mean a control was rebuilt. Look for supporting creation and
+   tree-change events; absent events leave the answer unknown.
+3. Compare event timestamps with the tick's start. The tick's associated counts
+   also include work between the previous tick and this one, such as a click
+   handler. Its duration measures only the tick itself. Neither measure alone
+   is the entire user interaction. A recorded region of interest includes its
+   trigger-to-tick span, but not every app action has a recognized trigger.
+4. Use **CPU (Sampled)**, select the same UI thread, and inspect the hot
+   functions and callers as recording-wide context. This view and `cpu --thread`
+   aggregate all retained samples for that thread, not just the selected tick;
+   they cannot establish which functions ran during that tick. These are samples,
+   not exact executing durations or proof of why the thread waited.
+   For scheduling, open **CPU (Precise)** and
+   select the recorded frame or scenario. It requires the original ETL with
+   context-switch, ready-thread and identity events; a live-only SQLite
+   recording cannot supply them. Keep Running, Ready, Waiting and Unknown
+   separate. See [CPU (Precise)](#cpu-precise-and-optional-critical-path-analysis)
+   for capture prerequisites.
+5. If objects appear to grow, distinguish observations from retained memory.
+   Object history spans recorded mentions, not GC reachability. Cumulative
+   creations, outstanding allocations, realized tree nodes and process memory
+   answer different questions. Missing release events do not prove survival
+   or a memory leak. Repeated snapshots can also perturb the target; compare
+   equivalent capture setups and consult each snapshot's limitations.
+
+The same first steps are available read-only from the CLI. Use IDs and thread
+numbers returned by your own recording, not the placeholders below:
+
+```powershell
+& $cli info session.sqlite --json
+& $cli frames session.sqlite --list --show slow --json
+& $cli events session.sqlite --frame <tick-id> --filter ApplyTemplate --json
+& $cli timeline session.sqlite --object <object-id>
+& $cli cpu session.sqlite --thread <ui-thread-id> --json
+& $cli latency imported.sqlite --interval frame:<tick-id> --json
+```
+
+Finish with what the evidence establishes, rather than a guessed fix: "This
+tick was slow and had template calls associated with it. Some calls preceded
+the tick. The recording does not establish how many rebuilt controls or why
+the remaining time was spent." Add measured values and source evidence only
+when your recording supplies them.
 
 ### Objects tab
 
@@ -1389,6 +1638,61 @@ returns `status: "unavailable"` and a null object ID, not an invented match.
 `snapshot list` validates top-level JSON files, retaining malformed entries
 with their errors and returning exit code 3 when any cannot be read. Its file
 timestamp is the last-write UTC time, not an inferred capture UTC time.
+
+## Compare repeated runs
+
+`compare-runs` reads existing **saved profiler SQLite recordings** directly,
+read-only. No runner, manifest, app instrumentation or copied measurement values
+are required. First list the profiler's recognized regions and UI-thread ticks,
+then explicitly select corresponding action boundaries in each recording:
+
+```powershell
+& $cli compare-runs C:\Captures\before.sqlite --list
+& $cli compare-runs C:\Captures\after.sqlite --list --json
+& $cli compare-runs C:\Captures\before.sqlite C:\Captures\after.sqlite `
+    --before-region 12,39 --after-region 8,25 --json
+# To compare ticks instead, use --before-tick and --after-tick.
+```
+
+IDs are local to each file, not cross-recording identities or object pointers.
+Regions use `InterestingRows` boundaries and their thread's recorded events,
+as in the app. A region ends at the next tick's stop; it need not cover an entire
+user action or end at presentation. Ticks use `Ticks`, including its attribution
+of events between ticks to the next tick. Do not mix tick and region selections.
+Inspect `interesting` and `events` when choosing boundaries; matching triggers
+alone do not establish equivalent actions.
+
+For repeated captures, repeat `--before` and `--after`, placing each file's
+selector before the next file on that side. Each file can have different IDs:
+
+```powershell
+& $cli compare-runs `
+    --before C:\Captures\before1.sqlite --before-region 12,39 `
+    --before C:\Captures\before2.sqlite --before-region 18,47 `
+    --after C:\Captures\after1.sqlite --after-region 8,25 `
+    --after C:\Captures\after2.sqlite --after-region 14,33 --json
+```
+
+Output retains every selected observation, source path, saved session identity
+and capture health. Each recording has count, median, min/max and nearest-rank
+P95 for elapsed milliseconds and recorded event counts, with per-observation
+XAML/Composition/Other buckets. Overall differences compare **run medians**, not
+pooled repetitions. One file per side is supported but cannot show between-run
+variation. Selecting the same saved session twice, including a copied file, is
+an error.
+
+Missing IDs, empty selections, incomplete ticks and selected boundaries affected
+by trimming are errors, never zero-duration successes. Listed regions come from
+the existing region view; selected regions are also checked for partially
+trimmed ticks that could extend a region past its original end.
+Capture loss, unknown loss and size-limit trimming remain explicit;
+retained scopes can still show observed differences, not complete-work claims.
+The optional sampled-CPU sidecar is not needed or read by this command.
+
+The files do not establish matching inputs, starting state, builds, machines or
+provider settings. Keep these conditions consistent yourself. Differences are
+observations, not statistical significance or proof that a fix helped. Counts
+are recorded events, not inferred control rebuilds, allocations or leaks.
 
 ## Launch timeline
 
@@ -1770,15 +2074,150 @@ functions are then named.
   has newer samples than those shown, or that the functions are addresses
   until a symbol path names them.
 
+## CPU (Precise) and optional critical path analysis
+
+The **CPU (Precise)** tab analyzes an existing ETL without opening WPA. Select a
+recorded frame or scenario and click **Analyze**. The selected interval's UI
+thread is the ending thread; no busiest-thread guess, arbitrary time range or
+thread override is used. Scenarios reuse the Frames tab's existing regions of
+interest, ending at the next completed tick on their UI thread. This measures
+UI-thread completion, not presentation to the screen. **CPU (Sampled)**
+remains the separate sampled-call-stack view.
+
+The workspace separates **CPU scheduling** and **Critical path** into tabs,
+with a selection inspector alongside them (below them in narrower windows).
+Drag the pane separators, or focus them and use arrow keys, to adjust the
+space. The four time cards show milliseconds and percentage of the selected
+interval. The stack pane starts at 40% of the analysis width and grows when
+the window is maximized; **Pane size** offers balanced/wider presets and a
+reset. **Wrap** fits long function names to the pane without altering copied
+stack frames. Dragging either separator preserves the chosen split as the
+window resizes.
+Clicking a time card filters scheduling to that state. Scheduling can
+be searched by wait reason, PID/TID or function, and ordered chronologically
+or longest-first. Critical-path search retains matching nodes and their
+ancestors in the engine's original causal order; tree children load as they
+are expanded. **Copy** copies the selected row's details and stacks.
+Partial/unavailable evidence remains visible, with full diagnostics in
+**Evidence and scope**. **Focus analysis** hides connection settings and
+recording metadata; entering CPU (Precise) after import enables it automatically.
+Turn it off to restore those controls. Target settings stay collapsed after
+trace import, and empty snapshot history no longer occupies space above the
+analysis.
+
+Public builds use `Microsoft.Windows.EventTracing.Processing.All` and its CPU
+scheduling data source, the data behind WPA's CPU Usage (Precise). The view
+shows Running, Ready, Waiting and Unknown time, scheduling intervals, and
+switch-in/readying stacks when recorded. Unknown gaps are not called waiting.
+For off-CPU intervals, the switch-in stack belongs to the following dispatch,
+not the beginning of the wait. These are not sampled executing stacks.
+Only the selected scheduling stacks are named using the profiler's existing
+cancellable symbol resolver, matched by recorded PDB identity or a verified
+original image. The tracing SDK's uncancellable whole-trace symbol loader is
+not used. Missing symbols retain image/RVA frames without altering CPU times.
+
+### Persistence and the existing recording budget
+
+| Data | SQLite persistence |
+| --- | --- |
+| Raw target events, object/frame/graphics indexes and session/ETL provenance | Existing session tables, retained within the configured budget |
+| Sampled CPU observations | Existing `.sqlite.cpu` sidecar's `CpuSamples`, retained by the existing recording-budget policy |
+| Sampled call stacks and symbols | Existing `.sqlite.cpu` sidecar's deduplicated `CallStacks`, `CodeAddresses`, `Modules`; resolved function names in `CodeAddresses.Function` |
+| Frame/scenario choices for CPU (Precise) | Read from existing `Frames` and the `InterestingRows` view; no new catalog/result copy |
+| CPU Precise scheduling intervals, switch-in/readying stacks and CPA dependency graph | **Not persisted**; computed on demand from the original ETL and held only in analysis memory |
+| Original ETL, PDB files and symbol caches | External files, not embedded in SQLite |
+
+Analyzing an interval does not append a scheduling timeline or CPA graph to
+either database. This feature does not change the existing 500 MB default,
+retention or checkpointing policy. Switching recordings clears the in-memory result; reopening
+a saved session needs its original ETL for another analysis. CPU sample
+trimming prunes unused stack nodes and code addresses. Kept SQLite frame
+boundaries can still be used to analyze the full original ETL, independently
+of which sampled CPU rows remain in the rolling database.
+
+The original ETL must still exist and contain context-switch events,
+ready-thread events and process/thread identity. Lost events, absent readiness
+evidence and scheduling gaps are explicitly partial or unavailable. The
+intersection of conflicting native scheduling observations is reported as
+Unknown with a partial-result note, without discarding uncontested coverage.
+The interval's raw QPC boundaries are converted using the original trace clock;
+the SQLite recording's time zero is not assumed to be the ETL's time zero.
+Incomplete intervals and imports still being written cannot be analyzed.
+Live recordings do not retain an ETL and are not supported here.
+
+The same analysis is available from the CLI:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Cli -- latency trace.etl --pid 1234 --json
+# Use an ID from the catalog returned above.
+dotnet run --project .\WinUIProfiler.Cli -- latency trace.etl --pid 1234 --interval frame:12 --json
+dotnet run --project .\WinUIProfiler.Cli -- latency imported.sqlite --interval scenario:35 --json
+```
+
+Without `--interval`, the command lists frames/scenarios and their ending UI
+threads. ETL input is imported through the existing trace reader into a
+temporary session, including its `.sqlite.cpu` sidecar and SQLite journals,
+that is removed when the command finishes; the catalog's
+`SessionPath` is not a persistent recording. SQLite input reads its saved ETL
+provenance and needs no `--pid`. `--markers` applies only to ETL imports.
+`--symbol-path` uses the existing WPA-style explicit symbol-path rules.
+Analysis times are milliseconds relative to the selected interval.
+Exit codes are 0 for available/partial analysis, 2 for invalid options, 3 for
+an error or unavailable CPU scheduling data, and 4 for cancellation.
+The existing `latency` CLI command and result contracts are retained for
+compatibility; only the user-facing tab names changed.
+
+CPA uses an optional approved **private adapter**, not a public reimplementation.
+Community builds neither reference nor restore that adapter. Their result
+explicitly says CPA is unavailable while retaining CPU Precise. For an
+internal build, supply the private project's path and its approved restore
+configuration:
+
+```powershell
+dotnet build .\WinUIProfiler.Cli -p:ProfilerInternalBuild=true `
+    "-p:ProfilerCriticalPathProject=C:\private\WinUIProfiler.CriticalPath.csproj" `
+    "-p:ProfilerCoreProject=$PWD\WinUIProfiler.Core\WinUIProfiler.Core.csproj" `
+    "-p:RestoreConfigFile=C:\private\NuGet.Config"
+```
+
+The App uses the same properties. The adapter assembly
+`WinUIProfiler.CriticalPath` supplies `WinUIProfiler.CriticalPath.Backend`
+implementing `ICriticalPathBackend`, including its worker/runtime payload.
+Internal output and intermediate/lock files are isolated under `bin\internal`
+and `obj\internal`, so they cannot contaminate a community build's payload or
+checked-in package locks. Its engine needs a suitable complete trace, including
+DPC/ISR data, and reports missing prerequisites rather than inventing a path.
+The private adapter runs its native toolkit in a separate self-contained worker
+process to avoid mixing public and internal native DLLs. The worker/runtime
+payload is staged under `cpa-worker`; no separate .NET installation is required
+to run it. CPA preserves the
+engine's dependency hierarchy and cross-process evidence; inclusive parent
+durations must not be added to their children's.
+
+Focused and native scheduling checks:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests -- --latency-tests
+dotnet run --project .\WinUIProfiler.Tests -- --latency-trace-tests `
+    ..\..\dxaml\test\resources\res\AppAnalysis\UIThreadUtilizationRuleFired.etl 5720
+# A scheduling trace with image/PDB identities also supports the stalled-server cancellation regression.
+dotnet run --project .\WinUIProfiler.Tests -- --latency-symbol-cancel-test trace.etl 1234
+```
+
+Build the App from a short checkout path. Its packaged legacy XAML compiler
+can report WMC1006 for existing reference DLLs whose paths exceed 260 characters.
+
 ## Copilot plugin
 
 This folder is also a plugin for GitHub Copilot CLI, `winui-profiler`. It
 answers questions about session files from what the app's processors stored:
-how the launch went, UI-thread ticks and slow ticks, regions of interest, and
-the UI elements and composition visuals the events mention. Its MCP server,
+how the launch went, UI-thread ticks and slow ticks, regions of interest, the
+UI elements and composition visuals the events mention, and the surfaces,
+textures and GPU allocations those elements showed. Its MCP server,
 `WinUIProfiler.Mcp`, reads session files with `SessionFile` and the views
 above, where they are and without changing them, even while the app is still
-recording one. It never returns the events' field values. It doesn't read
+recording one. It never returns the events' field values, except the
+addresses, sizes and formats the GPU views take from them. It doesn't read
 traces: read a trace into a session file first, with **Open trace** or the
 CLI's `record` command (see "Recorded, from a trace file" above).
 
@@ -1808,6 +2247,7 @@ that no session has started for 30 days.
 | `launch` | `milestones`, `frames` | How the launch went, from `LaunchSummary`, `InterestingRows` and `Ticks`, and how soon the first frames drew |
 | `frames` | `summary`, `slowest`, `regions`, `rows`, `tick` | Each UI thread's ticks, as the Frames tab shows them: the slowest, the regions of interest and their rows, and what one tick did |
 | `objects` | `types`, `list`, `history` | The UI elements and visuals, as the Objects tab shows them, and what happened to one |
+| `gpu` | `ElementTextures`, `ElementSurfaces`, `TextureElements` | Which surfaces and textures each UI element showed, through its peer, composition node and visual, with the textures' allocations, and which elements share a texture (see GPU links above) |
 
 One skill, `analyze-session`, tells Copilot how to use the tools. Copilot
 reads it for questions about a WinUI app's performance, and
@@ -1832,11 +2272,13 @@ shows each call with its `queries` and `computed`, copied as returned, so the
 answer can be checked by running the statements.
 
 The plugin answers only what a processor stores. It doesn't answer questions
-about the events' field values, GPU memory, CPU samples, call stacks, thread
-waits or the XAML and composition trees; tools for them come with the
-processors that store them. Its `launch` milestones are its own, from
-`LaunchSummary`, `InterestingRows` and `Ticks`, not the Launch tab's: it
-doesn't give the marker configuration's milestones, such as an app's own
+about the events' field values, the process's GPU memory use, CPU samples,
+call stacks, thread waits or the XAML and composition trees; tools for them
+come with the processors that store them. `gpu` gives the allocations behind
+the textures an element showed, but their elements share them, so they
+aren't the element's own GPU memory. The plugin's `launch` milestones are its
+own, from `LaunchSummary`, `InterestingRows` and `Ticks`, not the Launch tab's:
+it doesn't give the marker configuration's milestones, such as an app's own
 markers, or the launcher's.
 
 The server's checks run with the other checks in WinUIProfiler.Tests (see
