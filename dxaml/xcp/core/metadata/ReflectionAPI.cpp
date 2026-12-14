@@ -253,6 +253,32 @@ _Check_return_ HRESULT MetadataAPI::IsInstanceOfType(_In_ IInspectable* pInstanc
         }
     }
 
+    if (!*pbIsInstanceOfType && pInstance)
+    {
+        // A type that represents a boxed type, e.g. IReference<DateTime> for a DateTimeOffset? property,
+        // accepts the values of its boxed type, the same way CValueBoxer::UnboxObjectValue treats it.
+        const CClassInfo* pBoxedType = TryGetBoxedType(pType);
+        if (pBoxedType != nullptr)
+        {
+            if (pBoxedType->GetIndex() == KnownTypeIndex::DateTime)
+            {
+                // GetClassInfoFromWinRTPropertyType doesn't map PropertyType_DateTime, so check the box directly.
+                ctl::ComPtr<wf::IPropertyValue> spPropertyValue;
+                spPropertyValue.Attach(ctl::get_property_value(pInstance));
+                wf::PropertyType propertyType = wf::PropertyType_Empty;
+                if (spPropertyValue)
+                {
+                    IFC(spPropertyValue->get_Type(&propertyType));
+                }
+                *pbIsInstanceOfType = (propertyType == wf::PropertyType_DateTime);
+            }
+            else
+            {
+                IFC(IsInstanceOfType(pInstance, pBoxedType, pbIsInstanceOfType));
+            }
+        }
+    }
+
 Cleanup:
     RRETURN(S_OK);
 }
