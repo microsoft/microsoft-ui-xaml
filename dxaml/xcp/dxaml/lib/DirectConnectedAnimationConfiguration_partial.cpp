@@ -10,7 +10,7 @@
 
 using namespace DirectUI;
 
-static const INT64 s_DefaultDuration = 200 * 10000; // 150ms
+static const INT64 s_DefaultDuration = 150 * 10000; // 150ms
 static const wfn::Vector2 s_ControlPoint1 = { 0.1f, 0.9f }; // Control points for deceleration easing function.
 static const wfn::Vector2 s_ControlPoint2 = { 0.2f, 1.0f };
 
