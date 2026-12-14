@@ -1996,9 +1996,16 @@ CommandBar::TryApplySecondaryCommandChangeToDynamicCommands(
         ctl::ComPtr<xaml_controls::ICommandBarElement> element;
         IFC_RETURN(m_tpSecondaryCommands->GetAt(changeIndex, &element));
 
-        IFC_RETURN(m_tpDynamicSecondaryCommands->RemoveAt(changeIndex));
+        // SetAt is carried out as InsertAt + RemoveAt, whose own notifications usually already put the new element in place.
+        ctl::ComPtr<xaml_controls::ICommandBarElement> dynamicElement;
+        IFC_RETURN(m_tpDynamicSecondaryCommands->GetAt(changeIndex, &dynamicElement));
+
         IFC_RETURN(SetOverflowStyleUsage(element.Get(), true /*isItemInOverflow*/));
-        IFC_RETURN(m_tpDynamicSecondaryCommands->InsertAt(changeIndex, element.Get()));
+        if (dynamicElement.Get() != element.Get())
+        {
+            IFC_RETURN(m_tpDynamicSecondaryCommands->RemoveAt(changeIndex));
+            IFC_RETURN(m_tpDynamicSecondaryCommands->InsertAt(changeIndex, element.Get()));
+        }
         break;
     }
 
