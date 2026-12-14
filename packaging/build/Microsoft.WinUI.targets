@@ -85,8 +85,9 @@
     XAML, SDK AssemblyInfo / GlobalUsings, existing @(Compile)) to avoid CS0101 / CS0111 duplicates.
     Skips when DesignTimeMarkupCompilation has already populated @(_GeneratedCodeFiles), and tags
     added items with _WinUIDesignTimeGeneratedXamlItem so
-    RemoveFallbackGeneratedXamlCompileItemsAfterDesignTimeMarkupCompilation can replace them if
-    DesignTimeMarkupCompilation runs after CoreCompile (e.g. Roslyn MSBuildWorkspace / dotnet format).
+    DeduplicateFallbackGeneratedXamlCompileItemsAfterDesignTimeMarkupCompilation can deduplicate any
+    reported files if DesignTimeMarkupCompilation runs after CoreCompile (e.g. Roslyn
+    MSBuildWorkspace / dotnet format).
 
     Limitation: Only re-surfaces files from a prior real build; it does not regenerate them, so a
     fresh/cleaned project shows squiggles until built once.
@@ -116,19 +117,24 @@
     When a non-VS design-time host (such as Roslyn MSBuildWorkspace / dotnet format) runs
     Compile;CoreCompile;DesignTimeMarkupCompilation, IncludeGeneratedXamlCompileItemsForDesignTime
     runs before CoreCompile and globs prior-build *.g.cs/*.g.i.cs items, and then
-    DesignTimeMarkupCompilation appends authoritative generated files to @(Compile). Remove the
-    tagged fallback items once _GeneratedCodeFiles are produced, and re-add _GeneratedCodeFiles once
-    so absolute IntermediateOutputPath builds do not lose the authoritative entries.
+    DesignTimeMarkupCompilation appends generated files to @(Compile). Deduplicate only the files
+    reported in @(_GeneratedCodeFiles) by FullPath (re-adding @(_GeneratedCodeFiles) once so
+    absolute IntermediateOutputPath builds do not lose them), preserving any remaining fallback
+    files such as the last good XamlTypeInfo.g.cs when an invalid XAML edit causes partial
+    design-time output.
   -->
-  <Target Name="RemoveFallbackGeneratedXamlCompileItemsAfterDesignTimeMarkupCompilation"
+  <Target Name="DeduplicateFallbackGeneratedXamlCompileItemsAfterDesignTimeMarkupCompilation"
           AfterTargets="DesignTimeMarkupCompilation"
           Condition="'@(_GeneratedCodeFiles)' != ''">
     <ItemGroup>
       <_WinUIDesignTimeFallbackCompileItems Include="@(Compile)" Condition="'%(Compile._WinUIDesignTimeGeneratedXamlItem)' == 'true'" />
     </ItemGroup>
     <ItemGroup Condition="'@(_WinUIDesignTimeFallbackCompileItems)' != ''">
+      <_WinUIDesignTimeFallbackByFullPath Include="@(_WinUIDesignTimeFallbackCompileItems->'%(FullPath)')" />
+      <_WinUIDesignTimeFallbackByFullPath Remove="@(_GeneratedCodeFiles->'%(FullPath)')" />
       <Compile Remove="@(_WinUIDesignTimeFallbackCompileItems)" />
-      <Compile Remove="@(_GeneratedCodeFiles)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
+      <Compile Remove="@(_GeneratedCodeFiles)" />
+      <Compile Include="@(_WinUIDesignTimeFallbackByFullPath)" />
       <Compile Include="@(_GeneratedCodeFiles)" />
     </ItemGroup>
   </Target>

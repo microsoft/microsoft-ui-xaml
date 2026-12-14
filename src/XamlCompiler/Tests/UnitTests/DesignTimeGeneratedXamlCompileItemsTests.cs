@@ -168,17 +168,24 @@ namespace UnitTests
         }
 
         [TestMethod]
-        public void DesignTime_MSBuildWorkspaceTargetOrder_RemovesStaleFallbackFiles()
+        public void DesignTime_PartialDesignTimeMarkupCompilationOutput_DeduplicatesReportedAndPreservesRemainingFallback()
         {
-            string[] compile = RunTargets(
-                new[] { "Compile", "CoreCompile", "DesignTimeMarkupCompilation" },
-                new Dictionary<string, string> { { "DesignTimeBuild", "true" }, { "BuildingProject", "false" } },
-                new[] { "App.g.cs", "DeletedPage.g.cs" },
-                new[] { "App.g.cs" });
+            foreach (bool useAbsolute in new[] { false, true })
+            {
+                string[] compile = RunTargets(
+                    new[] { "Compile", "CoreCompile", "DesignTimeMarkupCompilation" },
+                    new Dictionary<string, string> { { "DesignTimeBuild", "true" }, { "BuildingProject", "false" } },
+                    new[] { "App.g.cs", "App.g.i.cs", "MainPage.g.cs", "MainPage.g.i.cs", "XamlTypeInfo.g.cs" },
+                    new[] { "App.g.cs", "App.g.i.cs", "MainPage.g.cs", "MainPage.g.i.cs" },
+                    useAbsoluteIntermediatePath: useAbsolute);
 
-            Assert.AreEqual(2, compile.Length, "Expected App.cs + App.g.cs only.");
-            Assert.IsFalse(compile.Any(p => p.EndsWith("DeletedPage.g.cs", StringComparison.OrdinalIgnoreCase)),
-                "Stale DeletedPage.g.cs should be removed once DesignTimeMarkupCompilation produces authoritative files.");
+                Assert.AreEqual(6, compile.Length,
+                    "Expected App.cs + 4 deduplicated reported files + preserved fallback XamlTypeInfo.g.cs (absolute=" + useAbsolute + ").");
+                Assert.AreEqual(compile.Length, compile.Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                    "Duplicate source files found in Compile: " + string.Join("; ", compile));
+                Assert.IsTrue(compile.Any(p => p.EndsWith("XamlTypeInfo.g.cs", StringComparison.OrdinalIgnoreCase)),
+                    "Remaining fallback XamlTypeInfo.g.cs should be preserved when DesignTimeMarkupCompilation omits it on failure.");
+            }
         }
 
         [TestMethod]
