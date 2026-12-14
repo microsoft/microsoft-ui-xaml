@@ -17,8 +17,28 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.FileIO
     [GeneratedComClass]
     internal partial class StreamImpl : IStream, IDisposable
     {
-        private bool _disposed;
+        private bool disposedValue = false; // To detect redundant calls
         protected Stream _underlyingStream;
+
+        public void Close()
+        {
+            _underlyingStream.Close();
+        }
+
+        // ----- IStream Methods -----
+        unsafe HRESULT ISequentialStream.Read(void* pv, uint cb, uint* pcbRead)
+        {
+            if (!_underlyingStream.CanRead)
+            {
+                throw new InvalidOperationException();
+            }
+            int cntRead = _underlyingStream.Read(new Span<byte>(pv, checked((int)cb)));
+            if (pcbRead != null)
+            {
+                *pcbRead = (uint)cntRead;
+            }
+            return default; // S_OK
+        }
 
         public void Write(byte[] buffer)
         {
@@ -32,39 +52,6 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.FileIO
                 throw new InvalidOperationException();
             }
             _underlyingStream.Write(buffer);
-        }
-
-        public void Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        protected virtual void Dispose(bool disposing)
-        {
-            if (!_disposed)
-            {
-                if (disposing)
-                {
-                    _underlyingStream.Dispose();
-                    _underlyingStream = null;
-                }
-                _disposed = true;
-            }
-        }
-
-        unsafe HRESULT ISequentialStream.Read(void* pv, uint cb, uint* pcbRead)
-        {
-            if (!_underlyingStream.CanRead)
-            {
-                throw new InvalidOperationException();
-            }
-            int cntRead = _underlyingStream.Read(new Span<byte>(pv, checked((int)cb)));
-            if (pcbRead != null)
-            {
-                *pcbRead = (uint)cntRead;
-            }
-            return default; // S_OK
         }
 
         unsafe HRESULT ISequentialStream.Write(void* pv, uint cb, uint* pcbWritten)
@@ -95,18 +82,33 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.FileIO
             _underlyingStream.SetLength(checked((long)libNewSize));
         }
 
-        unsafe void IStream.CopyTo(IStream pstm, ulong cb, ulong* pcbRead, ulong* pcbWritten) => throw new NotImplementedException();
+        public void Dispose()
+        {
+            this.Dispose(true);
+            GC.SuppressFinalize(this);
+        }
 
-        void IStream.Commit(STGC grfCommitFlags) => throw new NotImplementedException();
+        #region NonImplemented IStream Methods
+        unsafe void IStream.CopyTo(IStream pstm, ulong cb, ulong* pcbRead, ulong* pcbWritten) { throw new NotImplementedException(); }
+        void IStream.Clone(out IStream ppstm) { throw new NotImplementedException(); }
+        void IStream.Commit(STGC grfCommitFlags) { throw new NotImplementedException(); }
+        void IStream.LockRegion(ulong libOffset, ulong cb, LOCKTYPE dwLockType) { throw new NotImplementedException(); }
+        void IStream.Revert() { throw new NotImplementedException(); }
+        void IStream.UnlockRegion(ulong libOffset, ulong cb, uint dwLockType) { throw new NotImplementedException(); }
+        unsafe void IStream.Stat(STATSTG* pstatstg, STATFLAG grfStatFlag) { throw new NotImplementedException(); }
+        #endregion
 
-        void IStream.Revert() => throw new NotImplementedException();
-
-        void IStream.LockRegion(ulong libOffset, ulong cb, LOCKTYPE dwLockType) => throw new NotImplementedException();
-
-        void IStream.UnlockRegion(ulong libOffset, ulong cb, uint dwLockType) => throw new NotImplementedException();
-
-        unsafe void IStream.Stat(STATSTG* pstatstg, STATFLAG grfStatFlag) => throw new NotImplementedException();
-
-        void IStream.Clone(out IStream ppstm) => throw new NotImplementedException();
+        protected virtual void Dispose(bool disposing)
+        {
+            if (!disposedValue)
+            {
+                if (disposing)
+                {
+                    _underlyingStream.Dispose();
+                    _underlyingStream = null;
+                }
+                disposedValue = true;
+            }
+        }
     }
 }
