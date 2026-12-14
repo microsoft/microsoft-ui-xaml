@@ -490,29 +490,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             if (appWindowsProcessId == -1)
             {
                 Log.Comment("App window not found, process may have already exited.");
+                if (Process != null && !HasProcessExited(Process) && !KillProcessAndWaitForExit(Process))
+                {
+                    TryGetProcessId(Process, out int trackedPid);
+                    throw new Exception($"Unable to kill process {trackedPid}");
+                }
             }
             else
             {
-                try
+                if (CloseAppWindowWithCloseButton())
                 {
-                    if (CloseAppWindowWithCloseButton())
+                    try
                     {
-                        if (!Process.GetProcessById(appWindowsProcessId).WaitForExit(20 * 1000 /*milliseconds*/))
+                        using (var windowProcess = Process.GetProcessById(appWindowsProcessId))
                         {
-                            Log.Comment("Invoked the close button, but the process has not exited as expected.");
+                            Process processToWait = IsApplicationFrameHost(windowProcess) ? Process : windowProcess;
+                            if (processToWait != null && !processToWait.WaitForExit(20 * 1000 /*milliseconds*/))
+                            {
+                                Log.Comment("Invoked the close button, but the process has not exited as expected.");
+                            }
                         }
                     }
-                    else
+                    catch (ArgumentException)
                     {
-                        Log.Comment("Failed to close application window. We will fall back to terminating the app process.");
+                        // Process already exited before we could wait on it.
                     }
-
-                    EnsureApplicationProcessHasExited(appWindowsProcessId);
+                    catch (InvalidOperationException)
+                    {
+                        // Process exited while waiting.
+                    }
+                    catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 5 /* ERROR_ACCESS_DENIED */)
+                    {
+                        Log.Comment("Waiting on window process {0} returned Access Denied (process may be terminating): {1}", appWindowsProcessId, ex.Message);
+                    }
                 }
-                catch (System.ArgumentException)
+                else
                 {
-                    // Ignore. GetProcessById throws if the process has already exited.
+                    Log.Comment("Failed to close application window. We will fall back to terminating the app process.");
                 }
+
+                EnsureApplicationProcessHasExited(appWindowsProcessId);
             }
 
             if (Process != null)
@@ -526,15 +543,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
         {
             public bool Equals(Process x, Process y)
             {
-                return
-                    (x == null && y != null) ||
-                    (x != null && y == null) ||
-                    (x.Id != y.Id);
+                if (ReferenceEquals(x, y))
+                {
+                    return true;
+                }
+
+                if (x == null || y == null)
+                {
+                    return false;
+                }
+
+                return TryGetProcessId(x, out int xId) && TryGetProcessId(y, out int yId) && xId == yId;
             }
 
             public int GetHashCode(Process obj)
             {
-                return obj.GetHashCode();
+                return (obj != null && TryGetProcessId(obj, out int id)) ? id.GetHashCode() : 0;
+            }
+        }
+
+        private static bool TryGetProcessId(Process process, out int processId)
+        {
+            try
+            {
+                processId = process.Id;
+                return true;
+            }
+            catch (InvalidOperationException)
+            {
+                processId = -1;
+                return false;
             }
         }
 
@@ -545,31 +583,141 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             // To ensure that we don't end up in an unexpected state, we use multiple ways to 
             // find application processes
-            // 1. Find processes by name matching the app name
-            // 2. Use the proc id from the app window UIA object
-            // 3. Use the Process obj we found when this Application object was initialized.
+            // 1. Use the Process obj we found when this Application object was initialized.
+            // 2. Find processes by name matching the app name (when configured).
+            // 3. Use the proc id from the app window UIA object.
             // This is just a sanity check. Under normal circumstances, there should only be 
             // one app process. 
 
-            var appProcesses = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(_appProcessName)).ToList();
+            var appProcesses = new List<Process>();
+            var ownedProcesses = new List<Process>();
 
-            if (appWindowsProcessId != -1)
+            try
             {
-                appProcesses.Add(Process.GetProcessById(appWindowsProcessId));
-            }
-
-            if (Process != null)
-            {
-                appProcesses.Add(Process);
-            }
-
-            foreach (var proc in appProcesses.Distinct(new ProcessComparer()))
-            {
-                if (!proc.HasExited && !KillProcessAndWaitForExit(proc))
+                if (Process != null && TryGetProcessId(Process, out _))
                 {
-                    throw new Exception($"Unable to kill process: {proc}");
+                    appProcesses.Add(Process);
+                }
+
+                // On .NET 8+, Process.GetProcessesByName(string.Empty) enumerates every process on the machine
+                // starting with PID 0 (Idle), whose HasExited throws Win32Exception (5: Access is denied).
+                string processNameFilter = string.IsNullOrWhiteSpace(_appProcessName)
+                    ? string.Empty
+                    : Path.GetFileNameWithoutExtension(_appProcessName);
+                if (!string.IsNullOrEmpty(processNameFilter))
+                {
+                    var byName = Process.GetProcessesByName(processNameFilter);
+                    ownedProcesses.AddRange(byName);
+                    appProcesses.AddRange(byName);
+                }
+
+                if (appWindowsProcessId != -1)
+                {
+                    try
+                    {
+                        var windowProcess = Process.GetProcessById(appWindowsProcessId);
+                        ownedProcesses.Add(windowProcess);
+                        appProcesses.Add(windowProcess);
+                    }
+                    catch (ArgumentException)
+                    {
+                        // Process has already exited.
+                    }
+                }
+
+                foreach (var proc in appProcesses.Distinct(new ProcessComparer()))
+                {
+                    if (!TryGetProcessId(proc, out int procId))
+                    {
+                        continue;
+                    }
+
+                    if (IsApplicationFrameHost(proc))
+                    {
+                        Log.Comment("Skipping termination of ApplicationFrameHost process {0}.", procId);
+                        continue;
+                    }
+
+                    if (!HasProcessExited(proc) && !KillProcessAndWaitForExit(proc))
+                    {
+                        throw new Exception($"Unable to kill process {procId}");
+                    }
                 }
             }
+            finally
+            {
+                foreach (var owned in ownedProcesses)
+                {
+                    owned.Dispose();
+                }
+            }
+        }
+
+        private static bool IsApplicationFrameHost(Process process)
+        {
+            try
+            {
+                return string.Equals(process.ProcessName, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                return false;
+            }
+        }
+
+        private static bool HasProcessExited(Process process)
+        {
+            if (process == null)
+            {
+                return true;
+            }
+
+            try
+            {
+                return process.HasExited;
+            }
+            catch (InvalidOperationException)
+            {
+                return true;
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 5 /* ERROR_ACCESS_DENIED */)
+            {
+                // On Windows, OpenProcess returns ERROR_ACCESS_DENIED (5) for a process already in kernel teardown
+                // (STATUS_PROCESS_IS_TERMINATING). Wait briefly for the PID to vanish before failing.
+                if (TryGetProcessId(process, out int processId) && WaitForProcessIdToDisappear(processId, 10000 /*milliseconds*/))
+                {
+                    Log.Comment("Process {0} exited after returning Access Denied during teardown.", processId);
+                    return true;
+                }
+
+                throw;
+            }
+        }
+
+        private static bool WaitForProcessIdToDisappear(int processId, int timeoutMs)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            while (stopwatch.ElapsedMilliseconds < timeoutMs)
+            {
+                try
+                {
+                    using (Process.GetProcessById(processId))
+                    {
+                    }
+                }
+                catch (ArgumentException)
+                {
+                    return true;
+                }
+
+                Thread.Sleep(100);
+            }
+
+            return false;
         }
 
         public int GetProcessIdFromAppWindow()
@@ -578,6 +726,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             if (UIObject.Root.Children.TryFind(topWindowCondition, out UIObject topWindowObj))
             {
+                if (topWindowObj.Matches(_appFrameWindowCondition) &&
+                    topWindowObj.Children.TryFind(_windowCondition, out UIObject coreWindowObj))
+                {
+                    return coreWindowObj.ProcessId;
+                }
+
                 return topWindowObj.ProcessId;
             }
             else
@@ -627,15 +781,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
         private static bool KillProcessAndWaitForExit(Process process)
         {
-            Log.Comment($"Killing process {process.Id}");
-            if (process.HasExited)
+            if (process == null || !TryGetProcessId(process, out int processId))
             {
                 return true;
             }
-            else
+
+            Log.Comment($"Killing process {processId}");
+            if (HasProcessExited(process))
+            {
+                return true;
+            }
+
+            try
             {
                 process.Kill();
                 return process.WaitForExit(10000 /*milliseconds*/);
+            }
+            catch (InvalidOperationException)
+            {
+                return true;
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 5 /* ERROR_ACCESS_DENIED */)
+            {
+                if (WaitForProcessIdToDisappear(processId, 10000 /*milliseconds*/))
+                {
+                    Log.Comment("Process {0} exited after Kill() returned Access Denied during teardown.", processId);
+                    return true;
+                }
+
+                throw;
             }
         }
 
