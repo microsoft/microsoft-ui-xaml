@@ -85,32 +85,15 @@ with the same name and default._
 Gets or sets a value that indicates whether the content can render outside the bounds of the
 `ScrollPresenter` viewport. The default is `false`.
 
-By default, `ScrollPresenter` clips its content to a rectangle that matches the viewport, which is
-the arranged area reported by `ViewportWidth` and `ViewportHeight`. When the value is `true`,
-`ScrollPresenter` removes only that managed viewport clip. It does not disable clips supplied by
-the app or by another element in the visual tree.
+By default, `ScrollPresenter` clips its content to the viewport reported by `ViewportWidth` and
+`ViewportHeight`. When the value is `true`, it removes that clip, so content outside the viewport
+can draw over neighboring elements and receive pointer input there.
 
-| `CanContentRenderOutsideBounds` | App-assigned `Clip` | Result |
-| --- | --- | --- |
-| `false` | None | `ScrollPresenter` applies a rectangular viewport clip. |
-| `true` | None | `ScrollPresenter` does not apply its managed viewport clip. |
-| Either value | A `RectangleGeometry` | The app-assigned rectangle remains in effect. |
+If the app assigns its own `Clip`, `ScrollPresenter` leaves it unchanged for both values of this
+property.
 
-A non-null `RectangleGeometry` assigned by the app to `UIElement.Clip` takes precedence for both
-values of this property. `ScrollPresenter` does not replace, resize, or remove that rectangle.
-Consequently, setting this property to `false` does not guarantee viewport clipping when the app
-has assigned a different clip.
-
-The viewport clip is exposed through the inherited `UIElement.Clip` property. After
-`ScrollPresenter` is arranged and viewport clipping is in effect, `Clip` returns a viewport-sized
-`RectangleGeometry` managed by `ScrollPresenter`.
-
-Changing `CanContentRenderOutsideBounds` causes `ScrollPresenter` to arrange. The clip is added,
-removed, or resized during that arrange pass.
-
-When the clip is removed, content outside the viewport is no longer hidden by that clip and can
-draw over neighboring elements. The removed clip also no longer excludes that content from hit
-testing.
+Changing the property causes `ScrollPresenter` to arrange. The clip is added or removed during
+that arrange pass.
 
 _Spec note: `ScrollContentPresenter` already exposes this property with the same name and
 default._
