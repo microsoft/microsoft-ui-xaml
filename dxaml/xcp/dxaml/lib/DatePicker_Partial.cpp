@@ -66,10 +66,6 @@ DatePicker::~DatePicker()
         VERIFYHR(m_tpAsyncSelectionInfo->Cancel());
     }
 
-    // Don't detach the Loaded and Unloaded handlers here. Removing a handler queries this
-    // object, which isn't safe in a destructor when it is composed. The event pointers
-    // neuter the handlers when they are destroyed.
-
     if (DXamlCore::GetCurrent() != nullptr)
     {
         DetachActivationHandler();
