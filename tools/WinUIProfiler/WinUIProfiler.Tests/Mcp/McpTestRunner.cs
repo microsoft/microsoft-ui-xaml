@@ -19,7 +19,7 @@ internal static class McpTestRunner
             .Concat(ValueTests.Tests)
             .Concat(SessionToolTests.Tests)
             .Concat(FrameToolTests.Tests).Concat(LaunchToolTests.Tests).Concat(ObjectToolTests.Tests)
-            .Concat(QueryTests.Tests).Concat(GpuToolTests.Tests);
+            .Concat(QueryTests.Tests).Concat(GpuToolTests.Tests).Concat(IntervalAttributionTests.McpTests);
 
     public static int Run(TextWriter output)
     {

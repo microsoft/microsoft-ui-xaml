@@ -414,6 +414,21 @@
   <data name="InterestingEmpty" xml:space="preserve"><value>No regions of interest. A region starts at a navigation, XAML initialization, a flyout, menu or content dialog, or a window focus change.</value></data>
   <data name="SlowEmpty" xml:space="preserve"><value>No tick took more than 16.7 ms.</value></data>
   <data name="InterestingTitleFormat" xml:space="preserve"><value>{0} | thread {1} | {2:N1} ms to {3:N1} ms | {4:N1} ms</value></data>
+  <data name="AttributionHeader.Text" xml:space="preserve"><value>Where the time went</value></data>
+  <data name="AttributionHeader.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>The selected tick's or region's time on its UI thread: CPU samples, the runtime's Start/Stop phases (exclusive time is the time each was the innermost open phase) and the waits the runtime reports. The CLI's attribution command gives the same, and with --scheduling, wait reasons from the original ETL.</value></data>
+  <data name="AttributionReading" xml:space="preserve"><value>Attributing the selected interval…</value></data>
+  <data name="AttributionFailedFormat" xml:space="preserve"><value>This interval can't be attributed: {0}</value></data>
+  <data name="AttributionCpuFormat" xml:space="preserve"><value>Sampled CPU: {0:N3} ms of {1:N3} ms ({2:N0}%) · not observed running: {3:N3} ms · {4:N0} samples</value></data>
+  <data name="AttributionCpuUnavailableFormat" xml:space="preserve"><value>Sampled CPU ({0}): {1}</value></data>
+  <data name="AttributionWaitNameFormat" xml:space="preserve"><value>{0} (runtime wait)</value></data>
+  <data name="AttributionPhaseFormat" xml:space="preserve"><value>{0} · {1:N3} ms exclusive ({2:N0}%) · {3:N3} ms sampled CPU · {4:N3} ms inclusive · {5:N0}×</value></data>
+  <data name="AttributionPhaseNoCpuFormat" xml:space="preserve"><value>{0} · {1:N3} ms exclusive ({2:N0}%) · {3:N3} ms inclusive · {4:N0}×</value></data>
+  <data name="AttributionMorePhasesFormat" xml:space="preserve"><value>Other phases: {0:N0}, {1:N3} ms exclusive</value></data>
+  <data name="AttributionOutsideFormat" xml:space="preserve"><value>Outside every phase · {0:N3} ms ({1:N0}%) · {2:N3} ms sampled CPU</value></data>
+  <data name="AttributionOutsideNoCpuFormat" xml:space="preserve"><value>Outside every phase · {0:N3} ms ({1:N0}%)</value></data>
+  <data name="AttributionRuntimeWaitFormat" xml:space="preserve"><value>Runtime-reported waits: {0:N3} ms</value></data>
+  <data name="AttributionFunctionsHeader" xml:space="preserve"><value>Functions with the most samples in it (self):</value></data>
+  <data name="AttributionFunctionFormat" xml:space="preserve"><value>{0} · {1:N0} samples</value></data>
   <data name="Buckets.AutomationProperties.Name" xml:space="preserve"><value>Event group</value></data>
   <data name="BucketAll.Text" xml:space="preserve"><value>All</value></data>
   <data name="BucketXaml.Text" xml:space="preserve"><value>XAML</value></data>

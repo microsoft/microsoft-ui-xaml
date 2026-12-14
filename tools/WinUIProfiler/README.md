@@ -1265,6 +1265,11 @@ are in `App.xaml`. They give way to the list's hover and selection colors.
   thread's events from the region's start to its end, with the same buckets,
   filter and pages. Selecting a gray row shows its thread's events from its
   start to its stop.
+- Selecting a tick or a region also shows **Where the time went**: its CPU
+  samples, runtime phases and runtime-reported waits (see
+  [Where a slow tick's time went](#where-a-slow-ticks-time-went)). A tick
+  still running, or one whose start was trimmed, says why it can't be
+  attributed.
 - For a launch recorded from process start, or a trace that has the process's
   creation, the tab gives when the first ten ticks that drew on the first UI
   thread ended, from the process's creation; otherwise from the start of the
@@ -1298,9 +1303,83 @@ The rules:
 
 Limits:
 
-- There is no CPU time per row: that needs the kernel's context switch events.
+- A row's CPU time is sampled, not exact, and only for ticks and regions (see
+  [Where a slow tick's time went](#where-a-slow-ticks-time-went)); exact
+  running, ready and waiting time needs the kernel's context switch events
+  in the original ETL.
 - WinAppSDK 1.4 and earlier trigger regions with `ApiFunctionCall` events,
   which are not read.
+
+### Where a slow tick's time went
+
+A tick's or region's elapsed time alone doesn't say whether the UI thread was
+working or waiting, or in what. Selecting one in the Frames tab, the CLI's
+`attribution` command and the Copilot plugin's `frames` view `attribution`
+(`Processing\IntervalAttribution.cs`) split that time on its UI thread, from
+its start to its end (a region's from its trigger):
+
+- **Sampled CPU:** the UI thread's CPU samples in the interval (see
+  [CPU sampling and symbols](#cpu-sampling-and-symbols)), the time they stand
+  for, the rest as time **not observed running**, and the functions with the
+  most samples in it. A sample is taken only while the thread runs, so the
+  CPU time is an estimate, to about a sample at each end; time not observed
+  running is waiting, ready to run or between samples, and samples don't say
+  which. Without samples (an unelevated live session, or a trace without a
+  CPU profile), or once trimming deleted the interval's, CPU time is
+  **Unavailable**, not zero; samples trimmed or dropped from part of it make
+  it **Partial**.
+- **Runtime phases:** the runtime's Start/Stop tasks on the UI thread, such
+  as `Layout`, `Measure`, `Arrange`, `ApplyTemplate`, `ParseXaml`,
+  `EventCallback` or `RenderWalk` (opcodes 1 and 2 of the XAML providers and
+  the marker configuration's providers), and `PerfXamlEvent` operations. A
+  Stop ends the latest open Start of its phase on the thread (for a
+  `PerfXamlEvent`, of its object). A phase's **exclusive** time is the time it
+  was the innermost phase open; the exclusive times and the time **outside
+  every phase** add up to the elapsed time, and its CPU samples are those
+  taken then. Its **inclusive** time counts nested repeats, such as a
+  recursive `ApplyTemplate`, once; don't add inclusive times together. A
+  phase that began before the interval or ended after it is cut at its
+  boundaries and counted as cut. XAML's `Frame` task, which wraps every tick,
+  isn't a phase, nor are the graphics and kernel providers' events, whose
+  opcodes 1 and 2 begin and end lifetimes, nor other threads' events.
+- **Runtime-reported waits:** the time in phases in which the runtime says the
+  UI thread waits: `UIThreadWaitGPUWork`, `UIThreadSoftwareRasterizeWait`,
+  `UIThreadTextRasterizeWait`, `BlockOnGPU`, `ThreadedJobQueueWait` and
+  `ThreadedJobQueueShutdownWait`.
+- **Scheduling (CLI `--scheduling`):** for a session read from a trace whose
+  original ETL still exists, [CPU (Precise)](#cpu-precise-and-optional-critical-path-analysis)
+  splits the interval, and each phase's exclusive time, into running, ready
+  and waiting time, with the longest waits by wait reason and readying
+  thread. The Frames tab and the plugin name the CPU (Precise) interval
+  (`frame:<tick>` or `scenario:<region>`) instead; live recordings keep no
+  ETL.
+
+Time outside every phase has no runtime event to explain it, such as app code
+that isn't in a runtime callback, or a wait the runtime doesn't mark. A tick's
+events include those between the previous tick and this one, but its elapsed
+time doesn't; select the region of interest to include its trigger's work.
+The analysis reads the session file and its CPU database without changing
+either, and stores nothing.
+
+```powershell
+& $cli attribution session.sqlite --tick <tick-id>
+& $cli attribution session.sqlite --region <region-id> --json
+& $cli attribution imported.sqlite --tick <tick-id> --scheduling
+```
+
+`--top` sets how many phases, functions and waits the text lists (10);
+`--json` lists every phase. Exit codes are 0 for a result (including
+unavailable CPU or scheduling, which the result explains), 2 for invalid
+options, 3 for a missing or unattributable interval or an unreadable file,
+and 4 for cancellation.
+
+Focused checks, the second with a real trace's scheduling:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests -- --attribution-tests
+dotnet run --project .\WinUIProfiler.Tests -- --attribution-trace-tests `
+    ..\..\dxaml\test\resources\res\AppAnalysis\UIThreadUtilizationRuleFired.etl 5720
+```
 
 ### Investigate one slow update
 
@@ -1311,27 +1390,35 @@ a page. Keep the original ETL too if you want CPU (Precise) analysis.
    16.7 ms)**. Select a tick. Check its thread, start and duration, and the
    recording's coverage and lost/dropped-event notes before comparing it with
    another run. A long tick is elapsed time, not necessarily CPU work.
-2. Inspect the selected tick's events. Filter by `ApplyTemplate` or a relevant
+2. Read **Where the time went** for the selected tick (see
+   [Where a slow tick's time went](#where-a-slow-ticks-time-went)): how much of
+   it the UI thread was sampled running, which runtime phases held the time
+   and whether the thread ran in them, the time outside every phase, and the
+   waits the runtime reports. A phase with much exclusive time but few samples
+   waited in it; the samples don't say on what. Select the region of interest
+   instead to include the trigger's work before the tick.
+3. Inspect the selected tick's events. Filter by `ApplyTemplate` or a relevant
    operation and follow an event's object link to **Objects**. Template calls
    do not each mean a control was rebuilt. Look for supporting creation and
    tree-change events; absent events leave the answer unknown.
-3. Compare event timestamps with the tick's start. The tick's associated counts
+4. Compare event timestamps with the tick's start. The tick's associated counts
    also include work between the previous tick and this one, such as a click
    handler. Its duration measures only the tick itself. Neither measure alone
    is the entire user interaction. A recorded region of interest includes its
    trigger-to-tick span, but not every app action has a recognized trigger.
-4. Use **CPU (Sampled)**, select the same UI thread, and inspect the hot
+5. Use **CPU (Sampled)**, select the same UI thread, and inspect the hot
    functions and callers as recording-wide context. This view and `cpu --thread`
    aggregate all retained samples for that thread, not just the selected tick;
-   they cannot establish which functions ran during that tick. These are samples,
-   not exact executing durations or proof of why the thread waited.
+   the tick's own hot functions are in **Where the time went**. These are
+   samples, not exact executing durations or proof of why the thread waited.
    For scheduling, open **CPU (Precise)** and
-   select the recorded frame or scenario. It requires the original ETL with
+   select the recorded frame or scenario, or run `attribution --scheduling` to
+   split it by runtime phase. It requires the original ETL with
    context-switch, ready-thread and identity events; a live-only SQLite
    recording cannot supply them. Keep Running, Ready, Waiting and Unknown
    separate. See [CPU (Precise)](#cpu-precise-and-optional-critical-path-analysis)
    for capture prerequisites.
-5. If objects appear to grow, distinguish observations from retained memory.
+6. If objects appear to grow, distinguish observations from retained memory.
    Object history spans recorded mentions, not GC reachability. Cumulative
    creations, outstanding allocations, realized tree nodes and process memory
    answer different questions. Missing release events do not prove survival
@@ -1344,17 +1431,20 @@ numbers returned by your own recording, not the placeholders below:
 ```powershell
 & $cli info session.sqlite --json
 & $cli frames session.sqlite --list --show slow --json
+& $cli attribution session.sqlite --tick <tick-id>
 & $cli events session.sqlite --frame <tick-id> --filter ApplyTemplate --json
 & $cli timeline session.sqlite --object <object-id>
 & $cli cpu session.sqlite --thread <ui-thread-id> --json
 & $cli latency imported.sqlite --interval frame:<tick-id> --json
+& $cli attribution imported.sqlite --tick <tick-id> --scheduling
 ```
 
 Finish with what the evidence establishes, rather than a guessed fix: "This
 tick was slow and had template calls associated with it. Some calls preceded
-the tick. The recording does not establish how many rebuilt controls or why
-the remaining time was spent." Add measured values and source evidence only
-when your recording supplies them.
+the tick. The UI thread was sampled running for part of the tick, most of it
+in `ApplyTemplate`; the recording does not establish how many rebuilt controls
+or why the remaining time was spent." Add measured values and source evidence
+only when your recording supplies them.
 
 ### Objects tab
 
@@ -2211,7 +2301,8 @@ can report WMC1006 for existing reference DLLs whose paths exceed 260 characters
 
 This folder is also a plugin for GitHub Copilot CLI, `winui-profiler`. It
 answers questions about session files from what the app's processors stored:
-how the launch went, UI-thread ticks and slow ticks, regions of interest, the
+how the launch went, UI-thread ticks and slow ticks, where a slow tick's or
+region's time went, regions of interest, the
 UI elements and composition visuals the events mention, and the surfaces,
 textures and GPU allocations those elements showed. Its MCP server,
 `WinUIProfiler.Mcp`, reads session files with `SessionFile` and the views
@@ -2245,7 +2336,7 @@ that no session has started for 30 days.
 | --- | --- | --- |
 | `sessions` | `list`, `summary` | Which session files there are; what one holds, and which tools have data in it |
 | `launch` | `milestones`, `frames` | How the launch went, from `LaunchSummary`, `InterestingRows` and `Ticks`, and how soon the first frames drew |
-| `frames` | `summary`, `slowest`, `regions`, `rows`, `tick` | Each UI thread's ticks, as the Frames tab shows them: the slowest, the regions of interest and their rows, and what one tick did |
+| `frames` | `summary`, `slowest`, `regions`, `rows`, `tick`, `attribution` | Each UI thread's ticks, as the Frames tab shows them: the slowest, the regions of interest and their rows, what one tick did, and where a tick's or region's time went (CPU samples, runtime phases, runtime-reported waits; see [Where a slow tick's time went](#where-a-slow-ticks-time-went)) |
 | `objects` | `types`, `list`, `history` | The UI elements and visuals, as the Objects tab shows them, and what happened to one |
 | `gpu` | `ElementTextures`, `ElementSurfaces`, `TextureElements` | Which surfaces and textures each UI element showed, through its peer, composition node and visual, with the textures' allocations, and which elements share a texture (see GPU links above) |
 

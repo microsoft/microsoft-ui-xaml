@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.Storage.Pickers;
 using WinUIProfiler.App.ViewModels;
+using WinUIProfiler.Engine.Processing;
 using WinUIProfiler.Engine.Storage;
 
 namespace WinUIProfiler.App.Views;
@@ -60,6 +61,8 @@ public sealed partial class FramesView : UserControl
     // The scope (a tick, or an interesting row's span), bucket, filter and offset of the event page shown.
     private (string Scope, string? Bucket, string? Filter, int Offset)? shownPage;
     private CancellationTokenSource? eventsRead;
+    // The attribution of the selected tick or region being read, cancelled when the selection changes.
+    private CancellationTokenSource? attributionRead;
 
     public FramesView()
     {
@@ -257,6 +260,7 @@ public sealed partial class FramesView : UserControl
                 else if (tick.Frame != frame)
                 {
                     var grew = tick.Frame.Events != frame.Events;
+                    var ended = tick.Frame.EndMilliseconds != frame.EndMilliseconds;
                     tick.Update(frame);
                     if (tick == selected)
                     {
@@ -264,6 +268,11 @@ public sealed partial class FramesView : UserControl
                         if (grew)
                         {
                             ShowEvents(offset, grew: true);
+                        }
+
+                        if (ended)
+                        {
+                            ShowAttribution();
                         }
                     }
                 }
@@ -410,7 +419,60 @@ public sealed partial class FramesView : UserControl
         selected = row;
         UpdateTitle();
         ShowRegionRows(row as InterestingRowItem);
+        ShowAttribution();
         ShowEvents(0);
+    }
+
+    // Shows where the selected tick's or region's time went on its UI thread, as the CLI's attribution command does: CPU
+    // samples, runtime phases and runtime-reported waits. Other interesting rows have no attribution.
+    private async void ShowAttribution()
+    {
+        attributionRead?.Cancel();
+        (AttributionScope Scope, long Id)? interval = selected switch
+        {
+            FrameRow tick => (AttributionScope.Tick, tick.Frame.FrameId),
+            InterestingRowItem { IsRegion: true, Row.RegionId: { } region } => (AttributionScope.Region, region),
+            _ => null
+        };
+        if (interval is not { } chosen || path is not { } file)
+        {
+            AttributionPanel.Visibility = Visibility.Collapsed;
+            AttributionText.Text = "";
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        attributionRead = cancellation;
+        var item = selected;
+        AttributionPanel.Visibility = Visibility.Visible;
+        AttributionText.Text = Text("AttributionReading");
+        try
+        {
+            var result = await Task.Run(() => IntervalAttribution.Analyze(file, chosen.Scope, chosen.Id,
+                cancellationToken: cancellation.Token), cancellation.Token);
+            if (!cancellation.IsCancellationRequested && selected == item)
+            {
+                AttributionText.Text = string.Join(Environment.NewLine, AttributionPresentation.Lines(result, Format));
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            // A tick still running, or one whose start was trimmed, has no interval to attribute.
+            if (!cancellation.IsCancellationRequested && selected == item)
+            {
+                AttributionText.Text = Format("AttributionFailedFormat", error.Message);
+            }
+        }
+        finally
+        {
+            if (attributionRead == cancellation)
+            {
+                attributionRead = null;
+            }
+        }
     }
 
     private void UpdateTitle()

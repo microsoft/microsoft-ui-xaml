@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Globalization;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
+using WinUIProfiler.Engine.Processing;
 using WinUIProfiler.Engine.Storage;
 using WinUIProfiler.Mcp.Sessions;
 
@@ -24,7 +25,7 @@ internal static class FrameTools
         "navigation, PerfXamlEvent operation (such as a flyout or a dialog opening), window focus change or graphics " +
         "device creation.";
 
-    internal static readonly string[] Views = ["summary", "slowest", "regions", "rows", "tick"];
+    internal static readonly string[] Views = ["summary", "slowest", "regions", "rows", "tick", "attribution"];
 
     internal static readonly string[] RowTypes =
         ["Frame", "UpdateLayout", "Operation", "FocusChange", "CreateGraphicsDevice", "Navigating", "Navigated"];
@@ -65,16 +66,23 @@ internal static class FrameTools
         "optionally of one region or one type. \"tick\": one tick: its events counted by provider and name (the 30 names " +
         "with the most events), the UI elements and visuals they mention counted by type (the 20 types with the most " +
         "objects), and a page of its events with their bucket and mentions (10 at most per event, the event's own fields " +
-        "first, with omittedMentions counting the rest). Times are in ms (see the session's timeBase). " +
-        "Events' field values aren't shown.")]
+        "first, with omittedMentions counting the rest). \"attribution\": where one tick's (tickId) or region's (regionId) " +
+        "elapsed time went on its UI thread: its CPU samples and the time they stand for, the time it wasn't observed " +
+        "running, the functions with the most samples in it, and the runtime phases (the runtime's Start/Stop tasks such as " +
+        "Measure, ApplyTemplate or ParseXaml, and PerfXamlEvent operations) with each one's exclusive time, CPU samples and " +
+        "inclusive time, the time outside every phase, and the time in phases where the runtime says the UI thread waits. " +
+        "Use it to say whether a slow tick was CPU work, and in which runtime phase, or waiting. Times are in ms (see the " +
+        "session's timeBase). Events' field values aren't shown.")]
     public static Task<object> Frames(
-        [Description("\"summary\", \"slowest\", \"regions\", \"rows\" or \"tick\". Omit it for the summary, or for the tick " +
-            "view when tickId is given, or the rows view when regionId or type is given.")]
+        [Description("\"summary\", \"slowest\", \"regions\", \"rows\", \"tick\" or \"attribution\". Omit it for the summary, " +
+            "or for the tick view when tickId is given, or the rows view when regionId or type is given.")]
         string? view = null,
         [Description(SessionCatalog.SessionPathDescription)] string? sessionPath = null,
-        [Description("The tick view: the tick to describe, by the tickId the slowest, regions and rows views give.")]
+        [Description("The tick view: the tick to describe; the attribution view: the tick to attribute. By the tickId the " +
+            "slowest, regions and rows views give.")]
         long? tickId = null,
-        [Description("The rows view: only the rows of this region, by the regionId the regions view gives.")]
+        [Description("The rows view: only the rows of this region; the attribution view: the region to attribute. By the " +
+            "regionId the regions view gives.")]
         long? regionId = null,
         [Description("The rows view: only rows of this type: Frame, UpdateLayout, Operation, FocusChange, " +
             "CreateGraphicsDevice, Navigating or Navigated.")]
@@ -88,7 +96,7 @@ internal static class FrameTools
         [Description("The slowest, regions, rows and tick views: how many items to skip, for the next page.")]
         int offset = 0,
         [Description("The slowest, regions, rows and tick views: the most items to return, from 1 to 500. Omit it for 20 " +
-            "ticks, regions or events, or 50 rows.")]
+            "ticks, regions or events, or 50 rows. The attribution view: the most phases and functions to list (20).")]
         int? limit = null,
         CancellationToken cancellationToken = default)
     {
@@ -97,18 +105,24 @@ internal static class FrameTools
             : tickId is not null ? "tick"
             : regionId is not null || typeText is not null ? "rows"
             : "summary";
-        ToolArguments.OnlyFor(tickId is not null, nameof(tickId), "frames", chosen, "tick");
-        ToolArguments.OnlyFor(regionId is not null, nameof(regionId), "frames", chosen, "rows");
+        ToolArguments.OnlyFor(tickId is not null, nameof(tickId), "frames", chosen, "tick", "attribution");
+        ToolArguments.OnlyFor(regionId is not null, nameof(regionId), "frames", chosen, "rows", "attribution");
         ToolArguments.OnlyFor(typeText is not null, nameof(type), "frames", chosen, "rows");
         ToolArguments.OnlyFor(ToolArguments.Text(bucket) is not null, nameof(bucket), "frames", chosen, "tick");
         ToolArguments.OnlyFor(ToolArguments.Text(orderBy) is not null, nameof(orderBy), "frames", chosen, "slowest", "regions", "rows");
         ToolArguments.OnlyFor(offset != 0, nameof(offset), "frames", chosen, "slowest", "regions", "rows", "tick");
-        ToolArguments.OnlyFor(limit is not null, nameof(limit), "frames", chosen, "slowest", "regions", "rows", "tick");
+        ToolArguments.OnlyFor(limit is not null, nameof(limit), "frames", chosen, "slowest", "regions", "rows", "tick", "attribution");
         ToolArguments.NotNegative(offset, nameof(offset));
         var count = ToolArguments.Range(limit ?? (chosen == "rows" ? 50 : 20), 1, MaxLimit, nameof(limit));
         if (chosen == "tick" && tickId is null)
         {
             throw new McpException("The tick view needs tickId. The slowest, regions and rows views give tick IDs.");
+        }
+
+        if (chosen == "attribution" && (tickId is null) == (regionId is null))
+        {
+            throw new McpException("The attribution view needs either tickId or regionId. The slowest view gives tick IDs, " +
+                "and the regions view region IDs.");
         }
 
         InterestingRowType? rowType = null;
@@ -137,6 +151,7 @@ internal static class FrameTools
             "regions" => Regions(path, order!, offset, count),
             "rows" => Rows(path, regionId, rowType, order!, offset, count),
             "tick" => Tick(path, tickId!.Value, chosenBucket, offset, count, cancellationToken),
+            "attribution" => Attribution(path, tickId, regionId, count, cancellationToken),
             _ => Summary(path),
         }, cancellationToken);
     }
@@ -570,6 +585,102 @@ internal static class FrameTools
             page,
             notes,
         }, computed);
+    }
+
+    // Where a tick's or region's elapsed time went on its UI thread. The plugin doesn't read traces, so CPU Precise is left to
+    // the CLI's attribution --scheduling, which the notes name when the session keeps its ETL.
+    private static ToolAnswer Attribution(string path, long? tickId, long? regionId, int limit, CancellationToken cancellationToken)
+    {
+        var info = SessionFile.ReadInfo(path);
+        var scope = tickId is not null ? AttributionScope.Tick : AttributionScope.Region;
+        var id = tickId ?? regionId!.Value;
+        var result = IntervalAttribution.Analyze(path, scope, id, scheduling: false, top: limit, cancellationToken);
+        var cpu = result.Cpu;
+        var notes = new List<string>(SessionCatalog.Notes(info));
+        notes.AddRange(result.Notes);
+        if (result.SchedulingIntervalId is not null)
+        {
+            notes.Add(string.Create(CultureInfo.InvariantCulture,
+                $"For running, ready and waiting time with wait reasons and readying threads, run the WinUI Profiler CLI's " +
+                $"attribution \"{path}\" --{(tickId is not null ? "tick" : "region")} {id} --scheduling, which reads the " +
+                $"original ETL; this plugin doesn't read traces."));
+        }
+
+        if (result.Phases.Count > limit)
+        {
+            var unlisted = result.Phases.Skip(limit).ToList();
+            notes.Add(string.Create(CultureInfo.InvariantCulture,
+                $"Only the {limit} of {result.Phases.Count:N0} phases with the most exclusive time are listed; the other " +
+                $"{EventJson.Count(unlisted.Count, "phase has", "phases have")} " +
+                $"{unlisted.Sum(phase => phase.ExclusiveMilliseconds):0.###} ms of exclusive time."));
+        }
+
+        var what = scope == AttributionScope.Tick
+            ? string.Create(CultureInfo.InvariantCulture, $"tick {id}'s start and end from the Frames table")
+            : string.Create(CultureInfo.InvariantCulture, $"region {id}'s start and stop events from the InterestingRows view");
+        var computed = $"Read {what}. Read UI thread {result.ThreadId}'s Start/Stop events of the XAML and marker providers " +
+            "between them, paired each Stop with the latest open Start of its phase, cut the interval at every start and stop, " +
+            "and gave each piece to the innermost open phase, summing each phase's exclusive time, the time outside every " +
+            "phase, and each phase's inclusive time with nested repeats counted once. " +
+            (cpu.Samples is not { } sampleCount
+                ? "Couldn't attribute CPU samples to it; sampledCpu.note says why."
+                : $"Read the thread's {EventJson.Count(sampleCount, "CPU sample", "CPU samples")} between them from the " +
+                    "session's CPU database, counted them by the phase open at each, multiplied them by the sampling interval, " +
+                    $"and ranked the functions they ran (self) and were in (total), the {limit} with the most listed.");
+        return new(new
+        {
+            session = SessionCatalog.Header(path, info),
+            view = "attribution",
+            scope = scope.ToString(),
+            tickId,
+            regionId,
+            threadId = result.ThreadId,
+            trigger = result.Trigger,
+            startMs = EventJson.Ms(result.StartMilliseconds),
+            endMs = EventJson.Ms(result.EndMilliseconds),
+            elapsedMs = EventJson.Ms(result.ElapsedMilliseconds),
+            sampledCpu = new
+            {
+                availability = cpu.Availability.ToString(),
+                samples = cpu.Samples,
+                sampleIntervalMs = cpu.SampleIntervalMilliseconds,
+                onCpuMs = EventJson.Ms(cpu.OnCpuMilliseconds),
+                notObservedRunningMs = EventJson.Ms(cpu.NotObservedRunningMilliseconds),
+                selfFunctions = cpu.Exclusive.Select(DescribeFunction).ToList(),
+                totalFunctions = cpu.Inclusive.Select(DescribeFunction).ToList(),
+                note = cpu.Note,
+            },
+            phases = result.Phases.Count,
+            listedPhases = result.Phases.Take(limit).Select(phase => new
+            {
+                provider = phase.Provider,
+                name = phase.Name,
+                kind = phase.Kind.ToString(),
+                occurrences = phase.Occurrences,
+                clipped = phase.Clipped > 0 ? phase.Clipped : (int?)null,
+                exclusiveMs = EventJson.Ms(phase.ExclusiveMilliseconds),
+                inclusiveMs = EventJson.Ms(phase.InclusiveMilliseconds),
+                samples = phase.Samples,
+                sampledCpuMs = EventJson.Ms(phase.SampledCpuMilliseconds),
+            }).ToList(),
+            outsidePhases = new
+            {
+                ms = EventJson.Ms(result.Unphased.Milliseconds),
+                samples = result.Unphased.Samples,
+                sampledCpuMs = EventJson.Ms(result.Unphased.SampledCpuMilliseconds),
+            },
+            runtimeWaitMs = EventJson.Ms(result.RuntimeWaitMilliseconds),
+            cpuPreciseInterval = result.SchedulingIntervalId,
+            notes,
+        }, computed);
+
+        static object DescribeFunction(CpuFrameSamples frame) => new
+        {
+            function = frame.Frame,
+            module = frame.Module,
+            samples = frame.Samples,
+            ms = EventJson.Ms(frame.Ms),
+        };
     }
 
     // Says that only the first of a list's items are listed, for a computed text: ", the 30 with the most listed".
