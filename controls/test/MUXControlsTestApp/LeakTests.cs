@@ -805,17 +805,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 GC.Collect();
-                using var lowDrained = new global::System.Threading.ManualResetEventSlim(false);
+                var lowDrained = new global::System.Threading.Tasks.TaskCompletionSource<bool>(
+                    global::System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
                 RunOnUIThread.Execute(() =>
                 {
                     var dq = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-                    if (dq != null && dq.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => lowDrained.Set()))
-                    {
-                        return;
-                    }
-                    lowDrained.Set();
+                    Verify.IsNotNull(dq, "Expected a DispatcherQueue on the UI thread.");
+                    Verify.IsTrue(
+                        dq.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => lowDrained.TrySetResult(true)),
+                        "Failed to enqueue low-priority UI thread drain callback.");
                 });
-                lowDrained.Wait(TimeSpan.FromSeconds(5));
+                Verify.IsTrue(
+                    lowDrained.Task.Wait(TimeSpan.FromSeconds(5)),
+                    "Timed out waiting for low-priority UI thread drain.");
             }
         }
 
