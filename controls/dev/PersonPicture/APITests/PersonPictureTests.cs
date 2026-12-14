@@ -185,6 +185,51 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyInitialsHiddenWhenProfilePictureSet()
+        {
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var personPicture = new PersonPicture
+                    {
+                        Initials = "TT",
+                        Opacity = 0.5,
+                        ProfilePicture = new WriteableBitmap(16, 16)
+                    };
+                    Content = personPicture;
+                    Content.UpdateLayout();
+
+                    var initialsTextBlock = (TextBlock)VisualTreeUtils.FindVisualChildByName(personPicture, "InitialsTextBlock");
+                    Verify.IsNotNull(initialsTextBlock, "Expected InitialsTextBlock template part.");
+                    Verify.AreEqual(Visibility.Collapsed, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should be collapsed in Photo state so initials do not show behind the photo.");
+
+                    personPicture.ProfilePicture = null;
+                    Content.UpdateLayout();
+                    Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should be visible after clearing ProfilePicture.");
+                    Verify.AreEqual("TT", initialsTextBlock.Text);
+
+                    personPicture.ProfilePicture = new WriteableBitmap(16, 16);
+                    Content.UpdateLayout();
+                    Verify.AreEqual(Visibility.Collapsed, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should collapse again when ProfilePicture is re-applied.");
+
+                    personPicture.IsGroup = true;
+                    Content.UpdateLayout();
+                    Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should be visible in Group state.");
+                    Verify.AreEqual("\xE716", initialsTextBlock.Text);
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        [TestMethod]
         [TestProperty("TestPass:MaxOSVer", "22621")] // This test is currently failing on 23h2, hence stop at 22h2 which is 22621.
         public void VerifyPersonPictureVisualTree()
         {
