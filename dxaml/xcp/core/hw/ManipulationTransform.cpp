@@ -172,6 +172,7 @@ _Check_return_ HRESULT CreateManipulationTransformPropertySet(
 _Check_return_ HRESULT ConnectManipulationPropertySetToTransform(
     _In_ WUComp::ICompositionPropertySet *manipulationPropertySet,
     _In_ IUnknown* transform,
+    _In_opt_ IUnknown* secondaryTransform,
     float contentOffsetX,
     float contentOffsetY,
     _Outptr_ WUComp::ICompositionObject** manipulationTransformCO)
@@ -185,14 +186,29 @@ _Check_return_ HRESULT ConnectManipulationPropertySetToTransform(
         IFC_RETURN(transform->QueryInterface(IID_PPV_ARGS(legacyTransformCO.ReleaseAndGetAddressOf())));
     }
 
+    // With overpan suppression the content is drawn with secondary * primary (DManipDataWinRT::EnsureOverallContentPropertySet) and the secondary carries the pan and zoom.
+    Microsoft::WRL::ComPtr<WUComp::ICompositionObject> secondaryTransformCO;
+    if (secondaryTransform)
+    {
+        IFC_RETURN(secondaryTransform->QueryInterface(IID_PPV_ARGS(secondaryTransformCO.ReleaseAndGetAddressOf())));
+    }
+    WUComp::ICompositionObject* sourceCO = secondaryTransformCO ? secondaryTransformCO.Get() : legacyTransformCO.Get();
+
     wfn::Vector3 offset = { contentOffsetX, contentOffsetY, 0 };
     wfn::Matrix4x4 prependTransform = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, contentOffsetX, contentOffsetY, 0, 1 };
 
-    IFC_RETURN(ConnectAnimationWithOffset(manipulationPropertySetCO.Get(), legacyTransformCO.Get(), offset, L"Translation"));
-    IFC_RETURN(ConnectAnimationWithOffset(manipulationPropertySetCO.Get(), legacyTransformCO.Get(), offset, L"Pan"));
-    IFC_RETURN(ConnectAnimationWithOffset(manipulationPropertySetCO.Get(), legacyTransformCO.Get(), offset, L"CenterPoint"));
-    IFC_RETURN(ConnectAnimation(manipulationPropertySetCO.Get(), legacyTransformCO.Get(), L"Scale"));
-    IFC_RETURN(ConnectAnimationWithPrependTransform(manipulationPropertySetCO.Get(), legacyTransformCO.Get(), prependTransform, L"Matrix"));
+    IFC_RETURN(ConnectAnimationWithOffset(manipulationPropertySetCO.Get(), sourceCO, offset, L"Translation"));
+    IFC_RETURN(ConnectAnimationWithOffset(manipulationPropertySetCO.Get(), sourceCO, offset, L"Pan"));
+    IFC_RETURN(ConnectAnimationWithOffset(manipulationPropertySetCO.Get(), sourceCO, offset, L"CenterPoint"));
+    IFC_RETURN(ConnectAnimation(manipulationPropertySetCO.Get(), sourceCO, L"Scale"));
+    if (secondaryTransformCO)
+    {
+        IFC_RETURN(ConnectComplexAnimationWithPrependTransform(manipulationPropertySetCO.Get(), legacyTransformCO.Get(), secondaryTransformCO.Get(), prependTransform, L"Matrix"));
+    }
+    else
+    {
+        IFC_RETURN(ConnectAnimationWithPrependTransform(manipulationPropertySetCO.Get(), legacyTransformCO.Get(), prependTransform, L"Matrix"));
+    }
 
     *manipulationTransformCO = legacyTransformCO.Detach();
 

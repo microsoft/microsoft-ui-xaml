@@ -137,10 +137,12 @@ extends:
       parameters:
         pipelineKind: PR
         stageDisplayName: 'Build Test Infra'
-        # BuildMUX is CPU-bound: msbuild already runs /m with uncapped /MP, but the default
-        # OneBranch host is an 8-vCPU M8ms. Give it a 64-vCPU host to shorten this stage,
-        # which is the first half of this pipeline's critical path.
+        # BuildMUX is CPU-bound: the default OneBranch host is an 8-vCPU M8ms, so use a 64-vCPU
+        # D64 host to shorten this stage (the first half of the critical path), while bounding
+        # /m x /MP (12 x 4 <= 48 cl.exe workers) so peak commit stays within host RAM.
         buildHostSku: D64
+        msbuildMaxCpuCount: '12'
+        clMPCount: '4'
         buildScenarioApps: true
         MUXFinalRelease: ${{ parameters.MUXFinalRelease }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}

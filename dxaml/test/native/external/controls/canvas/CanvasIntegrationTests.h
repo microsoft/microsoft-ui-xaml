@@ -39,6 +39,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that we can successfully place elements in a Canvas at arbitrary locations.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ZIndexAboveMaximumIsRejected)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Canvas.SetZIndex rejects a value above 1000000 with E_INVALIDARG and keeps the previous ZIndex and drawing order, while 1000000 is accepted and moves the element above its later sibling.")
+        END_TEST_METHOD()
+
         //
         // Platform:Desktop
         //
