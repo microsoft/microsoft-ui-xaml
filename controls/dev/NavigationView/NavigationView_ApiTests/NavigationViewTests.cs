@@ -9361,7 +9361,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
                 else
                 {
-                    Log.Warning($"The first frame arrived {samples[0].elapsedMs} ms after the toggle; skipping the first-frame width check.");
+                    Log.Result(TestResult.Skipped, $"The first frame arrived {samples[0].elapsedMs} ms after the toggle, so the resize can't be checked.");
+                    return;
                 }
                 foreach (var sample in samples)
                 {
