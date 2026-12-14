@@ -60,6 +60,13 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(verdict.conclusion, "failure")
         self.assertIn("fork", verdict.summary)
 
+    def test_deleted_fork_is_rejected_and_repo_case_is_ignored(self):
+        deleted = self.run_intake(make_pr(repo="microsoft/microsoft-ui-xaml", headRepo=""))
+        self.assertEqual(deleted.conclusion, "failure")
+        self.assertIn("fork", deleted.summary)
+        same = self.run_intake(make_pr(repo="microsoft/microsoft-ui-xaml", headRepo="Microsoft/Microsoft-UI-Xaml"))
+        self.assertEqual(same.conclusion, "success")
+
     def test_fix_label_admits_without_agent_label(self):
         self.assertEqual(self.run_intake(make_pr(labels=("staging-fix",))).conclusion, "success")
 

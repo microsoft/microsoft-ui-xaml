@@ -12,12 +12,10 @@ from . import STAGING_BRANCH
 from .models import CheckVerdict, PipelineState
 
 CHECK_NAME = "staging-intake-policy"
-AGENT_LABEL = "agent-authored"
 TRUSTED_ASSOCIATIONS = {"MEMBER", "OWNER", "COLLABORATOR"}
 FIX_LABEL = "staging-fix"
 REVERT_LABEL = "revert"
 BYPASS_FREEZE_LABELS = {FIX_LABEL, REVERT_LABEL}
-ADMIT_LABELS = {AGENT_LABEL} | BYPASS_FREEZE_LABELS
 
 BVT_GLOBS = ["test/bvt/**"]
 PUBLIC_API_GLOBS = ["**/*.idl", "dxaml/xcp/dxaml/idl/**"]
@@ -122,7 +120,8 @@ def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: 
     if pr.get("baseRef") != staging:
         failures.append(f"Base branch must be {staging} (got {pr.get('baseRef')!r}).")
     repo = pr.get("repo") or ""
-    if repo and pr.get("headRepo") and pr["headRepo"] != repo:
+    # A deleted fork reports no head repository; treat anything that isn't this repo as a fork.
+    if repo and (pr.get("headRepo") or "").lower() != repo.lower():
         failures.append("PRs into staging must come from a branch in this repository, not a fork.")
     if not (pr.get("authorAllowlisted") or str(pr.get("authorAssociation", "")).upper() in TRUSTED_ASSOCIATIONS):
         failures.append(f"Author {pr.get('author')!r} is not a repository member, collaborator or allowlisted "
