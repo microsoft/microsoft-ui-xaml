@@ -396,11 +396,29 @@ CControl::ApplyTemplate(_Out_ bool& fAddedVisuals)
     // ApplyTemplate fallback behavior.
     if (OptionalChangeState::IsOptimizeApplyStylesEnabled() && m_fCreationCompleteCalled)
     {
-        IFC_RETURN(EnsureInitialStyleApplied());
-        IFC_RETURN(EnsureBuiltInStyleApplied());
+        IFC_RETURN(EnsureStylesApplied());
     }
 
     IFC_RETURN(CFrameworkElement::ApplyTemplate(fAddedVisuals));
+
+    return S_OK;
+}
+
+//-------------------------------------------------------------------------
+//
+//  Function:   CControl::EnsureStylesApplied
+//
+//  Synopsis:   Applies the effective (explicit or implicit) style and then the
+//              built-in style now, if they haven't been applied yet, in the
+//              same order as CreationComplete. Normally a control that isn't
+//              live yet gets them when it enters the live tree.
+//
+//-------------------------------------------------------------------------
+_Check_return_ HRESULT
+CControl::EnsureStylesApplied()
+{
+    IFC_RETURN(EnsureInitialStyleApplied());
+    IFC_RETURN(EnsureBuiltInStyleApplied());
 
     return S_OK;
 }
