@@ -85,8 +85,15 @@ PropertyProviderPropertyAccess::CreateInstance(
         }
     }
 
-    // Translate to a primitive WinRT type (int, string, ..., object).
-    IFC_RETURN(MetadataAPI::GetPrimitiveClassInfo(pPropertyType, &pPropertyType))
+    // Translate to a primitive WinRT type (int, string, ..., object). Keep a Nullable<T> (IReference<T>) of a
+    // primitive T, so a TwoWay binding converts the value it writes back to T (DynamicValueConverter::ConvertBack).
+    const CClassInfo* pBoxedType = pPropertyType ? MetadataAPI::TryGetBoxedType(pPropertyType) : nullptr;
+    const CClassInfo* pPrimitiveBoxedType = nullptr;
+    IFC_RETURN(MetadataAPI::GetPrimitiveClassInfo(pBoxedType, &pPrimitiveBoxedType));
+    if (pPrimitiveBoxedType->GetIndex() == KnownTypeIndex::Object)
+    {
+        IFC_RETURN(MetadataAPI::GetPrimitiveClassInfo(pPropertyType, &pPropertyType));
+    }
 
     ctl::ComPtr<PropertyProviderPropertyAccess> spResult;
     IFC_RETURN(ctl::make<PropertyProviderPropertyAccess>(&spResult));

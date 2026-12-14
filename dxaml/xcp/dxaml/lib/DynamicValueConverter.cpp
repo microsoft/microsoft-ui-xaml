@@ -111,6 +111,12 @@ DynamicValueConverter::ConvertBack(
 
     if (!PropertyValue::IsNullOrEmpty(pTarget))
     {
+        // A Nullable<T> (IReference<T>) source property takes a T value, so convert to T.
+        if (const CClassInfo* pBoxedType = MetadataAPI::TryGetBoxedType(pSourceType))
+        {
+            pSourceType = pBoxedType;
+        }
+
         // Use the type of the value to establish the converter.
         IFC(MetadataAPI::GetClassInfoFromObject_ResolveWinRTPropertyOtherType(pTarget, &pTargetType));
         if (MetadataAPI::IsAssignableFrom(pSourceType, pTargetType))
