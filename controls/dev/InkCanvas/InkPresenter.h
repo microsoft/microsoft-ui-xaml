@@ -1,4 +1,4 @@
-// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -656,9 +656,10 @@ public:
     struct StencilState { bool hasRuler{}; bool isRulerVisible{}; bool isProtractorVisible{}; };
     StencilState GetStencilState() const noexcept;
 
-    // Internal. Record an IsVisible set through a stencil mirror in the cache GetStencilState reads.
-    void NoteRulerVisibility(bool isVisible) noexcept;
-    void NoteProtractorVisibility(bool isVisible) noexcept;
+    // Internal. Called on the ink thread right after a stencil mirror set the OS stencil's IsVisible, so the cache
+    // GetStencilState reads follows the ink thread's order of stencil changes.
+    void OnInkThreadRulerVisibilitySet(bool isVisible) noexcept;
+    void OnInkThreadProtractorVisibilitySet(bool isVisible) noexcept;
 
     // Internal (not on the winmd surface). Fire our StrokesCollected/StrokesErased events on the UI
     // thread. Called from the stroke-forwarding lambdas after the (agile) strokes have been
@@ -725,12 +726,23 @@ private:
     inking::InkPresenterRuler m_inkRuler{ nullptr };
     inking::InkPresenterProtractor m_inkProtractor{ nullptr };
 
-    // Any-thread cache of the stencils' existence and visibility, read by GetStencilState. Written when a MUXC
-    // path creates a stencil or sets its IsVisible (the toolbar on the UI thread, the app's mirrors on any thread).
-    std::atomic<bool> m_hasRuler{ false };
-    std::atomic<bool> m_isRulerVisible{ false };
-    std::atomic<bool> m_hasProtractor{ false };
-    std::atomic<bool> m_isProtractorVisible{ false };
+    // Any-thread cache of a stencil's existence and visibility, read by GetStencilState. SetRulerEnabled /
+    // SetProtractorEnabled write it on the caller's thread and queue the OS change; a mirror's IsVisible writes it
+    // on the ink thread after the OS change, and only when none of those queued changes is still to run (that change
+    // runs later on the same FIFO ink queue and its value, already in the cache, wins). So the cache ends at the
+    // value the OS stencil ends at.
+    struct StencilCache
+    {
+        bool exists{};
+        bool isVisible{};
+        uint32_t pendingRequests{};
+    };
+    mutable std::mutex m_stencilCacheLock;
+    StencilCache m_rulerCache;
+    StencilCache m_protractorCache;
+
+    void QueueStencilVisibility(StencilCache InkPresenter::* cache, bool enabled, std::function<void(inking::InkPresenter const&)> workItem);
+    void OnInkThreadStencilVisibilitySet(StencilCache& cache, bool isVisible) noexcept;
 
     // UI-thread: the InkToolbar's stencil mirrors (GetRulerMirror / GetProtractorMirror). A mirror holds this
     // presenter weakly, so keeping it here makes no cycle.
@@ -822,20 +834,22 @@ public:
     bool IsVisible() const { return OnInkThread([](auto const& os) { return os.IsVisible(); }); }
     void IsVisible(bool value)
     {
-        OnInkThread([value](auto const& os) { os.IsVisible(value); });
-        // Keep the presenter's stencil-state cache (read by InkToolbar without waiting for the ink thread) current.
-        if (auto presenter = m_presenter.get())
+        // Update the presenter's stencil-state cache (read by InkToolbar without waiting for the ink thread) in the
+        // same ink-thread work item as the OS change, so it is ordered with every other change to this stencil.
+        auto presenter = m_presenter.get();
+        auto impl = presenter ? winrt::get_self<::InkPresenter>(presenter) : nullptr;
+        OnInkThread([value, impl](auto const& os)
         {
-            auto impl = winrt::get_self<::InkPresenter>(presenter);
+            os.IsVisible(value);
             if constexpr (std::is_same_v<Stencil, inking::InkPresenterRuler>)
             {
-                impl->NoteRulerVisibility(value);
+                impl->OnInkThreadRulerVisibilitySet(value);
             }
             else
             {
-                impl->NoteProtractorVisibility(value);
+                impl->OnInkThreadProtractorVisibilitySet(value);
             }
-        }
+        });
     }
     INK_STENCIL_PROPERTY(winrt::Windows::UI::Color, BackgroundColor)
     INK_STENCIL_PROPERTY(winrt::Windows::UI::Color, ForegroundColor)

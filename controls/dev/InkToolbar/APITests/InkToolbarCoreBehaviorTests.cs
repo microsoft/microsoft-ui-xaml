@@ -1,4 +1,4 @@
-// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using Common;
@@ -1124,6 +1124,54 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() => toolbar.IsRulerButtonChecked = false);
             WaitForStencilVisibility(presenterA, () => rulerButton.Ruler?.IsVisible, false, "Unchecking the ruler button should hide the ruler.");
+        }
+
+        // Retargeting from a canvas showing a stencil to another canvas showing one: the stencil button is already checked,
+        // so the toolbar has to show the new presenter's stencil itself and expose it rather than leave Ruler / Protractor
+        // null.
+        [TestMethod]
+        public void InkToolbarStencilButtonExposesStencilWhenRetargetingBetweenShownStencils()
+        {
+            InkCanvas canvasA = null;
+            var toolbar = LoadToolbar(null, c => canvasA = c);
+            if (toolbar == null) { return; }
+
+            var dropDown = GetStencilDropDown(toolbar);
+            if (dropDown == null) { return; }
+            var stencil = dropDown.Stencil;
+
+            InkCanvas canvasB = null;
+            InkPresenter presenterA = null, presenterB = null;
+            RunOnUIThread.Execute(() =>
+            {
+                canvasB = new InkCanvas { Width = 400, Height = 200 };
+                (canvasA.Parent as Panel)?.Children.Add(canvasB);
+                Content.UpdateLayout();
+                presenterA = canvasA.InkPresenter;
+                presenterB = canvasB.InkPresenter;
+            });
+            IdleSynchronizer.Wait();
+            if (presenterA == null || presenterB == null) { return; }
+
+            RunOnUIThread.Execute(() => toolbar.IsStencilButtonChecked = true);
+            WaitForStencilVisibility(presenterA, () => stencil.Ruler?.IsVisible, true, "The ruler should be shown on canvas A.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                // The app shows a protractor on canvas B itself.
+                var appProtractor = new InkPresenterProtractor(presenterB);
+                appProtractor.Radius = 123;
+                appProtractor.IsVisible = true;
+
+                toolbar.TargetInkCanvas = canvasB;
+                Verify.IsTrue(toolbar.IsStencilButtonChecked, "The stencil button should stay on for the protractor on canvas B.");
+                Verify.AreEqual(true, stencil.IsChecked, "The stencil button should stay checked.");
+                Verify.AreEqual(InkToolbarStencilKind.Protractor, stencil.SelectedStencil, "The shown protractor should be the selected stencil.");
+                Verify.IsNotNull(stencil.Protractor, "The stencil button should expose canvas B's protractor.");
+                Verify.AreEqual(123.0, stencil.Protractor.Radius, "The exposed protractor should front canvas B's protractor.");
+                Verify.IsNull(stencil.Ruler, "Canvas A's ruler should no longer be exposed.");
+            });
+            WaitForStencilVisibility(presenterB, () => stencil.Protractor?.IsVisible, true, "Canvas B's protractor should stay shown.");
         }
 
         // App-constructed stencil mirrors (UWP: new InkPresenterRuler(inkCanvas.InkPresenter)) round-trip their properties,

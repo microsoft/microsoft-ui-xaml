@@ -1,4 +1,4 @@
-// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 // ============================================================================================
@@ -1674,6 +1674,13 @@ void InkToolbar::UpdateRulerButtonState()
                 isRulerVisible = state.isRulerVisible;
             }
         }
+
+        // Setting the ruler can run app code (a property-changed callback) that retargets the toolbar; the nested
+        // target change has already set the button for the new target.
+        if (GetInkPresenter() != proxy)
+        {
+            return;
+        }
     }
 
     SetButtonCheck(rulerToggle, isRulerVisible);
@@ -1693,9 +1700,25 @@ void InkToolbar::UpdateStencilButtonState()
 
     if (isStencilVisible)
     {
+        auto proxy = GetInkPresenter();
+        const bool wasChecked = IsStencilButtonChecked();
         stencilButton.SelectedStencil(kind);
+        if (GetInkPresenter() != proxy)
+        {
+            return;
+        }
         SetButtonCheck(stencilButton.as<muxcp::ToggleButton>(), true);
-        IsStencilButtonChecked(true);
+        if (wasChecked)
+        {
+            // Already checked (e.g. retargeting from a canvas that also showed a stencil): setting
+            // IsStencilButtonChecked would not raise the change that shows the stencil, so show it here. This sets
+            // Ruler / Protractor (cleared on retarget) to the new presenter's stencil.
+            ShowSingleStencil(stencilButton, kind);
+        }
+        else
+        {
+            IsStencilButtonChecked(true);
+        }
     }
     else
     {

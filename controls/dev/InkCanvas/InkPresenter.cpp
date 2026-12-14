@@ -1,4 +1,4 @@
-// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
@@ -1336,18 +1336,9 @@ void InkPresenter::RaiseStrokesErased(winrt::Windows::Foundation::Collections::I
 // this call (InkToolbar's button state) sees it without waiting for the queued work.
 void InkPresenter::SetRulerEnabled(bool enabled)
 {
-    if (enabled)
-    {
-        m_hasRuler = true;
-    }
-    if (m_hasRuler)
-    {
-        m_isRulerVisible = enabled;
-    }
-
     // Capture a strong ref to this proxy (rather than raw 'this') so the m_inkRuler member
     // stays alive for the duration of the async ink-thread work item.
-    QueueInkPresenterWorkItem(
+    QueueStencilVisibility(&InkPresenter::m_rulerCache, enabled,
         [strongThis = get_strong(), enabled](inking::InkPresenter const& presenter)
         {
             if (enabled && !strongThis->m_inkRuler)
@@ -1364,16 +1355,7 @@ void InkPresenter::SetRulerEnabled(bool enabled)
 // Shows/hides the protractor stencil. Mirrors SetRulerEnabled.
 void InkPresenter::SetProtractorEnabled(bool enabled)
 {
-    if (enabled)
-    {
-        m_hasProtractor = true;
-    }
-    if (m_hasProtractor)
-    {
-        m_isProtractorVisible = enabled;
-    }
-
-    QueueInkPresenterWorkItem(
+    QueueStencilVisibility(&InkPresenter::m_protractorCache, enabled,
         [strongThis = get_strong(), enabled](inking::InkPresenter const& presenter)
         {
             if (enabled && !strongThis->m_inkProtractor)
@@ -1387,6 +1369,76 @@ void InkPresenter::SetProtractorEnabled(bool enabled)
         });
 }
 
+void InkPresenter::QueueStencilVisibility(
+    StencilCache InkPresenter::* cache,
+    bool enabled,
+    std::function<void(inking::InkPresenter const&)> workItem)
+{
+    {
+        std::lock_guard lock(m_stencilCacheLock);
+        auto& entry = this->*cache;
+        if (enabled)
+        {
+            entry.exists = true;
+        }
+        if (entry.exists)
+        {
+            entry.isVisible = enabled;
+        }
+        ++entry.pendingRequests;
+    }
+
+    // Counts the request as done once its work item has run on the ink thread, or when the work item is dropped
+    // without running (no OS presenter, or the queue rejected it), so a mirror's later IsVisible is not ignored.
+    struct PendingRequest
+    {
+        winrt::com_ptr<InkPresenter> owner;
+        StencilCache InkPresenter::* cache;
+        bool completed{};
+
+        void Complete() noexcept
+        {
+            if (!completed)
+            {
+                completed = true;
+                std::lock_guard lock(owner->m_stencilCacheLock);
+                --((owner.get())->*cache).pendingRequests;
+            }
+        }
+        ~PendingRequest() { Complete(); }
+    };
+    auto pending = std::make_shared<PendingRequest>();
+    pending->owner = get_strong();
+    pending->cache = cache;
+
+    QueueInkPresenterWorkItem(
+        [workItem = std::move(workItem), pending = std::move(pending)](inking::InkPresenter const& presenter)
+        {
+            auto complete = wil::scope_exit([&pending]() noexcept { pending->Complete(); });
+            workItem(presenter);
+        });
+}
+
+void InkPresenter::OnInkThreadStencilVisibilitySet(StencilCache& cache, bool isVisible) noexcept
+{
+    std::lock_guard lock(m_stencilCacheLock);
+    cache.exists = true;
+    if (cache.pendingRequests == 0)
+    {
+        cache.isVisible = isVisible;
+    }
+}
+
+void InkPresenter::OnInkThreadRulerVisibilitySet(bool isVisible) noexcept
+{
+    OnInkThreadStencilVisibilitySet(m_rulerCache, isVisible);
+}
+
+void InkPresenter::OnInkThreadProtractorVisibilitySet(bool isVisible) noexcept
+{
+    OnInkThreadStencilVisibilitySet(m_protractorCache, isVisible);
+}
+
 bool InkPresenter::EnsureRuler()
 {
     bool created = false;
@@ -1397,9 +1449,11 @@ bool InkPresenter::EnsureRuler()
             {
                 if (!strongThis->m_inkRuler)
                 {
+                    // A new OS stencil starts hidden, which the cache already says, so only record that it exists.
+                    // Leaving the visibility alone keeps a newer SetRulerEnabled's cached value.
                     strongThis->m_inkRuler = inking::InkPresenterRuler(presenter);
-                    strongThis->m_isRulerVisible = strongThis->m_inkRuler.IsVisible();
-                    strongThis->m_hasRuler = true;
+                    std::lock_guard lock(strongThis->m_stencilCacheLock);
+                    strongThis->m_rulerCache.exists = true;
                 }
                 created = true;
             },
@@ -1427,8 +1481,8 @@ bool InkPresenter::EnsureProtractor()
                 if (!strongThis->m_inkProtractor)
                 {
                     strongThis->m_inkProtractor = inking::InkPresenterProtractor(presenter);
-                    strongThis->m_isProtractorVisible = strongThis->m_inkProtractor.IsVisible();
-                    strongThis->m_hasProtractor = true;
+                    std::lock_guard lock(strongThis->m_stencilCacheLock);
+                    strongThis->m_protractorCache.exists = true;
                 }
                 created = true;
             },
@@ -1464,23 +1518,12 @@ muxc::InkPresenterProtractor InkPresenter::GetProtractorMirror()
 
 InkPresenter::StencilState InkPresenter::GetStencilState() const noexcept
 {
+    std::lock_guard lock(m_stencilCacheLock);
     StencilState state;
-    state.hasRuler = m_hasRuler;
-    state.isRulerVisible = m_isRulerVisible;
-    state.isProtractorVisible = m_isProtractorVisible;
+    state.hasRuler = m_rulerCache.exists;
+    state.isRulerVisible = m_rulerCache.isVisible;
+    state.isProtractorVisible = m_protractorCache.isVisible;
     return state;
-}
-
-void InkPresenter::NoteRulerVisibility(bool isVisible) noexcept
-{
-    m_hasRuler = true;
-    m_isRulerVisible = isVisible;
-}
-
-void InkPresenter::NoteProtractorVisibility(bool isVisible) noexcept
-{
-    m_hasProtractor = true;
-    m_isProtractorVisible = isVisible;
 }
 
 // ---------------------------------------------------------------------------
