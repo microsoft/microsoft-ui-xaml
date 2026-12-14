@@ -542,6 +542,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(BindingTransfersValuesOfNullableCustomProperties)
+                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} between IReference<DateTime> and IReference<Boolean> dependency properties of a custom control copies the source values to the target, copies a value set on the target back to the source, and still copies null to the target.")
+            END_TEST_METHOD()
+
         private:
         };
 

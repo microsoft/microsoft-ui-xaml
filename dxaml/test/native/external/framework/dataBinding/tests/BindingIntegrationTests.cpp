@@ -22,6 +22,9 @@
 #include <DataStructureHolder.h>
 #include <CustomTypeMetadataProvider.h>
 #include <Converter.h>
+#include <XamlMetadataProviderOverrider.h>
+#include <NullablePropertiesButton.h>
+#include "CustomTypes.XamlTypeInfo.g.h"
 #include "..\..\FrameworkTestHelpers.h"
 
 using namespace Platform;
@@ -7746,6 +7749,76 @@ namespace Framework { namespace DataBinding {
         VERIFY_IS_TRUE(targetTagWasSet);
         VERIFY_IS_TRUE(tagIsBindingValue);
         VERIFY_IS_TRUE(hasBindingExpression);
+    }
+
+    void BindingIntegrationTests::BindingTransfersValuesOfNullableCustomProperties()
+    {
+        TestCleanupWrapper cleanup;
+
+        // 2019-01-01T00:00:00Z and 2020-06-15T00:00:00Z in 100 ns ticks since 1601-01-01.
+        const int64 firstTicks = 131907744000000000LL;
+        const int64 secondTicks = 132366528000000000LL;
+
+        std::unique_ptr<XamlMetadataProviderOverrider> provider;
+        NullablePropertiesButton^ source = nullptr;
+        NullablePropertiesButton^ target = nullptr;
+        auto resetDPs = wil::scope_exit([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                source = nullptr;
+                target = nullptr;
+                NullablePropertiesButton::ResetDPs();
+                provider.reset();
+            });
+        });
+
+        RunOnUIThread([&]()
+        {
+            provider.reset(new XamlMetadataProviderOverrider(ref new MetadataProvider));
+            NullablePropertiesButton::InitDPs();
+
+            DateTime first;
+            first.UniversalTime = firstTicks;
+            source = ref new NullablePropertiesButton();
+            source->NullableDateTime = first;
+            source->NullableBoolean = false;
+
+            auto root = safe_cast<StackPanel^>(XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"    xmlns:local='using:Tests.Native.External.Framework'>"
+                L"  <local:NullablePropertiesButton"
+                L"      NullableDateTime='{Binding NullableDateTime, Mode=TwoWay}'"
+                L"      NullableBoolean='{Binding NullableBoolean, Mode=TwoWay}' />"
+                L"</StackPanel>"));
+            target = safe_cast<NullablePropertiesButton^>(root->Children->GetAt(0));
+            root->DataContext = source;
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Source to target: the target gets the source's IReference<DateTime> and IReference<Boolean> values.");
+            VERIFY_IS_NOT_NULL(target->NullableDateTime);
+            VERIFY_ARE_EQUAL(firstTicks, target->NullableDateTime->Value.UniversalTime);
+            VERIFY_IS_NOT_NULL(target->NullableBoolean);
+            VERIFY_IS_FALSE(target->NullableBoolean->Value);
+
+            LOG_OUTPUT(L"Target to source: a value set on the target is written back to the source.");
+            DateTime second;
+            second.UniversalTime = secondTicks;
+            target->NullableDateTime = second;
+            target->NullableBoolean = true;
+            VERIFY_IS_NOT_NULL(source->NullableDateTime);
+            VERIFY_ARE_EQUAL(secondTicks, source->NullableDateTime->Value.UniversalTime);
+            VERIFY_IS_NOT_NULL(source->NullableBoolean);
+            VERIFY_IS_TRUE(source->NullableBoolean->Value);
+
+            LOG_OUTPUT(L"Source to target: null is copied to the target.");
+            source->NullableDateTime = nullptr;
+            VERIFY_IS_NULL(target->NullableDateTime);
+        });
     }
 
 } } } } } }
