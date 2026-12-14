@@ -150,6 +150,88 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CodeGenerator_CSharpDecimalCreateFromString()
+        {
+            // GH #10776: DecimalProp='10.5' is created at runtime through the generated XamlUserType for
+            // System.Decimal, so that type needs a CreateFromString that returns a System.Decimal.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+    <dll:DecimalHolder DecimalProp='10.5' NullableDecimalProp='-1e2' />
+</Page>";
+
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.LoadUserDll);
+            TypeInfoCollector collector = _testHelper.CollectTypes(xaml, schema);
+            CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest),
+                "CSharpDecimalCreateFromString");
+
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateTypeInfo(
+                false,
+                collector.SchemaInfo,
+                context.ProjectInfo,
+                new ClassName("MyNamespace.App"),
+                CodeGenLanguage.CSharp);
+
+            string code = string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+            Match decimalCase = Regex.Match(code, @"case \d+:\s*//\s*System\.Decimal[ \t]*\r?\n(?<body>[\s\S]*?)break;");
+            Assert.IsTrue(decimalCase.Success, "No System.Decimal type entry:" + Environment.NewLine + code);
+            Match nullableCase = Regex.Match(code, @"case \d+:\s*//[^\r\n]*`1<[^\r\n]*Decimal>[ \t]*\r?\n(?<body>[\s\S]*?)break;");
+            Assert.IsTrue(nullableCase.Success, "No Nullable<System.Decimal> type entry:" + Environment.NewLine + code);
+            StringAssert.Contains(nullableCase.Groups["body"].Value, @"userType.SetBoxedType(GetXamlTypeByName(""System.Decimal""));");
+
+            Match createFromString = Regex.Match(decimalCase.Groups["body"].Value, @"userType\.CreateFromStringMethod = (?<method>[^\r\n]+);");
+            Assert.IsTrue(createFromString.Success, "System.Decimal has no CreateFromStringMethod:" + Environment.NewLine + decimalCase.Value);
+
+            string harness = @"
+namespace Harness
+{
+    public delegate object CreateFromStringMethod(string input);
+    public static class DecimalType
+    {
+        public static CreateFromStringMethod CreateFromStringMethod = " + createFromString.Groups["method"].Value + @";
+    }
+}";
+            CSharpCompilation compilation = CSharpCompilation.Create(
+                "DecimalCreateFromStringHarness",
+                new[] { CSharpSyntaxTree.ParseText(harness) },
+                new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            System.Reflection.Assembly assembly;
+            using (var stream = new System.IO.MemoryStream())
+            {
+                Microsoft.CodeAnalysis.Emit.EmitResult result = compilation.Emit(stream);
+                Assert.IsTrue(result.Success, string.Join(Environment.NewLine, result.Diagnostics) + Environment.NewLine + harness);
+                assembly = System.Reflection.Assembly.Load(stream.ToArray());
+            }
+
+            Delegate method = (Delegate)assembly.GetType("Harness.DecimalType").GetField("CreateFromStringMethod").GetValue(null);
+            CultureInfo savedCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                // XAML text is culture invariant: "10.5" is ten and a half even where ',' is the decimal separator.
+                CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+                Action<string, decimal> assertDecimal = (input, expected) =>
+                {
+                    object value = method.DynamicInvoke(input);
+                    Assert.IsInstanceOfType(value, typeof(decimal), $"CreateFromString(\"{input}\")");
+                    Assert.AreEqual(expected, (decimal)value, $"CreateFromString(\"{input}\")");
+                };
+                assertDecimal("10", 10m);
+                assertDecimal("10.5", 10.5m);
+                assertDecimal(" -1e2 ", -100m);
+                assertDecimal("0.1", 0.1m);
+                assertDecimal("79228162514264337593543950335", decimal.MaxValue);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = savedCulture;
+            }
+        }
+
+        [TestMethod]
         public void CodeGenerator_NormalUsage()
         {
             string xaml = @"

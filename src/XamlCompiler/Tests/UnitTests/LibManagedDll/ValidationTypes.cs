@@ -102,6 +102,12 @@ namespace LibManagedDll
         public ulong UInt64Prop { get; set; }
     }
 
+    public class DecimalHolder
+    {
+        public decimal DecimalProp { get; set; }
+        public decimal? NullableDecimalProp { get; set; }
+    }
+
     [ContentPropertyAttribute(Name = "Something")]
     public class GoodCpaClass : Control
     {

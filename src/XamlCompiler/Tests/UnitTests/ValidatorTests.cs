@@ -553,6 +553,30 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CanAssignTextToDecimalProperties()
+        {
+            // GH #10776: text on a System.Decimal (or Nullable<Decimal>) property must not raise WMC0055.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+    <Grid>
+        <Button>
+            <dll:DecimalHolder
+                DecimalProp='10.5'
+                NullableDecimalProp='-1e2' />
+        </Button>
+    </Grid>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+
+            string[] expectedErrors = { };
+            string result = _testHelper.MatchErrors(validator, expectedErrors, null);
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
         public void WMC0060_XamlValidationDictionaryKeyError()
         {
             string xaml = @"
