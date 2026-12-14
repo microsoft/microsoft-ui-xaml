@@ -2067,6 +2067,7 @@ public:
     bool HasSharedManipulationTransform(bool targetsClip);
     void PrepareForSecondaryCurveUpdate(bool targetsClip);
     IUnknown* GetSharedPrimaryContentTransform() const;
+    IUnknown* GetSharedSecondaryContentTransform() const;
     float GetDirectManipulationContentOffsetX() const;
     float GetDirectManipulationContentOffsetY() const;
 
