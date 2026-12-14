@@ -4,6 +4,7 @@
 using Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common;
 using Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common.Mocks;
 using MUXControlsTestApp.Utilities;
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -286,6 +287,102 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.IsGreaterThanOrEqual(pool.TryGetCount, 1, "The repeater asks the override for an element.");
                 Content = null;
             });
+        }
+
+        // GH #10488. Scenario: an ItemsRepeater uses a DataTemplate as its ItemTemplate, and removing items recycles
+        //           their elements into the RecyclePool that is attached to the DataTemplate. The test compares native
+        //           reference counts while the elements are in the pool with the counts after they are taken out.
+        // Expected: the pool holds no references to the repeater or to the recycled elements, which stay alive
+        //           because they are still the repeater's children. The recycled elements are reused when items come back.
+        // A failure means: the DataTemplate's pool keeps the repeater and its elements alive. In an app without a
+        //           .NET garbage collector (C++/WinRT), the cycles DataTemplate -> pool -> repeater -> ItemTemplate
+        //           -> DataTemplate and DataTemplate -> pool -> element -> origin template -> DataTemplate are never
+        //           broken, so every page that used the repeater leaks its repeater and item elements.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a DataTemplate's RecyclePool does not keep the ItemsRepeater or its recycled elements alive.")]
+        public void VerifyRecyclePoolDoesNotKeepOwnerOrOwnedElementsAlive()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                const int itemCount = 5;
+                var template = (DataTemplate)XamlReader.Load(
+                    "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>");
+                var data = new ObservableCollection<string>(Enumerable.Range(0, itemCount).Select(i => "Item #" + i));
+                var repeater = new ItemsRepeater() { ItemsSource = data, ItemTemplate = template };
+                Content = repeater;
+                Content.UpdateLayout();
+
+                var elements = Enumerable.Range(0, itemCount).Select(i => repeater.TryGetElement(i)).ToArray();
+                Verify.IsTrue(elements.All(e => e != null), "All items are realized.");
+
+                data.Clear();
+                Content.UpdateLayout();
+                var pool = RecyclePool.GetPoolInstance(template);
+                Verify.IsNotNull(pool, "Recycling created a pool on the DataTemplate.");
+                Verify.AreEqual(itemCount, VisualTreeHelper.GetChildrenCount(repeater), "Recycled elements stay in the repeater's Children.");
+
+                int repeaterRefsWithPooledElements = GetNativeRefCount(repeater);
+                int[] elementRefsInPool = elements.Select(GetNativeRefCount).ToArray();
+
+                var pooledElements = Enumerable.Range(0, itemCount).Select(i => pool.TryGetElement(string.Empty, repeater)).ToArray();
+                Verify.IsNull(pool.TryGetElement(string.Empty, repeater), "The pool held exactly the recycled elements.");
+                Verify.IsTrue(elements.All(e => pooledElements.Contains(e)), "Every recycled element was in the pool.");
+
+                int repeaterRefsWithEmptyPool = GetNativeRefCount(repeater);
+                Log.Comment($"ItemsRepeater references: {repeaterRefsWithPooledElements} with {itemCount} elements in the pool, {repeaterRefsWithEmptyPool} with an empty pool.");
+                Verify.AreEqual(repeaterRefsWithEmptyPool, repeaterRefsWithPooledElements, "The RecyclePool must not hold references to the ItemsRepeater that owns the recycled elements.");
+                for (int i = 0; i < itemCount; i++)
+                {
+                    int elementRefsOutOfPool = GetNativeRefCount(elements[i]);
+                    Log.Comment($"Element {i} references: {elementRefsInPool[i]} in the pool, {elementRefsOutOfPool} out of the pool.");
+                    Verify.AreEqual(elementRefsOutOfPool, elementRefsInPool[i], $"The RecyclePool must not hold a reference to recycled element {i}, which its owner still contains.");
+                }
+
+                foreach (var element in pooledElements)
+                {
+                    pool.PutElement(element, string.Empty, repeater);
+                }
+                for (int i = 0; i < itemCount; i++)
+                {
+                    data.Add("New item #" + i);
+                }
+                Content.UpdateLayout();
+                for (int i = 0; i < itemCount; i++)
+                {
+                    var element = (TextBlock)repeater.TryGetElement(i);
+                    Verify.IsTrue(elements.Contains(element), $"Item {i} reuses a recycled element.");
+                    Verify.AreEqual("New item #" + i, element.Text);
+                }
+                Verify.AreEqual(itemCount, VisualTreeHelper.GetChildrenCount(repeater), "No new elements were created.");
+
+                Content = null;
+            });
+        }
+
+        // Scenario: put an element in a RecyclePool without an owner and drop every other reference to it.
+        // Expected: the pool keeps the element and returns it.
+        // A failure means: the pool lost an element that nothing else was keeping alive.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a RecyclePool keeps elements that are put without an owner.")]
+        public void VerifyRecyclePoolKeepsElementsWithoutOwner()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var pool = new RecyclePool();
+                var element = new Button();
+                int elementRefs = GetNativeRefCount(element);
+                pool.PutElement(element, "Key");
+                Verify.IsGreaterThan(GetNativeRefCount(element), elementRefs, "The pool holds a reference to an element without an owner.");
+                Verify.AreSame(element, pool.TryGetElement("Key"));
+            });
+        }
+
+        // Returns the native reference count of a projected WinRT object.
+        private static int GetNativeRefCount(object value)
+        {
+            IntPtr pointer = ((WinRT.IWinRTObject)value).NativeObject.ThisPtr;
+            Marshal.AddRef(pointer);
+            return Marshal.Release(pointer);
         }
 
         private partial class CountingRecyclePool : RecyclePool
