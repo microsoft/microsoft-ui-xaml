@@ -9554,7 +9554,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static List<(double width, double farEdgeOffset, double elapsedMs)> SampleContentDuringPaneTransition(NavigationView navView, SplitView splitView, FrameworkElement contentRoot, bool open, FlowDirection flowDirection)
         {
             var samples = new List<(double width, double farEdgeOffset, double elapsedMs)>();
-            var sinceToggle = new System.Diagnostics.Stopwatch();
+            var sinceToggle = new global::System.Diagnostics.Stopwatch();
             using var completed = new ManualResetEvent(false);
             VisualStateGroup displayModeStates = null;
             string targetState = open ? "OpenInlineLeft" : "ClosedCompactLeft";
