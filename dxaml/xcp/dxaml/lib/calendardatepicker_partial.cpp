@@ -470,7 +470,18 @@ _Check_return_ HRESULT CalendarDatePicker::FormatDate()
                 ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatter> spDateFormatter;
 
                 IFC_RETURN(ctl::GetActivationFactory(wrl_wrappers::HStringReference(RuntimeClass_Windows_Globalization_DateTimeFormatting_DateTimeFormatter).Get(), &spDateTimeFormatterStatics));
-                IFC_RETURN(spDateTimeFormatterStatics->get_ShortDate(&spDateFormatter));
+
+                // The user's short date format is a user setting and can be one that
+                // DateTimeFormatter rejects. Fall back to a fixed template instead of failing.
+                if (FAILED(spDateTimeFormatterStatics->get_ShortDate(&spDateFormatter)))
+                {
+                    ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatterFactory> spFormatterFactory;
+
+                    IFC_RETURN(spDateTimeFormatterStatics.As(&spFormatterFactory));
+                    IFC_RETURN(spFormatterFactory->CreateDateTimeFormatter(
+                        wrl_wrappers::HStringReference(L"year month day").Get(),
+                        spDateFormatter.ReleaseAndGetAddressOf()));
+                }
                 IFC_RETURN(spDateFormatter->Format(date, dateAsString.GetAddressOf()));
             }
         }
