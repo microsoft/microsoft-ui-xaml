@@ -1126,6 +1126,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             WaitForStencilVisibility(presenterA, () => rulerButton.Ruler?.IsVisible, false, "Unchecking the ruler button should hide the ruler.");
         }
 
+        // App-constructed stencil mirrors (UWP: new InkPresenterRuler(inkCanvas.InkPresenter)) round-trip their properties,
+        // and every instance for a presenter fronts that presenter's one OS stencil.
+        [TestMethod]
+        public void AppConstructedStencilMirrorsShareThePresentersStencil()
+        {
+            InkCanvas canvas = null;
+            var toolbar = LoadToolbar(null, c => canvas = c);
+            if (toolbar == null) { return; }
+
+            InkPresenter presenter = null;
+            InkPresenterRuler rulerA = null;
+            InkPresenterProtractor protractorA = null;
+            RunOnUIThread.Execute(() =>
+            {
+                presenter = canvas.InkPresenter;
+                rulerA = new InkPresenterRuler(presenter);
+                var rulerB = new InkPresenterRuler(presenter);
+                Verify.AreEqual(global::Windows.UI.Input.Inking.InkPresenterStencilKind.Ruler, rulerA.Kind, "The ruler should report its kind.");
+                rulerA.Length = 500;
+                rulerA.Width = 120;
+                rulerA.AreTickMarksVisible = false;
+                Verify.AreEqual(500.0, rulerA.Length, "Length should round-trip.");
+                Verify.AreEqual(120.0, rulerA.Width, "Width should round-trip.");
+                Verify.AreEqual(500.0, rulerB.Length, "A second ruler for the presenter should see the same Length.");
+                Verify.AreEqual(120.0, rulerB.Width, "A second ruler for the presenter should see the same Width.");
+                Verify.IsFalse(rulerB.AreTickMarksVisible, "A second ruler for the presenter should see the same tick marks setting.");
+                rulerA.AreTickMarksVisible = true;
+                rulerB.IsVisible = true;
+
+                protractorA = new InkPresenterProtractor(presenter);
+                var protractorB = new InkPresenterProtractor(presenter);
+                Verify.AreEqual(global::Windows.UI.Input.Inking.InkPresenterStencilKind.Protractor, protractorA.Kind, "The protractor should report its kind.");
+                var accent = global::Windows.UI.Color.FromArgb(0xFF, 0x20, 0x60, 0xA0);
+                protractorA.Radius = 200;
+                protractorA.AreRaysVisible = !protractorA.AreRaysVisible;
+                protractorA.AccentColor = accent;
+                Verify.AreEqual(200.0, protractorA.Radius, "Radius should round-trip.");
+                Verify.AreEqual(200.0, protractorB.Radius, "A second protractor for the presenter should see the same Radius.");
+                Verify.AreEqual(protractorA.AreRaysVisible, protractorB.AreRaysVisible, "A second protractor for the presenter should see the same rays setting.");
+                Verify.AreEqual(accent, protractorB.AccentColor, "A second protractor for the presenter should see the same AccentColor.");
+            });
+            WaitForStencilVisibility(presenter, () => rulerA.IsVisible, true, "Showing the ruler through one instance should show it through every instance.");
+
+            RunOnUIThread.Execute(() => rulerA.IsVisible = false);
+            WaitForStencilVisibility(presenter, () => rulerA.IsVisible, false, "Hiding the ruler should hide it.");
+        }
+
         // An InkToolbarCustomPenButton's drawing attributes come from its InkToolbarCustomPen's CreateInkDrawingAttributesCore
         // override. If the override switches the active tool, the attributes of the new tool win.
         [TestMethod]
