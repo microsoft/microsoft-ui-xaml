@@ -278,6 +278,46 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             ContentDialogStyleSource::BuiltIn);
     }
 
+    void ContentDialogIntegrationTests::ShowingAnimationPlaysWithCodeCreatedDialogWithoutOptimizeApplyStyles()
+    {
+        ShowingAnimationPlaysWorker(
+            false /* expectOptimizeApplyStylesEnabled */,
+            ContentDialogStyleSource::BuiltIn,
+            true /* createInCode */);
+    }
+
+    void ContentDialogIntegrationTests::ShowingAnimationPlaysWithCodeCreatedDialogAndOptimizeApplyStyles()
+    {
+        ShowingAnimationPlaysWorker(
+            true /* expectOptimizeApplyStylesEnabled */,
+            ContentDialogStyleSource::BuiltIn,
+            true /* createInCode */);
+    }
+
+    void ContentDialogIntegrationTests::ShowingAnimationPlaysWithCodeCreatedDialogAndApplicationImplicitStyle()
+    {
+        ShowingAnimationPlaysWorker(
+            false /* expectOptimizeApplyStylesEnabled */,
+            ContentDialogStyleSource::Implicit,
+            true /* createInCode */);
+    }
+
+    void ContentDialogIntegrationTests::ShowingAnimationPlaysWithCodeCreatedDialogAndApplicationImplicitStyleAndOptimizeApplyStyles()
+    {
+        ShowingAnimationPlaysWorker(
+            true /* expectOptimizeApplyStylesEnabled */,
+            ContentDialogStyleSource::Implicit,
+            true /* createInCode */);
+    }
+
+    void ContentDialogIntegrationTests::ShowingAnimationPlaysWithCodeCreatedDialogAndCodeExplicitStyle()
+    {
+        ShowingAnimationPlaysWorker(
+            false /* expectOptimizeApplyStylesEnabled */,
+            ContentDialogStyleSource::ExplicitInCode,
+            true /* createInCode */);
+    }
+
     void ContentDialogIntegrationTests::ApplyTemplateUsesMarkupExplicitAndApplicationImplicitStylesWithoutOptimizeApplyStyles()
     {
         ApplyTemplateUsesMarkupExplicitAndApplicationImplicitStylesWorker(false /* expectOptimizeApplyStylesEnabled */);
@@ -290,7 +330,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     void ContentDialogIntegrationTests::ShowingAnimationPlaysWorker(
         bool expectOptimizeApplyStylesEnabled,
-        ContentDialogStyleSource styleSource)
+        ContentDialogStyleSource styleSource,
+        bool createInCode)
     {
         TestCleanupWrapper cleanup;
 
@@ -368,6 +409,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         });
 
+        // An Application-level implicit ContentDialog style (as XamlControlsResources provides) is only
+        // resolved for a code-created dialog when the dialog goes live, so keep it in place until cleanup.
+        Platform::Object^ implicitStyleKey = nullptr;
+        Platform::Object^ previousImplicitStyle = nullptr;
+        bool hadPreviousImplicitStyle = false;
+        if (styleSource == ContentDialogStyleSource::Implicit)
+        {
+            RunOnUIThread([&]()
+            {
+                implicitStyleKey = ref new Platform::Box<::Windows::UI::Xaml::Interop::TypeName>(
+                    xaml_controls::ContentDialog::typeid);
+                auto applicationResources = xaml::Application::Current->Resources;
+                hadPreviousImplicitStyle = applicationResources->HasKey(implicitStyleKey);
+                previousImplicitStyle = hadPreviousImplicitStyle ? applicationResources->Lookup(implicitStyleKey) : nullptr;
+                applicationResources->Insert(implicitStyleKey, contentDialogStyle);
+            });
+        }
+        auto restoreImplicitStyle = wil::scope_exit([&]()
+        {
+            if (implicitStyleKey)
+            {
+                RunOnUIThread([&]()
+                {
+                    auto applicationResources = xaml::Application::Current->Resources;
+                    if (hadPreviousImplicitStyle)
+                    {
+                        applicationResources->Insert(implicitStyleKey, previousImplicitStyle);
+                    }
+                    else
+                    {
+                        applicationResources->Remove(implicitStyleKey);
+                    }
+                });
+            }
+        });
+
         RunOnUIThread([&]()
         {
             if (styleSource == ContentDialogStyleSource::ExplicitInMarkup)
@@ -398,6 +475,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     L"PrimaryButtonText='OK' CloseButtonText='Custom close' "
                     L"Style='{StaticResource ShowingAnimationContentDialogStyle}' />"));
             }
+            else if (createInCode)
+            {
+                // GitHub #8476: a dialog created with "new ContentDialog()" (no markup, so no
+                // CreationComplete) gets its style only when it goes live inside the popup.
+                contentDialog = ref new xaml_controls::ContentDialog();
+                contentDialog->Title = L"ContentDialog Title";
+                contentDialog->Content = L"ContentDialog Content";
+                contentDialog->PrimaryButtonText = L"OK";
+                contentDialog->CloseButtonText = L"Custom close";
+
+                if (styleSource == ContentDialogStyleSource::ExplicitInCode)
+                {
+                    contentDialog->Style = contentDialogStyle;
+                }
+            }
             else
             {
                 contentDialog = safe_cast<xaml_controls::ContentDialog^>(xaml_markup::XamlReader::Load(
@@ -416,6 +508,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             contentDialog->XamlRoot = TestServices::WindowHelper->WindowContent->XamlRoot;
             contentDialog->ShowAsync();
+            LOG_OUTPUT(L"Template children right after ShowAsync: %d", xaml_media::VisualTreeHelper::GetChildrenCount(contentDialog));
         });
 
         TestServices::WindowHelper->WaitForIdle();
@@ -443,7 +536,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(
             showEntranceAnimationStarted,
             L"The ContentDialog show (entrance) animation should play when the dialog is shown, regardless of "
-            L"whether OptimizeApplyStyles is enabled. Regression coverage for GitHub #11257.");
+            L"whether OptimizeApplyStyles is enabled or how the dialog and its style were created. Regression coverage for GitHub #11257 and #8476.");
 
         CloseContentDialog(contentDialog);
     }
