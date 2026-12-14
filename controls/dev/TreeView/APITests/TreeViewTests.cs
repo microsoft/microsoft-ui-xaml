@@ -57,6 +57,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
     }
 
+    // Picks GroupTemplate for items whose Content starts with "Group" and MemberTemplate for the others.
+    partial class TreeViewGroupMemberTemplateSelector : DataTemplateSelector
+    {
+        public DataTemplate GroupTemplate { get; set; }
+        public DataTemplate MemberTemplate { get; set; }
+
+        protected override DataTemplate SelectTemplateCore(object item)
+        {
+            var source = item as TreeViewItemSource;
+            if (source == null) return null;
+            return source.Content.StartsWith("Group") ? GroupTemplate : MemberTemplate;
+        }
+
+        protected override DataTemplate SelectTemplateCore(object item, DependencyObject container)
+        {
+            return SelectTemplateCore(item);
+        }
+    }
+
     [TestClass]
     public partial class TreeViewTests : ApiTestBase
     {
@@ -4459,6 +4478,116 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             for (int step = 1; step <= 12; step++)
             {
                 scrollTo((sv) => Math.Min(sv.ScrollableHeight, sv.VerticalOffset + 300), $"after scrolling down step {step}");
+            }
+        }
+
+        // Scenario: GitHub #10248. Content mode; 7 groups of 20 members, all expanded by ItemContainerStyle; the
+        //   ItemTemplateSelector returns a group or member DataTemplate whose root is a TreeViewItem (tagged "Group" or
+        //   "Member"; the group root binds ItemsSource, the member root is 40px high). The 500px TreeView is scrolled
+        //   rapidly between the top and the bottom, like dragging the scrollbar thumb up and down.
+        // Expected: every realized container is the root of the template selected for its item and shows that item.
+        // Failure means: TreeViewList reused a TreeViewItem built from the other template's root. With x:Bind templates
+        //   that template's compiled bindings run against the wrong item type and the app crashes.
+        [TestMethod]
+        public void TreeViewTemplateSelectorWithTreeViewItemRootsSurvivesRapidScrolling()
+        {
+            const int groupCount = 7;
+            const int membersPerGroup = 20;
+            TreeViewList listControl = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                Func<string, string, DataTemplate> makeTemplate = (tag, extra) => (DataTemplate)XamlReader.Load(
+                    $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                           <TreeViewItem Tag='{tag}' Content='{{Binding Content}}' {extra}/>
+                       </DataTemplate>");
+
+                var groups = new ObservableCollection<TreeViewItemSource>();
+                for (int g = 0; g < groupCount; g++)
+                {
+                    var group = new TreeViewItemSource() { Content = $"Group {g}", Children = new ObservableCollection<TreeViewItemSource>() };
+                    for (int m = 0; m < membersPerGroup; m++)
+                    {
+                        group.Children.Add(new TreeViewItemSource() { Content = $"Member {g}.{m}" });
+                    }
+                    groups.Add(group);
+                }
+
+                var containerStyle = new Style(typeof(TreeViewItem));
+                containerStyle.Setters.Add(new Setter(TreeViewItem.IsExpandedProperty, true));
+
+                var treeView = new TreeView() {
+                    Width = 200,
+                    Height = 500,
+                    ItemContainerStyle = containerStyle,
+                    ItemTemplateSelector = new TreeViewGroupMemberTemplateSelector() {
+                        GroupTemplate = makeTemplate("Group", "ItemsSource='{Binding Children}'"),
+                        MemberTemplate = makeTemplate("Member", "Height='40'")
+                    },
+                    ItemsSource = groups
+                };
+                Content = treeView;
+                Content.UpdateLayout();
+                listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+            });
+            IdleSynchronizer.Wait();
+
+            Action<string> verifyRealizedContainers = (step) =>
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(groupCount * (membersPerGroup + 1), listControl.Items.Count, $"{step}: all groups are expanded");
+                    int realizedCount = 0;
+                    for (int i = 0; i < listControl.Items.Count; i++)
+                    {
+                        var container = listControl.ContainerFromIndex(i) as TreeViewItem;
+                        if (container == null) continue;
+                        realizedCount++;
+
+                        var item = (TreeViewItemSource)listControl.Items[i];
+                        var expectedTag = item.Content.StartsWith("Group") ? "Group" : "Member";
+                        Verify.AreEqual(expectedTag, container.Tag as string,
+                            $"{step}: the container of item '{item.Content}' (index {i}) must come from the {expectedTag} template");
+                        Verify.AreEqual(item.Content, container.Content as string, $"{step}: content of item at index {i}");
+                    }
+                    Verify.IsGreaterThan(realizedCount, 0, $"{step}: some containers are realized");
+                });
+            };
+
+            Action<Func<ScrollViewer, double>, string> scrollTo = (getOffset, step) =>
+            {
+                double expectedOffset = 0;
+                RunOnUIThread.Execute(() =>
+                {
+                    var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                    expectedOffset = getOffset(scrollViewer);
+                    scrollViewer.ChangeView(null, expectedOffset, null, true /* disableAnimation */);
+                });
+                IdleSynchronizer.Wait();
+                verifyRealizedContainers(step);
+                RunOnUIThread.Execute(() =>
+                {
+                    // Rows have different heights (members are 40px), so the panel may correct its estimated offset
+                    // by a few pixels; only check that the list moved to about the requested position.
+                    var scrollViewer = VisualTreeUtils.FindVisualChildByType<ScrollViewer>(listControl);
+                    Verify.IsLessThan(Math.Abs(scrollViewer.VerticalOffset - expectedOffset), 100.0, $"{step}: the list scrolled");
+                });
+            };
+
+            verifyRealizedContainers("initial");
+            // Like dragging the scrollbar thumb: down and up in eighths of the scrollable height, then jumps between the ends.
+            for (int pass = 1; pass <= 4; pass++)
+            {
+                for (int k = 1; k <= 8; k++)
+                {
+                    scrollTo((sv) => sv.ScrollableHeight * k / 8, $"pass {pass}: after dragging down to {k}/8");
+                }
+                for (int k = 7; k >= 0; k--)
+                {
+                    scrollTo((sv) => sv.ScrollableHeight * k / 8, $"pass {pass}: after dragging up to {k}/8");
+                }
+                scrollTo((sv) => sv.ScrollableHeight, $"pass {pass}: after jumping to the bottom");
+                scrollTo((sv) => 0, $"pass {pass}: after jumping to the top");
             }
         }
 
