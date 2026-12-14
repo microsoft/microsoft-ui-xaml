@@ -9354,16 +9354,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Log.Comment($"IsPaneOpen={open}: width {startWidth} -> {finalWidth}, frames={samples.Count}, first frame width={(samples.Count > 0 ? samples[0].width : double.NaN)} at {(samples.Count > 0 ? samples[0].elapsedMs : double.NaN)} ms");
                 Verify.IsGreaterThan(Math.Abs(finalWidth - startWidth), 100.0, "Precondition: the pane transition changes the content width");
                 Verify.IsGreaterThan(samples.Count, 0, "Precondition: frames were rendered during the transition");
-                // The transition lasts 200 ms; a first frame that arrives late (busy test machine) may already be at the end.
-                if (samples[0].elapsedMs < 100.0)
+                // The transition's animations start on its first frame and last 200 ms; on a busy test machine the next frame may only come after they end.
+                if (samples.Count < 2 || samples[1].elapsedMs - samples[0].elapsedMs >= 100.0)
                 {
-                    Verify.IsGreaterThan(Math.Abs(samples[0].width - finalWidth), 1.0, "The content must not snap to its final width on the first frame of the transition");
-                }
-                else
-                {
-                    Log.Result(TestResult.Skipped, $"The first frame arrived {samples[0].elapsedMs} ms after the toggle, so the resize can't be checked.");
+                    Log.Result(TestResult.Skipped, "The second frame came more than 100 ms after the transition's first frame, so the resize can't be checked.");
                     return;
                 }
+                double narrowest = Math.Min(startWidth, finalWidth) + 1.0;
+                double widest = Math.Max(startWidth, finalWidth) - 1.0;
+                Verify.IsTrue(samples.Exists(s => s.width > narrowest && s.width < widest), "The content passes through widths between its start and final widths instead of snapping at the start or the end of the transition");
                 foreach (var sample in samples)
                 {
                     Verify.IsLessThan(Math.Abs(sample.farEdgeOffset), 1.0, $"The content's far edge stays on the SplitView's edge (width={sample.width}, offset={sample.farEdgeOffset})");
