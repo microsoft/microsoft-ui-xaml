@@ -631,8 +631,7 @@ HRESULT CVisualStateManager2::InitializeStateTriggers(_In_ CDependencyObject* pD
     }
 
     // Find the stale states before any reset runs, because a reset can fault the groups in.
-    struct StaleSelection { VisualStateToken token; int groupIndex; };
-    std::vector<StaleSelection> staleSelections;
+    std::vector<VisualStateToken> staleSelections;
     std::vector<int> groupsWithSelection;
     for (const auto& newMap : newMaps)
     {
@@ -672,19 +671,63 @@ HRESULT CVisualStateManager2::InitializeStateTriggers(_In_ CDependencyObject* pD
         if (currentStateIndex == stateIndex ||
             (currentStateIndex == -1 && GetCustomVisualStateManager(pControl)))
         {
-            staleSelections.push_back({ selection, groupIndex });
+            staleSelections.push_back(selection);
         }
     }
 
-    bool resetAnyGroup = false;
-    for (const auto& stale : staleSelections)
+    // A custom GoToStateCore called by an earlier reset can choose a state in a later group, or make that group's
+    // trigger qualify. Check each group again just before resetting it. A reset can fault in the groups, so read
+    // the current data source and trigger maps each time.
+    // With a CustomVisualStateManager that never calls the base GoToStateCore, the current state index stays -1,
+    // so a state chosen manually in such a group can't be detected here.
+    auto getStillStaleGroupIndex = [&](const VisualStateToken& staleToken) -> std::optional<int>
     {
+        auto currentDataSource = CreateVisualStateManagerDataSource(groupCollection);
+        int stateIndex = -1;
+        int groupIndex = -1;
+        if (!currentDataSource->TryGetVisualState(staleToken, &stateIndex, &groupIndex))
+        {
+            return std::nullopt;
+        }
+
+        int currentStateIndex = currentDataSource->GetGroupContext(groupIndex).CurrentVisualStateIndex();
+        if (currentStateIndex != stateIndex &&
+            !(currentStateIndex == -1 && GetCustomVisualStateManager(pControl)))
+        {
+            return std::nullopt;
+        }
+
+        for (const auto& map : currentDataSource->GetStateTriggerVariantMaps())
+        {
+            int selectedStateIndex = -1;
+            int selectedGroupIndex = -1;
+            auto selection = map->LastEvaluatedSelectedItem();
+            if (selection &&
+                currentDataSource->TryGetVisualState(*selection, &selectedStateIndex, &selectedGroupIndex) &&
+                selectedGroupIndex == groupIndex)
+            {
+                return std::nullopt;
+            }
+        }
+
+        return groupIndex;
+    };
+
+    bool resetAnyGroup = false;
+    for (const auto& staleToken : staleSelections)
+    {
+        auto groupIndex = getStillStaleGroupIndex(staleToken);
+        if (!groupIndex)
+        {
+            continue;
+        }
+
         // Match VariantMap::Evaluate, which ignores selection-changed callback failures, so that
         // a failing CustomVisualStateManager cannot fail the control's Enter.
-        HRESULT hr = OnStateTriggerSelectionChanged(pControl, VisualStateToken(), stale.token, false);
+        HRESULT hr = OnStateTriggerSelectionChanged(pControl, VisualStateToken(), staleToken, false);
         if (FAILED(hr))
         {
-            VSMLOG(L"[VSM]: StateTrigger reconciliation failed to reset visual state group %d: %d", stale.groupIndex, hr);
+            VSMLOG(L"[VSM]: StateTrigger reconciliation failed to reset visual state group %d: %d", *groupIndex, hr);
         }
         resetAnyGroup = true;
     }

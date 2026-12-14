@@ -62,6 +62,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Resetting a stale adaptive state on entering the tree does not clear a value that a still-active state in another group sets on the same target.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(UserControlAdaptiveTriggersBeforeEnteringTreeCustomVSMSetsLaterGroup)
+                TEST_METHOD_PROPERTY(L"Description", L"When a CustomVisualStateManager resets a stale adaptive state on entering the tree and chooses a state in another group, that group is not reset afterwards.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(UserControlAdaptiveTriggersBeforeEnteringTreeStaleSetterAndAnimation)
+                TEST_METHOD_PROPERTY(L"Description", L"When a stale adaptive setter and a stale adaptive animation target the same property, neither value remains after the control enters the tree.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(UserControlAdaptiveTriggersReattachSameState)
                 TEST_METHOD_PROPERTY(L"Description", L"With a CustomVisualStateManager, an adaptive state that still qualifies stays applied when the control leaves and re-enters the tree.")
             END_TEST_METHOD()
