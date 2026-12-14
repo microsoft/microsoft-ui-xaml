@@ -777,6 +777,119 @@ namespace UnitTests
                 "Pass 2 generated XamlMetaDataProvider without local types.");
         }
 
+        [TestMethod]
+        public void CodeGenerator_CSharpEnumCreateFromStringReturnsEnumValue()
+        {
+            // GH #7633: <Button.CommandParameter><dll:MyEnum>MyEnum2</dll:MyEnum></Button.CommandParameter>
+            // is created through XamlUserType.CreateFromString and must produce the enum, not its underlying integer.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+    <Button>
+        <Button.CommandParameter>
+            <dll:MyEnum>MyEnum2</dll:MyEnum>
+        </Button.CommandParameter>
+    </Button>
+</Page>";
+
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.LoadUserDll);
+            TypeInfoCollector collector = _testHelper.CollectTypes(xaml, schema);
+            CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest),
+                "CSharpEnumCreateFromString");
+
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateTypeInfo(
+                false,
+                collector.SchemaInfo,
+                context.ProjectInfo,
+                new ClassName("MyNamespace.App"),
+                CodeGenLanguage.CSharp);
+
+            string code = string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+            StringAssert.Matches(code, new Regex(@"userType\.AddEnumValue\(""MyEnum2"", (global::)?LibManagedDll\.MyEnum\.MyEnum2\);"));
+
+            MethodDeclarationSyntax createFromString = CSharpSyntaxTree.ParseText(code).GetRoot()
+                .DescendantNodes()
+                .OfType<ClassDeclarationSyntax>()
+                .Single(type => type.Identifier.ValueText == "XamlUserType")
+                .Members
+                .OfType<MethodDeclarationSyntax>()
+                .Single(method => method.Identifier.ValueText == "CreateFromString");
+
+            // Run the generated method body in a stand-in for XamlUserType that has the members it reads.
+            string harness = @"
+namespace Harness
+{
+    public enum IntEnum { Zero, One, Two, Four = 4 }
+    public enum SByteEnum : sbyte { NegativeOne = -1, One = 1 }
+    public enum LongEnum : long { Big = 0x100000000 }
+    public enum ULongEnum : ulong { Three = 3 }
+    public delegate object CreateFromStringMethod(string input);
+    public delegate object BoxInstanceMethod(object instance);
+
+    public class UserType
+    {
+        public UserType(global::System.Type type) { UnderlyingType = type; FullName = type.FullName; }
+        public global::System.Type UnderlyingType { get; }
+        public string FullName { get; }
+        public UserType BoxedType { get { return null; } }
+        public CreateFromStringMethod CreateFromStringMethod { get { return null; } }
+        public BoxInstanceMethod BoxInstance { get { return null; } }
+        global::System.Collections.Generic.Dictionary<string, object> _enumValues = new global::System.Collections.Generic.Dictionary<string, object>();
+        public void AddEnumValue(string name, object value) { _enumValues.Add(name, value); }
+
+        public static UserType For(global::System.Type type)
+        {
+            UserType userType = new UserType(type);
+            foreach (object value in global::System.Enum.GetValues(type))
+            {
+                userType.AddEnumValue(value.ToString(), value);
+            }
+            return userType;
+        }
+
+" + NormalizeSyntax(createFromString.WithModifiers(SyntaxFactory.TokenList(SyntaxFactory.Token(SyntaxKind.PublicKeyword)))) + @"
+    }
+}";
+
+            CSharpCompilation compilation = CSharpCompilation.Create(
+                "EnumCreateFromStringHarness",
+                new[] { CSharpSyntaxTree.ParseText(harness) },
+                new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            System.Reflection.Assembly assembly;
+            using (var stream = new System.IO.MemoryStream())
+            {
+                Microsoft.CodeAnalysis.Emit.EmitResult result = compilation.Emit(stream);
+                Assert.IsTrue(result.Success, string.Join(Environment.NewLine, result.Diagnostics) + Environment.NewLine + harness);
+                assembly = System.Reflection.Assembly.Load(stream.ToArray());
+            }
+
+            Type userTypeType = assembly.GetType("Harness.UserType");
+            Func<string, string, object> create = (enumName, input) =>
+            {
+                Type enumType = assembly.GetType("Harness." + enumName);
+                object userType = userTypeType.GetMethod("For").Invoke(null, new object[] { enumType });
+                return userTypeType.GetMethod("CreateFromString").Invoke(userType, new object[] { input });
+            };
+            Action<string, string, string> assertEnum = (enumName, input, expected) =>
+            {
+                object value = create(enumName, input);
+                Assert.AreEqual("Harness." + enumName, value?.GetType().FullName, $"CreateFromString(\"{input}\") for {enumName}");
+                Assert.AreEqual(expected, value.ToString(), $"CreateFromString(\"{input}\") for {enumName}");
+            };
+
+            assertEnum("IntEnum", "Two", "Two");
+            assertEnum("IntEnum", "two", "Two");
+            assertEnum("IntEnum", "One, Four", "5");
+            assertEnum("IntEnum", "2", "Two");
+            assertEnum("SByteEnum", "NegativeOne", "NegativeOne");
+            assertEnum("LongEnum", "Big", "Big");
+            assertEnum("ULongEnum", "Three", "Three");
+        }
+
         private static List<string> ExtractXamlMetadataProviderPublicSurface(string source)
         {
             SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
