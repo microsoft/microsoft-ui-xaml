@@ -9,6 +9,7 @@
 #include <SafeEventRegistration.h>
 #include <TestCleanupWrapper.h>
 #include <ControlHelper.h>
+#include <TreeHelper.h>
 #include <DisableErrorReportingScopeGuard.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -238,6 +239,130 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_FALSE(stillOpen);
         VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, status);
         VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, result);
+    }
+
+    void ContentDialogClosingDeferralReuseIntegrationTests::VerifyButtonClickDeferralSurvivesAnotherDialogClosing()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ContentDialogButtonClickDeferral^ deferral = nullptr;
+        int closedCountA = 0;
+        auto clickedA = std::make_shared<Event>();
+        auto openedA = std::make_shared<Event>();
+        auto openedB = std::make_shared<Event>();
+        auto closedA = std::make_shared<Event>();
+        auto closedB = std::make_shared<Event>();
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, PrimaryButtonClick);
+        auto closedRegistrationA = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        auto closedRegistrationB = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        auto openedRegistrationA = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        auto openedRegistrationB = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        xaml_controls::ContentDialog^ dialogA = nullptr;
+        xaml_controls::ContentDialog^ dialogB = nullptr;
+
+        // In-place dialogs under different parents can be open at the same time.
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>"
+                L"    <Border><ContentDialog x:Name='A' Content='A' PrimaryButtonText='OK'/></Border>"
+                L"    <Border Grid.Column='1'><ContentDialog x:Name='B' Content='B' PrimaryButtonText='OK'/></Border>"
+                L"</Grid>"));
+            dialogA = safe_cast<xaml_controls::ContentDialog^>(root->FindName(L"A"));
+            dialogB = safe_cast<xaml_controls::ContentDialog^>(root->FindName(L"B"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            clickRegistration.Attach(dialogA, ref new wf::TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogButtonClickEventArgs^>(
+                [&deferral, clickedA](xaml_controls::ContentDialog^, xaml_controls::ContentDialogButtonClickEventArgs^ args)
+            {
+                deferral = args->GetDeferral();
+                clickedA->Set();
+            }));
+            closedRegistrationA.Attach(dialogA, [&closedCountA, closedA]() { ++closedCountA; closedA->Set(); });
+            closedRegistrationB.Attach(dialogB, [closedB]() { closedB->Set(); });
+            openedRegistrationA.Attach(dialogA, [openedA]() { openedA->Set(); });
+            openedRegistrationB.Attach(dialogB, [openedB]() { openedB->Set(); });
+            dialogA->ShowAsync(xaml_controls::ContentDialogPlacement::InPlace);
+            dialogB->ShowAsync(xaml_controls::ContentDialogPlacement::InPlace);
+        });
+        openedA->WaitForDefault();
+        openedB->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto releaseOnExit = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    deferral = nullptr;
+                    dialogA->Hide();
+                    dialogB->Hide();
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: hiding the ContentDialogs failed.");
+            }
+        });
+
+        auto invokePrimary = [](xaml_controls::ContentDialog^ dialog)
+        {
+            RunOnUIThread([dialog]()
+            {
+                auto button = safe_cast<xaml_controls::Button^>(TreeHelper::GetVisualChildByName(dialog, L"PrimaryButton"));
+                auto peer = ref new xaml_automation_peers::ButtonAutomationPeer(button);
+                peer->Invoke();
+            });
+        };
+
+        LOG_OUTPUT(L"Dialog A takes a PrimaryButtonClick deferral and stays open.");
+        invokePrimary(dialogA);
+        clickedA->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Dialog B closes without a deferral while A's deferral is outstanding.");
+        invokePrimary(dialogB);
+        closedB->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        HRESULT complete = E_UNEXPECTED;
+        int closedBeforeComplete = -1;
+        RunOnUIThread([&]()
+        {
+            closedBeforeComplete = closedCountA;
+            VERIFY_IS_NOT_NULL(deferral);
+            try
+            {
+                DisableErrorReportingScopeGuard errorGuard;
+                deferral->Complete();
+                complete = S_OK;
+            }
+            catch (Platform::Exception^ e)
+            {
+                complete = e->HResult;
+            }
+        });
+
+        LOG_OUTPUT(L"Completing A's deferral succeeds and closes A.");
+        VERIFY_ARE_EQUAL(0, closedBeforeComplete);
+        VERIFY_ARE_EQUAL(S_OK, complete);
+        if (SUCCEEDED(complete))
+        {
+            closedA->WaitForDefault();
+        }
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, closedCountA);
+            deferral = nullptr;
+        });
     }
 
 } } } } } }

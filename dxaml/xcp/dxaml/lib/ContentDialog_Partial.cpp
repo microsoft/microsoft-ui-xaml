@@ -543,6 +543,14 @@ ContentDialog::HideInternal(_In_ xaml_controls::ContentDialogResult result)
 _Check_return_ HRESULT
 ContentDialog::HideAfterDeferralWorker(bool isCanceled, xaml_controls::ContentDialogResult result)
 {
+    // The dialog can finish closing by another path while a Closing deferral is still pending
+    // (for example, an InPlace dialog whose closing visual state completed). There is nothing
+    // left to hide in that case.
+    if (!m_hideInProgress || !m_tpCurrentAsyncOperation)
+    {
+        return S_OK;
+    }
+
     BOOLEAN isPopupOpen = FALSE;
     if (m_placementMode != PlacementMode::InPlace)
     {
