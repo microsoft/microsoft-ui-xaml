@@ -22,6 +22,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public ApiInformation ApiInformation { get; }
         public PhaseAssignment PhaseAssignment { get; }
 
+        // True when this element is the root visual inside a <DataTemplate> with no x:DataType attribute.
+        // Without x:DataType, XamlCompiler assigns DataTemplate as a synthetic placeholder DataRootType;
+        // this flag distinguishes that fallback from an explicit x:DataType="DataTemplate".
+        internal bool IsUntypedDataTemplateRoot { get; }
+
         // Set to true if the connection ID element is a named element under a template which is also used in a binding.
         // Needed to rewrite the markup we pass to GenXBF to have a connection ID on it.
         public bool IsBoundNamedTemplateElement
@@ -55,6 +60,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             this.LineNumberInfo = new LineNumberInfo(domObject);
             this.ParentFileCodeInfo = fileCodeInfo;
             this.Children = new List<ConnectionIdElement>();
+            // In the XAML DOM, a DataTemplate's root visual sits under the template's implicit content
+            // member (domObject.Parent is the member; domObject.Parent.Parent is the DataTemplate).
+            // Check the template's authored x:DataType attribute so an explicit x:DataType="DataTemplate"
+            // is not treated as the untyped fallback.
+            var template = domObject.Parent?.Parent;
+            IsUntypedDataTemplateRoot = template != null && DomHelper.IsDerivedFromDataTemplate(template) &&
+                String.IsNullOrEmpty(DomHelper.GetStringValueOfProperty(DomHelper.GetDataTypeMember(template)));
 
             //This has to be set before the BindAssignments are created since it's used in the BindAssignment constructor
             this.DefaultBindMode = DomHelper.GetDefaultBindMode(domObject);
@@ -292,6 +304,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
         }
 
+        // True for any element inside a DataTemplate or ControlTemplate binding scope (BindUniverse),
+        // rather than the top-level Page, UserControl, or ResourceDictionary (IsFileRoot).
+        // Checking !IsFileRoot instead of RootElement.Type is required because a DataTemplate's
+        // BindUniverse is rooted at its first visual child (for example, a StackPanel), not the
+        // DataTemplate element itself. Named elements inside a template that act as x:Bind sources
+        // (such as x:Name="source" referenced by {x:Bind source.Text}) rely on this flag to receive
+        // an x:ConnectionId even when they have no x:Bind attributes of their own.
         public bool IsTemplateChild
         {
             get
@@ -301,9 +320,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     return false;
                 }
 
-                XamlType rootElementType = this.BindUniverse.RootElement.Type;
-
-                return rootElementType.IsDerivedFromControlTemplate() || rootElementType.IsDerivedFromDataTemplate();
+                return !this.BindUniverse.IsFileRoot;
             }
         }
 

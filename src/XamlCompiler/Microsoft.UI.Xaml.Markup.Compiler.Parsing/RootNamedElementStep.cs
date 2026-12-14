@@ -18,7 +18,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
     {
         public string FieldName { get; private set; }
 
+        // For a named element inside a DataTemplate or ControlTemplate, holds the generated bindings
+        // field name (for example, "obj5") because the element does not exist as a field on the data root.
+        // Null when the step refers to a field or named element on the Page, UserControl, or data root.
         public string UpdateCallParamOverride { get; private set; }
+
+        // True when the bindings field named by UpdateCallParamOverride stores a WeakReference (C#)
+        // or winrt::weak_ref (C++/WinRT) instead of a strong reference. This occurs for a named visual
+        // root of a DataTemplate, where a strong reference back to the visual root would create a cycle.
+        public bool IsWeakRef { get; set; }
 
         public RootNamedElementStep(string fieldName, XamlType fieldType, BindPathStep parent, ApiInformation apiInformation, string updateParamOverride)
             : this(fieldName, fieldType, parent, apiInformation)

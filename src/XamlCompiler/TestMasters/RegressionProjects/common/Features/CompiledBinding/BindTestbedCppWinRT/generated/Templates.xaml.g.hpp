@@ -565,6 +565,7 @@ namespace winrt::BindTestbed::implementation
                     Update_IsEnabled(obj.IsEnabled(), phase);
                 }
             }
+                Update_namedTextBlock(obj9, phase);
             CompleteUpdate(phase);
         }
 
@@ -896,6 +897,7 @@ namespace winrt::BindTestbed::implementation
                 // Templates.xaml line 28
                 Set_Microsoft_UI_Xaml_FrameworkElement_Tag(obj13, obj, std::nullopt);
             }
+                Update_namedTextBlock(obj14, phase);
         }
 
         void Update_Visibility(bool obj, int32_t phase)

@@ -172,6 +172,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
 
     internal class RootNamedElementStepCodeGenerator : BindPathStepCodeGenerator<RootNamedElementStep>
     {
+        // Temporarily redirects PathExpression to a strong local variable (for example, "weakRoot")
+        // inside a generated null-check block. A weak reference can expire between a null check and
+        // a subsequent member read, so pinning it once into a strong local keeps the named visual
+        // root alive across the whole expression instead of calling .Target or .get() twice.
+        internal string LocalExpressionOverride { get; set; }
+
         public override ICodeGenOutput PathExpression
         {
             get
@@ -183,6 +189,25 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     // there. The element root it hangs off stands in for that namescope and has no
                     // expression of its own to reach the element through.
                     string bindingsField = Instance.UpdateCallParamOverride;
+                    if (Instance.IsWeakRef)
+                    {
+                        if (!string.IsNullOrEmpty(LocalExpressionOverride))
+                        {
+                            string localExpr = LocalExpressionOverride;
+                            return new LanguageSpecificString(
+                                () => $"this->{bindingsField}",
+                                () => localExpr,
+                                () => localExpr,
+                                () => $"Me.{bindingsField}");
+                        }
+                        // Resolve the weak visual-root reference in C++/WinRT (.get()) and C#
+                        // (Target as T, guarding against a null WeakReference before Connect runs).
+                        return new LanguageSpecificString(
+                            () => $"this->{bindingsField}",
+                            () => $"this->{bindingsField}.get()",
+                            () => $"(this.{bindingsField} != null ? (this.{bindingsField}.Target as {Instance.ValueType.CSharpName()}) : null)",
+                            () => $"Me.{bindingsField}");
+                    }
                     return new LanguageSpecificString(
                         () => $"this->{bindingsField}",
                         () => bindingsField,
@@ -214,6 +239,16 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     // object code name (e.g. 'obj5') and we use that with the bindings variable which
                     // should exist wherever this step is used (so instead of 'obj.MyField' we use
                     // 'bindings.obj5').
+                    // Resolve a weak named DataTemplate visual root (for example, x:Name="templateRoot")
+                    // before passing it to Update_<name>, which expects a strong control reference.
+                    if (Instance.IsWeakRef)
+                    {
+                        return new LanguageSpecificString(
+                            () => $"{Instance.UpdateCallParamOverride}",
+                            () => $"this->{Instance.UpdateCallParamOverride}.get()",
+                            () => $"({KnownStrings.UpdateParamBindingsName}.{Instance.UpdateCallParamOverride} != null ? ({KnownStrings.UpdateParamBindingsName}.{Instance.UpdateCallParamOverride}.Target as {Instance.ValueType.CSharpName()}) : null)",
+                            () => $"{KnownStrings.UpdateParamBindingsName}.{Instance.UpdateCallParamOverride}");
+                    }
                     return new LanguageSpecificString(
                         () => $"{Instance.UpdateCallParamOverride}",
                         () => $"{Instance.UpdateCallParamOverride}",
@@ -469,27 +504,30 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 var paramList = Instance.Parameters.ForCall();
                 return new LanguageSpecificString(
                     () => $"{parentPathExpression.CppCXName()}{parentMemberAccessOperator.CppCXName()}{Instance.MethodName}({paramList})",
-                    () => CppWinRTPathExpression(parentPathExpression, parentMemberAccessOperator, paramList),
+                    () => CppWinRTMethodCallExpression(Instance, parentPathExpression.CppWinRTName(), parentMemberAccessOperator, paramList),
                     () => $"{parentPathExpression.CSharpName()}.{Instance.MethodName}({paramList})",
                     () => $"{parentPathExpression.VBName()}.{Instance.MethodName}({paramList})"
                     );
             }
         }
 
-        // C++/WinRT value types do not expose ToString(); emit winrt::to_hstring for explicit
-        // parameterless calls. Runtime classes keep their projected IStringable method.
-        private string CppWinRTPathExpression(ICodeGenOutput parentPathExpression,
-                                              ICodeGenOutput parentMemberAccessOperator,
-                                              string paramList)
+        // C++/WinRT value types and winrt::hstring (NeedsBoxUnbox) do not expose a ToString() method;
+        // emit ::winrt::to_hstring for explicit parameterless ToString() calls. Runtime classes keep
+        // their projected IStringable::ToString() method. Shared by MethodStepCodeGenerator.PathExpression
+        // and FunctionStepCodeGenerator.InstanceCallExpression so calls on a TryGet_* local also convert.
+        internal static string CppWinRTMethodCallExpression(MethodStep method,
+                                                            string receiverExpression,
+                                                            ICodeGenOutput memberAccessOperator,
+                                                            string paramList)
         {
-            if (Instance.MethodName == KnownStrings.ToString &&
-                Instance.Parameters.Count == 0 &&
-                Instance.OwnerType.NeedsBoxUnbox())
+            if (method.MethodName == KnownStrings.ToString &&
+                method.Parameters.Count == 0 &&
+                method.OwnerType.NeedsBoxUnbox())
             {
-                return $"::winrt::to_hstring({parentPathExpression.CppWinRTName()})";
+                return $"::winrt::to_hstring({receiverExpression})";
             }
 
-            return $"{parentPathExpression.CppWinRTName()}{parentMemberAccessOperator.CppWinRTName()}{Instance.MethodName}({paramList})";
+            return $"{receiverExpression}{memberAccessOperator.CppWinRTName()}{method.MethodName}({paramList})";
         }
     }
 
@@ -507,8 +545,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
 
         /// <summary>
         /// The call expression for this function, invoked on an instance held in a local instead of
-        /// by re-evaluating the path that produces it. Used when <see cref="FunctionStep.InstanceStep"/>
-        /// has to be null checked before the call, so that the path is only walked once.
+        /// by re-evaluating the path that produces it. Used when <see cref="BindUniverse.GetFunctionInstanceStep"/>
+        /// requires retrieving and validating the receiver via TryGet_* before the call, so that the
+        /// path is only walked once.
         /// </summary>
         public override ICodeGenOutput InstanceCallExpression(string instanceName)
         {
@@ -517,7 +556,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             var paramList = method.Parameters.ForCall();
             return new LanguageSpecificString(
                 () => $"{instanceName}{memberAccessOperator.CppCXName()}{method.MethodName}({paramList})",
-                () => $"{instanceName}{memberAccessOperator.CppWinRTName()}{method.MethodName}({paramList})",
+                () => MethodStepCodeGenerator.CppWinRTMethodCallExpression(method, instanceName, memberAccessOperator, paramList),
                 () => $"{instanceName}.{method.MethodName}({paramList})",
                 () => $"{instanceName}.{method.MethodName}({paramList})");
         }

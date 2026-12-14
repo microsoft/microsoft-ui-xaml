@@ -410,7 +410,19 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             }#>
             I<#=Model.CodeInfo.ClassName.ShortName#>_Bindings
         {
+<#+             if (!bindUniverse.IsDataIndependentUntypedTemplate) {#>
             private <#=bindUniverse.DataRootType#> dataRoot;
+<#+             }#>
+<#+             if (bindUniverse.NeedsHasDataRoot) {#>
+<#+                 // Tracks whether dataRoot holds an active item rather than null or default(T),#>
+<#+                 // even after UpdateStaticBindings sets initialized = true.#>
+            private bool hasDataRoot;
+<#+             }#>
+<#+             if (bindUniverse.NeedsItemBindingInitialization) {#>
+<#+                 // Tracks whether a real data item has run Update() or ProcessBindings phase 0,#>
+<#+                 // keeping item-dependent TwoWay callbacks inactive during static-only initialization.#>
+            private bool itemBindingsInitialized;
+<#+             }#>
 <#+             if (bindUniverse.NeededForOuterScopeElement) #>
 <#+             { #>
             #pragma warning disable 649
@@ -596,9 +608,19 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     // In Connect() we update non-load assignments first, #>
 <#+                     foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) #>
 <#+                     { #>
-<#+                         PushIndent(Indent.TwoTabs); #>
-<#+                         Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); #>
-<#+                         PopIndent(); #>
+<#+                         if (ba.NeedsDataRootForDeferredReplay) { #>
+<#+                             // Skip replaying cached item-dependent values if a static x:Load materializes this element while DataContext is null. #>
+                        if (this.hasDataRoot)
+                        {
+<#+                             PushIndent(Indent.ThreeTabs); #>
+<#+                             Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); #>
+<#+                             PopIndent(); #>
+                        }
+<#+                         } else { #>
+<#+                             PushIndent(Indent.TwoTabs); #>
+<#+                             Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); #>
+<#+                             PopIndent(); #>
+<#+                         } #>
 <#+                     } #>
 <#+                 }#>
 <#+                 if (element.TwoWayBindAssignments.Any()) { #>
@@ -786,6 +808,15 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                  {
                     this.Update();
                  }
+<#+                 if (bindUniverse.NeedsStaticBindingsUpdate && !bindUniverse.IsDataIndependentUntypedTemplate) {#>
+                 else
+                 {
+<#+                     // When a DataTemplate activates or clears with a null DataContext, SetDataRoot returns false#>
+<#+                     // and detaches all listeners. Run UpdateStaticBindings so static and named-element x:Bind#>
+<#+                     // expressions still evaluate and subscribe without waiting for a non-null item.#>
+                    this.UpdateStaticBindings(NOT_PHASED);
+                 }
+<#+                 }#>
             }
 
             // IDataTemplateExtension
@@ -827,6 +858,12 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                             }
                         }
                         this.initialized = true;
+<#+                     if (bindUniverse.NeedsItemBindingInitialization) {#>
+<#+                         // ListView/GridView recycling calls ProcessBindings phase 0 and sets initialized = true#>
+<#+                         // before Update_ runs. Match that timing for itemBindingsInitialized; |= keeps it true#>
+<#+                         // across later null items until StopTracking() resets both flags.#>
+                        this.itemBindingsInitialized |= this.hasDataRoot;
+<#+                     }#>
                         break;
 <#+                     foreach(KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) #>
 <#+                     { #>
@@ -848,7 +885,11 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         break;
 <#+                     } #>
                 }
+<#+                 if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
+                this.UpdateStaticBindings(1 << phase);
+<#+                 } else {#>
                 this.Update_(<#=ObjectCast(bindUniverse.RootStep.ValueType, "item")#>, 1 << phase);
+<#+                 }#>
             }
 
             public void Recycle()
@@ -905,9 +946,20 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             {
 <#+             if (bindUniverse.HasBindings)#>
 <#+             {#>
+<#+                 if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
+<#+                     // UpdateStaticBindings also sets this.initialized = true without touching dataRoot.#>
+                this.UpdateStaticBindings(NOT_PHASED);
+<#+                 } else {#>
                 this.Update_<#=bindUniverse.RootStep.CodeName#>(this.dataRoot, NOT_PHASED);
-<#+             }#>
                 this.initialized = true;
+<#+                 }#>
+<#+             } else {#>
+                this.initialized = true;
+<#+             }#>
+<#+             if (bindUniverse.NeedsItemBindingInitialization) {#>
+<#+                 // Set after Update_ so first-item forward writes do not trigger TwoWay write-backs; |= preserves true until StopTracking().#>
+                this.itemBindingsInitialized |= this.hasDataRoot;
+<#+             }#>
             }
 
             public void StopTracking()
@@ -916,6 +968,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             {#>
                 this.bindingsTracking.ReleaseAllListeners();
                 this.initialized = false;
+<#+                 if (bindUniverse.NeedsItemBindingInitialization) {#>
+                this.itemBindingsInitialized = false;
+<#+                 }#>
 <#+             }#>
             }
 
@@ -977,9 +1032,19 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     {
 <#+                 foreach (var ba in element.BindAssignments.OfType<BoundLoadAssignment>()) #>
 <#+                 { #>
-<#+                     PushIndent(Indent.TwoTabs); #>
-<#+                     Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); #>
-<#+                     PopIndent(); #>
+<#+                     if (ba.NeedsDataRootForDeferredReplay) { #>
+<#+                         // Skip replaying a cached item-dependent x:Load value if a parent static x:Load materializes while DataContext is null. #>
+                        if (this.hasDataRoot)
+                        {
+<#+                         PushIndent(Indent.ThreeTabs); #>
+<#+                         Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); #>
+<#+                         PopIndent(); #>
+                        }
+<#+                     } else { #>
+<#+                         PushIndent(Indent.TwoTabs); #>
+<#+                         Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); #>
+<#+                         PopIndent(); #>
+<#+                     } #>
 <#+                 } #>
                         break;
                     }
@@ -998,12 +1063,29 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             {#>
                 this.bindingsTracking.ReleaseAllListeners();
 <#+             }#>
+<#+             if (bindUniverse.IsDataIndependentUntypedTemplate) {#>
+<#+                 // No binding path uses the item; never cast an arbitrary DataContext#>
+<#+                 // to the synthetic DataTemplate fallback type just because it is non-null.#>
+                return true;
+<#+             } else {#>
+<#+             if (bindUniverse.NeedsHasDataRoot) {#>
+<#+                 // Clear before the cast so a failed InvalidCastException leaves hasDataRoot false.#>
+                this.hasDataRoot = false;
+<#+             }#>
+<#+             if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+                 // Clear the previous item so independent static/named notifications cannot read or write a removed item.#>
+                this.dataRoot = default(<#=bindUniverse.DataRootType#>);
+<#+             }#>
                 if (newDataRoot != null)
                 {
                     this.dataRoot = <#=ObjectCast(bindUniverse.DataRootType, "newDataRoot")#>;
+<#+             if (bindUniverse.NeedsHasDataRoot) {#>
+                    this.hasDataRoot = true;
+<#+             }#>
                     return true;
                 }
                 return false;
+<#+             }#>
             }
 <#+             if (bindUniverse.RootElement.IsBindingFileRoot)#>
 <#+             {#>
@@ -1081,11 +1163,23 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             // Update methods for each path node used in binding steps.
 <#+             }#>
-<#+             foreach (BindPathStep bindStep in bindUniverse.BindPathSteps.Values.Where(bindStep => bindStep.IsIncludedInUpdate == true))#>
+<#+             if (bindUniverse.NeedsStaticBindingsUpdate) {#>
+<#+                 // Re-evaluate and re-subscribe static and named template-element bindings, then drain queued function bindings without walking the data root.#>
+            private void UpdateStaticBindings(int phase)
+            {
+<#+                 if (bindUniverse.ElementRootStep != null && bindUniverse.BindPathSteps.Values.Any(s => s.Parent == bindUniverse.ElementRootStep && s.IsIncludedInUpdate)) {#>
+                <#=bindUniverse.BindingsClassName#> bindings = this;
+<#+                 }#>
+<#+                 Output_Update_Independent_Steps(bindUniverse);#>
+                this.initialized = true;
+            }
+<#+             }#>
+<#+             // Omit dead Update_(DataTemplate, int) when IsDataIndependentUntypedTemplate routes all updates through UpdateStaticBindings.#>
+<#+             foreach (BindPathStep bindStep in bindUniverse.BindPathSteps.Values.Where(bindStep => bindStep.IsIncludedInUpdate == true && !(bindUniverse.IsDataIndependentUntypedTemplate && bindStep is RootStep)))#>
 <#+             {#>
             private void Update_<#=bindStep.CodeName#>(<#=GetUpdateParams(bindStep)#>)
             {
-<#+                 if (bindStep.UpdateNeedsBindingsVariable || (bindStep is RootStep && bindUniverse.ElementRootStep != null)) { #>
+<#+                 if (bindStep.UpdateNeedsBindingsVariable || (bindStep is RootStep && bindUniverse.ElementRootStep != null && bindUniverse.BindPathSteps.Values.Any(s => s.Parent == bindUniverse.ElementRootStep && s.IsIncludedInUpdate))) { #>
                 <#=bindUniverse.BindingsClassName#> bindings = this;
 <#+                 }#>
 <#+                 if (bindStep.RequiresChildNotification && (bindStep is PropertyStep || bindStep is CastStep || bindStep is RootStep || bindStep is RootNamedElementStep || bindStep is ArrayIndexStep || bindStep is MapIndexStep))#>
@@ -1101,14 +1195,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false);#>
 <#+                 }#>
 <#+                 if (bindStep is RootStep) { #>
-<#+                     Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");#>
-<#+                     if (bindUniverse.ElementRootStep != null) #>
-<#+                     { #>
-<#+                         Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent == bindUniverse.ElementRootStep), false, "phase");#>
-<#+                     } #>
-<#+                     if (bindUniverse.NeedsCompleteUpdate) { #>
-                this.CompleteUpdate(phase);
-<#+                     }#>
+<#+                     Output_Update_Independent_Steps(bindUniverse);#>
 <#+                 }#>
             }
 <#+             }#>
@@ -1348,8 +1435,16 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+     {#>
 <#+         if (step.NeedsUpdateChildListeners)#>
 <#+         {#>
+<#+             // Store listener caches for a named DataTemplate visual root in a WeakReference in addition to#>
+<#+             // its weak element field; a strong cache in the tracking object would still keep the visual root alive.#>
+<#+             bool isWeakNamedRoot = step is RootNamedElementStep namedRootStep && namedRootStep.IsWeakRef;#>
 <#+             string cacheName = "bindings.dataRoot"; #>
-<#+                     if (!(step is RootStep))#>
+<#+                     if (isWeakNamedRoot)#>
+<#+                     {#>
+                private <#=Globalize(WeakReferenceTypeName)#> cache_<#=step.CodeName#> = null;
+<#+                 cacheName = "cachedObj";#>
+<#+                     }#>
+<#+                     else if (!(step is RootStep))#>
 <#+                     {#>
                 private <#=step.ValueType#> cache_<#=step.CodeName#> = null;
 <#+                 cacheName="cache_" +step.CodeName;#>
@@ -1362,6 +1457,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     {#>
                 public void UpdateChildListeners_<#=step.CodeName#>(<#=step.ValueType#> obj)
                 {
+<#+                 if (isWeakNamedRoot)#>
+<#+                 {#>
+                    <#=step.ValueType#> cachedObj = cache_<#=step.CodeName#> != null ? (cache_<#=step.CodeName#>.Target as <#=step.ValueType#>) : null;
+<#+                 }#>
 <#+                 if (!(step is RootStep))#>
 <#+                 {#>
                     if (obj != <#=cacheName#>)
@@ -1400,21 +1499,32 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                         {#>
                             <#=cacheName#>.UnregisterPropertyChangedCallback(<#=child.OwnerType#>.<#=child.PropertyName#>Property, tokenDPC_<#=child.CodeName#>);
 <#+                         }#>
-<#+                     if (!(step is RootStep))#>
+<#+                     if (isWeakNamedRoot)#>
+<#+                     {#>
+                            cache_<#=step.CodeName#> = null;
+<#+                     }#>
+<#+                     else if (!(step is RootStep))#>
 <#+                     {#>
                             <#=cacheName#> = null;
 <#+                     }#>
                         }
                         if (obj != null)
                         {
+<#+                     if (isWeakNamedRoot)#>
+<#+                     {#>
+                            cache_<#=step.CodeName#> = new <#=Globalize(WeakReferenceTypeName)#>(obj);
+<#+                     }#>
+<#+                     else#>
+<#+                     {#>
                             <#=cacheName#> = obj;
+<#+                     }#>
 <#+                     if (step.ImplementsINPC)#>
 <#+                     {#>
                             ((<#=INPCInterfaceName(step)#>)obj).PropertyChanged += PropertyChanged_<#=step.CodeName#>;
 <#+                     }#>
 <#+                     if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)#>
 <#+                     {#>
-                            ((<#=INDEIInterfaceName(step)#>)<#=cacheName#>).ErrorsChanged += ErrorsChanged_<#=step.CodeName#>;
+                            ((<#=INDEIInterfaceName(step)#>)obj).ErrorsChanged += ErrorsChanged_<#=step.CodeName#>;
 <#+                     }#>
 <#+                     if (step.ImplementsIObservableVector)#>
 <#+                     {#>
@@ -1465,9 +1575,12 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
 <#+ private void Output_UpdateTwoWay(BindAssignment ba)#>
 <#+ {#>
+<#+     // Item-dependent TwoWay bindings check itemBindingsInitialized so static-only initialization#>
+<#+     // does not enable reverse writes before an item binds. Bindings whose reverse target uses the#>
+<#+     // data item also check hasDataRoot so edits while DataContext is null cannot write to a cleared item.#>
             private void UpdateTwoWay_<#=ba.ConnectionIdElement.ConnectionId#>_<#=ba.MemberName#>()
             {
-                if (this.initialized)
+                if (this.<#=ba.NeedsItemBindingInitialization ? "itemBindingsInitialized" : "initialized"#><#=ba.NeedsDataRootForReverseAssignment ? " && this.hasDataRoot" : ""#>)
                 {
 <#+             MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+             if (bindBackStep != null)#>
@@ -1487,9 +1600,21 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+ void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) #>
 <#+ { #>
 <#+     PushIndent(Indent.TwoTabs);#>
+<#+     // Pin a weak named template root once into weakRoot and redirect child path expressions through#>
+<#+     // LocalExpressionOverride; reading WeakReference.Target twice could observe null on the second read.#>
+<#+     RootNamedElementStepCodeGenerator weakGen = null; #>
+<#+     try { #>
 <#+     foreach (var parent in step.Parents.Where(parent => parent.NeedsCheckForNull)) { #>
+<#+         if (parent is RootNamedElementStep namedParent && namedParent.IsWeakRef) { #>
+            var weakRoot = <#=parent.CodeGen().PathExpression#>;
+<#+             weakGen = parent.CodeGen() as RootNamedElementStepCodeGenerator; #>
+<#+             if (weakGen != null) { weakGen.LocalExpressionOverride = "weakRoot"; } #>
+            if (weakRoot != null)
+            {
+<#+         } else { #>
             if (<#=parent.CodeGen().PathExpression#> != null)
             {
+<#+         } #>
 <#+         PushIndent(); #>
 <#+     } #>
 <#+     if (value != null) { #>
@@ -1501,6 +1626,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         PopIndent(); #>
             }
 <#+     } #>
+<#+     } finally { if (weakGen != null) { weakGen.LocalExpressionOverride = null; } } #>
 <#+     PopIndent();#>
 <#+ } #>
 
@@ -1509,9 +1635,28 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             private void <#=evt.EventHandlerCodeName#>Handler(<#=evt.Parameters.Declaration()#>)
             {
+<#+     if (evt.NeedsDataRootForInvocation) {#>
+<#+         // Guards value-type (struct) and direct-delegate data roots that lack a nullable parent check.#>
+                if (!this.hasDataRoot)
+                {
+                    return;
+                }
+<#+     }#>
+<#+     // Pin a weak named template root once into weakRoot and redirect child path expressions through#>
+<#+     // LocalExpressionOverride; reading WeakReference.Target twice could observe null on the second read.#>
+<#+     RootNamedElementStepCodeGenerator weakGen = null; #>
+<#+     try { #>
 <#+     foreach (var parent in evt.PathStep.Parents.Where(parent => parent.NeedsCheckForNull)) { #>
+<#+         if (parent is RootNamedElementStep namedParent && namedParent.IsWeakRef) { #>
+                var weakRoot = <#=parent.CodeGen().PathExpression#>;
+<#+             weakGen = parent.CodeGen() as RootNamedElementStepCodeGenerator; #>
+<#+             if (weakGen != null) { weakGen.LocalExpressionOverride = "weakRoot"; } #>
+                if (weakRoot != null)
+                {
+<#+         } else { #>
                 if (<#=parent.CodeGen().PathExpression#> != null)
                 {
+<#+         } #>
 <#+     } #>
 <#+     if (!evt.PathStep.ValueType.IsDelegate()) { #>
                 <#=evt.PathStep.CodeGen().PathExpression#>;
@@ -1521,6 +1666,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+     foreach (var parent in evt.PathStep.Parents.Where(parent => parent.NeedsCheckForNull)) { #>
                 }
 <#+     } #>
+<#+     } finally { if (weakGen != null) { weakGen.LocalExpressionOverride = null; } } #>
             }
 
             private <#=evt.MemberType#> Create_<#=evt.EventHandlerCodeName#>()
@@ -1979,7 +2125,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 <#=param.ValueType#> <#=param.Name#> = <#=param.CodeGen().PathExpression#>;
 <#+             }#>
 <#+         }#>
-<#+         BindPathStep instanceStep = functionStep.InstanceStep;#>
+<#+         BindPathStep instanceStep = bindUniverse.GetFunctionInstanceStep(functionStep);#>
 <#+         if (instanceStep != null) {#>
                 <#=instanceStep.ValueType#> <#=KnownStrings.FunctionInstanceName#>;
                 if (!<#=instanceStep.TryGetValueCodeName#>(out <#=KnownStrings.FunctionInstanceName#>)<#=instanceStep.ValueType.IsNullable ? " || " + KnownStrings.FunctionInstanceName + " == null" : ""#>) { return; }
@@ -1993,6 +2139,20 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+     }#>
 <#+ }#>
 
+<#+ private void Output_Update_Independent_Steps(BindUniverse bindUniverse)#>
+<#+ {#>
+<#+     // Update item-independent roots — static class members (StaticRootStep) and named template#>
+<#+     // elements (ElementRootStep) — before calling CompleteUpdate. Step updates queue function#>
+<#+     // bindings into PendingFunctionBindings, so CompleteUpdate runs last to execute them.#>
+<#+     Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");#>
+<#+     if (bindUniverse.ElementRootStep != null) {#>
+<#+         Output_Update_Steps(false, "this", bindUniverse.BindPathSteps.Values.Where(s => s.Parent == bindUniverse.ElementRootStep), false, "phase");#>
+<#+     }#>
+<#+     if (bindUniverse.NeedsCompleteUpdate) {#>
+                this.CompleteUpdate(phase);
+<#+     }#>
+<#+ }#>
+
 <#+ private void Output_TryGetValueFunctions(BindUniverse bindUniverse)#>
 <#+ {#>
 <#+     foreach (BindPathStep step in bindUniverse.TryGetValueSteps)#>
@@ -2000,6 +2160,14 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
             private bool <#=step.TryGetValueCodeName#>(out <#=step.ValueType#> val)
             {
+<#+         if (bindUniverse.NeedsStaticBindingsUpdate && step is RootStep root && !root.IsElementRoot) {#>
+<#+             // Fail lookup when no item is present so function bindings do not treat default(T) or a cleared reference as a live data root.#>
+                if (!this.hasDataRoot)
+                {
+                    val = default(<#=step.ValueType#>);
+                    return false;
+                }
+<#+         }#>
 <#+         if (!step.IsRetrievedThroughParent) {#>
                 val = <#=step.CodeGen().PathExpression#>;
                 return true;

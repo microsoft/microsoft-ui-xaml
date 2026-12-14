@@ -234,6 +234,26 @@ void XamlBindingTrackingBase::UpdateCollectionChangedListener(
     }
 }
 
+void XamlBindingTrackingBase::UpdateCollectionChangedListener(
+    INotifyCollectionChanged const& obj,
+    ::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::Interop::INotifyCollectionChanged>& cacheRef,
+    ::winrt::event_token& token)
+{
+    INotifyCollectionChanged cache = cacheRef.get();
+    if (cache && cache != obj)
+    {
+        cache.CollectionChanged(token);
+        cache = nullptr;
+        cacheRef = nullptr;
+    }
+
+    if (!cache && obj)
+    {
+        cacheRef = cache = obj;
+        token = obj.CollectionChanged({ this, &XamlBindingTrackingBase::CollectionChanged });
+    }
+}
+
 void XamlBindingTrackingBase::UpdateDependencyPropertyChangedListener(
     DependencyObject const& obj,
     DependencyProperty const& property,

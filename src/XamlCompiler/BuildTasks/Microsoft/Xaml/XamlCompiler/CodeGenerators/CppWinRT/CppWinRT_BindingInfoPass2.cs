@@ -144,27 +144,91 @@ void XamlBindingTrackingBase::UpdatePropertyChangedListener(
     INotifyPropertyChanged const& obj,
     ::winrt::weak_ref<");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlData)));
-            this.Write("::INotifyPropertyChanged>& cacheRef,\r\n    ::winrt::event_token& token)\r\n{\r\n    IN" +
-                    "otifyPropertyChanged cache = cacheRef.get();\r\n    if (cache && cache != obj)\r\n  " +
-                    "  {\r\n        cache.PropertyChanged(token);\r\n        cache = nullptr;\r\n        ca" +
-                    "cheRef = nullptr;\r\n    }\r\n\r\n    if (!cache && obj)\r\n    {\r\n        cacheRef = ca" +
-                    "che = obj;\r\n        token = obj.PropertyChanged({ this, &XamlBindingTrackingBase" +
-                    "::PropertyChanged });\r\n    }\r\n}\r\n\r\nvoid XamlBindingTrackingBase::UpdateCollectio" +
-                    "nChangedListener(\r\n    INotifyCollectionChanged const& obj,\r\n    INotifyCollecti" +
-                    "onChanged& cache,\r\n    ::winrt::event_token& token)\r\n{\r\n    if (cache && cache !" +
-                    "= obj)\r\n    {\r\n        cache.CollectionChanged(token);\r\n        cache = nullptr;" +
-                    "\r\n    }\r\n\r\n    if (!cache && obj)\r\n    {\r\n        cache = obj;\r\n        token = " +
-                    "obj.CollectionChanged({ this, &XamlBindingTrackingBase::CollectionChanged });\r\n " +
-                    "   }\r\n}\r\n\r\nvoid XamlBindingTrackingBase::UpdateDependencyPropertyChangedListener" +
-                    "(\r\n    DependencyObject const& obj,\r\n    DependencyProperty const& property,\r\n  " +
-                    "  DependencyObject& cache,\r\n    int64_t& token)\r\n{\r\n    if (cache && cache != ob" +
-                    "j)\r\n    {\r\n        cache.UnregisterPropertyChangedCallback(property, token);\r\n  " +
-                    "      cache = nullptr;\r\n    }\r\n\r\n    if (!cache && obj)\r\n    {\r\n        cache = " +
-                    "obj;\r\n        token = obj.RegisterPropertyChangedCallback(property, \r\n          " +
-                    "  { this, &XamlBindingTrackingBase::DependencyPropertyChanged });\r\n    }\r\n}\r\n\r\nv" +
-                    "oid XamlBindingTrackingBase::UpdateDependencyPropertyChangedListener(\r\n    Depen" +
-                    "dencyObject const& obj,\r\n    DependencyProperty const& property,\r\n    winrt::wea" +
-                    "k_ref<");
+            this.Write(@"::INotifyPropertyChanged>& cacheRef,
+    ::winrt::event_token& token)
+{
+    INotifyPropertyChanged cache = cacheRef.get();
+    if (cache && cache != obj)
+    {
+        cache.PropertyChanged(token);
+        cache = nullptr;
+        cacheRef = nullptr;
+    }
+
+    if (!cache && obj)
+    {
+        cacheRef = cache = obj;
+        token = obj.PropertyChanged({ this, &XamlBindingTrackingBase::PropertyChanged });
+    }
+}
+
+void XamlBindingTrackingBase::UpdateCollectionChangedListener(
+    INotifyCollectionChanged const& obj,
+    INotifyCollectionChanged& cache,
+    ::winrt::event_token& token)
+{
+    if (cache && cache != obj)
+    {
+        cache.CollectionChanged(token);
+        cache = nullptr;
+    }
+
+    if (!cache && obj)
+    {
+        cache = obj;
+        token = obj.CollectionChanged({ this, &XamlBindingTrackingBase::CollectionChanged });
+    }
+}
+
+");
+ // Weak-ref overload matching PropertyChanged/DependencyPropertyChanged/ErrorsChanged so 
+ // observing INotifyCollectionChanged on a Page or named DataTemplate visual root (which owns 
+ // the bindings object) does not form a reference cycle. 
+            this.Write("void XamlBindingTrackingBase::UpdateCollectionChangedListener(\r\n    INotifyCollec" +
+                    "tionChanged const& obj,\r\n    ::winrt::weak_ref<");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlInterop)));
+            this.Write(@"::INotifyCollectionChanged>& cacheRef,
+    ::winrt::event_token& token)
+{
+    INotifyCollectionChanged cache = cacheRef.get();
+    if (cache && cache != obj)
+    {
+        cache.CollectionChanged(token);
+        cache = nullptr;
+        cacheRef = nullptr;
+    }
+
+    if (!cache && obj)
+    {
+        cacheRef = cache = obj;
+        token = obj.CollectionChanged({ this, &XamlBindingTrackingBase::CollectionChanged });
+    }
+}
+
+void XamlBindingTrackingBase::UpdateDependencyPropertyChangedListener(
+    DependencyObject const& obj,
+    DependencyProperty const& property,
+    DependencyObject& cache,
+    int64_t& token)
+{
+    if (cache && cache != obj)
+    {
+        cache.UnregisterPropertyChangedCallback(property, token);
+        cache = nullptr;
+    }
+
+    if (!cache && obj)
+    {
+        cache = obj;
+        token = obj.RegisterPropertyChangedCallback(property, 
+            { this, &XamlBindingTrackingBase::DependencyPropertyChanged });
+    }
+}
+
+void XamlBindingTrackingBase::UpdateDependencyPropertyChangedListener(
+    DependencyObject const& obj,
+    DependencyProperty const& property,
+    winrt::weak_ref<");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
             this.Write(@"::DependencyObject>& cacheRef,
     int64_t& token)
