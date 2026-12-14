@@ -186,8 +186,8 @@ struct TableViewResourceCache
     {
         bool hasRowMinHeight{ false };
         double rowMinHeight{ 0.0 };
-        bool hasRowFocusVisualMargin{ false };
-        winrt::Thickness rowFocusVisualMargin{};
+        bool hasFocusMarginAdjustment{ false };
+        winrt::Thickness focusMarginAdjustment{};
         bool hasSelectionIndicatorMargin{ false };
         winrt::Thickness selectionIndicatorMargin{};
         bool hasCellPadding{ false };
@@ -204,8 +204,6 @@ struct TableViewResourceCache
         double groupHeaderMinHeight{};
         bool hasGroupHeaderPadding{ false };
         winrt::Thickness groupHeaderPadding{};
-        bool hasGroupHeaderFocusVisualMargin{ false };
-        winrt::Thickness groupHeaderFocusVisualMargin{};
         bool hasGroupHeaderInteractionMargin{ false };
         winrt::Thickness groupHeaderInteractionMargin{};
     };
@@ -286,9 +284,8 @@ public:
 
     // Density resources fall back to the selected preset; rows and columns call these via get_self.
     double GetDensityRowMinHeight();
-    winrt::Thickness GetDensityRowFocusVisualMargin(winrt::FrameworkElement const& context = nullptr);
+    winrt::Thickness GetDensityFocusMarginAdjustment();
     winrt::Thickness GetDensitySelectionIndicatorMargin();
-    winrt::Thickness GetDensityGroupHeaderFocusVisualMargin(winrt::FrameworkElement const& context = nullptr);
     winrt::Thickness GetDensityGroupHeaderInteractionMargin();
     winrt::Thickness GetDensityCellPadding();
     winrt::Thickness GetDensityHeaderCellPadding();

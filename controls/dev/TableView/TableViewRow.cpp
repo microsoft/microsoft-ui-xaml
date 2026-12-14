@@ -127,23 +127,6 @@ TableViewRow::TableViewRow()
                 row->RefreshCellVisualGeometry();
             }
         });
-    RegisterPropertyChangedCallback(winrt::FrameworkElement::StyleProperty(),
-        [weakRow](auto const&, auto const&)
-        {
-            if (auto row = weakRow.get())
-            {
-                row->RefreshDensityFocusVisualMargin();
-            }
-        });
-    // The source owns this weak handler; revoking during XAML shutdown is too late.
-    ActualThemeChanged(
-        [weakRow](auto const&, auto const&)
-        {
-            if (auto row = weakRow.get())
-            {
-                row->RefreshDensityFocusVisualMargin();
-            }
-        });
     RegisterPropertyChangedCallback(winrt::Control::BorderThicknessProperty(),
         [weakRow](auto const&, auto const&)
         {
@@ -219,7 +202,7 @@ TableViewRow::TableViewRow()
         {
             if (auto strongRow = weakRow.get())
             {
-                strongRow->RefreshDensityFocusVisualMargin();
+                strongRow->RefreshCellVisualGeometry();
                 strongRow->RefreshGridLines();
                 strongRow->RefreshVisualState();
             }
@@ -1461,25 +1444,6 @@ void TableViewRow::RefreshDensity()
     RebuildCells();
 }
 
-void TableViewRow::RefreshDensityFocusVisualMargin()
-{
-    if (auto const owner = GetOwningTableView())
-    {
-        auto const ownerImpl = winrt::get_self<TableView>(owner);
-        auto const property = winrt::FrameworkElement::FocusVisualMarginProperty();
-        auto const style = ownerImpl->GetContainerStyle(*this, winrt::TypeName{
-            winrt::hstring_name_of<winrt::TableViewRow>(), winrt::TypeKind::Metadata });
-        if (!m_densityStyleInspected || style != m_densityStyle.get())
-        {
-            m_styleSetsFocusVisualMargin = TableView::StyleSetsProperty(style, property);
-            m_densityStyle.set(style);
-            m_densityStyleInspected = !style || style.IsSealed();
-        }
-        TableView::ApplyDensityMetric(*this, property, ownerImpl->GetDensityRowFocusVisualMargin(*this),
-            m_densityFocusVisualMarginBinding, m_styleSetsFocusVisualMargin);
-    }
-}
-
 void TableViewRow::RefreshCells()
 {
     if (auto host = m_cellsHost.get())
@@ -1689,7 +1653,7 @@ bool TableViewRow::RebuildCellsCore(bool updateExistingCellPeerItems)
         MinHeight(rowMinHeight);
     }
 
-    RefreshDensityFocusVisualMargin();
+    RefreshCellVisualGeometry();
     auto columns = owner.Columns();
     auto isOwnedColumn = [&owner](winrt::TableViewColumn const& column)
     {
@@ -2023,15 +1987,22 @@ void TableViewRow::AttachCellContent(const winrt::Grid& cellWrapper, const winrt
 
 void TableViewRow::RefreshCellVisualGeometry()
 {
-    auto const host = m_cellsHost.get();
-    if (!host)
-    {
-        return;
-    }
-
+    auto const owner = GetOwningTableView();
     auto margin = FocusVisualMargin();
-    if (m_rowChrome.get())
+    if (auto const target = m_rowChrome.get())
     {
+        if (owner)
+        {
+            const auto adjustment = winrt::get_self<TableView>(owner)->GetDensityFocusMarginAdjustment();
+            margin.Left += adjustment.Left;
+            margin.Top += adjustment.Top;
+            margin.Right += adjustment.Right;
+            margin.Bottom += adjustment.Bottom;
+        }
+        if (target.FocusVisualMargin() != margin)
+        {
+            target.FocusVisualMargin(margin);
+        }
         const auto rowPadding = Padding();
         const auto paddingTop = TableViewDetails::RoundLayoutValue(*this, rowPadding.Top);
         // Border deflates by unrounded padding before the child's remaining height is rounded.
@@ -2040,7 +2011,11 @@ void TableViewRow::RefreshCellVisualGeometry()
         margin.Top -= paddingTop;
         margin.Bottom -= paddingHeight - paddingTop;
     }
-    auto const owner = GetOwningTableView();
+    auto const host = m_cellsHost.get();
+    if (!host)
+    {
+        return;
+    }
     auto const padding = owner
         ? winrt::get_self<TableView>(owner)->GetDensityCellPadding()
         : winrt::Thickness{};

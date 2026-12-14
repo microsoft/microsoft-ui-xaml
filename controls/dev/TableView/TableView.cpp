@@ -360,8 +360,7 @@ namespace
     // Application.Resources, then global theme resources, with theme dictionaries selected as
     // EnsureActiveThemeDictionary does (see ThemeDictionaryKeys).
     winrt::IInspectable LookupElementResource(winrt::FrameworkElement const& start, winrt::IInspectable const& boxedKey,
-        bool highContrast, bool includeGlobal = true,
-        winrt::FrameworkElement const& cacheBoundary = nullptr, bool* reachedCacheBoundary = nullptr)
+        bool highContrast, bool includeGlobal = true)
     {
         const auto getParent = [](winrt::FrameworkElement const& element)
         {
@@ -380,22 +379,14 @@ namespace
         // Theme-scoped resources must resolve against the element's ActualTheme.
         // High Contrast is orthogonal to ActualTheme; callers pass cached HC state for hot-path brush lookups.
         const auto theme = start ? start.ActualTheme() : winrt::ElementTheme::Default;
-        bool canUseCacheBoundary = reachedCacheBoundary && cacheBoundary && theme == cacheBoundary.ActualTheme();
         std::wstring_view elementHighContrastVariant = systemHighContrastVariant;
         if (highContrast)
         {
-            bool beforeCacheBoundary = true;
             // A subtree that requested a theme selects the matching HC variant, not the system's.
             for (auto requester = start; requester; requester = getParent(requester))
             {
-                if (requester == cacheBoundary)
-                {
-                    beforeCacheBoundary = false;
-                }
                 if (requester.RequestedTheme() != winrt::ElementTheme::Default)
                 {
-                    // Matching ActualTheme alone does not guarantee the same HC variant.
-                    canUseCacheBoundary = canUseCacheBoundary && !beforeCacheBoundary;
                     elementHighContrastVariant = theme == winrt::ElementTheme::Light ? s_highContrastWhiteKey : s_highContrastBlackKey;
                     break;
                 }
@@ -414,11 +405,6 @@ namespace
         winrt::FrameworkElement walker = start;
         while (walker)
         {
-            if (canUseCacheBoundary && walker == cacheBoundary)
-            {
-                *reachedCacheBoundary = true;
-                return nullptr;
-            }
             if (auto found = LookupInDictionaryScope(walker.Resources(), query))
             {
                 return found;
@@ -522,9 +508,8 @@ namespace
     {
         auto& cache = owner->GetResourceCacheInternal();
         cache.density.hasRowMinHeight = false;
-        cache.density.hasRowFocusVisualMargin = false;
+        cache.density.hasFocusMarginAdjustment = false;
         cache.density.hasSelectionIndicatorMargin = false;
-        cache.density.hasGroupHeaderFocusVisualMargin = false;
         cache.density.hasGroupHeaderInteractionMargin = false;
         cache.density.hasCellPadding = false;
         cache.density.hasHeaderCellPadding = false;
@@ -944,7 +929,7 @@ void TableView::OnThemeSettingsChanged(
         ForEachRealizedRow([](winrt::TableViewRow const& row)
         {
             auto const rowImpl = winrt::get_self<TableViewRow>(row);
-            rowImpl->RefreshDensityFocusVisualMargin();
+            rowImpl->RefreshCellVisualGeometry();
             rowImpl->RefreshVisualState();
         });
         QueueTerminalGridLineRefresh();
@@ -1242,7 +1227,7 @@ try
                     strongThis->ForEachRealizedRow([](winrt::TableViewRow const& row)
                     {
                         auto const rowImpl = winrt::get_self<TableViewRow>(row);
-                        rowImpl->RefreshDensityFocusVisualMargin();
+                        rowImpl->RefreshCellVisualGeometry();
                         rowImpl->RefreshVisualState();
                     });
                     strongThis->QueueTerminalGridLineRefresh();
@@ -2615,21 +2600,13 @@ static T GetDensityResource(
     T& value,
     T const& fallback,
     bool allowNegative = false,
-    std::optional<std::wstring_view> suffixOverride = std::nullopt,
-    winrt::FrameworkElement const& context = nullptr)
+    std::optional<std::wstring_view> suffixOverride = std::nullopt)
 {
-    if (context || !hasValue)
+    if (!hasValue)
     {
         std::wstring key{ baseKey };
         key += suffixOverride.value_or(DensitySuffix(owner.Density()));
-        bool useOwnerCache = false;
-        auto const resource = LookupElementResource(context ? context : owner, winrt::box_value(winrt::hstring{ key }),
-            owner.IsHighContrast(), true, owner, context ? &useOwnerCache : nullptr);
-        if (useOwnerCache)
-        {
-            // Container/template overrides were checked; the remaining scope is shared with the table.
-            return GetDensityResource(owner, baseKey, hasValue, value, fallback, allowNegative, suffixOverride);
-        }
+        auto const resource = LookupElementResource(owner, winrt::box_value(winrt::hstring{ key }), owner.IsHighContrast());
         auto resolved = winrt::unbox_value_or<T>(resource, fallback);
         if constexpr (std::is_same_v<T, winrt::Thickness>)
         {
@@ -2641,10 +2618,6 @@ static T GetDensityResource(
                 TVDiag::LogRetailF(L"[TableView] Invalid density resource '%s'; using density defaults.", key.c_str());
                 resolved = fallback;
             }
-        }
-        if (context)
-        {
-            return resolved;
         }
         value = resolved;
         hasValue = true;
@@ -2677,13 +2650,13 @@ double TableView::GetDensityRowMinHeight()
         TableViewDetails::GetDensityFallbackMetrics(Density()).rowMinHeight);
 }
 
-winrt::Thickness TableView::GetDensityRowFocusVisualMargin(winrt::FrameworkElement const& context)
+winrt::Thickness TableView::GetDensityFocusMarginAdjustment()
 {
     auto& metrics = GetTableViewResourceCache(this).density;
-    return GetDensityResource(*this, L"TableViewRowFocusVisualMargin",
-        metrics.hasRowFocusVisualMargin, metrics.rowFocusVisualMargin,
-        TableViewDetails::GetDensityFallbackMetrics(Density()).rowFocusVisualMargin, true,
-        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv, context);
+    return GetDensityResource(*this, L"TableViewFocusMarginAdjustment",
+        metrics.hasFocusMarginAdjustment, metrics.focusMarginAdjustment,
+        TableViewDetails::GetDensityFallbackMetrics(Density()).focusMarginAdjustment, true,
+        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv);
 }
 
 winrt::Thickness TableView::GetDensitySelectionIndicatorMargin()
@@ -2790,15 +2763,6 @@ double TableView::GetDensityGroupHeaderMinHeight()
     auto& metrics = GetTableViewResourceCache(this).density;
     return GetDensityResource(*this, L"TableViewGroupHeaderMinHeight", metrics.hasGroupHeaderMinHeight,
         metrics.groupHeaderMinHeight, TableViewDetails::GetDensityFallbackMetrics(Density()).rowMinHeight);
-}
-
-winrt::Thickness TableView::GetDensityGroupHeaderFocusVisualMargin(winrt::FrameworkElement const& context)
-{
-    auto& metrics = GetTableViewResourceCache(this).density;
-    return GetDensityResource(*this, L"TableViewGroupHeaderFocusVisualMargin",
-        metrics.hasGroupHeaderFocusVisualMargin, metrics.groupHeaderFocusVisualMargin,
-        TableViewDetails::GetDensityFallbackMetrics(Density()).rowFocusVisualMargin, true,
-        Density() == winrt::TableViewDensity::Compact ? L"Small"sv : L""sv, context);
 }
 
 winrt::Thickness TableView::GetDensityGroupHeaderInteractionMargin()

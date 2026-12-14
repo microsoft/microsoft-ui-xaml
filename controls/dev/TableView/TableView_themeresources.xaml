@@ -191,7 +191,8 @@
 
     <!-- Row and cell density metrics -->
     <Thickness x:Key="TableViewRowFocusVisualMargin">0,-1,0,-1</Thickness>
-    <Thickness x:Key="TableViewRowFocusVisualMarginSmall">0,-2,0,-2</Thickness>
+    <Thickness x:Key="TableViewFocusMarginAdjustment">0</Thickness>
+    <Thickness x:Key="TableViewFocusMarginAdjustmentSmall">0,-1,0,-1</Thickness>
 
     <Thickness x:Key="TableViewSelectionIndicatorMargin">3,2,3,2</Thickness>
     <Thickness x:Key="TableViewSelectionIndicatorMarginSmall">3,1,3,1</Thickness>
@@ -219,7 +220,6 @@
 
     <!-- Group-header density metrics -->
     <Thickness x:Key="TableViewGroupHeaderFocusVisualMargin">0,-1,0,-1</Thickness>
-    <Thickness x:Key="TableViewGroupHeaderFocusVisualMarginSmall">0,-2,0,-2</Thickness>
 
     <Thickness x:Key="TableViewGroupHeaderInteractionMargin">1,2,1,2</Thickness>
     <Thickness x:Key="TableViewGroupHeaderInteractionMarginSmall">1,1,1,1</Thickness>

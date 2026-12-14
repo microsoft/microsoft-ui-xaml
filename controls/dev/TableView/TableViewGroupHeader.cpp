@@ -41,6 +41,14 @@ TableViewGroupHeader::TableViewGroupHeader()
                 header->RefreshContentAlignment();
             }
         });
+    RegisterPropertyChangedCallback(winrt::FrameworkElement::FocusVisualMarginProperty(),
+        [weakThis = get_weak()](auto const&, auto const&)
+        {
+            if (auto header = weakThis.get())
+            {
+                header->RefreshContentAlignment();
+            }
+        });
     RegisterPropertyChangedCallback(winrt::UIElement::UseLayoutRoundingProperty(),
         [weakThis = get_weak()](auto const&, auto const&)
         {
@@ -361,7 +369,6 @@ void TableViewGroupHeader::RefreshDensity()
             m_styleSetsMinHeight = TableView::StyleSetsProperty(style, winrt::FrameworkElement::MinHeightProperty());
             m_styleSetsPadding = TableView::StyleSetsProperty(style, winrt::Control::PaddingProperty());
             m_styleSetsFontSize = TableView::StyleSetsProperty(style, winrt::Control::FontSizeProperty());
-            m_styleSetsFocusVisualMargin = TableView::StyleSetsProperty(style, winrt::FrameworkElement::FocusVisualMarginProperty());
             m_densityStyle.set(style);
             m_densityStyleInspected = !style || style.IsSealed();
         }
@@ -371,8 +378,6 @@ void TableViewGroupHeader::RefreshDensity()
             ownerImpl->GetDensityGroupHeaderPadding(), m_densityPaddingBinding, m_styleSetsPadding);
         TableView::ApplyDensityMetric(*this, winrt::Control::FontSizeProperty(),
             ownerImpl->GetCellFontSize(), m_densityFontSizeBinding, m_styleSetsFontSize);
-        TableView::ApplyDensityMetric(*this, winrt::FrameworkElement::FocusVisualMarginProperty(),
-            ownerImpl->GetDensityGroupHeaderFocusVisualMargin(*this), m_densityFocusVisualMarginBinding, m_styleSetsFocusVisualMargin);
     }
     RefreshContentAlignment();
 }
@@ -384,6 +389,7 @@ void TableViewGroupHeader::OnApplyTemplate()
     m_isEnabledChangedRevoker.revoke();
     m_gridLineBorder.set(GetTemplateChild(hstring{ s_GridLineBorderPartName }).try_as<winrt::Border>());
     m_interactionRoot.set(GetTemplateChild(L"PART_Root").try_as<winrt::Border>());
+    m_rowChrome.set(GetTemplateChild(L"PART_RowChrome").try_as<winrt::FrameworkElement>());
     m_contentHost.set(GetTemplateChild(L"PART_ContentHost").try_as<winrt::Border>());
     m_contentPresenter.set(GetTemplateChild(L"PART_ContentPresenter").try_as<winrt::ContentPresenter>());
     m_expanderGutter.set(GetTemplateChild(hstring{ s_ExpanderGutterPartName }).try_as<winrt::Border>());
@@ -479,6 +485,22 @@ void TableViewGroupHeader::RefreshGridLines()
 
 void TableViewGroupHeader::RefreshContentAlignment()
 {
+    if (auto const target = m_rowChrome.get())
+    {
+        auto margin = FocusVisualMargin();
+        if (auto const owner = GetOwningTableView())
+        {
+            const auto adjustment = winrt::get_self<TableView>(owner)->GetDensityFocusMarginAdjustment();
+            margin.Left += adjustment.Left;
+            margin.Top += adjustment.Top;
+            margin.Right += adjustment.Right;
+            margin.Bottom += adjustment.Bottom;
+        }
+        if (target.FocusVisualMargin() != margin)
+        {
+            target.FocusVisualMargin(margin);
+        }
+    }
     if (auto const root = m_interactionRoot.get())
     {
         if (auto const owner = GetOwningTableView())

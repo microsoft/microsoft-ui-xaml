@@ -58,7 +58,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(i)));
                 }
                 row.Style = style;
-                Verify.IsTrue(style.IsSealed, "The benchmark must exercise reusable sealed-style inspection.");
+                Verify.IsTrue(style.IsSealed, "The row preparation workload must use an applied style.");
                 var original = row.DataContext;
                 var items = new[] { new BenchRow(0, "First", 0), new BenchRow(1, "Second", 1) };
                 const int iterations = 200;

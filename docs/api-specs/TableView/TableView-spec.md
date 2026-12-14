@@ -194,18 +194,21 @@ and Comfortable uses `Large`. Metric resources use these explicit suffixes, for 
 `TableViewRowMinHeightMedium` and `TableViewCellTextPaddingSmall`. Theme-independent
 metrics are defined once outside the theme dictionaries.
 
-`TableViewSelectionIndicatorMarginSmall` is `3,1,3,1`, paired with
-`TableViewRowFocusVisualMarginSmall` at `0,-2,0,-2`. Standard and Comfortable share
-the unsuffixed `TableViewSelectionIndicatorMargin` and `TableViewRowFocusVisualMargin`
-resources at `3,2,3,2` and `0,-1,0,-1`, respectively, following the font-size resource pattern.
-These resources update realized rows and cell focus margins when `Density` changes.
-An app's local value, binding, or row-style setter for `FocusVisualMargin` takes precedence.
+`TableViewSelectionIndicatorMarginSmall` is `3,1,3,1`; Standard and Comfortable share
+the unsuffixed `TableViewSelectionIndicatorMargin` at `3,2,3,2`.
+`TableViewRowFocusVisualMargin` remains `0,-1,0,-1` at every density, with normal XAML
+precedence for app local values, bindings, and style setters. The default template's
+private native-focus target and generated cells additionally apply
+`TableViewFocusMarginAdjustmentSmall` (`0,-1,0,-1`) in Compact, preserving the
+`0,-2,0,-2` outline without taking ownership of the public property.
+Standard and Comfortable use the unsuffixed adjustment resource (`0`).
+Density changes update this private geometry, not the public styled value.
 With layout rounding enabled, selection-indicator top and bottom insets are individually
 snapped to the current display's pixel grid so equal resource values retain equal rendered gaps.
 The row backplate shares these snapped bounds; content placement and native focus are unchanged.
-Section headers use `TableViewGroupHeaderFocusVisualMargin[Small]` with the same vertical focus
-outsets and `TableViewGroupHeaderInteractionMargin[Small]` with the same vertical insets, but
-1px horizontal insets. Their local, bound, and styled focus-margin overrides also take precedence.
+Section headers use the unsuffixed `TableViewGroupHeaderFocusVisualMargin` and the same
+private focus adjustment. `TableViewGroupHeaderInteractionMargin[Small]` uses the same
+vertical insets as row selection, but 1px horizontal insets.
 
 Padding metrics require finite, non-negative edges. Invalid padding resource
 overrides emit a diagnostic and use the matching density's defaults. App-set
@@ -1496,8 +1499,10 @@ separate from native keyboard focus.
 `TableViewFocusVisualMargin` controls column headers and remains `0`.
 `TableViewRowFocusVisualMargin` controls rows and their generated cells, and
 `TableViewGroupHeaderFocusVisualMargin` controls section headers. Both default to
-`0,-1,0,-1` in Light/Dark and High Contrast; their `Small` overrides use `0,-2,0,-2`
-in Compact.
+`0,-1,0,-1` in Light/Dark and High Contrast. The default row and section-header
+templates' private focus targets apply `TableViewFocusMarginAdjustmentSmall`
+(`0,-1,0,-1`) in Compact, producing the approved `0,-2,0,-2` outline.
+Standard and Comfortable use `TableViewFocusMarginAdjustment` (`0`).
 Generated cell focus margins additionally account for vertical `TableViewRow.Padding`,
 including layout rounding, to cover the same vertical area as row focus. Body separators
 do not offset cell text, hierarchy chevrons, or cell focus margins.
