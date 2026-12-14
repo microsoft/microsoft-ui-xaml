@@ -384,7 +384,7 @@ IFACEMETHODIMP DesktopWindowXamlSource::Close()
 
     m_bClosed = true;
 
-    // Must run before any early return so the bridge never keeps a pointer to a closed instance.
+    // Runs before the other teardown steps so the bridge never keeps a pointer to a closed instance.
     RemoveBridgeDialogSupport();
 
     if (m_initializedCalled)
@@ -596,36 +596,61 @@ namespace
 {
     constexpr wchar_t c_bridgeOwnerProp[] = L"Microsoft.UI.Xaml.DesktopWindowXamlSource.Owner";
     constexpr wchar_t c_bridgePrevWndProcProp[] = L"Microsoft.UI.Xaml.DesktopWindowXamlSource.PrevWndProc";
-
-    UINT GetEnteredByDialogNavigationMessage()
-    {
-        static const UINT message = ::RegisterWindowMessageW(L"Microsoft.UI.Xaml.DesktopWindowXamlSource.EnteredByDialogNavigation");
-        return message;
-    }
+    // Set on a bridge while it passes dialog focus on to the next control (its island has nothing focusable).
+    constexpr wchar_t c_bridgeSkippingProp[] = L"Microsoft.UI.Xaml.DesktopWindowXamlSource.Skipping";
 
     bool IsKeyDown(int virtualKey)
     {
         return (::GetKeyState(virtualKey) & 0x8000) != 0;
     }
 
-    // True if the bridge got focus because a dialog manager's Tab/Shift+Tab moved it there from 'previous'.
+    UINT GetMoveToNextDialogControlMessage()
+    {
+        static const UINT message = ::RegisterWindowMessageW(L"Microsoft.UI.Xaml.DesktopWindowXamlSource.MoveToNextDialogControl");
+        return message;
+    }
+
+    void MoveToNextDialogControl(HWND bridge, HWND dialog, bool reverse)
+    {
+        if (::GetFocus() != bridge || !::IsWindow(dialog) || !::IsChild(dialog, bridge))
+        {
+            ::RemovePropW(bridge, c_bridgeSkippingProp);
+            return;
+        }
+
+        // The property stays set during the move, so if the next control is another empty island it doesn't
+        // pass focus on again. Two adjacent empty islands would otherwise pass focus back and forth forever:
+        // the Tab key-up stays queued behind the posted messages.
+        if (::GetClassLongPtrW(dialog, GCW_ATOM) == reinterpret_cast<ULONG_PTR>(WC_DIALOG))
+        {
+            // Real dialogs also update the default push button.
+            ::SendMessageW(dialog, WM_NEXTDLGCTL, reverse ? 1 : 0, FALSE);
+        }
+        else if (const HWND next = ::GetNextDlgTabItem(dialog, bridge, reverse))
+        {
+            ::SetFocus(next);
+        }
+        ::RemovePropW(bridge, c_bridgeSkippingProp);
+    }
+
+    // Returns the dialog-manager window whose Tab/Shift+Tab is moving focus to the bridge from 'previous', or null.
     // Checking the dialog's own tab order excludes focus returning from HWNDs hosted inside the island. The
     // window running IsDialogMessage may be any ancestor (e.g. a CFormView or child dialog), so check each one.
-    bool IsEnteredByDialogNavigation(HWND bridge, HWND previous, bool reverse)
+    HWND FindDialogNavigatingIntoBridge(HWND bridge, HWND previous, bool reverse)
     {
         if (!previous || !IsKeyDown(VK_TAB) || previous == bridge || ::IsChild(bridge, previous))
         {
-            return false;
+            return nullptr;
         }
 
         for (HWND dialog = ::GetParent(bridge); dialog; dialog = (::GetWindowLongPtrW(dialog, GWL_STYLE) & WS_CHILD) ? ::GetParent(dialog) : nullptr)
         {
             if (::IsChild(dialog, previous) && ::GetNextDlgTabItem(dialog, previous, reverse) == bridge)
             {
-                return true;
+                return dialog;
             }
         }
-        return false;
+        return nullptr;
     }
 }
 
@@ -634,7 +659,8 @@ namespace
 // keys and treats the island as a non-tab-stop. Hook the bridge window so the island participates in
 // dialog keyboard navigation. See microsoft-ui-xaml#9334.
 // Known limitation: Enter/Escape still go to the dialog (default/cancel button).
-// TODO: Remove once DesktopChildSiteBridge (IXP) answers WM_GETDLGCODE itself.
+// TODO(https://github.com/microsoft/microsoft-ui-xaml/issues/9334): Remove once DesktopChildSiteBridge (IXP)
+// answers WM_GETDLGCODE itself.
 void DesktopWindowXamlSource::InstallBridgeDialogSupport()
 {
     // A WinUI Window has no Win32 dialog loop, so its island doesn't need this.
@@ -670,7 +696,12 @@ void DesktopWindowXamlSource::InstallBridgeDialogSupport()
         return;
     }
 
-    ::SetWindowLongPtrW(m_childHwnd, GWL_STYLE, ::GetWindowLongPtrW(m_childHwnd, GWL_STYLE) | WS_TABSTOP);
+    const LONG_PTR style = ::GetWindowLongPtrW(m_childHwnd, GWL_STYLE);
+    m_addedBridgeTabStop = !(style & WS_TABSTOP);
+    if (m_addedBridgeTabStop)
+    {
+        ::SetWindowLongPtrW(m_childHwnd, GWL_STYLE, style | WS_TABSTOP);
+    }
 }
 
 void DesktopWindowXamlSource::RemoveBridgeDialogSupport()
@@ -682,8 +713,13 @@ void DesktopWindowXamlSource::RemoveBridgeDialogSupport()
 
     if (::GetPropW(m_childHwnd, c_bridgeOwnerProp))
     {
-        ::SetWindowLongPtrW(m_childHwnd, GWL_STYLE, ::GetWindowLongPtrW(m_childHwnd, GWL_STYLE) & ~WS_TABSTOP);
+        if (m_addedBridgeTabStop)
+        {
+            ::SetWindowLongPtrW(m_childHwnd, GWL_STYLE, ::GetWindowLongPtrW(m_childHwnd, GWL_STYLE) & ~WS_TABSTOP);
+            m_addedBridgeTabStop = false;
+        }
         ::RemovePropW(m_childHwnd, c_bridgeOwnerProp);
+        ::RemovePropW(m_childHwnd, c_bridgeSkippingProp);
     }
 
     // Only unhook if nobody has subclassed the bridge after us. Otherwise BridgeWndProc intentionally
@@ -723,7 +759,7 @@ LRESULT DesktopWindowXamlSource::GetBridgeDialogCode(_In_opt_ const MSG* msg)
     return code;
 }
 
-_Check_return_ HRESULT DesktopWindowXamlSource::OnBridgeEnteredByDialogNavigation(bool reverse)
+_Check_return_ HRESULT DesktopWindowXamlSource::OnBridgeEnteredByDialogNavigation(bool reverse, HWND dialog, bool enteredFromSkippingIsland)
 {
     if (m_bClosed)
     {
@@ -731,14 +767,32 @@ _Check_return_ HRESULT DesktopWindowXamlSource::OnBridgeEnteredByDialogNavigatio
     }
 
     // Otherwise Xaml restores the element focused when the island was left, which is already at the
-    // edge, so the next Tab would leave the island immediately.
+    // edge, so the next Tab would leave the island immediately. Called before the bridge processes
+    // WM_SETFOCUS, so the navigation reason replaces the restore and only the target element gets focus.
     ctl::ComPtr<XamlSourceFocusNavigationRequest> request;
     IFC_RETURN(ctl::make<XamlSourceFocusNavigationRequest>(
         reverse ? xaml_hosting::XamlSourceFocusNavigationReason_Last : xaml_hosting::XamlSourceFocusNavigationReason_First,
         &request));
 
-    ctl::ComPtr<xaml_hosting::IXamlSourceFocusNavigationResult> resultIgnored;
-    IFC_RETURN(NavigateFocusImpl(request.Get(), &resultIgnored));
+    ctl::ComPtr<xaml_hosting::IXamlSourceFocusNavigationResult> result;
+    IFC_RETURN(NavigateFocusImpl(request.Get(), &result));
+
+    boolean focusMoved = false;
+    IFC_RETURN(result->get_WasFocusMoved(&focusMoved));
+    if (!focusMoved && !enteredFromSkippingIsland)
+    {
+        // Nothing in the island can take focus (or the content isn't loaded yet); move on to the dialog's
+        // next control so the island isn't a dead tab stop. Posted so the current focus change completes first.
+        // Not when focus came from another island doing the same, or two empty islands would loop.
+        const UINT message = GetMoveToNextDialogControlMessage();
+        if (message && ::SetPropW(m_childHwnd, c_bridgeSkippingProp, reinterpret_cast<HANDLE>(1)))
+        {
+            if (!::PostMessageW(m_childHwnd, message, reverse ? 1 : 0, reinterpret_cast<LPARAM>(dialog)))
+            {
+                ::RemovePropW(m_childHwnd, c_bridgeSkippingProp);
+            }
+        }
+    }
 
     return S_OK;
 }
@@ -761,26 +815,38 @@ LRESULT CALLBACK DesktopWindowXamlSource::BridgeWndProc(HWND hwnd, UINT msg, WPA
         return prevCode;
     }
 
-    const UINT enteredByDialogNavigationMessage = GetEnteredByDialogNavigationMessage();
-    if (msg == WM_SETFOCUS && enteredByDialogNavigationMessage && ::GetPropW(hwnd, c_bridgeOwnerProp))
+    if (msg == WM_SETFOCUS)
     {
-        const bool reverse = IsKeyDown(VK_SHIFT);
-        if (IsEnteredByDialogNavigation(hwnd, reinterpret_cast<HWND>(wParam), reverse))
+        if (auto owner = static_cast<DesktopWindowXamlSource*>(::GetPropW(hwnd, c_bridgeOwnerProp)))
         {
-            // Let the focus change complete before moving Xaml focus.
-            ::PostMessageW(hwnd, enteredByDialogNavigationMessage, reverse ? 1 : 0, 0);
+            const bool reverse = IsKeyDown(VK_SHIFT);
+            const HWND previous = reinterpret_cast<HWND>(wParam);
+            if (const HWND dialog = FindDialogNavigatingIntoBridge(hwnd, previous, reverse))
+            {
+                // The owner property is only set while the instance is alive; keep it alive while Xaml
+                // focus handlers (app code) run.
+                ctl::ComPtr<DesktopWindowXamlSource> keepAlive(owner);
+                const bool enteredFromSkippingIsland = ::GetPropW(previous, c_bridgeSkippingProp) != nullptr;
+                IGNOREHR(keepAlive->OnBridgeEnteredByDialogNavigation(reverse, dialog, enteredFromSkippingIsland));
+
+                // A handler (e.g. TakeFocusRequested) may have moved focus away or destroyed the bridge.
+                // The bridge has already seen WM_KILLFOCUS then, so don't send it this stale WM_SETFOCUS.
+                if (!::IsWindow(hwnd) || ::GetFocus() != hwnd)
+                {
+                    return 0;
+                }
+            }
         }
     }
-    else if (enteredByDialogNavigationMessage && msg == enteredByDialogNavigationMessage)
+    else if (const UINT moveMessage = GetMoveToNextDialogControlMessage(); moveMessage && msg == moveMessage)
     {
-        // The host may have moved focus elsewhere since the message was posted.
-        if (::GetFocus() == hwnd)
+        if (::GetPropW(hwnd, c_bridgeOwnerProp))
         {
-            if (auto owner = static_cast<DesktopWindowXamlSource*>(::GetPropW(hwnd, c_bridgeOwnerProp)))
-            {
-                ctl::ComPtr<DesktopWindowXamlSource> keepAlive(owner);
-                IGNOREHR(keepAlive->OnBridgeEnteredByDialogNavigation(wParam != 0));
-            }
+            MoveToNextDialogControl(hwnd, reinterpret_cast<HWND>(lParam), wParam != 0);
+        }
+        else
+        {
+            ::RemovePropW(hwnd, c_bridgeSkippingProp);
         }
         return 0;
     }
@@ -792,6 +858,7 @@ LRESULT CALLBACK DesktopWindowXamlSource::BridgeWndProc(HWND hwnd, UINT msg, WPA
             ::SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(prevWndProc));
         }
         ::RemovePropW(hwnd, c_bridgeOwnerProp);
+        ::RemovePropW(hwnd, c_bridgeSkippingProp);
         ::RemovePropW(hwnd, c_bridgePrevWndProcProp);
     }
 

@@ -3114,6 +3114,12 @@ void XamlIslandTests::DialogHostedIslandAnswersGetDlgCode()
         {
             ::SetFocus(bridgeHwnd);
             VERIFY_ARE_EQUAL(bridgeHwnd, ::GetFocus());
+        });
+        // Let the bridge's own focus restore finish so it can't override the Focus() call below.
+        LowBudgetWaitForIdle(ih1);
+
+        RunOnIslandUIThread(ih1, [&]()
+        {
             VERIFY_IS_TRUE(button->Focus(Microsoft::UI::Xaml::FocusState::Keyboard));
         });
         LowBudgetWaitForIdle(ih1);
@@ -3213,6 +3219,12 @@ void XamlIslandTests::DialogTabEntryFocusesFirstOrLastElement()
         {
             ::SetFocus(bridgeHwnd);
             VERIFY_ARE_EQUAL(bridgeHwnd, ::GetFocus());
+        });
+        // Let the bridge's own focus restore finish so it can't override the Focus() call below.
+        LowBudgetWaitForIdle(ih1);
+
+        RunOnIslandUIThread(ih1, [&]()
+        {
             VERIFY_IS_TRUE(leaveFrom->Focus(Microsoft::UI::Xaml::FocusState::Keyboard));
         });
         LowBudgetWaitForIdle(ih1);
@@ -3264,6 +3276,12 @@ void XamlIslandTests::DialogTabEntryFocusesFirstOrLastElement()
         }
         LowBudgetWaitForIdle(ih1);
         verifyXamlFocus(expectedFocus, unexpectedFocus);
+
+        if (expectedFocus && expectedFocus != leaveFrom)
+        {
+            // Entry goes straight to the first/last element; the previously focused element isn't restored first.
+            VERIFY_IS_FALSE(gotFocusEventFor(leaveFrom)->HasFired());
+        }
     };
 
     LOG_OUTPUT(L"Tab into the island focuses the first element.");
@@ -3290,6 +3308,75 @@ void XamlIslandTests::DialogTabEntryFocusesFirstOrLastElement()
     button1GotFocusEvent->WaitForDefault();
     LowBudgetWaitForIdle(ih1);
     verifyXamlFocus(button1, nullptr);
+
+    LOG_OUTPUT(L"An island with nothing focusable isn't a dead tab stop: Tab moves on to the next native control.");
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        ::SetFocus(nativeButtonHwnd);
+        auto textBlock = ref new TextBlock();
+        textBlock->Text = L"nothing focusable";
+        desktopWindowXamlSource->Content = textBlock;
+    });
+    LowBudgetWaitForIdle(ih1);
+
+    // The dialog's Tab must first enter the island (so a regressed WS_TABSTOP/WM_GETDLGCODE can't pass), and the
+    // posted move must then take focus on to the next tab stop, which is the native button again.
+    auto tabThroughEmptyIsland = [&](bool shift)
+    {
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_ARE_EQUAL(nativeButtonHwnd, ::GetFocus());
+            ScopedFakeKeyState keys(true /* tabDown */, shift);
+            MSG msg {};
+            msg.hwnd = nativeButtonHwnd;
+            msg.message = WM_KEYDOWN;
+            msg.wParam = VK_TAB;
+            VERIFY_IS_TRUE(!!::IsDialogMessageW(::GetParent(bridgeHwnd), &msg));
+            VERIFY_ARE_EQUAL(bridgeHwnd, ::GetFocus());
+        });
+        LowBudgetWaitForIdle(ih1);
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            VERIFY_ARE_EQUAL(nativeButtonHwnd, ::GetFocus());
+            VERIFY_IS_FALSE(desktopWindowXamlSource->HasFocus);
+        });
+    };
+    tabThroughEmptyIsland(false /* shift */);
+    LOG_OUTPUT(L"Same for Shift+Tab.");
+    tabThroughEmptyIsland(true /* shift */);
+
+    LOG_OUTPUT(L"An app that moves focus from TakeFocusRequested during entry ends up with consistent focus.");
+    Windows::Foundation::EventRegistrationToken takeFocusToken {};
+    auto takeFocusRequestedEvent = std::make_shared<Event>();
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        takeFocusToken = desktopWindowXamlSource->TakeFocusRequested +=
+            ref new TypedEventHandler<DesktopWindowXamlSource^, DesktopWindowXamlSourceTakeFocusRequestedEventArgs^>(
+                [&](DesktopWindowXamlSource^, DesktopWindowXamlSourceTakeFocusRequestedEventArgs^)
+                {
+                    takeFocusRequestedEvent->Set();
+                    ::SetFocus(nativeButtonHwnd);
+                });
+    });
+    auto removeTakeFocusHandler = wil::scope_exit([&]()
+    {
+        RunOnIslandUIThread(ih1, [&]()
+        {
+            desktopWindowXamlSource->TakeFocusRequested -= takeFocusToken;
+        });
+    });
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        ScopedFakeKeyState keys(true /* tabDown */, false /* shiftDown */);
+        ::SetFocus(bridgeHwnd);
+    });
+    takeFocusRequestedEvent->WaitForDefault();
+    LowBudgetWaitForIdle(ih1);
+    RunOnIslandUIThread(ih1, [&]()
+    {
+        VERIFY_ARE_EQUAL(nativeButtonHwnd, ::GetFocus());
+        VERIFY_IS_FALSE(desktopWindowXamlSource->HasFocus);
+    });
 }
 
 void XamlIslandTests::CommandBarFlyoutTest_VerifyCBFOverflowPopup(ContentIsland^ secondaryItemsContentIsland)

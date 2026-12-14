@@ -91,7 +91,7 @@ namespace DirectUI
         void InstallBridgeDialogSupport();
         void RemoveBridgeDialogSupport();
         LRESULT GetBridgeDialogCode(_In_opt_ const MSG* msg);
-        _Check_return_ HRESULT OnBridgeEnteredByDialogNavigation(bool reverse);
+        _Check_return_ HRESULT OnBridgeEnteredByDialogNavigation(bool reverse, HWND dialog, bool enteredFromSkippingIsland);
         static LRESULT CALLBACK BridgeWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
     private:
@@ -100,6 +100,7 @@ namespace DirectUI
         bool m_initializedCalled = false;
         bool m_bridgeClosed {false};
         bool m_isHostedByWindow {false};
+        bool m_addedBridgeTabStop {false};
         ctl::ComPtr<xaml_hosting::IXamlIslandRoot> m_spXamlIslandRoot;
         ctl::ComPtr<ixp::IContentSiteBridge> m_contentBridge;
         ctl::ComPtr<ixp::IDesktopChildSiteBridge> m_contentBridgeDW;
