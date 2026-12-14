@@ -38,6 +38,8 @@ public:
 
     winrt::IInspectable ItemsSource();
     void ItemsSource(winrt::IInspectable const& value);
+    // True while SyncChildrenNodesWithItemsSource clears the children it replaces with new nodes.
+    bool IsDroppingChildrenForItemsSource() const { return m_isDroppingChildrenForItemsSource; }
     TreeNodeSelectionState SelectionState();
     void SelectionState(TreeNodeSelectionState const& state);
 
@@ -70,6 +72,7 @@ private:
     void AddToChildrenNodes(int index, int count);
     void RemoveFromChildrenNodes(int index, int count);
     bool m_isContentMode{ false };
+    bool m_isDroppingChildrenForItemsSource{ false };
     TreeNodeSelectionState m_multiSelectionState{ TreeNodeSelectionState::UnSelected };
     hstring GetContentAsString();
 

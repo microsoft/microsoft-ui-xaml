@@ -1333,10 +1333,11 @@ void ViewModel::TreeViewNodeVectorChanged(winrt::TreeViewNode const& sender, win
             ExpandNode(resetNode);
         }
 
-        // In content mode a Reset comes from TreeViewNode::SyncChildrenNodesWithItemsSource, which drops the old child
-        // nodes for good. In Single mode the inner ListView unselects them; in Multiple mode it has no selection, so
-        // remove the dropped nodes from SelectedNodes here.
-        if (IsContentMode() && !IsInSingleSelectionMode())
+        // When TreeViewNode::SyncChildrenNodesWithItemsSource drops the old children of a node to make new ones, it
+        // raises a Reset. In Single mode the inner ListView unselects the dropped nodes; in Multiple mode it has no
+        // selection, so remove them from SelectedNodes here. Other Resets, such as the Clear in Children.ReplaceAll,
+        // can put the same nodes back, so they keep their selection.
+        if (winrt::get_self<TreeViewNode>(resetNode)->IsDroppingChildrenForItemsSource() && !IsInSingleSelectionMode())
         {
             auto trackSelection = gsl::finally([this]() { EndSelectionChanges(); });
             BeginSelectionChanges();

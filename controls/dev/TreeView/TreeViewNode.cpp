@@ -255,9 +255,14 @@ void TreeViewNode::SyncChildrenNodesWithItemsSource()
             TraceLoggingBool(IsExpanded(), "IsExpanded"));
 
         const auto children = winrt::get_self<TreeViewNodeVector>(Children());
-        children->Clear(false /* updateItemsSource */, false /* updateIsExpanded */);
+        {
+            m_isDroppingChildrenForItemsSource = true;
+            auto resetFlag = gsl::finally([this]() { m_isDroppingChildrenForItemsSource = false; });
+            children->Clear(false /* updateItemsSource */, false /* updateIsExpanded */);
+        }
 
-        const auto size = m_itemsDataSource ? m_itemsDataSource.Count() : 0;
+        // A SelectionChanged handler raised by the Clear can set a new ItemsSource, which syncs the children itself.
+        const auto size = (m_itemsDataSource && children->Size() == 0) ? m_itemsDataSource.Count() : 0;
         for (auto i = 0; i < size; i++)
         {
             const auto item = m_itemsDataSource.GetAt(i);
