@@ -145,7 +145,15 @@ PropertyProviderPropertyAccess::SetValue(_In_ IInspectable *pValue)
         IFC_RETURN(DynamicValueConverter::CreateConverter(&spConverter));
         if (SUCCEEDED(spConverter->ConvertBack(pValue, m_pBoxedPropertyType, nullptr, &spConverted)))
         {
-            pValue = spConverted.Get();
+            // Keep a value that already has the right type (a UInt64 box would lose precision through double).
+            wf::PropertyType valueType = wf::PropertyType_Empty;
+            wf::PropertyType convertedType = wf::PropertyType_Empty;
+            if (FAILED(ctl::do_get_property_type(pValue, &valueType)) ||
+                FAILED(ctl::do_get_property_type(spConverted.Get(), &convertedType)) ||
+                valueType != convertedType)
+            {
+                pValue = spConverted.Get();
+            }
         }
         else
         {
