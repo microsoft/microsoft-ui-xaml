@@ -823,4 +823,39 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0u, WaitForNoOpenPopup());
     }
 
+    void ToolTipServiceCoverageIntegrationTests::VerifyHyperlinkToolTipCanBeClearedBeforeBlockEntersTree()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_docs::Hyperlink^ hyperlink = nullptr;
+        xaml_controls::RichTextBlock^ text = nullptr;
+        RunOnUIThread([&]()
+        {
+            hyperlink = ref new xaml_docs::Hyperlink();
+            xaml_controls::ToolTipService::SetToolTip(hyperlink, L"Tooltip");
+
+            auto paragraph = ref new xaml_docs::Paragraph();
+            paragraph->Inlines->Append(hyperlink);
+            text = ref new xaml_controls::RichTextBlock();
+            text->Blocks->Append(paragraph);
+
+            LOG_OUTPUT(L"Clearing the tooltip of a hyperlink whose RichTextBlock was never in the live tree.");
+            xaml_controls::ToolTipService::SetToolTip(hyperlink, nullptr);
+            VERIFY_IS_NULL(xaml_controls::ToolTipService::GetToolTip(hyperlink));
+
+            LOG_OUTPUT(L"Replacing it, then putting the block in the tree, still works.");
+            xaml_controls::ToolTipService::SetToolTip(hyperlink, L"First");
+            xaml_controls::ToolTipService::SetToolTip(hyperlink, L"Second");
+            TestServices::WindowHelper->WindowContent = text;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(L"Second", safe_cast<Platform::String^>(xaml_controls::ToolTipService::GetToolTip(hyperlink))));
+            xaml_controls::ToolTipService::SetToolTip(hyperlink, nullptr);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
 } } } } } }

@@ -272,6 +272,13 @@ ToolTipService::UnregisterToolTip(
         IFC_RETURN(ToolTipServiceFactory::GetToolTipObjectStatic(pOwner, &spToolTipObject));
     }
 
+    // The tooltip was never registered, e.g. it was set on a Hyperlink whose RichTextBlock
+    // never entered the live tree. There is nothing to unregister.
+    if (!spToolTipObject)
+    {
+        return S_OK;
+    }
+
     spToolTipObjectConcrete = spToolTipObject.Cast<ToolTip>();
     ASSERT(spToolTipObjectConcrete);
 
