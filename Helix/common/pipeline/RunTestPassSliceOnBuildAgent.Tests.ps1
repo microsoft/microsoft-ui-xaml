@@ -47,7 +47,7 @@ using System.Threading;
 
 public static class FakeTe
 {
-    private static void WriteValidWtt(string path, string testName)
+    private static void WriteValidWtt(string path, string testName, string result)
     {
         string xml =
             "<?xml version=\"1.0\" encoding=\"UTF-16\" ?>\r\n" +
@@ -56,11 +56,31 @@ public static class FakeTe
             "<StartTest Title=\"" + testName + "\" TUID=\"\" >\r\n" +
             "<Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"1000\" LogSessionId=\"1\" SessionTraceCount=\"1\"/></Data>\r\n" +
             "</StartTest>\r\n" +
-            "<EndTest Title=\"" + testName + "\" TUID=\"\" Result=\"Pass\" Repro=\"\" >\r\n" +
+            "<EndTest Title=\"" + testName + "\" TUID=\"\" Result=\"" + result + "\" Repro=\"\" >\r\n" +
             "<Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"1500\" LogSessionId=\"1\" SessionTraceCount=\"2\"/></Data>\r\n" +
             "</EndTest>\r\n" +
             "</WTT-Logger>\r\n";
         File.WriteAllText(path, xml, Encoding.Unicode);
+    }
+
+    private static void RecordInvocation(string uploadRoot, string allArgs)
+    {
+        if (string.IsNullOrEmpty(uploadRoot))
+        {
+            return;
+        }
+
+        string tag = "original";
+        if (allArgs.IndexOf("/testmode:Loop", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            tag = "loop";
+        }
+        else if (allArgs.IndexOf("FakeSuite::", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            tag = "rerun";
+        }
+
+        File.AppendAllText(Path.Combine(uploadRoot, "invocations.txt"), tag + Environment.NewLine);
     }
 
     private static void WriteTruncatedWtt(string path, string testName)
@@ -133,7 +153,38 @@ public static class FakeTe
             Console.Out.Flush();
             string pidFile = string.IsNullOrEmpty(pidDir) ? null : Path.Combine(pidDir, workItem + ".orphan.pid");
             SpawnOrphan(pingPath, pidFile);
-            WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::OrphanExitPass");
+            WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::OrphanExitPass", "Pass");
+            return 0;
+        }
+
+        if (allArgs.IndexOf("MODE_APPX_3D05_PERSISTENT", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            allArgs.IndexOf("FakeSuite::Appx3D05Persistent", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            RecordInvocation(uploadRoot, allArgs);
+            Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\fake\\AppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000001}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+            Console.WriteLine("StartGroup: FakeSuite::Appx3D05Persistent");
+            Console.WriteLine("EndGroup: FakeSuite::Appx3D05Persistent [Blocked]");
+            WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05Persistent", "Blocked");
+            return 1;
+        }
+
+        if (allArgs.IndexOf("MODE_APPX_3D05_TRANSIENT", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            allArgs.IndexOf("FakeSuite::Appx3D05Transient", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            RecordInvocation(uploadRoot, allArgs);
+            bool isRerun = allArgs.IndexOf("FakeSuite::Appx3D05Transient", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!isRerun)
+            {
+                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\fake\\AppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000002}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05Transient");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05Transient [Blocked]");
+                WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05Transient", "Blocked");
+                return 1;
+            }
+
+            Console.WriteLine("StartGroup: FakeSuite::Appx3D05Transient");
+            Console.WriteLine("EndGroup: FakeSuite::Appx3D05Transient [Passed]");
+            WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05Transient", "Pass");
             return 0;
         }
 
@@ -156,7 +207,7 @@ public static class FakeTe
 
         Console.WriteLine("StartGroup: FakeSuite::PassTest");
         Console.WriteLine("EndGroup: FakeSuite::PassTest [Passed]");
-        WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::PassTest");
+        WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::PassTest", "Pass");
         return 0;
     }
 }
@@ -206,14 +257,16 @@ $($xmlItems -join "`r`n")
             [object]$Harness,
             [double]$TeHangTimeoutMinutes = 0.03,
             [int]$MaxConsecutiveHangs = 2,
+            [int]$MaxConsecutiveAppxDeploymentFailures = 2,
             [double]$ListTimeoutSeconds = 3,
+            [double]$AppxRecoveryTimeoutSeconds = 10,
             [string]$PidDir
         )
 
         $psExe = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0\powershell.exe'
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $psExe
-        $psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$sliceRunner`" -WorkItemProjDir `"$($Harness.ProjDir)`" -WorkItemProjFileNameFilter `"*.proj`" -TestPayloadDir `"$($Harness.PayloadDir)`" -UploadRoot `"$($Harness.UploadDir)`" -DumpsDir `"$($Harness.DumpsDir)`" -JobPositionInPhase 1 -TotalJobsInPhase 1 -TeHangTimeoutMinutes $TeHangTimeoutMinutes -MaxConsecutiveHangs $MaxConsecutiveHangs"
+        $psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$sliceRunner`" -WorkItemProjDir `"$($Harness.ProjDir)`" -WorkItemProjFileNameFilter `"*.proj`" -TestPayloadDir `"$($Harness.PayloadDir)`" -UploadRoot `"$($Harness.UploadDir)`" -DumpsDir `"$($Harness.DumpsDir)`" -JobPositionInPhase 1 -TotalJobsInPhase 1 -TeHangTimeoutMinutes $TeHangTimeoutMinutes -MaxConsecutiveHangs $MaxConsecutiveHangs -MaxConsecutiveAppxDeploymentFailures $MaxConsecutiveAppxDeploymentFailures"
         $psi.WorkingDirectory = $Harness.WorkDir
         $psi.UseShellExecute = $false
         $psi.CreateNoWindow = $true
@@ -224,6 +277,7 @@ $($xmlItems -join "`r`n")
         $psi.EnvironmentVariables['WINUI_TEST_PICTURES_DIR'] = $Harness.PicturesDir
         $psi.EnvironmentVariables['WINUI_TE_HANG_GRACE_SECONDS'] = '0.5'
         $psi.EnvironmentVariables['WINUI_TE_LIST_TIMEOUT_SECONDS'] = $ListTimeoutSeconds.ToString([Globalization.CultureInfo]::InvariantCulture)
+        $psi.EnvironmentVariables['WINUI_APPX_RECOVERY_TIMEOUT_SECONDS'] = $AppxRecoveryTimeoutSeconds.ToString([Globalization.CultureInfo]::InvariantCulture)
 
         $proc = [System.Diagnostics.Process]::Start($psi)
         $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
@@ -408,5 +462,146 @@ $($xmlItems -join "`r`n")
         {
             Cleanup-TrackedPids -PidDir $pidDir
         }
+    }
+
+    It 'skips all reruns when AppX 0x80073D05 recovery detects an unrecoverable zombie host' {
+        $root = Join-Path $TestDrive 'e2e-appx-zombie'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        @'
+param([string]$RecoverAppxPackage = '')
+if ($RecoverAppxPackage)
+{
+    throw 'Zombie TAEF host process(es) remained present after Stop-Process -Force: TE.ProcessHost (5312).'
+}
+Write-Host 'TestPass-EnsureMachineStateCore.ps1 (stub)'
+'@ | Set-Content -LiteralPath (Join-Path $harness.PayloadDir 'TestPass-EnsureMachineStateCore.ps1') -Encoding Ascii
+
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_AppxZombie'; Mode = 'MODE_APPX_3D05_PERSISTENT' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Not Be 0
+
+        # Only the original te.exe run executes; both rerun and 9x loop are skipped.
+        $invocations = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_AppxZombie\invocations.txt'))
+        $invocations.Count | Should Be 1
+        $invocations[0] | Should Be 'original'
+
+        $failurePath = Join-Path $harness.UploadDir 'WI1_AppxZombie\AppxDeploymentFailure.txt'
+        Test-Path -LiteralPath $failurePath | Should Be $true
+        (Get-Content -LiteralPath $failurePath -Raw) | Should Match 'TE\.ProcessHost \(5312\)'
+
+        $runs = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_AppxZombie\TaefRuns.json') -Raw | ConvertFrom-Json)
+        $runs[0].appxDeploymentFailureCount | Should Be 1
+        Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI1_AppxZombie.xml') | Should Be $true
+    }
+
+    It 'skips the 9x loop on persistent AppX 0x80073D05 and bails out after MaxConsecutiveAppxDeploymentFailures' {
+        $root = Join-Path $TestDrive 'e2e-appx-storm'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_AppxStorm'; Mode = 'MODE_APPX_3D05_PERSISTENT' },
+            @{ Name = 'WI2_AppxStorm'; Mode = 'MODE_APPX_3D05_PERSISTENT' },
+            @{ Name = 'WI3_ShouldSkip'; Mode = 'MODE_APPX_3D05_PERSISTENT' },
+            @{ Name = 'WI4_ShouldSkip'; Mode = 'MODE_APPX_3D05_PERSISTENT' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Not Be 0
+
+        foreach ($wi in @('WI1_AppxStorm', 'WI2_AppxStorm'))
+        {
+            $invocations = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir "$wi\invocations.txt"))
+            ($invocations -join ',') | Should Be 'original,rerun'
+            Test-Path -LiteralPath (Join-Path $harness.UploadDir "$wi\AppxDeploymentFailure.txt") | Should Be $true
+            Test-Path -LiteralPath (Join-Path $harness.WorkDir "testResults-$wi.xml") | Should Be $true
+        }
+
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI3_ShouldSkip') | Should Be $false
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI4_ShouldSkip') | Should Be $false
+
+        $combinedOutput = $run.StdOut + "`n" + $run.StdErr
+        $combinedOutput | Should Match 'Stopping this test slice after 2 consecutive work items hit unrecovered AppX 0x80073D05 deployment failures'
+        $combinedOutput | Should Match 'Skipping 2 remaining work item\(s\): WI3_ShouldSkip, WI4_ShouldSkip'
+    }
+
+    It 'recovers from a transient AppX 0x80073D05 failure on rerun and resets the consecutive failure count' {
+        $root = Join-Path $TestDrive 'e2e-appx-recover'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_Transient'; Mode = 'MODE_APPX_3D05_TRANSIENT' },
+            @{ Name = 'WI2_Pass'; Mode = 'MODE_PASS' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Be 0
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_Transient\AppxDeploymentFailure.txt') | Should Be $false
+        $invocations = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_Transient\invocations.txt'))
+        ($invocations -join ',') | Should Be 'original,rerun'
+        Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI1_Transient.xml') | Should Be $true
+        Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI2_Pass.xml') | Should Be $true
+    }
+
+    It 'resets the consecutive AppX 0x80073D05 count when an intervening work item succeeds' {
+        $root = Join-Path $TestDrive 'e2e-appx-nonconsecutive'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_AppxStorm'; Mode = 'MODE_APPX_3D05_PERSISTENT' },
+            @{ Name = 'WI2_Pass'; Mode = 'MODE_PASS' },
+            @{ Name = 'WI3_AppxStorm'; Mode = 'MODE_APPX_3D05_PERSISTENT' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Not Be 0
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_AppxStorm\AppxDeploymentFailure.txt') | Should Be $true
+        Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI2_Pass.xml') | Should Be $true
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI3_AppxStorm\AppxDeploymentFailure.txt') | Should Be $true
+        ($run.StdOut + "`n" + $run.StdErr) | Should Not Match 'Stopping this test slice'
+    }
+
+    It 'bounds a hung AppX recovery script and skips reruns instead of stalling the work item' {
+        $root = Join-Path $TestDrive 'e2e-appx-recovery-timeout'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        @'
+param([string]$RecoverAppxPackage = '')
+if ($RecoverAppxPackage)
+{
+    Start-Sleep -Seconds 60
+}
+Write-Host 'TestPass-EnsureMachineStateCore.ps1 (stub)'
+'@ | Set-Content -LiteralPath (Join-Path $harness.PayloadDir 'TestPass-EnsureMachineStateCore.ps1') -Encoding Ascii
+
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_HungRecovery'; Mode = 'MODE_APPX_3D05_PERSISTENT' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -AppxRecoveryTimeoutSeconds 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Not Be 0
+        $invocations = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_HungRecovery\invocations.txt'))
+        $invocations.Count | Should Be 1
+        $invocations[0] | Should Be 'original'
+        $failureText = Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_HungRecovery\AppxDeploymentFailure.txt') -Raw
+        $failureText | Should Match 'timed out after 2 seconds'
     }
 }

@@ -162,6 +162,24 @@ A hang dump includes a process's memory only if Windows Error Reporting is set t
 process; otherwise it's a mini dump. While the System Composition tests run, the test host holds a token, so its crash
 dumps, and therefore its hang dumps, are limited to mini dumps.
 
+### AppX `0x80073D05` deployment storms
+
+Before each `te.exe` run, [TestPass-EnsureMachineStateCore.ps1](../../Helix/common/test/TestPass-EnsureMachineStateCore.ps1)
+waits for terminated test host processes to exit (logging a warning if a zombie process stays present in the process
+table) and stops any orphaned `TaefEnableEtwLoggingTrace_Kernel` ETW session left behind by a killed `te.exe` (avoiding
+a ~6-minute ETW startup stall on subsequent runs).
+
+If `te.exe` fails to create a test host with `0x80073CF6` / extended error `0x80073D05`
+(`ERROR_DELETING_EXISTING_APPLICATIONDATA_STORE_FAILED`), **RunHelixWorkItem.ps1** runs a bounded one-time recovery via
+`TestPass-EnsureMachineStateCore.ps1 -RecoverAppxPackage` (default 30-second timeout). If recovery detects a zombie
+`TE.ProcessHost` / `TaefHostApp` process or fails to remove the stale package / orphaned `ApplicationData` folder,
+**RunHelixWorkItem.ps1** skips reruns and writes `AppxDeploymentFailure.txt` to the work item's upload folder. If
+recovery completes cleanly, the single rerun runs once to verify recovery; if `0x80073D05` still persists on the rerun,
+the 9x `/isolationlevel:test` loop is skipped and `AppxDeploymentFailure.txt` is written. If
+`-MaxConsecutiveAppxDeploymentFailures` consecutive work items write `AppxDeploymentFailure.txt` (2 by default; `0`
+disables), **RunTestPassSliceOnBuildAgent.ps1** stops the slice early so a wedged machine fails fast and publishes
+results instead of burning the pipeline job timeout.
+
 ### Incomplete TAEF runs
 
 te.exe buffers its log, `te.wtl`, so if it exits abnormally the log can end partway through an entry and can't be read.
