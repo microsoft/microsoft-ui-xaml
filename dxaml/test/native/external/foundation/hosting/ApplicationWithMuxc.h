@@ -1,6 +1,10 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+#pragma once
+
+namespace Microsoft::UI::Xaml::Tests::Foundation::Hosting {
+
 ref class XamlIslandTests_ApplicationWithMuxc sealed
     : public Microsoft::UI::Xaml::Application
     , public IXamlMetadataProvider
@@ -10,9 +14,6 @@ public:
     {
         LOG_OUTPUT(L"    > [XamlIslandTests_ApplicationWithMuxc] Set MUXC MetadataProvider");
         m_metadataProvider = ref new Microsoft::UI::Xaml::XamlTypeInfo::XamlControlsXamlMetaDataProvider();
-
-        LOG_OUTPUT(L"    > [XamlIslandTests_ApplicationWithMuxc] Create WindowsXamlManager");
-        m_manager = Microsoft::UI::Xaml::Hosting::WindowsXamlManager::InitializeForCurrentThread();
 
         s_didDestructorRun = false;
     }
@@ -45,23 +46,6 @@ public:
         return m_metadataProvider->GetXmlnsDefinitions();
     }
 
-    // This call is needed to cleanup some MUXC globals before MUXC is unloaded
-    void DeinitMuxc()
-    {
-        LOG_OUTPUT(L"  > Call DeinitializeMUXC.");
-        HMODULE hModuleMuxc = GetModuleHandle(L"Microsoft.UI.Xaml.Controls.dll");
-        typedef void(__stdcall* PfnDeinitializeMUXC)();
-        PfnDeinitializeMUXC pfnDeinitializeMUXC = reinterpret_cast<PfnDeinitializeMUXC>(GetProcAddress(hModuleMuxc, "DeinitializeMUXC"));
-        pfnDeinitializeMUXC();
-    }
-
-    void Cleanup()
-    {
-        m_metadataProvider = nullptr;
-        m_manager = nullptr;
-        DeinitMuxc();
-    }
-
     static bool DidDestructorRun()
     {
         return s_didDestructorRun;
@@ -69,7 +53,32 @@ public:
 
 private:
     IXamlMetadataProvider^ m_metadataProvider;
-    Microsoft::UI::Xaml::Hosting::WindowsXamlManager^ m_manager;
 
     inline static bool s_didDestructorRun {false};
 };
+
+inline XamlIslandTests_ApplicationWithMuxc^ EnsureXamlIslandTestApplication()
+{
+    static Microsoft::WRL::ComPtr<IInspectable> application;
+    if (!application)
+    {
+        LOG_OUTPUT(L"> Creating shared Application object...");
+        auto instance = ref new XamlIslandTests_ApplicationWithMuxc();
+        CopyObjectTo(instance, application.ReleaseAndGetAddressOf());
+        return instance;
+    }
+
+    LOG_OUTPUT(L"> Reusing shared Application object...");
+    return safe_cast<XamlIslandTests_ApplicationWithMuxc^>(ToObject(application.Get()));
+}
+
+inline void VerifyCurrentXamlIslandTestApplication(XamlIslandTests_ApplicationWithMuxc^ application)
+{
+    auto currentApplication = Microsoft::UI::Xaml::Application::Current;
+    VERIFY_IS_NOT_NULL(currentApplication);
+    auto expectedIdentity = CastHatTo<IUnknown>(application);
+    auto currentIdentity = CastHatTo<IUnknown>(currentApplication);
+    VERIFY_ARE_EQUAL(expectedIdentity.Get(), currentIdentity.Get());
+}
+
+} // namespace Microsoft::UI::Xaml::Tests::Foundation::Hosting
