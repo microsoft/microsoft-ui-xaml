@@ -1064,7 +1064,7 @@ namespace ConditionalControlsV2.ConditionalControls_XamlTypeInfo
                     }
                 }
 
-                return global::System.Convert.ChangeType(value, global::System.Enum.GetUnderlyingType(this.UnderlyingType));
+                return global::System.Enum.ToObject(this.UnderlyingType, global::System.Convert.ChangeType(value, global::System.Enum.GetUnderlyingType(this.UnderlyingType)));
             }
             throw new global::System.ArgumentException(input, FullName);
         }
