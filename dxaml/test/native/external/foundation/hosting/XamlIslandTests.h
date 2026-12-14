@@ -4,6 +4,7 @@
 #pragma once
 
 #include <Versioning.h>
+#include <combaseapi.h>
 
 enum class IslandSceneKind
 {
@@ -40,7 +41,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 //       2. Sleep() to let the UI threads render (there's no WaitForIdle equivalent yet).
 //       3. Get the hwnd[s] that the UI thread[s] created via GetHwnd().
 //       4. Call SetFlagAndPokeHwnd to kick the UI thread[s] to do the next thing. Repeat as needed.
-//       5. TerminateThread the UI thread[s].
+//       5. Signal the UI thread[s] to exit and wait for shutdown.
 //
 //      UI thread[s]:
 //       1. Call CreateHwnd to create, show, and register a new hwnd.
@@ -64,6 +65,9 @@ public:
         // When running this test, make sure to run with -hostingMode set to "Win32Explicit"
         TEST_CLASS_PROPERTY(L"Hosting:Mode", L"Win32Explicit")
     END_TEST_CLASS()
+
+    TEST_CLASS_SETUP(ClassSetup)
+    TEST_CLASS_CLEANUP(ClassCleanup)
 
     TEST_METHOD_SETUP(TestSetup)
     TEST_METHOD_CLEANUP(TestCleanup)
@@ -216,7 +220,9 @@ public:
     END_TEST_METHOD()
 
     TEST_METHOD(ValidateDispatcherShutdownModeInIslandsApp)
-    TEST_METHOD(ValidateDispatcherShutdownModeInDesktopApp)
+    BEGIN_TEST_METHOD(ValidateDispatcherShutdownModeInDesktopApp)
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // Creates its own desktop Application instead of using the shared island Application.
+    END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(ValidateExitClosesAllWindowsInDesktopApp)
         TEST_METHOD_PROPERTY(L"Description", L"Regression test for #12896: Application.Exit must close every open Window, not skip some while the window list changes.")
@@ -294,7 +300,8 @@ private:
     // pumps. This CS is used to talk with those UI threads.
     wil::critical_section m_cs;
 
-    ATOM m_windowClassAtom;
+    ATOM m_windowClassAtom{ 0 };
+    CO_MTA_USAGE_COOKIE m_mtaUsageCookie{ nullptr };
 
     // A list of hwnds created by various UI threads. Keyed by an arbitrary number. It's up to the test to define what
     // id means what.

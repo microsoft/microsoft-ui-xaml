@@ -50,10 +50,10 @@ using namespace Platform;
                                 // is for evaluation purposes only and is subject to change or removal in future updates.
 
 #include "XamlIslandTestUtil.h"
+#include "ApplicationWithMuxc.h"
 
 namespace Microsoft::UI::Xaml::Tests::Foundation::Hosting {
 
-#include "ApplicationWithMuxc.h"
 #include "ApplicationLikeFileExplorer.h"
 #include "XamlIslandTestHelper.h"
 
@@ -287,6 +287,23 @@ void XamlIslandTests::ClearFlags()
     m_flagMap.clear();
 }
 
+bool XamlIslandTests::ClassSetup()
+{
+    // Keep COM alive across tests without choosing an apartment model for the test thread.
+    VERIFY_SUCCEEDED(::CoIncrementMTAUsage(&m_mtaUsageCookie));
+    return true;
+}
+
+bool XamlIslandTests::ClassCleanup()
+{
+    if (m_mtaUsageCookie)
+    {
+        VERIFY_SUCCEEDED(::CoDecrementMTAUsage(m_mtaUsageCookie));
+        m_mtaUsageCookie = nullptr;
+    }
+    return true;
+}
+
 bool XamlIslandTests::TestSetup()
 {
     // Need a better way to do this. This breaks between every test. Without it, we don't get a chance to attach at all.
@@ -333,6 +350,11 @@ void XamlIslandTests::ClearFlag(int id)
 void XamlIslandTests::PumpMessagesWhileWaitingForFlag(int id)
 {
     DrainMessageQueue();
+
+    if (GetFlag(id))
+    {
+        return;
+    }
 
     MSG msg = {};
     while (GetMessage(&msg, nullptr, 0, 0))
@@ -545,7 +567,7 @@ void XamlIslandTests::WindowsXamlManagerKeptAlive()
 
 void XamlIslandTests::ValidateXamlShutdownCompletedOnThread()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
 
     VERIFY_IS_NULL(Application::Current);
 
@@ -602,12 +624,12 @@ void XamlIslandTests::ValidateXamlShutdownCompletedOnThread()
     wxm2 = nullptr;
 
     VERIFY_ARE_EQUAL(2, numberOfTimesEventFired);
-
-    ::RoUninitialize();
 }
 
 void XamlIslandTests::ValidateXamlShutdownCompletedOnThreadWithDeferral()
 {
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
+
     Deferral^ deferral;
     bool didWxm1RaiseEvent {false};
     bool didWxm2RaiseEvent {false};
@@ -616,8 +638,6 @@ void XamlIslandTests::ValidateXamlShutdownCompletedOnThreadWithDeferral()
     Event uiThreadReady;
     WindowsXamlManager^ wxm1;
     WindowsXamlManager^ wxm2;
-
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
 
     VERIFY_IS_NULL(WindowsXamlManager::GetForCurrentThread());
 
@@ -721,13 +741,11 @@ void XamlIslandTests::ValidateXamlShutdownCompletedOnThreadWithDeferral()
     WaitForSingleObjectWithTimeout(uiThread);
     VERIFY_IS_TRUE(didShutdownQueueComplete);
 
-    // Release objects before RoUninitialize().
+    // Release objects before ScopedRoInitialize calls RoUninitialize().
     wxm1 = nullptr;
     wxm2 = nullptr;
     deferral = nullptr;
     uiThreadDqc = nullptr;
-
-    ::RoUninitialize();
 }
 
 void XamlIslandTests::XamlUnloadsAutomatically()
@@ -811,7 +829,7 @@ DWORD WINAPI TwoWindowsOnSameThread_ThreadProc(_In_ LPVOID lpParameter)
     dwxs2 = nullptr;
 
     LOG_OUTPUT(L"  > Pumping messages for DWXS cleanup.");
-    xamlIslandTests->PumpMessagesWhileWaitingForFlag(2);    // flag will never come, but that doesn't matter since there's nothing to do afterwards anyway
+    xamlIslandTests->PumpMessagesWhileWaitingForFlag(2);
     dqc->ShutdownQueue();
 
     return 0;
@@ -819,7 +837,7 @@ DWORD WINAPI TwoWindowsOnSameThread_ThreadProc(_In_ LPVOID lpParameter)
 
 void XamlIslandTests::TwoWindowsOnSameThread()
 {
-    HANDLE uiThread = CreateThread(nullptr, 0, TwoWindowsOnSameThread_ThreadProc, this /* lpParameter */, 0, nullptr);
+    wil::unique_handle uiThread { CreateThread(nullptr, 0, TwoWindowsOnSameThread_ThreadProc, this /* lpParameter */, 0, nullptr) };
 
     LOG_OUTPUT(L"> Waiting 2 seconds for rendering...");
     Sleep(2000);
@@ -838,8 +856,13 @@ void XamlIslandTests::TwoWindowsOnSameThread()
     LOG_OUTPUT(L"> Waiting 1 second for cleanup...");
     Sleep(1000);
 
+    LOG_OUTPUT(L"> Signal UI thread to exit.");
+    SetFlagAndPokeHwnd(2, hwnd2);
+
+    LOG_OUTPUT(L"> Waiting for UI thread to exit...");
+    WaitForSingleObjectWithTimeout(uiThread);
+
     LOG_OUTPUT(L"> No crash. Exiting test.");
-    TerminateThread(uiThread, 0);
 }
 
 DWORD WINAPI TwoWindowsOnDifferentThreads_ThreadProc1(_In_ LPVOID lpParameter)
@@ -915,10 +938,8 @@ void XamlIslandTests::IslandStressWorker(IslandSceneKind sceneKind)
 {
     ClearFlags();
 
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
-    auto dqcOuter {DispatcherQueueController::CreateOnCurrentThread()};
-
-    auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread(RO_INIT_MULTITHREADED);
 
     auto run = [&](int id){
         HWND hwnd = this->CreateHwnd(id);
@@ -961,9 +982,7 @@ void XamlIslandTests::IslandStressWorker(IslandSceneKind sceneKind)
         WaitForSingleObjectWithTimeout(threadHandle);
     }
 
-    app->Cleanup();
-    app = nullptr;
-    dqcOuter->ShutdownQueue();
+    testHelper.Close();
 
     // Third-party components may have registered custom DPs that need to stay valid in order to restart WinUI after
     // shutdown, so MUX no longer cleans up metadata after shutdown. That means the Application object stays alive
@@ -1148,11 +1167,10 @@ void XamlIslandTests::TwoDesktopIslandsInSameWindow()
     LOG_OUTPUT(L"> Clean up second island");
     SetFlagAndPokeHwnd(1, hwnd);
 
-    LOG_OUTPUT(L"> Waiting 1 second for cleanup...");
-    Sleep(1000);
+    LOG_OUTPUT(L"> Waiting for UI thread to exit...");
+    WaitForSingleObjectWithTimeout(uiThread);
 
     LOG_OUTPUT(L"> No crash. Exiting test.");
-    TerminateThread(uiThread.get(), 0);
 }
 
 DWORD WINAPI TwoXamlIslandsInSameWindow_ThreadProc(_In_ LPVOID lpParameter)
@@ -1755,7 +1773,7 @@ void XamlIslandTests::GetDispatcherQueueFromThreadpoolAfterCoreShutdown()
 
     // Keep an Application alive on the test thread so Microsoft.UI.Xaml.dll stays loaded after the UI thread exits.
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     wrl::ComPtr<ABI::Microsoft::UI::Xaml::IWindow> survivingWindow;
     DispatcherQueue^ uiThreadQueue; // The Window holds its queue weakly; keep it alive for the final check.
@@ -1842,12 +1860,8 @@ void XamlIslandTests::GetDispatcherQueueFromThreadpoolAfterCoreShutdown()
 
 void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
-
-    auto dqcOuter {DispatcherQueueController::CreateOnCurrentThread()};
-
-    LOG_OUTPUT(L"Creating Application object...");
-    auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread(RO_INIT_MULTITHREADED);
 
     auto uiThread = RunOnNewThread([this]() {
         VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
@@ -1896,27 +1910,16 @@ void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
 
     WaitForSingleObjectWithTimeout(uiThread);
 
-    LOG_OUTPUT(L"Removing last WindowsXamlManager.");
-    app->Cleanup();
-    DrainMessageQueue();
-
     LOG_OUTPUT(L"Shutdown outer DispatcherQueue.");
-    dqcOuter->ShutdownQueue();
-
-    LOG_OUTPUT(L"Releasing reference to app.");
-    app = nullptr;
+    testHelper.Close();
     DrainMessageQueue();
 }
 
 void XamlIslandTests::IslandsWithSuddenShutdown()
 {
     ClearFlags();
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
-
-    auto dqcOuter {DispatcherQueueController::CreateOnCurrentThread()};
-
-    LOG_OUTPUT(L"Creating Application object...");
-    auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
     bool buttonUnloaded{false};
 
     auto uiThread = RunOnNewThread([&]() {
@@ -1976,15 +1979,13 @@ void XamlIslandTests::IslandsWithSuddenShutdown()
     WaitForSingleObjectWithTimeout(uiThread);
 
     LOG_OUTPUT(L"Shutdown outer DispatcherQueue.");
-    dqcOuter->ShutdownQueue();
-    app->Cleanup();
-    app = nullptr;
+    testHelper.Close();
 }
 
 void XamlIslandTests::ShutdownWithLeakDetection()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread(RO_INIT_MULTITHREADED);
+    testHelper.EnsureAppOnCurrentThread(RO_INIT_MULTITHREADED);
 
     HWND hwnd1 {NULL};
     DispatcherQueueController^ dqc;
@@ -2061,7 +2062,7 @@ void XamlIslandTests::ShutdownWithLeakDetection()
 void XamlIslandTests::ShowTeachingTipWhileIslandClosing()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     DesktopWindowXamlSource^ dwxs;
@@ -2124,7 +2125,7 @@ void XamlIslandTests::ShowTeachingTipWhileIslandClosing()
 void XamlIslandTests::SetContentAfterCloseDoesNotCrash()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     DesktopWindowXamlSource^ dwxs;
@@ -2212,10 +2213,10 @@ private:
 
 void XamlIslandTests::IslandSystemBackdrop()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
 
     auto uiThread = RunOnNewThread([this]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_MULTITHREADED);
 
         HWND hwnd = CreateHwnd(1);
         mu::WindowId windowId;
@@ -2266,11 +2267,11 @@ void XamlIslandTests::IslandSystemBackdrop()
 
 void XamlIslandTests::IslandSystemBackdropBeforeContent()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
 
     auto uiThread = RunOnNewThread([]()
     {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_MULTITHREADED);
         auto dqc = DispatcherQueueController::CreateOnCurrentThread();
         auto xi = ref new XamlIsland();
         auto customBackdrop = ref new CustomBackdrop_TrackOnConnected();
@@ -2306,7 +2307,7 @@ void XamlIslandTests::IslandSystemBackdropBeforeContent()
 void XamlIslandTests::PointerInput()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     Popup^ windowedPopup;
 
@@ -2382,12 +2383,8 @@ void XamlIslandTests::PointerInput()
 
 void XamlIslandTests::LoadedImageSurface_DecodeOnShutdownCrash()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
-
-    auto dqcOuter {DispatcherQueueController::CreateOnCurrentThread()};
-
-    LOG_OUTPUT(L"> Creating Application object...");
-    auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+    XamlIslandTestHelper testHelper(this);
+    testHelper.EnsureAppOnCurrentThread();
 
     HWND hwnd { nullptr };
     DispatcherQueueController^ dqc;
@@ -2467,9 +2464,7 @@ void XamlIslandTests::LoadedImageSurface_DecodeOnShutdownCrash()
     });
 
     LOG_OUTPUT(L"Shutdown outer DispatcherQueue.");
-    dqcOuter->ShutdownQueue();
-    app->Cleanup();
-    app = nullptr;
+    testHelper.Close();
 
     LOG_OUTPUT(L"Sending WM_QUIT to make UI thread exit.");
     ::DestroyWindow(hwnd);
@@ -2480,7 +2475,7 @@ void XamlIslandTests::LoadedImageSurface_DecodeOnShutdownCrash()
 void XamlIslandTests::ToggleAccessKeyDisplayModeOnMultipleIslands()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     DesktopWindowXamlSource^ dwxs1;
@@ -2530,7 +2525,7 @@ void XamlIslandTests::ToggleAccessKeyDisplayModeOnMultipleIslands()
 void XamlIslandTests::FindXamlRootTopLevelWindow()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     DesktopWindowXamlSource^ dwxs1;
@@ -2572,7 +2567,7 @@ void XamlIslandTests::FindXamlRootTopLevelWindow()
 void XamlIslandTests::ValidateContentIsland()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     DesktopWindowXamlSource^ dwxs1;
@@ -2624,7 +2619,7 @@ void XamlIslandTests::ValidateContentIsland()
 void XamlIslandTests::ReparentScrollViewerAcrossIslands()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih1;
@@ -2700,7 +2695,7 @@ void XamlIslandTests::ReparentScrollViewerAcrossIslands()
 void XamlIslandTests::TwoUIThreads()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     Event blockUIThread1;
     Event uiThread1Done;
@@ -2743,7 +2738,7 @@ void XamlIslandTests::TwoUIThreads()
 void XamlIslandTests::DeviceLostTest()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
     auto ih2 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
@@ -2825,7 +2820,7 @@ void XamlIslandTests::DeviceLostTest()
 void XamlIslandTests::EnsureDwxsEventOrderDuringTabTraversal()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -3259,7 +3254,7 @@ void XamlIslandTests::CommandBarFlyoutTest_VerifyCBF(IslandHelper^ ih)
 void XamlIslandTests::CommandBarFlyoutTest()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -3441,7 +3436,7 @@ void XamlIslandTests::EnsureWin32SetOnProgrammaticFocusToFocusedElement()
     //  +-------------------------------------------+
 
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     TextBox^ textBox;
     wf::EventRegistrationToken textBoxGotFocusToken {};
@@ -3559,7 +3554,7 @@ void XamlIslandTests::EnsureWin32SetOnProgrammaticFocusToFocusedElement()
 void XamlIslandTests::StagedFlyoutTest()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih;
@@ -3664,7 +3659,7 @@ void XamlIslandTests::StagedFlyoutTest()
 void XamlIslandTests::CloseWindowSuddenly()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -3723,7 +3718,7 @@ void XamlIslandTests::CloseWindowSuddenly()
 void XamlIslandTests::UnrootedAutoSuggestBox()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih;
@@ -3789,7 +3784,7 @@ void XamlIslandTests::UnrootedAutoSuggestBox()
 void XamlIslandTests::CloseIslandWhileAsbPopupOpening()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih;
@@ -3839,7 +3834,7 @@ void XamlIslandTests::CloseIslandWhileAsbPopupOpening()
 void XamlIslandTests::ValidateUiaAfterVisualTreeReset()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih;
@@ -3918,7 +3913,7 @@ void XamlIslandTests::ValidateUiaAfterVisualTreeReset()
 void XamlIslandTests::ValidateIslandCloseDuringUiaInitialization()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     testHelper.RunOnIslandUIThread([&]()
@@ -4014,7 +4009,7 @@ void XamlIslandTests::ValidateUiaConcurrentWithIslandClose()
         LOG_OUTPUT(L"=== ValidateUiaConcurrentWithIslandClose iteration %d ===", iter);
 
         XamlIslandTestHelper testHelper(this);
-        testHelper.StartAppOnCurrentThread();
+        testHelper.EnsureAppOnCurrentThread();
         testHelper.StartAndPrepNewUIThreadWithWindow();
 
         IslandHelper^ ih;
@@ -4148,7 +4143,7 @@ void XamlIslandTests::ValidateUiaConcurrentWithIslandClose()
 void XamlIslandTests::ValidateDispatcherShutdownModeInIslandsApp()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     LOG_OUTPUT(L"DispatcherShutdownMode should default to OnExplicitShutdown.");
     VERIFY_ARE_EQUAL(DispatcherShutdownMode::OnExplicitShutdown, Application::Current->DispatcherShutdownMode);
@@ -4602,7 +4597,7 @@ void XamlIslandTests::ValidateCallbackErrorPropagatesInDesktopApp()
 void XamlIslandTests::EffectiveViewportChangedInWindowedPopup()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ ih1;
@@ -4710,7 +4705,7 @@ void XamlIslandTests::EffectiveViewportChangedInWindowedPopup()
 void XamlIslandTests::ValidateUiaFindAllWithWindowedPopup()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih1 = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 
@@ -4829,7 +4824,7 @@ int GetRefCount(IUnknown* unk)
 void XamlIslandTests::ValidateNavigationView()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     IUnknown* unk {nullptr};
 
@@ -4879,7 +4874,7 @@ void XamlIslandTests::WinUI3CohabitationWithFakeMuxModule()
     auto freeFake = wil::scope_exit([&] { ::FreeLibrary(fakeModule); });
 
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
     testHelper.StartAndPrepNewUIThreadWithWindow();
 
     IslandHelper^ islandHelper = nullptr;
