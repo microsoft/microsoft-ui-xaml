@@ -1949,6 +1949,111 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+    void ComboBoxIntegrationTests::ValidateSelectedValueSetBeforeItemsSourceSelectsItem()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        Platform::Collections::Vector<PersonObject^>^ itemList = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            itemList = ref new Platform::Collections::Vector<PersonObject^>();
+            itemList->Append(ref new PersonObject(L"Roger", L"Federer"));
+            itemList->Append(ref new PersonObject(L"Cristiano", L"Ronaldo"));
+            itemList->Append(ref new PersonObject(L"LeBron", L"James"));
+
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->DisplayMemberPath = L"FirstName";
+            comboBox->SelectedValuePath = L"LastName";
+
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // x:Bind applies SelectedValue before ItemsSource when SelectedValue is declared first.
+            comboBox->SelectedValue = L"Ronaldo";
+            comboBox->ItemsSource = itemList;
+
+            LOG_OUTPUT(L"SelectedIndex=%d", comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(itemList->GetAt(1), comboBox->SelectedItem);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Ronaldo"), safe_cast<Platform::String^>(comboBox->SelectedValue));
+        });
+    }
+
+    void ComboBoxIntegrationTests::ValidateSelectedValueSetBeforeItemsAreAddedSelectsItem()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        std::array<PersonObject^, 3> personObjects = {
+            ref new PersonObject(L"Roger", L"Federer"),
+            ref new PersonObject(L"Cristiano", L"Ronaldo"),
+            ref new PersonObject(L"LeBron", L"James")
+        };
+
+        RunOnUIThread([&]()
+        {
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->DisplayMemberPath = L"FirstName";
+            comboBox->SelectedValuePath = L"LastName";
+
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // No ItemsSource and no items yet, so SelectedValue is kept.
+            comboBox->SelectedValue = L"James";
+            VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex);
+
+            comboBox->Items->Append(personObjects[0]);
+            comboBox->Items->Append(personObjects[1]);
+            VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex);
+            comboBox->Items->Append(personObjects[2]);
+
+            LOG_OUTPUT(L"SelectedIndex=%d", comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(2, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(personObjects[2], comboBox->SelectedItem);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"James"), safe_cast<Platform::String^>(comboBox->SelectedValue));
+        });
+    }
+
+    void ComboBoxIntegrationTests::ValidateSelectedValueMatchesBoxedEnumItem()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto itemList = ref new Platform::Collections::Vector<Platform::Object^>();
+            itemList->Append(xaml_media::GradientSpreadMethod::Pad);
+            itemList->Append(xaml_media::GradientSpreadMethod::Reflect);
+            itemList->Append(xaml_media::GradientSpreadMethod::Repeat);
+
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->ItemsSource = itemList;
+
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // A new box, not the item instance, like a two-way binding to an enum view-model property.
+            Platform::Object^ value = xaml_media::GradientSpreadMethod::Reflect;
+            comboBox->SelectedValue = value;
+
+            VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+            VERIFY_IS_TRUE(xaml_media::GradientSpreadMethod::Reflect == safe_cast<xaml_media::GradientSpreadMethod>(comboBox->SelectedValue));
+        });
+    }
+
     void ComboBoxIntegrationTests::ValidateCustomizedPaddingWithTouch()
     {
         TestCleanupWrapper cleanup;

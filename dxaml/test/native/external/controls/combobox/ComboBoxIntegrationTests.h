@@ -131,6 +131,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that SelectedValuePath property behaves as expected")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateSelectedValueSetBeforeItemsSourceSelectsItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a SelectedValue set before ItemsSource (the x:Bind order) selects the matching item once ItemsSource is set.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateSelectedValueSetBeforeItemsAreAddedSelectsItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a SelectedValue set while the ComboBox has no items and no ItemsSource selects the matching item once it is added to Items.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateSelectedValueMatchesBoxedEnumItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a SelectedValue holding a separately boxed framework enum value selects the equal enum item.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateCustomizedPaddingWithTouch)
             TEST_METHOD_PROPERTY(L"Description", L"Validates the customized padding on the ComboBoxItem with touch.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
