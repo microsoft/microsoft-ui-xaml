@@ -4195,6 +4195,92 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         task.wait();
     }
 
+    void ContentDialogIntegrationTests::CodeCreatedDialogAndContentAreNotUnloadedWhenShown()
+    {
+        TestCleanupWrapper cleanup;
+
+        // GitHub #8342: a ContentDialog created in code has no template yet when ShowAsync is called, so the
+        // template used to be applied during the first measure inside the popup. That late template made
+        // ContentDialog set Popup.Child to the dialog a second time, which took the dialog and its Content out of
+        // the live tree and put them back. The Unloaded event for that removal is raised asynchronously, so it
+        // arrived after Loaded while the dialog was still showing.
+        int dialogLoadedCount = 0;
+        int dialogUnloadedCount = 0;
+        int contentLoadedCount = 0;
+        int contentUnloadedCount = 0;
+        bool contentIsLoadedWhenUnloaded = false;
+
+        auto rootGridLoadedEvent = std::make_shared<Event>();
+        auto rootGridLoadedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, Loaded);
+        auto dialogLoadedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Loaded);
+        auto dialogUnloadedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Unloaded);
+        auto contentLoadedRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, Loaded);
+        auto contentUnloadedRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, Unloaded);
+
+        xaml_controls::ContentDialog^ contentDialog = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto windowContent = ref new xaml_controls::Grid();
+            rootGridLoadedRegistration.Attach(windowContent, ref new xaml::RoutedEventHandler(
+                [rootGridLoadedEvent](Platform::Object^, xaml::RoutedEventArgs^) { rootGridLoadedEvent->Set(); }));
+            TestServices::WindowHelper->WindowContent = windowContent;
+        });
+
+        rootGridLoadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox();
+            contentDialog = ref new xaml_controls::ContentDialog();
+            contentDialog->Title = L"Title";
+            contentDialog->Content = textBox;
+            contentDialog->CloseButtonText = L"Close";
+
+            dialogLoadedRegistration.Attach(contentDialog, ref new xaml::RoutedEventHandler(
+                [&](Platform::Object^, xaml::RoutedEventArgs^) { ++dialogLoadedCount; }));
+            dialogUnloadedRegistration.Attach(contentDialog, ref new xaml::RoutedEventHandler(
+                [&](Platform::Object^, xaml::RoutedEventArgs^) { ++dialogUnloadedCount; }));
+            contentLoadedRegistration.Attach(textBox, ref new xaml::RoutedEventHandler(
+                [&](Platform::Object^, xaml::RoutedEventArgs^) { ++contentLoadedCount; }));
+            contentUnloadedRegistration.Attach(textBox, ref new xaml::RoutedEventHandler(
+                [&](Platform::Object^, xaml::RoutedEventArgs^)
+                {
+                    ++contentUnloadedCount;
+                    contentIsLoadedWhenUnloaded = textBox->IsLoaded;
+                }));
+        });
+
+        LOG_OUTPUT(L"Opening the ContentDialog.");
+        auto task = create_task(OpenContentDialog(contentDialog));
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Dialog Loaded=%d Unloaded=%d; Content Loaded=%d Unloaded=%d (IsLoaded during Unloaded=%d)",
+                dialogLoadedCount, dialogUnloadedCount, contentLoadedCount, contentUnloadedCount, contentIsLoadedWhenUnloaded ? 1 : 0);
+
+            VERIFY_IS_TRUE(textBox->IsLoaded);
+            VERIFY_ARE_EQUAL(0, contentUnloadedCount, L"The dialog's Content should not get Unloaded while the dialog is shown.");
+            VERIFY_ARE_EQUAL(1, contentLoadedCount);
+            VERIFY_ARE_EQUAL(0, dialogUnloadedCount, L"The dialog should not get Unloaded while it is shown.");
+            VERIFY_ARE_EQUAL(1, dialogLoadedCount);
+        });
+
+        LOG_OUTPUT(L"Closing the ContentDialog.");
+        CloseContentDialog(contentDialog);
+        task.wait();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(textBox->IsLoaded);
+            VERIFY_ARE_EQUAL(1, contentUnloadedCount);
+            VERIFY_ARE_EQUAL(1, dialogUnloadedCount);
+        });
+    }
+
     namespace
     {
         struct ClosingObservations

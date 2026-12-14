@@ -519,6 +519,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that the Loaded and Unloaded events arrive in the correct order and at the correct time when a ContentDialog is opened and closed.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(CodeCreatedDialogAndContentAreNotUnloadedWhenShown)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a ContentDialog created in code with its default style, and the element set as its Content, get Loaded once and no Unloaded event while the dialog is shown. Regression coverage for GitHub #8342.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(CanCancelClosingAndRemoveClosingHandler)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that canceling Closing keeps the dialog open, that Closing reports the closing result, and that a removed Closing handler is no longer raised.")
     END_TEST_METHOD()
