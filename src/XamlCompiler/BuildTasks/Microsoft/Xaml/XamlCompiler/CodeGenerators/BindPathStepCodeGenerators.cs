@@ -194,9 +194,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 var parentMemberAccessOperator = Instance.Parent.CodeGen().MemberAccessOperator;
                 string fieldName = Instance.FieldName;
 
+                // In C++/WinRT the named element accessor is generated on the implementation type, and is
+                // only on the projected root type if the app also declares it in IDL.
                 return new LanguageSpecificString(
                     () => parentPathExpression.CppCXName() + parentMemberAccessOperator.CppCXName() + fieldName,
-                    () => $"{parentPathExpression.CppWinRTName()}{parentMemberAccessOperator.CppWinRTName()}{fieldName}()",
+                    () => $"::winrt::get_self<{Instance.Parent.ValueType.CppWinRTLocalElseRef()}>({parentPathExpression.CppWinRTName()})->{fieldName}()",
                     () => parentPathExpression.CSharpName() + "." + fieldName,
                     () => parentPathExpression.VBName() + "." + fieldName);
             }
