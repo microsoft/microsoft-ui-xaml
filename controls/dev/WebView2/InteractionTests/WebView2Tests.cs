@@ -15,6 +15,7 @@ using WEX.TestExecution.Markup;
 using WEX.Logging.Interop;
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -2252,6 +2253,58 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Wait.ForIdle();
 
                 WaitForWebMessageResult("OffTreeWebViewInputTest");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "D")]
+        [TestProperty("Description", "A WebView2 initialized before it is loaded must not appear inside its own UI Automation subtree (GitHub #12242).")]
+        public void OffTreeWebView_AutomationTreeTest()
+        {
+            using (var setup = new WebView2TestSetupHelper(new[] { "WebView2 Tests", "navigateToBasicWebView2" }))
+            {
+                // Replace the webview with one that runs EnsureCoreWebView2Async() before it is added to the tree.
+                ChooseTest("OffTreeWebViewInputTest", false /* waitForLoadCompleted */);
+                CompleteTestAndWaitForResult("OffTreeWebViewInputTest");
+                WaitForLoadCompleted();
+
+                UIObject root = TestEnvironment.Application.ApplicationFrameWindow ?? TestEnvironment.Application.CoreWindow;
+                var automation = new UIAutomationClient.CUIAutomation8Class();
+                var windowElement = automation.ElementFromHandle(root.NativeWindowHandle);
+                // 30011 is UIA_AutomationIdPropertyId.
+                var webviewElement = windowElement.FindFirst(UIAutomationClient.TreeScope.TreeScope_Descendants,
+                    automation.CreatePropertyCondition(30011, "MyWebView2"));
+                Verify.IsNotNull(webviewElement, "The WebView2 must be reachable from a UIA client.");
+
+                // Walk the WebView2's subtree the way UIA clients such as Accessibility Insights do.
+                const int maxNodes = 3000;
+                int visited = 0;
+                int nestedWebViews = 0;
+                var walker = automation.ControlViewWalker;
+                var pending = new Stack<UIAutomationClient.IUIAutomationElement>();
+                pending.Push(webviewElement);
+                while (pending.Count > 0 && visited < maxNodes && nestedWebViews == 0)
+                {
+                    var element = pending.Pop();
+                    for (var child = walker.GetFirstChildElement(element); child != null; child = walker.GetNextSiblingElement(child))
+                    {
+                        visited++;
+                        if (child.CurrentAutomationId == "MyWebView2")
+                        {
+                            Log.Comment("Found MyWebView2 inside its own subtree, under {0} '{1}'.", element.CurrentClassName, element.CurrentName);
+                            nestedWebViews++;
+                        }
+                        pending.Push(child);
+                        if (visited >= maxNodes)
+                        {
+                            break;
+                        }
+                    }
+                }
+
+                Log.Comment("Visited {0} elements under MyWebView2.", visited);
+                Verify.AreEqual(0, nestedWebViews, "The WebView2 must not appear inside its own UI Automation subtree.");
+                Verify.IsLessThan(visited, maxNodes, "The WebView2's UI Automation subtree must be finite.");
             }
         }
 
