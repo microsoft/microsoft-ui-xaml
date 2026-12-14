@@ -416,6 +416,108 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyCommandBarOverflowUsesSystemBackdrop()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var commandBar = OpenCommandBarOverflow(resources: "", commandBarAttributes: "", out UIElement popupChild);
+                var presenter = FindVisualChild<CommandBarOverflowPresenter>(popupChild);
+                var backdropElement = FindVisualChild<SystemBackdropElement>(presenter);
+
+                Verify.IsTrue(presenter.Background is SolidColorBrush brush && brush.Color.A == 0, "The overflow presenter's background should be transparent so the backdrop shows through.");
+                Verify.IsNotNull(backdropElement, "The overflow presenter's template should host a SystemBackdropElement.");
+                Verify.IsTrue(backdropElement.SystemBackdrop is DesktopAcrylicBackdrop, "The overflow backdrop should be desktop acrylic.");
+                commandBar.IsOpen = false;
+            });
+        }
+
+        [TestMethod]
+        public void VerifyCommandBarOverflowPresenterBackgroundLightweightStyling()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var commandBar = OpenCommandBarOverflow(
+                    resources: "<SolidColorBrush x:Key='CommandBarOverflowPresenterBackground' Color='Red' />",
+                    commandBarAttributes: "",
+                    out UIElement popupChild);
+                var presenter = FindVisualChild<CommandBarOverflowPresenter>(popupChild);
+
+                Verify.AreEqual(Microsoft.UI.Colors.Red, ((SolidColorBrush)presenter.Background).Color);
+                commandBar.IsOpen = false;
+            });
+        }
+
+        [TestMethod]
+        public void VerifyCommandBarOverflowCustomPresenterTemplateHasNoSystemBackdrop()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var commandBar = OpenCommandBarOverflow(
+                    resources: @"<Style x:Key='CustomPresenterStyle' TargetType='CommandBarOverflowPresenter'>
+                                    <Setter Property='Template'>
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType='CommandBarOverflowPresenter'>
+                                                <Grid Background='{TemplateBinding Background}'>
+                                                    <ItemsPresenter />
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>",
+                    commandBarAttributes: "CommandBarOverflowPresenterStyle='{StaticResource CustomPresenterStyle}'",
+                    out UIElement popupChild);
+
+                Verify.IsNull(FindVisualChild<SystemBackdropElement>(popupChild), "A custom overflow presenter template should not get the default backdrop.");
+                commandBar.IsOpen = false;
+            });
+        }
+
+        // Opens a CommandBar's overflow and returns the CommandBar and the overflow popup's child. Must be called on the UI thread.
+        private CommandBar OpenCommandBarOverflow(string resources, string commandBarAttributes, out UIElement popupChild)
+        {
+            var root = (StackPanel)XamlReader.Load(
+                $@"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <StackPanel.Resources>{resources}</StackPanel.Resources>
+                        <CommandBar x:Name='TestCommandBar' {commandBarAttributes}>
+                            <AppBarButton Icon='AddFriend'/>
+                            <CommandBar.SecondaryCommands>
+                                <AppBarButton Label='Like'/>
+                                <AppBarButton Label='Dislike'/>
+                            </CommandBar.SecondaryCommands>
+                        </CommandBar>
+                  </StackPanel>");
+
+            var commandBar = (CommandBar)root.FindName("TestCommandBar");
+            Content = root;
+            Content.UpdateLayout();
+            commandBar.IsOpen = true;
+            Content.UpdateLayout();
+            popupChild = VisualTreeHelper.GetOpenPopupsForXamlRoot(Content.XamlRoot).Last().Child;
+            return commandBar;
+        }
+
+        private static T FindVisualChild<T>(DependencyObject root) where T : DependencyObject
+        {
+            if (root is T match)
+            {
+                return match;
+            }
+
+            int childCount = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < childCount; i++)
+            {
+                T visualChild = FindVisualChild<T>(VisualTreeHelper.GetChild(root, i));
+                if (visualChild != null)
+                {
+                    return visualChild;
+                }
+            }
+
+            return null;
+        }
+
+        [TestMethod]
         public void VerifyAppBarButtonLightweightStyling()
         {
             StackPanel root = null;

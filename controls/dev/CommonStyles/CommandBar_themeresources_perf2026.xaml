@@ -13,8 +13,7 @@
       <StaticResource x:Key="CommandBarForeground" ResourceKey="TextFillColorPrimaryBrush" />
       <StaticResource x:Key="CommandBarHighContrastBorder" ResourceKey="ControlFillColorTransparentBrush" />
       <StaticResource x:Key="CommandBarEllipsisIconForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
-      <StaticResource x:Key="CommandBarOverflowPresenterBackground" ResourceKey="AcrylicInAppFillColorDefaultBrush" />
-      <StaticResource x:Key="CommandBarOverflowPresenterBackdropBackground" ResourceKey="DesktopAcrylicTransparentBrush" />
+      <StaticResource x:Key="CommandBarOverflowPresenterBackground" ResourceKey="DesktopAcrylicTransparentBrush" />
       <StaticResource x:Key="CommandBarOverflowPresenterBorderBrush" ResourceKey="SystemControlTransientBorderBrush" />
       <StaticResource x:Key="CommandBarLightDismissOverlayBackground" ResourceKey="SystemControlPageBackgroundMediumAltMediumBrush" />
       <Thickness x:Key="CommandBarOverflowPresenterBorderThickness">1</Thickness>
@@ -33,7 +32,6 @@
       <StaticResource x:Key="CommandBarHighContrastBorder" ResourceKey="SystemControlForegroundTransparentBrush" />
       <StaticResource x:Key="CommandBarEllipsisIconForegroundDisabled" ResourceKey="SystemControlDisabledBaseMediumLowBrush" />
       <StaticResource x:Key="CommandBarOverflowPresenterBackground" ResourceKey="SystemControlBackgroundChromeMediumLowBrush" />
-      <StaticResource x:Key="CommandBarOverflowPresenterBackdropBackground" ResourceKey="SystemControlBackgroundChromeMediumLowBrush" />
       <StaticResource x:Key="CommandBarOverflowPresenterBorderBrush" ResourceKey="SystemControlTransientBorderBrush" />
       <StaticResource x:Key="CommandBarLightDismissOverlayBackground" ResourceKey="SystemControlPageBackgroundMediumAltMediumBrush" />
       <x:Double x:Key="CommandBarOverflowMinWidth">160</x:Double>
@@ -59,8 +57,7 @@
       <StaticResource x:Key="CommandBarForeground" ResourceKey="TextFillColorPrimaryBrush" />
       <StaticResource x:Key="CommandBarHighContrastBorder" ResourceKey="ControlFillColorTransparentBrush" />
       <StaticResource x:Key="CommandBarEllipsisIconForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
-      <StaticResource x:Key="CommandBarOverflowPresenterBackground" ResourceKey="AcrylicInAppFillColorDefaultBrush" />
-      <StaticResource x:Key="CommandBarOverflowPresenterBackdropBackground" ResourceKey="DesktopAcrylicTransparentBrush" />
+      <StaticResource x:Key="CommandBarOverflowPresenterBackground" ResourceKey="DesktopAcrylicTransparentBrush" />
       <StaticResource x:Key="CommandBarOverflowPresenterBorderBrush" ResourceKey="SystemControlTransientBorderBrush" />
       <StaticResource x:Key="CommandBarLightDismissOverlayBackground" ResourceKey="SystemControlPageBackgroundMediumAltMediumBrush" />
       <Thickness x:Key="CommandBarOverflowPresenterBorderThickness">1</Thickness>
@@ -89,7 +86,7 @@
     <Setter Property="VerticalContentAlignment" Value="Top" />
     <Setter Property="ClosedDisplayMode" Value="Compact" />
     <Setter Property="ExitDisplayModeOnAccessKeyInvoked" Value="False" />
-    <Setter Property="CommandBarOverflowPresenterStyle" Value="{ThemeResource CommandBarOverflowPresenterBackdropStyle}" />
+    <Setter Property="CommandBarOverflowPresenterStyle" Value="{ThemeResource DefaultCommandBarOverflowPresenterStyle}" />
     <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
     <Setter Property="Template">
       <Setter.Value>
@@ -875,7 +872,6 @@
                       </RectangleGeometry.Transform>
                     </RectangleGeometry>
                   </Grid.Clip>
-                  <controls:SystemBackdropElement SystemBackdrop="{StaticResource CommandBarOverflowSystemBackdrop}" CornerRadius="{ThemeResource OverlayCornerRadius}" />
                   <CommandBarOverflowPresenter x:Name="SecondaryItemsControl" Style="{TemplateBinding CommandBarOverflowPresenterStyle}" IsTabStop="False">
                     <CommandBarOverflowPresenter.Resources>
                       <Style TargetType="AppBarButton" BasedOn="{StaticResource AppBarButtonOverflowStyle}" />
@@ -910,13 +906,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="CommandBarOverflowPresenter">
-          <Grid x:Name="LayoutRoot"
-            Background="{TemplateBinding Background}"
-            BackgroundSizing="InnerBorderEdge"
-            Padding="{TemplateBinding Padding}"
-            BorderBrush="{TemplateBinding BorderBrush}"
-            BorderThickness="{ThemeResource CommandBarOverflowPresenterBorderThickness}"
-            CornerRadius="{TemplateBinding CornerRadius}">
+          <Grid>
             <VisualStateManager.VisualStateGroups>
               <VisualStateGroup x:Name="DisplayModeStates">
                 <VisualState x:Name="DisplayModeDefault" />
@@ -934,22 +924,29 @@
                 </VisualState>
               </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
-            <ScrollViewer
-              HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
-              HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-              VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
-              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
-              ZoomMode="{TemplateBinding ScrollViewer.ZoomMode}"
-              AutomationProperties.AccessibilityView="Raw">
-              <ItemsPresenter x:Name="ItemsPresenter" Margin="{ThemeResource CommandBarOverflowPresenterMargin}" />
-            </ScrollViewer>
+            <!-- The overflow usually opens in its own popup window, where in-app acrylic has nothing to blur. -->
+            <controls:SystemBackdropElement SystemBackdrop="{StaticResource CommandBarOverflowSystemBackdrop}" CornerRadius="{TemplateBinding CornerRadius}" />
+            <Grid x:Name="LayoutRoot"
+              Background="{TemplateBinding Background}"
+              BackgroundSizing="InnerBorderEdge"
+              Padding="{TemplateBinding Padding}"
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{ThemeResource CommandBarOverflowPresenterBorderThickness}"
+              CornerRadius="{TemplateBinding CornerRadius}">
+              <ScrollViewer
+                HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
+                VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                ZoomMode="{TemplateBinding ScrollViewer.ZoomMode}"
+                AutomationProperties.AccessibilityView="Raw">
+                <ItemsPresenter x:Name="ItemsPresenter" Margin="{ThemeResource CommandBarOverflowPresenterMargin}" />
+              </ScrollViewer>
+            </Grid>
           </Grid>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
-  </Style>
-  <Style x:Key="CommandBarOverflowPresenterBackdropStyle" TargetType="CommandBarOverflowPresenter" BasedOn="{StaticResource DefaultCommandBarOverflowPresenterStyle}">
-    <Setter Property="Background" Value="{ThemeResource CommandBarOverflowPresenterBackdropBackground}" />
   </Style>
   <Style x:Key="CommandBarWithoutRevealStyle" TargetType="CommandBar" BasedOn="{StaticResource DefaultCommandBarStyle}" />
   <Style x:Key="EllipsisButton" TargetType="Button">
