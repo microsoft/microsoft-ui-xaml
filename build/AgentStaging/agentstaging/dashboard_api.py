@@ -170,6 +170,14 @@ def handle_webhook(store, event: str, payload: dict, teams, owners, now, repo="m
     cmd = commands.parse_command(body)
     if cmd is None:
         return 202, {"ignored": "unparsed"}
+    # Claim the comment before acting so webhook delivery, its retries and comment polling run a command once.
+    if comment.get("id") is not None:
+        from .store import ConflictError
+
+        try:
+            store.create("comments", str(comment["id"]), {"at": utc_iso(now), "actor": actor})
+        except ConflictError:
+            return 202, {"ignored": "already handled"}
     allowed, reason = commands.authorize(cmd, actor, teams, owners)
     if not allowed:
         audit.record(store, AuditEntry(at=utc_iso(now), actor=actor, action=cmd.name, reason=reason,

@@ -123,8 +123,17 @@ class GitHub:
         prefix = "Action required: " if conclusion == "action_required" else ""
         return self.create_status(head_sha, name, state, prefix + (title or summary), details_url)
 
-    def list_issue_comments_since(self, since_iso):
-        return self._paged(f"{self.base}/issues/comments?sort=created&direction=asc&since={quote(since_iso, safe='')}")
+    def list_issue_comments_since(self, since_iso, max_pages=5):
+        """Comments updated at or after since_iso (GitHub's `since` filters on updated_at), oldest update first,
+        capped at max_pages pages of 100 so an edit to an old comment can't trigger an unbounded scan."""
+        items = []
+        for page in range(1, max_pages + 1):
+            batch = self.http.request("GET", f"{self.base}/issues/comments?sort=updated&direction=asc"
+                                             f"&since={quote(since_iso, safe='')}&per_page=100&page={page}") or []
+            items.extend(batch)
+            if len(batch) < 100:
+                break
+        return items
 
     def create_comment(self, number, body):
         return self.http.request("POST", f"{self.base}/issues/{number}/comments", {"body": body})

@@ -802,17 +802,22 @@ def poll_comment_commands(store, github, repo, now):
     from datetime import timedelta
     from . import dashboard_api
 
-    cursor = store.get("state", COMMENT_CURSOR)
-    cursor = cursor.value if cursor else {"since": utc_iso(now - timedelta(minutes=15)), "lastId": 0}
+    stored = store.get("state", COMMENT_CURSOR)
+    start = utc_iso(now - timedelta(minutes=15))
+    cursor = stored.value if stored else {"since": start, "createdFloor": start}
+    floor = cursor.get("createdFloor", cursor["since"])
     owners = config.load_owners()
     teams = {}
     for team in {v for v in owners.get("roles", {}).values() if str(v).startswith("@")}:
         org, slug = team[1:].split("/", 1)
         teams[team] = {m["login"].lower() if isinstance(m, dict) else str(m).lower()
                        for m in github.list_team_members(org, slug)}
-    handled, last_id, last_at = 0, int(cursor.get("lastId", 0)), cursor["since"]
+    handled = 0
     for comment in github.list_issue_comments_since(cursor["since"]):
-        if int(comment["id"]) <= int(cursor.get("lastId", 0)):
+        updated = comment.get("updated_at") or comment.get("created_at") or cursor["since"]
+        if (comment.get("created_at") or "") < floor:
+            # Edits to comments created before polling started never run commands.
+            _advance_cursor(store, updated, floor)
             continue
         number = int(str(comment.get("issue_url", "")).rstrip("/").rsplit("/", 1)[-1] or 0)
         issue = {"number": number}
@@ -823,11 +828,15 @@ def poll_comment_commands(store, github, repo, now):
         if code == 200:
             handled += 1
             print(f"comment {comment['id']} on #{number}: {result.get('denied') or result.get('audit', {}).get('action')}")
-        last_id = max(last_id, int(comment["id"]))
-        last_at = max(last_at, comment.get("created_at", last_at))
-    store.update("state", COMMENT_CURSOR, lambda _: {"since": last_at, "lastId": last_id},
-                 default={"since": last_at, "lastId": last_id})
+        _advance_cursor(store, updated, floor)
     return handled
+
+
+def _advance_cursor(store, updated_at, floor):
+    """Persist after each comment so a failure mid-batch never replays earlier ones (they're also id-deduplicated)."""
+    store.update("state", COMMENT_CURSOR,
+                 lambda v: {"since": max(v.get("since", updated_at), updated_at), "createdFloor": floor},
+                 default={"since": updated_at, "createdFloor": floor})
 
 
 def cmd_process_requests(args):
@@ -838,7 +847,8 @@ def cmd_process_requests(args):
     store = _store(args)
     now = now_utc()
     executor = _executor(args, store, now=now)
-    if executor.github is not None:
+    if executor.github is not None and not getattr(executor.github, "app_token", False):
+        # With the Gatekeeper App, comments arrive by webhook; polling is the no-App path.
         poll_comment_commands(store, executor.github, args.repo, now)
     handled = 0
     for key, stored in store.list("requests"):
