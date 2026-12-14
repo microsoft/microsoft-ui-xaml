@@ -73,7 +73,7 @@ winrt::UIElement RecyclePool::TryGetElementCore(
     if (iterator != m_elements.end())
     {
         auto& elements = iterator->second;
-        if (elements.size() > 0)
+        while (elements.size() > 0)
         {
             ElementInfo elementInfo{ this /* refManager */, nullptr, nullptr };
             // Prefer an element from the same owner or with no owner so that we don't incur
@@ -96,6 +96,13 @@ winrt::UIElement RecyclePool::TryGetElementCore(
                 elements.pop_back();
             }
 
+            auto element = elementInfo.Element();
+            if (!element)
+            {
+                // The owner released this element while it was in the pool.
+                continue;
+            }
+
             auto ownerAsPanel = EnsureOwnerIsPanelOrNull(winrtOwner);
             if (elementInfo.Owner() && elementInfo.Owner() != ownerAsPanel)
             {
@@ -104,7 +111,7 @@ winrt::UIElement RecyclePool::TryGetElementCore(
                 if (panel)
                 {
                     unsigned int childIndex = 0;
-                    bool found = panel.Children().IndexOf(elementInfo.Element(), childIndex);
+                    bool found = panel.Children().IndexOf(element, childIndex);
                     if (!found)
                     {
                         throw winrt::hresult_error(E_FAIL, L"ItemsRepeater's child not found in its Children collection.");
@@ -114,7 +121,7 @@ winrt::UIElement RecyclePool::TryGetElementCore(
                 }
             }
 
-            return elementInfo.Element();
+            return element;
         }
     }
 
