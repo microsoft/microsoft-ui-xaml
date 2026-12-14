@@ -418,15 +418,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
         {
             private readonly SafeProcessHandle _handle;
 
-            private TrackedWindowProcess(SafeProcessHandle handle, uint processId, string processName)
+            private TrackedWindowProcess(SafeProcessHandle handle, uint processId, string processName, string packageFamilyName)
             {
                 _handle = handle;
                 ProcessId = processId;
                 ProcessName = processName;
+                PackageFamilyName = packageFamilyName;
             }
 
             public uint ProcessId { get; }
             public string ProcessName { get; }
+            public string PackageFamilyName { get; }
 
             public bool IsApplicationFrameHost =>
                 string.Equals(ProcessName, "ApplicationFrameHost", StringComparison.OrdinalIgnoreCase);
@@ -502,7 +504,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                 }
 
                 string processName = QueryProcessName(safeHandle);
-                return new TrackedWindowProcess(safeHandle, processId, processName);
+                string packageFamilyName = QueryPackageFamilyName(safeHandle);
+                return new TrackedWindowProcess(safeHandle, processId, processName, packageFamilyName);
             }
 
             public bool TryGetExitCode(out uint exitCode)
@@ -516,7 +519,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                 return NativeMethods.GetExitCodeProcess(_handle, out exitCode) && exitCode != NativeMethods.STILL_ACTIVE;
             }
 
-            public bool TryTerminate(string expectedProcessName = null, uint waitTimeoutMs = 10000)
+            public bool TryTerminate(string expectedPackageFamilyName = null, string expectedProcessName = null, uint waitTimeoutMs = 10000)
             {
                 if (_handle.IsInvalid || _handle.IsClosed)
                 {
@@ -537,6 +540,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                 if (IsApplicationFrameHost)
                 {
                     Log.Warning("TrackedWindowProcess.TryTerminate: Refusing to terminate ApplicationFrameHost ({0}).", ProcessId);
+                    return false;
+                }
+
+                bool hasExpectedIdentity = !string.IsNullOrEmpty(expectedPackageFamilyName) || !string.IsNullOrEmpty(expectedProcessName);
+                if (!hasExpectedIdentity)
+                {
+                    Log.Warning("TrackedWindowProcess.TryTerminate: Refusing to terminate process {0} ({1}) because no expected package or executable identity is configured.", ProcessId, ProcessName);
+                    return false;
+                }
+
+                if (!string.IsNullOrEmpty(expectedPackageFamilyName) &&
+                    !string.Equals(PackageFamilyName, expectedPackageFamilyName, StringComparison.OrdinalIgnoreCase))
+                {
+                    Log.Warning(
+                        "TrackedWindowProcess.TryTerminate: Refusing to terminate process {0} ({1}, package '{2}'); expected package '{3}'.",
+                        ProcessId,
+                        ProcessName,
+                        string.IsNullOrEmpty(PackageFamilyName) ? "<unpackaged>" : PackageFamilyName,
+                        expectedPackageFamilyName);
                     return false;
                 }
 
@@ -591,6 +613,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                 }
 
                 return string.Empty;
+            }
+
+            private static string QueryPackageFamilyName(SafeProcessHandle handle)
+            {
+                uint length = 0;
+                int result = NativeMethods.GetPackageFamilyName(handle, ref length, null);
+                if (result != NativeMethods.ERROR_INSUFFICIENT_BUFFER || length == 0)
+                {
+                    return string.Empty;
+                }
+
+                var buffer = new StringBuilder((int)length);
+                result = NativeMethods.GetPackageFamilyName(handle, ref length, buffer);
+                return result == NativeMethods.ERROR_SUCCESS ? buffer.ToString() : string.Empty;
             }
         }
 
@@ -680,11 +716,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
         private bool TryTerminateWindow(TrackedWindowProcess trackedProcess)
         {
+            string expectedPackageFamilyName = _isPackaged && !string.IsNullOrEmpty(_packageFamilyName)
+                ? _packageFamilyName
+                : null;
             string expectedProcessName = !string.IsNullOrEmpty(_appProcessName)
                 ? Path.GetFileNameWithoutExtension(_appProcessName)
                 : (!string.IsNullOrEmpty(_unpackagedExePath) ? Path.GetFileNameWithoutExtension(_unpackagedExePath) : null);
 
-            bool processTerminated = trackedProcess == null || trackedProcess.TryTerminate(expectedProcessName);
+            bool processTerminated = trackedProcess == null || trackedProcess.TryTerminate(expectedPackageFamilyName, expectedProcessName);
             bool windowClosed = WaitForWindowToClose(_windowCondition.OrWith(_appFrameWindowCondition));
             return processTerminated && windowClosed;
         }
@@ -1220,7 +1259,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             public const uint WAIT_OBJECT_0 = 0x00000000;
             public const uint STILL_ACTIVE = 259;
+            public const int ERROR_SUCCESS = 0;
             public const int ERROR_INSUFFICIENT_BUFFER = 122;
+
+            [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+            public static extern int GetPackageFamilyName(
+                SafeProcessHandle hProcess,
+                ref uint packageFamilyNameLength,
+                StringBuilder packageFamilyName);
 
             [DllImport("user32.dll", SetLastError = true)]
             public static extern uint GetWindowThreadProcessId(
