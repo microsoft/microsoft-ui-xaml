@@ -410,6 +410,10 @@ private:
         const winrt::UIElement& content);
     void StopTransformExpressionAnimations(
         const winrt::UIElement& content);
+    bool IsZoomFactorExpressionAnimationNeeded();
+    void EnsureZoomFactorExpressionAnimationStarted();
+    void StartZoomFactorExpressionAnimation(
+        const winrt::UIElement& content);
     bool StartTranslationAndZoomFactorExpressionAnimations(bool interruptCountdown = false);
     void StopTranslationAndZoomFactorExpressionAnimations();
     void StartExpressionAnimationSourcesAnimations();
@@ -827,6 +831,9 @@ private:
     bool m_verticalSnapPointsNeedViewportUpdates{ false }; // True when at least one vertical snap point is not near aligned.
     bool m_isAnchorElementDirty{ true }; // False when m_anchorElement is up-to-date, True otherwise.
     bool m_isInertiaFromImpulse{ false }; // Only used on pre-RS5 versions, as a replacement for the InteractionTracker.IsInertiaFromImpulse property.
+    bool m_isZoomFactorExpressionAnimationNeeded{ false }; // True once the zoom factor may differ from 1. Never reset.
+    bool m_isZoomFactorExpressionAnimationStarted{ false }; // True while the Scale animation runs on the Content.
+    bool m_isZoomFactorExpressionAnimationOnHandOffVisual{ false }; // True when the Scale animation runs on the Content's handoff Visual instead of its Scale facade.
 
     // Number of ticks remaining before restarting the Translation and Scale animations to allow the Content
     // rasterization to be triggered after the Idle State is reached or a zoom factor change operation completed.
