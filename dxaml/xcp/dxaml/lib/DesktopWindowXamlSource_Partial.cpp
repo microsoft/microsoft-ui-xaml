@@ -773,9 +773,11 @@ _Check_return_ HRESULT DesktopWindowXamlSource::OnBridgeEnteredByDialogNavigatio
     IFC_RETURN(ctl::make<XamlSourceFocusNavigationRequest>(
         reverse ? xaml_hosting::XamlSourceFocusNavigationReason_Last : xaml_hosting::XamlSourceFocusNavigationReason_First,
         &request));
+    ctl::ComPtr<xaml_hosting::IXamlSourceFocusNavigationRequest> requestInterface;
+    IFC_RETURN(request.As(&requestInterface));
 
     ctl::ComPtr<xaml_hosting::IXamlSourceFocusNavigationResult> result;
-    IFC_RETURN(NavigateFocusImpl(request.Get(), &result));
+    IFC_RETURN(NavigateFocusImpl(requestInterface.Get(), &result));
 
     boolean focusMoved = false;
     IFC_RETURN(result->get_WasFocusMoved(&focusMoved));

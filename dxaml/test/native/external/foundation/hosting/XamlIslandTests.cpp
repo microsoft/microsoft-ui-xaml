@@ -3346,7 +3346,7 @@ void XamlIslandTests::DialogTabEntryFocusesFirstOrLastElement()
     tabThroughEmptyIsland(true /* shift */);
 
     LOG_OUTPUT(L"An app that moves focus from TakeFocusRequested during entry ends up with consistent focus.");
-    Windows::Foundation::EventRegistrationToken takeFocusToken {};
+    wf::EventRegistrationToken takeFocusToken {};
     auto takeFocusRequestedEvent = std::make_shared<Event>();
     RunOnIslandUIThread(ih1, [&]()
     {
