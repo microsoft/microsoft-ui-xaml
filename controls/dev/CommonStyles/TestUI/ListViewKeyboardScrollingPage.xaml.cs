@@ -626,7 +626,9 @@ namespace MUXControlsTestApp
                 _keyboardScrollingList.ScrollIntoView(_keyboardScrollingList.Items[10]);
                 _keyboardScrollingList.UpdateLayout();
                 var button = ((ListViewItem)_keyboardScrollingList.ContainerFromIndex(10)).FindVisualChildByType<Button>();
-                button.Focus(FocusState.Keyboard);
+                // Use Programmatic focus so FocusManager does not queue an async BringIntoViewRequested with the
+                // button's 80-pixel FocusVisualMargin that can later override the test's initial scroll offset.
+                button.Focus(FocusState.Programmatic);
                 Rect bounds = button.TransformToVisual(_keyboardScrollingList).TransformBounds(
                     new Rect(0, 0, button.ActualWidth, button.ActualHeight));
                 KeyboardScrollExpectedNestedOffset.Text =

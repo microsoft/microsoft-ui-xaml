@@ -769,12 +769,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
                     new Button(FindElement.ById("PrepareFocusEntryAfter")).Invoke();
+                    Wait.ForIdle();
                     double initialOffset = position == "Leading" ? 1000 : 800;
                     Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
                         IsKeyboardScrollOffsetNear(initialOffset) &&
                         new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText() == "0");
                     VerifyKeyboardScrollOffset(initialOffset);
                     KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift);
+                    Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                        new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText() == "10");
                     Wait.ForIdle();
                     Verify.AreEqual("Button", new TextBlock(FindElement.ById("KeyboardScrollFocusedKind")).GetText());
                     Verify.AreEqual("10", new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText());
