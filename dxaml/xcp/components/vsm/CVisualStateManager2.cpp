@@ -504,6 +504,12 @@ HRESULT CVisualStateManager2::InitializeStateTriggers(_In_ CDependencyObject* pD
         {
             groupContext.GetStateTriggerVariantMap() = nullptr;
         }
+
+        // Release previously created deferred triggers before rebuilding them below.
+        if (groupCollection->m_pDeferredStateTriggers)
+        {
+            IFC_RETURN(groupCollection->m_pDeferredStateTriggers->Clear());
+        }
     }
 
     if (!groupCollectionMap.empty())

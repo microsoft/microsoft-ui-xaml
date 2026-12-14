@@ -777,6 +777,151 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies that re-entering a cached Page whose ControlTemplate uses compiled StateTriggers does not leak prior deferred triggers while preserving binding and AdaptiveTrigger visual state evaluation.")]
+        public void VerifyCachedPageStateTriggersDoNotLeakOnReenter()
+        {
+            MUXControlsTestApp.TrackingStateTrigger.ResetTracking();
+            var staleTriggers = new Dictionary<string, WeakReference>();
+            var cleanupObjects = new Dictionary<string, WeakReference>();
+
+            try
+            {
+                RunCachedPageStateTriggerNavigationRounds(staleTriggers, cleanupObjects);
+
+                CollectAndDrainUIThread(cleanupObjects);
+                RunOnUIThread.Execute(() => CheckLeaks(cleanupObjects));
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+                MUXControlsTestApp.TrackingStateTrigger.ResetTracking();
+            }
+        }
+
+        private static void CollectAndDrainUIThread(Dictionary<string, WeakReference> objects)
+        {
+            for (int pass = 0; pass < 5 && objects.Values.Any(r => r.IsAlive); pass++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                using var lowDrained = new global::System.Threading.ManualResetEventSlim(false);
+                RunOnUIThread.Execute(() =>
+                {
+                    var dq = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                    if (dq != null && dq.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => lowDrained.Set()))
+                    {
+                        return;
+                    }
+                    lowDrained.Set();
+                });
+                lowDrained.Wait(TimeSpan.FromSeconds(5));
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void RunCachedPageStateTriggerNavigationRounds(
+            Dictionary<string, WeakReference> staleTriggers,
+            Dictionary<string, WeakReference> cleanupObjects)
+        {
+            Frame frame = null;
+            MUXControlsTestApp.CachedStateTriggerLeakTestPage cachedPage = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                frame = new Frame() { ContentTransitions = new Microsoft.UI.Xaml.Media.Animation.TransitionCollection() };
+                Content = frame;
+                frame.UpdateLayout();
+            });
+
+            const int totalRounds = 6;
+            int priorTriggerCount = 0;
+
+            for (int round = 0; round < totalRounds; round++)
+            {
+                bool expectedSpecial = (round % 2) == 0;
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(frame.Navigate(
+                        typeof(MUXControlsTestApp.CachedStateTriggerLeakTestPage),
+                        null,
+                        new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()));
+                    var page = frame.Content as MUXControlsTestApp.CachedStateTriggerLeakTestPage;
+                    Verify.IsNotNull(page, "Expected CachedStateTriggerLeakTestPage.");
+                    if (cachedPage == null)
+                    {
+                        cachedPage = page;
+                    }
+                    else
+                    {
+                        Verify.AreSame(cachedPage, page, "Expected NavigationCacheMode=Required to reuse the cached Page.");
+                    }
+
+                    page.RowControl.IsSpecial = expectedSpecial;
+                    frame.UpdateLayout();
+
+                    Verify.AreEqual(expectedSpecial ? "Special" : "Regular", cachedPage.RowControl.SpecialIndicatorText,
+                        string.Format("Round {0}: StateTrigger binding visual state mismatch.", round));
+                    Verify.AreEqual("Active", cachedPage.RowControl.AdaptiveIndicatorText,
+                        string.Format("Round {0}: AdaptiveTrigger visual state should remain active.", round));
+                });
+
+                var snapshot = MUXControlsTestApp.TrackingStateTrigger.SnapshotCreated();
+                if (round == 0)
+                {
+                    Verify.IsGreaterThan(snapshot.Length, 0, "Expected at least one TrackingStateTrigger instance.");
+                }
+
+                if (round < totalRounds - 1)
+                {
+                    for (int idx = priorTriggerCount; idx < snapshot.Length; idx++)
+                    {
+                        staleTriggers[string.Format("Round{0}_Trigger{1}", round, idx)] = snapshot[idx];
+                    }
+                }
+                else
+                {
+                    for (int idx = priorTriggerCount; idx < snapshot.Length; idx++)
+                    {
+                        cleanupObjects[string.Format("FinalRound_Trigger{0}", idx)] = snapshot[idx];
+                    }
+                }
+
+                priorTriggerCount = snapshot.Length;
+
+                if (round < totalRounds - 1)
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(frame.Navigate(
+                            typeof(Page),
+                            null,
+                            new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()));
+                        frame.UpdateLayout();
+                    });
+                }
+            }
+
+            // While the cached Page is still live on the final visit, all deferred triggers from
+            // earlier visits must already be unreferenced and collectable.
+            CollectAndDrainUIThread(staleTriggers);
+            RunOnUIThread.Execute(() => CheckLeaks(staleTriggers));
+
+            RunOnUIThread.Execute(() =>
+            {
+                cleanupObjects["CachedPage"] = new WeakReference(cachedPage);
+                cachedPage.NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Disabled;
+                frame.CacheSize = 0;
+                frame.BackStack.Clear();
+                frame.Content = null;
+                cachedPage = null;
+                frame = null;
+                Content = null;
+            });
+        }
+
+        [TestMethod]
         public void VerifyTreeViewHasNoLeak()
         {
             var objects = new Dictionary<string, WeakReference>();

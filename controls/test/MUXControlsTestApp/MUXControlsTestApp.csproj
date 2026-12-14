@@ -83,6 +83,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="CachedStateTriggerLeakTestPage.xaml" Condition="$(SolutionName) != 'MUXControlsInnerLoop'">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="MainPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -113,6 +117,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="LeakTestPage.xaml.cs" Condition="$(SolutionName) == 'MUXControlsInnerLoop'" />
+    <Compile Remove="CachedStateTriggerLeakTestPage.xaml.cs" Condition="$(SolutionName) == 'MUXControlsInnerLoop'" />
     <Compile Remove="ThemeResourcesTests.cs" Condition="$(SolutionName) == 'MUXControlsInnerLoop'" />
     <Compile Remove="MiscTests\FocusTests.cs" Condition="$(SolutionName) == 'MUXControlsInnerLoop'" />
     <Compile Remove="LeakTests.cs" Condition="$(SolutionName) == 'MUXControlsInnerLoop'" />
