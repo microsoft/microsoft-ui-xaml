@@ -634,18 +634,31 @@ public:
     // wet-stroke update source, attaching it to the OS source on the ink thread on first use.
     muxc::CoreWetStrokeUpdateSource GetWetStrokeUpdateSource();
 
-    // Internal (not on the winmd surface). Return the OS ruler / protractor for this presenter, creating
-    // it on the ink thread if needed (null if the OS presenter does not exist). The returned objects are
-    // agile (MarshalingBehavior(Agile)), so InkToolbar hands them to the app through
-    // InkToolbarStencilButton.Ruler / Protractor, like UWP.
-    inking::InkPresenterRuler EnsureRuler();
-    inking::InkPresenterProtractor EnsureProtractor();
+    // Internal (not on the winmd surface). Create this presenter's OS ruler / protractor on the ink thread if
+    // needed, waiting for it. False if there is no OS presenter. Backs the app-facing InkPresenterRuler /
+    // InkPresenterProtractor constructors (UWP: new InkPresenterRuler(presenter) fails on an inactive presenter).
+    // The OS stencils are ink-thread affine, so they never leave the ink thread.
+    bool EnsureRuler();
+    bool EnsureProtractor();
 
-    // Internal. Which stencils already exist for this presenter (created by the toolbar or by the app constructing
-    // InkPresenterRuler / InkPresenterProtractor) and whether each is visible, read on the ink thread without
-    // creating any. All false when there is no OS presenter.
-    struct StencilState { bool hasRuler{}; bool isRulerVisible{}; bool hasProtractor{}; bool isProtractorVisible{}; };
-    StencilState GetStencilState();
+    // Internal. The InkToolbar-facing stencil mirrors: one per presenter, created on first use and kept, so
+    // InkToolbarStencilButton.Ruler / Protractor return the same object every time the stencil is shown. Never waits
+    // for the ink thread: callers show the stencil through SetRulerEnabled / SetProtractorEnabled, whose queued
+    // ink-thread work creates the OS stencil before any later ink-thread call made through the mirror runs. Null
+    // when the presenter has no ink host.
+    muxc::InkPresenterRuler GetRulerMirror();
+    muxc::InkPresenterProtractor GetProtractorMirror();
+
+    // Internal. Which stencils exist for this presenter (created by the toolbar or by the app constructing
+    // InkPresenterRuler / InkPresenterProtractor) and whether each is visible. Read from a cache kept by every
+    // MUXC path that creates a stencil or sets its IsVisible (the OS stencils are only reachable through those), so
+    // it never waits for the shared ink thread, which can be busy with another canvas's long work item (SaveAsync).
+    struct StencilState { bool hasRuler{}; bool isRulerVisible{}; bool isProtractorVisible{}; };
+    StencilState GetStencilState() const noexcept;
+
+    // Internal. Record an IsVisible set through a stencil mirror in the cache GetStencilState reads.
+    void NoteRulerVisibility(bool isVisible) noexcept;
+    void NoteProtractorVisibility(bool isVisible) noexcept;
 
     // Internal (not on the winmd surface). Fire our StrokesCollected/StrokesErased events on the UI
     // thread. Called from the stroke-forwarding lambdas after the (agile) strokes have been
@@ -712,6 +725,18 @@ private:
     inking::InkPresenterRuler m_inkRuler{ nullptr };
     inking::InkPresenterProtractor m_inkProtractor{ nullptr };
 
+    // Any-thread cache of the stencils' existence and visibility, read by GetStencilState. Written when a MUXC
+    // path creates a stencil or sets its IsVisible (the toolbar on the UI thread, the app's mirrors on any thread).
+    std::atomic<bool> m_hasRuler{ false };
+    std::atomic<bool> m_isRulerVisible{ false };
+    std::atomic<bool> m_hasProtractor{ false };
+    std::atomic<bool> m_isProtractorVisible{ false };
+
+    // UI-thread: the InkToolbar's stencil mirrors (GetRulerMirror / GetProtractorMirror). A mirror holds this
+    // presenter weakly, so keeping it here makes no cycle.
+    muxc::InkPresenterRuler m_rulerMirror{ nullptr };
+    muxc::InkPresenterProtractor m_protractorMirror{ nullptr };
+
     // Forwards system high-contrast changes to IInkPresenterDesktop::OnHighContrastChanged (UWP's
     // InkCanvas does the same), so ink recolors without waiting for the next presenter re-creation.
     winrt::Windows::UI::ViewManagement::AccessibilitySettings m_accessibilitySettings{ nullptr };
@@ -728,6 +753,9 @@ private:
 // member runs synchronously there. The stencil is looked up on the presenter for each call rather than cached, so
 // a mirror held by the app or the toolbar does not keep the OS stencil (and the OS presenter it references) alive;
 // RO_E_CLOSED once the presenter or its OS stencil is gone.
+// Internal constructor tag: build a stencil mirror without creating the OS stencil or waiting for the ink thread.
+struct InkStencilMirrorNoWait {};
+
 template <typename Stencil>
 class InkStencilMirror
 {
@@ -791,7 +819,24 @@ protected:
     void name(type const& value) { OnInkThread([&value](auto const& os) { os.name(value); }); }
 
 public:
-    INK_STENCIL_PROPERTY(bool, IsVisible)
+    bool IsVisible() const { return OnInkThread([](auto const& os) { return os.IsVisible(); }); }
+    void IsVisible(bool value)
+    {
+        OnInkThread([value](auto const& os) { os.IsVisible(value); });
+        // Keep the presenter's stencil-state cache (read by InkToolbar without waiting for the ink thread) current.
+        if (auto presenter = m_presenter.get())
+        {
+            auto impl = winrt::get_self<::InkPresenter>(presenter);
+            if constexpr (std::is_same_v<Stencil, inking::InkPresenterRuler>)
+            {
+                impl->NoteRulerVisibility(value);
+            }
+            else
+            {
+                impl->NoteProtractorVisibility(value);
+            }
+        }
+    }
     INK_STENCIL_PROPERTY(winrt::Windows::UI::Color, BackgroundColor)
     INK_STENCIL_PROPERTY(winrt::Windows::UI::Color, ForegroundColor)
     INK_STENCIL_PROPERTY(winrt::Windows::Foundation::Numerics::float3x2, Transform)
@@ -806,6 +851,7 @@ class InkPresenterRuler :
 {
 public:
     InkPresenterRuler(muxc::InkPresenter const& inkPresenter);
+    InkPresenterRuler(muxc::InkPresenter const& inkPresenter, InkStencilMirrorNoWait) : InkStencilMirror(inkPresenter) {}
 
     inking::InkPresenterStencilKind Kind() const { return inking::InkPresenterStencilKind::Ruler; }
     INK_STENCIL_PROPERTY(double, Length)
@@ -820,6 +866,7 @@ class InkPresenterProtractor :
 {
 public:
     InkPresenterProtractor(muxc::InkPresenter const& inkPresenter);
+    InkPresenterProtractor(muxc::InkPresenter const& inkPresenter, InkStencilMirrorNoWait) : InkStencilMirror(inkPresenter) {}
 
     inking::InkPresenterStencilKind Kind() const { return inking::InkPresenterStencilKind::Protractor; }
     INK_STENCIL_PROPERTY(bool, AreTickMarksVisible)

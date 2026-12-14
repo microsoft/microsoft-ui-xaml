@@ -60,6 +60,7 @@ InkToolbar::InkToolbar()
     m_unloadedRevoker = Unloaded(winrt::auto_revoke,
         [this](auto const&, auto const&)
         {
+            UnsubscribeFromHighContrastChanges();
             try
             {
                 InkTelemetry::ReportToolbarSessionSummary(m_telemetryState);
@@ -69,45 +70,18 @@ InkToolbar::InkToolbar()
             }
         });
 
-    // UWP parity: follow system high-contrast changes. AccessibilitySettings raises on a background thread,
-    // so hop to this control's UI thread; a weak ref because the settings object can outlive the toolbar.
-    try
-    {
-        m_accessibilitySettings = winrt::Windows::UI::ViewManagement::AccessibilitySettings();
-        auto dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
-        m_highContrastChangedToken = m_accessibilitySettings.HighContrastChanged(
-            [weakThis = get_weak(), dispatcher](auto const&, auto const&)
-            {
-                if (dispatcher)
-                {
-                    dispatcher.TryEnqueue([weakThis]()
-                        {
-                            if (auto strongThis = weakThis.get())
-                            {
-                                strongThis->UpdateHighContrastPalette();
-                            }
-                        });
-                }
-            });
-    }
-    catch (winrt::hresult_error const&)
-    {
-        m_accessibilitySettings = nullptr;
-    }
+    // Follow system high-contrast changes only while loaded (UWP parity for the live refresh). Not subscribed here:
+    // a weak reference taken in the constructor of a composable type is unsafe.
+    m_loadedRevoker = Loaded(winrt::auto_revoke,
+        [this](auto const&, auto const&)
+        {
+            SubscribeToHighContrastChanges();
+        });
 }
 
 InkToolbar::~InkToolbar()
 {
-    if (m_accessibilitySettings)
-    {
-        try
-        {
-            m_accessibilitySettings.HighContrastChanged(m_highContrastChangedToken);
-        }
-        catch (...)
-        {
-        }
-    }
+    UnsubscribeFromHighContrastChanges();
 
     // Backstop for the Unloaded flush; summaryReported keeps it to one event. A throw from a
     // destructor during teardown would terminate, so contain it.
@@ -1014,6 +988,75 @@ int32_t InkToolbar::GetHighContrastAdjustmentValue()
     return 0; // UseSystemColorsWhenNecessary
 }
 
+// AccessibilitySettings raises HighContrastChanged on a background thread, so the handler hops to this control's UI
+// thread, holding the toolbar weakly because the settings object can outlive it. make_weak on the projected type
+// (not get_weak) so the weak reference goes through the outer object of this composable type (cppwinrt #1431).
+void InkToolbar::SubscribeToHighContrastChanges()
+{
+    if (m_accessibilitySettings)
+    {
+        return;
+    }
+
+    try
+    {
+        m_accessibilitySettings = winrt::Windows::UI::ViewManagement::AccessibilitySettings();
+        auto dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+        auto weakThis = winrt::make_weak(static_cast<winrt::InkToolbar>(*this));
+        m_highContrastChangedToken = m_accessibilitySettings.HighContrastChanged(
+            [weakThis, dispatcher](auto const&, auto const&)
+            {
+                if (dispatcher)
+                {
+                    dispatcher.TryEnqueue([weakThis]()
+                        {
+                            if (auto strongThis = weakThis.get())
+                            {
+                                winrt::get_self<InkToolbar>(strongThis)->UpdateHighContrastPalette();
+                            }
+                        });
+                }
+            });
+
+        // The theme may have changed while the toolbar was unloaded and not listening.
+        if (m_hasSeenHighContrastState && GetHighContrastState() != m_lastHighContrastState)
+        {
+            UpdateHighContrastPalette();
+        }
+    }
+    catch (winrt::hresult_error const&)
+    {
+        m_accessibilitySettings = nullptr;
+    }
+}
+
+void InkToolbar::UnsubscribeFromHighContrastChanges() noexcept
+{
+    if (m_accessibilitySettings)
+    {
+        try
+        {
+            m_lastHighContrastState = GetHighContrastState();
+            m_hasSeenHighContrastState = true;
+            m_accessibilitySettings.HighContrastChanged(m_highContrastChangedToken);
+        }
+        catch (...)
+        {
+        }
+        m_accessibilitySettings = nullptr;
+    }
+}
+
+// The system high-contrast scheme name, or empty when high contrast is off.
+winrt::hstring InkToolbar::GetHighContrastState() const
+{
+    if (m_accessibilitySettings && m_accessibilitySettings.HighContrast())
+    {
+        return m_accessibilitySettings.HighContrastScheme();
+    }
+    return {};
+}
+
 // UWP UpdateHighContrastPalette: refresh every system pen's palette / selected brush for the current theme,
 // then push the active pen's (possibly changed) color to the canvas. Also restores the normal palette
 // selection when high contrast is turned off.
@@ -1052,7 +1095,13 @@ void InkToolbar::UpdateInkDrawingAttributes(winrt::InkToolbarToolButton const& t
     // (InkToolbarCustomPen.CreateInkDrawingAttributesCore), so app-defined tips, sizes and transforms apply.
     if (toolKind == winrt::InkToolbarTool::CustomPen)
     {
-        if (auto custom = winrt::get_self<InkToolbarPenButton>(penButton)->CreateInkDrawingAttributes())
+        auto custom = winrt::get_self<InkToolbarPenButton>(penButton)->CreateInkDrawingAttributes();
+        // The override is app code and can change ActiveTool; the newer tool has already pushed its attributes.
+        if (ActiveTool() != toolButton)
+        {
+            return;
+        }
+        if (custom)
         {
             InkDrawingAttributes(custom);
             return;
@@ -1398,12 +1447,16 @@ void InkToolbar::OnIsRulerButtonCheckedChanged(winrt::DependencyPropertyChangedE
         return;
     }
 
-    if (!m_buttonManager->GetRulerButton())
+    auto rulerButton = m_buttonManager->GetRulerButton();
+    if (!rulerButton)
     {
         return;
     }
 
     SetStencilVisibility(newValue, winrt::InkToolbarStencilKind::Ruler);
+
+    // Keep the button's IsChecked consistent with the new value (the property can be set by the app).
+    SetButtonCheck(rulerButton.as<muxcp::ToggleButton>(), newValue);
 
     // UWP parity (InkToolbar_Partial.cpp OnIsRulerButtonCheckedChanged): raised with null args.
     m_isRulerButtonCheckedChangedEventSource(*this, nullptr);
@@ -1478,11 +1531,8 @@ void InkToolbar::SetStencilVisibility(bool isVisible, winrt::InkToolbarStencilKi
     {
     case winrt::InkToolbarStencilKind::Ruler:
     {
-        muxc::InkPresenterRuler ruler{ nullptr };
-        if (isVisible && proxyImpl->EnsureRuler())
-        {
-            ruler = winrt::make<::InkPresenterRuler>(proxy);
-        }
+        // The presenter's one ruler mirror, so the app sees the same object each time the ruler is shown.
+        auto ruler = isVisible ? proxyImpl->GetRulerMirror() : nullptr;
         proxyImpl->SetRulerEnabled(isVisible);
         m_rulerVisible = isVisible;
         if (ruler && isStillTarget())
@@ -1491,7 +1541,8 @@ void InkToolbar::SetStencilVisibility(bool isVisible, winrt::InkToolbarStencilKi
             {
                 winrt::get_self<InkToolbarStencilButton>(stencilButton)->Ruler(ruler);
             }
-            if (rulerButton)
+            // The stencil button's property-changed callback may have retargeted the toolbar.
+            if (rulerButton && isStillTarget())
             {
                 winrt::get_self<InkToolbarRulerButton>(rulerButton)->Ruler(ruler);
             }
@@ -1500,11 +1551,7 @@ void InkToolbar::SetStencilVisibility(bool isVisible, winrt::InkToolbarStencilKi
     }
     case winrt::InkToolbarStencilKind::Protractor:
     {
-        muxc::InkPresenterProtractor protractor{ nullptr };
-        if (isVisible && proxyImpl->EnsureProtractor())
-        {
-            protractor = winrt::make<::InkPresenterProtractor>(proxy);
-        }
+        auto protractor = isVisible ? proxyImpl->GetProtractorMirror() : nullptr;
         proxyImpl->SetProtractorEnabled(isVisible);
         m_protractorVisible = isVisible;
         if (protractor && stencilButton && isStillTarget())
@@ -1568,9 +1615,9 @@ void InkToolbar::ShowLastSelectedStencil(winrt::InkToolbarStencilButton const& s
 }
 
 // Which stencil (if any) is currently visible on the presenter. Like UWP (which walked
-// InkPresenterInternal::GetStencils), this reads the OS stencils' own IsVisible, so a stencil the app showed or
-// hid directly (InkPresenterRuler.IsVisible) is reflected. The OS stencils are bound to the ink thread, so the
-// state is read there.
+// InkPresenterInternal::GetStencils), a stencil the app showed or hid directly (InkPresenterRuler.IsVisible) is
+// reflected. The state comes from the presenter's cache rather than the ink thread, which is shared by every canvas
+// on this UI thread and can be busy with another canvas's long work item (SaveAsync).
 bool InkToolbar::IsAnyStencilVisible(winrt::Windows::UI::Input::Inking::InkPresenter const& inkPresenter, winrt::InkToolbarStencilKind& kind)
 {
     UNREFERENCED_PARAMETER(inkPresenter);
@@ -1597,9 +1644,11 @@ bool InkToolbar::IsAnyStencilVisible(winrt::Windows::UI::Input::Inking::InkPrese
 
 // ---- Ruler / stencil button state (UWP parity: reads the presenter's ruler) ----
 
+// Called when the target changes: show the ruler on the new presenter if the ruler toggle is checked, otherwise
+// reflect a ruler the app already shows there.
 void InkToolbar::UpdateRulerButtonState()
 {
-    auto rulerButton = m_buttonManager->GetRulerButton();
+    auto rulerButton = m_buttonManager ? m_buttonManager->GetRulerButton() : nullptr;
     if (!rulerButton)
     {
         return;
@@ -1617,10 +1666,11 @@ void InkToolbar::UpdateRulerButtonState()
         else
         {
             // The ruler may already exist (shown by the app); reflect it on the button.
-            auto state = winrt::get_self<::InkPresenter>(proxy)->GetStencilState();
+            auto proxyImpl = winrt::get_self<::InkPresenter>(proxy);
+            auto state = proxyImpl->GetStencilState();
             if (state.hasRuler)
             {
-                winrt::get_self<InkToolbarRulerButton>(rulerButton)->Ruler(winrt::make<::InkPresenterRuler>(proxy));
+                winrt::get_self<InkToolbarRulerButton>(rulerButton)->Ruler(proxyImpl->GetRulerMirror());
                 isRulerVisible = state.isRulerVisible;
             }
         }
@@ -1734,7 +1784,8 @@ void InkToolbar::OnTargetInkPresenterChanged(
         }
     }
 
-    // Portable core: reconcile the stencil button state and push the current tool state to the canvas.
+    // Portable core: reconcile the ruler and stencil button state and push the current tool state to the canvas.
+    UpdateRulerButtonState();
     UpdateStencilButtonState();
     ApplyToolStateToInkCanvas();
 
@@ -1743,7 +1794,7 @@ void InkToolbar::OnTargetInkPresenterChanged(
 
     // NOTE (documented lift gaps, dropped here): UWP also wired InkStrokeInput StrokeStarted/Ended/Canceled
     // (mid-stroke tracking), IInkPresenterInternal2::HighContrastAdjustmentChanged and a
-    // CoreInkIndependentInputSource (AccessibilitySettings.HighContrastChanged is handled in the constructor) pointer-pressing peek. Those are OS-internal /
+    // CoreInkIndependentInputSource (AccessibilitySettings.HighContrastChanged is subscribed while loaded) pointer-pressing peek. Those are OS-internal /
     // unavailable in the lift; m_inking stays false (minor mid-stroke L3-suppression behavior delta).
 }
 

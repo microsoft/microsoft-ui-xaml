@@ -187,15 +187,22 @@ private:
     bool m_configuredStencilButtonIntoToggleMode = false;
 
     // Lift adaptation: SetStencilVisibility records the stencil state it set here; used to hide a stencil on the
-    // previous target when the target changes. Read-backs query the OS stencils (IsAnyStencilVisible).
+    // previous target when the target changes. Read-backs use the presenter's stencil state (IsAnyStencilVisible).
     bool m_rulerVisible = false;
     bool m_protractorVisible = false;
 
     // UWP parity (UpdateHighContrastPalette / OnHighContrastChanged): rebuild every system pen's high-contrast
-    // palette and re-select its brush when the system high-contrast theme changes.
+    // palette and re-select its brush when the system high-contrast theme changes. Subscribed while loaded.
     void UpdateHighContrastPalette();
+    void SubscribeToHighContrastChanges();
+    void UnsubscribeFromHighContrastChanges() noexcept;
+    winrt::hstring GetHighContrastState() const;
     winrt::Windows::UI::ViewManagement::AccessibilitySettings m_accessibilitySettings{ nullptr };
     winrt::event_token m_highContrastChangedToken{};
+    winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
+    // High-contrast state when last unloaded, to refresh on the next load if it changed meanwhile.
+    winrt::hstring m_lastHighContrastState;
+    bool m_hasSeenHighContrastState = false;
 
     // Most-recently selected non-eraser tool (restored after "Clear all").
     winrt::weak_ref<winrt::InkToolbarToolButton> m_mostRecentNonEraserTool;

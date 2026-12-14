@@ -1332,9 +1332,19 @@ void InkPresenter::RaiseStrokesErased(winrt::Windows::Foundation::Collections::I
 
 // Shows/hides the ruler stencil. The InkPresenterRuler is constructed against the OS presenter, so it is
 // created on first enable on the ink thread; m_inkRuler is only assigned inside these serialized
-// ink-thread work items.
+// ink-thread work items. The stencil-state cache is updated here, on the caller's thread, so a read right after
+// this call (InkToolbar's button state) sees it without waiting for the queued work.
 void InkPresenter::SetRulerEnabled(bool enabled)
 {
+    if (enabled)
+    {
+        m_hasRuler = true;
+    }
+    if (m_hasRuler)
+    {
+        m_isRulerVisible = enabled;
+    }
+
     // Capture a strong ref to this proxy (rather than raw 'this') so the m_inkRuler member
     // stays alive for the duration of the async ink-thread work item.
     QueueInkPresenterWorkItem(
@@ -1354,6 +1364,15 @@ void InkPresenter::SetRulerEnabled(bool enabled)
 // Shows/hides the protractor stencil. Mirrors SetRulerEnabled.
 void InkPresenter::SetProtractorEnabled(bool enabled)
 {
+    if (enabled)
+    {
+        m_hasProtractor = true;
+    }
+    if (m_hasProtractor)
+    {
+        m_isProtractorVisible = enabled;
+    }
+
     QueueInkPresenterWorkItem(
         [strongThis = get_strong(), enabled](inking::InkPresenter const& presenter)
         {
@@ -1368,46 +1387,50 @@ void InkPresenter::SetProtractorEnabled(bool enabled)
         });
 }
 
-inking::InkPresenterRuler InkPresenter::EnsureRuler()
+bool InkPresenter::EnsureRuler()
 {
-    inking::InkPresenterRuler ruler{ nullptr };
+    bool created = false;
     try
     {
         RunInkPresenterWorkItemSync(
-            [&ruler, strongThis = get_strong()](inking::InkPresenter const& presenter)
+            [&created, strongThis = get_strong()](inking::InkPresenter const& presenter)
             {
                 if (!strongThis->m_inkRuler)
                 {
                     strongThis->m_inkRuler = inking::InkPresenterRuler(presenter);
+                    strongThis->m_isRulerVisible = strongThis->m_inkRuler.IsVisible();
+                    strongThis->m_hasRuler = true;
                 }
-                ruler = strongThis->m_inkRuler;
+                created = true;
             },
             /* pumpMessages */ false);
     }
     catch (winrt::hresult_error const& e)
     {
-        // Documented contract: null when there is no OS presenter.
+        // False when there is no OS presenter.
         if (e.code() != E_ILLEGAL_METHOD_CALL && e.code() != RO_E_CLOSED)
         {
             throw;
         }
     }
-    return ruler;
+    return created;
 }
 
-inking::InkPresenterProtractor InkPresenter::EnsureProtractor()
+bool InkPresenter::EnsureProtractor()
 {
-    inking::InkPresenterProtractor protractor{ nullptr };
+    bool created = false;
     try
     {
         RunInkPresenterWorkItemSync(
-            [&protractor, strongThis = get_strong()](inking::InkPresenter const& presenter)
+            [&created, strongThis = get_strong()](inking::InkPresenter const& presenter)
             {
                 if (!strongThis->m_inkProtractor)
                 {
                     strongThis->m_inkProtractor = inking::InkPresenterProtractor(presenter);
+                    strongThis->m_isProtractorVisible = strongThis->m_inkProtractor.IsVisible();
+                    strongThis->m_hasProtractor = true;
                 }
-                protractor = strongThis->m_inkProtractor;
+                created = true;
             },
             /* pumpMessages */ false);
     }
@@ -1418,39 +1441,46 @@ inking::InkPresenterProtractor InkPresenter::EnsureProtractor()
             throw;
         }
     }
-    return protractor;
+    return created;
 }
 
-InkPresenter::StencilState InkPresenter::GetStencilState()
+muxc::InkPresenterRuler InkPresenter::GetRulerMirror()
+{
+    if (!m_rulerMirror && m_inkHost)
+    {
+        m_rulerMirror = winrt::make<::InkPresenterRuler>(*this, InkStencilMirrorNoWait{});
+    }
+    return m_rulerMirror;
+}
+
+muxc::InkPresenterProtractor InkPresenter::GetProtractorMirror()
+{
+    if (!m_protractorMirror && m_inkHost)
+    {
+        m_protractorMirror = winrt::make<::InkPresenterProtractor>(*this, InkStencilMirrorNoWait{});
+    }
+    return m_protractorMirror;
+}
+
+InkPresenter::StencilState InkPresenter::GetStencilState() const noexcept
 {
     StencilState state;
-    try
-    {
-        // m_inkRuler / m_inkProtractor are only assigned on the ink thread, and the OS stencils are bound to it.
-        RunInkPresenterWorkItemSync(
-            [&state, strongThis = get_strong()](inking::InkPresenter const&)
-            {
-                if (auto const& ruler = strongThis->m_inkRuler)
-                {
-                    state.hasRuler = true;
-                    state.isRulerVisible = ruler.IsVisible();
-                }
-                if (auto const& protractor = strongThis->m_inkProtractor)
-                {
-                    state.hasProtractor = true;
-                    state.isProtractorVisible = protractor.IsVisible();
-                }
-            },
-            /* pumpMessages */ false);
-    }
-    catch (winrt::hresult_error const& e)
-    {
-        if (e.code() != E_ILLEGAL_METHOD_CALL && e.code() != RO_E_CLOSED)
-        {
-            throw;
-        }
-    }
+    state.hasRuler = m_hasRuler;
+    state.isRulerVisible = m_isRulerVisible;
+    state.isProtractorVisible = m_isProtractorVisible;
     return state;
+}
+
+void InkPresenter::NoteRulerVisibility(bool isVisible) noexcept
+{
+    m_hasRuler = true;
+    m_isRulerVisible = isVisible;
+}
+
+void InkPresenter::NoteProtractorVisibility(bool isVisible) noexcept
+{
+    m_hasProtractor = true;
+    m_isProtractorVisible = isVisible;
 }
 
 // ---------------------------------------------------------------------------

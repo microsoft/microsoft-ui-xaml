@@ -100,7 +100,6 @@ namespace MU_XC_NAMESPACE
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Object> ActiveToolChanged;
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Object> InkDrawingAttributesChanged;
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Object> EraseAllClicked;
-        event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Object> IsRulerButtonCheckedChanged;
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Microsoft.UI.Xaml.Controls.InkToolbarIsStencilButtonCheckedChangedEventArgs> IsStencilButtonCheckedChanged;
         Microsoft.UI.Xaml.Controls.InkToolbarToolButton GetToolButton(Microsoft.UI.Xaml.Controls.InkToolbarTool tool);
         Microsoft.UI.Xaml.Controls.InkToolbarToggleButton GetToggleButton(Microsoft.UI.Xaml.Controls.InkToolbarToggle tool);
@@ -115,6 +114,9 @@ namespace MU_XC_NAMESPACE
         static Microsoft.UI.Xaml.DependencyProperty ButtonFlyoutPlacementProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty OrientationProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty TargetInkPresenterProperty{ get; };
+        // UWP parity for the legacy ruler toggle (InkToolbarRulerButton), which UWP deprecated in 1703 in favor of
+        // InkToolbarStencilButton / IsStencilButtonCheckedChanged. Kept for apps porting from UWP.
+        event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Object> IsRulerButtonCheckedChanged;
     };
 
     [MUX_PREVIEW]
