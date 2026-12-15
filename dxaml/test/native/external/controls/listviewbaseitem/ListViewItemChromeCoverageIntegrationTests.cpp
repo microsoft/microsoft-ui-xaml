@@ -1804,7 +1804,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(4.0, cornerRadius);
 
             // The middle of each of the four edges, inside the 3px border.
-            auto verifyEdges = [&](xaml_primitives::SelectorItem^ item, const wchar_t* label)
+            auto verifyEdges = [&](xaml_primitives::SelectorItem^ item, const wchar_t* label, BYTE r, BYTE g, BYTE b)
             {
                 auto capture = CaptureElement(item);
                 const double w = capture->width;
@@ -1816,13 +1816,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     ::Windows::UI::Color color = {};
                     VERIFY_IS_TRUE(PixelAt(*capture, point.fx, point.fy, &color));
                     LOG_OUTPUT(L"%s %s: %s edge pixel ARGB=(%d,%d,%d,%d)", type, label, point.edge, color.A, color.R, color.G, color.B);
-                    VERIFY_IS_TRUE(color.A > 200 && IsCloseTo(color, 255, 0, 0));
+                    VERIFY_IS_TRUE(color.A > 200 && IsCloseTo(color, r, g, b));
                 }
             };
 
             // CornerRadius 0 already draws the border on main; this is the control for the rounded case below.
-            verifyEdges(squareItem, L"CornerRadius=0 presenter");
-            verifyEdges(roundedItem, L"CornerRadius=4 presenter");
+            verifyEdges(squareItem, L"CornerRadius=0 presenter", 255, 0, 0);
+            verifyEdges(roundedItem, L"CornerRadius=4 presenter", 255, 0, 0);
+
+            // A BorderBrush set at runtime on the rounded item replaces the drawn border.
+            RunOnUIThread([&]() { roundedItem->BorderBrush = Solid(255, 0, 0, 255); });
+            TestServices::WindowHelper->WaitForIdle();
+            verifyEdges(roundedItem, L"CornerRadius=4 presenter, runtime BorderBrush", 0, 0, 255);
         }
     }
 

@@ -1364,6 +1364,7 @@ CListViewBaseItemChrome::RenderLayer(
         {
             // When the presenter has rounded corners, the post-children walk only asks for this layer so the item's
             // BorderBrush/BorderThickness is drawn; the rest of the layer is not drawn in that case.
+            // This must match the RequiresCompNodeForRoundedCorners() branch in HWWalk's post-children phase (hwwalk.cpp).
             const bool controlBorderOnly =
                 layer == ListViewBaseItemChromeLayerPosition_PrimaryChrome_Post && RequiresCompNodeForRoundedCorners();
 
