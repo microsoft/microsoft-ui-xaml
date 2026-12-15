@@ -188,6 +188,8 @@ public:
 
     TEST_METHOD(DialogHostedIslandAnswersGetDlgCode)
     TEST_METHOD(DialogTabEntryFocusesFirstOrLastElement)
+    TEST_METHOD(DialogTabSkipsAdjacentEmptyIslands)
+    TEST_METHOD(DialogTabEntryKeepsAppChosenFocus)
 
     BEGIN_TEST_METHOD(NavigateFocusDirectionalUsesHintRect)
         TEST_METHOD_PROPERTY(L"Description", L"A directional DesktopWindowXamlSource.NavigateFocus seeds the XY manifold from the request's hint rect: the candidate aligned with the hint rect wins over a nearer, partly aligned one, for each of two hint rects.")

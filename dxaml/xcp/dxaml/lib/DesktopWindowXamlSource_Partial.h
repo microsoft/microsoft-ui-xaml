@@ -89,9 +89,13 @@ namespace DirectUI
         // Lets Win32 dialog navigation (IsDialogMessage) route keyboard input to the island and
         // Tab/Shift+Tab into and out of it. See microsoft-ui-xaml#9334.
         void InstallBridgeDialogSupport();
+        void EnsureInputSiteDialogSupport();
+        void RemoveInputSiteDialogSupport();
         void RemoveBridgeDialogSupport();
         LRESULT GetBridgeDialogCode(_In_opt_ const MSG* msg);
-        _Check_return_ HRESULT OnBridgeEnteredByDialogNavigation(bool reverse, HWND dialog, bool enteredFromSkippingIsland);
+        _Check_return_ HRESULT OnBridgeEnteredByDialogNavigation(bool reverse, HWND dialog, HWND skipOrigin);
+        bool IsXamlMovingFocus();
+        bool HasFocusedXamlElement();
         static LRESULT CALLBACK BridgeWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
     private:
@@ -101,12 +105,15 @@ namespace DirectUI
         bool m_bridgeClosed {false};
         bool m_isHostedByWindow {false};
         bool m_addedBridgeTabStop {false};
+        unsigned int m_navigateFocusDepth {0};
         ctl::ComPtr<xaml_hosting::IXamlIslandRoot> m_spXamlIslandRoot;
         ctl::ComPtr<ixp::IContentSiteBridge> m_contentBridge;
         ctl::ComPtr<ixp::IDesktopChildSiteBridge> m_contentBridgeDW;
         ctl::ComPtr<ixp::IDesktopSiteBridge> m_desktopBridge;
 
         HWND m_childHwnd = {};
+        // The island's input HWND (a child of m_childHwnd) when hooked for dialog support.
+        HWND m_inputSiteHwnd = {};
 
         ctl::ComPtr<DirectUI::XamlIsland> m_xamlIsland;
 
