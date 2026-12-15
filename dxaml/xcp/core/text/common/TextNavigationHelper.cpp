@@ -8,13 +8,136 @@
 #include "TextAdapter.h"
 #include "RichTextBlockView.h"
 
+namespace
+{
+    // What a text position holds, as the caret sees it.
+    enum class PositionKind { Character, Whitespace, ObjectStart, ObjectEnd, Tag, LineBreakStart, Break, Barrier };
+
+    PositionKind GetPositionKind(_In_ ITextContainer* textContainer, uint32_t position)
+    {
+        uint32_t positionCount = 0;
+        textContainer->GetPositionCount(&positionCount);
+        if (position >= positionCount)
+        {
+            return PositionKind::Barrier;
+        }
+
+        TextNestingType nestingType = NestedContent;
+        CTextElement* element = nullptr;
+        const WCHAR* characters = nullptr;
+        XUINT32 runLength = 0;
+        if (FAILED(textContainer->GetRun(position, nullptr, nullptr, &nestingType, &element, &characters, &runLength)))
+        {
+            return PositionKind::Barrier;
+        }
+        if (characters != nullptr && runLength > 0)
+        {
+            return (IsXamlWhitespace(characters[0]) && !IsXamlNewline(characters[0])) ? PositionKind::Whitespace : PositionKind::Character;
+        }
+        if (element == nullptr)
+        {
+            return PositionKind::Barrier;
+        }
+        switch (element->GetTypeIndex())
+        {
+        case KnownTypeIndex::InlineUIContainer:
+            return nestingType == OpenNesting ? PositionKind::ObjectStart : PositionKind::ObjectEnd;
+        case KnownTypeIndex::Paragraph:
+            return nestingType == CloseNesting ? PositionKind::Break : PositionKind::Barrier;
+        case KnownTypeIndex::LineBreak:
+            // A LineBreak's open tag holds nothing; its other position holds its character.
+            return nestingType == OpenNesting ? PositionKind::LineBreakStart : PositionKind::Tag;
+        default:
+            // The tags of a Run, Span or Bold hold nothing.
+            return PositionKind::Tag;
+        }
+    }
+
+    // Moves forward, or back, over the tags of inlines such as a Run or a Bold, to sit next to the content. Forward, it
+    // stops before a LineBreak rather than inside it. 'next' receives what lies beyond the stop in that direction.
+    uint32_t SkipTags(_In_ ITextContainer* textContainer, uint32_t position, bool isForward, _Out_opt_ PositionKind* next = nullptr)
+    {
+        PositionKind kind;
+        if (isForward)
+        {
+            kind = GetPositionKind(textContainer, position);
+            while (kind == PositionKind::Tag)
+            {
+                kind = GetPositionKind(textContainer, ++position);
+            }
+        }
+        else
+        {
+            kind = position > 0 ? GetPositionKind(textContainer, position - 1) : PositionKind::Barrier;
+            while (kind == PositionKind::Tag || kind == PositionKind::LineBreakStart)
+            {
+                position--;
+                kind = position > 0 ? GetPositionKind(textContainer, position - 1) : PositionKind::Barrier;
+            }
+        }
+        if (next != nullptr)
+        {
+            *next = kind;
+        }
+        return position;
+    }
+
+    // One caret step by character. The text range step skips positions that hold no text, and an InlineUIContainer's
+    // two positions hold none, so next to an object it jumps over the object and the character after it. The caret
+    // counts the object as one character instead. UI Automation keeps the text range step.
+    _Check_return_ HRESULT MoveCaretByCharacter(int count, _Out_ uint32_t* moveCount, _Inout_ CPlainTextPosition* plainTextPosition)
+    {
+        ASSERT(count == 1 || count == -1);
+        const bool isForward = count > 0;
+        ITextContainer* textContainer = plainTextPosition->GetTextContainer();
+        uint32_t origOffset;
+        IFCFAILFAST(plainTextPosition->GetOffset(&origOffset));
+
+        // Next to an object, the step goes over the object, which always has two positions. Between its two tags, the
+        // step goes out of it.
+        PositionKind next;
+        const uint32_t edge = SkipTags(textContainer, origOffset, isForward, &next);
+        if (next == PositionKind::ObjectStart || next == PositionKind::ObjectEnd)
+        {
+            const uint32_t distance = next == (isForward ? PositionKind::ObjectStart : PositionKind::ObjectEnd) ? 2 : 1;
+            const uint32_t stop = isForward ? SkipTags(textContainer, edge + distance, true) : SkipTags(textContainer, edge - distance, false);
+            *moveCount = 1;
+            *plainTextPosition = CPlainTextPosition(textContainer, stop, LineForwardCharacterForward);
+            return S_OK;
+        }
+
+        // Otherwise the step stops before the first object it would jump over, or goes over it if only tags and a
+        // paragraph start came first.
+        IFCFAILFAST(CTextRangeAdapter::MoveByCharacter(count, moveCount, plainTextPosition));
+        uint32_t newOffset;
+        IFCFAILFAST(plainTextPosition->GetOffset(&newOffset));
+        bool passedText = false;
+        for (uint32_t position = origOffset; position != newOffset; isForward ? position++ : position--)
+        {
+            // Up to the edge there are only tags, and what lies beyond the edge is known already.
+            const PositionKind kind = position == edge ? next
+                : (isForward ? position < edge : position > edge) ? PositionKind::Tag
+                : GetPositionKind(textContainer, isForward ? position : position - 1);
+            if (kind == (isForward ? PositionKind::ObjectStart : PositionKind::ObjectEnd))
+            {
+                const uint32_t stop = passedText ? SkipTags(textContainer, position, !isForward)
+                    : isForward ? SkipTags(textContainer, position + 2, true) : SkipTags(textContainer, position - 2, false);
+                *plainTextPosition = CPlainTextPosition(textContainer, stop, LineForwardCharacterForward);
+                return S_OK;
+            }
+            passedText = passedText || (kind != PositionKind::Tag && kind != PositionKind::LineBreakStart && kind != PositionKind::Barrier);
+        }
+        return S_OK;
+    }
+}
+
 _Check_return_ HRESULT TextNavigationHelper::MoveByCharacter(
     _In_ int count,
     _Inout_ CPlainTextPosition* plainTextPosition
     )
 {
     uint32_t moveCount = 0;
-    IFCFAILFAST(CTextRangeAdapter::MoveByCharacter(count, &moveCount, plainTextPosition));
+    IFCFAILFAST(MoveCaretByCharacter(count, &moveCount, plainTextPosition));
 
     // Change the gravity to always be LineForwardCharacterForward when moving by character.
     bool foundPosition;
@@ -31,6 +154,25 @@ _Check_return_ HRESULT TextNavigationHelper::MoveByWord(
     CPlainTextPosition origPosition = *plainTextPosition;
     uint32_t origOffset;
     IFCFAILFAST(origPosition.GetOffset(&origOffset));
+    ITextContainer* textContainer = origPosition.GetTextContainer();
+
+    // An inline object is a word of its own. Forward from before an object behind a tag such as a Bold, the word move
+    // stops on the object and snaps back to the start, so step over the object and the whitespace after it here.
+    ASSERT(count == 1 || count == -1);
+    PositionKind kind = PositionKind::Barrier;
+    uint32_t position = count > 0 ? SkipTags(textContainer, origOffset, true, &kind) : 0;
+    if (kind == PositionKind::ObjectStart || kind == PositionKind::ObjectEnd)
+    {
+        // From between the object's two tags, only its end tag is left to pass.
+        position += kind == PositionKind::ObjectStart ? 2 : 1;
+        kind = GetPositionKind(textContainer, position);
+        while (kind == PositionKind::Tag || kind == PositionKind::Whitespace)
+        {
+            kind = GetPositionKind(textContainer, ++position);
+        }
+        *plainTextPosition = CPlainTextPosition(textContainer, position, LineForwardCharacterForward);
+        return S_OK;
+    }
 
     uint32_t moveCount = 0;
     IFCFAILFAST(CTextRangeAdapter::MoveByWord(count, &moveCount, plainTextPosition));
@@ -71,6 +213,16 @@ _Check_return_ HRESULT TextNavigationHelper::MoveByWord(
     // Call SkipHiddenCharacters to move a character and back, starting in the opposite direction as count,
     // to ensure the position is tight to a real character, rather than out in a placeholder position.
     IFCFAILFAST(TextNavigationHelper::SkipHiddenCharacters(count < 0, plainTextPosition));
+
+    // When the word move didn't go back, as at the start of a paragraph, where SkipHiddenCharacters steps forward over
+    // the paragraph break again, move back as Left does.
+    uint32_t finalOffset;
+    IFCFAILFAST(plainTextPosition->GetOffset(&finalOffset));
+    if (count < 0 && finalOffset >= origOffset)
+    {
+        *plainTextPosition = origPosition;
+        IFCFAILFAST(MoveByCharacter(-1, plainTextPosition));
+    }
 
     // Change the gravity to always be LineForwardCharacterForward when moving by word.
     bool foundPosition;
@@ -346,20 +498,20 @@ _Check_return_ HRESULT TextNavigationHelper::SkipHiddenCharacters(
     if (isMoveForward)
     {
         // move forward by one char, this will skip the hidden characters
-        IFCFAILFAST(CTextRangeAdapter::MoveByCharacter(1, &moveCount, plainTextPosition));
+        IFCFAILFAST(MoveCaretByCharacter(1, &moveCount, plainTextPosition));
         // if the above call moved, then move back by one char, the result of these two steps skips the hidden characters.
         if (moveCount > 0)
         {
-            IFCFAILFAST(CTextRangeAdapter::MoveByCharacter(-1, &moveCount, plainTextPosition));
+            IFCFAILFAST(MoveCaretByCharacter(-1, &moveCount, plainTextPosition));
         }
     }
     else
     {
-        IFCFAILFAST(CTextRangeAdapter::MoveByCharacter(-1, &moveCount, plainTextPosition));
+        IFCFAILFAST(MoveCaretByCharacter(-1, &moveCount, plainTextPosition));
         // if the above call moved, then move back by one char, the result of these two steps skips the hidden characters.
         if (moveCount > 0)
         {
-            IFCFAILFAST(CTextRangeAdapter::MoveByCharacter(1, &moveCount, plainTextPosition));
+            IFCFAILFAST(MoveCaretByCharacter(1, &moveCount, plainTextPosition));
         }
     }
     return S_OK;
