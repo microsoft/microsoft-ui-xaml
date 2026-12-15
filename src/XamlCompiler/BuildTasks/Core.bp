@@ -204,6 +204,7 @@ namespace XAMLCompiler.BuildTasks.Core {
         f`Microsoft/Xaml/XamlCompiler/ForwardDeclaringNamespace.cs`,
         f`Microsoft/Xaml/XamlCompiler/TypeGenInfo.cs`,
         f`Microsoft/Xaml/XamlCompiler/XamlProjectInfo.cs`,
+        f`Microsoft/Xaml/XamlCompiler/UnionTypeSupport.cs`,
         f`Microsoft/Xaml/XamlCompiler/XamlAppInfo.cs`,
         f`Microsoft/Xaml/XamlCompiler/XamlFileCodeInfo.cs`,
         f`Microsoft/Xaml/XamlCompiler/TypeForCodeGen.cs`,
@@ -237,6 +238,7 @@ namespace XAMLCompiler.BuildTasks.Core {
         f`Utilities/CodeMarkerEvent.cs`,
         f`Utilities/StringExtensions.cs`,
         f`Utilities/XamlTypeExtensions.cs`,
+        f`Utilities/WellKnownPublicKeyTokens.cs`,
         f`XamlCompilerReflectionHelper.cs`,
     ];
 }
