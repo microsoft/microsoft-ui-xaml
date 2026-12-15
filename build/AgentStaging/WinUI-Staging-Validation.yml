@@ -57,7 +57,7 @@ parameters:
 
 variables:
 - template: AzurePipelinesTemplates\WindowsAppSDK-Versions.yml@WindowsAppSDKVersionConfig
-- template: /build/AzurePipelinesTemplates/WinUI-BuildVariables.yml
+- template: /build/AzurePipelinesTemplates/WinUI-BuildVariables.yml@self
 - group: WinUI-Variable-Library
 - name: WindowsContainerImage
   value: 'onebranch.azurecr.io/windows/ltsc2022/vse2022:latest'
@@ -147,7 +147,7 @@ extends:
           fetchTags: true
           submodules: false
 
-        - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+        - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml@self
           parameters:
             needsGatekeeper: false  # the plan only reads git history and the state store
             scripts:
@@ -168,7 +168,7 @@ extends:
         - pwsh: Write-Host "##vso[artifact.upload containerfolder=plan;artifactname=plan]$(Build.ArtifactStagingDirectory)\plan.json"
           displayName: Upload plan.json
 
-    - template: /build/AgentStaging/Templates/WinUI-Staging-BuildWinUI-Stage.yml
+    - template: /build/AgentStaging/Templates/WinUI-Staging-BuildWinUI-Stage.yml@self
       parameters:
         stageName: Build
         pipelineKind: Staging
@@ -182,9 +182,9 @@ extends:
         condition: and(succeeded(), eq(dependencies.Plan.outputs['PlanJob.plan.run'], 'true'))
         ${{ if eq(parameters.runRepoChecks, true) }}:
           additionalJobs:
-          - template: /build/AgentStaging/Templates/WinUI-Staging-RepoChecks-Jobs.yml
+          - template: /build/AgentStaging/Templates/WinUI-Staging-RepoChecks-Jobs.yml@self
 
-    - template: /build/AgentStaging/Templates/WinUI-Staging-RunTests-Stage.yml
+    - template: /build/AgentStaging/Templates/WinUI-Staging-RunTests-Stage.yml@self
       parameters:
         stageName: Bvt
         displayName: BVT
@@ -202,7 +202,7 @@ extends:
         timeoutInMinutes: 60
 
     - ${{ if eq(parameters.mode, 'scheduled') }}:
-      - template: /build/AgentStaging/Templates/WinUI-Staging-RunTests-Stage.yml
+      - template: /build/AgentStaging/Templates/WinUI-Staging-RunTests-Stage.yml@self
         parameters:
           stageName: ChangeTests
           displayName: Change-specific tests
@@ -271,7 +271,7 @@ extends:
               & build\AgentStaging\scripts\Write-LegResult.ps1 -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs 'x64fre,arm64fre' -TestArchs $testArchs -ExpectChangeTests:$expectChangeTests
               Write-Host "##vso[artifact.upload containerfolder=staging-results;artifactname=staging-results]$(stagingResultsDir)"
 
-        - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+        - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml@self
           parameters:
             condition: always()
             scripts:
