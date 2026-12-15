@@ -446,6 +446,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         openedB->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
+        xaml_controls::Button^ closeButtonA = nullptr;
+        RunOnUIThread([&]()
+        {
+            closeButtonA = safe_cast<xaml_controls::Button^>(TreeHelper::GetVisualChildByName(dialogA, L"CloseButton"));
+            auto closeButtonB = safe_cast<xaml_controls::Button^>(TreeHelper::GetVisualChildByName(dialogB, L"CloseButton"));
+            VERIFY_IS_NOT_NULL(closeButtonA);
+            VERIFY_IS_TRUE(closeButtonB->Focus(xaml::FocusState::Programmatic));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
         LOG_OUTPUT(L"Dialog A takes a Closing deferral and stays open.");
         RunOnUIThread([&]() { dialogA->Hide(); });
         TestServices::WindowHelper->WaitForIdle();
@@ -457,9 +467,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(wf::AsyncStatus::Started, showOperationA->Status);
         });
 
-        LOG_OUTPUT(L"Hiding dialog B finishes closing A by another path while A's deferral is still pending.");
-        RunOnUIThread([&]() { dialogB->Hide(); });
-        closedB->WaitForDefault();
+        // Focus entering A's layout root updates A's visual state, which moves an in-place dialog with a
+        // hide in progress to DialogHidden and finishes closing it without waiting for the deferral.
+        LOG_OUTPUT(L"Moving focus into A finishes closing A by another path while A's deferral is still pending.");
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(closeButtonA->Focus(xaml::FocusState::Programmatic)); });
         closedA->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
@@ -473,15 +484,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        LOG_OUTPUT(L"Completing A's old deferral succeeds and changes nothing: one Closing, one Closed, result None.");
+        LOG_OUTPUT(L"Completing A's old deferral succeeds and changes nothing: one Closing, one Closed, result None, B still open.");
         VERIFY_ARE_EQUAL(S_OK, lateComplete);
         RunOnUIThread([&]()
         {
             VERIFY_ARE_EQUAL(1, log->closing);
             VERIFY_ARE_EQUAL(1, log->closed);
-            VERIFY_ARE_EQUAL(1, closedCountB);
+            VERIFY_ARE_EQUAL(0, closedCountB);
             VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, showOperationA->Status);
             VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, showOperationA->GetResults());
+        });
+
+        LOG_OUTPUT(L"Dialog B still closes normally.");
+        RunOnUIThread([&]() { dialogB->Hide(); });
+        closedB->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, closedCountB);
+            VERIFY_ARE_EQUAL(1, log->closed);
             log->deferral = nullptr;
         });
     }
