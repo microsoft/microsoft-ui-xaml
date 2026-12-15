@@ -2258,15 +2258,38 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         [TestMethod]
         [TestProperty("TestSuite", "D")]
-        [TestProperty("Description", "A WebView2 initialized before it is loaded must not appear inside its own UI Automation subtree (GitHub #12242).")]
+        [TestProperty("Description", "A WebView2 initialized with EnsureCoreWebView2Async() before it is loaded must not appear inside its own UI Automation subtree (GitHub #12242).")]
         public void OffTreeWebView_AutomationTreeTest()
+        {
+            VerifyOffTreeWebViewAutomationTree("OffTreeWebViewInputTest", false /* navigatesAfterLoaded */);
+        }
+
+        [TestMethod]
+        [TestProperty("TestSuite", "D")]
+        [TestProperty("Description", "A WebView2 whose Source is set before it is loaded must not appear inside its own UI Automation subtree (GitHub #12242).")]
+        public void OffTreeWebViewSource_AutomationTreeTest()
+        {
+            VerifyOffTreeWebViewAutomationTree("OffTreeWebViewSourceTest", true /* navigatesAfterLoaded */);
+        }
+
+        private static void VerifyOffTreeWebViewAutomationTree(string testName, bool navigatesAfterLoaded)
         {
             using (var setup = new WebView2TestSetupHelper(new[] { "WebView2 Tests", "navigateToBasicWebView2" }))
             {
-                // Replace the webview with one that runs EnsureCoreWebView2Async() before it is added to the tree.
-                ChooseTest("OffTreeWebViewInputTest", false /* waitForLoadCompleted */);
-                CompleteTestAndWaitForResult("OffTreeWebViewInputTest");
-                WaitForLoadCompleted();
+                // Replace the webview with one whose CoreWebView2 is created before it is added to the tree.
+                ChooseTest(testName, false /* waitForLoadCompleted */);
+                CompleteTestAndWaitForResult(testName);
+
+                // The CoreWebView2 is moved to the real host window in WebView2's own Loaded handler, or, if its
+                // creation completes after Loaded, right after creation and before it navigates. Wait for the page's
+                // Loaded log (written after WebView2's handler) and, when the webview navigates after Loaded, for a
+                // NavigationCompleted logged after it, so the tree is checked after that move.
+                WaitForMessageLog("[MyWebView2]: Got Loaded.", null);
+                if (navigatesAfterLoaded)
+                {
+                    WaitForMessageLog("[MyWebView2]: Got NavigationCompleted.", "[MyWebView2]: Got Loaded.");
+                }
+                Wait.ForIdle();
 
                 UIObject root = TestEnvironment.Application.ApplicationFrameWindow ?? TestEnvironment.Application.CoreWindow;
                 var automation = new UIAutomationClient.CUIAutomation8Class();
@@ -2303,9 +2326,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 }
 
                 Log.Comment("Visited {0} elements under MyWebView2.", visited);
+                Verify.IsGreaterThan(visited, 0, "The WebView2 must expose its web content to UI Automation.");
                 Verify.AreEqual(0, nestedWebViews, "The WebView2 must not appear inside its own UI Automation subtree.");
                 Verify.IsLessThan(visited, maxNodes, "The WebView2's UI Automation subtree must be finite.");
             }
+        }
+
+        // Waits until 'message' is in the message log, after the last 'after' message when one is given.
+        private static void WaitForMessageLog(string message, string after)
+        {
+            var logBox = new Edit(FindElement.ById("MessageLog"));
+            Func<bool> found = () =>
+            {
+                string text = logBox.GetText();
+                int start = after == null ? 0 : text.LastIndexOf(after);
+                return start >= 0 && text.IndexOf(message, start) >= 0;
+            };
+            var timer = Stopwatch.StartNew();
+            while (!found() && timer.Elapsed < TimeSpan.FromSeconds(20))
+            {
+                System.Threading.Thread.Sleep(100);
+            }
+            Verify.IsTrue(found(), "Expected the message log to contain: " + message + (after == null ? "" : " after: " + after));
         }
 
         [TestMethod]
