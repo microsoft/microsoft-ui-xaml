@@ -72,12 +72,15 @@ Describe 'AppX 0x80073D05 deployment failure detection' {
     $ast = [Management.Automation.Language.Parser]::ParseFile(
         (Join-Path $PSScriptRoot 'RunHelixWorkItem.ps1'), [ref]$tokens, [ref]$errors)
     if ($errors.Count -gt 0) { throw 'The work-item runner does not parse.' }
-    $function = @($ast.FindAll({
-        param($node)
-        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-AppxDeploymentFailureInfo'
-    }, $true))
-    if ($function.Count -ne 1) { throw 'Get-AppxDeploymentFailureInfo was not found.' }
-    . ([scriptblock]::Create($function[0].Extent.Text))
+    foreach ($fnName in @('Get-AppxPublisherId', 'Get-OwnedAppxPackageFamilies', 'Get-AppxDeploymentFailureInfo', 'Test-RunExecutedTests'))
+    {
+        $function = @($ast.FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $fnName
+        }, $true))
+        if ($function.Count -ne 1) { throw "$fnName was not found." }
+        . ([scriptblock]::Create($function[0].Extent.Text))
+    }
 
     It 'returns null when the console log has no AppX 0x80073D05 host creation failure' {
         $logPath = Join-Path $TestDrive 'healthy.log'
@@ -130,12 +133,15 @@ Describe 'AppX 0x80073D05 deployment failure detection' {
         $persistentInfo.RecoveredLaterInRun | Should Be $false
     }
 
-    It 'detects TAEF 0x80073CF6/0x80073D05 errors, excludes summary duplicates, and reads manifest package name' {
-        $manifestPath = Join-Path $TestDrive 'AppXManifest.xml'
+    It 'detects TAEF 0x80073CF6/0x80073D05 errors, excludes summary duplicates, and verifies exact PackageFamilyName against payload manifests' {
+        $payloadDir = Join-Path $TestDrive 'owned-payload'
+        $testDir = Join-Path $payloadDir 'Test'
+        New-Item -ItemType Directory -Path $testDir -Force | Out-Null
+        $manifestPath = Join-Path $testDir 'AppXManifest.xml'
         @'
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10">
-  <Identity Name="CustomTestPackage" ProcessorArchitecture="x86" Publisher="CN=Test" Version="1.0.0.0" />
+  <Identity Name="XamlTAEFTests" ProcessorArchitecture="x86" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" Version="1.0.0.0" />
 </Package>
 '@ | Set-Content -LiteralPath $manifestPath -Encoding UTF8
 
@@ -153,31 +159,71 @@ Describe 'AppX 0x80073D05 deployment failure detection' {
             "    $errLine"
         ) | Set-Content -LiteralPath $logPath -Encoding UTF8
 
-        $info = Get-AppxDeploymentFailureInfo -ConsoleLogPath $logPath
+        $info = Get-AppxDeploymentFailureInfo -ConsoleLogPath $logPath -PayloadRoot $payloadDir
         $info | Should Not BeNullOrEmpty
         $info.Count | Should Be 2
         $info.ManifestPath | Should Be $manifestPath
-        $info.PackageName | Should Be 'CustomTestPackage'
+        $info.PackageName | Should Be 'XamlTAEFTests'
+        $info.PackageFamilyName | Should Be 'XamlTAEFTests_8wekyb3d8bbwe'
+        $info.OwnershipVerified | Should Be $true
         $info.SampleError | Should Match '0x80073D05'
     }
 
-    It 'falls back to XamlTAEFTests when the referenced manifest path does not exist' {
-        $logPath = Join-Path $TestDrive 'missing_manifest.log'
-        'Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\nonexistent\AppXManifest.xml. (Extended Error Code: 0x80073D05))' |
-            Set-Content -LiteralPath $logPath -Encoding UTF8
+    It 'marks ownership unverified and returns no PackageFamilyName when the manifest is outside the payload or missing' {
+        $payloadDir = Join-Path $TestDrive 'payload-boundary'
+        New-Item -ItemType Directory -Path $payloadDir -Force | Out-Null
 
-        $info = Get-AppxDeploymentFailureInfo -ConsoleLogPath $logPath
-        $info | Should Not BeNullOrEmpty
-        $info.Count | Should Be 1
-        $info.PackageName | Should Be 'XamlTAEFTests'
+        $outsideManifest = Join-Path $TestDrive 'ExternalAppXManifest.xml'
+        @'
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10">
+  <Identity Name="UnrelatedSystemApp" ProcessorArchitecture="x86" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" Version="1.0.0.0" />
+</Package>
+'@ | Set-Content -LiteralPath $outsideManifest -Encoding UTF8
+
+        $outsideLog = Join-Path $TestDrive 'outside_manifest.log'
+        "Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for $outsideManifest. (Extended Error Code: 0x80073D05))" |
+            Set-Content -LiteralPath $outsideLog -Encoding UTF8
+
+        $outsideInfo = Get-AppxDeploymentFailureInfo -ConsoleLogPath $outsideLog -PayloadRoot $payloadDir
+        $outsideInfo | Should Not BeNullOrEmpty
+        $outsideInfo.Count | Should Be 1
+        $outsideInfo.OwnershipVerified | Should Be $false
+        $outsideInfo.PackageFamilyName | Should BeNullOrEmpty
+
+        $missingLog = Join-Path $TestDrive 'missing_manifest.log'
+        'Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\nonexistent\AppXManifest.xml. (Extended Error Code: 0x80073D05))' |
+            Set-Content -LiteralPath $missingLog -Encoding UTF8
+
+        $missingInfo = Get-AppxDeploymentFailureInfo -ConsoleLogPath $missingLog -PayloadRoot $payloadDir
+        $missingInfo | Should Not BeNullOrEmpty
+        $missingInfo.Count | Should Be 1
+        $missingInfo.OwnershipVerified | Should Be $false
+        $missingInfo.PackageFamilyName | Should BeNullOrEmpty
+    }
+
+    It 'Test-RunExecutedTests returns true only when at least one test actually passed or failed' {
+        $blockedLog = Join-Path $TestDrive 'only_blocked.log'
+        @(
+            'StartGroup: FakeSuite::Test1'
+            'EndGroup: FakeSuite::Test1 [Blocked]'
+        ) | Set-Content -LiteralPath $blockedLog -Encoding UTF8
+        (Test-RunExecutedTests -ConsoleLogPath $blockedLog -WttPath (Join-Path $TestDrive 'absent.wtl')) | Should Be $false
+
+        $passedLog = Join-Path $TestDrive 'one_passed.log'
+        @(
+            'StartGroup: FakeSuite::Test1'
+            'EndGroup: FakeSuite::Test1 [Passed]'
+        ) | Set-Content -LiteralPath $passedLog -Encoding UTF8
+        (Test-RunExecutedTests -ConsoleLogPath $passedLog -WttPath (Join-Path $TestDrive 'absent.wtl')) | Should Be $true
     }
 }
 
 Describe 'TestPass-EnsureMachineStateCore recovery helpers' {
+    $coreScriptPath = Join-Path $PSScriptRoot 'TestPass-EnsureMachineStateCore.ps1'
     $tokens = $null
     $errors = $null
-    $ast = [Management.Automation.Language.Parser]::ParseFile(
-        (Join-Path $PSScriptRoot 'TestPass-EnsureMachineStateCore.ps1'), [ref]$tokens, [ref]$errors)
+    $ast = [Management.Automation.Language.Parser]::ParseFile($coreScriptPath, [ref]$tokens, [ref]$errors)
     if ($errors.Count -gt 0) { throw 'TestPass-EnsureMachineStateCore.ps1 does not parse.' }
     foreach ($fnName in @('Stop-ProcessAndVerifyExit', 'Invoke-BoundedLogman', 'Stop-OrphanedTaefEtwTraces', 'Remove-StaleAppxPackage'))
     {
@@ -189,14 +235,30 @@ Describe 'TestPass-EnsureMachineStateCore recovery helpers' {
         . ([scriptblock]::Create($fn[0].Extent.Text))
     }
 
-    It 'returns true when a killed process exits and false when a zombie PID stays present' {
-        $fakeProc = [pscustomobject]@{ Name = 'TE.ProcessHost'; Id = 5312 }
+    It 'contains no embedded UTF-8 BOM character inside the script body' {
+        $raw = Get-Content -LiteralPath $coreScriptPath -Raw
+        $raw.IndexOf([char]0xFEFF) | Should Be -1
+    }
+
+    It 'returns true when a killed process exits or its PID is recycled, and false when the same zombie PID stays present' {
+        $t0 = [DateTime]::UtcNow.AddMinutes(-2)
+        $t1 = [DateTime]::UtcNow
+        $fakeProc = [pscustomobject]@{ Name = 'TE.ProcessHost'; Id = 5312; StartTime = $t0 }
 
         Mock Stop-Process { }
         Mock Get-Process { $null }
         (Stop-ProcessAndVerifyExit -Process $fakeProc -WaitTimeoutMilliseconds 200 -PollIntervalMilliseconds 20) | Should Be $true
 
-        Mock Get-Process { $fakeProc }
+        # Recycled PID with a different process name is treated as exited, not a zombie.
+        Mock Get-Process { [pscustomobject]@{ Name = 'svchost'; Id = 5312; StartTime = $t1 } }
+        (Stop-ProcessAndVerifyExit -Process $fakeProc -WaitTimeoutMilliseconds 200 -PollIntervalMilliseconds 20) | Should Be $true
+
+        # Recycled PID with the same process name but a newer start time is treated as exited.
+        Mock Get-Process { [pscustomobject]@{ Name = 'TE.ProcessHost'; Id = 5312; StartTime = $t1 } }
+        (Stop-ProcessAndVerifyExit -Process $fakeProc -WaitTimeoutMilliseconds 200 -PollIntervalMilliseconds 20) | Should Be $true
+
+        # Same PID, same Name, same StartTime remaining past deadline is reported as a zombie.
+        Mock Get-Process { [pscustomobject]@{ Name = 'TE.ProcessHost'; Id = 5312; StartTime = $t0 } }
         (Stop-ProcessAndVerifyExit -Process $fakeProc -WaitTimeoutMilliseconds 120 -PollIntervalMilliseconds 20) | Should Be $false
     }
 
@@ -248,41 +310,52 @@ exit /b 0
         ($calls -join "`n") | Should Match 'stop "HungTrace" -ets'
     }
 
-    It 'removes stale AppX packages and orphaned ApplicationData folders while ignoring unrelated packages' {
+    It 'removes only the exact PackageFamilyName package and ApplicationData folder while ignoring other publishers and apps' {
         $packagesRoot = Join-Path $TestDrive 'LocalPackages'
         $orphanDir = Join-Path $packagesRoot 'XamlTAEFTests_8wekyb3d8bbwe'
+        $otherPublisherDir = Join-Path $packagesRoot 'XamlTAEFTests_6f07fta6qpts2'
         $unrelatedDir = Join-Path $packagesRoot 'OtherApp_8wekyb3d8bbwe'
-        New-Item -ItemType Directory -Path $orphanDir, $unrelatedDir -Force | Out-Null
+        New-Item -ItemType Directory -Path $orphanDir, $otherPublisherDir, $unrelatedDir -Force | Out-Null
         'stale' | Set-Content -LiteralPath (Join-Path $orphanDir 'lock.txt') -Encoding Ascii
 
-        $script:installedPkgs = @([pscustomobject]@{ PackageFullName = 'XamlTAEFTests_1.0.0.0_x86__8wekyb3d8bbwe' })
+        $script:installedPkgs = @(
+            [pscustomobject]@{ PackageFullName = 'XamlTAEFTests_1.0.0.0_x86__8wekyb3d8bbwe'; PackageFamilyName = 'XamlTAEFTests_8wekyb3d8bbwe' },
+            [pscustomobject]@{ PackageFullName = 'XamlTAEFTests_1.0.0.0_x86__6f07fta6qpts2'; PackageFamilyName = 'XamlTAEFTests_6f07fta6qpts2' }
+        )
         Mock Get-AppxPackage { $script:installedPkgs }
-        Mock Remove-AppxPackage { $script:installedPkgs = @() }
+        Mock Remove-AppxPackage { param($Package) $script:installedPkgs = @($script:installedPkgs | Where-Object { $_.PackageFullName -ne $Package }) }
 
-        Remove-StaleAppxPackage -PackageName 'XamlTAEFTests' -PackagesRoot $packagesRoot
+        Remove-StaleAppxPackage -PackageFamilyName 'XamlTAEFTests_8wekyb3d8bbwe' -PackagesRoot $packagesRoot
 
-        Assert-MockCalled Remove-AppxPackage -Times 1 -Exactly
+        Assert-MockCalled Remove-AppxPackage -Times 1 -Exactly -ParameterFilter { $Package -eq 'XamlTAEFTests_1.0.0.0_x86__8wekyb3d8bbwe' }
         Test-Path -LiteralPath $orphanDir | Should Be $false
+        Test-Path -LiteralPath $otherPublisherDir | Should Be $true
         Test-Path -LiteralPath $unrelatedDir | Should Be $true
     }
 
-    It 'treats package-absent 0x80073CF1 as benign but throws on 0x80073D05 removal errors' {
+    It 'treats package-absent 0x80073CF1 as benign, throws on 0x80073D05 and enumeration errors, and rejects invalid family names' {
         $packagesRoot = Join-Path $TestDrive 'LocalPackagesErr'
         New-Item -ItemType Directory -Path $packagesRoot -Force | Out-Null
 
         $script:callCount = 0
         Mock Get-AppxPackage {
             $script:callCount++
-            if ($script:callCount -eq 1) { return @([pscustomobject]@{ PackageFullName = 'XamlTAEFTests_1.0.0.0_x86__8wekyb3d8bbwe' }) }
+            if ($script:callCount -eq 1) { return @([pscustomobject]@{ PackageFullName = 'XamlTAEFTests_1.0.0.0_x86__8wekyb3d8bbwe'; PackageFamilyName = 'XamlTAEFTests_8wekyb3d8bbwe' }) }
             return @()
         }
         Mock Remove-AppxPackage { throw 'Deployment failed with HRESULT: 0x80073CF1, Package was not found.' }
-        { Remove-StaleAppxPackage -PackageName 'XamlTAEFTests' -PackagesRoot $packagesRoot } | Should Not Throw
+        { Remove-StaleAppxPackage -PackageFamilyName 'XamlTAEFTests_8wekyb3d8bbwe' -PackagesRoot $packagesRoot } | Should Not Throw
 
-        Mock Get-AppxPackage { @([pscustomobject]@{ PackageFullName = 'XamlTAEFTests_1.0.0.0_x86__8wekyb3d8bbwe' }) }
+        Mock Get-AppxPackage { @([pscustomobject]@{ PackageFullName = 'XamlTAEFTests_1.0.0.0_x86__8wekyb3d8bbwe'; PackageFamilyName = 'XamlTAEFTests_8wekyb3d8bbwe' }) }
         Mock Remove-AppxPackage { throw 'Deployment failed with HRESULT: 0x80073CF6, Extended Error Code: 0x80073D05' }
-        { Remove-StaleAppxPackage -PackageName 'XamlTAEFTests' -PackagesRoot $packagesRoot } | Should Throw '0x80073D05'
+        { Remove-StaleAppxPackage -PackageFamilyName 'XamlTAEFTests_8wekyb3d8bbwe' -PackagesRoot $packagesRoot } | Should Throw '0x80073D05'
 
-        { Remove-StaleAppxPackage -PackageName '..\bad*name' -PackagesRoot $packagesRoot } | Should Throw 'Invalid AppX package name'
+        # Enumeration failure in PackagesRoot must fail recovery rather than being silently ignored.
+        Mock Get-AppxPackage { @() }
+        Mock Get-ChildItem { throw [UnauthorizedAccessException]::new('Access to Packages directory is denied.') }
+        { Remove-StaleAppxPackage -PackageFamilyName 'XamlTAEFTests_8wekyb3d8bbwe' -PackagesRoot $packagesRoot } | Should Throw 'Access to Packages directory is denied'
+
+        { Remove-StaleAppxPackage -PackageFamilyName 'XamlTAEFTests' -PackagesRoot $packagesRoot } | Should Throw 'Invalid AppX package family name'
+        { Remove-StaleAppxPackage -PackageFamilyName '..\bad*name_8wekyb3d8bbwe' -PackagesRoot $packagesRoot } | Should Throw 'Invalid AppX package family name'
     }
 }

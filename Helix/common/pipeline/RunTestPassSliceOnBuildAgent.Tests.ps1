@@ -30,6 +30,15 @@ Describe 'RunTestPassSliceOnBuildAgent harness hang handling' {
             Copy-Item -LiteralPath (Join-Path $commonTestDir $file) -Destination (Join-Path $payloadDir $file) -Force
         }
 
+        $testManifestDir = Join-Path $payloadDir 'Test'
+        New-Item -ItemType Directory -Path $testManifestDir -Force | Out-Null
+        @'
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10">
+  <Identity Name="XamlTAEFTests" ProcessorArchitecture="x86" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" Version="1.0.0.0" />
+</Package>
+'@ | Set-Content -LiteralPath (Join-Path $testManifestDir 'AppXManifest.xml') -Encoding UTF8
+
         # Stub out machine-wide setup/cleanup scripts so tests stay isolated in $TestDrive.
         foreach ($stub in @('RunSetupIfNeeded.ps1', 'TestPass-PreRunCore.ps1', 'TestPass-EnsureMachineStateCore.ps1', 'TestPass-PostRunCore.ps1'))
         {
@@ -195,14 +204,27 @@ public static class FakeTe
             return 0;
         }
 
+        string ownedManifest = Path.Combine(Environment.CurrentDirectory, "Test", "AppXManifest.xml");
+
         if (allArgs.IndexOf("MODE_APPX_3D05_PERSISTENT", StringComparison.OrdinalIgnoreCase) >= 0 ||
             allArgs.IndexOf("FakeSuite::Appx3D05Persistent", StringComparison.OrdinalIgnoreCase) >= 0)
         {
             RecordInvocation(uploadRoot, allArgs);
-            Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\fake\\AppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000001}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+            Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for " + ownedManifest + ". (Activity ID: {00000000-0000-0000-0000-000000000001}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
             Console.WriteLine("StartGroup: FakeSuite::Appx3D05Persistent");
             Console.WriteLine("EndGroup: FakeSuite::Appx3D05Persistent [Blocked]");
             WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05Persistent", "Blocked");
+            return 1;
+        }
+
+        if (allArgs.IndexOf("MODE_APPX_3D05_UNOWNED_MANIFEST", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            allArgs.IndexOf("FakeSuite::Appx3D05Unowned", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            RecordInvocation(uploadRoot, allArgs);
+            Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\outside\\UnrelatedAppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000009}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+            Console.WriteLine("StartGroup: FakeSuite::Appx3D05Unowned");
+            Console.WriteLine("EndGroup: FakeSuite::Appx3D05Unowned [Blocked]");
+            WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05Unowned", "Blocked");
             return 1;
         }
 
@@ -213,7 +235,7 @@ public static class FakeTe
             bool isRerun = allArgs.IndexOf("FakeSuite::Appx3D05Transient", StringComparison.OrdinalIgnoreCase) >= 0;
             if (!isRerun)
             {
-                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\fake\\AppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000002}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for " + ownedManifest + ". (Activity ID: {00000000-0000-0000-0000-000000000002}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
                 Console.WriteLine("StartGroup: FakeSuite::Appx3D05Transient");
                 Console.WriteLine("EndGroup: FakeSuite::Appx3D05Transient [Blocked]");
                 WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05Transient", "Blocked");
@@ -223,6 +245,60 @@ public static class FakeTe
             Console.WriteLine("StartGroup: FakeSuite::Appx3D05Transient");
             Console.WriteLine("EndGroup: FakeSuite::Appx3D05Transient [Passed]");
             WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05Transient", "Pass");
+            return 0;
+        }
+
+        if (allArgs.IndexOf("MODE_APPX_3D05_RERUN_PARTIAL_RECOVER", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            allArgs.IndexOf("FakeSuite::Appx3D05RerunPartialA", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            allArgs.IndexOf("FakeSuite::Appx3D05RerunPartialB", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            int count = RecordInvocation(uploadRoot, allArgs);
+            if (count == 1)
+            {
+                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for " + ownedManifest + ". (Extended Error Code: 0x80073D05))");
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05RerunPartialA");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05RerunPartialA [Blocked]");
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05RerunPartialB");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05RerunPartialB [Blocked]");
+                string xml =
+                    "<?xml version=\"1.0\" encoding=\"UTF-16\" ?>\r\n<WTT-Logger>\r\n<RTI ID=\"1\" Frequency=\"10000000\" />\r\n" +
+                    "<StartTest Title=\"FakeSuite::Appx3D05RerunPartialA\" TUID=\"\" ><Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"1000\" LogSessionId=\"1\" SessionTraceCount=\"1\"/></Data></StartTest>\r\n" +
+                    "<EndTest Title=\"FakeSuite::Appx3D05RerunPartialA\" TUID=\"\" Result=\"Blocked\" Repro=\"\" ><Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"1500\" LogSessionId=\"1\" SessionTraceCount=\"2\"/></Data></EndTest>\r\n" +
+                    "<StartTest Title=\"FakeSuite::Appx3D05RerunPartialB\" TUID=\"\" ><Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"2000\" LogSessionId=\"1\" SessionTraceCount=\"3\"/></Data></StartTest>\r\n" +
+                    "<EndTest Title=\"FakeSuite::Appx3D05RerunPartialB\" TUID=\"\" Result=\"Blocked\" Repro=\"\" ><Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"2500\" LogSessionId=\"1\" SessionTraceCount=\"4\"/></Data></EndTest>\r\n" +
+                    "</WTT-Logger>\r\n";
+                File.WriteAllText(Path.Combine(Environment.CurrentDirectory, "te.wtl"), xml, Encoding.Unicode);
+                return 2;
+            }
+
+            if (count == 2)
+            {
+                // Transient 0x80073D05 on test A, then test B deploys and passes in the same rerun.
+                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for " + ownedManifest + ". (Extended Error Code: 0x80073D05))");
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05RerunPartialA");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05RerunPartialA [Blocked]");
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05RerunPartialB");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05RerunPartialB [Passed]");
+                string xml =
+                    "<?xml version=\"1.0\" encoding=\"UTF-16\" ?>\r\n<WTT-Logger>\r\n<RTI ID=\"1\" Frequency=\"10000000\" />\r\n" +
+                    "<StartTest Title=\"FakeSuite::Appx3D05RerunPartialA\" TUID=\"\" ><Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"1000\" LogSessionId=\"1\" SessionTraceCount=\"1\"/></Data></StartTest>\r\n" +
+                    "<EndTest Title=\"FakeSuite::Appx3D05RerunPartialA\" TUID=\"\" Result=\"Blocked\" Repro=\"\" ><Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"1500\" LogSessionId=\"1\" SessionTraceCount=\"2\"/></Data></EndTest>\r\n" +
+                    "<StartTest Title=\"FakeSuite::Appx3D05RerunPartialB\" TUID=\"\" ><Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"2000\" LogSessionId=\"1\" SessionTraceCount=\"3\"/></Data></StartTest>\r\n" +
+                    "<EndTest Title=\"FakeSuite::Appx3D05RerunPartialB\" TUID=\"\" Result=\"Pass\" Repro=\"\" ><Data><WexTraceInfo ThreadId=\"1\" ProcessId=\"2\" TimeStamp=\"2500\" LogSessionId=\"1\" SessionTraceCount=\"4\"/></Data></EndTest>\r\n" +
+                    "</WTT-Logger>\r\n";
+                File.WriteAllText(Path.Combine(Environment.CurrentDirectory, "te.wtl"), xml, Encoding.Unicode);
+                return 1;
+            }
+
+            // Remaining 9x loop passes test A so both tests recover cleanly.
+            string[] passResults = new string[9];
+            for (int i = 0; i < 9; i++)
+            {
+                passResults[i] = "Pass";
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05RerunPartialA");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05RerunPartialA [Passed]");
+            }
+            WriteMultiResultWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05RerunPartialA", passResults);
             return 0;
         }
 
@@ -239,10 +315,38 @@ public static class FakeTe
                 return 1;
             }
 
-            Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\fake\\AppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000003}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+            Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for " + ownedManifest + ". (Activity ID: {00000000-0000-0000-0000-000000000003}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
             Console.WriteLine("StartGroup: FakeSuite::Appx3D05OnRerunBlocked");
             Console.WriteLine("EndGroup: FakeSuite::Appx3D05OnRerunBlocked [Blocked]");
             WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05OnRerunBlocked", "Blocked");
+            return 1;
+        }
+
+        if (allArgs.IndexOf("MODE_APPX_3D05_ON_RERUN_VERIFY_NO_TESTS", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            allArgs.IndexOf("FakeSuite::Appx3D05VerifyNoTests", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            int count = RecordInvocation(uploadRoot, allArgs);
+            if (count == 1)
+            {
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05VerifyNoTests");
+                Console.WriteLine("Error: Verify: Ordinary assertion failure");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05VerifyNoTests [Failed]");
+                WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05VerifyNoTests", "Fail");
+                return 1;
+            }
+
+            if (count == 2)
+            {
+                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for " + ownedManifest + ". (Extended Error Code: 0x80073D05))");
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05VerifyNoTests");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05VerifyNoTests [Blocked]");
+                WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05VerifyNoTests", "Blocked");
+                return 1;
+            }
+
+            // Verification run exits early with a non-0x80073D05 error and executes zero tests.
+            Console.WriteLine("Error: TAEF: [HRESULT: 0x800706BE] Failed to create the test host process (RPC failure).");
+            WriteErrorOnlyWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "RPC failure before any test ran");
             return 1;
         }
 
@@ -261,7 +365,7 @@ public static class FakeTe
 
             if (count == 2)
             {
-                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\fake\\AppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000004}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for " + ownedManifest + ". (Activity ID: {00000000-0000-0000-0000-000000000004}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
                 Console.WriteLine("StartGroup: FakeSuite::Appx3D05OnRerunRecovered");
                 Console.WriteLine("EndGroup: FakeSuite::Appx3D05OnRerunRecovered [Blocked]");
                 WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05OnRerunRecovered", "Blocked");
@@ -293,7 +397,7 @@ public static class FakeTe
             RecordInvocation(uploadRoot, allArgs);
             if (allArgs.IndexOf("/testmode:Loop", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for C:\\fake\\AppXManifest.xml. (Activity ID: {00000000-0000-0000-0000-000000000005}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
+                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for " + ownedManifest + ". (Activity ID: {00000000-0000-0000-0000-000000000005}; Error Text: \"An internal error occurred with error 0x80073D05.\"; Extended Error Code: 0x80073D05))");
                 Console.WriteLine("StartGroup: FakeSuite::Appx3D05LoopIsolated");
                 Console.WriteLine("EndGroup: FakeSuite::Appx3D05LoopIsolated [Blocked]");
                 string[] results = new string[9];
@@ -605,8 +709,8 @@ $($xmlItems -join "`r`n")
         New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
         $harness = New-FakeTestHarness -Root $root
         @'
-param([string]$RecoverAppxPackage = '')
-if ($RecoverAppxPackage)
+param([switch]$RecoverAppx, [string]$RecoverAppxPackageFamilyName = '')
+if ($RecoverAppx -or $RecoverAppxPackageFamilyName)
 {
     throw 'Zombie TAEF host process(es) remained present after Stop-Process -Force: TE.ProcessHost (5312).'
 }
@@ -698,7 +802,8 @@ Write-Host 'TestPass-EnsureMachineStateCore.ps1 (stub)'
         Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
             @{ Name = 'WI1_AppxStorm'; Mode = 'MODE_APPX_3D05_PERSISTENT' },
             @{ Name = 'WI2_Pass'; Mode = 'MODE_PASS' },
-            @{ Name = 'WI3_AppxStorm'; Mode = 'MODE_APPX_3D05_PERSISTENT' }
+            @{ Name = 'WI3_AppxStorm'; Mode = 'MODE_APPX_3D05_PERSISTENT' },
+            @{ Name = 'WI4_PassAfterReset'; Mode = 'MODE_PASS' }
         )
 
         $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
@@ -708,6 +813,7 @@ Write-Host 'TestPass-EnsureMachineStateCore.ps1 (stub)'
         Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_AppxStorm\AppxDeploymentFailure.txt') | Should Be $true
         Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI2_Pass.xml') | Should Be $true
         Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI3_AppxStorm\AppxDeploymentFailure.txt') | Should Be $true
+        Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI4_PassAfterReset.xml') | Should Be $true
         ($run.StdOut + "`n" + $run.StdErr) | Should Not Match 'Stopping this test slice'
     }
 
@@ -717,8 +823,8 @@ Write-Host 'TestPass-EnsureMachineStateCore.ps1 (stub)'
         New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
         $harness = New-FakeTestHarness -Root $root
         @'
-param([string]$RecoverAppxPackage = '')
-if ($RecoverAppxPackage)
+param([switch]$RecoverAppx, [string]$RecoverAppxPackageFamilyName = '')
+if ($RecoverAppx -or $RecoverAppxPackageFamilyName)
 {
     Start-Sleep -Seconds 60
 }
@@ -836,5 +942,78 @@ Write-Host 'TestPass-EnsureMachineStateCore.ps1 (stub)'
         (Get-Content -LiteralPath $failurePath -Raw) | Should Match 'no failed tests to rerun'
         Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI1_ErrorOnlyWtt.xml') | Should Be $true
         Test-Path -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI2_Healthy.xml') | Should Be $true
+    }
+
+    It 'skips the remaining loop and writes AppxDeploymentFailure.txt when the verification run executes zero tests without logging 0x80073D05' {
+        $root = Join-Path $TestDrive 'e2e-appx-verify-no-tests'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_VerifyNoTests'; Mode = 'MODE_APPX_3D05_ON_RERUN_VERIFY_NO_TESTS' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Not Be 0
+
+        $invocations = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_VerifyNoTests\invocations.txt'))
+        ($invocations -join ',') | Should Be 'original,rerun,rerun'
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_VerifyNoTests\te_rerun_multiple.wtl') | Should Be $false
+
+        $failurePath = Join-Path $harness.UploadDir 'WI1_VerifyNoTests\AppxDeploymentFailure.txt'
+        Test-Path -LiteralPath $failurePath | Should Be $true
+        (Get-Content -LiteralPath $failurePath -Raw) | Should Match 'exited without executing any test'
+    }
+
+    It 'does not write AppxDeploymentFailure.txt when a transient 0x80073D05 on the first rerun is followed by a successful test deployment' {
+        $root = Join-Path $TestDrive 'e2e-appx-rerun-partial-recover'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_RerunPartialRecover'; Mode = 'MODE_APPX_3D05_RERUN_PARTIAL_RECOVER' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Be 0
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_RerunPartialRecover\AppxDeploymentFailure.txt') | Should Be $false
+        $invocations = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_RerunPartialRecover\invocations.txt'))
+        ($invocations -join ',') | Should Be 'original,rerun,loop9'
+
+        [xml]$results = Get-Content -LiteralPath (Join-Path $harness.WorkDir 'testResults-WI1_RerunPartialRecover.xml') -Raw
+        $results.assemblies.assembly.failed | Should Be '0'
+        $results.assemblies.assembly.skipped | Should Be '2'
+    }
+
+    It 'skips package removal during recovery when manifest ownership cannot be confirmed against the harness payload' {
+        $root = Join-Path $TestDrive 'e2e-appx-unowned-manifest'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        $recoveryArgsLog = Join-Path $root 'recovery-args.txt'
+        @"
+param([switch]`$RecoverAppx, [string]`$RecoverAppxPackageFamilyName = '')
+if (`$RecoverAppx -or `$RecoverAppxPackageFamilyName)
+{
+    "RecoverAppx=`$RecoverAppx;Family=`$RecoverAppxPackageFamilyName" | Add-Content -LiteralPath '$recoveryArgsLog' -Encoding Ascii
+}
+Write-Host 'TestPass-EnsureMachineStateCore.ps1 (stub)'
+"@ | Set-Content -LiteralPath (Join-Path $harness.PayloadDir 'TestPass-EnsureMachineStateCore.ps1') -Encoding Ascii
+
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_Unowned'; Mode = 'MODE_APPX_3D05_UNOWNED_MANIFEST' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Not Be 0
+        Test-Path -LiteralPath $recoveryArgsLog | Should Be $true
+        (Get-Content -LiteralPath $recoveryArgsLog -Raw).Trim() | Should Be 'RecoverAppx=True;Family='
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_Unowned\AppxDeploymentFailure.txt') | Should Be $true
     }
 }

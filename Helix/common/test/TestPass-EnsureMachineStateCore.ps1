@@ -1,9 +1,11 @@
 [CmdletBinding()]
 param(
-    # When set, runs targeted bounded recovery for a failing AppX package: kills TAEF host processes, fails if any
-    # zombie host process survives Stop-Process -Force, stops orphaned TAEF ETW traces, and removes stale package
-    # registration / orphaned ApplicationData folders for the package.
-    [string]$RecoverAppxPackage = ""
+    # When set, runs targeted bounded recovery after an AppX 0x80073D05 failure: kills TAEF host processes, fails if
+    # any zombie host process survives, stops orphaned TAEF ETW traces, and (when -RecoverAppxPackageFamilyName is
+    # supplied) removes the verified stale package family and its orphaned ApplicationData folder.
+    [switch]$RecoverAppx,
+
+    [string]$RecoverAppxPackageFamilyName = ""
 )
 
 function Stop-ProcessAndVerifyExit
@@ -22,18 +24,93 @@ function Stop-ProcessAndVerifyExit
     Write-Host "Found running proc: $procName - $procId"
     Write-Host "Killing Process"
 
+    $pinnedSafeHandle = $null
+    $origStartTime = $null
+
     try
     {
-        Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+        if ($Process -is [System.Diagnostics.Process])
+        {
+            # Accessing Name/Id does not open an OS process handle. Open and retain SafeHandle on $Process before
+            # terminating so Windows cannot recycle $procId while we terminate and poll.
+            try
+            {
+                $pinnedSafeHandle = $Process.SafeHandle
+            }
+            catch
+            {
+                # A process already stuck terminating in the kernel or restricted may reject SafeHandle; fall back to
+                # Name/StartTime identity checks during polling instead of assuming it has left the process table.
+            }
+
+            try { $origStartTime = $Process.StartTime } catch { }
+        }
+        elseif ($Process.PSObject.Properties['StartTime'])
+        {
+            $origStartTime = $Process.StartTime
+        }
+
+        if ($pinnedSafeHandle -and -not $pinnedSafeHandle.IsInvalid -and -not $pinnedSafeHandle.IsClosed)
+        {
+            try
+            {
+                $Process.Kill()
+            }
+            catch [InvalidOperationException]
+            {
+                # Process is already exiting or exited; still verify below that it leaves the process table.
+            }
+            catch
+            {
+                Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+            }
+        }
+        else
+        {
+            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+        }
 
         $deadline = [DateTime]::UtcNow.AddMilliseconds($WaitTimeoutMilliseconds)
         while ($true)
         {
-            # Keep the Process handle open while polling so Windows cannot recycle $procId before we verify exit.
             $stillPresent = Get-Process -Id $procId -ErrorAction SilentlyContinue
             if (-not $stillPresent)
             {
                 return $true
+            }
+
+            try
+            {
+                # Verify process identity so a recycled PID cannot be mistaken for a zombie.
+                if ($stillPresent.Name -ne $procName)
+                {
+                    return $true
+                }
+
+                if ($null -ne $origStartTime)
+                {
+                    $currentStartTime = $null
+                    if ($stillPresent -is [System.Diagnostics.Process])
+                    {
+                        try { $currentStartTime = $stillPresent.StartTime } catch { }
+                    }
+                    elseif ($stillPresent.PSObject.Properties['StartTime'])
+                    {
+                        $currentStartTime = $stillPresent.StartTime
+                    }
+
+                    if (($null -ne $currentStartTime) -and ($currentStartTime -ne $origStartTime))
+                    {
+                        return $true
+                    }
+                }
+            }
+            finally
+            {
+                if ($stillPresent -is [IDisposable])
+                {
+                    try { $stillPresent.Dispose() } catch { }
+                }
             }
 
             if ([DateTime]::UtcNow -ge $deadline)
@@ -207,17 +284,21 @@ function Remove-StaleAppxPackage
 {
     param(
         [Parameter(Mandatory = $true)]
-        [string]$PackageName,
+        [string]$PackageFamilyName,
 
         [string]$PackagesRoot = $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "Packages" } else { "" })
     )
 
-    if ($PackageName -notmatch '^[A-Za-z0-9._-]+$')
+    if ($PackageFamilyName -notmatch '^(?<Name>[A-Za-z0-9._-]+)_(?<PublisherId>[0-9a-hjkmnp-tv-z]{13})$')
     {
-        throw "Invalid AppX package name '$PackageName'."
+        throw "Invalid AppX package family name '$PackageFamilyName'."
     }
+    $packageName = $Matches['Name']
 
-    $installed = @(Get-AppxPackage -Name $PackageName -ErrorAction Stop | Where-Object { $null -ne $_ })
+    $installed = @(
+        Get-AppxPackage -Name $packageName -ErrorAction Stop |
+            Where-Object { ($null -ne $_) -and ($_.PackageFamilyName -eq $PackageFamilyName) }
+    )
     foreach ($pkg in $installed)
     {
         Write-Host "Removing stale AppX package '$($pkg.PackageFullName)'..."
@@ -244,11 +325,17 @@ function Remove-StaleAppxPackage
         }
     }
 
-    # Only clean leftover ApplicationData folders when no package with this name is registered.
-    $remaining = @(Get-AppxPackage -Name $PackageName -ErrorAction Stop | Where-Object { $null -ne $_ })
+    # Only clean the exact package family's leftover ApplicationData folder when no matching package is registered.
+    $remaining = @(
+        Get-AppxPackage -Name $packageName -ErrorAction Stop |
+            Where-Object { ($null -ne $_) -and ($_.PackageFamilyName -eq $PackageFamilyName) }
+    )
     if (($remaining.Count -eq 0) -and $PackagesRoot -and (Test-Path -LiteralPath $PackagesRoot -PathType Container))
     {
-        $leftoverDirs = @(Get-ChildItem -LiteralPath $PackagesRoot -Directory -Filter "${PackageName}_*" -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ })
+        $leftoverDirs = @(
+            Get-ChildItem -LiteralPath $PackagesRoot -Directory -Filter $PackageFamilyName -ErrorAction Stop |
+                Where-Object { ($null -ne $_) -and ($_.Name -eq $PackageFamilyName) }
+        )
         foreach ($dir in $leftoverDirs)
         {
             Write-Host "Removing orphaned AppX ApplicationData folder '$($dir.FullName)'..."
@@ -257,9 +344,10 @@ function Remove-StaleAppxPackage
     }
 }
 
-if ($RecoverAppxPackage)
+if ($RecoverAppx -or $RecoverAppxPackageFamilyName)
 {
-    Write-Host "TestPass-EnsureMachineStateCore.ps1 (AppX recovery for '$RecoverAppxPackage')"
+    $targetDescription = if ($RecoverAppxPackageFamilyName) { "'$RecoverAppxPackageFamilyName'" } else { "(host-only; package ownership unconfirmed)" }
+    Write-Host "TestPass-EnsureMachineStateCore.ps1 (AppX recovery for $targetDescription)"
 
     $recoveryHostProcesses = @(
         "te",
@@ -269,7 +357,7 @@ if ($RecoverAppxPackage)
     $stuckProcesses = @()
     foreach ($procName in $recoveryHostProcesses)
     {
-        $procs = @(Get-Process -Name $procName -ErrorAction SilentlyContinue)
+        $procs = @(Get-Process -Name $procName -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ })
         foreach ($proc in $procs)
         {
             $procLabel = "$($proc.Name) ($($proc.Id))"
@@ -287,11 +375,18 @@ if ($RecoverAppxPackage)
         throw "Zombie TAEF host process(es) remained present after Stop-Process -Force: $($stuckProcesses -join ', '). The process is likely stuck terminating in the kernel and holding AppX package handles open."
     }
 
-    Remove-StaleAppxPackage -PackageName $RecoverAppxPackage
+    if ($RecoverAppxPackageFamilyName)
+    {
+        Remove-StaleAppxPackage -PackageFamilyName $RecoverAppxPackageFamilyName
+    }
+    else
+    {
+        Write-Host "Skipping AppX package and ApplicationData removal because package family ownership could not be confirmed against the harness payload."
+    }
     return
 }
 
-﻿Write-Host "TestPass-EnsureMachineStateCore.ps1"
+Write-Host "TestPass-EnsureMachineStateCore.ps1"
 
 # List all processes to aid debugging:
 Write-Host "(Skipping process listing to save time)"
