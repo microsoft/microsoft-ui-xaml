@@ -1,0 +1,69 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.TreeViewExternalDropTestPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <Grid Margin="12" RowSpacing="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- The drag source and the first TreeView row share the same top, so a drag from the source's center goes
+             straight into the vertical middle of Item 1 without crossing the top or bottom edge of another row. -->
+        <StackPanel Orientation="Horizontal" Spacing="48" VerticalAlignment="Top">
+            <StackPanel Spacing="48" VerticalAlignment="Top">
+                <Border x:Name="DragSource" AutomationProperties.Name="DragSource" Width="120" Height="50"
+                        CanDrag="True" DragStarting="DragSource_DragStarting" Background="LightPink">
+                    <TextBlock Text="Drag me" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <!-- Not part of a TreeView: shows that a drop of the same content is delivered at all. -->
+                <Border x:Name="ControlDropTarget" AutomationProperties.Name="ControlDropTarget" Width="120" Height="50"
+                        AllowDrop="True" DragOver="ControlDropTarget_DragOver" Drop="ControlDropTarget_Drop"
+                        BorderThickness="1" BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}">
+                    <TextBlock Text="Control target" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </StackPanel>
+
+            <!-- Like the GitHub #10246 repro: the TreeView takes no drops itself; each row is a TreeViewItem from the
+                 item template with its own DragEnter/DragOver/DragLeave/Drop handlers. -->
+            <TreeView x:Name="ExternalDropTreeView" AutomationProperties.Name="ExternalDropTreeView" Width="300"
+                      VerticalAlignment="Top" SelectionMode="None" AllowDrop="False" CanDragItems="False" CanReorderItems="False">
+                <TreeView.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TreeViewItem Content="{x:Bind}" AutomationProperties.Name="{x:Bind}" Height="50"
+                                      AllowDrop="True" CanDrag="False"
+                                      DragEnter="Item_DragEnter" DragOver="Item_DragOver" DragLeave="Item_DragLeave" Drop="Item_Drop" />
+                    </DataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Spacing="8" Width="400" HorizontalAlignment="Left">
+            <!-- TreeView's own defaults: the TreeView list also gets the drag events and can reorder. -->
+            <CheckBox x:Name="DefaultTreeViewSettingsCheckBox" AutomationProperties.Name="DefaultTreeViewSettingsCheckBox" IsTabStop="False"
+                      Content="TreeView AllowDrop and CanReorderItems true" Checked="DefaultTreeViewSettingsCheckBox_Changed"
+                      Unchecked="DefaultTreeViewSettingsCheckBox_Changed" />
+            <CheckBox x:Name="AcceptInDragEnterCheckBox" AutomationProperties.Name="AcceptInDragEnterCheckBox" IsTabStop="False"
+                      Content="Accept Copy in the rows' DragEnter handler too" />
+            <Button x:Name="GetItem1VisualStateButton" AutomationProperties.Name="GetItem1VisualStateButton" IsTabStop="False"
+                    Content="Get Item 1 visual state" Click="GetItem1VisualStateButton_Click" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Item events:" />
+                <TextBlock x:Name="ItemEventsTextBlock" AutomationProperties.Name="ItemEventsTextBlock" Text="none" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Control target drop:" />
+                <TextBlock x:Name="ControlDropTextBlock" AutomationProperties.Name="ControlDropTextBlock" Text="none" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Item 1 visual state:" />
+                <TextBlock x:Name="Item1VisualStateTextBlock" AutomationProperties.Name="Item1VisualStateTextBlock" Text="none" />
+            </StackPanel>
+            <TextBlock x:Name="AwayArea" AutomationProperties.Name="AwayArea" Text="Pointer parking area" Height="50" />
+        </StackPanel>
+    </Grid>
+</local:TestPage>
