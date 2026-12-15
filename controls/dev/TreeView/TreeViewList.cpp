@@ -201,7 +201,16 @@ void TreeViewList::OnChoosingItemContainer(const winrt::IInspectable& /*sender*/
         }
         else
         {
-            container = winrt::TreeViewItem();
+            // Go through the outer object so that a derived TreeViewList's GetContainerForItemOverride supplies the
+            // container type it expects, as it does when the panel creates containers.
+            if (auto const overrides = get_strong().try_as<winrt::Microsoft::UI::Xaml::Controls::IItemsControlOverrides>())
+            {
+                container = overrides.GetContainerForItemOverride().try_as<winrt::TreeViewItem>();
+            }
+            if (!container)
+            {
+                return;
+            }
         }
     }
     args.ItemContainer(container);
