@@ -4189,76 +4189,112 @@ static void RunUiaBoundsQueryFromWorkerThread(
     LowBudgetWaitForIdle(ih);
     VERIFY_IS_TRUE(dwxsHwnd != nullptr);
 
-    bool workerFinished = false;
-    bool allBoundsSucceeded = true;
-    bool foundButton = false;
-    HRESULT fromPointResult = E_PENDING;
-
-    wil::unique_handle worker = RunOnNewThread([dwxsHwnd, &workerFinished, &allBoundsSucceeded, &foundButton, &fromPointResult]()
+    // The worker is a raw thread, so it only records results; they're verified after the join.
+    struct WorkerResults
     {
-        VERIFY_SUCCEEDED(::CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+        HRESULT setupResult = E_PENDING;
+        bool workerFinished = false;
+        bool allBoundsSucceeded = true;
+        bool foundButton = false;
+        bool sawEmptyDepth1Bounds = false;
+        HRESULT fromPointResult = E_PENDING;
+        bool hitIsInXamlIsland = false;
+    } results;
+
+    wil::unique_handle worker = RunOnNewThread([dwxsHwnd, &results]()
+    {
+        results.setupResult = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        if (FAILED(results.setupResult)) { return; }
         {
             wrl::ComPtr<IUIAutomation> automation;
-            VERIFY_SUCCEEDED(::CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation)));
-
             wrl::ComPtr<IUIAutomationElement> root;
-            VERIFY_SUCCEEDED(automation->ElementFromHandle(dwxsHwnd, &root));
-
             wrl::ComPtr<IUIAutomationTreeWalker> walker;
-            VERIFY_SUCCEEDED(automation->get_RawViewWalker(&walker));
+            results.setupResult = ::CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation));
+            if (SUCCEEDED(results.setupResult)) { results.setupResult = automation->ElementFromHandle(dwxsHwnd, &root); }
+            if (SUCCEEDED(results.setupResult)) { results.setupResult = automation->get_RawViewWalker(&walker); }
 
-            // Walk the raw view depth-first, the way automation clients do, reading each element's bounds.
-            std::vector<std::pair<wrl::ComPtr<IUIAutomationElement>, int>> stack;
-            stack.emplace_back(root, 0);
-            while (!stack.empty())
+            if (SUCCEEDED(results.setupResult))
             {
-                auto [element, depth] = stack.back();
-                stack.pop_back();
-
-                RECT bounds {};
-                const HRESULT boundsResult = element->get_CurrentBoundingRectangle(&bounds);
-                BSTR name = nullptr;
-                element->get_CurrentName(&name);
-                LOG_OUTPUT(L"Worker: depth %d '%s' BoundingRectangle hr=0x%08x {%d,%d,%d,%d}",
-                    depth, name ? name : L"", boundsResult, bounds.left, bounds.top, bounds.right, bounds.bottom);
-                allBoundsSucceeded = allBoundsSucceeded && SUCCEEDED(boundsResult);
-                foundButton = foundButton || (name && wcscmp(name, L"Btn") == 0);
-                ::SysFreeString(name);
-
-                if (depth >= 8) { continue; }
-                wrl::ComPtr<IUIAutomationElement> child;
-                walker->GetFirstChildElement(element.Get(), &child);
-                while (child)
+                // Walk the raw view depth-first, the way automation clients do, reading each element's bounds.
+                std::vector<std::pair<wrl::ComPtr<IUIAutomationElement>, int>> stack;
+                stack.emplace_back(root, 0);
+                while (!stack.empty())
                 {
-                    stack.emplace_back(child, depth + 1);
-                    wrl::ComPtr<IUIAutomationElement> next;
-                    walker->GetNextSiblingElement(child.Get(), &next);
-                    child = next;
+                    auto [element, depth] = stack.back();
+                    stack.pop_back();
+
+                    RECT bounds {};
+                    const HRESULT boundsResult = element->get_CurrentBoundingRectangle(&bounds);
+                    BSTR name = nullptr;
+                    element->get_CurrentName(&name);
+                    LOG_OUTPUT(L"Worker: depth %d '%s' BoundingRectangle hr=0x%08x {%d,%d,%d,%d}",
+                        depth, name ? name : L"", boundsResult, bounds.left, bounds.top, bounds.right, bounds.bottom);
+                    results.allBoundsSucceeded = results.allBoundsSucceeded && SUCCEEDED(boundsResult);
+                    results.foundButton = results.foundButton || (name && wcscmp(name, L"Btn") == 0);
+                    // Depth 1 is the island's root provider (CUIAWindow) under the bridge hwnd's element.
+                    results.sawEmptyDepth1Bounds = results.sawEmptyDepth1Bounds ||
+                        (depth == 1 && SUCCEEDED(boundsResult) && ::IsRectEmpty(&bounds));
+                    ::SysFreeString(name);
+
+                    if (depth >= 8) { continue; }
+                    wrl::ComPtr<IUIAutomationElement> child;
+                    walker->GetFirstChildElement(element.Get(), &child);
+                    while (child)
+                    {
+                        stack.emplace_back(child, depth + 1);
+                        wrl::ComPtr<IUIAutomationElement> next;
+                        walker->GetNextSiblingElement(child.Get(), &next);
+                        child = next;
+                    }
+                }
+
+                RECT windowRect {};
+                ::GetWindowRect(dwxsHwnd, &windowRect);
+                POINT center { (windowRect.left + windowRect.right) / 2, (windowRect.top + windowRect.bottom) / 2 };
+                wrl::ComPtr<IUIAutomationElement> hit;
+                results.fromPointResult = automation->ElementFromPoint(center, &hit);
+                LOG_OUTPUT(L"Worker: ElementFromPoint(%d,%d) hr=0x%08x", center.x, center.y, results.fromPointResult);
+
+                // The hit element, or one of its ancestors, must come from the island (FrameworkId "XAML").
+                for (int level = 0; hit && level < 8 && !results.hitIsInXamlIsland; ++level)
+                {
+                    BSTR frameworkId = nullptr;
+                    hit->get_CurrentFrameworkId(&frameworkId);
+                    LOG_OUTPUT(L"Worker: hit level %d FrameworkId '%s'", level, frameworkId ? frameworkId : L"");
+                    results.hitIsInXamlIsland = (frameworkId && wcscmp(frameworkId, L"XAML") == 0);
+                    ::SysFreeString(frameworkId);
+
+                    wrl::ComPtr<IUIAutomationElement> parent;
+                    walker->GetParentElement(hit.Get(), &parent);
+                    hit = parent;
                 }
             }
-
-            RECT windowRect {};
-            ::GetWindowRect(dwxsHwnd, &windowRect);
-            POINT center { (windowRect.left + windowRect.right) / 2, (windowRect.top + windowRect.bottom) / 2 };
-            wrl::ComPtr<IUIAutomationElement> hit;
-            fromPointResult = automation->ElementFromPoint(center, &hit);
-            LOG_OUTPUT(L"Worker: ElementFromPoint(%d,%d) hr=0x%08x", center.x, center.y, fromPointResult);
         }
         ::CoUninitialize();
-        workerFinished = true;
+        results.workerFinished = true;
     });
     WaitForSingleObjectWithTimeout(worker);
 
-    VERIFY_IS_TRUE(workerFinished, L"The UIA client thread must finish its walk and hit test.");
+    VERIFY_SUCCEEDED(results.setupResult, L"The UIA client thread must create IUIAutomation and get the island hwnd's element.");
+    VERIFY_IS_TRUE(results.workerFinished, L"The UIA client thread must finish its walk and hit test.");
 
     if (isStaUIThread)
     {
         // COM runs every provider call on the UI thread, so XAML serves the whole tree.
-        VERIFY_IS_TRUE(foundButton, L"The walk must reach the Button's XAML provider.");
-        VERIFY_IS_TRUE(allBoundsSucceeded);
-        VERIFY_SUCCEEDED(fromPointResult);
+        VERIFY_IS_TRUE(results.foundButton, L"The walk must reach the Button's XAML provider.");
+        VERIFY_IS_TRUE(results.allBoundsSucceeded);
+        VERIFY_SUCCEEDED(results.fromPointResult);
+        VERIFY_IS_TRUE(results.hitIsInXamlIsland, L"ElementFromPoint must return an element in the XAML island.");
     }
-
+    else
+    {
+        // COM calls the island's CUIAWindow directly on this thread. It must refuse instead of touching the
+        // ContentIsland: get_BoundingRectangle fails (UIA reports empty bounds) and ElementProviderFromPoint
+        // returns UIA_E_ELEMENTNOTAVAILABLE. Both prove UIA reached XAML's root provider.
+        VERIFY_IS_TRUE(results.sawEmptyDepth1Bounds, L"The island's root provider must report empty bounds off the UI thread.");
+        VERIFY_ARE_EQUAL(static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE), results.fromPointResult);
+        VERIFY_IS_FALSE(results.foundButton, L"XAML must not serve its element providers off the UI thread.");
+    }
     // The process survived, and the island's UI thread still runs.
     testHelper.RunOnIslandUIThread([&]()
     {
