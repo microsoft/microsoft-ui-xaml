@@ -810,6 +810,81 @@ namespace UnitTests
             string code = string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
             StringAssert.Matches(code, new Regex(@"userType\.AddEnumValue\(""MyEnum2"", (global::)?LibManagedDll\.MyEnum\.MyEnum2\);"));
 
+            Func<string, string, object> create = CompileGeneratedEnumCreateFromString(code);
+            Action<string, string, string> assertEnum = (enumName, input, expected) =>
+            {
+                object value = create(enumName, input);
+                Assert.AreEqual("Harness." + enumName, value?.GetType().FullName, $"CreateFromString(\"{input}\") for {enumName}");
+                Assert.AreEqual(expected, value.ToString(), $"CreateFromString(\"{input}\") for {enumName}");
+            };
+
+            assertEnum("IntEnum", "Two", "Two");
+            assertEnum("IntEnum", "two", "Two");
+            assertEnum("IntEnum", "One, Four", "5");
+            assertEnum("IntEnum", "2", "Two");
+            assertEnum("SByteEnum", "NegativeOne", "NegativeOne");
+            assertEnum("LongEnum", "Big", "Big");
+            assertEnum("ULongEnum", "Three", "Three");
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpEnumInObjectPropertyElementCreatesEnumValue()
+        {
+            // GH #11885 shape: an enum object element in an Object-typed property of a custom class in resources.
+            // The enum is registered as an enum user type, the generated setter stores the value without conversion,
+            // so the value the app gets is exactly what the generated CreateFromString returns: it must be the enum,
+            // not its underlying Int32.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+    <Grid>
+        <Grid.Resources>
+            <dll:MyContentClass x:Name='MyViewModel'>
+                <dll:MyContentClass.Content>
+                    <dll:MyEnum>MyEnum2</dll:MyEnum>
+                </dll:MyContentClass.Content>
+            </dll:MyContentClass>
+        </Grid.Resources>
+    </Grid>
+</Page>";
+
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.LoadUserDll);
+            TypeInfoCollector collector = _testHelper.CollectTypes(xaml, schema);
+            CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest),
+                "CSharpEnumInObjectProperty");
+
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateTypeInfo(
+                false,
+                collector.SchemaInfo,
+                context.ProjectInfo,
+                new ClassName("MyNamespace.App"),
+                CodeGenLanguage.CSharp);
+
+            string code = string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+            // The enum is created by the generated enum user type, and the Object property setter stores it as is.
+            StringAssert.Matches(code, new Regex(@"userType\.AddEnumValue\(""MyEnum2"", (global::)?LibManagedDll\.MyEnum\.MyEnum2\);"));
+            StringAssert.Matches(code, new Regex(@"var that = \((global::)?LibManagedDll\.MyContentClass\)instance;\s+that\.Content = \(((global::)?System\.Object|object)\)Value;"));
+
+            // Check every member so a failure reports all of them.
+            Func<string, string, object> create = CompileGeneratedEnumCreateFromString(code);
+            string[] names = { "Right", "Left", "Vertical" };
+            Assert.AreEqual(
+                string.Join(", ", names.Select(name => $"{name} -> Harness.ContentAlignment {name}")),
+                string.Join(", ", names.Select(name =>
+                {
+                    object value = create("ContentAlignment", name);
+                    return $"{name} -> {value?.GetType().FullName} {value}";
+                })),
+                "CreateFromString for ContentAlignment");
+        }
+
+        // Compiles the generated XamlUserType.CreateFromString into a stand-in class and returns a function that calls it
+        // for one of the stand-in enums (Harness.<enumName>).
+        private static Func<string, string, object> CompileGeneratedEnumCreateFromString(string code)
+        {
             MethodDeclarationSyntax createFromString = CSharpSyntaxTree.ParseText(code).GetRoot()
                 .DescendantNodes()
                 .OfType<ClassDeclarationSyntax>()
@@ -826,6 +901,7 @@ namespace Harness
     public enum SByteEnum : sbyte { NegativeOne = -1, One = 1 }
     public enum LongEnum : long { Big = 0x100000000 }
     public enum ULongEnum : ulong { Three = 3 }
+    public enum ContentAlignment { Right, Left, Vertical }
     public delegate object CreateFromStringMethod(string input);
     public delegate object BoxInstanceMethod(object instance);
 
@@ -868,26 +944,12 @@ namespace Harness
             }
 
             Type userTypeType = assembly.GetType("Harness.UserType");
-            Func<string, string, object> create = (enumName, input) =>
+            return (enumName, input) =>
             {
                 Type enumType = assembly.GetType("Harness." + enumName);
                 object userType = userTypeType.GetMethod("For").Invoke(null, new object[] { enumType });
                 return userTypeType.GetMethod("CreateFromString").Invoke(userType, new object[] { input });
             };
-            Action<string, string, string> assertEnum = (enumName, input, expected) =>
-            {
-                object value = create(enumName, input);
-                Assert.AreEqual("Harness." + enumName, value?.GetType().FullName, $"CreateFromString(\"{input}\") for {enumName}");
-                Assert.AreEqual(expected, value.ToString(), $"CreateFromString(\"{input}\") for {enumName}");
-            };
-
-            assertEnum("IntEnum", "Two", "Two");
-            assertEnum("IntEnum", "two", "Two");
-            assertEnum("IntEnum", "One, Four", "5");
-            assertEnum("IntEnum", "2", "Two");
-            assertEnum("SByteEnum", "NegativeOne", "NegativeOne");
-            assertEnum("LongEnum", "Big", "Big");
-            assertEnum("ULongEnum", "Three", "Three");
         }
 
         private static List<string> ExtractXamlMetadataProviderPublicSurface(string source)
