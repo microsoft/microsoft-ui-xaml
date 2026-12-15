@@ -35,6 +35,7 @@ namespace Tests { namespace Native { namespace External { namespace Framework {
 
         NULLABLE_PROPERTIES_BUTTON_PROPERTY(bool, NullableBoolean)
         NULLABLE_PROPERTIES_BUTTON_PROPERTY(int, NullableInt32)
+        NULLABLE_PROPERTIES_BUTTON_PROPERTY(unsigned int, NullableUInt32)
         NULLABLE_PROPERTIES_BUTTON_PROPERTY(int64, NullableInt64)
         NULLABLE_PROPERTIES_BUTTON_PROPERTY(float, NullableSingle)
         NULLABLE_PROPERTIES_BUTTON_PROPERTY(::Windows::Foundation::TimeSpan, NullableTimeSpan)
@@ -67,6 +68,7 @@ namespace Tests { namespace Native { namespace External { namespace Framework {
         static Microsoft::UI::Xaml::DependencyProperty^ s_nullableDoubleProperty;
         static Microsoft::UI::Xaml::DependencyProperty^ s_NullableBooleanProperty;
         static Microsoft::UI::Xaml::DependencyProperty^ s_NullableInt32Property;
+        static Microsoft::UI::Xaml::DependencyProperty^ s_NullableUInt32Property;
         static Microsoft::UI::Xaml::DependencyProperty^ s_NullableInt64Property;
         static Microsoft::UI::Xaml::DependencyProperty^ s_NullableSingleProperty;
         static Microsoft::UI::Xaml::DependencyProperty^ s_NullableTimeSpanProperty;

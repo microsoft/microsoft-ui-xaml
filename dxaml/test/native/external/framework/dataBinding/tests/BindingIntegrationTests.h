@@ -547,7 +547,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(BindingTransfersValuesOfNullableCustomProperties)
-                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} between IReference<DateTime> and IReference<Boolean> dependency properties of a custom control copies the source values to the target, copies a value set on the target back to the source, and still copies null to the target; a UInt32 box is not copied to an IReference<Int32> property.")
+                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} between IReference<DateTime> and IReference<Boolean> dependency properties of a custom control copies the source values to the target, copies a value set on the target back to the source, and still copies null to the target; an Int32 box is copied to an IReference<Int32> property and a UInt32 box is not (the property falls back to null), while a UInt32 box is copied to an IReference<UInt32> property.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingTransfersDateTimeToCustomNullableDateTimeType)
+                TEST_METHOD_PROPERTY(L"Description", L"A {Binding} copies an IReference<DateTime> value to a dependency property whose type is a custom metadata type with boxed type DateTime (how a C# DateTimeOffset? property is registered), and copies null.")
             END_TEST_METHOD()
 
         private:
