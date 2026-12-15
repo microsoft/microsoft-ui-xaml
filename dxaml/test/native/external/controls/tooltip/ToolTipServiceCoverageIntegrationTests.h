@@ -41,8 +41,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Pressing and releasing Ctrl closes only the ToolTip opened by ToolTipService; a ToolTip opened by setting IsOpen stays open, with or without an automatic ToolTip.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifyHyperlinkToolTipCanBeClearedBeforeBlockEntersTree)
-            TEST_METHOD_PROPERTY(L"Description", L"Clearing or replacing the ToolTip of a Hyperlink whose RichTextBlock was never in the live tree does not crash, and the last value is kept once the block enters the tree.")
+        BEGIN_TEST_METHOD(VerifyHyperlinkToolTipSetBeforeAttachingCanBeCleared)
+            TEST_METHOD_PROPERTY(L"Description", L"Clearing a ToolTip that was set on a Hyperlink before it had a containing element does not crash; a ToolTip set afterwards shows on keyboard focus, and nothing shows once it is cleared.")
         END_TEST_METHOD()
     };
 
