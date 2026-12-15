@@ -137,11 +137,14 @@ void TreeViewItem::OnDrop(winrt::DragEventArgs const& args)
                 treeViewList->SetExternalDropItem(*this);
 
                 DispatcherQueue().TryEnqueue(winrt::Microsoft::UI::Dispatching::DispatcherQueueHandler(
-                    [weakThis = winrt::make_weak(static_cast<winrt::TreeViewItem>(*this)), args]()
+                    [weakThis = winrt::make_weak(static_cast<winrt::TreeViewItem>(*this)), weakList = treeViewList->get_weak(), args]()
                     {
-                        if (const auto strongThis = weakThis.get())
+                        // The TreeView may be gone by now (a Drop handler can tear it down), so use the list directly.
+                        const auto strongThis = weakThis.get();
+                        const auto strongList = weakList.get();
+                        if (strongThis && strongList)
                         {
-                            winrt::get_self<TreeViewItem>(strongThis)->LeaveDragOverIfDropMissedList(args);
+                            winrt::get_self<TreeViewItem>(strongThis)->LeaveDragOverIfDropMissedList(*strongList, args);
                         }
                     }));
             }
@@ -151,18 +154,12 @@ void TreeViewItem::OnDrop(winrt::DragEventArgs const& args)
     __super::OnDrop(args);
 }
 
-void TreeViewItem::LeaveDragOverIfDropMissedList(winrt::DragEventArgs const& args)
+void TreeViewItem::LeaveDragOverIfDropMissedList(TreeViewList& treeViewList, winrt::DragEventArgs const& args)
 {
-    if (const auto treeView = AncestorTreeView())
+    const winrt::TreeViewItem self = *this;
+    if (treeViewList.TakeExternalDropItem() == self)
     {
-        if (const auto treeViewList = treeView->MutableListControl())
-        {
-            const winrt::TreeViewItem self = *this;
-            if (treeViewList->TakeExternalDropItem() == self)
-            {
-                __super::OnDragLeave(args);
-            }
-        }
+        __super::OnDragLeave(args);
     }
 }
 
@@ -218,7 +215,9 @@ void TreeViewItem::OnDragOver(winrt::DragEventArgs const& args)
     // doesn't reorder there. That runs before the app's own DragOver handlers on this item and would skip them. For a drag
     // the TreeView didn't start, leave the event unhandled for the app's handlers on this item, and have the TreeView list
     // treat it as handled when it bubbles there (TreeViewList::OnDragOver), so the list still doesn't reorder or reset
-    // the accepted operation in the middle of the item.
+    // the accepted operation in the middle of the item. When TreeView.AllowDrop is false the list gets no drag events,
+    // so the event bubbles on to ancestors, as it already does at the item's top and bottom edges; a handler on the item
+    // can mark it handled to stop that.
     if (!wasHandled && args.Handled() && !IsDragFromOwningTreeView())
     {
         if (const auto treeViewList = treeView ? treeView->MutableListControl() : nullptr)

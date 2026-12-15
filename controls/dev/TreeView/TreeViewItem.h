@@ -50,7 +50,7 @@ private:
     template <typename T> T GetAncestorView();
     com_ptr<TreeView> AncestorTreeView();
     bool IsDragFromOwningTreeView();
-    void LeaveDragOverIfDropMissedList(winrt::DragEventArgs const& args);
+    void LeaveDragOverIfDropMissedList(TreeViewList& treeViewList, winrt::DragEventArgs const& args);
     winrt::weak_ref<winrt::TreeView> m_ancestorTreeView{ nullptr };
     tracker_ref<winrt::CheckBox> m_selectionBox{ this };
     winrt::DispatcherTimer m_expandContentTimer{ nullptr };
