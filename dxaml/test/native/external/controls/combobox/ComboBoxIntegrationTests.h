@@ -437,8 +437,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that opening a ComboBox, picking an item, opening it again, and then closing without selecting anything doesn't revert the selection back to the first index.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsSelectedItemAfterItemsShift)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that cancelling an editable ComboBox's drop-down keeps the selected item after items were inserted or removed before it while the drop-down was closed (GitHub issue #9654).")
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsSelectedItemAfterInsertAndEscape)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Escape on an editable ComboBox's drop-down keeps the selected item after an item was inserted before it (GitHub issue #9654).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsSelectedItemAfterInsertAndClickOutside)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking outside an editable ComboBox's drop-down keeps the selected item after an item was inserted before it (GitHub issue #9654).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsSelectedItemAfterRemoveAndEscape)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Escape on an editable ComboBox's drop-down keeps the selected item after an item was removed before it (GitHub issue #9654).")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateEditableComboBoxHasLightDismissLayer)
@@ -455,6 +463,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         void CanNavigateAscendingComboBoxes(InputDevice device);
 
         xaml_controls::ComboBox^ SetupBasicComboBoxTest(UINT numberOfItems = 5, bool adjustMargin = true, bool isEditable = false);
+        void ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+            std::function<void(Platform::Collections::Vector<Platform::String^>^)> changeItems,
+            int expectedIndex,
+            ComboBoxHelper::CloseMethod closeMethod);
         xaml_controls::ComboBox^ SetupAscendingComboBoxTest(UINT numberOfItems = 50);
 
         void EventsContinuallyHandledOnPressAndHold(Platform::String^ keyDownSequence, Platform::String^ keyUpSequence);

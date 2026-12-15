@@ -4823,10 +4823,46 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ComboBoxHelper::VerifySelectedIndex(comboBox, originalSelectedIndex + 1);
     }
 
-    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterItemsShift()
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterInsertAndEscape()
     {
         TestCleanupWrapper cleanup;
 
+        // Old behavior: Escape restores the pre-insert index 2, which is now "Customer 2".
+        ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+            [](Platform::Collections::Vector<Platform::String^>^ items) { items->InsertAt(0, L"Customer 0"); },
+            3 /*expectedIndex*/,
+            ComboBoxHelper::CloseMethod::Keyboard);
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterInsertAndClickOutside()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Old behavior: clicking outside restores the pre-insert index 2, which is now "Customer 2".
+        ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+            [](Platform::Collections::Vector<Platform::String^>^ items) { items->InsertAt(0, L"Customer 0"); },
+            3 /*expectedIndex*/,
+            ComboBoxHelper::CloseMethod::Mouse);
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterRemoveAndEscape()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Old behavior: Escape restores the pre-remove index 2, which is now "Customer 4".
+        ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+            [](Platform::Collections::Vector<Platform::String^>^ items) { items->RemoveAt(0); },
+            1 /*expectedIndex*/,
+            ComboBoxHelper::CloseMethod::Keyboard);
+    }
+
+    // Editable ComboBox over "Customer 1".."Customer 4" with "Customer 3" (index 2) selected. Changes the items so the
+    // selected item moves to expectedIndex, opens the drop-down and cancels it; "Customer 3" must stay selected.
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+        std::function<void(Platform::Collections::Vector<Platform::String^>^)> changeItems,
+        int expectedIndex,
+        ComboBoxHelper::CloseMethod closeMethod)
+    {
         xaml_controls::ComboBox^ comboBox = nullptr;
         Platform::Collections::Vector<Platform::String^>^ items = nullptr;
 
@@ -4839,6 +4875,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             items->Append(L"Customer 1");
             items->Append(L"Customer 2");
             items->Append(L"Customer 3");
+            items->Append(L"Customer 4");
 
             comboBox = ref new xaml_controls::ComboBox();
             comboBox->Width = 222;
@@ -4872,26 +4909,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         verifySelection(2);
 
-        auto runScenario = [&](std::function<void()> changeItems, int expectedIndex, ComboBoxHelper::CloseMethod closeMethod)
-        {
-            RunOnUIThread([&]() { changeItems(); });
-            TestServices::WindowHelper->WaitForIdle();
-            verifySelection(expectedIndex);
+        LOG_OUTPUT(L"Change the items so the selected item moves to index %d.", expectedIndex);
+        RunOnUIThread([&]() { changeItems(items); });
+        TestServices::WindowHelper->WaitForIdle();
+        verifySelection(expectedIndex);
 
-            ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
-            LOG_OUTPUT(L"Cancel the drop-down without picking an item.");
-            ComboBoxHelper::CloseComboBox(comboBox, closeMethod);
-            verifySelection(expectedIndex);
-        };
-
-        LOG_OUTPUT(L"Insert an item before the selected item, then cancel with Escape.");
-        runScenario([&]() { items->InsertAt(0, L"Customer 4"); }, 3, ComboBoxHelper::CloseMethod::Keyboard);
-
-        LOG_OUTPUT(L"Insert an item before the selected item, then cancel by clicking outside the drop-down.");
-        runScenario([&]() { items->InsertAt(0, L"Customer 5"); }, 4, ComboBoxHelper::CloseMethod::Mouse);
-
-        LOG_OUTPUT(L"Remove an item before the selected item, then cancel with Escape.");
-        runScenario([&]() { items->RemoveAt(0); }, 3, ComboBoxHelper::CloseMethod::Keyboard);
+        ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
+        LOG_OUTPUT(L"Cancel the drop-down without picking an item.");
+        ComboBoxHelper::CloseComboBox(comboBox, closeMethod);
+        verifySelection(expectedIndex);
     }
 
     void ComboBoxIntegrationTests::ValidateEditableComboBoxHasLightDismissLayer()
