@@ -178,7 +178,7 @@ namespace DirectUI
             {
                 DeferralCompletionHandler callback = m_callback;
                 m_callback = nullptr;
-                ::InterlockedIncrement(&m_deferralGeneration);
+                ++m_deferralGeneration;
 
                 if (callback)
                 {

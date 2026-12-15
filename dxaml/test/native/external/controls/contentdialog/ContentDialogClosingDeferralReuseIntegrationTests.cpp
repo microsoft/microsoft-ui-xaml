@@ -290,9 +290,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             dialogA->ShowAsync(xaml_controls::ContentDialogPlacement::InPlace);
             dialogB->ShowAsync(xaml_controls::ContentDialogPlacement::InPlace);
         });
-        openedA->WaitForDefault();
-        openedB->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
 
         auto releaseOnExit = wil::scope_exit([&]()
         {
@@ -311,6 +308,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 LOG_OUTPUT(L"Cleanup: hiding the ContentDialogs failed.");
             }
         });
+
+        openedA->WaitForDefault();
+        openedB->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
 
         auto invokePrimary = [](xaml_controls::ContentDialog^ dialog)
         {
@@ -362,6 +363,126 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_ARE_EQUAL(1, closedCountA);
             deferral = nullptr;
+        });
+    }
+
+    void ContentDialogClosingDeferralReuseIntegrationTests::VerifyLateClosingDeferralAfterDialogClosedAnotherWayIsNoOp()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto log = std::make_shared<DeferralLog>();
+        int closedCountB = 0;
+        auto openedA = std::make_shared<Event>();
+        auto openedB = std::make_shared<Event>();
+        auto closedA = std::make_shared<Event>();
+        auto closedB = std::make_shared<Event>();
+        auto closingRegistrationA = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closing);
+        auto closedRegistrationA = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        auto closedRegistrationB = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        auto openedRegistrationA = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        auto openedRegistrationB = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        xaml_controls::ContentDialog^ dialogA = nullptr;
+        xaml_controls::ContentDialog^ dialogB = nullptr;
+        wf::IAsyncOperation<xaml_controls::ContentDialogResult>^ showOperationA = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>"
+                L"    <Border><ContentDialog x:Name='A' Content='A' CloseButtonText='Close'/></Border>"
+                L"    <Border Grid.Column='1'><ContentDialog x:Name='B' Content='B' CloseButtonText='Close'/></Border>"
+                L"</Grid>"));
+            dialogA = safe_cast<xaml_controls::ContentDialog^>(root->FindName(L"A"));
+            dialogB = safe_cast<xaml_controls::ContentDialog^>(root->FindName(L"B"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            closingRegistrationA.Attach(dialogA, ref new wf::TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosingEventArgs^>(
+                [log](xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosingEventArgs^ args)
+            {
+                ++log->closing;
+                if (!log->deferral)
+                {
+                    log->deferral = args->GetDeferral();
+                }
+            }));
+            closedRegistrationA.Attach(dialogA, [log, closedA]() { ++log->closed; closedA->Set(); });
+            closedRegistrationB.Attach(dialogB, [&closedCountB, closedB]() { ++closedCountB; closedB->Set(); });
+            openedRegistrationA.Attach(dialogA, [openedA]() { openedA->Set(); });
+            openedRegistrationB.Attach(dialogB, [openedB]() { openedB->Set(); });
+            showOperationA = dialogA->ShowAsync(xaml_controls::ContentDialogPlacement::InPlace);
+            dialogB->ShowAsync(xaml_controls::ContentDialogPlacement::InPlace);
+        });
+
+        auto releaseOnExit = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    if (log->deferral && !log->completed)
+                    {
+                        log->completed = true;
+                        TryComplete(log->deferral);
+                    }
+                    log->deferral = nullptr;
+                    showOperationA = nullptr;
+                    dialogA->Hide();
+                    dialogB->Hide();
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: hiding the ContentDialogs failed.");
+            }
+        });
+
+        openedA->WaitForDefault();
+        openedB->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Dialog A takes a Closing deferral and stays open.");
+        RunOnUIThread([&]() { dialogA->Hide(); });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, log->closing);
+            VERIFY_ARE_EQUAL(0, log->closed);
+            VERIFY_IS_NOT_NULL(log->deferral);
+            VERIFY_ARE_EQUAL(wf::AsyncStatus::Started, showOperationA->Status);
+        });
+
+        LOG_OUTPUT(L"Hiding dialog B finishes closing A by another path while A's deferral is still pending.");
+        RunOnUIThread([&]() { dialogB->Hide(); });
+        closedB->WaitForDefault();
+        closedA->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        HRESULT lateComplete = E_UNEXPECTED;
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, log->closed);
+            VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, showOperationA->Status);
+            log->completed = true;
+            lateComplete = TryComplete(log->deferral);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Completing A's old deferral succeeds and changes nothing: one Closing, one Closed, result None.");
+        VERIFY_ARE_EQUAL(S_OK, lateComplete);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, log->closing);
+            VERIFY_ARE_EQUAL(1, log->closed);
+            VERIFY_ARE_EQUAL(1, closedCountB);
+            VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, showOperationA->Status);
+            VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, showOperationA->GetResults());
+            log->deferral = nullptr;
         });
     }
 

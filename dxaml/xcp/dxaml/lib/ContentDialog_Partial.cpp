@@ -557,9 +557,9 @@ ContentDialog::HideInternal(_In_ xaml_controls::ContentDialogResult result)
 _Check_return_ HRESULT
 ContentDialog::HideAfterDeferralWorker(bool isCanceled, xaml_controls::ContentDialogResult result)
 {
-    // The dialog can finish closing by another path while a Closing deferral is still pending
-    // (for example, an InPlace dialog whose closing visual state completed). There is nothing
-    // left to hide in that case.
+    // Defensive. OnFinishedClosing disconnects the closing deferral manager and HideInternal
+    // doesn't arm a continuation on a retired one, so a stale Closing deferral shouldn't reach
+    // here. If one does, the dialog has already finished closing and there is nothing to hide.
     if (!m_hideInProgress || !m_tpCurrentAsyncOperation)
     {
         return S_OK;
@@ -1472,7 +1472,11 @@ _Check_return_ HRESULT ContentDialog::OnFinishedClosing()
     // dialog may be forcibly closed and then reshown while a button click or closing deferral is pending.
     // In that case if the deferral is ever completed it no longer has anything to do, and until
     // it is completed its manager will not be able to start any new deferrals (and completing it
-    // would otherwise count toward the next close).
+    // would otherwise count toward the next close). Every close goes through HideInternal,
+    // which calls EnsureDeferralManagers, so both managers exist here. The null checks keep
+    // release builds safe if that ever changes.
+    ASSERT(m_spButtonClickDeferralManager && m_spClosingDeferralManager);
+
     if (m_spButtonClickDeferralManager)
     {
         m_spButtonClickDeferralManager->Disconnect();
