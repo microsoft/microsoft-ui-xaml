@@ -73,7 +73,12 @@ private:
     std::vector<winrt::weak_ref<winrt::TreeViewItem>> m_recycledContainers;
     bool m_hasTemplateRootContainerTemplate{ false };
     bool m_isTemplateRootTrackingDisabled{ false };
-    static constexpr size_t c_maxTrackedSelectedTemplates = 16;
+    // Distinct TreeViewItem-rooted templates seen from m_trackedTemplateSelector. Never decreases while that selector
+    // is set, so a selector that returns a new template on each call reaches the limit even when old ones are released.
+    size_t m_templateRootTemplateCount{ 0 };
+    winrt::weak_ref<winrt::DataTemplateSelector> m_trackedTemplateSelector{ nullptr };
+    static constexpr size_t c_maxTemplateRootTemplates = 16;
+    static constexpr size_t c_maxTrackedSelectedTemplates = 64;
 
     tracker_ref<winrt::TreeViewItem> m_draggedOverItem{ this };
     winrt::hstring m_dropTargetDropEffectString;

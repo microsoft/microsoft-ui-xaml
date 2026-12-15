@@ -143,7 +143,21 @@ void TreeViewList::OnChoosingItemContainer(const winrt::IInspectable& /*sender*/
     }
 
     auto const selector = ItemTemplateSelector();
-    if (!selector || m_isTemplateRootTrackingDisabled)
+    if (!selector)
+    {
+        return;
+    }
+
+    if (m_trackedTemplateSelector.get() != selector)
+    {
+        // A new selector returns new templates: start counting again.
+        m_trackedTemplateSelector = winrt::make_weak(selector);
+        m_isTemplateRootTrackingDisabled = false;
+        m_templateRootTemplateCount = 0;
+        m_selectedTemplateKinds.clear();
+    }
+
+    if (m_isTemplateRootTrackingDisabled)
     {
         return;
     }
@@ -211,21 +225,26 @@ bool TreeViewList::IsTemplateRootContainerTemplate(winrt::DataTemplate const& da
         }
     }
 
+    // Loaded once per template. When the root is a TreeViewItem the caller can use it as the container.
+    loadedRoot = dataTemplate.LoadContent().try_as<winrt::TreeViewItem>();
+    const bool isTemplateRoot = static_cast<bool>(loadedRoot);
+
     // Matching containers by template only works when the selector returns a few shared templates. A selector that
     // creates a new DataTemplate on each call would make every recycled container a mismatch, and each replacement
     // would add a container that is never reused. Stop replacing containers then and keep the panel's behavior.
-    if (m_selectedTemplateKinds.size() >= c_maxTrackedSelectedTemplates)
+    // TreeViewItem-rooted templates are counted even after they are released; the list of live templates is also
+    // capped so that looking up a template stays cheap.
+    if ((isTemplateRoot && ++m_templateRootTemplateCount > c_maxTemplateRootTemplates) ||
+        m_selectedTemplateKinds.size() >= c_maxTrackedSelectedTemplates)
     {
         m_isTemplateRootTrackingDisabled = true;
         m_hasTemplateRootContainerTemplate = false;
         m_selectedTemplateKinds.clear();
         m_recycledContainers.clear();
+        loadedRoot = nullptr;
         return false;
     }
 
-    // Loaded once per template. When the root is a TreeViewItem the caller can use it as the container.
-    loadedRoot = dataTemplate.LoadContent().try_as<winrt::TreeViewItem>();
-    const bool isTemplateRoot = static_cast<bool>(loadedRoot);
     m_selectedTemplateKinds.emplace_back(winrt::make_weak(dataTemplate), isTemplateRoot);
     m_hasTemplateRootContainerTemplate |= isTemplateRoot;
     return isTemplateRoot;
