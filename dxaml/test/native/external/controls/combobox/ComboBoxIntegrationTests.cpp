@@ -2093,6 +2093,55 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ComboBoxIntegrationTests::ValidatePendingSelectedValueResolvedByPathThenItemsSourceReplaced()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        std::array<PersonObject^, 3> personObjects = {
+            ref new PersonObject(L"Roger", L"Federer"),
+            ref new PersonObject(L"Cristiano", L"Ronaldo"),
+            ref new PersonObject(L"LeBron", L"James")
+        };
+
+        RunOnUIThread([&]()
+        {
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->DisplayMemberPath = L"FirstName";
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // The x:Bind order SelectedValue, ItemsSource, SelectedValuePath: the value matches only once the path is set.
+            comboBox->SelectedValue = L"James";
+
+            auto firstList = ref new Platform::Collections::Vector<PersonObject^>();
+            for (auto personObject : personObjects)
+            {
+                firstList->Append(personObject);
+            }
+            comboBox->ItemsSource = firstList;
+            VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex);
+
+            comboBox->SelectedValuePath = L"LastName";
+            VERIFY_ARE_EQUAL(2, comboBox->SelectedIndex);
+
+            // A new ItemsSource with the same items clears the selection, as it does for any other selection.
+            auto secondList = ref new Platform::Collections::Vector<PersonObject^>();
+            for (auto personObject : personObjects)
+            {
+                secondList->Append(personObject);
+            }
+            comboBox->ItemsSource = secondList;
+
+            LOG_OUTPUT(L"SelectedIndex=%d", comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex);
+            VERIFY_IS_NULL(comboBox->SelectedItem);
+        });
+    }
+
     void ComboBoxIntegrationTests::ValidateCustomizedPaddingWithTouch()
     {
         TestCleanupWrapper cleanup;

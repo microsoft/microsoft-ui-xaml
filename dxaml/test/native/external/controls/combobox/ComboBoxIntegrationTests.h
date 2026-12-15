@@ -147,6 +147,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that when SelectedIndex and a matching SelectedValue are both set before items exist, replacing ItemsSource afterwards still clears the selection, as it does when only SelectedIndex was pending.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidatePendingSelectedValueResolvedByPathThenItemsSourceReplaced)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a pending SelectedValue resolved by a later SelectedValuePath change no longer keeps the selection when ItemsSource is replaced.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateCustomizedPaddingWithTouch)
             TEST_METHOD_PROPERTY(L"Description", L"Validates the customized padding on the ComboBoxItem with touch.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
