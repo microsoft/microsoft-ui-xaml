@@ -381,7 +381,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
       foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { 
           if (step.RequiresChildNotification && (step is PropertyStep || step is CastStep || step is RootStep || step is RootNamedElementStep || step is ArrayIndexStep || step is MapIndexStep) && step.ImplementsINPC) { 
               string cacheName = "GetDataRoot()";
-              if (step.RequiresChildNotification && !(step is RootStep)) { 
+              if (step.RequiresChildNotification && !IsDataRootStep(step)) { 
                   cacheName="cachePC_" + step.CodeName;
               }
             this.Write("            if (");
@@ -511,7 +511,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
           foreach (var child in step.TrackingSteps.OfType<DependencyPropertyStep>()) { 
             this.Write("                if (sender == cacheDPC_");
             this.Write(this.ToStringHelper.ToStringWithCulture(child.CodeName));
-            this.Write(this.ToStringHelper.ToStringWithCulture(step is RootStep ? ".get()" : ""));
+            this.Write(this.ToStringHelper.ToStringWithCulture(IsDataRootStep(step) ? ".get()" : ""));
             this.Write(" && ");
             this.Write(this.ToStringHelper.ToStringWithCulture(child.OwnerType.CppWinRTLocalElseRef()));
             this.Write("::");

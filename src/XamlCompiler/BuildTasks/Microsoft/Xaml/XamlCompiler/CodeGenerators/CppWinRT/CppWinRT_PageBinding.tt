@@ -317,7 +317,7 @@
 <#      foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { #>
 <#          if (step.RequiresChildNotification && (step is PropertyStep || step is CastStep || step is RootStep || step is RootNamedElementStep || step is ArrayIndexStep || step is MapIndexStep) && step.ImplementsINPC) { #>
 <#              string cacheName = "GetDataRoot()";#>
-<#              if (step.RequiresChildNotification && !(step is RootStep)) { #>
+<#              if (step.RequiresChildNotification && !IsDataRootStep(step)) { #>
 <#                  cacheName="cachePC_" + step.CodeName;#>
 <#              }#>
             if (<#=cacheName#> && <#=cacheName#> == sender)
@@ -429,7 +429,7 @@
             {
 <#      foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.IsIncludedInUpdate == true)) { #>
 <#          foreach (var child in step.TrackingSteps.OfType<DependencyPropertyStep>()) { #>
-                if (sender == cacheDPC_<#=child.CodeName#><#= step is RootStep ? ".get()" : "" #> && <#=child.OwnerType.CppWinRTLocalElseRef()#>::<#=child.PropertyName#>Property() == prop)
+                if (sender == cacheDPC_<#=child.CodeName#><#= IsDataRootStep(step) ? ".get()" : "" #> && <#=child.OwnerType.CppWinRTLocalElseRef()#>::<#=child.PropertyName#>Property() == prop)
                 {
                     auto obj = sender.as<<#=step.ValueType#>>();
 <#              PushIndent(Indent.TwoTabs);#>
