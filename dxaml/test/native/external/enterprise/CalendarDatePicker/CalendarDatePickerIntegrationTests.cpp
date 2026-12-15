@@ -462,12 +462,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         const auto firstDate = ConvertToDateTime(1, 2001, 1, 1);
         const auto secondDate = ConvertToDateTime(1, 2001, 2, 3);
 
-        if (shortDateFormatter->Format(secondDate) == fallbackFormatter->Format(secondDate))
-        {
-            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"The short date and the year/month/day fallback look the same in this locale, so the fallback cannot be observed.");
-            return;
-        }
-
         xaml_controls::Grid^ rootPanel = nullptr;
         xaml_controls::TextBlock^ dateText = nullptr;
 
@@ -516,7 +510,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             Platform::String^ shortDate = shortDateFormatter->Format(secondDate);
             LOG_OUTPUT(L"Simulation on. actual text: %s, expected fallback: %s, short date: %s.", dateText->Text->Data(), expected->Data(), shortDate->Data());
             VERIFY_ARE_EQUAL(expected, dateText->Text);
-            VERIFY_ARE_NOT_EQUAL(shortDate, dateText->Text);
+
+            // The text alone can't tell the two formats apart if the user's short date format
+            // matches the fallback, so only assert the difference when there is one.
+            if (shortDate != expected)
+            {
+                VERIFY_ARE_NOT_EQUAL(shortDate, dateText->Text);
+            }
+            else
+            {
+                LOG_OUTPUT(L"The short date and the fallback format the same in this locale.");
+            }
         });
     }
 
