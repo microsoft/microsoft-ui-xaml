@@ -122,6 +122,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Description", "With TreeView's default AllowDrop and CanReorderItems, after external content is dropped on a row and the pointer stays on it, the row is in the PointerOver visual state.")]
+        public void RowStaysInPointerOverAfterAnExternalDropInADefaultTreeView()
+        {
+            using (var setup = new TestSetupHelper("TreeView External Drop Tests"))
+            {
+                FindElement.ByName<CheckBox>("DefaultTreeViewSettingsCheckBox").Check();
+                Wait.ForIdle();
+
+                DragTo("DragSource", "Item 1");
+                Verify.IsTrue(GetText("ItemEventsTextBlock").EndsWith("drop=1", System.StringComparison.Ordinal),
+                    "Precondition: the drop was delivered to Item 1");
+
+                // UIA invoke, so nothing moves after the drop, which happened on Item 1.
+                var button = new Button(FindElement.ByName("GetItem1VisualStateButton"));
+                button.InvokeAndWait();
+                Verify.AreEqual("PointerOver", GetText("Item1VisualStateTextBlock"),
+                    "Item 1's CommonStates state after the drop, with the pointer still on it");
+            }
+        }
+
         // Touch press-and-hold on the source, then a drag to the target and release there (test infra touch drag helper,
         // as in TreeViewTests.DragItemOntoTreeView). Injected mouse drags don't start a drag of a CanDrag element on the test VMs.
         private static void DragTo(string sourceName, string targetName)

@@ -121,6 +121,10 @@ void TreeViewList::OnDrop(winrt::DragEventArgs const& e)
 {
     winrt::DragEventArgs args = e;
 
+    // The list got the Drop, so ListViewBase::OnDrop clears the dragged-over item (keeping PointerOver if the pointer is
+    // on it); the item that got this Drop doesn't need to clear it later.
+    m_externalDropItem = nullptr;
+
     if (args.AcceptedOperation() == winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation::Move && !args.Handled())
     {
         if (m_draggedTreeViewNode && IsIndexValid(m_emptySlotIndex))
@@ -180,7 +184,19 @@ void TreeViewList::MoveNodeInto(winrt::TreeViewNode const& node, winrt::TreeView
 
 void TreeViewList::SetDragOverHandledByItem(winrt::DragEventArgs const& args)
 {
-    m_dragOverHandledByItem = args;
+    m_dragOverHandledByItem = args ? winrt::make_weak(args) : winrt::weak_ref<winrt::DragEventArgs>{ nullptr };
+}
+
+void TreeViewList::SetExternalDropItem(winrt::TreeViewItem const& item)
+{
+    m_externalDropItem = item ? winrt::make_weak(item) : winrt::weak_ref<winrt::TreeViewItem>{ nullptr };
+}
+
+winrt::TreeViewItem TreeViewList::TakeExternalDropItem()
+{
+    const auto item = m_externalDropItem.get();
+    m_externalDropItem = nullptr;
+    return item;
 }
 
 void TreeViewList::OnDragOver(winrt::DragEventArgs const& args)
@@ -190,7 +206,8 @@ void TreeViewList::OnDragOver(winrt::DragEventArgs const& args)
     // accepted operation, and no further bubbling.
     if (m_dragOverHandledByItem)
     {
-        const bool isSameEvent = m_dragOverHandledByItem.as<winrt::Windows::Foundation::IUnknown>() == args.as<winrt::Windows::Foundation::IUnknown>();
+        const auto handledByItem = m_dragOverHandledByItem.get();
+        const bool isSameEvent = handledByItem && handledByItem.as<winrt::Windows::Foundation::IUnknown>() == args.as<winrt::Windows::Foundation::IUnknown>();
         m_dragOverHandledByItem = nullptr;
         if (isSameEvent)
         {

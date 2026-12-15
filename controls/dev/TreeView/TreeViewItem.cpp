@@ -125,21 +125,45 @@ void TreeViewItem::OnDrop(winrt::DragEventArgs const& args)
     // ListViewItem's OnDragOver made this item the TreeView list's dragged-over item, which shows the PointerOver visual
     // state. Normally the list's OnDrop or this item's OnDragLeave clears that, but neither runs when the list doesn't
     // get the Drop (TreeView.AllowDrop is false, or a handler below the list marks the Drop handled). For a drag the
-    // TreeView didn't start, clear it here so the item doesn't stay in PointerOver after the drop.
+    // TreeView didn't start, clear it after the drop has been routed if the list didn't get it, so the item doesn't
+    // stay in PointerOver. When the list does get the Drop, its own cleanup keeps PointerOver if the pointer is on the item.
     if (!IsDragFromOwningTreeView())
     {
-        __super::OnDragLeave(args);
-
         if (const auto treeView = AncestorTreeView())
         {
             if (const auto treeViewList = treeView->MutableListControl())
             {
                 treeViewList->SetDragOverHandledByItem(nullptr);
+                treeViewList->SetExternalDropItem(*this);
+
+                DispatcherQueue().TryEnqueue(winrt::Microsoft::UI::Dispatching::DispatcherQueueHandler(
+                    [weakThis = winrt::make_weak(static_cast<winrt::TreeViewItem>(*this)), args]()
+                    {
+                        if (const auto strongThis = weakThis.get())
+                        {
+                            winrt::get_self<TreeViewItem>(strongThis)->LeaveDragOverIfDropMissedList(args);
+                        }
+                    }));
             }
         }
     }
 
     __super::OnDrop(args);
+}
+
+void TreeViewItem::LeaveDragOverIfDropMissedList(winrt::DragEventArgs const& args)
+{
+    if (const auto treeView = AncestorTreeView())
+    {
+        if (const auto treeViewList = treeView->MutableListControl())
+        {
+            const winrt::TreeViewItem self = *this;
+            if (treeViewList->TakeExternalDropItem() == self)
+            {
+                __super::OnDragLeave(args);
+            }
+        }
+    }
 }
 
 void TreeViewItem::OnDragOver(winrt::DragEventArgs const& args)
