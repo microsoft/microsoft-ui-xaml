@@ -100,4 +100,86 @@ void TreeViewIntegrationTests::RemoveAtEndRemovesLastChild()
     VERIFY_IS_TRUE(removedNodesWereDetached);
 }
 
+void TreeViewIntegrationTests::ReplaceAllGivesChildrenToNodeWithoutChildren()
+{
+    HRESULT result = S_OK;
+    uint32_t emptyNodeSize = 0;
+    bool emptyNodeGotChildren = false;
+    uint32_t populatedNodeSize = 0;
+    bool populatedNodeReplacedChildren = false;
+
+    std::thread uiThread([&]()
+    {
+        result = ::RoInitialize(RO_INIT_SINGLETHREADED);
+        if (FAILED(result))
+        {
+            return;
+        }
+
+        try
+        {
+            auto dispatcherQueueController =
+                Microsoft::UI::Dispatching::DispatcherQueueController::CreateOnCurrentThread();
+            auto windowsXamlManager =
+                Microsoft::UI::Xaml::Hosting::WindowsXamlManager::InitializeForCurrentThread();
+
+            {
+                // An expanded node without children, as when an app fills a node the first time it is expanded.
+                auto parent = ref new xaml_controls::TreeViewNode();
+                auto node = ref new xaml_controls::TreeViewNode();
+                parent->Children->Append(node);
+                node->IsExpanded = true;
+                auto first = ref new xaml_controls::TreeViewNode();
+                auto second = ref new xaml_controls::TreeViewNode();
+                auto values = ref new Platform::Array<xaml_controls::TreeViewNode^>(2);
+                values[0] = first;
+                values[1] = second;
+
+                node->Children->ReplaceAll(values);
+                emptyNodeSize = node->Children->Size;
+                emptyNodeGotChildren =
+                    node->Children->Size == 2 &&
+                    node->Children->GetAt(0) == first &&
+                    node->Children->GetAt(1) == second &&
+                    first->Parent == node &&
+                    second->Parent == node &&
+                    node->HasChildren &&
+                    node->IsExpanded;
+
+                auto populated = ref new xaml_controls::TreeViewNode();
+                auto old = ref new xaml_controls::TreeViewNode();
+                populated->Children->Append(old);
+                auto replacement = ref new xaml_controls::TreeViewNode();
+                auto replacements = ref new Platform::Array<xaml_controls::TreeViewNode^>(1);
+                replacements[0] = replacement;
+
+                populated->Children->ReplaceAll(replacements);
+                populatedNodeSize = populated->Children->Size;
+                populatedNodeReplacedChildren =
+                    populated->Children->Size == 1 &&
+                    populated->Children->GetAt(0) == replacement &&
+                    replacement->Parent == populated &&
+                    old->Parent == nullptr &&
+                    old->Depth == -1;
+            }
+
+            windowsXamlManager = nullptr;
+            dispatcherQueueController->ShutdownQueue();
+        }
+        catch (Platform::Exception^ e)
+        {
+            result = e->HResult;
+        }
+
+        ::RoUninitialize();
+    });
+    uiThread.join();
+
+    VERIFY_SUCCEEDED(result);
+    VERIFY_ARE_EQUAL(2u, emptyNodeSize);
+    VERIFY_IS_TRUE(emptyNodeGotChildren);
+    VERIFY_ARE_EQUAL(1u, populatedNodeSize);
+    VERIFY_IS_TRUE(populatedNodeReplacedChildren);
+}
+
 } } } } } }

@@ -27,6 +27,7 @@
 #include <Microsoft.Windows.ApplicationModel.Resources.h>
 #include "GamepadKeyRoutingLightup.h"
 #include <OptionalChangeState.h>
+#include <WRLHelper.h>
 
 using namespace RuntimeFeatureBehavior;
 using namespace DirectUI;
@@ -1193,17 +1194,43 @@ _Check_return_ HRESULT FrameworkApplication::get_FocusVisualKindImpl(_Out_ xaml:
 // Sets the FrameworkApplication::FocusVisualKind property value.
 _Check_return_ HRESULT FrameworkApplication::put_FocusVisualKindImpl(_In_ xaml::FocusVisualKind value)
 {
-    if (m_focusVisualKind != value)
+    m_focusVisualKind = value;
+
+    // The value is process-wide, but each UI thread's core keeps its own copy. Update this thread's core even if
+    // another thread already set the same value.
+    auto dxamlCore = DXamlCore::GetCurrent();
+    if (dxamlCore) // May be null during initialization of XamlIslandRoot in some legacy test scenarios.
     {
-        m_focusVisualKind = value;
+        bool isReveal = m_focusVisualKind == xaml::FocusVisualKind::FocusVisualKind_Reveal;
+        IFC_RETURN(dxamlCore->GetHandle()->SetFocusVisualKindIsReveal(isReveal));
 
-        auto dxamlCore = DXamlCore::GetCurrent();
-        if (dxamlCore) // May be null during initialization of XamlIslandRoot in some legacy test scenarios.
+        dxamlCore->OnApplicationFocusVisualKindChanged();
+    }
+
+    // Queue the same update to the other UI threads' cores. The callback reads the latest value when it runs, so
+    // sets racing on different threads still end up with every core showing the final value.
+    if (m_pDebugSettings)
+    {
+        for (const auto& queue : m_pDebugSettings->GetDispatcherQueues())
         {
-            bool isReveal = m_focusVisualKind == xaml::FocusVisualKind::FocusVisualKind_Reveal;
-            IFC_RETURN(dxamlCore->GetHandle()->SetFocusVisualKindIsReveal(isReveal));
+            wrl::ComPtr<msy::IDispatcherQueue2> queue2;
+            boolean hasThreadAccess = false;
+            if (SUCCEEDED(queue.As(&queue2)) && SUCCEEDED(queue2->get_HasThreadAccess(&hasThreadAccess)) && hasThreadAccess)
+            {
+                continue;
+            }
 
-            dxamlCore->OnApplicationFocusVisualKindChanged();
+            boolean enqueued = false;
+            IGNOREHR(queue->TryEnqueue(WRLHelper::MakeAgileCallback<msy::IDispatcherQueueHandler>([]() -> HRESULT
+            {
+                if (auto core = DXamlCore::GetCurrent())
+                {
+                    IFC_RETURN(core->GetHandle()->SetFocusVisualKindIsReveal(
+                        FrameworkApplication::GetFocusVisualKind() == DirectUI::FocusVisualKind::Reveal));
+                    core->OnApplicationFocusVisualKindChanged();
+                }
+                return S_OK;
+            }).Get(), &enqueued));
         }
     }
 

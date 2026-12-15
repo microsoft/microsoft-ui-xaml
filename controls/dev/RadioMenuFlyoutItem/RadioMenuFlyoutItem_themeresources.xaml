@@ -47,9 +47,9 @@
               <VisualStateGroup x:Name="CheckStates">
                 <VisualState x:Name="Unchecked" />
                 <VisualState x:Name="Checked">
-                  <Storyboard>
-                    <DoubleAnimation Storyboard.TargetName="CheckGlyph" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
-                  </Storyboard>
+                  <VisualState.Setters>
+                    <Setter Target="CheckGlyph.Opacity" Value="1" />
+                  </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="UncheckedWithIcon">
                   <VisualState.Setters>
@@ -59,12 +59,10 @@
                 </VisualState>
                 <VisualState x:Name="CheckedWithIcon">
                   <VisualState.Setters>
+                    <Setter Target="CheckGlyph.Opacity" Value="1" />
                     <Setter Target="TextBlock.Margin" Value="{ThemeResource MenuFlyoutItemPlaceholderThemeThickness}" />
                     <Setter Target="IconRoot.Visibility" Value="Visible" />
                   </VisualState.Setters>
-                  <Storyboard>
-                    <DoubleAnimation Storyboard.TargetName="CheckGlyph" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
-                  </Storyboard>
                 </VisualState>
               </VisualStateGroup>
               <VisualStateGroup x:Name="PaddingSizeStates">

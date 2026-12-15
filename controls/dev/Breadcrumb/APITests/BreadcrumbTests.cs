@@ -10,6 +10,7 @@ using Common;
 using Microsoft.UI.Xaml.Markup;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml.Media;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -1305,6 +1306,182 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var breadcrumbNode3 = breadcrumbItemsRepeater.TryGetElement(3) as BreadcrumbBarItem;
                 Verify.IsNotNull(breadcrumbNode3, "A fourth item should have been rendered by the BreadcrumControl");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyFlowDirectionChangeAfterItemsSourceChangeDoesNotCrash()
+        {
+            const string ltrChevron = "\uE974";
+            const string rtlChevron = "\uE973";
+
+            static void VerifyRealizedItemsFlowDirection(
+                ItemsRepeater repeater,
+                int itemCount,
+                FlowDirection expectedFlowDirection)
+            {
+                string expectedChevron = expectedFlowDirection == FlowDirection.RightToLeft ? rtlChevron : ltrChevron;
+                for (int i = 0; i <= itemCount; ++i)
+                {
+                    var item = repeater.TryGetElement(i) as BreadcrumbBarItem;
+                    Verify.IsNotNull(item, $"BreadcrumbBarItem at index {i} should be realized.");
+                    Verify.AreEqual(expectedFlowDirection, item.FlowDirection, $"Item {i} should inherit {expectedFlowDirection}.");
+                    Verify.AreEqual(
+                        DependencyProperty.UnsetValue,
+                        item.ReadLocalValue(FrameworkElement.FlowDirectionProperty),
+                        $"Item {i} should not have a local FlowDirection override stamped by BreadcrumbBar.");
+
+                    if (i < itemCount)
+                    {
+                        var chevron = item.FindVisualChildByName("PART_ChevronTextBlock") as TextBlock;
+                        Verify.IsNotNull(chevron, $"Item {i} should contain PART_ChevronTextBlock.");
+                        Verify.AreEqual(expectedChevron, chevron.Text, $"Item {i} chevron glyph should match {expectedFlowDirection}.");
+                    }
+                }
+            }
+
+            Grid host = null;
+            BreadcrumbBar bar = null;
+            ItemsRepeater repeater = null;
+            ObservableCollection<string> observableItems = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                host = new Grid();
+                bar = new BreadcrumbBar
+                {
+                    ItemsSource = new[] { "Settings", "General", "Language" }
+                };
+                host.Children.Add(bar);
+
+                Content = host;
+                Content.UpdateLayout();
+
+                repeater = (ItemsRepeater)bar.FindVisualChildByName("PART_ItemsRepeater");
+                Verify.IsNotNull(repeater);
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 1: Exact #12938 repro - replace ItemsSource and flip ancestor FlowDirection before layout.
+            RunOnUIThread.Execute(() =>
+            {
+                bar.ItemsSource = new[] { "\u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A", "\u0639\u0627\u0645", "\u0627\u0644\u0644\u063A\u0629" };
+                host.FlowDirection = FlowDirection.RightToLeft;
+                Content.UpdateLayout();
+
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.RightToLeft);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 2: Direct BreadcrumbBar.FlowDirection flip right after ItemsSource replacement,
+            // followed by ClearValue restoring ancestor inheritance.
+            RunOnUIThread.Execute(() =>
+            {
+                host.FlowDirection = FlowDirection.LeftToRight;
+                bar.ItemsSource = new[] { "Home", "Docs", "API" };
+                bar.FlowDirection = FlowDirection.RightToLeft;
+                Content.UpdateLayout();
+
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.RightToLeft);
+
+                bar.ClearValue(FrameworkElement.FlowDirectionProperty);
+                Verify.AreEqual(FlowDirection.LeftToRight, bar.FlowDirection, "Clearing local FlowDirection should inherit host FlowDirection.");
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 3: ObservableCollection mutation (Clear/Add) followed immediately by ancestor FlowDirection flip before layout.
+            RunOnUIThread.Execute(() =>
+            {
+                observableItems = new ObservableCollection<string> { "One", "Two", "Three" };
+                bar.ItemsSource = observableItems;
+                Content.UpdateLayout();
+
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+
+                observableItems.Clear();
+                observableItems.Add("Alpha");
+                observableItems.Add("Beta");
+                observableItems.Add("Gamma");
+                host.FlowDirection = FlowDirection.RightToLeft;
+                Content.UpdateLayout();
+
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.RightToLeft);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 4: Live realized items (inline + ellipsis) flipping LTR <-> RTL via both ancestor host
+            // and direct BreadcrumbBar.FlowDirection without changing ItemsSource.
+            RunOnUIThread.Execute(() =>
+            {
+                host.FlowDirection = FlowDirection.LeftToRight;
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+
+                host.FlowDirection = FlowDirection.RightToLeft;
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.RightToLeft);
+
+                host.FlowDirection = FlowDirection.LeftToRight;
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+
+                bar.FlowDirection = FlowDirection.RightToLeft;
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.RightToLeft);
+
+                bar.FlowDirection = FlowDirection.LeftToRight;
+                VerifyRealizedItemsFlowDirection(repeater, 3, FlowDirection.LeftToRight);
+
+                bar.ClearValue(FrameworkElement.FlowDirectionProperty);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 5: Custom ItemTemplate with an explicit item-level FlowDirection should not be clobbered
+            // when an ancestor's FlowDirection changes.
+            RunOnUIThread.Execute(() =>
+            {
+                bar.ItemTemplate = (DataTemplate)XamlReader.Load(
+                    @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                    xmlns:controls='using:Microsoft.UI.Xaml.Controls'>
+                        <controls:BreadcrumbBarItem FlowDirection='LeftToRight'>
+                            <TextBlock Text='{Binding}'/>
+                        </controls:BreadcrumbBarItem>
+                    </DataTemplate>");
+                bar.ItemsSource = new[] { "Path", "SubPath", "File" };
+                Content.UpdateLayout();
+
+                host.FlowDirection = FlowDirection.RightToLeft;
+                Content.UpdateLayout();
+
+                var item1 = repeater.TryGetElement(1) as BreadcrumbBarItem;
+                Verify.IsNotNull(item1);
+                Verify.AreEqual(FlowDirection.LeftToRight, item1.FlowDirection,
+                    "Explicit local FlowDirection on a BreadcrumbBarItem must be preserved.");
+                var chevron1 = item1.FindVisualChildByName("PART_ChevronTextBlock") as TextBlock;
+                Verify.IsNotNull(chevron1);
+                Verify.AreEqual(ltrChevron, chevron1.Text);
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 6: Initial RightToLeft set before entering the visual tree / template application.
+            RunOnUIThread.Execute(() =>
+            {
+                var rtlHost = new Grid { FlowDirection = FlowDirection.RightToLeft };
+                var rtlBar = new BreadcrumbBar
+                {
+                    ItemsSource = new[] { "Root", "Child", "Leaf" }
+                };
+                rtlHost.Children.Add(rtlBar);
+                Content = rtlHost;
+                Content.UpdateLayout();
+
+                var rtlRepeater = (ItemsRepeater)rtlBar.FindVisualChildByName("PART_ItemsRepeater");
+                Verify.IsNotNull(rtlRepeater);
+                VerifyRealizedItemsFlowDirection(rtlRepeater, 3, FlowDirection.RightToLeft);
             });
         }
     }

@@ -88,6 +88,14 @@
             </ComboBox>
             <CheckBox x:Name="chkLogScrollPresenterMessages" AutomationProperties.Name="chkLogScrollPresenterMessages" Content="Log ScrollPresenter Messages?" Margin="6,2,2,2" Checked="ChkLogScrollPresenterMessages_Checked" Unchecked="ChkLogScrollPresenterMessages_Unchecked"/>
             <CheckBox x:Name="chkLogScrollViewMessages" AutomationProperties.Name="chkLogScrollViewMessages" Content="Log ScrollView Messages?" Margin="6,2,2,2" Checked="ChkLogScrollViewMessages_Checked" Unchecked="ChkLogScrollViewMessages_Unchecked"/>
+            <Button x:Name="btnGetAnimationsEnabled" AutomationProperties.AutomationId="btnGetAnimationsEnabled" Margin="6,2,2,2" VerticalAlignment="Center" Content="Animations?" Click="BtnGetAnimationsEnabled_Click"/>
+            <TextBox x:Name="txtAnimationsEnabled" AutomationProperties.AutomationId="txtAnimationsEnabled" IsReadOnly="True" IsTabStop="False" VerticalAlignment="Center" Width="60"/>
+            <Button x:Name="btnToggleScrollView51VerticalScrollController" AutomationProperties.AutomationId="btnToggleScrollView51VerticalScrollController" Margin="6,2,2,2" VerticalAlignment="Center" Content="Detach/attach V controller (51)" Click="BtnToggleScrollView51VerticalScrollController_Click"/>
+            <TextBox x:Name="txtScrollView51VerticalScrollController" AutomationProperties.AutomationId="txtScrollView51VerticalScrollController" IsReadOnly="True" IsTabStop="False" VerticalAlignment="Center" Width="80" Text="Attached"/>
+            <Button x:Name="btnTrackSelectedScrollView" AutomationProperties.AutomationId="btnTrackSelectedScrollView" Margin="6,2,2,2" VerticalAlignment="Center" Content="Track (auto-hide)" Click="BtnTrackSelectedScrollView_Click"/>
+            <TextBox x:Name="txtIndicatorState" AutomationProperties.AutomationId="txtIndicatorState" IsReadOnly="True" IsTabStop="False" VerticalAlignment="Center" Width="100"/>
+            <TextBox x:Name="txtSeparatorState" AutomationProperties.AutomationId="txtSeparatorState" IsReadOnly="True" IsTabStop="False" VerticalAlignment="Center" Width="100"/>
+            <TextBox x:Name="txtHorizontalScrollingWithMouse" AutomationProperties.AutomationId="txtHorizontalScrollingWithMouse" IsReadOnly="True" IsTabStop="False" VerticalAlignment="Center" Width="80"/>
         </StackPanel>
 
         <Border Margin="1" Background="Cyan" Grid.Row="2" Grid.Column="0">

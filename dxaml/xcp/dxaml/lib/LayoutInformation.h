@@ -27,11 +27,5 @@ namespace DirectUI
         HRESULT QueryInterfaceImpl(_In_ REFIID riid, _Outptr_ void** ppObject) override;
         LayoutInformation();
 
-    private:
-
-        _Check_return_ HRESULT GetRawLayoutData(
-            _In_ xaml::IFrameworkElement* pElement,
-            _Out_ XUINT32& cFloats,
-            _Out_writes_(cFloats) XFLOAT*& pFloats);
     };
 }

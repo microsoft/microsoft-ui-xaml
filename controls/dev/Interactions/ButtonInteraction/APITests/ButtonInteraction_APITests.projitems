@@ -10,6 +10,7 @@
     <Import_RootNamespace>ButtonInteraction_APITests</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)ButtonInteractionTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ButtonInteractionTests.cs" Condition="'$(UseInternalSDK)' == 'true' Or '$(MSBuildProjectExtension)' == '.shproj'" />
+    <Compile Include="$(MSBuildThisFileDirectory)ButtonInteractionCoverageTests.cs" Condition="'$(UseInternalSDK)' != 'true'" />
   </ItemGroup>
 </Project>
