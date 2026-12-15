@@ -82,6 +82,7 @@
     <Compile Include="MemberCacheTests.cs" />
     <Compile Include="MultipleViewTests.cs" />
     <Compile Include="StaticResourceTests.cs" />
+    <Compile Include="StructBindingCodegenTests.cs" />
     <Compile Include="TestHelper.cs" />
     <Compile Include="TestRunSetup.cs" />
     <Compile Include="SchemaTests.cs" />
