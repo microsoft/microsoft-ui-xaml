@@ -220,6 +220,7 @@ private:
     void HandleTopNavigationMeasureOverrideNormal(const winrt::Windows::Foundation::Size & availableSize);
     void HandleTopNavigationMeasureOverrideOverflow(const winrt::Windows::Foundation::Size & availableSize);
     void SetOverflowButtonVisibility(winrt::Visibility const& visibility);
+    void PromoteOverflowItemToPrimary(winrt::IInspectable const& itemBeingMoved, int selectedOverflowItemIndex, winrt::IInspectable const& previousSelectedItem);
     void SelectOverflowItem(winrt::IInspectable const& item, winrt::IndexPath const& ip);
     void SelectandMoveOverflowItem(winrt::IInspectable const& selectedItem, winrt::IndexPath const& selectedIndex, bool closeFlyout);
 
@@ -234,6 +235,8 @@ private:
     void KeepAtLeastOneItemInPrimaryList(std::vector<int>& itemInPrimaryToBeRemoved, bool shouldKeepFirst);
     void UpdateTopNavigationWidthCache();
 
+    int GetTopLevelIndexFromIndexPath(winrt::IndexPath const& ip);
+    int GetTopLevelIndexForItem(winrt::IInspectable const& item);
     int GetSelectedItemIndex();
     double GetPaneToggleButtonWidth();
     double GetPaneToggleButtonHeight();
