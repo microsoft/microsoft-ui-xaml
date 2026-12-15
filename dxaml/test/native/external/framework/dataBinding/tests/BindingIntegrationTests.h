@@ -543,7 +543,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(BindingWritesDoubleBackToNullableSingleSource)
-                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} from a double Value property writes a new value back to a float? (IReference<Single>) property of an ICustomPropertyProvider source and to an IReference<Single> dependency property as a float, as it does for a double? property; a second Value bound to the same float? property follows it; a user converter still gets the target type Object and its double is converted; null is still written back.")
+                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} from a double Value property writes a new value back to a float? (IReference<Single>) property of an ICustomPropertyProvider source and to an IReference<Single> dependency property as a float, as it does for a double? property; a second Value bound to the same float? property follows it; a user converter still gets the target type Object and its double is converted; null is still written back; NaN and 1e12 are not written to an int? (IReference<Int32>) source, a double that fits is.")
             END_TEST_METHOD()
 
         private:

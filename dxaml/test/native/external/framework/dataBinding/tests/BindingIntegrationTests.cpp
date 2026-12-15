@@ -7759,6 +7759,7 @@ namespace Framework { namespace DataBinding {
     public:
         property IBox<float>^ Rate;
         property IBox<double>^ Price;
+        property IBox<int>^ Count;
 
         virtual event PropertyChangedEventHandler^ PropertyChanged;
 
@@ -7780,6 +7781,12 @@ namespace Framework { namespace DataBinding {
                 return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Double>"),
                     ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Price; }),
                     ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Price = safe_cast<IBox<double>^>(value); })));
+            }
+            if (name == L"Count")
+            {
+                return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Int32>"),
+                    ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Count; }),
+                    ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Count = safe_cast<IBox<int>^>(value); })));
             }
             return nullptr;
         }
@@ -7928,7 +7935,7 @@ namespace Framework { namespace DataBinding {
             converterBinding->Converter = converter;
             rateSlider2->SetBinding(RangeBase::ValueProperty, converterBinding);
             rateSlider2->Value = 8;
-            VERIFY_ARE_EQUAL(String::CompareOrdinal(L"Object", converter->LastConvertBackTargetType), 0);
+            VERIFY_ARE_EQUAL(0, String::CompareOrdinal(L"Object", converter->LastConvertBackTargetType));
             VERIFY_IS_NOT_NULL(viewModel->Rate);
             VERIFY_ARE_EQUAL(8.0f, viewModel->Rate->Value);
 
@@ -7941,6 +7948,44 @@ namespace Framework { namespace DataBinding {
             tagHolder->SetBinding(FrameworkElement::TagProperty, nullBinding);
             tagHolder->Tag = nullptr;
             VERIFY_IS_NULL(viewModel->Rate);
+
+            // Width is a double that accepts NaN, like NumberBox.Value when the box is cleared.
+            auto makeWidthTarget = [](String^ path, Object^ source)
+            {
+                auto target = ref new Button();
+                auto binding = ref new Binding();
+                binding->Path = ref new PropertyPath(path);
+                binding->Mode = BindingMode::TwoWay;
+                binding->Source = source;
+                target->SetBinding(FrameworkElement::WidthProperty, binding);
+                return target;
+            };
+
+            viewModel->Count = 4;
+            dependencySource->NullableInt32 = 4;
+            auto countTarget = makeWidthTarget(L"Count", viewModel);
+            auto int32DPTarget = makeWidthTarget(L"NullableInt32", dependencySource);
+            VERIFY_ARE_EQUAL(4.0, countTarget->Width);
+            VERIFY_ARE_EQUAL(4.0, int32DPTarget->Width);
+
+            LOG_OUTPUT(L"NaN and 1e12 can't be an int, so an int? (IReference<Int32>) source keeps its value.");
+            for (double value : { std::numeric_limits<double>::quiet_NaN(), 1e12 })
+            {
+                countTarget->Width = value;
+                int32DPTarget->Width = value;
+                VERIFY_IS_NOT_NULL(viewModel->Count);
+                VERIFY_ARE_EQUAL(4, viewModel->Count->Value);
+                VERIFY_IS_NOT_NULL(dependencySource->NullableInt32);
+                VERIFY_ARE_EQUAL(4, dependencySource->NullableInt32->Value);
+            }
+
+            LOG_OUTPUT(L"A double that fits is written back to the int? source as an int.");
+            countTarget->Width = 9;
+            int32DPTarget->Width = 9;
+            VERIFY_IS_NOT_NULL(viewModel->Count);
+            VERIFY_ARE_EQUAL(9, viewModel->Count->Value);
+            VERIFY_IS_NOT_NULL(dependencySource->NullableInt32);
+            VERIFY_ARE_EQUAL(9, dependencySource->NullableInt32->Value);
         });
     }
 
