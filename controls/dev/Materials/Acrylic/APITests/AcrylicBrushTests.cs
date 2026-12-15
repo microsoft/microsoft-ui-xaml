@@ -92,6 +92,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         /// <summary>
+        /// The BaseHigh acrylic brushes must fall back to their own tint, not to the inverse SystemBaseHighColor,
+        /// so text on them stays readable when acrylic is turned off (battery saver, transparency effects off).
+        /// </summary>
+        [TestMethod]
+        public void VerifyBaseHighAcrylicBrushFallbackColorMatchesTintColor()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var themeName in new[] { "Default", "Light" })
+                {
+                    var theme = Application.Current.Resources.MergedDictionaries.First().ThemeDictionaries[themeName] as ResourceDictionary;
+                    foreach (var brushName in GetAcrylicBrushNames().Where(name => name.StartsWith("SystemControlBaseHighAcrylic")))
+                    {
+                        var brush = theme[brushName] as AcrylicBrush;
+                        Verify.AreEqual(brush.TintColor, brush.FallbackColor,
+                            string.Format("{0} FallbackColor matches its TintColor in the {1} theme", brushName, themeName));
+                    }
+                }
+            });
+        }
+
+        /// <summary>
         /// Verifies the AcrylicBrush default properties.
         /// </summary>
         [TestMethod]
