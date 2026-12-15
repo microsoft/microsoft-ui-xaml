@@ -617,7 +617,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                         }
 <#+                     } #>
 <#+                 } #>
-<#+                 if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { #>
+<#+                 if (element.IsLoadDeferred && element.HasRootNamedElementStep) { #>
                         this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
                         {
 <#+                     PushIndent(Indent.FourTabs); #>

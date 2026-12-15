@@ -1188,7 +1188,7 @@ this.Write(");\r\n                        }\r\n");
 
                      } 
                  } 
-                 if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
+                 if (element.IsLoadDeferred && element.HasRootNamedElementStep) { 
 this.Write("                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global:" +
         ":System.Action(() =>\r\n                        {\r\n");
 

@@ -505,10 +505,32 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.XamlDom
         }
 
         // The visual state manager creates visual states, their triggers and their storyboards on
-        // demand, and never creates them if the groups are not on a control's root element.
+        // demand, and never creates them if the groups are not on a control's root element. Template
+        // content is created when the template is applied, so the search stops at a template.
         public static bool IsCreatedByVisualStateManager(XamlDomObject domObject)
         {
-            return DomHelper.DomNodeAncestry(domObject).OfType<XamlDomMember>().Any(IsVisualStateGroupsMember);
+            if (IsFrameworkTemplate(domObject))
+            {
+                return false;
+            }
+
+            foreach (XamlDomNode node in DomHelper.DomNodeAncestry(domObject))
+            {
+                if (node is XamlDomMember domMember && IsVisualStateGroupsMember(domMember))
+                {
+                    return true;
+                }
+                if (node is XamlDomObject ancestor && IsFrameworkTemplate(ancestor))
+                {
+                    return false;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsFrameworkTemplate(XamlDomObject domObject)
+        {
+            return domObject.Type != null && !domObject.Type.IsUnknown && domObject.Type.IsDerivedFromFrameworkTemplate();
         }
 
         private static bool IsVisualStateGroupsMember(XamlDomMember domMember)

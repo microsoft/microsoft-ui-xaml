@@ -893,7 +893,7 @@ this.Write(");\r\n            }\r\n");
 
          } 
      } 
-     if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
+     if (element.IsLoadDeferred && element.HasRootNamedElementStep) { 
 this.Write("                this->UnloadableBindingSourcesToUpdate.push_back([this]()\r\n      " +
         "          {\r\n");
 

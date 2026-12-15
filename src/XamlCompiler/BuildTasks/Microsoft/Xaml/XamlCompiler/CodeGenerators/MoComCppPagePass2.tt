@@ -504,7 +504,7 @@ public:
             }
 <#+         } #>
 <#+     } #>
-<#+     if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { #>
+<#+     if (element.IsLoadDeferred && element.HasRootNamedElementStep) { #>
                 this->UnloadableBindingSourcesToUpdate.push_back([this]()
                 {
 <#+         PushIndent(Indent.TwoTabs); #>

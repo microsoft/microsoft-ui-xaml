@@ -1182,7 +1182,7 @@ this.Write(")\r\n                        End If\r\n");
 
                      } 
                  } 
-                 if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
+                 if (element.IsLoadDeferred && element.HasRootNamedElementStep) { 
 this.Write("                        Me.UnloadableBindingSourcesToUpdate.Enqueue(new Global.Sy" +
         "stem.Action(\r\n                        Sub()\r\n");
 

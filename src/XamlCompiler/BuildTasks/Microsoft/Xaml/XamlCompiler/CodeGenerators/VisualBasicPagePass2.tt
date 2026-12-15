@@ -559,7 +559,7 @@ End Namespace
                         End If
 <#+                     } #>
 <#+                 } #>
-<#+                 if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { #>
+<#+                 if (element.IsLoadDeferred && element.HasRootNamedElementStep) { #>
                         Me.UnloadableBindingSourcesToUpdate.Enqueue(new Global.System.Action(
                         Sub()
 <#+                     PushIndent(Indent.FourTabs); #>
