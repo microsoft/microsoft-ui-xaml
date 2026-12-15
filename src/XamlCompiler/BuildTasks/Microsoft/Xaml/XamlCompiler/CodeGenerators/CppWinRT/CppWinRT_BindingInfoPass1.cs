@@ -220,7 +220,7 @@ namespace winrt::");
                     "ataRoot = ::winrt::unbox_value<T>(data);\r\n                return true;\r\n        " +
                     "    }\r\n            return false;\r\n        }\r\n\r\n        virtual void Update() ove" +
                     "rride\r\n        {\r\n            this->Update_(this->GetDataRoot(), this->NOT_PHASE" +
-                    "D);\r\n            this->_isInitialized = true;\r\n        }\r\n\r\n    private:\r\n      " +
+                    "D);\r\n            this->_isInitialized = true;\r\n        }\r\n\r\n    protected:\r\n      " +
                     "  T _dataRoot;\r\n    };\r\n}");
             return this.GenerationEnvironment.ToString();
         }

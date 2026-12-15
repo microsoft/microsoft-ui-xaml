@@ -267,7 +267,7 @@ namespace winrt::LinkedMDSubControlsCppWinRT::implementation
             this->_isInitialized = true;
         }
 
-    private:
+    protected:
         T _dataRoot;
     };
 }

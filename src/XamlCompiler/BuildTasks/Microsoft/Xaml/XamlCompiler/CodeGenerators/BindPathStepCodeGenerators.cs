@@ -353,6 +353,32 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             }
         }
 
+        public override ICodeGenOutput PathSetExpression(ICodeGenOutput value)
+        {
+            // A field is assigned rather than called like a C++/WinRT property setter. GetDataRoot()
+            // returns a copy of a struct data root, so, like C# does with this.dataRoot, the field is
+            // written into the copy that the bindings store.
+            var pathExpression = PathExpression;
+            return new LanguageSpecificString(
+                () => $"{pathExpression.CppCXName()} = {value.CppCXName()}",
+                () => $"{CppWinRTAssignableExpression()} = {value.CppWinRTName()}",
+                () => $"{pathExpression.CSharpName()} = {value.CSharpName()}",
+                () => $"{pathExpression.VBName()} = {value.VBName()}");
+        }
+
+        private string CppWinRTAssignableExpression()
+        {
+            if (Instance.Parent is RootStep root && !root.IsElementRoot && root.ValueType.UnderlyingType.IsValueType)
+            {
+                return $"this->_dataRoot.{Instance.FieldName}";
+            }
+            if (Instance.Parent is FieldStep parentField && parentField.ValueType.UnderlyingType.IsValueType)
+            {
+                return $"{((FieldStepCodeGenerator)parentField.CodeGen()).CppWinRTAssignableExpression()}.{Instance.FieldName}";
+            }
+            return PathExpression.CppWinRTName();
+        }
+
         public override ICodeGenOutput UpdateCallParam
         {
             get
