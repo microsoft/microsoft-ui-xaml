@@ -474,6 +474,8 @@ _Check_return_ HRESULT CalendarDatePicker::FormatDate()
 
                 // The user's short date format is a user setting and can be one that
                 // DateTimeFormatter rejects. Fall back to a fixed template instead of failing.
+                // SimulateShortDateFormatterFailureForTest is off by default; only tests or the
+                // HKLM\Software\Microsoft\WinUI\XAML registry key can turn it on.
                 const bool simulateShortDateFailure = RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector()->IsFeatureEnabled(
                     RuntimeFeatureBehavior::RuntimeEnabledFeature::SimulateShortDateFormatterFailureForTest);
 

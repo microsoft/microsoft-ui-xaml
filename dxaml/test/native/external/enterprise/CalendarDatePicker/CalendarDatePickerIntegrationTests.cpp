@@ -447,7 +447,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
-    void CalendarDatePickerIntegrationTests::CanFormatDateWhenShortDateFormatterUnavailable()
+    void CalendarDatePickerIntegrationTests::CanFormatDateWhenUserShortDatePatternIsInvalid()
     {
         TestCleanupWrapper cleanup;
 
