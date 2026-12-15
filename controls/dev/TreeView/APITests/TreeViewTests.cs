@@ -3819,6 +3819,133 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Node mode, 140 collapsed roots N0..N139 (N0 has a child), so the rows span 3 of the flat list's storage
+        //           blocks (rows 0-63, 64-127, 128-139). Through the flat list (TreeViewList.ItemsSource): put N0 also in
+        //           row 1 (same block), then also in row 69 (another block), put N1 in row 0 and then in row 1, and write
+        //           back N0 and N69. Then, in the 3-block layout, write N70 to row 130 and then to row 5, and N10 to row 132
+        //           and then to row 80, and write back the original nodes; finally expand N0.
+        // Expected: every write replaces one row in place (one ItemChanged event, same Count). IndexOf returns the FIRST row
+        //           that holds a node, wherever its other rows are (same block, a later block, or an earlier and a later
+        //           block written in either order: N70 -> 5, N10 -> 10), the row of a node that is only in a later block,
+        //           and -1 for a node that was overwritten everywhere. After writing back the original nodes the rows match
+        //           the tree again, IndexOf finds every row, and expanding N0 inserts its child row.
+        // A failure means: ViewModel::IndexOfItem (indexed_list::find_first) does not return the first of several rows, or
+        //           ViewModel::SetAt (indexed_list::replace) leaves stale or missing entries in the row lookup.
+        [TestMethod]
+        public void TreeViewFlatListIndexOfReturnsTheFirstRowOfARepeatedNode()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    const int rootCount = 140;
+                    var roots = Enumerable.Range(0, rootCount).Select(i => MakeNode("N" + i)).ToArray();
+                    roots[0].Children.Add(MakeNode("N0.0"));
+                    var treeView = ShowTreeView(roots);
+                    var flatList = (IList<object>)((TreeViewList)VisualTreeUtils.FindVisualChildByName(treeView, "ListControl")).ItemsSource;
+                    using (var recorder = new FlatListRecorder(treeView))
+                    {
+                        Verify.AreEqual(rootCount, flatList.Count, "Precondition: one row per root");
+                        recorder.VerifyRowsMatchTree("Precondition");
+
+                        void VerifyRow(int row, string expected, string when) =>
+                            Verify.AreEqual(expected, DescribeItem(flatList[row]), $"{when}: row {row}");
+
+                        void VerifyIndexOfEveryRoot(string when)
+                        {
+                            for (int i = 0; i < flatList.Count; i++)
+                            {
+                                int index = flatList.IndexOf(roots[i]);
+                                if (index != i)
+                                {
+                                    Verify.Fail($"{when}: IndexOf(N{i}) is {index}, expected {i}");
+                                    break;
+                                }
+                            }
+                        }
+
+                        flatList[1] = roots[0];
+                        Verify.AreEqual(rootCount, flatList.Count, "N0 in row 1: Count does not change");
+                        VerifyRow(0, "N0", "N0 in row 1");
+                        VerifyRow(1, "N0", "N0 in row 1");
+                        VerifyRow(2, "N2", "N0 in row 1");
+                        Verify.AreEqual(0, flatList.IndexOf(roots[0]), "N0 in rows 0 and 1: IndexOf returns the first row");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[1]), "N0 in row 1: the overwritten N1 is not found");
+
+                        flatList[69] = roots[0];
+                        VerifyRow(69, "N0", "N0 in row 69");
+                        VerifyRow(68, "N68", "N0 in row 69");
+                        Verify.AreEqual(0, flatList.IndexOf(roots[0]), "N0 in rows 0, 1 and 69: IndexOf returns the first row");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[69]), "N0 in row 69: the overwritten N69 is not found");
+
+                        flatList[0] = roots[1];
+                        VerifyRow(0, "N1", "N1 in row 0");
+                        Verify.AreEqual(0, flatList.IndexOf(roots[1]), "N1 in row 0: IndexOf finds it");
+                        Verify.AreEqual(1, flatList.IndexOf(roots[0]), "N0 in rows 1 and 69: IndexOf returns row 1");
+
+                        flatList[1] = roots[1];
+                        VerifyRow(1, "N1", "N1 in row 1");
+                        Verify.AreEqual(0, flatList.IndexOf(roots[1]), "N1 in rows 0 and 1: IndexOf returns the first row");
+                        Verify.AreEqual(69, flatList.IndexOf(roots[0]), "N0 only in row 69 (the second block): IndexOf finds it there");
+
+                        flatList[0] = roots[0];
+                        flatList[69] = roots[69];
+                        Verify.AreEqual(rootCount, flatList.Count, "After writing back: Count does not change");
+                        Verify.AreEqual("=1,=69,=0,=1,=0,=69", String.Join(",", recorder.Events), "One ItemChanged event per write, at the written row");
+                        recorder.VerifyRowsMatchTree("After writing back the original nodes");
+                        VerifyIndexOfEveryRoot("After writing back");
+
+                        // Three blocks: a node whose rows are in all three blocks, written in two different orders, so the
+                        // result cannot depend on the order in which the lookup visits the blocks.
+                        flatList[130] = roots[70];
+                        VerifyRow(130, "N70", "N70 in row 130");
+                        Verify.AreEqual(70, flatList.IndexOf(roots[70]), "N70 in rows 70 and 130: IndexOf returns row 70");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[130]), "N70 in row 130: the overwritten N130 is not found");
+                        flatList[5] = roots[70];
+                        VerifyRow(5, "N70", "N70 in row 5");
+                        Verify.AreEqual(5, flatList.IndexOf(roots[70]), "N70 in rows 5, 70 and 130 (three blocks): IndexOf returns row 5");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[5]), "N70 in row 5: the overwritten N5 is not found");
+
+                        flatList[132] = roots[10];
+                        VerifyRow(132, "N10", "N10 in row 132");
+                        Verify.AreEqual(10, flatList.IndexOf(roots[10]), "N10 in rows 10 and 132: IndexOf returns row 10");
+                        flatList[80] = roots[10];
+                        VerifyRow(80, "N10", "N10 in row 80");
+                        Verify.AreEqual(10, flatList.IndexOf(roots[10]), "N10 in rows 10, 80 and 132 (three blocks): IndexOf returns row 10");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[132]), "N10 in row 132: the overwritten N132 is not found");
+                        Verify.AreEqual(-1, flatList.IndexOf(roots[80]), "N10 in row 80: the overwritten N80 is not found");
+
+                        flatList[130] = roots[130];
+                        flatList[5] = roots[5];
+                        flatList[132] = roots[132];
+                        flatList[80] = roots[80];
+                        Verify.AreEqual(rootCount, flatList.Count, "After writing back the three-block rows: Count does not change");
+                        Verify.AreEqual("=1,=69,=0,=1,=0,=69,=130,=5,=132,=80,=130,=5,=132,=80", String.Join(",", recorder.Events),
+                            "One ItemChanged event per write, at the written row (three-block writes included)");
+                        recorder.VerifyRowsMatchTree("After writing back the three-block rows");
+                        VerifyIndexOfEveryRoot("After writing back the three-block rows");
+
+                        roots[0].IsExpanded = true;
+                        Content.UpdateLayout();
+                        Verify.AreEqual(rootCount + 1, flatList.Count, "Expanding N0 adds its child row");
+                        VerifyRow(1, "N0.0", "After expanding N0");
+                        Verify.AreEqual(1, flatList.IndexOf(roots[0].Children[0]), "IndexOf finds N0's child row");
+                        Verify.AreEqual(2, flatList.IndexOf(roots[1]), "IndexOf finds N1 after the inserted row");
+                        recorder.VerifyRowsMatchTree("After expanding N0");
+                    }
+                }
+                catch (Exception e)
+                {
+                    Verify.Fail("Unexpected exception on the UI thread: " + e);
+                }
+                finally
+                {
+                    Content = null;
+                }
+            });
+            IdleSynchronizer.Wait();
+        }
+
         // Benchmark. It never fails on timing, and only logs the time in ms, including layout, to collapse and expand a
         // root with 2,000 children.
         [TestMethod]

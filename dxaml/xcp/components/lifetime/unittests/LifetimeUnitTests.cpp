@@ -11,8 +11,12 @@
 #include <ComObject.h>
 #include <ComPtr.h>
 #include <CStaticLock.h>
+#include <LifetimeUtils.h>
 #include <WeakReferenceSourceNoThreadId.h>
 #include <ReferenceTrackerManager.h>
+
+#include <list>
+#include <unordered_map>
 
 using namespace ctl;
 using namespace DirectUI;
@@ -113,7 +117,79 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         VERIFY_ARE_EQUAL(1, trackerTarget->GetUnpegCount());
     }
 
+    void LifetimeUnitTests::PropertyReferenceCleanupDetachesBeforeRelease()
+    {
+        auto propertyReferences = std::make_unique<std::unordered_map<int, int>>();
+        propertyReferences->emplace(1, 101);
+        propertyReferences->emplace(2, 102);
+        propertyReferences->emplace(3, 103);
 
+        int releasedEntries = 0;
+        int reentrantReleasedEntries = 0;
+        bool reentered = false;
+
+        ctl::for_each_detached(
+            propertyReferences,
+            [&](auto& entry)
+            {
+                VERIFY_IS_NULL(propertyReferences.get());
+                ++releasedEntries;
+                entry.second = 0;
+
+                if (propertyReferences == nullptr && !reentered)
+                {
+                    reentered = true;
+                    ctl::for_each_detached(
+                        propertyReferences,
+                        [&](auto&)
+                        {
+                            ++reentrantReleasedEntries;
+                        });
+                }
+            });
+
+        VERIFY_IS_TRUE(reentered);
+        VERIFY_IS_NULL(propertyReferences.get());
+        VERIFY_ARE_EQUAL(3, releasedEntries);
+        VERIFY_ARE_EQUAL(0, reentrantReleasedEntries);
+    }
+
+    void LifetimeUnitTests::ItemReferenceCleanupDetachesBeforeRelease()
+    {
+        auto itemReferences = std::make_unique<std::list<int>>();
+        itemReferences->push_back(201);
+        itemReferences->push_back(202);
+        itemReferences->push_back(203);
+
+        int releasedEntries = 0;
+        int reentrantReleasedEntries = 0;
+        bool reentered = false;
+
+        ctl::for_each_detached(
+            itemReferences,
+            [&](auto& entry)
+            {
+                VERIFY_IS_NULL(itemReferences.get());
+                ++releasedEntries;
+                entry = 0;
+
+                if (itemReferences == nullptr && !reentered)
+                {
+                    reentered = true;
+                    ctl::for_each_detached(
+                        itemReferences,
+                        [&](auto&)
+                        {
+                            ++reentrantReleasedEntries;
+                        });
+                }
+            });
+
+        VERIFY_IS_TRUE(reentered);
+        VERIFY_IS_NULL(itemReferences.get());
+        VERIFY_ARE_EQUAL(3, releasedEntries);
+        VERIFY_ARE_EQUAL(0, reentrantReleasedEntries);
+    }
 
     // Coordination between LockingTest and LockingTestGCThread
     wil::unique_event_nothrow m_lockingTestUIThreadEvent;

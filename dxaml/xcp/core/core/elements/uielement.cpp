@@ -10364,6 +10364,11 @@ IUnknown* CUIElement::GetSharedPrimaryContentTransform() const
     return m_pCompositionPeer ? m_pCompositionPeer->GetSharedPrimaryContentTransform() : nullptr;
 }
 
+IUnknown* CUIElement::GetSharedSecondaryContentTransform() const
+{
+    return m_pCompositionPeer ? m_pCompositionPeer->GetSharedSecondaryContentTransform() : nullptr;
+}
+
 float CUIElement::GetDirectManipulationContentOffsetX() const
 {
     return m_pCompositionPeer ? m_pCompositionPeer->GetDirectManipulationContentOffsetX() : 0;

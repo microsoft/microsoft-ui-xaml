@@ -51,6 +51,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyParagraphMovesOnRichTextBlockOverflowRange)
             TEST_METHOD_PROPERTY(L"Description", L"Validates moving a range endpoint by paragraph in the text of a RichTextBlockOverflow.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRangeFromChildForHyperlinkOnRichTextBlockOverflow)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that RangeFromChild on the Text pattern of a RichTextBlockOverflow returns the range of the link text for a Hyperlink that flowed into the overflow.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

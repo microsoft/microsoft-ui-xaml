@@ -76,6 +76,7 @@
     <ClInclude Include="diag\AddRemoveDictionaryItems.h" />
     <ClInclude Include="diag\AnimatedValueTests.h" />
     <ClInclude Include="diag\CollectionTests.h" />
+    <ClInclude Include="diag\GraphicsResourceCountersIntegrationTests.h" />
     <ClInclude Include="diag\CompositionGraphicsDevice.h" />
     <ClInclude Include="diag\ElementStateChangedTests.h" />
     <ClInclude Include="diag\MemoryInfoTests.h" />
@@ -84,6 +85,9 @@
     <ClInclude Include="diag\ResolveResourceTests.h" />
     <ClInclude Include="diag\ResourceSnapshotDiagnosticsIntegrationTests.h" />
     <ClInclude Include="diag\SourceInfoTests.h" />
+    <ClInclude Include="diag\SetterTargetAndPropertyNameDiagnosticsTests.h" />
+    <ClInclude Include="diag\ResourceDictionaryDiagnosticsTests.h" />
+    <ClInclude Include="diag\XamlPredicateDiagnosticsTests.h" />
     <ClInclude Include="diag\StyleTests.h" />
     <ClInclude Include="diag\TrackerCollectionDiagnosticsIntegrationTests.h" />
     <ClInclude Include="diag\Win32InteropTests.h" />
@@ -91,6 +95,7 @@
     <ClInclude Include="diag\XamlDiagnosticsTestBase.h" />
     <ClInclude Include="diag\XamlDiagnosticsTestHelpers.h" />
     <ClInclude Include="diag\XamlDiagnosticsTests.h" />
+    <ClInclude Include="diag\XamlPredicateWrapperDiagnosticsIntegrationTests.h" />
     <ClInclude Include="ETW\InputEvents\AppBarTests.h" />
     <ClInclude Include="ETW\InputEvents\DragInputTests.h" />
     <ClInclude Include="ETW\InputEvents\KeyboardInputTests.h" />
@@ -121,6 +126,7 @@
     <ClCompile Include="diag\ReplaceResourceTests.cpp" />
     <ClCompile Include="diag\AnimatedValueTests.cpp" />
     <ClCompile Include="diag\CollectionTests.cpp" />
+    <ClCompile Include="diag\GraphicsResourceCountersIntegrationTests.cpp" />
     <ClCompile Include="diag\MultipleWindowTests.cpp" />
     <ClCompile Include="diag\CompositionGraphicsDevice.cpp" />
     <ClCompile Include="diag\ResolveResourceTests.cpp" />
@@ -130,9 +136,13 @@
     <ClCompile Include="diag\XamlDiagnosticsTestHelpers.cpp" />
     <ClCompile Include="diag\ElementStateChangedTests.cpp" />
     <ClCompile Include="diag\MemoryInfoTests.cpp" />
+    <ClCompile Include="diag\SetterTargetAndPropertyNameDiagnosticsTests.cpp" />
+    <ClCompile Include="diag\ResourceDictionaryDiagnosticsTests.cpp" />
+    <ClCompile Include="diag\XamlPredicateDiagnosticsTests.cpp" />
     <ClCompile Include="diag\Win32InteropTests.cpp" />
     <ClCompile Include="diag\StyleTests.cpp" />
     <ClCompile Include="diag\TrackerCollectionDiagnosticsIntegrationTests.cpp" />
+    <ClCompile Include="diag\XamlPredicateWrapperDiagnosticsIntegrationTests.cpp" />
     <ClCompile Include="ETW\InputEvents\PointerInputTests.cpp" />
     <ClCompile Include="ETW\InputEvents\TouchInputTests.cpp" />
     <ClCompile Include="ETW\InputEvents\DragInputTests.cpp" />
