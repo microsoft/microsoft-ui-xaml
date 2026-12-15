@@ -9,24 +9,20 @@ using Win8Xaml.CompilerProxies;
 namespace UnitTests
 {
     /// <summary>
-    /// Codegen tests for x:Bind paths that start at a named element with x:Load. The generated
-    /// Connect case (element loaded) has to update the bindings that read from the element even
-    /// when it is loaded after the bindings were initialized, for example by FindName in app code.
+    /// Codegen tests for x:Bind paths that start at a named element with x:Load. When app code
+    /// loads the element with FindName after the bindings were initialized, nothing else runs the
+    /// update that Connect queues. Connect runs before the parser sets the element's own properties,
+    /// so the update has to run once the element is built (when it is loaded), not in Connect,
+    /// or OneTime bindings (the x:Bind default) read default values.
     /// </summary>
     [TestClass]
     public class DeferredBindingSourceCodegenTests
     {
         private const string PropertyBinding =
             "<StackPanel><TextBox x:Name='Box' x:Load='False'/>" +
-            "<TextBlock Text='{x:Bind Box.Text, Mode=OneWay}'/></StackPanel>";
+            "<TextBlock Text='{x:Bind Box.Text, Mode=OneWay}'/>" +
+            "<TextBlock Text='{x:Bind Box.Text}'/></StackPanel>";
 
-        private const string FunctionBinding =
-            "<StackPanel><TextBox x:Name='Box' x:Load='False'/>" +
-            "<TextBlock Text='{x:Bind FormatTitle(Box.Text), Mode=OneWay}'/></StackPanel>";
-
-        private const string BoundLoadBinding =
-            "<StackPanel><TextBox x:Name='Box' x:Load='{x:Bind BoolProperty}'/>" +
-            "<TextBlock Text='{x:Bind Box.Text, Mode=OneTime}'/></StackPanel>";
 
         TestHelper _testHelper;
 
@@ -60,36 +56,16 @@ namespace UnitTests
                 String.Format("Generated code does not match '{0}':{1}{2}", pattern, Environment.NewLine, code));
         }
 
-        // Shared shape of the generated helper. It runs CompleteUpdate when nothing else would, and
-        // always queues the update again afterwards: Connect runs before the parser sets the
-        // element's own properties, so a OneTime binding is only right after the next CompleteUpdate.
-        private const string CSharpHelperStart =
-            @"private void UpdateUnloadableBindingSource\(global::System\.Action update\)\s*\{\s*" +
-            @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*" +
-            @"if \(!this\.initialized \|\| this\.boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*";
-
-        private const string CppHelperStart =
-            @"void UpdateUnloadableBindingSource\(std::function<void \(\)> update\)\s*\{\s*" +
-            @"this->UnloadableBindingSourcesToUpdate\.push_back\(update\);\s*" +
-            @"if \(!this->_isInitialized \|\| this->boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*";
-
-        private const string CppScopeExitStart =
-            @"struct ScopeExit \{ std::function<void \(\)> action; ~ScopeExit\(\) \{ action\(\); \} \} restore \{ \[&\]\(\)\s*\{\s*";
-
-        private const string CppScopeExitEnd =
-            @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*\} \};\s*" +
-            @"this->CompleteUpdate\(NOT_PHASED\);\s*\}";
-
         [TestMethod]
-        public void DeferredBindingSource_UpdatesWhenLoadedAfterInitialize_CSharp()
+        public void DeferredBindingSource_UpdatesWhenLoadedByAppCode_CSharp()
         {
             string code = GenerateBindings(PropertyBinding, CodeGenLanguage.CSharp);
 
-            // Loading Box hands its update to UpdateUnloadableBindingSource. Unloading still only
-            // queues it, because the page clears its Box field after the bindings are told.
+            // Realizing Box hands its update to UpdateUnloadableBindingSource. Unloading only queues
+            // it, as before.
             AssertGenerated(code,
                 @"case \d+: // [^\r\n]*\s*" +
-                @"this\.UpdateUnloadableBindingSource\(new global::System\.Action\(\(\) =>\s*\{\s*" +
+                @"this\.UpdateUnloadableBindingSource\(target, new global::System\.Action\(\(\) =>\s*\{\s*" +
                 @"this\.Update_Box\(this\.dataRoot\.Box, NOT_PHASED\);\s*\}\)\);\s*break;");
             AssertGenerated(code,
                 @"case \d+: // [^\r\n]*\s*\{\s*" +
@@ -98,120 +74,95 @@ namespace UnitTests
         }
 
         [TestMethod]
-        public void DeferredBindingSource_RequeuesUpdateForOneTimeBindings_CSharp()
+        public void DeferredBindingSource_RunsUpdateWhenElementIsLoaded_CSharp()
         {
             string code = GenerateBindings(PropertyBinding, CodeGenLanguage.CSharp);
 
-            AssertGenerated(code, CSharpHelperStart +
-                @"try\s*\{\s*this\.CompleteUpdate\(NOT_PHASED\);\s*\}\s*" +
-                @"finally\s*\{\s*this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*\}\s*\}");
+            // The update stays queued. CompleteUpdate does not run inside Connect, but when Box is
+            // loaded (also when it is collapsed), so the OneTime binding reads the value set in markup.
+            AssertGenerated(code,
+                @"private void UpdateUnloadableBindingSource\(object target, global::System\.Action update\)\s*\{\s*" +
+                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*" +
+                @"var element = target as global::Microsoft\.UI\.Xaml\.FrameworkElement;\s*" +
+                @"if \(!this\.initialized \|\| element == null\)\s*\{\s*return;\s*\}\s*" +
+                @"var weakThis = new global::System\.WeakReference<\w+>\(this\);\s*" +
+                @"global::Microsoft\.UI\.Xaml\.RoutedEventHandler loadedHandler = null;\s*" +
+                @"loadedHandler = \(sender, args\) =>\s*\{\s*" +
+                @"\(\(global::Microsoft\.UI\.Xaml\.FrameworkElement\)sender\)\.Loaded -= loadedHandler;\s*" +
+                @"\w+ owner;\s*" +
+                @"if \(weakThis\.TryGetTarget\(out owner\) && owner\.initialized\)\s*\{\s*" +
+                @"owner\.CompleteUpdate\(NOT_PHASED\);\s*\}\s*\};\s*" +
+                @"element\.Loaded \+= loadedHandler;\s*\}");
         }
 
         [TestMethod]
-        public void DeferredBindingSource_RunsFunctionBindingsWhenLoadedAfterInitialize_CSharp()
-        {
-            string code = GenerateBindings(FunctionBinding, CodeGenLanguage.CSharp);
-
-            // Function bindings that an update in progress already scheduled are kept for that
-            // update's CompleteUpdate, also when CompleteUpdate throws.
-            AssertGenerated(code, CSharpHelperStart +
-                @"var pendingFunctionBindings = this\.PendingFunctionBindings;\s*" +
-                @"this\.PendingFunctionBindings = new [^;]+;\s*" +
-                @"try\s*\{\s*this\.CompleteUpdate\(NOT_PHASED\);\s*\}\s*" +
-                @"finally\s*\{\s*this\.PendingFunctionBindings = pendingFunctionBindings;\s*" +
-                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*\}\s*\}");
-        }
-
-        [TestMethod]
-        public void DeferredBindingSource_RequeuesUpdateForOneTimeBindings_VisualBasic()
+        public void DeferredBindingSource_RunsUpdateWhenElementIsLoaded_VisualBasic()
         {
             string code = GenerateBindings(PropertyBinding, CodeGenLanguage.VisualBasic);
 
             AssertGenerated(code,
                 @"Case \d+: ' [^\r\n]*\s*" +
-                @"Me\.UpdateUnloadableBindingSource\(new Global\.System\.Action\(\s*Sub\(\)\s*" +
+                @"Me\.UpdateUnloadableBindingSource\(target, new Global\.System\.Action\(\s*Sub\(\)\s*" +
                 @"Me\.Update_Box\(Me\.dataRoot\.Box, NOT_PHASED\)\s*End Sub\s*\)\)");
             AssertGenerated(code,
-                @"Private Sub UpdateUnloadableBindingSource\(update As Global\.System\.Action\)\s*" +
+                @"Private Sub UpdateUnloadableBindingSource\(target As Global\.System\.Object, update As Global\.System\.Action\)\s*" +
                 @"Me\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\)\s*" +
-                @"If Not Me\.initialized OrElse Me\.boundLoadsInProgress > 0 Then\s*Return\s*End If\s*" +
-                @"Try\s*Me\.CompleteUpdate\(NOT_PHASED\)\s*" +
-                @"Finally\s*Me\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\)\s*End Try\s*End Sub");
+                @"Dim element As [\w\.]+\.FrameworkElement = TryCast\(target, [\w\.]+\.FrameworkElement\)\s*" +
+                @"If Not Me\.initialized OrElse element Is Nothing Then\s*Return\s*End If\s*" +
+                @"Dim weakThis As New Global\.System\.WeakReference\(Of \w+\)\(Me\)\s*" +
+                @"Dim loadedHandler As [\w\.]+\.RoutedEventHandler = Nothing\s*" +
+                @"loadedHandler = Sub\(sender As Global\.System\.Object, args As [\w\.]+\.RoutedEventArgs\)\s*" +
+                @"Dim loadedElement As [\w\.]+\.FrameworkElement = DirectCast\(sender, [\w\.]+\.FrameworkElement\)\s*" +
+                @"RemoveHandler loadedElement\.Loaded, loadedHandler\s*" +
+                @"Dim owner As \w+ = Nothing\s*" +
+                @"If weakThis\.TryGetTarget\(owner\) AndAlso owner\.initialized Then\s*" +
+                @"owner\.CompleteUpdate\(NOT_PHASED\)\s*End If\s*End Sub\s*" +
+                @"AddHandler element\.Loaded, loadedHandler\s*End Sub");
         }
 
         [TestMethod]
-        public void DeferredBindingSource_RequeuesUpdateForOneTimeBindings_CppCX()
+        public void DeferredBindingSource_RunsUpdateWhenElementIsLoaded_CppCX()
         {
             string code = GenerateBindings(PropertyBinding, CodeGenLanguage.Cpp);
 
             AssertGenerated(code,
                 @"case \d+: // [^\r\n]*\s*" +
-                @"this->UpdateUnloadableBindingSource\(\[this\]\(\)\s*\{\s*" +
+                @"this->UpdateUnloadableBindingSource\(__target, \[this\]\(\)\s*\{\s*" +
                 @"(this->)?Update_Box\([^;]*Box[^;]*, NOT_PHASED\);\s*\}\);");
-            AssertGenerated(code, CppHelperStart + CppScopeExitStart + CppScopeExitEnd);
+            AssertGenerated(code,
+                @"void UpdateUnloadableBindingSource\(::Platform::Object\^ target, std::function<void \(\)> update\)\s*\{\s*" +
+                @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*" +
+                @"auto element = dynamic_cast<[\w:]+::FrameworkElement\^>\(target\);\s*" +
+                @"if \(!this->_isInitialized \|\| element == nullptr\)\s*\{\s*return;\s*\}\s*" +
+                @"::Platform::WeakReference owner = this->owningXamlBindings;\s*" +
+                @"auto token = std::make_shared<::Windows::Foundation::EventRegistrationToken>\(\);\s*" +
+                @"\*token = element->Loaded \+= ref new [\w:]+::RoutedEventHandler\(\s*" +
+                @"\[this, owner, token\]\(::Platform::Object\^ sender, [\w:]+::RoutedEventArgs\^\)\s*\{\s*" +
+                @"safe_cast<[\w:]+::FrameworkElement\^>\(sender\)->Loaded -= \*token;\s*" +
+                @"if \(owner\.Resolve<::XamlBindingInfo::XamlBindings>\(\) != nullptr && this->_isInitialized\)\s*\{\s*" +
+                @"this->CompleteUpdate\(NOT_PHASED\);\s*\}\s*\}\);\s*\}");
         }
 
         [TestMethod]
-        public void DeferredBindingSource_RequeuesUpdateForOneTimeBindings_CppWinRT()
+        public void DeferredBindingSource_RunsUpdateWhenElementIsLoaded_CppWinRT()
         {
             string code = GenerateBindings(PropertyBinding, CodeGenLanguage.CppWinRT);
 
             AssertGenerated(code,
                 @"case \d+: // [^\r\n]*\s*\{\s*" +
-                @"this->UpdateUnloadableBindingSource\(\[this\]\(\)\s*\{\s*" +
+                @"this->UpdateUnloadableBindingSource\(target, \[this\]\(\)\s*\{\s*" +
                 @"(this->)?Update_Box\([^;]*Box\(\), NOT_PHASED\);\s*\}\);");
-            AssertGenerated(code, CppHelperStart + CppScopeExitStart + CppScopeExitEnd);
-        }
-
-        [TestMethod]
-        public void DeferredBindingSource_RunsFunctionBindingsWhenLoadedAfterInitialize_CppWinRT()
-        {
-            string code = GenerateBindings(FunctionBinding, CodeGenLanguage.CppWinRT);
-
-            AssertGenerated(code, CppHelperStart +
-                @"auto pendingFunctionBindings = std::move\(this->PendingFunctionBindings\);\s*" +
-                @"this->PendingFunctionBindings = [^;]+;\s*" +
-                CppScopeExitStart +
-                @"this->PendingFunctionBindings = std::move\(pendingFunctionBindings\);\s*" +
-                CppScopeExitEnd);
-        }
-
-        [TestMethod]
-        public void DeferredBindingSource_QueuesUpdateWhileBoundLoadRuns_CSharp()
-        {
-            string code = GenerateBindings(BoundLoadBinding, CodeGenLanguage.CSharp);
-
-            // A bound x:Load loads Box from inside a bindings update. Connect runs before the parser
-            // sets Box's own properties, so the update for Box has to stay queued until the
-            // CompleteUpdate of that update, which runs after FindName has built the element. The
-            // count is restored even if FindName or UnloadObject throws.
             AssertGenerated(code,
-                @"this\.boundLoadsInProgress\+\+;\s*try\s*\{\s*" +
-                @"if \(.+\)\s*\{\s*dataRoot\.FindName\(""Box""\);\s*\}\s*" +
-                @"else\s*\{\s*dataRoot\.UnloadObject\([^;]+\);\s*\}\s*" +
-                @"\}\s*finally\s*\{\s*this\.boundLoadsInProgress--;\s*\}");
-
-            // Bound x:Load updates queued before the call (for example for children of the element
-            // being built) are kept; only the ones queued by this CompleteUpdate run now.
-            AssertGenerated(code,
-                @"var unloadedElementsToUpdate = this\.UnloadedElementsToUpdate;\s*" +
-                @"this\.UnloadedElementsToUpdate = new [^;]+;\s*" +
-                @"try\s*\{\s*this\.CompleteUpdate\(NOT_PHASED\);\s*\}\s*" +
-                @"finally\s*\{\s*this\.UnloadedElementsToUpdate = unloadedElementsToUpdate;\s*" +
-                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*\}");
-        }
-
-        [TestMethod]
-        public void DeferredBindingSource_QueuesUpdateWhileBoundLoadRuns_CppWinRT()
-        {
-            string code = GenerateBindings(BoundLoadBinding, CodeGenLanguage.CppWinRT);
-
-            AssertGenerated(code,
-                @"\{\s*this->boundLoadsInProgress\+\+;\s*" +
-                @"struct BoundLoadScope \{ int& count; ~BoundLoadScope\(\) \{ count--; \} \} " +
-                @"boundLoadScope \{ this->boundLoadsInProgress \};\s*" +
-                @"if \(.+\)\s*\{\s*GetDataRoot\(\)\.FindName\(L""Box""\);\s*\}\s*" +
-                @"else\s*\{\s*[^;]*UnloadObject\([^;]+\);\s*\}\s*\}");
+                @"void UpdateUnloadableBindingSource\(IInspectable const& target, std::function<void \(\)> update\)\s*\{\s*" +
+                @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*" +
+                @"auto element = target\.try_as<[\w:]+::FrameworkElement>\(\);\s*" +
+                @"if \(!this->_isInitialized \|\| !element\)\s*\{\s*return;\s*\}\s*" +
+                @"std::weak_ptr<\w+> weakThis = this->shared_from_this\(\);\s*" +
+                @"auto token = std::make_shared<::winrt::event_token>\(\);\s*" +
+                @"\*token = element\.Loaded\(\[weakThis, token\]\(IInspectable const& sender, [\w:]+::RoutedEventArgs const&\)\s*\{\s*" +
+                @"sender\.as<[\w:]+::FrameworkElement>\(\)\.Loaded\(\*token\);\s*" +
+                @"if \(auto owner = weakThis\.lock\(\)\)\s*\{\s*" +
+                @"if \(owner->_isInitialized\)\s*\{\s*owner->CompleteUpdate\(NOT_PHASED\);\s*\}\s*\}\s*\}\);\s*\}");
         }
     }
 }

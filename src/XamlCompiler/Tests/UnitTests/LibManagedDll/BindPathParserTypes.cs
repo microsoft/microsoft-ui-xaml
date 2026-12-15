@@ -41,7 +41,6 @@ namespace LibManagedDll
         public string Value;
 
         public String StringProperty { get; set; }
-        public bool BoolProperty { get; set; }
         public String ReadOnlyStringProperty { get; }
         public String InitOnlyStringProperty { get; init; }
         public String PrivateSetStringProperty { get; private set; }
