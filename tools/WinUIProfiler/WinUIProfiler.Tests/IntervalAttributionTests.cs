@@ -23,7 +23,7 @@ using McpExpect = WinUIProfiler.Tests.Mcp.Expect;
 // Slow UI-thread ticks and regions attributed to sampled CPU, runtime phases and, from an ETL, scheduling.
 internal static class IntervalAttributionTests
 {
-    private enum CpuFixture { Sampled, NotStarted, NoProfile, NoInterval }
+    private enum CpuFixture { Sampled, NotStarted, NoProfile, NoInterval, Lossy, Compressed }
 
     private const int UiThread = 7;
     private const int OtherThread = 70;
@@ -45,15 +45,20 @@ internal static class IntervalAttributionTests
         {
             var path = WriteSession(Path.Combine(directory, "slow.sqlite"));
             var hashes = Hashes(path);
-            var (tick, clippedTick, region) = Ids(path);
+            var (tick, boundaryTick, region) = Ids(path);
             Tick(path, tick);
             Region(path, region);
-            Clipped(path, clippedTick);
+            Boundaries(path, boundaryTick);
+            StaleStarts(directory);
+            RegionRows(path);
+            CrossedTick(directory);
             Invalid(path);
             CpuLimits(directory, path, tick, region);
+            CpuNotes(directory);
+            Provisional(directory);
             SchedulingLimits(directory, path, tick);
             Cli(path, tick, region);
-            Presentation(directory, path, tick);
+            Presentation(directory, path, tick, boundaryTick);
             Check(Hashes(path).Zip(hashes).All(pair => pair.First.SequenceEqual(pair.Second)),
                 "Attribution must leave the session and CPU databases unchanged.");
             using (var context = new McpTestContext()) Mcp(context);
@@ -113,21 +118,145 @@ internal static class IntervalAttributionTests
             $"({result.ElapsedMilliseconds} ms, {result.Trigger}), {result.Cpu.Samples} samples, unphased {result.Unphased}; {Phases(result)}");
     }
 
-    // Occurrences cut at the interval's boundaries are kept, counted and noted rather than dropped or extended.
-    private static void Clipped(string path, long tick)
+    // Tick 1 lies inside an app marker phase that began before it and ended after it, and has one Arrange that ended after
+    // it; those keep their time, cut at the tick's boundaries. A Measure and a GPU wait stop without a recorded start, and a
+    // BlockOnGPU starts without a recorded stop: their time isn't known, so they're counted, not timed or added to waits.
+    private static void Boundaries(string path, long tick)
     {
-        var result = IntervalAttribution.Analyze(path, AttributionScope.Tick, tick);
+        var observed = new List<SessionQuery>();
+        IntervalAttributionResult result;
+        using (SessionQueries.Observe(observed.Add))
+        {
+            result = IntervalAttribution.Analyze(path, AttributionScope.Tick, tick);
+        }
+
         Check(result.ElapsedMilliseconds == 10 &&
-            result.Phases.Single(phase => phase.Name == "Arrange") is { ExclusiveMilliseconds: 5, Clipped: 1 } &&
-            result.Phases.Single(phase => phase.Name == "Measure") is { ExclusiveMilliseconds: 3, Clipped: 1, Samples: 1 } &&
-            result.Unphased.Milliseconds == 2 &&
-            result.Notes.Any(note => note.Contains("2 phase occurrences", StringComparison.Ordinal)),
-            $"A Stop without a Start and a Start without a Stop must be cut at the tick's boundaries: {Phases(result)}");
+            Phases(result) == "Contoso-App Session Work 1x 5/10 1 c1; Microsoft-Windows-XAML Arrange Work 1x 5/5 0 c1; " +
+                "Microsoft-Windows-XAML BlockOnGPU Wait 0x 0/0 0 u1; Microsoft-Windows-XAML Measure Work 0x 0/0 0 u1; " +
+                "Microsoft-Windows-XAML UIThreadWaitGPUWork Wait 0x 0/0 0 u1" &&
+            result.Unphased is { Milliseconds: 0, Samples: 0 } && result.RuntimeWaitMilliseconds == 0 &&
+            result.Notes.Any(note => note.Contains("2 phase occurrences began before the interval or ended after it", StringComparison.Ordinal)) &&
+            result.Notes.Any(note => note.Contains("3 phase occurrences in this interval had no recorded start or stop", StringComparison.Ordinal)),
+            $"Phases open across the tick's boundaries must keep their time, and unpaired ones must not be timed: {Phases(result)}");
+        // Only the phases that may have been open when the tick started are read from before it: the marker's start and the
+        // PerfXamlEvent operations, not the earlier ticks' balanced layout and template phases.
+        var before = observed.Single(query => query.Sql.Contains("+e.Qpc <", StringComparison.Ordinal));
+        Check(before.Rows == 3 && observed.Count(query => query.Sql.Contains("LIMIT 256", StringComparison.Ordinal)) >= 3,
+            $"Only candidate phases are read before the tick ({before.Rows} rows), and open ones after it: {before.Sql}");
+    }
+
+    // A recording that began inside a marker phase has a Stop before every Start, and overlapping occurrences make the last
+    // event before the tick a Stop: the phase open across the tick is still found. A Layout Start whose Stop was lost isn't
+    // reported in every later tick, and the stops of the phases open at the tick's end are looked for in a bounded number of
+    // their later events.
+    private static void StaleStarts(string directory)
+    {
+        var path = Path.Combine(directory, "stale.sqlite");
+        using (var writer = SessionWriter.Create(path, new(ProcessId, "AttributionTests", null, Frequency, 0, SessionCoverage.Trace)))
+        {
+            long sequence = 0;
+            void Store(double ms, string name, int opcode = 0, EventField[]? fields = null, MarkerProvider? marker = null) =>
+                writer.Process(++sequence, new(Q(ms), ms, ProcessId, UiThread, marker is null ? XamlProvider.Xaml : XamlProvider.Marker,
+                    opcode == 0 || marker is not null, name, opcode, fields ?? [], marker));
+            Store(10, "Session/Stop", 2, marker: Contoso);
+            Store(11, "Session/Start", 1, marker: Contoso);
+            Store(12, "Session/Start", 1, marker: Contoso);
+            Store(13, "Session/Stop", 2, marker: Contoso);
+            Store(14, "Layout/Start", 1);
+            Store(20, "Layout/Start", 1);
+            Store(22, "Layout/Stop", 2);
+            Store(30, "CoreServices_Frame", fields: [new("IsStart", true), new("FrameNumber", 0u)]);
+            Store(32, "Layout/Start", 1);
+            Store(34, "Layout/Stop", 2);
+            Store(38, "Layout/Start", 1);
+            Store(40, "CoreServices_Frame", fields: [new("IsStart", false), new("FrameNumber", 0u)]);
+            Store(45, "Session/Stop", 2, marker: Contoso);
+            for (var pair = 0; pair < 2000; pair++)
+            {
+                Store(50 + pair, "Layout/Start", 1);
+                Store(50.5 + pair, "Layout/Stop", 2);
+            }
+
+            writer.Close("End of trace", 0, 0);
+            Check(writer.Failure is null, $"Fixture writing failed: {writer.Failure}");
+        }
+
+        var observed = new List<SessionQuery>();
+        IntervalAttributionResult result;
+        using (SessionQueries.Observe(observed.Add))
+        {
+            result = IntervalAttribution.Analyze(path, AttributionScope.Tick, SessionFile.ReadFrames(path).Single().FrameId);
+        }
+
+        var lookAheads = observed.Count(query => query.Sql.Contains("LIMIT 256", StringComparison.Ordinal));
+        Check(result.Phases.Count == 2 &&
+            result.Phases.Single(phase => phase.Name == "Session") is
+                { Occurrences: 1, Clipped: 1, Unpaired: 0, ExclusiveMilliseconds: 8, InclusiveMilliseconds: 10 } &&
+            result.Phases.Single(phase => phase.Name == "Layout") is
+                { Occurrences: 1, Clipped: 0, Unpaired: 1, ExclusiveMilliseconds: 2 } &&
+            result.Unphased.Milliseconds == 0 &&
+            result.Notes.Any(note => note.Contains("1 phase occurrence in this interval had no recorded start or stop", StringComparison.Ordinal)) &&
+            result.Notes.Any(note => note.Contains("looked for in the next 1,024 of their events only", StringComparison.Ordinal)) &&
+            lookAheads <= 8,
+            $"The marker phase open across the tick must be found, the earlier lost Stop must not be reported, and the look-ahead " +
+            $"must be bounded ({lookAheads} batches): {Phases(result)}; {string.Join(" | ", result.Notes)}");
+    }
+
+    // The Frames tab attributes the region row it listed, checking its endpoints instead of reading the InterestingRows view.
+    private static void RegionRows(string path)
+    {
+        var row = SessionFile.ReadInterestingRows(path).Where(item => item.Type == InterestingRowType.Region)
+            .OrderBy(item => item.StartSeq).Last();
+        var observed = new List<SessionQuery>();
+        IntervalAttributionResult fromRow;
+        using (SessionQueries.Observe(observed.Add))
+        {
+            fromRow = IntervalAttribution.Analyze(path, row);
+        }
+
+        var byId = IntervalAttribution.Analyze(path, AttributionScope.Region, row.RegionId!.Value);
+        Check(!observed.Any(query => query.Sql.Contains("InterestingRows", StringComparison.Ordinal)) &&
+            fromRow.Id == row.RegionId && fromRow.ElapsedMilliseconds == byId.ElapsedMilliseconds &&
+            Phases(fromRow) == Phases(byId) && fromRow.Trigger == "Frame::Navigating" && fromRow.ElapsedMilliseconds == 10,
+            "A listed region row must give the same attribution as its ID without reading the InterestingRows view.");
+        foreach (var (stale, text) in new[]
+        {
+            (row with { StopSeq = row.StopSeq - 1 }, "doesn't end with a tick"),
+            (row with { ThreadId = OtherThread }, "doesn't end with a tick"),
+        })
+        {
+            ExpectInvalid(() => IntervalAttribution.Analyze(path, stale), text);
+        }
+
+        try
+        {
+            IntervalAttribution.Analyze(path, row with { Type = InterestingRowType.Frame });
+            throw new InvalidOperationException("Only a region row can be attributed.");
+        }
+        catch (ArgumentException)
+        {
+        }
+    }
+
+    // A trigger in a tick whose start wasn't recorded closes its region at the next complete tick. The region would then hold
+    // both ticks, so it's rejected, as compare-runs rejects it.
+    private static void CrossedTick(string directory)
+    {
+        var lost = WriteSession(Path.Combine(directory, "lost-tick-start.sqlite"), tickStartLost: true);
+        var region = SessionFile.ReadInterestingRows(lost).Where(row => row.Type == InterestingRowType.Region)
+            .OrderBy(row => row.StartSeq).Last();
+        Check(region.StopMilliseconds - region.StartMilliseconds > 50,
+            $"The fixture's region must reach the next complete tick: {region}");
+        ExpectInvalid(() => IntervalAttribution.Analyze(lost, AttributionScope.Region, region.RegionId!.Value),
+            "crosses a tick whose start wasn't recorded or was trimmed");
+        ExpectInvalid(() => IntervalAttribution.Analyze(lost, region), "crosses a tick whose start wasn't recorded or was trimmed");
+        var tick = SessionFile.ReadFrames(lost).Single(item => item.FrameNumber == 1).FrameId;
+        ExpectInvalid(() => IntervalAttribution.Analyze(lost, AttributionScope.Tick, tick), "no recorded start or end");
     }
 
     private static void Invalid(string path)
     {
-        var open = SessionFile.ReadFrames(path).Single(tick => tick.FrameNumber == 2).FrameId;
+        var open = SessionFile.ReadFrames(path).Single(tick => tick.FrameNumber == 3).FrameId;
         foreach (var (scope, id, text) in new[]
         {
             (AttributionScope.Tick, 999L, "Tick 999 was not found"),
@@ -198,20 +327,80 @@ internal static class IntervalAttributionTests
             { Availability: LatencyAvailability.Unavailable, Note: { } reason } && reason.Contains("couldn't be read", StringComparison.Ordinal),
             "An unreadable CPU database must not fail the event attribution.");
 
+        // Trimming records where it deleted the events, and the samples before them, in CompleteFromQpc.
         var trimmed = Copy(directory, path, "trimmed-cpu");
-        Update(SessionFile.CpuDatabasePath(trimmed), "UPDATE CpuSessionInfo SET Trimmed = 1; DELETE FROM CpuSamples WHERE Qpc < 102000");
+        Update(trimmed, $"UPDATE SessionInfo SET CompleteFromQpc = {Q(102.5)}");
         var partial = IntervalAttribution.Analyze(trimmed, AttributionScope.Tick, tick);
-        var firstKept = (SessionFile.ReadFrames(trimmed, tick).Single().StartMilliseconds!.Value + 2.5)
+        var cutoff = (SessionFile.ReadFrames(trimmed, tick).Single().StartMilliseconds!.Value + 2.5)
             .ToString("F3", CultureInfo.InvariantCulture);
         Check(partial.Cpu is { Availability: LatencyAvailability.Partial, Samples: 8 } &&
-            partial.Cpu.Note!.Contains($"Trimming deleted the CPU samples before {firstKept} ms", StringComparison.Ordinal),
-            $"Samples trimmed from inside the interval must make it partial: {partial.Cpu.Note}");
+            partial.Cpu.Note!.Contains($"Trimming deleted the CPU samples before {cutoff} ms", StringComparison.Ordinal),
+            $"A recorded cutoff inside the interval must make it partial: {partial.Cpu.Note}");
 
         var gone = Copy(directory, path, "gone-cpu");
-        Update(SessionFile.CpuDatabasePath(gone), "UPDATE CpuSessionInfo SET Trimmed = 1; DELETE FROM CpuSamples WHERE Qpc < 141000");
+        Update(gone, $"UPDATE SessionInfo SET CompleteFromQpc = {Q(141)}");
         Check(IntervalAttribution.Analyze(gone, AttributionScope.Region, region).Cpu is
             { Availability: LatencyAvailability.Unavailable, Samples: null, OnCpuMilliseconds: null },
-            "An interval before the first kept sample must not report zero CPU.");
+            "An interval before the recorded cutoff must not report zero CPU.");
+
+        // Trimming the samples alone keeps every sample from the first event kept, and records no cutoff: a tick the thread
+        // wasn't sampled in, before the first sample left, is still complete.
+        var idle = Copy(directory, path, "samples-trimmed");
+        Update(SessionFile.CpuDatabasePath(idle), $"UPDATE CpuSessionInfo SET Trimmed = 1; DELETE FROM CpuSamples WHERE Qpc < {Q(270)}");
+        var idleTick = SessionFile.ReadFrames(idle).Single(item => item.FrameNumber == 2).FrameId;
+        Check(IntervalAttribution.Analyze(idle, AttributionScope.Tick, idleTick).Cpu is
+            { Availability: LatencyAvailability.Available, Samples: 0, OnCpuMilliseconds: 0, Note: { } idleNote } &&
+            idleNote.Contains("wasn't observed running", StringComparison.Ordinal) &&
+            !idleNote.Contains("Trimming", StringComparison.Ordinal),
+            "Samples trimmed without a recorded cutoff must not make a later idle tick look trimmed.");
+    }
+
+    // What the recording noted about its sampling: lost or left-out samples make every interval partial; compressed stacks,
+    // which keep every sample with only its leaf frame, don't.
+    private static void CpuNotes(string directory)
+    {
+        var lossy = WriteSession(Path.Combine(directory, "lossy.sqlite"), CpuFixture.Lossy);
+        var (lossyTick, _, _) = Ids(lossy);
+        Check(IntervalAttribution.Analyze(lossy, AttributionScope.Tick, lossyTick).Cpu is
+            { Availability: LatencyAvailability.Partial, Samples: 9, Note: { } lossNote } &&
+            lossNote.Contains("noted incomplete CPU sampling: The kernel's ETW session lost 3 events", StringComparison.Ordinal),
+            "Sample loss the recording noted must make the CPU time partial.");
+        var compressed = WriteSession(Path.Combine(directory, "compressed.sqlite"), CpuFixture.Compressed);
+        var (compressedTick, _, _) = Ids(compressed);
+        Check(IntervalAttribution.Analyze(compressed, AttributionScope.Tick, compressedTick).Cpu is
+            { Availability: LatencyAvailability.Available, Samples: 9, Note: { } stackNote } &&
+            stackNote.Contains("only its leaf frame", StringComparison.Ordinal) &&
+            !stackNote.Contains("noted incomplete", StringComparison.Ordinal),
+            "Compressed stacks lose frames, not samples, so the CPU time stays available.");
+    }
+
+    // While the session is recorded the result is provisional: the sampling interval is stored when it ends.
+    private static void Provisional(string directory)
+    {
+        var path = Path.Combine(directory, "recording.sqlite");
+        using var writer = SessionWriter.Create(path, new(ProcessId, "AttributionTests", null, Frequency, 0, SessionCoverage.Trace));
+        var module = new SampledModule(ProcessId, @"C:\WinUIProfilerTests\Missing\Test.dll", ModuleBase, 0x10000, 0);
+        writer.Process(1, new(Q(100), 100, ProcessId, UiThread, XamlProvider.Xaml, true, "CoreServices_Frame", 0,
+            [new("IsStart", true), new("FrameNumber", 0u)]));
+        writer.Process(2, new(Q(101), 101, ProcessId, UiThread, XamlProvider.Xaml, false, "Layout/Start", 1, []));
+        writer.Process(3, new(Q(109), 109, ProcessId, UiThread, XamlProvider.Xaml, false, "Layout/Stop", 2, []));
+        writer.Process(4, new(Q(110), 110, ProcessId, UiThread, XamlProvider.Xaml, true, "CoreServices_Frame", 0,
+            [new("IsStart", false), new("FrameNumber", 0u)]));
+        writer.PostSample(new(Q(105), ProcessId, UiThread, [new(module, ModuleBase + 0x1000)]), wait: true);
+        Check(SpinWait.SpinUntil(() => writer.Status.StoredEvents == 4 && CpuProfileReader.ReadSampling(path)?.Samples == 1,
+            TimeSpan.FromSeconds(10)), "The recording must store its events and sample.");
+        var tick = SessionFile.ReadFrames(path).Single().FrameId;
+        var recording = IntervalAttribution.Analyze(path, AttributionScope.Tick, tick);
+        Check(recording is { Provisional: true, Cpu: { Availability: LatencyAvailability.Partial, Samples: 1, OnCpuMilliseconds: null } } &&
+            recording.Cpu.Note!.Contains("isn't known yet", StringComparison.Ordinal) &&
+            recording.Notes.Any(note => note.Contains("still being recorded", StringComparison.Ordinal)),
+            $"A tick attributed while the session records must say the result is provisional: {recording.Cpu.Note}");
+        writer.SetCpuSampling(new(1.0, false, 1, [module]), null);
+        writer.Close("End of trace", 0, 0);
+        var ended = IntervalAttribution.Analyze(path, AttributionScope.Tick, tick);
+        Check(ended is { Provisional: false, Cpu: { Availability: LatencyAvailability.Available, Samples: 1, OnCpuMilliseconds: 1 } } &&
+            !ended.Notes.Any(note => note.Contains("still being recorded", StringComparison.Ordinal)),
+            "Once the recording ends, the same tick's attribution is final.");
     }
 
     // CPU Precise reads only an existing ETL of an imported trace, and says why not otherwise.
@@ -284,7 +473,7 @@ internal static class IntervalAttributionTests
     }
 
     // The Frames tab's text, from the app's own string formats.
-    private static void Presentation(string directory, string path, long tick)
+    private static void Presentation(string directory, string path, long tick, long boundaryTick)
     {
         var resources = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "MetricResources.resw")).Root!
             .Elements("data").ToDictionary(item => item.Attribute("name")!.Value, item => item.Element("value")!.Value);
@@ -305,15 +494,21 @@ internal static class IntervalAttributionTests
             unsampled[1] == "UIThreadWaitGPUWork (runtime wait) · 10.000 ms exclusive (25%) · 10.000 ms inclusive · 1×" &&
             unsampled.Contains("Outside every phase · 6.000 ms (15%)"),
             $"Without samples the Frames tab must not show sampled CPU as zero:\n{string.Join('\n', unsampled)}");
+        var boundary = AttributionPresentation.Lines(IntervalAttribution.Analyze(path, AttributionScope.Tick, boundaryTick), Format);
+        Check(boundary.Contains("Measure · 0.000 ms exclusive (0%) · 0.000 ms sampled CPU · 0.000 ms inclusive · 0× · " +
+                "1 without a recorded start or stop") &&
+            boundary.Contains("Session · 5.000 ms exclusive (50%) · 1.000 ms sampled CPU · 10.000 ms inclusive · 1×"),
+            $"The Frames tab must say which phases had no recorded start or stop:\n{string.Join('\n', boundary)}");
     }
 
     // The MCP view reports the same attribution, and every statement it ran replays as listed, the CPU ones on the CPU database.
     private static void Mcp(McpTestContext context)
     {
         var path = WriteSession(Path.Combine(context.TempDirectory, "slow.sqlite"));
-        var (tick, _, region) = Ids(path);
+        var (tick, boundaryTick, region) = Ids(path);
         var result = ToolResults.Run(() => FrameTools.Frames(sessionPath: path, view: "attribution", tickId: tick));
         McpExpect.Equal("attribution", result.Text("view"), "The view");
+        McpExpect.True(result.IsNull("provisional"), "A closed session's attribution isn't provisional");
         McpExpect.Equal(40.0, result.Double("elapsedMs"), "The elapsed time");
         var cpu = result.Property("sampledCpu");
         McpExpect.Equal(9L, cpu.Long("samples"), "The tick's CPU samples");
@@ -334,6 +529,12 @@ internal static class IntervalAttributionTests
         McpExpect.Equal(8L, limited.Long("phases"), "All phases");
         HasNote(limited, "Only the 2 of 8 phases");
         QueryTests.CheckQueries(limited, "The region attribution");
+
+        var boundary = ToolResults.Run(() => FrameTools.Frames(sessionPath: path, view: "attribution", tickId: boundaryTick));
+        var measure = boundary.Items("listedPhases").Single(item => item.Text("name") == "Measure");
+        McpExpect.Equal(1L, measure.Long("unpaired"), "A stop without a recorded start");
+        McpExpect.Equal(0L, measure.Long("occurrences"), "Its timed occurrences");
+        QueryTests.CheckQueries(boundary, "The boundary tick's attribution");
 
         Contains(Error(() => FrameTools.Frames(sessionPath: path, view: "attribution")), "The error without an interval",
             "needs either tickId or regionId");
@@ -409,12 +610,13 @@ internal static class IntervalAttributionTests
         }
     }
 
-    // Tick 1 (100-140 ms on the events' clock) nests layout, templates, a GPU wait, a flyout operation and an app marker
-    // phase; region 1 starts at a navigation at 90 ms, the recording's time zero, with XAML parsing before the tick; tick 2
-    // (200-210 ms) has phases cut at both ends; tick 3 is still open. The UI thread's samples are 1 ms each, unless cpu
-    // stores the sampling as a recording does when its sampling didn't start, a trace has no CPU profile, or the sampling
-    // interval wasn't stored.
-    private static string WriteSession(string path, CpuFixture cpu = CpuFixture.Sampled)
+    // Tick 0 (100-140 ms on the events' clock) nests layout, templates, a GPU wait, a flyout operation and an app marker
+    // phase; region 1 starts at a navigation at 90 ms, the recording's time zero, with XAML parsing before the tick. Tick 1
+    // (200-210 ms), and the region its navigation starts, lie inside an app marker phase from 195 to 215 ms and have phases
+    // without a recorded start or stop and one that ends after the tick. Tick 2 (250-260 ms) has no phases; tick 3 is still
+    // open. The UI thread's samples are 1 ms each, unless cpu stores the sampling as a recording does when its sampling
+    // didn't start or lost events, a trace has no CPU profile or compressed stacks, or the sampling interval wasn't stored.
+    private static string WriteSession(string path, CpuFixture cpu = CpuFixture.Sampled, bool tickStartLost = false)
     {
         using var writer = SessionWriter.Create(path, new(ProcessId, "AttributionTests", null, Frequency, 0, SessionCoverage.Trace));
         long sequence = 0;
@@ -451,12 +653,19 @@ internal static class IntervalAttributionTests
         Store(138, "LoadData/Stop", 2, provider: XamlProvider.Marker, marker: Contoso);
         Store(140, "Frame/Stop", 2);
         Store(140, "CoreServices_Frame", fields: Frame(false, 0));
-        Store(200, "CoreServices_Frame", fields: Frame(true, 1));
+        Store(195, "Session/Start", 1, provider: XamlProvider.Marker, marker: Contoso);
+        if (!tickStartLost) Store(200, "CoreServices_Frame", fields: Frame(true, 1));
+        Store(201, "FrameNavigating");
         Store(203, "Measure/Stop", 2);
         Store(205, "Arrange/Start", 1);
+        Store(207, "BlockOnGPU/Start", 1);
+        Store(209, "UIThreadWaitGPUWork/Stop", 2);
         Store(210, "CoreServices_Frame", fields: Frame(false, 1));
         Store(212, "Arrange/Stop", 2);
-        Store(300, "CoreServices_Frame", fields: Frame(true, 2));
+        Store(215, "Session/Stop", 2, provider: XamlProvider.Marker, marker: Contoso);
+        Store(250, "CoreServices_Frame", fields: Frame(true, 2));
+        Store(260, "CoreServices_Frame", fields: Frame(false, 2));
+        Store(300, "CoreServices_Frame", fields: Frame(true, 3));
 
         var module = new SampledModule(ProcessId, @"C:\WinUIProfilerTests\Missing\Test.dll", ModuleBase, 0x10000, 0);
         CodeFrame At(ulong rva) => new(module, ModuleBase + rva);
@@ -478,25 +687,53 @@ internal static class IntervalAttributionTests
         Sample(139.5, UiThread, 0x1000);
         Sample(150, UiThread, 0x1000);
         Sample(201, UiThread, 0x1000);
+        Sample(280, UiThread, 0x1000);
         // As TargetConnection stores a sampling that couldn't start, and TraceReplay a trace without samples.
         if (cpu == CpuFixture.NotStarted) writer.SetCpuSampling(null, "CPU sampling needs an elevated (administrator) profiler.");
         else if (cpu == CpuFixture.NoInterval) writer.SetCpuSampling(null, null);
-        else writer.SetCpuSampling(new(1.0, false, samples, cpu == CpuFixture.NoProfile ? [] : [module]), null);
+        else
+        {
+            var summary = new CpuSamplingSummary(1.0, cpu == CpuFixture.Compressed, samples, cpu == CpuFixture.NoProfile ? [] : [module]);
+            writer.SetCpuSampling(summary, cpu switch
+            {
+                CpuFixture.Lossy => "The kernel's ETW session lost 3 events, so some CPU samples or their stacks are missing.",
+                CpuFixture.Compressed => StackSampleCollector.TraceNote(summary),
+                _ => null,
+            });
+        }
+
         writer.Close("End of trace", 0, 0);
         Check(writer.Failure is null, $"Fixture writing failed: {writer.Failure}");
         return path;
     }
 
-    private static (long Tick, long Clipped, long Region) Ids(string path)
+    private static (long Tick, long BoundaryTick, long Region) Ids(string path)
     {
         var ticks = SessionFile.ReadFrames(path);
         return (ticks.Single(tick => tick.FrameNumber == 0).FrameId, ticks.Single(tick => tick.FrameNumber == 1).FrameId,
-            SessionFile.ReadInterestingRows(path).Single(row => row.Type == InterestingRowType.Region).RegionId!.Value);
+            SessionFile.ReadInterestingRows(path).Where(row => row.Type == InterestingRowType.Region)
+                .OrderBy(row => row.StartSeq).First().RegionId!.Value);
     }
 
     private static string Phases(IntervalAttributionResult result) => string.Join("; ", result.Phases.Select(phase =>
         string.Create(CultureInfo.InvariantCulture, $"{phase.Provider} {phase.Name} {phase.Kind} {phase.Occurrences}x " +
-            $"{phase.ExclusiveMilliseconds:0.###}/{phase.InclusiveMilliseconds:0.###} {phase.Samples}")));
+            $"{phase.ExclusiveMilliseconds:0.###}/{phase.InclusiveMilliseconds:0.###} {phase.Samples}" +
+            $"{(phase.Clipped > 0 ? $" c{phase.Clipped}" : "")}{(phase.Unpaired > 0 ? $" u{phase.Unpaired}" : "")}")));
+
+    private static void ExpectInvalid(Action attribute, string text)
+    {
+        try
+        {
+            attribute();
+        }
+        catch (InvalidDataException error)
+        {
+            Check(error.Message.Contains(text, StringComparison.Ordinal), $"Unexpected rejection: {error.Message}");
+            return;
+        }
+
+        throw new InvalidOperationException($"Expected a rejection saying '{text}'.");
+    }
 
     private static string Frames(IReadOnlyList<CpuFrameSamples> frames) =>
         string.Join(" ", frames.Select(frame => $"{frame.Frame}={frame.Samples}"));

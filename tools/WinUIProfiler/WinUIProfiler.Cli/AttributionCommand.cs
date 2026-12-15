@@ -109,7 +109,8 @@ internal static class AttributionCommand
                 $"exclusive {Ms(phase.ExclusiveMilliseconds)} ms ({Percent(phase.ExclusiveMilliseconds, result.ElapsedMilliseconds)})" +
                 $"{Cpu(phase.Samples, phase.SampledCpuMilliseconds)}{Scheduled(phase.Scheduling)}, " +
                 $"inclusive {Ms(phase.InclusiveMilliseconds)} ms, {phase.Occurrences}x" +
-                (phase.Clipped > 0 ? $" ({phase.Clipped} cut at the interval's boundaries)" : ""));
+                (phase.Clipped > 0 ? $" ({phase.Clipped} cut at the interval's boundaries)" : "") +
+                (phase.Unpaired > 0 ? $", {phase.Unpaired} without a recorded start or stop" : ""));
         }
 
         if (result.Phases.Count > top)

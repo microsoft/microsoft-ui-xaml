@@ -616,12 +616,18 @@ internal static class FrameTools
         }
 
         var what = scope == AttributionScope.Tick
-            ? string.Create(CultureInfo.InvariantCulture, $"tick {id}'s start and end from the Frames table")
-            : string.Create(CultureInfo.InvariantCulture, $"region {id}'s start and stop events from the InterestingRows view");
+            ? string.Create(CultureInfo.InvariantCulture, $"tick {id}'s start and end events")
+            : string.Create(CultureInfo.InvariantCulture,
+                $"region {id} from the InterestingRows view, and checked its start and stop events and that no tick without a " +
+                $"recorded start ends inside it");
         var computed = $"Read {what}. Read UI thread {result.ThreadId}'s Start/Stop events of the XAML and marker providers " +
-            "between them, paired each Stop with the latest open Start of its phase, cut the interval at every start and stop, " +
-            "and gave each piece to the innermost open phase, summing each phase's exclusive time, the time outside every " +
-            "phase, and each phase's inclusive time with nested repeats counted once. " +
+            "between them; counted each phase's events before the interval from the type index, and read the thread's earlier " +
+            "events of the phases that may have been open when it started; paired each Stop with the latest open Start of its " +
+            "phase, and read on after the interval, up to 1,024 of each phase's events, for the stops of those still open at " +
+            "its end. Cut the interval at every start " +
+            "and stop, and gave each piece to the innermost open phase, summing each phase's exclusive time, the time outside " +
+            "every phase, and each phase's inclusive time with nested repeats counted once; an occurrence without a recorded " +
+            "start or stop is counted as unpaired, not timed. " +
             (cpu.Samples is not { } sampleCount
                 ? "Couldn't attribute CPU samples to it; sampledCpu.note says why."
                 : $"Read the thread's {EventJson.Count(sampleCount, "CPU sample", "CPU samples")} between them from the " +
@@ -639,6 +645,7 @@ internal static class FrameTools
             startMs = EventJson.Ms(result.StartMilliseconds),
             endMs = EventJson.Ms(result.EndMilliseconds),
             elapsedMs = EventJson.Ms(result.ElapsedMilliseconds),
+            provisional = result.Provisional ? true : (bool?)null,
             sampledCpu = new
             {
                 availability = cpu.Availability.ToString(),
@@ -658,6 +665,7 @@ internal static class FrameTools
                 kind = phase.Kind.ToString(),
                 occurrences = phase.Occurrences,
                 clipped = phase.Clipped > 0 ? phase.Clipped : (int?)null,
+                unpaired = phase.Unpaired > 0 ? phase.Unpaired : (int?)null,
                 exclusiveMs = EventJson.Ms(phase.ExclusiveMilliseconds),
                 inclusiveMs = EventJson.Ms(phase.InclusiveMilliseconds),
                 samples = phase.Samples,

@@ -148,13 +148,20 @@ Rules:
   is the rest, which is waiting, ready to run or between samples, not a wait
   reason. When `availability` is `Unavailable` (no samples recorded, or
   trimmed), the CPU time and every `samples` count are null: unknown, not
-  zero. Say so. A phase's `exclusiveMs` is the time it was the innermost
+  zero. Say so. `Partial` means some of the interval's samples may be missing
+  (trimmed, dropped or lost, as `note` says): treat its CPU time as a lower
+  bound. A phase's `exclusiveMs` is the time it was the innermost
   runtime Start/Stop phase open; the phases' `exclusiveMs` and
   `outsidePhases.ms` add up to the elapsed time, so never add `inclusiveMs`
   values together. A phase's exclusive time minus its `sampledCpuMs` is time
   it wasn't observed running. `kind` `Wait` phases (and `runtimeWaitMs`) are
-  waits the runtime itself reports, such as for the GPU. Time outside every
-  phase has no runtime event to explain it. For wait reasons and readying
+  waits the runtime itself reports, such as for the GPU. `clipped` counts a
+  phase's occurrences that began before the interval or ended after it, cut
+  at its boundaries; `unpaired` counts those whose start or stop wasn't
+  recorded, whose time is unknown and isn't in the phase's times. Time
+  outside every phase has no runtime event to explain it. `provisional: true`
+  means the session is still being recorded and the attribution can change;
+  ask again once the recording ends. For wait reasons and readying
   threads, pass on the note naming the CLI's `attribution --scheduling`,
   which reads the original ETL; the tools can't.
 - **Types.** An element's type is the nearest built-in type, so an app's own

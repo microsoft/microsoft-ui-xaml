@@ -32,9 +32,11 @@ public sealed record CpuProfile(CpuSamplingInfo Sampling, int? ThreadId, long Sa
     IReadOnlyList<CpuFrameSamples> Exclusive, IReadOnlyList<CpuFrameSamples> Inclusive, IReadOnlyList<CpuModuleSymbols> Modules);
 
 // One thread's CPU samples in an interval: each sample's QPC time, in order, and the frames with the most of them, exclusive
-// and inclusive. FirstKeptQpc is the earliest sample the file still has once trimming deleted older ones, else null.
+// and inclusive. KeptFromQpc is the recorded retention cutoff (SessionInfo.CompleteFromQpc) once trimming deleted older
+// events and, with them, the samples before it; null when nothing was trimmed. Trimming deletes other samples only from
+// before the first event the file keeps, which no interval starts before.
 internal sealed record CpuIntervalSamples(CpuSamplingInfo Sampling, IReadOnlyList<long> Qpcs,
-    IReadOnlyList<CpuFrameSamples> Exclusive, IReadOnlyList<CpuFrameSamples> Inclusive, long? FirstKeptQpc);
+    IReadOnlyList<CpuFrameSamples> Exclusive, IReadOnlyList<CpuFrameSamples> Inclusive, long? KeptFromQpc);
 
 // Reads a session's CPU database, for the CLI and the app. The same rows are in its views (HotFunctions,
 // CpuSampleDetails, CpuFrames) for any SQLite reader.
@@ -96,6 +98,7 @@ public static class CpuProfileReader
         CpuSamplingInfo sampling;
         string samplesPath;
         long? kept;
+        long? cutoff;
         using (var connection = SessionFile.Open(path, includeCpu: true))
         using (var transaction = connection.BeginTransaction(deferred: true))
         {
@@ -107,8 +110,10 @@ public static class CpuProfileReader
             sampling = info;
             var separate = Sql.Scalar(connection, "SELECT COUNT(*) FROM pragma_database_list WHERE name = 'cpu'", transaction) != 0;
             samplesPath = separate ? CpuSchema.PathFor(path) : path;
-            var cutoff = separate ? Sql.Scalar(connection, "SELECT CompleteFromQpc FROM main.SessionInfo", transaction) : 0;
-            kept = cutoff != 0 ? cutoff : null;
+            var completeFrom = Sql.Scalar(connection, "SELECT CompleteFromQpc FROM main.SessionInfo", transaction);
+            cutoff = completeFrom != 0 ? completeFrom : null;
+            // As the CPU database's read views filter them; an older inline file keeps its samples unfiltered.
+            kept = separate ? cutoff : null;
         }
 
         using var samples = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -171,19 +176,9 @@ public static class CpuProfileReader
             SessionQueries.Report(command, nodes.Count);
         }
 
-        // Trimming deletes the oldest samples: an interval before the first one kept lost its samples.
-        long? firstKept = null;
-        if (sampling.Note?.Contains(CpuSampleIndex.TrimmedNote, StringComparison.Ordinal) == true)
-        {
-            using var command = Command("SELECT MIN(Qpc) FROM CpuSamples WHERE $kept IS NULL OR Qpc >= $kept", [("$kept", kept)]);
-            var value = command.ExecuteScalar();
-            SessionQueries.Report(command, 1);
-            firstKept = value is long qpc ? qpc : null;
-        }
-
         var (_, exclusive, inclusive) = RankFrames(frames, nodes, [.. leafCounts.Select(pair => (pair.Key, pair.Value))],
             sampling.IntervalMs, top);
-        return new(sampling, qpcs, exclusive, inclusive, firstKept);
+        return new(sampling, qpcs, exclusive, inclusive, cutoff);
 
         SqliteCommand Command(string text, (string Name, object? Value)[] parameters)
         {

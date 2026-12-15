@@ -1326,8 +1326,13 @@ its start to its end (a region's from its trigger):
   running is waiting, ready to run or between samples, and samples don't say
   which. Without samples (an unelevated live session, or a trace without a
   CPU profile), or once trimming deleted the interval's, CPU time is
-  **Unavailable**, not zero; samples trimmed or dropped from part of it make
-  it **Partial**.
+  **Unavailable**, not zero. It's **Partial** when trimming deleted the
+  samples before a point inside the interval (the session's recorded cutoff),
+  when the recording dropped samples, or when it noted lost events, samples
+  left out or sampling that stopped early, since any interval may be missing
+  some; compressed stacks keep every sample, with only its leaf frame. While
+  the session is still being recorded, the sampling interval isn't stored
+  yet, so the CPU time is Partial until the recording ends.
 - **Runtime phases:** the runtime's Start/Stop tasks on the UI thread, such
   as `Layout`, `Measure`, `Arrange`, `ApplyTemplate`, `ParseXaml`,
   `EventCallback` or `RenderWalk` (opcodes 1 and 2 of the XAML providers and
@@ -1338,8 +1343,22 @@ its start to its end (a region's from its trigger):
   every phase** add up to the elapsed time, and its CPU samples are those
   taken then. Its **inclusive** time counts nested repeats, such as a
   recursive `ApplyTemplate`, once; don't add inclusive times together. A
+  phase already open when the interval started, such as an app marker phase
+  around a whole tick, counts: the thread's earlier events are read for the
+  phases whose starts and stops before the interval don't balance, found
+  from counts by event type rather than by reading every earlier event. A
   phase that began before the interval or ended after it is cut at its
-  boundaries and counted as cut. XAML's `Frame` task, which wraps every tick,
+  boundaries and counted as cut (**clipped**). A Stop without a recorded
+  Start, or a Start without a recorded Stop, as when events were lost or
+  trimmed or the recording ended first, is counted as **unpaired**: its time
+  isn't known, so it isn't attributed to the phase (or to the runtime waits)
+  and counts toward the enclosing phase or the time outside every phase. The
+  stops of the phases open at the interval's end are looked for in the next
+  1,024 of their events on the thread. A Start from before the interval whose
+  stop isn't found, such as one whose Stop was lost or written on another
+  thread, isn't known to be open, so it's left out rather than reported in
+  every later interval.
+  XAML's `Frame` task, which wraps every tick,
   isn't a phase, nor are the graphics and kernel providers' events, whose
   opcodes 1 and 2 begin and end lifetimes, nor other threads' events.
 - **Runtime-reported waits:** the time in phases in which the runtime says the
@@ -1358,6 +1377,14 @@ Time outside every phase has no runtime event to explain it, such as app code
 that isn't in a runtime callback, or a wait the runtime doesn't mark. A tick's
 events include those between the previous tick and this one, but its elapsed
 time doesn't; select the region of interest to include its trigger's work.
+A tick whose start event wasn't recorded or was trimmed can't be attributed,
+nor can a region that crosses one: its trigger's region closes at the next
+complete tick and would hold both ticks' time. The Frames tab attributes the
+region row it lists, checking the row's start and stop events against the
+file instead of reading the regions again. While a session is still being
+recorded the result is **provisional**: samples and events stored later can
+change it, so the Frames tab reads the selected interval again every second
+until the recording ends.
 The analysis reads the session file and its CPU database without changing
 either, and stores nothing.
 

@@ -63,6 +63,13 @@ public sealed partial class FramesView : UserControl
     private CancellationTokenSource? eventsRead;
     // The attribution of the selected tick or region being read, cancelled when the selection changes.
     private CancellationTokenSource? attributionRead;
+    // Reads the selected attribution again while it's provisional: the session is still recorded, so CPU samples, which a
+    // live session stores up to a few seconds late, and the sampling interval, stored when it ends, can still change it.
+    private readonly DispatcherQueueTimer attributionTimer;
+    // How many times the provisional attribution was read again since the connection stopped writing the file. A file
+    // whose recording never ended, after a crash, stays provisional, so the reads stop after a while.
+    private int provisionalChecks;
+    private const int MaxProvisionalChecks = 30;
 
     public FramesView()
     {
@@ -74,6 +81,9 @@ public sealed partial class FramesView : UserControl
         filterTimer.Interval = TimeSpan.FromMilliseconds(300);
         filterTimer.IsRepeating = false;
         filterTimer.Tick += (_, _) => ShowEvents(0);
+        attributionTimer = DispatcherQueue.CreateTimer();
+        attributionTimer.Interval = TimeSpan.FromSeconds(1);
+        attributionTimer.Tick += AttributionTimer_Tick;
         FrameList.ItemsSource = shownRows;
         // Hooked up after the first selection, which shows all ticks.
         ShowFilter.SelectedIndex = 0;
@@ -424,18 +434,22 @@ public sealed partial class FramesView : UserControl
     }
 
     // Shows where the selected tick's or region's time went on its UI thread, as the CLI's attribution command does: CPU
-    // samples, runtime phases and runtime-reported waits. Other interesting rows have no attribution.
-    private async void ShowAttribution()
+    // samples, runtime phases and runtime-reported waits. Other interesting rows have no attribution. A region is the row the
+    // list already read, so its endpoints are checked against the file instead of reading the InterestingRows view again.
+    // refresh reads a provisional result again, keeping the text shown until the new one is read.
+    private async void ShowAttribution(bool refresh = false)
     {
+        if (refresh && attributionRead is not null)
+        {
+            return;
+        }
+
         attributionRead?.Cancel();
-        (AttributionScope Scope, long Id)? interval = selected switch
+        var tick = (selected as FrameRow)?.Frame.FrameId;
+        var region = selected is InterestingRowItem { IsRegion: true, Row: var row } ? row : null;
+        if ((tick is null && region is null) || path is not { } file)
         {
-            FrameRow tick => (AttributionScope.Tick, tick.Frame.FrameId),
-            InterestingRowItem { IsRegion: true, Row.RegionId: { } region } => (AttributionScope.Region, region),
-            _ => null
-        };
-        if (interval is not { } chosen || path is not { } file)
-        {
+            attributionTimer.Stop();
             AttributionPanel.Visibility = Visibility.Collapsed;
             AttributionText.Text = "";
             return;
@@ -445,14 +459,30 @@ public sealed partial class FramesView : UserControl
         attributionRead = cancellation;
         var item = selected;
         AttributionPanel.Visibility = Visibility.Visible;
-        AttributionText.Text = Text("AttributionReading");
+        if (!refresh)
+        {
+            attributionTimer.Stop();
+            AttributionText.Text = Text("AttributionReading");
+        }
+
         try
         {
-            var result = await Task.Run(() => IntervalAttribution.Analyze(file, chosen.Scope, chosen.Id,
-                cancellationToken: cancellation.Token), cancellation.Token);
+            var result = await Task.Run(() => region is not null
+                ? IntervalAttribution.Analyze(file, region, cancellationToken: cancellation.Token)
+                : IntervalAttribution.Analyze(file, AttributionScope.Tick, tick!.Value, cancellationToken: cancellation.Token),
+                cancellation.Token);
             if (!cancellation.IsCancellationRequested && selected == item)
             {
                 AttributionText.Text = string.Join(Environment.NewLine, AttributionPresentation.Lines(result, Format));
+                if (!result.Provisional)
+                {
+                    attributionTimer.Stop();
+                }
+                else if (!attributionTimer.IsRunning)
+                {
+                    provisionalChecks = 0;
+                    attributionTimer.Start();
+                }
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -460,9 +490,11 @@ public sealed partial class FramesView : UserControl
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            // A tick still running, or one whose start was trimmed, has no interval to attribute.
+            // A tick still running, or one whose start was trimmed, has no interval to attribute. A tick that ends later is
+            // attributed then (Update).
             if (!cancellation.IsCancellationRequested && selected == item)
             {
+                attributionTimer.Stop();
                 AttributionText.Text = Format("AttributionFailedFormat", error.Message);
             }
         }
@@ -473,6 +505,23 @@ public sealed partial class FramesView : UserControl
                 attributionRead = null;
             }
         }
+    }
+
+    // Reads a provisional attribution again while the connection writes the file, and a while after, until the recording's
+    // end is stored and the result is final.
+    private void AttributionTimer_Tick(DispatcherQueueTimer sender, object args)
+    {
+        if (source?.Live == true)
+        {
+            provisionalChecks = 0;
+        }
+        else if (++provisionalChecks > MaxProvisionalChecks)
+        {
+            attributionTimer.Stop();
+            return;
+        }
+
+        ShowAttribution(refresh: true);
     }
 
     private void UpdateTitle()

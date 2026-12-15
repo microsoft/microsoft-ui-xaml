@@ -27,11 +27,12 @@ internal static class AttributionPresentation
         {
             var name = phase.Kind == RuntimePhaseKind.Wait ? format("AttributionWaitNameFormat", [phase.Name]) : phase.Name;
             var exclusive = phase.ExclusiveMilliseconds;
-            lines.Add(phase.SampledCpuMilliseconds is { } sampled
+            lines.Add((phase.SampledCpuMilliseconds is { } sampled
                 ? format("AttributionPhaseFormat", [name, exclusive, Percent(exclusive, elapsed), sampled, phase.InclusiveMilliseconds,
                     phase.Occurrences])
                 : format("AttributionPhaseNoCpuFormat", [name, exclusive, Percent(exclusive, elapsed), phase.InclusiveMilliseconds,
-                    phase.Occurrences]));
+                    phase.Occurrences])) +
+                (phase.Unpaired > 0 ? format("AttributionUnpairedFormat", [phase.Unpaired]) : ""));
         }
 
         if (result.Phases.Count > Phases)

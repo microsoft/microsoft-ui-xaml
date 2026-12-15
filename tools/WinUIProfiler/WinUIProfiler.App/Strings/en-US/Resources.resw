@@ -423,6 +423,7 @@
   <data name="AttributionWaitNameFormat" xml:space="preserve"><value>{0} (runtime wait)</value></data>
   <data name="AttributionPhaseFormat" xml:space="preserve"><value>{0} · {1:N3} ms exclusive ({2:N0}%) · {3:N3} ms sampled CPU · {4:N3} ms inclusive · {5:N0}×</value></data>
   <data name="AttributionPhaseNoCpuFormat" xml:space="preserve"><value>{0} · {1:N3} ms exclusive ({2:N0}%) · {3:N3} ms inclusive · {4:N0}×</value></data>
+  <data name="AttributionUnpairedFormat" xml:space="preserve"><value> · {0:N0} without a recorded start or stop</value></data>
   <data name="AttributionMorePhasesFormat" xml:space="preserve"><value>Other phases: {0:N0}, {1:N3} ms exclusive</value></data>
   <data name="AttributionOutsideFormat" xml:space="preserve"><value>Outside every phase · {0:N3} ms ({1:N0}%) · {2:N3} ms sampled CPU</value></data>
   <data name="AttributionOutsideNoCpuFormat" xml:space="preserve"><value>Outside every phase · {0:N3} ms ({1:N0}%)</value></data>
