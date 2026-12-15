@@ -412,8 +412,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Log.Comment("Rotating the mouse wheel one notch down");
                 InputHelper.RotateWheel(scrollPresenter31, -120);
-                double horizontalOffset = WaitForHorizontalOffset(offset => offset > 1.0);
+                WaitForHorizontalOffset(offset => offset > 1.0);
 
+                double horizontalOffset;
                 double verticalOffset;
                 float zoomFactor;
                 GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
@@ -423,11 +424,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Rotates the vertical mouse wheel over a RightToLeft ScrollView whose VerticalScrollMode is Disabled and verifies a notch down increases HorizontalOffset and a notch up decreases it (#10607).")]
+        [TestProperty("Description", "Rotates the vertical mouse wheel over a RightToLeft ScrollView whose VerticalScrollMode is Disabled and verifies a notch down increases HorizontalOffset and a notch up decreases it (#10607). Requires OS animations: only then does ScrollView scroll through InteractionTracker velocity, whose X axis is mirrored in RightToLeft.")]
         public void ScrollHorizontallyWithMouseWheelWhenVerticalScrollModeIsDisabledInRTL()
         {
             using (var setup = new TestSetupHelper(new[] { "ScrollView Tests", "navigateToSimpleContents" }))
             {
+                // With animations off, ScrollView scrolls with ScrollPresenter.ScrollBy, which uses HorizontalOffset
+                // directly in RightToLeft, so this scenario would not exercise the velocity mirroring.
+                if (!AreAppAnimationsEnabledOrLogSkip())
+                {
+                    return;
+                }
+
                 UIObject img32;
                 ScrollPresenter scrollPresenter32;
 
@@ -451,6 +459,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 GetScrollPresenterView(out horizontalOffset, out verticalOffset, out zoomFactor);
                 Verify.AreEqual(0.0, verticalOffset, "VerticalOffset stays 0");
             }
+        }
+
+        // Reads UISettings.AnimationsEnabled as seen by the test app (ScrollViewsWithSimpleContentsPage) and logs a skip
+        // when animations are off.
+        private bool AreAppAnimationsEnabledOrLogSkip()
+        {
+            new Button(FindElement.ById("btnGetAnimationsEnabled")).InvokeAndWait();
+            Wait.ForIdle();
+            string appAnimationsEnabled = new Edit(FindElement.ById("txtAnimationsEnabled")).Value;
+            Log.Comment("Test app UISettings.AnimationsEnabled: " + appAnimationsEnabled);
+
+            if (appAnimationsEnabled != "True")
+            {
+                Log.Warning("Skipping: the test app reports UISettings.AnimationsEnabled=" + appAnimationsEnabled + "; this scenario requires OS animations.");
+                return false;
+            }
+
+            return true;
         }
 
         // Polls the HorizontalOffset until it satisfies the predicate and stops changing, or about 5 seconds elapse.
