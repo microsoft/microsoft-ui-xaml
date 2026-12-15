@@ -428,6 +428,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // The search for selectable text visits the overflow, which has no RichTextBlock linked to it.
         auto info = PressF7(scene, true);
         if (!info.dialog) { return; }
+        VERIFY_ARE_EQUAL(3, info.contentChildren);
         ClickDialogButtonAndWaitForClose(scene, info.dialog, L"SecondaryButton");
     }
 
