@@ -1101,7 +1101,7 @@ namespace BindTestbed
                     }
                     case 32: // LoadAndCreateFromStringTests.xaml line 108
                     {
-                        this.UpdateUnloadableBindingSource(new global::System.Action(() =>
+                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
                         {
                             this.Update_innerMostNestedPanelStaticText(null, NOT_PHASED);
                         }));
@@ -1614,24 +1614,18 @@ namespace BindTestbed
 
             private void UpdateUnloadableBindingSource(global::System.Action update)
             {
+                this.UnloadableBindingSourcesToUpdate.Enqueue(update);
                 if (!this.initialized || this.boundLoadsInProgress > 0)
                 {
-                    this.UnloadableBindingSourcesToUpdate.Enqueue(update);
                     return;
                 }
                 var pendingFunctionBindings = this.PendingFunctionBindings;
                 this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                update();
-                while (this.PendingFunctionBindings.Count > 0)
-                {
-                    var functions = this.PendingFunctionBindings;
-                    this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                    foreach (var function in functions.Values)
-                    {
-                        function.Invoke(NOT_PHASED);
-                    }
-                }
+                var unloadedElementsToUpdate = this.UnloadedElementsToUpdate;
+                this.UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
+                this.CompleteUpdate(NOT_PHASED);
                 this.PendingFunctionBindings = pendingFunctionBindings;
+                this.UnloadedElementsToUpdate = unloadedElementsToUpdate;
             }
 
             // Update methods for each path node used in binding steps.

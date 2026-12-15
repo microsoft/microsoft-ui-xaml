@@ -1718,7 +1718,7 @@ this.Write(");\r\n");
                          Output_ApiInformationCall_Pop(element.ApiInformation, Indent.OneTab); 
                          } 
                          if (element.HasRootNamedElementStep) { 
-this.Write("                        this.UpdateUnloadableBindingSource(new global:" +
+this.Write("                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global:" +
         ":System.Action(() =>\r\n                        {\r\n");
 
                              PushIndent(Indent.FourTabs); 
@@ -3584,15 +3584,16 @@ this.Write(");\r\n");
 this.Write("            }\r\n");
 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
-         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, the update 
-         // is queued for CompleteUpdate, which runs after the element is built. Otherwise (FindName or UnloadObject 
-         // from app code) nothing else would run it, so it runs right away. 
+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a 
+         // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would 
+         // run the update, so this runs CompleteUpdate now. Function bindings and bound x:Load updates queued 
+         // before this call belong to the update in progress (or to the element being built) and are kept. 
 this.Write(@"
             private void UpdateUnloadableBindingSource(global::System.Action update)
             {
+                this.UnloadableBindingSourcesToUpdate.Enqueue(update);
                 if (!this.initialized || this.boundLoadsInProgress > 0)
                 {
-                    this.UnloadableBindingSourcesToUpdate.Enqueue(update);
                     return;
                 }
 ");
@@ -3603,23 +3604,27 @@ this.Write(@"                var pendingFunctionBindings = this.PendingFunctionB
 ");
 
          } 
-this.Write("                update();\r\n");
-
-         if (bindUniverse.HasFunctionBindings) { 
-this.Write(@"                while (this.PendingFunctionBindings.Count > 0)
-                {
-                    var functions = this.PendingFunctionBindings;
-                    this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                    foreach (var function in functions.Values)
-                    {
-                        function.Invoke(NOT_PHASED);
-                    }
-                }
-                this.PendingFunctionBindings = pendingFunctionBindings;
+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
+this.Write(@"                var unloadedElementsToUpdate = this.UnloadedElementsToUpdate;
+                this.UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 ");
 
          } 
-this.Write("            }\r\n");
+this.Write(@"                this.CompleteUpdate(NOT_PHASED);
+");
+
+         if (bindUniverse.HasFunctionBindings) { 
+this.Write(@"                this.PendingFunctionBindings = pendingFunctionBindings;
+");
+
+         } 
+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
+this.Write(@"                this.UnloadedElementsToUpdate = unloadedElementsToUpdate;
+");
+
+         } 
+this.Write(@"            }
+");
 
      } 
  } 

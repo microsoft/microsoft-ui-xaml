@@ -839,7 +839,7 @@ End Namespace
 <#+                         Output_ApiInformationCall_Pop(element.ApiInformation, Indent.OneTab); #>
 <#+                         } #>
 <#+                         if (element.HasRootNamedElementStep) { #>
-                        Me.UpdateUnloadableBindingSource(new Global.System.Action(
+                        Me.UnloadableBindingSourcesToUpdate.Enqueue(new Global.System.Action(
                         Sub()
 <#+                             PushIndent(Indent.FourTabs); #>
 <#+                             Output_Custom_Update_Call("Me", element.RootNamedElementStep, "Nothing", KnownStrings.NotPhased);#>
@@ -1702,29 +1702,30 @@ End Namespace
 <#+     } #>
             End Sub
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
-<#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, the update #>
-<#+         // is queued for CompleteUpdate, which runs after the element is built. Otherwise (FindName or UnloadObject #>
-<#+         // from app code) nothing else would run it, so it runs right away. #>
+<#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a #>
+<#+         // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would #>
+<#+         // run the update, so this runs CompleteUpdate now. Function bindings and bound x:Load updates queued #>
+<#+         // before this call belong to the update in progress (or to the element being built) and are kept. #>
 
             Private Sub UpdateUnloadableBindingSource(update As Global.System.Action)
+                Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
                 If Not Me.initialized OrElse Me.boundLoadsInProgress > 0 Then
-                    Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
                     Return
                 End If
 <#+         if (bindUniverse.HasFunctionBindings) { #>
                 Dim pendingFunctionBindings As Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate) = Me.PendingFunctionBindings
                 Me.PendingFunctionBindings = New Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate)()
 <#+         } #>
-                update()
+<#+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
+                Dim unloadedElementsToUpdate As Global.System.Collections.Generic.Queue(Of Global.System.Int32) = Me.UnloadedElementsToUpdate
+                Me.UnloadedElementsToUpdate = New Global.System.Collections.Generic.Queue(Of Global.System.Int32)()
+<#+         } #>
+                Me.CompleteUpdate(NOT_PHASED)
 <#+         if (bindUniverse.HasFunctionBindings) { #>
-                Do While Me.PendingFunctionBindings.Count > 0
-                    Dim functions As Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate) = Me.PendingFunctionBindings
-                    Me.PendingFunctionBindings = New Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate)()
-                    For Each func As InvokeFunctionDelegate In functions.Values
-                        func.Invoke(NOT_PHASED)
-                    Next
-                Loop
                 Me.PendingFunctionBindings = pendingFunctionBindings
+<#+         } #>
+<#+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
+                Me.UnloadedElementsToUpdate = unloadedElementsToUpdate
 <#+         } #>
             End Sub
 <#+     } #>

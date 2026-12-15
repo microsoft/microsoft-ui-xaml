@@ -597,7 +597,7 @@ public:
 <#+                 Output_ApiInformationCall_Pop(element.ApiInformation, Indent.OneTab); #>
 <#+                 } #>
 <#+                 if (element.HasRootNamedElementStep) { #>
-                this->UpdateUnloadableBindingSource([this]()
+                this->UnloadableBindingSourcesToUpdate.push_back([this]()
                 {
 <#+                     PushIndent(Indent.TwoTabs); #>
 <#+                     Output_Custom_Update_Call(element.RootNamedElementStep, "nullptr", KnownStrings.NotPhased);#>
@@ -1764,33 +1764,32 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+     } #>
     }
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
-<#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, the update #>
-<#+         // is queued for CompleteUpdate, which runs after the element is built. Otherwise (FindName or UnloadObject #>
-<#+         // from app code) nothing else would run it, so it runs right away. #>
+<#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a #>
+<#+         // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would #>
+<#+         // run the update, so this runs CompleteUpdate now. Function bindings and bound x:Load updates queued #>
+<#+         // before this call belong to the update in progress (or to the element being built) and are kept. #>
 
     void UpdateUnloadableBindingSource(std::function<void ()> update)
     {
+        this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
         if (!this->_isInitialized || this->boundLoadsInProgress > 0)
         {
-            this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
             return;
         }
 <#+         if (bindUniverse.HasFunctionBindings) { #>
         auto pendingFunctionBindings = std::move(this->PendingFunctionBindings);
         this->PendingFunctionBindings = std::map<::Platform::String^, std::function<void (int)>>();
 <#+         } #>
-        update();
+<#+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
+        auto unloadedElementsToUpdate = std::move(this->UnloadedElementsToUpdate);
+        this->UnloadedElementsToUpdate = std::list<int>();
+<#+         } #>
+        this->CompleteUpdate(NOT_PHASED);
 <#+         if (bindUniverse.HasFunctionBindings) { #>
-        while (!this->PendingFunctionBindings.empty())
-        {
-            auto functions = std::move(this->PendingFunctionBindings);
-            this->PendingFunctionBindings = std::map<::Platform::String^, std::function<void (int)>>();
-            for (auto& pair : functions)
-            {
-                pair.second(NOT_PHASED);
-            }
-        }
         this->PendingFunctionBindings = std::move(pendingFunctionBindings);
+<#+         } #>
+<#+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
+        this->UnloadedElementsToUpdate = std::move(unloadedElementsToUpdate);
 <#+         } #>
     }
 <#+     } #>

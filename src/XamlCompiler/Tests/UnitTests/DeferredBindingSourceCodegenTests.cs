@@ -10,9 +10,8 @@ namespace UnitTests
 {
     /// <summary>
     /// Codegen tests for x:Bind paths that start at a named element with x:Load. The generated
-    /// Connect (element loaded) and DisconnectUnloadedObject (element unloaded) cases have to
-    /// update the bindings that read from the element even when it is loaded or unloaded after
-    /// the bindings were initialized, for example by FindName or UnloadObject in app code.
+    /// Connect case (element loaded) has to update the bindings that read from the element even
+    /// when it is loaded after the bindings were initialized, for example by FindName in app code.
     /// </summary>
     [TestClass]
     public class DeferredBindingSourceCodegenTests
@@ -66,23 +65,24 @@ namespace UnitTests
         {
             string code = GenerateBindings(PropertyBinding, CodeGenLanguage.CSharp);
 
-            // Loading and unloading the element both hand the update for Box to the same method.
+            // Loading Box hands its update to UpdateUnloadableBindingSource. Unloading still only
+            // queues it, because the page clears its Box field after the bindings are told.
             AssertGenerated(code,
                 @"case \d+: // [^\r\n]*\s*" +
                 @"this\.UpdateUnloadableBindingSource\(new global::System\.Action\(\(\) =>\s*\{\s*" +
                 @"this\.Update_Box\(this\.dataRoot\.Box, NOT_PHASED\);\s*\}\)\);\s*break;");
             AssertGenerated(code,
                 @"case \d+: // [^\r\n]*\s*\{\s*" +
-                @"this\.UpdateUnloadableBindingSource\(new global::System\.Action\(\(\) =>\s*\{\s*" +
+                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(new global::System\.Action\(\(\) =>\s*\{\s*" +
                 @"this\.Update_Box\(null, NOT_PHASED\);\s*\}\)\);\s*break;");
 
-            // Before the bindings are initialized the update waits for CompleteUpdate, as before.
-            // After that nothing else would run it, so it has to run right away.
+            // Before the bindings are initialized, or while a bound x:Load runs, a CompleteUpdate
+            // follows. Otherwise nothing else would run the queued update, so CompleteUpdate runs now.
             AssertGenerated(code,
                 @"private void UpdateUnloadableBindingSource\(global::System\.Action update\)\s*\{\s*" +
-                @"if \(!this\.initialized \|\| this\.boundLoadsInProgress > 0\)\s*\{\s*" +
-                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*return;\s*\}\s*" +
-                @"update\(\);\s*\}");
+                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*" +
+                @"if \(!this\.initialized \|\| this\.boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*" +
+                @"this\.CompleteUpdate\(NOT_PHASED\);\s*\}");
         }
 
         [TestMethod]
@@ -90,21 +90,15 @@ namespace UnitTests
         {
             string code = GenerateBindings(FunctionBinding, CodeGenLanguage.CSharp);
 
-            // Function bindings that read from Box are only scheduled by Update_Box. They run with
-            // the update instead of waiting for the next CompleteUpdate, and function bindings that
-            // an update in progress already scheduled are kept for that update's CompleteUpdate.
+            // Function bindings that an update in progress already scheduled are kept for that
+            // update's CompleteUpdate; the ones scheduled by Update_Box run now.
             AssertGenerated(code,
                 @"private void UpdateUnloadableBindingSource\(global::System\.Action update\)\s*\{\s*" +
-                @"if \(!this\.initialized \|\| this\.boundLoadsInProgress > 0\)\s*\{\s*" +
-                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*return;\s*\}\s*" +
+                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*" +
+                @"if \(!this\.initialized \|\| this\.boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*" +
                 @"var pendingFunctionBindings = this\.PendingFunctionBindings;\s*" +
                 @"this\.PendingFunctionBindings = new [^;]+;\s*" +
-                @"update\(\);\s*" +
-                @"while \(this\.PendingFunctionBindings\.Count > 0\)\s*\{\s*" +
-                @"var functions = this\.PendingFunctionBindings;\s*" +
-                @"this\.PendingFunctionBindings = new [^;]+;\s*" +
-                @"foreach \(var function in functions\.Values\)\s*\{\s*" +
-                @"function\.Invoke\(NOT_PHASED\);\s*\}\s*\}\s*" +
+                @"this\.CompleteUpdate\(NOT_PHASED\);\s*" +
                 @"this\.PendingFunctionBindings = pendingFunctionBindings;\s*\}");
         }
 
@@ -118,13 +112,10 @@ namespace UnitTests
                 @"Me\.UpdateUnloadableBindingSource\(new Global\.System\.Action\(\s*Sub\(\)\s*" +
                 @"Me\.Update_Box\(Me\.dataRoot\.Box, NOT_PHASED\)\s*End Sub\s*\)\)");
             AssertGenerated(code,
-                @"Me\.UpdateUnloadableBindingSource\(new Global\.System\.Action\(\s*Sub\(\)\s*" +
-                @"Me\.Update_Box\(Nothing, NOT_PHASED\)\s*End Sub\s*\)\)");
-            AssertGenerated(code,
                 @"Private Sub UpdateUnloadableBindingSource\(update As Global\.System\.Action\)\s*" +
-                @"If Not Me\.initialized OrElse Me\.boundLoadsInProgress > 0 Then\s*" +
-                @"Me\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\)\s*Return\s*End If\s*" +
-                @"update\(\)\s*End Sub");
+                @"Me\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\)\s*" +
+                @"If Not Me\.initialized OrElse Me\.boundLoadsInProgress > 0 Then\s*Return\s*End If\s*" +
+                @"Me\.CompleteUpdate\(NOT_PHASED\)\s*End Sub");
         }
 
         [TestMethod]
@@ -137,13 +128,10 @@ namespace UnitTests
                 @"this->UpdateUnloadableBindingSource\(\[this\]\(\)\s*\{\s*" +
                 @"(this->)?Update_Box\([^;]*Box[^;]*, NOT_PHASED\);\s*\}\);");
             AssertGenerated(code,
-                @"this->UpdateUnloadableBindingSource\(\[this\]\(\)\s*\{\s*" +
-                @"(this->)?Update_Box\(nullptr, NOT_PHASED\);\s*\}\);");
-            AssertGenerated(code,
                 @"void UpdateUnloadableBindingSource\(std::function<void \(\)> update\)\s*\{\s*" +
-                @"if \(!this->_isInitialized \|\| (this->)?boundLoadsInProgress > 0\)\s*\{\s*" +
-                @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*return;\s*\}\s*" +
-                @"update\(\);\s*\}");
+                @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*" +
+                @"if \(!this->_isInitialized \|\| this->boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*" +
+                @"this->CompleteUpdate\(NOT_PHASED\);\s*\}");
         }
 
         [TestMethod]
@@ -156,13 +144,10 @@ namespace UnitTests
                 @"this->UpdateUnloadableBindingSource\(\[this\]\(\)\s*\{\s*" +
                 @"(this->)?Update_Box\([^;]*Box\(\), NOT_PHASED\);\s*\}\);");
             AssertGenerated(code,
-                @"this->UpdateUnloadableBindingSource\(\[this\]\(\)\s*\{\s*" +
-                @"(this->)?Update_Box\(nullptr, NOT_PHASED\);\s*\}\);");
-            AssertGenerated(code,
                 @"void UpdateUnloadableBindingSource\(std::function<void \(\)> update\)\s*\{\s*" +
-                @"if \(!this->_isInitialized \|\| (this->)?boundLoadsInProgress > 0\)\s*\{\s*" +
-                @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*return;\s*\}\s*" +
-                @"update\(\);\s*\}");
+                @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*" +
+                @"if \(!this->_isInitialized \|\| this->boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*" +
+                @"this->CompleteUpdate\(NOT_PHASED\);\s*\}");
         }
 
         [TestMethod]
@@ -172,17 +157,12 @@ namespace UnitTests
 
             AssertGenerated(code,
                 @"void UpdateUnloadableBindingSource\(std::function<void \(\)> update\)\s*\{\s*" +
-                @"if \(!this->_isInitialized \|\| (this->)?boundLoadsInProgress > 0\)\s*\{\s*" +
-                @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*return;\s*\}\s*" +
-                @"auto pendingFunctionBindings = std::move\(PendingFunctionBindings\);\s*" +
-                @"PendingFunctionBindings = [^;]+;\s*" +
-                @"update\(\);\s*" +
-                @"while \(!PendingFunctionBindings\.empty\(\)\)\s*\{\s*" +
-                @"auto functions = std::move\(PendingFunctionBindings\);\s*" +
-                @"PendingFunctionBindings = [^;]+;\s*" +
-                @"for \(auto& pair : functions\)\s*\{\s*" +
-                @"pair\.second\(NOT_PHASED\);\s*\}\s*\}\s*" +
-                @"PendingFunctionBindings = std::move\(pendingFunctionBindings\);\s*\}");
+                @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*" +
+                @"if \(!this->_isInitialized \|\| this->boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*" +
+                @"auto pendingFunctionBindings = std::move\(this->PendingFunctionBindings\);\s*" +
+                @"this->PendingFunctionBindings = [^;]+;\s*" +
+                @"this->CompleteUpdate\(NOT_PHASED\);\s*" +
+                @"this->PendingFunctionBindings = std::move\(pendingFunctionBindings\);\s*\}");
         }
 
         [TestMethod]
@@ -198,6 +178,14 @@ namespace UnitTests
                 @"if \(.+\)\s*\{\s*dataRoot\.FindName\(""Box""\);\s*\}\s*" +
                 @"else\s*\{\s*dataRoot\.UnloadObject\([^;]+\);\s*\}\s*" +
                 @"this\.boundLoadsInProgress--;");
+
+            // Bound x:Load updates queued before the call (for example for children of the element
+            // being built) are kept; only the ones queued by this CompleteUpdate run now.
+            AssertGenerated(code,
+                @"var unloadedElementsToUpdate = this\.UnloadedElementsToUpdate;\s*" +
+                @"this\.UnloadedElementsToUpdate = new [^;]+;\s*" +
+                @"this\.CompleteUpdate\(NOT_PHASED\);\s*" +
+                @"this\.UnloadedElementsToUpdate = unloadedElementsToUpdate;");
         }
 
         [TestMethod]

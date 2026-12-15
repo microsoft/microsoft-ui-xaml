@@ -1266,7 +1266,7 @@ namespace winrt::BindTestbed::implementation
                 break;
                 case 33: // LoadAndCreateFromStringTests.xaml line 107
                     {
-                    this->UpdateUnloadableBindingSource([this]()
+                    this->UnloadableBindingSourcesToUpdate.push_back([this]()
                     {
                         Update_innerMostNestedPanelStaticText(nullptr, NOT_PHASED);
                             });
@@ -1788,24 +1788,18 @@ namespace winrt::BindTestbed::implementation
 
         void UpdateUnloadableBindingSource(std::function<void ()> update)
         {
-            if (!this->_isInitialized || boundLoadsInProgress > 0)
+            this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+            if (!this->_isInitialized || this->boundLoadsInProgress > 0)
             {
-                this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
                 return;
             }
-            auto pendingFunctionBindings = std::move(PendingFunctionBindings);
-            PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
-            update();
-            while (!PendingFunctionBindings.empty())
-            {
-                auto functions = std::move(PendingFunctionBindings);
-                PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
-                for (auto& pair : functions)
-                {
-                    pair.second(NOT_PHASED);
-                }
-            }
-            PendingFunctionBindings = std::move(pendingFunctionBindings);
+            auto pendingFunctionBindings = std::move(this->PendingFunctionBindings);
+            this->PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
+            auto unloadedElementsToUpdate = std::move(this->UnloadedElementsToUpdate);
+            this->UnloadedElementsToUpdate = std::list<int>();
+            this->CompleteUpdate(NOT_PHASED);
+            this->PendingFunctionBindings = std::move(pendingFunctionBindings);
+            this->UnloadedElementsToUpdate = std::move(unloadedElementsToUpdate);
         }
 
         // Update methods for each path node used in binding steps.
