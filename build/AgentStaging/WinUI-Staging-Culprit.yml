@@ -2,8 +2,8 @@
 # Licensed under the MIT License.
 
 # WinUI-Staging-Culprit (WI-44, WI-43): culprit search for a staging (or promotion) incident. Ranks the suspects with the
-# deterministic Cortex winui-staging-culprit ranking (gim-home/winui-cortex), plans the probes (`agentstaging probe-plan
-# --ranked`) and queues WinUI-Staging-Probe runs for the first probe targets. The ranking only orders the probes; a
+# deterministic `agentstaging rank-suspects` heuristics, plans the probes (`agentstaging probe-plan --ranked`) and queues
+# WinUI-Staging-Probe runs for the first probe targets. The ranking only orders the probes; a
 # culprit is confirmed only by reproducing at its commit and not at its parent.
 
 trigger: none
@@ -30,14 +30,6 @@ parameters:
   type: number
   default: 3
 
-resources:
-  repositories:
-  - repository: cortex
-    type: github
-    name: gim-home/winui-cortex
-    endpoint: AgentStaging-Cortex
-    ref: refs/heads/main
-
 variables:
 - group: AgentStaging-Secrets
 - name: validationFile
@@ -60,32 +52,21 @@ jobs:
     fetchTags: true
     persistCredentials: true
 
-  - checkout: cortex
-    path: cortex
-    fetchDepth: 1
-    persistCredentials: false
-
   - template: Templates/WinUI-Staging-AgentStagingCli-Steps.yml
     parameters:
       extraEnv:
-        CORTEX_RANKED_FILE: $(rankedFile)
         STAGING_INCIDENT_ID: ${{ parameters.incidentId }}
         STAGING_LKG_SHA: ${{ parameters.lkgSha }}
         STAGING_FAILED_RUN_ID: ${{ parameters.runId }}
         STAGING_PROMOTION_PR: ${{ parameters.promotionPr }}
       scripts:
-      - displayName: 'Cortex culprit ranking'
+      - displayName: 'agentstaging rank-suspects'
         script: |
           python -m agentstaging --store "$(AgentStagingStore)" culprit-input --incident "${{ parameters.incidentId }}" --out "$(validationFile)"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $request = @{ validation_file = "$(validationFile)" } | ConvertTo-Json -Compress
-          $request | python -B "$(Pipeline.Workspace)/cortex/harness/orchestrator/workflows/staging-culprit/culprit.py" rank |
-            Set-Content -Path $env:CORTEX_RANKED_FILE -Encoding utf8
-          if ($LASTEXITCODE -ne 0) {
-            # An incomplete ranking never blocks probing; probe-plan falls back to window order.
-            Write-Host "##vso[task.logissue type=warning]Cortex culprit ranking incomplete: $(Get-Content $env:CORTEX_RANKED_FILE -Raw)"
-          }
-          Get-Content $env:CORTEX_RANKED_FILE
+          # An incomplete ranking never blocks probing; probe-plan falls back to window order.
+          python -m agentstaging rank-suspects --input "$(validationFile)" --out "$(rankedFile)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - displayName: 'agentstaging probe-plan'
         script: |
           python -m agentstaging --store "$(AgentStagingStore)" probe-plan --incident "${{ parameters.incidentId }}" --ranked "$(rankedFile)" --out "$(probeFile)"
