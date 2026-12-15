@@ -172,6 +172,22 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void ConvertBack_UnsetValueIsNotWrittenToObjectSource()
+        {
+            string code = GenerateBindings(
+                "<TextBox Text='{x:Bind ObjectProperty, Mode=TwoWay, Converter={StaticResource TextConverter}}'/>",
+                CodeGenLanguage.CSharp);
+
+            // UnsetValue can be cast to object, but writing it would store the sentinel in a plain
+            // property, so ConvertBack is checked for every source type.
+            AssertGenerated(code,
+                @"object (obj\d+_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult) = this\.LookupConverter\(""TextConverter""\)\.ConvertBack\(this\.obj\d+\.Text, typeof\([^()]*\), null, null\);\s*" +
+                @"if \(\1 != global::Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue\)\s*\{\s*" +
+                @"[^;{}]*ObjectProperty = \([^()]*\)\1;\s*" +
+                @"\}");
+        }
+
+        [TestMethod]
         public void ConvertBack_UnsetValueIsNotWrittenToSource_CppWinRT()
         {
             string code = GenerateBindings(
