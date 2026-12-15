@@ -343,6 +343,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
       }
       if (bindStep is RootStep) { 
           Output_Update_Steps(false, bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");
+          // Native code has no field for the root element, so steps that start at it are updated with the data root.
+          Output_Update_Steps(false, bindUniverse.BindPathSteps.Values.Where(s => s is RootNamedElementStep namedStep && namedStep.IsDataRootElement), false, "phase");
           if (bindUniverse.NeedsCompleteUpdate) { 
             this.Write("            CompleteUpdate(phase);\r\n");
           }
