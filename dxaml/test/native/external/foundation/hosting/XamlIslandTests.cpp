@@ -296,6 +296,7 @@ bool XamlIslandTests::ClassSetup()
 
 bool XamlIslandTests::ClassCleanup()
 {
+    ReleaseSharedXamlIslandTestApplication();
     if (m_mtaUsageCookie)
     {
         VERIFY_SUCCEEDED(::CoDecrementMTAUsage(m_mtaUsageCookie));
@@ -1864,7 +1865,7 @@ void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
     testHelper.EnsureAppOnCurrentThread(RO_INIT_MULTITHREADED);
 
     auto uiThread = RunOnNewThread([this]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_MULTITHREADED);
 
         HWND hwnd1 = this->CreateHwnd(1);
 
@@ -1880,6 +1881,7 @@ void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
                 auto dwxs = CreateDesktopWindowXamlSource(hwnd1, L"Button number 1", IslandSceneKind::WithNumberBox);
 
                 DrainMessageQueue();
+                ClearFlag(j);
 
                 DispatcherQueueTimer^ dqTimer {dqc->DispatcherQueue->CreateTimer()};
                 ::Windows::Foundation::TimeSpan timeSpan{};
@@ -1887,9 +1889,9 @@ void XamlIslandTests::IslandWithMuxcDoesntPoisonThread()
                 dqTimer->Interval = timeSpan;
                 dqTimer->Tick += ref new ::Windows::Foundation::TypedEventHandler<
                     DispatcherQueueTimer^,Platform::Object^>(
-                        [hwnd1,j,&dqTimer,this](DispatcherQueueTimer^,Platform::Object^)
+                        [hwnd1,j,this](DispatcherQueueTimer^ sender,Platform::Object^)
                         {
-                            dqTimer->Stop();
+                            sender->Stop();
                             LOG_OUTPUT(L"  > Tick event fired.");
                             SetFlagAndPokeHwnd(j, hwnd1);
                         });
@@ -1984,8 +1986,12 @@ void XamlIslandTests::IslandsWithSuddenShutdown()
 
 void XamlIslandTests::ShutdownWithLeakDetection()
 {
-    XamlIslandTestHelper testHelper(this);
-    testHelper.EnsureAppOnCurrentThread(RO_INIT_MULTITHREADED);
+    // This isolated test calls PerformProcessWideLeakDetection (which simulates DLL detach and deletes
+    // FrameworkApplication's static lock), so keep the Application uncached and clean up MUXC before detach.
+    ScopedRoInitialize roInit(RO_INIT_MULTITHREADED);
+    auto testThreadDqc = DispatcherQueueController::CreateOnCurrentThread();
+    auto app = ref new XamlIslandTests_ApplicationWithMuxc();
+    auto testThreadWxm = WindowsXamlManager::InitializeForCurrentThread();
 
     HWND hwnd1 {NULL};
     DispatcherQueueController^ dqc;
@@ -1996,7 +2002,7 @@ void XamlIslandTests::ShutdownWithLeakDetection()
 
     auto uiThread = RunOnNewThread([&]()
     {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_MULTITHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_MULTITHREADED);
 
         hwnd1 = this->CreateHwnd(1);
 
@@ -2049,7 +2055,11 @@ void XamlIslandTests::ShutdownWithLeakDetection()
     // TODO: Fix XAML Resources per-thread leak for islands apps
     Application::Current->Resources = nullptr;
 
-    testHelper.Close();
+    testThreadDqc->ShutdownQueue();
+    testThreadWxm = nullptr;
+    app->CleanupForLeakDetection();
+    app = nullptr;
+    testThreadDqc = nullptr;
 
     Microsoft::UI::Xaml::DxamlCoreTestHooks::PerformProcessWideLeakDetection(20 /*max stacks to show*/);
 
@@ -3059,7 +3069,7 @@ namespace
 void XamlIslandTests::NavigateFocusDirectionalUsesHintRect()
 {
     XamlIslandTestHelper testHelper(this);
-    testHelper.StartAppOnCurrentThread();
+    testHelper.EnsureAppOnCurrentThread();
 
     auto ih = IslandHelper::CreateOnNewUIThreadAndNewWindow(m_windowClassAtom);
 

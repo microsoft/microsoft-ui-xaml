@@ -297,6 +297,7 @@ bool WindowlessXamlIslandTests::ClassSetup()
 
 bool WindowlessXamlIslandTests::ClassCleanup()
 {
+    ReleaseSharedXamlIslandTestApplication();
     if (m_mtaUsageCookie)
     {
         VERIFY_SUCCEEDED(::CoDecrementMTAUsage(m_mtaUsageCookie));

@@ -120,17 +120,26 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(ReinitializeXamlIslandOnUIThread_DefaultApplication_NoReferenceToApplication)
+       TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
        TEST_METHOD_PROPERTY(L"TestPass:MaxOSVer", WINDOWS_OS_VERSION_22H2) // This test is currently failing on 23h2.
     END_TEST_METHOD()
     BEGIN_TEST_METHOD(ReinitializeXamlIslandOnUIThread_DefaultApplication_KeepApplicationAlive)
+       TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
        TEST_METHOD_PROPERTY(L"TestPass:MaxOSVer", WINDOWS_OS_VERSION_22H2) // This test is currently failing on 23h2.
     END_TEST_METHOD()
-    TEST_METHOD(ReinitializeXamlIslandOnUIThread_CustomApplication_NoReferenceToApplication_v1Shutdown)
+    BEGIN_TEST_METHOD(ReinitializeXamlIslandOnUIThread_CustomApplication_NoReferenceToApplication_v1Shutdown)
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+    END_TEST_METHOD()
     BEGIN_TEST_METHOD(ReinitializeXamlIslandOnUIThread_CustomApplication_NoReferenceToApplication)
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         TEST_METHOD_PROPERTY(L"TestPass:MaxOSVer", WINDOWS_OS_VERSION_22H2) // This test is currently failing on 23h2.
     END_TEST_METHOD()
-    TEST_METHOD(ReinitializeXamlIslandOnUIThread_CustomApplication_KeepApplicationAlive_v1Shutdown)
-    TEST_METHOD(ReinitializeXamlIslandOnUIThread_CustomApplication_KeepApplicationAlive)
+    BEGIN_TEST_METHOD(ReinitializeXamlIslandOnUIThread_CustomApplication_KeepApplicationAlive_v1Shutdown)
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+    END_TEST_METHOD()
+    BEGIN_TEST_METHOD(ReinitializeXamlIslandOnUIThread_CustomApplication_KeepApplicationAlive)
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+    END_TEST_METHOD()
 
     TEST_METHOD(IslandSystemBackdrop)
     TEST_METHOD(IslandSystemBackdropBeforeContent)
@@ -240,6 +249,7 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(ValidateCallbackErrorPropagatesInDesktopApp)
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         TEST_METHOD_PROPERTY(L"Description", L"Verify that an app callback failure in Application.Start propagates as an error return instead of fail-fasting inside WinUI.")
     END_TEST_METHOD()
 

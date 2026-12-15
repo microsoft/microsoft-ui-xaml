@@ -46,6 +46,21 @@ public:
         return m_metadataProvider->GetXmlnsDefinitions();
     }
 
+    // Only for isolated tests that simulate DLL detach via PerformProcessWideLeakDetection.
+    void CleanupForLeakDetection()
+    {
+        m_metadataProvider = nullptr;
+        if (HMODULE hModuleMuxc = GetModuleHandle(L"Microsoft.UI.Xaml.Controls.dll"))
+        {
+            typedef void(__stdcall* PfnDeinitializeMUXC)();
+            if (auto pfnDeinitializeMUXC = reinterpret_cast<PfnDeinitializeMUXC>(GetProcAddress(hModuleMuxc, "DeinitializeMUXC")))
+            {
+                LOG_OUTPUT(L"  > Call DeinitializeMUXC.");
+                pfnDeinitializeMUXC();
+            }
+        }
+    }
+
     static bool DidDestructorRun()
     {
         return s_didDestructorRun;
@@ -57,9 +72,15 @@ private:
     inline static bool s_didDestructorRun {false};
 };
 
-inline XamlIslandTests_ApplicationWithMuxc^ EnsureXamlIslandTestApplication()
+inline Microsoft::WRL::ComPtr<IInspectable>& SharedXamlIslandTestApplicationStorage()
 {
     static Microsoft::WRL::ComPtr<IInspectable> application;
+    return application;
+}
+
+inline XamlIslandTests_ApplicationWithMuxc^ EnsureXamlIslandTestApplication()
+{
+    auto& application = SharedXamlIslandTestApplicationStorage();
     if (!application)
     {
         LOG_OUTPUT(L"> Creating shared Application object...");
@@ -70,6 +91,11 @@ inline XamlIslandTests_ApplicationWithMuxc^ EnsureXamlIslandTestApplication()
 
     LOG_OUTPUT(L"> Reusing shared Application object...");
     return safe_cast<XamlIslandTests_ApplicationWithMuxc^>(ToObject(application.Get()));
+}
+
+inline void ReleaseSharedXamlIslandTestApplication()
+{
+    SharedXamlIslandTestApplicationStorage().Reset();
 }
 
 inline void VerifyCurrentXamlIslandTestApplication(XamlIslandTests_ApplicationWithMuxc^ application)
