@@ -106,7 +106,7 @@ def window(base: str, head: str, cwd=None) -> list:
 # ---------------------------------------------------------------- actions
 
 
-PROMOTION_PIPELINE_ID = int(os.environ.get("WINUI_PR_PIPELINE_ID", "195405"))
+PROMOTION_PIPELINE_ID = int(os.environ["WINUI_PR_PIPELINE_ID"]) if os.environ.get("WINUI_PR_PIPELINE_ID", "").isdigit() else None
 
 
 def _executor(args, store=None, owners=None, now=None):
@@ -491,7 +491,8 @@ def cmd_promotion_monitor(args):
                    "mergeable": pr.get("mergeable"), "headSha": pr["head"]["sha"],
                    "expectedHeadSha": record.get("expectedHeadSha", ""), "openedAt": record.get("openedAt", ""),
                    "checks": github.list_check_conclusions(pr["head"]["sha"])}
-        runs = ado.builds_with_jobs(PROMOTION_PIPELINE_ID, f"refs/pull/{record['pr']}/merge") if ado else []
+        runs = (ado.builds_with_jobs(PROMOTION_PIPELINE_ID, f"refs/pull/{record['pr']}/merge")
+                if ado and PROMOTION_PIPELINE_ID else [])
         _enrich_runs(ado, runs)
         record = dict(record, mainStatus=main_status, promotionAttempts=load_state(store).promotionAttempts)
         if not record.get("promotion"):
@@ -534,7 +535,9 @@ def _main_status(ado):
     """Health of main from the latest completed run of the main CI pipeline (default WinUI-Nightly)."""
     if ado is None:
         return {"failingTests": [], "green": True}
-    definition = int(os.environ.get("MAIN_STATUS_PIPELINE_ID", "106504"))
+    if not os.environ.get("MAIN_STATUS_PIPELINE_ID", "").isdigit():
+        return {"failingTests": [], "green": True}
+    definition = int(os.environ["MAIN_STATUS_PIPELINE_ID"])
     builds = [b for b in ado.list_builds(definition, MAIN_BRANCH, 5) if b.get("status") == "completed"]
     if not builds:
         return {"failingTests": [], "green": True}

@@ -81,7 +81,10 @@ class AdoAreaPathTests(unittest.TestCase):
         tests = {"defaultAdoAreaPath": "Default", "areas": {"A": {"adoAreaPath": "A\\Path"}, "B": {}}}
         self.assertEqual(ado_area_path(["B", "A"], tests), "A\\Path")
         self.assertEqual(ado_area_path(["Z"], tests), "Default")
-        self.assertEqual(ado_area_path([], AREA_TESTS), AREA_TESTS["defaultAdoAreaPath"])
+        from unittest import mock
+
+        with mock.patch.dict("os.environ", {"ADO_AREA_PATH": "Env\\Path"}):
+            self.assertEqual(ado_area_path([], {"defaultAdoAreaPath": ""}), "Env\\Path")
 
 
 def _test_classes(folder) -> set:

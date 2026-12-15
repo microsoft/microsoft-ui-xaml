@@ -133,7 +133,7 @@ class Executor:
 
     def _default_area(self):
         from . import config
-        return config.load_area_tests().get("defaultAdoAreaPath", "")
+        return config.load_area_tests().get("defaultAdoAreaPath", "") or os.environ.get("ADO_AREA_PATH", "")
 
     def _update_status_comment(self, action):
         if not self.github or not action.get("pr"):

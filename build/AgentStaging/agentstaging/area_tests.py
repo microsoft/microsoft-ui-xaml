@@ -66,11 +66,15 @@ def selectors_for_files(files, area_owners, area_tests) -> list:
 
 
 def ado_area_path(areas, area_tests) -> str:
-    """The first area's adoAreaPath, else defaultAdoAreaPath."""
+    """The first area's adoAreaPath, else defaultAdoAreaPath, else the ADO_AREA_PATH environment variable.
+
+    Real ADO area paths are internal, so the public config leaves them empty and pipelines set ADO_AREA_PATH."""
     area_tests = area_tests or {}
     configured = area_tests.get("areas") or {}
     for area_id in areas or []:
         path = (configured.get(area_id) or {}).get("adoAreaPath")
         if path:
             return path
-    return area_tests.get("defaultAdoAreaPath", "")
+    import os
+
+    return area_tests.get("defaultAdoAreaPath", "") or os.environ.get("ADO_AREA_PATH", "")

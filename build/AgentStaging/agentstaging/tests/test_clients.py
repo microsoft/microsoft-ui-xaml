@@ -115,8 +115,8 @@ class GitHubTests(unittest.TestCase):
 class AzureDevOpsTests(unittest.TestCase):
     def setUp(self):
         self.opener = FakeOpener()
-        self.ado = AzureDevOps("microsoft", "WinUI Project", "pat", opener=self.opener)
-        self.base = "https://dev.azure.com/microsoft/WinUI%20Project/_apis"
+        self.ado = AzureDevOps("contoso", "WinUI Project", "pat", opener=self.opener)
+        self.base = "https://dev.azure.com/contoso/WinUI%20Project/_apis"
 
     def test_work_items(self):
         patch = [{"op": "add", "path": "/fields/System.Title", "value": "x"}]
@@ -132,18 +132,18 @@ class AzureDevOpsTests(unittest.TestCase):
     def test_builds(self):
         self.opener.responses = [{"id": 1}, {"value": [{"id": 2}]}, {"id": 3}, {}, {"value": [{"outcome": "Failed"}]}]
         self.ado.get_build(1)
-        self.assertEqual(self.ado.list_builds(195405, "staging/agentic_signoff", top=5), [{"id": 2}])
+        self.assertEqual(self.ado.list_builds(1234, "staging/agentic_signoff", top=5), [{"id": 2}])
         self.ado.queue_build(77, "refs/heads/main", {"sha": "abc"})
         self.ado.retry_build_failed_jobs(9)
         self.assertEqual(self.ado.get_test_results(9), [{"outcome": "Failed"}])
         r = self.opener.requests
         self.assertEqual(r[0]["url"], f"{self.base}/build/builds/1?api-version=7.1")
-        self.assertEqual(r[1]["url"], f"{self.base}/build/builds?definitions=195405&branchName=refs%2Fheads%2F"
+        self.assertEqual(r[1]["url"], f"{self.base}/build/builds?definitions=1234&branchName=refs%2Fheads%2F"
                                       "staging%2Fagentic_signoff&%24top=5&queryOrder=queueTimeDescending&api-version=7.1")
         self.assertEqual((r[2]["method"], r[2]["body"]), ("POST", {"definition": {"id": 77}, "sourceBranch": "refs/heads/main",
                                                                    "templateParameters": {"sha": "abc"}}))
         self.assertEqual((r[3]["method"], r[3]["url"]), ("PATCH", f"{self.base}/build/builds/9?retry=true&api-version=7.1"))
-        self.assertEqual(r[4]["url"], "https://vstmr.dev.azure.com/microsoft/WinUI%20Project/_apis/testresults/"
+        self.assertEqual(r[4]["url"], "https://vstmr.dev.azure.com/contoso/WinUI%20Project/_apis/testresults/"
                                       "resultsbybuild?buildId=9&outcomes=Failed&api-version=7.1-preview.1")
 
     def test_dry_run_and_errors(self):
