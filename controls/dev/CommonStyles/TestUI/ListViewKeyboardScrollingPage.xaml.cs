@@ -38,8 +38,12 @@ namespace MUXControlsTestApp
         private double? _resetDiagnosticsAtOffset;
         private bool _scrollAwayOnSelectionChanged;
         private bool _cancelFocusEntryInScroller;
+        private bool _collapseNestedButtonOnFocus;
         private int _selectionScrollAction;
         private int _scrollLayoutAction;
+
+        private bool HasNestedFocusTarget =>
+            NestedFocusTarget.IsChecked == true || NestedScrollViewerFocusTarget.IsChecked == true;
 
         private double CurrentOffset => _scrollViewer == null ? 0 :
             (VerticalScrolling.IsChecked == true ? _scrollViewer.VerticalOffset : _scrollViewer.HorizontalOffset);
@@ -224,7 +228,7 @@ namespace MUXControlsTestApp
 
             var focusedElement = FocusManager.GetFocusedElement(XamlRoot);
             var item = focusedElement as ListViewItem;
-            if (focusedElement is Button button && NestedFocusTarget.IsChecked == true)
+            if (focusedElement is Button button && HasNestedFocusTarget)
             {
                 item = _keyboardScrollingList.ContainerFromItem(button.DataContext) as ListViewItem;
             }
@@ -259,7 +263,7 @@ namespace MUXControlsTestApp
                 $"{(KeyboardScrollFocusSequence.Text.Length == 0 ? "" : ",")}{focusedElement?.GetType().Name}" +
                 (focusedElement is ListViewItem focusedItem ? $":{_keyboardScrollingList.IndexFromContainer(focusedItem)}" : "");
             var item = focusedElement as ListViewItem;
-            if (focusedElement is Button button && NestedFocusTarget.IsChecked == true)
+            if (focusedElement is Button button && HasNestedFocusTarget)
             {
                 item = _keyboardScrollingList.ContainerFromItem(button.DataContext) as ListViewItem;
             }
@@ -301,9 +305,17 @@ namespace MUXControlsTestApp
 
         private void OnScrollViewerGettingFocus(UIElement sender, GettingFocusEventArgs args)
         {
-            if (ReferenceEquals(sender, _scrollViewer) && _cancelFocusEntryInScroller)
+            if (ReferenceEquals(sender, _scrollViewer))
             {
-                args.Cancel = true;
+                if (_cancelFocusEntryInScroller)
+                {
+                    args.Cancel = true;
+                }
+                if (_collapseNestedButtonOnFocus)
+                {
+                    _collapseNestedButtonOnFocus = false;
+                    _scrollLayoutAction = 3;
+                }
             }
         }
 
@@ -322,14 +334,21 @@ namespace MUXControlsTestApp
             _scrollLayoutAction = 0;
             if (action != 0 && _keyboardScrollingList != null)
             {
-                var items = (ObservableCollection<string>)_keyboardScrollingList.ItemsSource;
                 if (action == 1)
                 {
-                    items.RemoveAt(3);
+                    ((ObservableCollection<string>)_keyboardScrollingList.ItemsSource).RemoveAt(3);
                 }
-                else
+                else if (action == 2)
                 {
-                    items.Insert(0, "Inserted");
+                    ((ObservableCollection<string>)_keyboardScrollingList.ItemsSource).Insert(0, "Inserted");
+                }
+                else if (action == 3)
+                {
+                    var button = (_keyboardScrollingList.ContainerFromIndex(10) as ListViewItem)?.FindVisualChildByType<Button>();
+                    if (button != null)
+                    {
+                        button.Visibility = Visibility.Collapsed;
+                    }
                 }
             }
         }
@@ -476,6 +495,7 @@ namespace MUXControlsTestApp
             _resetDiagnosticsAtOffset = null;
             _scrollAwayOnSelectionChanged = false;
             _cancelFocusEntryInScroller = false;
+            _collapseNestedButtonOnFocus = false;
             _selectionScrollAction = 0;
             _scrollLayoutAction = 0;
             _lastOffset = 0;
@@ -496,8 +516,10 @@ namespace MUXControlsTestApp
             ScrollViewer.SetVerticalScrollMode(list, vertical ? ScrollMode.Auto : ScrollMode.Disabled);
             ScrollViewer.SetHorizontalScrollBarVisibility(list, vertical ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Hidden);
             ScrollViewer.SetVerticalScrollBarVisibility(list, vertical ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Disabled);
-            list.ItemTemplate = NestedFocusTarget.IsChecked == true ?
-                (DataTemplate)Resources["KeyboardScrollNestedButton"] : null;
+            list.ItemTemplate = NestedScrollViewerFocusTarget.IsChecked == true ?
+                (DataTemplate)Resources["KeyboardScrollNestedScrollViewerButton"] :
+                NestedFocusTarget.IsChecked == true ?
+                    (DataTemplate)Resources["KeyboardScrollNestedButton"] : null;
             if (LargeFocusMargin.IsChecked == true || ScaleItems.IsChecked == true || ItemMargin.SelectedIndex > 0)
             {
                 var style = new Style(typeof(ListViewItem));
@@ -568,7 +590,7 @@ namespace MUXControlsTestApp
                     HeaderContainerStyle = headerStyle
                 });
             }
-            else if (ScrollLayoutAction.SelectedIndex != 0)
+            else if (ScrollLayoutAction.SelectedIndex == 1 || ScrollLayoutAction.SelectedIndex == 2)
             {
                 list.ItemsSource = new ObservableCollection<string>(items);
             }
@@ -594,7 +616,8 @@ namespace MUXControlsTestApp
             ResetScrollDiagnostics();
 
             int index = CancelFocusChanges.IsChecked == true || RedirectFocusChanges.IsChecked == true ||
-                DisableFocusScrollingDuringFocus.IsChecked == true || ScrollLayoutAction.SelectedIndex != 0 ? 2 : 0;
+                DisableFocusScrollingDuringFocus.IsChecked == true ||
+                ScrollLayoutAction.SelectedIndex == 1 || ScrollLayoutAction.SelectedIndex == 2 ? 2 : 0;
             list.SelectedIndex = index;
             list.ScrollIntoView(list.Items[index]);
             list.UpdateLayout();
@@ -620,7 +643,7 @@ namespace MUXControlsTestApp
         private void PrepareFocusEntry_Click(object sender, RoutedEventArgs args)
         {
             Control anchor = sender == PrepareFocusEntryAfter ? AfterListFocusTarget : RedirectFocusTarget;
-            if (NestedFocusTarget.IsChecked == true)
+            if (HasNestedFocusTarget)
             {
                 _keyboardScrollingList.SingleSelectionFollowsFocus = true;
                 _keyboardScrollingList.ScrollIntoView(_keyboardScrollingList.Items[10]);
@@ -648,7 +671,8 @@ namespace MUXControlsTestApp
                 position == 1 ? 11 * itemSize - viewportSize :
                 position == 2 ? 0 :
                 position == 3 ? 15 * itemSize :
-                10.5 * itemSize;
+                position == 4 ? 10.5 * itemSize :
+                9 * itemSize;
 
             _keyboardScrollingList.SelectedIndex = 10;
             if (Math.Abs(CurrentOffset - offset) < 0.01)
@@ -660,9 +684,10 @@ namespace MUXControlsTestApp
                 _resetDiagnosticsAtOffset = offset;
                 // Animated, like an app reacting to a selection change.
                 _scrollViewer.ChangeView(vertical ? null : offset, vertical ? offset : null, null,
-                    NestedFocusTarget.IsChecked == true);
+                    HasNestedFocusTarget);
             }
             _cancelFocusEntryInScroller = CancelFocusEntryInScroller.IsChecked == true;
+            _collapseNestedButtonOnFocus = ScrollLayoutAction.SelectedIndex == 3;
         }
 
         private void PrepareStickyHeader_Click(object sender, RoutedEventArgs args)
