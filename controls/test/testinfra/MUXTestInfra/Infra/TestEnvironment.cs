@@ -225,11 +225,101 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             Log.Comment("Killing processes we might have inadvertently started...");
             var killList = new string[] { "microsoft.photos", "HxAccounts", "HxCalendarAppImm", "HxOutlook", "HxTsr" };
-            foreach (var process in Process.GetProcesses().Where(p => killList.Contains(p.ProcessName.ToLower())))
+            TerminateProcessesByName(killList);
+        }
+
+        public static string NormalizeProcessNameForLookup(string rawName)
+        {
+            if (string.IsNullOrWhiteSpace(rawName))
             {
-                Log.Comment("Killing process '{0}' ({1}).", process.ProcessName, process.Id);
-                process.Kill();
-                process.WaitForExit();
+                return string.Empty;
+            }
+
+            string processName = rawName.Trim();
+            if (processName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                processName = processName.Substring(0, processName.Length - 4);
+            }
+
+            return processName;
+        }
+
+        public static void TerminateProcessesByName(IEnumerable<string> processNames, int exitTimeoutMs = 10000)
+        {
+            TerminateProcessesByName(processNames, Process.GetProcessesByName, exitTimeoutMs);
+        }
+
+        public static void TerminateProcessesByName(IEnumerable<string> processNames, Func<string, Process[]> findProcessesByName, int exitTimeoutMs = 10000)
+        {
+            if (exitTimeoutMs <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(exitTimeoutMs), exitTimeoutMs, "Exit timeout must be a positive number of milliseconds.");
+            }
+
+            if (processNames == null || findProcessesByName == null)
+            {
+                return;
+            }
+
+            foreach (var rawName in processNames)
+            {
+                string processName = NormalizeProcessNameForLookup(rawName);
+                if (string.IsNullOrEmpty(processName))
+                {
+                    continue;
+                }
+
+                Process[] matches;
+                try
+                {
+                    matches = findProcessesByName(processName);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)
+                {
+                    Log.Warning("Failed to enumerate processes named '{0}': {1}", processName, ex.Message);
+                    continue;
+                }
+
+                if (matches == null)
+                {
+                    continue;
+                }
+
+                foreach (var process in matches)
+                {
+                    if (process == null)
+                    {
+                        continue;
+                    }
+
+                    using (process)
+                    {
+                        int pid = -1;
+                        try
+                        {
+                            pid = process.Id;
+                            if (process.HasExited)
+                            {
+                                continue;
+                            }
+
+                            Log.Comment("Killing process '{0}' ({1}).", processName, pid);
+                            process.Kill();
+                            if (!process.WaitForExit(exitTimeoutMs))
+                            {
+                                Log.Warning("Process '{0}' ({1}) did not exit within {2} ms after Kill().", processName, pid, exitTimeoutMs);
+                            }
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            // Process already exited.
+                        }
+                        catch (System.ComponentModel.Win32Exception ex)
+                        {
+                            Log.Warning("Could not terminate process '{0}' ({1}): {2}", processName, pid, ex.Message);
+                        }
+                    }
+                }
             }
         }
 
