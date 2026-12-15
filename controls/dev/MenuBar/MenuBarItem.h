@@ -51,6 +51,8 @@ private:
     void OnMenuBarItemPointerPressed(winrt::IInspectable const& sender, winrt::PointerRoutedEventArgs const& args);
     void OnMenuBarItemKeyDown(winrt::IInspectable const& sender, winrt::KeyRoutedEventArgs const& args);
     void OnPresenterKeyDown(winrt::IInspectable const& sender, winrt::KeyRoutedEventArgs const& args);
+    void OnGettingFocus(winrt::IInspectable const& sender, winrt::GettingFocusEventArgs const& args);
+    bool IsSubPresenterOfFlyout(winrt::MenuFlyoutPresenter const& presenter);
     void OnItemsVectorChanged(winrt::Collections::IObservableVector<winrt::MenuFlyoutItemBase> const& sender, winrt::Collections::IVectorChangedEventArgs const& e);
     void OnMenuBarItemAccessKeyInvoked(winrt::IInspectable const& sender, winrt::AccessKeyInvokedEventArgs const& args);
 
@@ -63,10 +65,13 @@ private:
     tracker_ref<winrt::MenuBarItemFlyout> m_flyout{ this };
     weak_ref<winrt::DependencyObject> m_passThroughElement;
     weak_ref<winrt::MenuBar> m_menuBar;
+    weak_ref<winrt::MenuFlyoutPresenter> m_currentSubPresenter;
     bool m_isFlyoutOpen{ false };
 
     // Event tokens and handlers
     winrt::UIElement::KeyDown_revoker m_presenterKeyDownRevoker{};
+    winrt::UIElement::KeyDown_revoker m_subPresenterKeyDownRevoker{};
+    winrt::FocusManager::GettingFocus_revoker m_gettingFocusRevoker{};
     winrt::FlyoutBase::Closed_revoker m_flyoutClosedRevoker{};
     winrt::FlyoutBase::Opening_revoker m_flyoutOpeningRevoker{};
     winrt::UIElement::PointerEntered_revoker m_pointerEnteredRevoker{};
