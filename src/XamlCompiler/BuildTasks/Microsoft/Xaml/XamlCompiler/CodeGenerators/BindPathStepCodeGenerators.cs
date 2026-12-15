@@ -466,12 +466,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             {
                 var parentPathExpression = Instance.Parent.CodeGen().PathExpression;
                 var parentMemberAccessOperator = Instance.Parent.CodeGen().MemberAccessOperator;
-                var paramList = Instance.Parameters.ForCall();
+                var arguments = Instance.CallArguments();
                 return new LanguageSpecificString(
-                    () => $"{parentPathExpression.CppCXName()}{parentMemberAccessOperator.CppCXName()}{Instance.MethodName}({paramList})",
-                    () => CppWinRTPathExpression(parentPathExpression, parentMemberAccessOperator, paramList),
-                    () => $"{parentPathExpression.CSharpName()}.{Instance.MethodName}({paramList})",
-                    () => $"{parentPathExpression.VBName()}.{Instance.MethodName}({paramList})"
+                    () => $"{parentPathExpression.CppCXName()}{parentMemberAccessOperator.CppCXName()}{Instance.MethodName}({arguments.CppCXName()})",
+                    () => CppWinRTPathExpression(parentPathExpression, parentMemberAccessOperator, arguments.CppWinRTName()),
+                    () => $"{parentPathExpression.CSharpName()}.{Instance.MethodName}({arguments.CSharpName()})",
+                    () => $"{parentPathExpression.VBName()}.{Instance.MethodName}({arguments.VBName()})"
                     );
             }
         }
@@ -514,12 +514,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         {
             MethodStep method = Instance.Method;
             var memberAccessOperator = method.Parent.CodeGen().MemberAccessOperator;
-            var paramList = method.Parameters.ForCall();
+            var arguments = method.CallArguments();
             return new LanguageSpecificString(
-                () => $"{instanceName}{memberAccessOperator.CppCXName()}{method.MethodName}({paramList})",
-                () => $"{instanceName}{memberAccessOperator.CppWinRTName()}{method.MethodName}({paramList})",
-                () => $"{instanceName}.{method.MethodName}({paramList})",
-                () => $"{instanceName}.{method.MethodName}({paramList})");
+                () => $"{instanceName}{memberAccessOperator.CppCXName()}{method.MethodName}({arguments.CppCXName()})",
+                () => $"{instanceName}{memberAccessOperator.CppWinRTName()}{method.MethodName}({arguments.CppWinRTName()})",
+                () => $"{instanceName}.{method.MethodName}({arguments.CSharpName()})",
+                () => $"{instanceName}.{method.MethodName}({arguments.VBName()})");
         }
     }
 }

@@ -527,13 +527,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Parsing
                     }
                 case MemberTypes.Method:
                     {
-                        // A binding path has no syntax for type arguments, so generic overloads can never be called from it.
-                        MemberInfo[] methodInfos = memberInfos.OfType<MethodInfo>().Where(m => !m.IsGenericMethodDefinition).ToArray();
-                        if (methodInfos.Length == 0)
+                        // x:Bind cannot resolve or validate open generic method signatures, so generic method
+                        // definitions are excluded from overload selection.
+                        if (!memberInfos.Any(MethodStep.IsSelectableOverload))
                         {
                             throw new ParseException(ErrorMessages.GenericMethodNotSupported, name);
                         }
-                        return new MethodStep(methodInfos, type, parentStep, apiInformation);
+                        return new MethodStep(memberInfos, type, parentStep, apiInformation);
                     }
                 default:
                     {

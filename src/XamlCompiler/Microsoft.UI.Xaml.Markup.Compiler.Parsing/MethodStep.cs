@@ -17,14 +17,45 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public override string UniqueName { get; }
         public override XamlType ValueType { get; }
         public bool IsOverloaded { get; }
+
+        /// <summary>
+        /// True when generic method definitions share this name. They are never selected, but the
+        /// generated call goes through the language's own overload resolution, which could still pick
+        /// one of them, so the call has to be pinned to the selected overload.
+        /// </summary>
+        public bool HasGenericOverloads { get; }
         public bool IsStatic { get; }
         public string MethodName { get; }
         public XamlType OwnerType { get; }
 
         public MethodStep(MemberInfo[] memberInfos, XamlType ownerType, BindPathStep parent, ApiInformation apiInformation)
-            : this(memberInfos, 0, ownerType, parent, apiInformation)
+            : this(memberInfos, FirstSelectableOverload(memberInfos), ownerType, parent, apiInformation)
         { }
 
+        /// <summary>
+        /// x:Bind cannot resolve or validate open generic method signatures, so generic method
+        /// definitions are excluded from overload selection. Members of other kinds that share the
+        /// name, such as a hidden base class property, are not overloads either.
+        /// </summary>
+        public static bool IsSelectableOverload(MemberInfo member)
+        {
+            return member is MethodInfo method && !method.IsGenericMethodDefinition;
+        }
+
+        private static uint FirstSelectableOverload(MemberInfo[] memberInfos)
+        {
+            for (uint i = 0; i < memberInfos.Length; i++)
+            {
+                if (IsSelectableOverload(memberInfos[i]))
+                {
+                    return i;
+                }
+            }
+            throw new ArgumentException("memberInfos must contain a non generic method");
+        }
+
+        // The overload index stays relative to the full member list, so excluding generic overloads
+        // does not change the unique name of the overloads that remain.
         private MethodStep(MemberInfo[] memberInfos, uint selectedOverload, XamlType ownerType, BindPathStep parent, ApiInformation apiInformation)
             : base(null, parent, apiInformation)
         {
@@ -35,7 +66,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             MethodInfo selectedMethod = memberInfos[selectedOverload] as MethodInfo;
             methodInfos = memberInfos;
             MethodName = selectedMethod.Name;
-            IsOverloaded = memberInfos.Length > 1;
+            IsOverloaded = memberInfos.Count(IsSelectableOverload) > 1;
+            HasGenericOverloads = memberInfos.OfType<MethodInfo>().Any(m => m.IsGenericMethodDefinition);
             IsStatic = selectedMethod.IsStatic;
             OwnerType = ownerType;
             ValueType = OwnerType.SchemaContext.GetXamlType(selectedMethod.ReturnType);
@@ -49,7 +81,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         {
             for (uint i = 0; i < methodInfos.Length; i++)
             {
-                MethodInfo method = methodInfos[i] as MethodInfo;
+                if (!IsSelectableOverload(methodInfos[i]))
+                {
+                    continue;
+                }
+                MethodInfo method = (MethodInfo)methodInfos[i];
                 if (method.GetParameters().Length == parameterCount)
                 {
                     return new MethodStep(methodInfos, i, OwnerType, Parent, ApiInformation);
