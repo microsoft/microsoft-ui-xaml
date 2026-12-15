@@ -52,6 +52,7 @@ public:
     void ListViewModel(com_ptr<ViewModel> viewModel);
     winrt::TreeViewNode DraggedTreeViewNode() const;
     void DraggedTreeViewNode(winrt::TreeViewNode const& node);
+    void SetDragOverHandledByItem(winrt::DragEventArgs const& args);
     bool IsContentMode() const;
 
 private:
@@ -70,5 +71,7 @@ private:
     bool m_isMultiselectEnabled{ false };
     tracker_com_ref<ViewModel> m_viewModel{ this };
     tracker_ref<winrt::TreeViewNode> m_draggedTreeViewNode{ this };
+    // The DragOver event that a TreeViewItem left unhandled for its own handlers although ListViewItem had handled it.
+    winrt::DragEventArgs m_dragOverHandledByItem{ nullptr };
 };
 

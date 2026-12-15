@@ -129,6 +129,14 @@ void TreeViewItem::OnDrop(winrt::DragEventArgs const& args)
     if (!IsDragFromOwningTreeView())
     {
         __super::OnDragLeave(args);
+
+        if (const auto treeView = AncestorTreeView())
+        {
+            if (const auto treeViewList = treeView->MutableListControl())
+            {
+                treeViewList->SetDragOverHandledByItem(nullptr);
+            }
+        }
     }
 
     __super::OnDrop(args);
@@ -184,10 +192,16 @@ void TreeViewItem::OnDragOver(winrt::DragEventArgs const& args)
 
     // ListViewItem's OnDragOver marks the event handled while the drag is over the middle of the item, so the TreeView
     // doesn't reorder there. That runs before the app's own DragOver handlers on this item and would skip them. For a drag
-    // the TreeView didn't start, the TreeView never reorders or moves anything, so leave the event unhandled.
-    if (!wasHandled && !IsDragFromOwningTreeView())
+    // the TreeView didn't start, leave the event unhandled for the app's handlers on this item, and have the TreeView list
+    // treat it as handled when it bubbles there (TreeViewList::OnDragOver), so the list still doesn't reorder or reset
+    // the accepted operation in the middle of the item.
+    if (!wasHandled && args.Handled() && !IsDragFromOwningTreeView())
     {
-        args.Handled(false);
+        if (const auto treeViewList = treeView ? treeView->MutableListControl() : nullptr)
+        {
+            args.Handled(false);
+            treeViewList->SetDragOverHandledByItem(args);
+        }
     }
 }
 
@@ -255,6 +269,7 @@ void TreeViewItem::OnDragLeave(winrt::DragEventArgs const& args)
         {
             const auto mutableTreeViewList = treeView->MutableListControl();
             mutableTreeViewList->SetDraggedOverItem(nullptr);
+            mutableTreeViewList->SetDragOverHandledByItem(nullptr);
         }
 
         if (m_expandContentTimer)
