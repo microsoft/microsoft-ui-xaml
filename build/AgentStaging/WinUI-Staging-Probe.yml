@@ -41,7 +41,7 @@ parameters:
 
 variables:
 - template: AzurePipelinesTemplates\WindowsAppSDK-Versions.yml@WindowsAppSDKVersionConfig
-- template: /build/AzurePipelinesTemplates/WinUI-BuildVariables.yml
+- template: /build/AzurePipelinesTemplates/WinUI-BuildVariables.yml@self
 - group: WinUI-Variable-Library
 - name: WindowsContainerImage
   value: 'onebranch.azurecr.io/windows/ltsc2022/vse2022:latest'
@@ -127,7 +127,7 @@ extends:
             if ('$(plan.changeTests)' -ne 'true') { throw 'No tests to probe.' }
           displayName: Require at least one test
 
-    - template: /build/AgentStaging/Templates/WinUI-Staging-BuildWinUI-Stage.yml
+    - template: /build/AgentStaging/Templates/WinUI-Staging-BuildWinUI-Stage.yml@self
       parameters:
         stageName: Build
         pipelineKind: Staging
@@ -143,7 +143,7 @@ extends:
         dependsOn: Plan
         condition: succeeded()
 
-    - template: /build/AgentStaging/Templates/WinUI-Staging-RunTests-Stage.yml
+    - template: /build/AgentStaging/Templates/WinUI-Staging-RunTests-Stage.yml@self
       parameters:
         stageName: ProbeTests
         displayName: Failing tests
@@ -211,7 +211,7 @@ extends:
               Write-Host "Probe result: $result"
               Write-Host "##vso[task.setvariable variable=result;isOutput=true]$result"
 
-        - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+        - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml@self
           parameters:
             needsGatekeeper: false  # probe-record only writes the state store
             condition: and(succeeded(), ne(variables['probe.result'], 'infra'))
