@@ -103,10 +103,83 @@ namespace UnitTests
                 "<Button IsEnabled='{x:Bind UnwrapNullable(NullableBoolProperty, x:False)}'/>",
                 CodeGenLanguage.CSharp);
 
-            // The generic overloads cannot be called without type arguments, so the call has to
-            // resolve to the non generic overload that returns a bool.
+            // x:Bind cannot resolve or validate open generic method signatures, so generic method
+            // definitions are excluded from overload selection and the call resolves to the non
+            // generic overload that returns a bool.
             AssertGenerated(code,
-                @"global::System\.Boolean result = this\.dataRoot\.UnwrapNullable\(p0, ");
+                @"global::System\.Boolean result = this\.dataRoot\.UnwrapNullable\(" +
+                @"\(global::System\.Nullable<global::System\.Boolean>\)p0, \(global::System\.Boolean\)p1\);");
+        }
+
+        /// <summary>
+        /// The generated call goes through C# overload resolution, which would infer
+        /// DescribeWithGenericOverload&lt;int&gt; for an int argument and return an int. Casting the
+        /// argument to the parameter type of the selected overload keeps the call on that overload.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_PinsCallToSelectedOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribeWithGenericOverload(IntValue)}'/>", CodeGenLanguage.CSharp);
+
+            AssertGenerated(code,
+                @"global::System\.String result = this\.dataRoot\.DescribeWithGenericOverload\(\(global::System\.Object\)p0\);");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_PinsCallToSelectedOverload_VisualBasic()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribeWithGenericOverload(IntValue)}'/>", CodeGenLanguage.VisualBasic);
+
+            AssertGenerated(code,
+                @"Me\.dataRoot\.DescribeWithGenericOverload\(CType\(p0, Global\.System\.Object\)\)");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_DoesNotCastWithoutGenericOverloads()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind ArityTest(1, 2)}'/>", CodeGenLanguage.CSharp);
+
+            AssertGenerated(code, @"this\.dataRoot\.ArityTest\(p0, p1\);");
+        }
+
+        [TestMethod]
+        public void EventBinding_PinsCallToSelectedOverload()
+        {
+            string code = GenerateBindings(
+                "<Button Click='{x:Bind HandlerWithGenericOverload}'/>", CodeGenLanguage.CSharp);
+
+            // Without the casts C# would infer HandlerWithGenericOverload<RoutedEventArgs>.
+            AssertGenerated(code,
+                @"this\.dataRoot\.HandlerWithGenericOverload\(\(global::System\.Object\)p0, \(global::System\.Object\)p1\);");
+        }
+
+        [TestMethod]
+        public void EventBinding_PinsCallToSelectedOverload_VisualBasic()
+        {
+            string code = GenerateBindings(
+                "<Button Click='{x:Bind HandlerWithGenericOverload}'/>", CodeGenLanguage.VisualBasic);
+
+            AssertGenerated(code,
+                @"Me\.dataRoot\.HandlerWithGenericOverload\(CType\(p0, Global\.System\.Object\), CType\(p1, Global\.System\.Object\)\)");
+        }
+
+        /// <summary>
+        /// Overloads are named after their position among all the members with that name. Excluding
+        /// the generic overload must not renumber Collide(int, int) to the name of Collide1, which
+        /// would merge the two function bindings into one.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_KeepsOverloadNamesDistinct()
+        {
+            string code = GenerateBindings(
+                "<StackPanel><TextBlock Text='{x:Bind Collide(1, 2)}'/><TextBlock Text='{x:Bind Collide1(1, 2)}'/></StackPanel>",
+                CodeGenLanguage.CSharp);
+
+            AssertGenerated(code, @"this\.dataRoot\.Collide\(");
+            AssertGenerated(code, @"this\.dataRoot\.Collide1\(p0, p1\);");
         }
 
         [TestMethod]

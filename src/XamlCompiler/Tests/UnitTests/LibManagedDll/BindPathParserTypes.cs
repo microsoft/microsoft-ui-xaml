@@ -125,6 +125,21 @@ namespace LibManagedDll
 
         public ClassHidingPropertyWithMethod HidingClass { get; }
 
+        // Generic overloads are declared first so they come before the non generic ones in metadata.
+        public void HandlerWithGenericOverload<T>(object sender, T args) { }
+        public void HandlerWithGenericOverload(object sender, object args) { }
+
+        public T DescribeWithGenericOverload<T>(T value) { return value; }
+        public string DescribeWithGenericOverload(object value) { return "object"; }
+
+        public int IntValue;
+
+        // Excluding the generic overload must not rename the last one to collide with Collide1.
+        public string Collide() { return "Collide()"; }
+        public string Collide<T>(T value) { return "Collide<T>(T)"; }
+        public string Collide(int a, int b) { return "Collide(int, int)"; }
+        public string Collide1(int a, int b) { return "Collide1(int, int)"; }
+
         public static explicit operator Thickness(BindPathParserClass instance)
         {
             return new Thickness(20);
