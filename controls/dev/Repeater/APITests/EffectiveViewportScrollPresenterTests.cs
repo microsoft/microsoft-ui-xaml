@@ -734,6 +734,401 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             Verify.AreEqual(expectedLastItemIndex, actualLastItemIndex);
         }
 
+        public sealed class VariableHeightStackItem
+        {
+            public double Height { get; set; }
+            public double DesiredWidth { get; set; }
+            public string Label { get; set; }
+        }
+
+        private static List<VariableHeightStackItem> CreateVariableHeightStackItems()
+        {
+            return new List<VariableHeightStackItem>
+            {
+                new VariableHeightStackItem { Height = 74, DesiredWidth = 740, Label = "Item01" },
+                new VariableHeightStackItem { Height = 74, DesiredWidth = 791, Label = "Item02" },
+                new VariableHeightStackItem { Height = 74, DesiredWidth = 740, Label = "Item03" },
+                new VariableHeightStackItem { Height = 74, DesiredWidth = 1097, Label = "Item04" },
+                new VariableHeightStackItem { Height = 74, DesiredWidth = 683, Label = "Item05" },
+                new VariableHeightStackItem { Height = 74, DesiredWidth = 709, Label = "Item06" },
+                new VariableHeightStackItem { Height = 74, DesiredWidth = 704, Label = "Item07" },
+                new VariableHeightStackItem { Height = 122, DesiredWidth = 737, Label = "Item08" },
+                new VariableHeightStackItem { Height = 122, DesiredWidth = 737, Label = "Item09" },
+                new VariableHeightStackItem { Height = 122, DesiredWidth = 1018, Label = "Item10" },
+                new VariableHeightStackItem { Height = 137, DesiredWidth = 1006, Label = "Item11" },
+                new VariableHeightStackItem { Height = 137, DesiredWidth = 1012, Label = "Item12" },
+                new VariableHeightStackItem { Height = 153, DesiredWidth = 1111, Label = "Item13" },
+            };
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies animated ScrollTo(0, 0) on a ScrollView containing a variable-height StackLayout ItemsRepeater does not enter a layout cycle or corrupt extent.")]
+        public void AnimatedScrollToTopWithVariableHeightStackLayoutDoesNotCycle()
+        {
+            ScrollView scrollView = null;
+            ItemsRepeater repeater = null;
+            var scrollCompleted = new AutoResetEvent(false);
+            int expectedCorrelationId = -1;
+            int preparedCountDuringTopScroll = 0;
+            int clearingCountDuringTopScroll = 0;
+            int maxSameItemClearsAtSameOffset = 0;
+            double lastClearOffset = double.NaN;
+            var clearsAtCurrentOffset = new Dictionary<int, int>();
+            double preScrollExtent = 0.0;
+            double maxExtentDuringTopScroll = 0.0;
+            bool trackingTopScroll = false;
+            bool sawKeyFrameAnimation = false;
+
+            var items = CreateVariableHeightStackItems();
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater
+                {
+                    HorizontalCacheLength = 2,
+                    VerticalCacheLength = 2,
+                    Layout = new StackLayout { Orientation = Orientation.Vertical, Spacing = 4 },
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <Border Height='{Binding Height}' MinWidth='{Binding DesiredWidth}' Padding='12' HorizontalAlignment='Stretch'>
+                                <TextBlock Text='{Binding Label}' VerticalAlignment='Center' />
+                            </Border>
+                        </DataTemplate>"),
+                    ItemsSource = items,
+                };
+                Grid.SetRow(repeater, 2);
+
+                repeater.ElementPrepared += (_, _) =>
+                {
+                    if (trackingTopScroll)
+                    {
+                        preparedCountDuringTopScroll++;
+                    }
+                };
+                repeater.ElementClearing += (_, args) =>
+                {
+                    if (trackingTopScroll)
+                    {
+                        clearingCountDuringTopScroll++;
+                        double offset = scrollView.VerticalOffset;
+                        if (double.IsNaN(lastClearOffset) || Math.Abs(offset - lastClearOffset) >= 0.01)
+                        {
+                            lastClearOffset = offset;
+                            clearsAtCurrentOffset.Clear();
+                        }
+                        int index = repeater.GetElementIndex(args.Element);
+                        int count = clearsAtCurrentOffset.TryGetValue(index, out int existing) ? existing + 1 : 1;
+                        clearsAtCurrentOffset[index] = count;
+                        maxSameItemClearsAtSameOffset = Math.Max(maxSameItemClearsAtSameOffset, count);
+                    }
+                };
+
+                var pageContent = new Grid { RowSpacing = 12 };
+                pageContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                pageContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                pageContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                pageContent.Children.Add(new Border { Height = 32 });
+                var collapsedRow = new Border { Visibility = Visibility.Collapsed };
+                Grid.SetRow(collapsedRow, 1);
+                pageContent.Children.Add(collapsedRow);
+                pageContent.Children.Add(repeater);
+
+                var pagePadding = new Grid { Padding = new Thickness(0, 8, 0, 48) };
+                pagePadding.Children.Add(new ContentPresenter { Content = pageContent });
+
+                scrollView = new ScrollView
+                {
+                    Width = 1183,
+                    Height = 566,
+                    HorizontalScrollBarVisibility = ScrollingScrollBarVisibility.Hidden,
+                    HorizontalScrollMode = ScrollingScrollMode.Disabled,
+                    VerticalScrollBarVisibility = ScrollingScrollBarVisibility.Auto,
+                    VerticalScrollMode = ScrollingScrollMode.Auto,
+                    IsTabStop = true,
+                    Content = new Border { Padding = new Thickness(24, 0, 24, 0), Child = pagePadding },
+                };
+
+                scrollView.ExtentChanged += (_, _) =>
+                {
+                    if (trackingTopScroll)
+                    {
+                        maxExtentDuringTopScroll = Math.Max(maxExtentDuringTopScroll, scrollView.ExtentHeight);
+                    }
+                };
+                scrollView.ScrollAnimationStarting += (_, args) =>
+                {
+                    if (trackingTopScroll && args.Animation is Microsoft.UI.Composition.Vector3KeyFrameAnimation kf)
+                    {
+                        sawKeyFrameAnimation = true;
+                        kf.Duration = TimeSpan.FromSeconds(4.0);
+                    }
+                };
+                scrollView.ScrollCompleted += (_, args) =>
+                {
+                    if (args.CorrelationId == expectedCorrelationId)
+                    {
+                        scrollCompleted.Set();
+                    }
+                };
+
+                Content = scrollView;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            // Reach the bottom with upper items recycled so animated scroll-to-top crosses the extent-estimation boundary.
+            RunOnUIThread.Execute(() =>
+            {
+                scrollCompleted.Reset();
+                expectedCorrelationId = scrollView.ScrollTo(0, 959, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+            });
+            Verify.IsTrue(scrollCompleted.WaitOne(DefaultWaitTimeInMS), "Initial jump to bottom must complete.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                scrollCompleted.Reset();
+                expectedCorrelationId = scrollView.AddScrollVelocity(new Vector2(0, 2500f), new Vector2(0, 0.999f));
+            });
+            Verify.IsTrue(scrollCompleted.WaitOne(DefaultWaitTimeInMS), "Downward inertia scroll must settle.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(repeater.TryGetElement(0), "Precondition: item 0 must be recycled before animated scroll-to-top.");
+                Verify.IsNull(repeater.TryGetElement(1), "Precondition: item 1 must be recycled before animated scroll-to-top.");
+                preScrollExtent = scrollView.ExtentHeight;
+                maxExtentDuringTopScroll = preScrollExtent;
+                trackingTopScroll = true;
+                scrollCompleted.Reset();
+                expectedCorrelationId = scrollView.ScrollTo(0, 0, new ScrollingScrollOptions(ScrollingAnimationMode.Enabled, ScrollingSnapPointsMode.Ignore));
+            });
+            Verify.IsTrue(scrollCompleted.WaitOne(TimeSpan.FromSeconds(10)), "Animated ScrollTo(0, 0) must complete without a layout cycle.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(sawKeyFrameAnimation, "ScrollAnimationStarting must have provided a Vector3KeyFrameAnimation.");
+                Verify.AreEqual(0.0, scrollView.VerticalOffset, "Animated ScrollTo(0, 0) must reach offset 0.");
+                Verify.AreEqual(ScrollingInteractionState.Idle, scrollView.State);
+                // Header + spacing + padding = 52 DIP, leaving 514 DIP for items; items 0..6 start at 0..468 DIP.
+                for (int i = 0; i <= 6; i++)
+                {
+                    Verify.IsNotNull(repeater.TryGetElement(i), $"Visible item {i} must be realized at offset 0.");
+                }
+                // Extent must stay bounded by the pre-scroll height rather than spiking via the 60-measure shortcut.
+                Verify.IsLessThanOrEqual(maxExtentDuringTopScroll, preScrollExtent + 0.5, $"Extent must not spike above pre-scroll height {preScrollExtent} (observed {maxExtentDuringTopScroll}).");
+                // Allow the initial suppressed reversal plus at most one post-arrange anchor-registration pass (m_anchorRegistrationPasses <= 2); baseline cycles 20 times.
+                Verify.IsLessThanOrEqual(maxSameItemClearsAtSameOffset, 2, $"Same item must not oscillate prepare/clear at one offset (observed {maxSameItemClearsAtSameOffset} clears).");
+                // Allow cross-frame ease-in-out sampling across the boundary while staying well below the 22/20 cycle churn.
+                Verify.IsLessThanOrEqual(preparedCountDuringTopScroll, 15, $"Unexpected prepare churn during scroll-to-top: {preparedCountDuringTopScroll}.");
+                Verify.IsLessThanOrEqual(clearingCountDuringTopScroll, 12, $"Unexpected clearing churn during scroll-to-top: {clearingCountDuringTopScroll}.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies animated ScrollTo(0, 0) with zero cache length and variable-height StackLayout settles without cycling and keeps every visible item realized.")]
+        public void AnimatedScrollToTopWithZeroCacheVariableHeightStackLayoutCoversViewport()
+        {
+            ScrollView scrollView = null;
+            ItemsRepeater repeater = null;
+            var scrollCompleted = new AutoResetEvent(false);
+            int expectedCorrelationId = -1;
+            int preparedCountDuringTopScroll = 0;
+            int clearingCountDuringTopScroll = 0;
+            bool trackingTopScroll = false;
+
+            var items = CreateVariableHeightStackItems();
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater
+                {
+                    HorizontalCacheLength = 0,
+                    VerticalCacheLength = 0,
+                    Layout = new StackLayout { Orientation = Orientation.Vertical, Spacing = 4 },
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <Border Height='{Binding Height}' MinWidth='{Binding DesiredWidth}' />
+                        </DataTemplate>"),
+                    ItemsSource = items,
+                };
+                repeater.ElementPrepared += (_, _) =>
+                {
+                    if (trackingTopScroll)
+                    {
+                        preparedCountDuringTopScroll++;
+                    }
+                };
+                repeater.ElementClearing += (_, _) =>
+                {
+                    if (trackingTopScroll)
+                    {
+                        clearingCountDuringTopScroll++;
+                    }
+                };
+
+                scrollView = new ScrollView
+                {
+                    Width = 1183,
+                    Height = 566,
+                    Content = repeater,
+                };
+                scrollView.ScrollAnimationStarting += (_, args) =>
+                {
+                    if (trackingTopScroll && args.Animation is Microsoft.UI.Composition.Vector3KeyFrameAnimation kf)
+                    {
+                        kf.Duration = TimeSpan.FromSeconds(1.5);
+                    }
+                };
+                scrollView.ScrollCompleted += (_, args) =>
+                {
+                    if (args.CorrelationId == expectedCorrelationId)
+                    {
+                        scrollCompleted.Set();
+                    }
+                };
+
+                Content = scrollView;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                scrollCompleted.Reset();
+                expectedCorrelationId = scrollView.ScrollTo(0, 900, new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore));
+            });
+            Verify.IsTrue(scrollCompleted.WaitOne(DefaultWaitTimeInMS));
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(repeater.TryGetElement(0), "Precondition: item 0 is recycled at the bottom with zero cache.");
+                trackingTopScroll = true;
+                scrollCompleted.Reset();
+                expectedCorrelationId = scrollView.ScrollTo(0, 0, new ScrollingScrollOptions(ScrollingAnimationMode.Enabled, ScrollingSnapPointsMode.Ignore));
+            });
+            Verify.IsTrue(scrollCompleted.WaitOne(TimeSpan.FromSeconds(10)));
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0.0, scrollView.VerticalOffset);
+                Verify.AreEqual(ScrollingInteractionState.Idle, scrollView.State);
+                // Items 0..6 are 74 DIP each + 4 DIP spacing and item 7 is 122 DIP (starts at 7*78 = 546 DIP < 566 DIP viewport): all 8 must be realized.
+                for (int i = 0; i <= 7; i++)
+                {
+                    Verify.IsNotNull(repeater.TryGetElement(i), $"Visible item {i} must be realized at offset 0.");
+                }
+                // With 0 cache scrolling across 13 items, bounded prepare/clear churn confirms no layout oscillation.
+                Verify.IsLessThan(preparedCountDuringTopScroll, 30, $"Unexpected zero-cache prepare churn: {preparedCountDuringTopScroll}.");
+                Verify.IsLessThan(clearingCountDuringTopScroll, 30, $"Unexpected zero-cache clearing churn: {clearingCountDuringTopScroll}.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an equal-and-opposite LayoutOrigin oscillation at a stationary ScrollPresenter viewport breaks on the LayoutUpdated path without a layout cycle.")]
+        public void OscillatingLayoutOriginAtStationaryViewportBreaksCycle()
+        {
+            int measureCount = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var layout = new MockVirtualizingLayout
+                {
+                    MeasureLayoutFunc = (availableSize, context) =>
+                    {
+                        measureCount++;
+                        if (context.RealizationRect.Height > 0)
+                        {
+                            // Alternate LayoutOrigin between -27 and 0 across the threshold while keeping
+                            // DesiredSize constant so the unfulfilled shift loops via LayoutUpdated.
+                            context.LayoutOrigin = context.RealizationRect.Y >= -10.0
+                                ? new Point(0, -27)
+                                : new Point(0, 0);
+                        }
+                        return new Size(200, 600);
+                    },
+                    ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                };
+
+                var repeater = new ItemsRepeater
+                {
+                    HorizontalCacheLength = 0,
+                    VerticalCacheLength = 0,
+                    Layout = layout,
+                };
+
+                var scrollPresenter = new ScrollPresenter
+                {
+                    Width = 200,
+                    Height = 300,
+                    Content = repeater,
+                };
+
+                Content = scrollPresenter;
+                Content.UpdateLayout();
+
+                Verify.IsGreaterThanOrEqual(measureCount, 4, $"Oscillation must exercise the LayoutUpdated reversal path (observed {measureCount} measures).");
+                Verify.IsLessThanOrEqual(measureCount, 6, $"Equal-and-opposite LayoutOrigin oscillation must break cleanly (observed {measureCount} measures).");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies removing the first item at VerticalOffset 0 still triggers the follow-up measure pass to fill the viewport.")]
+        public void RemovingFirstItemAtTopOfScrollPresenterStillFillsViewport()
+        {
+            ScrollPresenter scrollPresenter = null;
+            ItemsRepeater repeater = null;
+            var items = new ObservableCollection<string>(Enumerable.Range(0, 20).Select(i => $"Item {i}"));
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater
+                {
+                    HorizontalCacheLength = 0,
+                    VerticalCacheLength = 0,
+                    Layout = new StackLayout { Orientation = Orientation.Vertical },
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <Border Height='100' Width='200'>
+                                <TextBlock Text='{Binding}' />
+                            </Border>
+                        </DataTemplate>"),
+                    ItemsSource = items,
+                };
+
+                scrollPresenter = new ScrollPresenter
+                {
+                    Width = 200,
+                    Height = 300,
+                    Content = repeater,
+                };
+                Content = scrollPresenter;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0.0, scrollPresenter.VerticalOffset);
+                Verify.IsNotNull(repeater.TryGetElement(0));
+                Verify.IsNotNull(repeater.TryGetElement(2));
+                items.RemoveAt(0);
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0.0, scrollPresenter.VerticalOffset);
+                Verify.IsNotNull(repeater.TryGetElement(0), "New first item must be realized.");
+                Verify.IsNotNull(repeater.TryGetElement(1), "New second item must be realized.");
+                Verify.IsNotNull(repeater.TryGetElement(2), "New third item must be realized to fill the 300px viewport.");
+            });
+        }
+
         private static VirtualizingLayout GetMonitoringLayout(Size desiredSize, List<Rect> realizationRects)
         {
             return new MockVirtualizingLayout

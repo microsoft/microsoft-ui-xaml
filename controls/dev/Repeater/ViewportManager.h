@@ -41,6 +41,7 @@ public:
 
     void ResetLayoutRealizationWindowCacheBuffer();
     void ResetScrollers();
+    void ResetLastUnfulfilledViewportShift();
 
     winrt::UIElement MadeAnchor() const { return m_makeAnchorElement.get(); }
 
@@ -129,6 +130,11 @@ private:
     // actually happened. This can happen in cases where no scroller
     // in the parent chain can scroll in the shift direction.
     winrt::Point m_unshiftableShift{};
+
+    // Tracks the previous unfulfilled viewport shift per axis until the visible window moves
+    // on that axis, data/layout changes, or scrollers reset, breaking equal-and-opposite extent
+    // 2-cycles on both the EffectiveViewportChanged and LayoutUpdated paths.
+    winrt::Point m_lastUnfulfilledViewportShift{};
 
     int m_lastScrollPresenterViewChangeCorrelationId{ -1 };
 
