@@ -194,6 +194,8 @@ extends:
         arm64TestsEnabled: ${{ parameters.arm64TestsEnabled }}
         arm64Win11_25H2Image: ${{ parameters.arm64Win11_25H2Image }}
         taefQuery: "@BVT='True'"
+        # Quarantined (flaky) BVT tests from test/bvt/bvt-manifest.json are excluded here, not in test code.
+        taefQueryFromPlanOutput: bvtQuery
         includeScenarioTests: true
         scenarioBvtManifest: 'test\bvt\bvt-manifest.json'
         timeoutInMinutes: 60
