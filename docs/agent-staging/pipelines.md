@@ -15,7 +15,7 @@ path (`/build/AzurePipelinesTemplates/...`).
 | `WinUI-Staging-SyncMain` | `30 21 * * *` (03:00 IST) on `staging/agentic_signoff` | `agentstaging sync-main`: merge `main` into staging; skips when `main` is unchanged (WI-40) |
 | `WinUI-Staging-Promotion` | `30 2 * * *` (08:00 IST) on `staging/agentic_signoff` | `agentstaging promotion-cut` from the newest promotable LKG (WI-49) |
 | `WinUI-Staging-PromotionMonitor` | `*/10 * * * *` on `staging/agentic_signoff` | `agentstaging process-requests` (approved operator commands), then `promotion-monitor` (WI-52b) |
-| `WinUI-Staging-Culprit` | Queued by agentstaging | Cortex culprit ranking, `probe-plan`, queues probe runs (WI-44) |
+| `WinUI-Staging-Culprit` | Queued by agentstaging | `rank-suspects` (deterministic, in-repo), `probe-plan`, queues probe runs (WI-44) |
 | `WinUI-Staging-Probe` | Queued by the culprit pipeline, on the probe commit | Builds one commit on the failing architecture, runs the failing tests, `probe-record` (WI-44) |
 | `WinUI-Staging-Revert` | Queued by agentstaging | `agentstaging revert-execute` for an incident, pushing as the Gatekeeper App (WI-47) |
 
@@ -102,7 +102,7 @@ BVT/change-test stage that selected no tests sets `infraReason`. Any failure fai
 | --- | --- | --- |
 | ShadowBvt | `arm64TestsEnabled`, `arm64Win11_25H2Image`, `taefQuery` (`@BVT='True'`) | Publishes `shadow-results` (leg.json per arch) and runs `agentstaging --dry-run validation-finish` with a synthetic plan |
 | Probe | `incidentId`, `sha`, `tests` (selectors separated by `;`), `archs` (`x64fre`, `arm64fre`, `x64fre,arm64fre`), `includeScenarioTests` | Queue on the probe commit; the Plan stage fails on a mismatch. arm64 probes also build x64fre (its TAEF tools generate the work items). Result: build failure = `unbuildable`, test failure = `fail`, otherwise `pass`; infra problems are not recorded. Then `agentstaging --store <store> probe-record --incident <id> --sha <sha> --result <r>` |
-| Culprit | `incidentId`, `lkgSha`, `runId`, `promotionPr`, `maxProbes` (3) | Runs `$(CortexCulpritCommand)`, which must write `CORTEX_RANKED_FILE` (`ranked.json`); then `probe-plan --incident <id> --out probe.json` and `scripts/Start-StagingProbes.ps1` queues probe runs through the Pipelines REST API with `System.AccessToken`. probe.json: `{ "probes": [{ "sha", "tests", "archs", "includeScenarioTests" }] }` |
+| Culprit | `incidentId`, `lkgSha`, `runId`, `promotionPr`, `maxProbes` (3) | Runs `culprit-input` and `rank-suspects` (writes `ranked.json`; an incomplete ranking falls back to window order), then `probe-plan --incident <id> --ranked ranked.json --out probe.json` and `scripts/Start-StagingProbes.ps1` queues probe runs through the Pipelines REST API with `System.AccessToken`. probe.json: `{ "probes": [{ "sha", "tests", "archs", "includeScenarioTests" }] }` |
 | Revert | `incidentId` | `revert-execute`; the Gatekeeper token is put in the `origin` URL inside the step and removed afterwards |
 | SyncMain, Promotion, PromotionMonitor | none | `checkout` with `fetchDepth: 0` and `fetchTags: true` where history is needed (validation-plan, sync-main, promotion-cut, culprit, revert) |
 
@@ -137,7 +137,6 @@ New variable group **`AgentStaging-Secrets`** (no existing variable group is use
 | `TEAMS_WEBHOOK_URL` | yes | Teams notifications |
 | `STAGING_*_PIPELINE_ID` (5) | no | Definition ids of Validation, SyncMain, Promotion, Culprit, Revert |
 | `ADO_DEFAULT_ASSIGNEE` | no | Default ADO task assignee |
-| `CortexCulpritCommand` | no | Command line that runs the Cortex/Agency culprit ranking and writes `$env:CORTEX_RANKED_FILE` |
 
 Variable group **`AgentStaging-ValidationLock`**: empty, with an Exclusive Lock check. Build pipelines also use the
 existing `WinUI-Variable-Library` and `WinUI-InternalFeed` groups read-only, as the PR pipelines do.

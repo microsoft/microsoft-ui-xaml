@@ -575,7 +575,7 @@ def cmd_review_prepare(args):
 
 
 def culprit_input(run: dict, area_owners=None) -> dict:
-    """Cortex winui-staging-culprit validation_file from a stored ValidationRun."""
+    """`rank-suspects` input from a stored ValidationRun."""
     from . import area_tests
 
     prs = []
@@ -613,6 +613,20 @@ def cmd_culprit_input(args):
         print(f"run {incident.runId} for {incident.id} not found")
         return 1
     _write_json(args.out, culprit_input(run.value, config.load_area_owners()))
+    return 0
+
+
+def cmd_rank_suspects(args):
+    """Rank the incident's suspects; an incomplete ranking never blocks probing (probe-plan uses window order)."""
+    from . import suspect_rank
+
+    try:
+        ranked = suspect_rank.rank(_read_json(args.input))
+    except (suspect_rank.RankError, OSError, ValueError, KeyError, TypeError) as error:
+        ranked = {"status": "incomplete", "reason": f"{type(error).__name__}: {error}"[:600], "ranked": []}
+        print(f"##vso[task.logissue type=warning]suspect ranking incomplete: {ranked['reason']}")
+    _write_json(args.out, ranked)
+    print(json.dumps(ranked["ranked"][:10]))
     return 0
 
 
@@ -1023,7 +1037,7 @@ def build_parser():
     p = sub.add_parser("promotion-cut"); p.set_defaults(func=cmd_promotion_cut)
     p = sub.add_parser("promotion-monitor"); p.set_defaults(func=cmd_promotion_monitor)
     p = sub.add_parser("probe-plan"); p.add_argument("--incident", required=True); p.add_argument("--out", required=True)
-    p.add_argument("--ranked", help="Cortex winui-staging-culprit output (ranked.json)")
+    p.add_argument("--ranked", help="rank-suspects output (ranked.json)")
     p.set_defaults(func=cmd_probe_plan)
     p = sub.add_parser("probe-record"); p.add_argument("--incident", required=True); p.add_argument("--sha", required=True)
     p.add_argument("--result", required=True, choices=["pass", "fail", "unbuildable"]); p.set_defaults(func=cmd_probe_record)
@@ -1045,6 +1059,8 @@ def build_parser():
     p = sub.add_parser("review-start"); p.add_argument("--head", required=True); p.set_defaults(func=cmd_review_start)
     p = sub.add_parser("culprit-input"); p.add_argument("--incident", required=True); p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_culprit_input)
+    p = sub.add_parser("rank-suspects"); p.add_argument("--input", required=True); p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_rank_suspects)
     p = sub.add_parser("merge-queue"); p.set_defaults(func=cmd_merge_queue)
     p = sub.add_parser("bvt-admission"); p.add_argument("--stats", required=True); p.add_argument("--frozen")
     p.add_argument("--out", required=True); p.set_defaults(func=cmd_bvt_admission)

@@ -41,6 +41,7 @@ process boundaries). Time is always passed in as `now: datetime` (UTC).
 | `classifier.py` | WI-42 | `classify_run(run: ValidationRun, infra_signatures: list[str]) -> str`; `classify_failures(current: list[TestFailure], lkg: list[TestFailure]) -> dict[str, str]` (`regression`, `baseline`, `inconclusive`, `flaky`) |
 | `bvt_admission.py` | WI-30 | `evaluate(test_stats: dict, frozen: set[str], now) -> dict` with `admit`, `provisional`, `demote`, `keep` lists |
 | `culprit.py` | WI-44 | `probe_plan(window: list[StagingCommit], ranked: list[int]) -> list[int]`; `next_bisect(window, results: dict[str, str]) -> str or None`; `confirm(results: dict[str, str], window) -> dict` |
+| `suspect_rank.py` | WI-44 | `rank(data: dict) -> dict`: deterministic suspect order from build errors, failing tests, stacks and areas (`culprit-input` document); probe order only, never proof |
 | `revert.py` | WI-47, WI-48 | `dependents(window, culprits: set[int]) -> list[int]`; `plan_revert(window, culprits) -> dict`; `plan_rollback(window, lkg_sha) -> dict` |
 | `promotion.py` | WI-49, WI-52, WI-52a, WI-54 | `should_cut(state, lkg, open_promotion, now, owners) -> tuple[bool, str]`; `build_manifest(lkg, commits, main_reverts) -> dict`; `render_pr_body(manifest) -> str`; `classify_promotion_failure(jobs: list[dict], main_status: dict) -> str`; `on_promotion_failure(record, kind, now) -> tuple[dict, list[Action]]` |
 | `signoff.py` | WI-50 | `area_expert_signoff(changed_files, area_owners: dict, approvals: list[str], tier1_strict: bool) -> CheckVerdict` |
