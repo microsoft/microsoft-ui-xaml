@@ -419,21 +419,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
 
                 if (useMouse)
                 {
-                    PointerInput.Move(startPoint);
+                    // MouseDragToTarget is also called with PointerInputType.Pen active, where PointerInput.ClickDrag
+                    // injects via RIMPointerInput and can hit transient Windows error 87 rejections (bug 65248069).
+                    TouchInjection.Run("PointerDrag", () =>
+                    {
+                        PointerInput.Move(startPoint);
+                        Log.Comment("Begin Drag.");
+                        PointerInput.ClickDrag(end, PointerButtons.Primary, dragDuration);
+                    });
                 }
                 else
                 {
                     SinglePointGesture.Current.Move(startPoint);
-                }
-
-                Log.Comment("Begin Drag.");
-
-                if (useMouse)
-                {
-                    PointerInput.ClickDrag(end, PointerButtons.Primary, dragDuration);
-                }
-                else
-                {
+                    Log.Comment("Begin Drag.");
                     TouchInjection.Run("Drag", () => SinglePointGesture.Current.PressAndDrag(end, dragDuration, 500));
                 }
 
@@ -473,21 +471,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
 
                 if (useMouse)
                 {
-                    PointerInput.Move(startPoint);
+                    TouchInjection.Run("PointerDrag", () =>
+                    {
+                        PointerInput.Move(startPoint);
+                        Log.Comment("Begin Drag.");
+                        PointerInput.ClickDrag(end, PointerButtons.Primary, duration);
+                    });
                 }
                 else
                 {
                     SinglePointGesture.Current.Move(startPoint);
-                }
-
-                Log.Comment("Begin Drag.");
-
-                if (useMouse)
-                {
-                    PointerInput.ClickDrag(end, PointerButtons.Primary, duration);
-                }
-                else
-                {
+                    Log.Comment("Begin Drag.");
                     TouchInjection.Run("Drag", () => SinglePointGesture.Current.ClickDrag(end, PointerButtons.Primary, duration));
                 }
 
