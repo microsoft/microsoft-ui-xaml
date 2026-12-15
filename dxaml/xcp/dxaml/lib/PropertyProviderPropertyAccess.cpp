@@ -139,7 +139,8 @@ PropertyProviderPropertyAccess::SetValue(_In_ IInspectable *pValue)
     IFCEXPECT_RETURN(IsConnected());
 
     ctl::ComPtr<IInspectable> spConverted;
-    if (m_pBoxedPropertyType && !PropertyValue::IsNullOrEmpty(pValue))
+    if (m_pBoxedPropertyType && !PropertyValue::IsNullOrEmpty(pValue) &&
+        DynamicValueConverter::IsRepresentableAsNullableValue(pValue, m_pBoxedPropertyType))
     {
         ctl::ComPtr<IValueConverterInternal> spConverter;
         IFC_RETURN(DynamicValueConverter::CreateConverter(&spConverter));

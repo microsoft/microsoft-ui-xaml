@@ -3,6 +3,7 @@
 
 #include "precomp.h"
 #include "DynamicValueConverter.h"
+#include <cmath>
 
 using namespace DirectUI;
 
@@ -114,6 +115,12 @@ DynamicValueConverter::ConvertBack(
         // A Nullable<T> (IReference<T>) source property takes a T value, so convert to T.
         if (const CClassInfo* pBoxedType = MetadataAPI::TryGetBoxedType(pSourceType))
         {
+            // A non-finite or out-of-range number can't be represented by an integer T (NumberBox sets NaN when
+            // cleared); fail as before rather than write an undefined value.
+            if (!IsRepresentableAsNullableValue(pTarget, pBoxedType))
+            {
+                IFC_NOTRACE(E_FAIL);
+            }
             pSourceType = pBoxedType;
         }
 
@@ -153,6 +160,57 @@ DynamicValueConverter::ConvertBack(
 
 Cleanup:
     RRETURN(hr);
+}
+
+// Returns false for a Single or Double value that is NaN, infinite or outside the range of an integer type T, so a
+// conversion to an integer Nullable<T> fails instead of casting it (undefined behavior). True for anything else.
+bool
+DynamicValueConverter::IsRepresentableAsNullableValue(
+    _In_ IInspectable *pValue,
+    _In_ const CClassInfo *pBoxedType)
+{
+    double minValue = 0;
+    double maxExclusive = 0;
+    switch (pBoxedType->GetIndex())
+    {
+        case KnownTypeIndex::Int16:  minValue = -32768.0; maxExclusive = 32768.0; break;
+        case KnownTypeIndex::UInt16:
+        case KnownTypeIndex::Char16: minValue = 0.0; maxExclusive = 65536.0; break;
+        case KnownTypeIndex::Int32:  minValue = -2147483648.0; maxExclusive = 2147483648.0; break;
+        case KnownTypeIndex::UInt32: minValue = 0.0; maxExclusive = 4294967296.0; break;
+        case KnownTypeIndex::Int64:  minValue = -9223372036854775808.0; maxExclusive = 9223372036854775808.0; break;
+        case KnownTypeIndex::UInt64: minValue = 0.0; maxExclusive = 18446744073709551616.0; break;
+        default:
+            return true;
+    }
+
+    ctl::ComPtr<wf::IPropertyValue> spValue;
+    spValue.Attach(ctl::get_property_value(pValue));
+    wf::PropertyType valueType = wf::PropertyType_Empty;
+    if (!spValue || FAILED(spValue->get_Type(&valueType)))
+    {
+        return true;
+    }
+
+    double value = 0;
+    if (valueType == wf::PropertyType_Double)
+    {
+        if (FAILED(spValue->GetDouble(&value))) return true;
+    }
+    else if (valueType == wf::PropertyType_Single)
+    {
+        float singleValue = 0;
+        if (FAILED(spValue->GetSingle(&singleValue))) return true;
+        value = singleValue;
+    }
+    else
+    {
+        return true;
+    }
+
+    // The cast truncates toward zero, so (min - 1, max + 1) exclusive is representable; NaN fails every comparison.
+    const double truncated = std::trunc(value);
+    return truncated >= minValue && truncated < maxExclusive;
 }
 
 //------------------------------------------------------------------------
