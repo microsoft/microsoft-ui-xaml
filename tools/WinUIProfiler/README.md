@@ -1344,9 +1344,14 @@ its start to its end (a region's from its trigger):
   taken then. Its **inclusive** time counts nested repeats, such as a
   recursive `ApplyTemplate`, once; don't add inclusive times together. A
   phase already open when the interval started, such as an app marker phase
-  around a whole tick, counts: the thread's earlier events are read for the
-  phases whose starts and stops before the interval don't balance, found
-  from counts by event type rather than by reading every earlier event. A
+  around a whole tick, counts. To find it, the UI thread's own events of
+  each phase from its 1,024th latest Start before the interval are replayed,
+  so another thread's events of the phase, or a Stop whose Start was lost,
+  don't hide it. A phase's older events are read too unless, over all
+  threads, they hold as many Starts as Stops and end with a Stop (counted
+  from the type index, without reading them). So a Start can be missed only
+  when it's older than that, still open on the UI thread, and balanced out
+  by a Stop another thread recorded without its Start. A
   phase that began before the interval or ended after it is cut at its
   boundaries and counted as cut (**clipped**). A Stop without a recorded
   Start, or a Start without a recorded Stop, as when events were lost or

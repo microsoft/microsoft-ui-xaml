@@ -22,8 +22,12 @@ internal sealed record PhaseEventType(long TypeId, string Provider, string? Prov
 // A phase event on the UI thread. IsStart, EventName and Pointer are a PerfXamlEvent's fields.
 internal sealed record PhaseEvent(long Seq, long Qpc, long TypeId, bool? IsStart, string? EventName, string? Pointer);
 
-// How many events of a phase event type were stored before a Seq, and the first and last of them.
-internal sealed record PhaseTypeCount(long TypeId, long Count, long FirstSeq, long LastSeq);
+// How many events of a phase event type, of any thread, were stored before a Seq, the first and last of them, and the Seq of
+// the latest given number of them (RecentSeq), null when there are fewer.
+internal sealed record PhaseTypeCount(long TypeId, long Count, long FirstSeq, long LastSeq, long? RecentSeq);
+
+// How many events of a phase event type, of any thread, were stored from a bound up to a Seq, and the last one before the bound.
+internal sealed record PhaseTypeWindow(long TypeId, long Count, long? LastBefore);
 
 public static partial class SessionFile
 {
@@ -221,8 +225,9 @@ public static partial class SessionFile
                 ORDER BY e.Qpc, e.Seq
                 """, cancellationToken, ("$thread", threadId), ("$start", startQpc), ("$end", endQpc));
 
-        // How many events of each phase event type, of any thread, were stored before seq, from the type index alone.
-        internal List<PhaseTypeCount> CountBefore(long seq)
+        // How many events of each phase event type, of any thread, were stored before seq, and the Seq of the latest recent
+        // of them, from the type index alone.
+        internal List<PhaseTypeCount> CountBefore(long seq, int recent)
         {
             var counts = new List<PhaseTypeCount>();
             if (Types.Count == 0)
@@ -230,19 +235,50 @@ public static partial class SessionFile
                 return counts;
             }
 
-            using var command = Command(connection, transaction, $"""
-                SELECT e.TypeId, COUNT(*), MIN(e.Seq), MAX(e.Seq) FROM Events e
-                WHERE e.TypeId IN ({ids}) AND e.Seq < $seq
-                GROUP BY e.TypeId
-                """, ("$seq", seq));
+            using var command = Command(connection, transaction, string.Create(CultureInfo.InvariantCulture, $"""
+                SELECT g.TypeId, g.Count, g.FirstSeq, g.LastSeq,
+                    (SELECT x.Seq FROM Events x WHERE x.TypeId = g.TypeId AND x.Seq < $seq ORDER BY x.Seq DESC LIMIT 1 OFFSET {recent - 1})
+                FROM (SELECT e.TypeId, COUNT(*) AS Count, MIN(e.Seq) AS FirstSeq, MAX(e.Seq) AS LastSeq FROM Events e
+                    WHERE e.TypeId IN ({ids}) AND e.Seq < $seq
+                    GROUP BY e.TypeId) g
+                """), ("$seq", seq));
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                counts.Add(new(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3)));
+                counts.Add(new(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3),
+                    NullableInt64(reader, 4)));
             }
 
             SessionQueries.Report(command, counts.Count);
             return counts;
+        }
+
+        // For each phase event type and bound, how many of its events, of any thread, were stored from the bound up to seq,
+        // and the Seq of its last event before the bound, from the type index alone.
+        internal List<PhaseTypeWindow> Window(IReadOnlyList<(long TypeId, long Bound)> types, long seq)
+        {
+            var windows = new List<PhaseTypeWindow>();
+            if (types.Count == 0)
+            {
+                return windows;
+            }
+
+            var values = string.Join(", ", types.Select(type =>
+                string.Create(CultureInfo.InvariantCulture, $"({type.TypeId}, {type.Bound})")));
+            using var command = Command(connection, transaction, $"""
+                SELECT v.column1,
+                    (SELECT COUNT(*) FROM Events x WHERE x.TypeId = v.column1 AND x.Seq >= v.column2 AND x.Seq < $seq),
+                    (SELECT MAX(x.Seq) FROM Events x WHERE x.TypeId = v.column1 AND x.Seq < v.column2)
+                FROM (VALUES {values}) v
+                """, ("$seq", seq));
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                windows.Add(new(reader.GetInt64(0), reader.GetInt64(1), NullableInt64(reader, 2)));
+            }
+
+            SessionQueries.Report(command, windows.Count);
+            return windows;
         }
 
         // How many events of some phase event types, of any thread, were stored before seq.
@@ -256,16 +292,27 @@ public static partial class SessionFile
             return count;
         }
 
-        // The thread's events of some phase event types from before qpc, stored up to maxSeq, in time order. Read through
-        // the type index: the unary + keeps the thread's time index, which would read every earlier event, from being chosen.
-        internal List<PhaseEvent> Before(IReadOnlyCollection<long> typeIds, int threadId, long qpc, long maxSeq,
-            CancellationToken cancellationToken) =>
-            typeIds.Count == 0 ? [] : Read($"""
+        // The thread's events of some phase event types from before qpc, each type's stored from its Seq in from up to
+        // maxSeq, in time order. Each type's range is read through the type index: the unary + keeps the thread's time index,
+        // which would read every earlier event, from being chosen.
+        internal List<PhaseEvent> Before(IReadOnlyDictionary<long, long> from, int threadId, long qpc, long maxSeq,
+            CancellationToken cancellationToken)
+        {
+            if (from.Count == 0)
+            {
+                return [];
+            }
+
+            var ranges = string.Join(" OR ", from.GroupBy(pair => pair.Value).OrderBy(group => group.Key).Select(group =>
+                string.Create(CultureInfo.InvariantCulture,
+                    $"(e.TypeId IN ({List(group.Select(pair => pair.Key))}) AND e.Seq BETWEEN {group.Key} AND $max)")));
+            return Read($"""
                 SELECT e.Seq, e.Qpc, e.TypeId, {fields}
                 FROM Events e
-                WHERE e.TypeId IN ({List(typeIds)}) AND e.Seq <= $max AND +e.ThreadId = $thread AND +e.Qpc < $qpc
+                WHERE ({ranges}) AND +e.ThreadId = $thread AND +e.Qpc < $qpc
                 ORDER BY e.Qpc, e.Seq
                 """, cancellationToken, ("$max", maxSeq), ("$thread", threadId), ("$qpc", qpc));
+        }
 
         // The thread's events of some phase event types stored after afterSeq, in Seq order, read a batch of each type at a
         // time and merged, so a caller that stops early reads little. Each batch is read whole, so it reruns as reported.

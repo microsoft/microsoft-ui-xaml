@@ -376,6 +376,10 @@ public static class IntervalAttribution
         // How many of a phase's events after the interval are read for the stops of its occurrences still open at its end.
         internal const int LookAhead = 1024;
 
+        // How many of each phase's latest Starts before the interval, with the events after them, are replayed on its thread,
+        // however the older events look (ReplayFrom).
+        internal const int LookBehind = 1024;
+
         private readonly List<(double Start, double End, int Phase)> slices = [];
 
         private Timeline(List<PhaseState> phases, double[] exclusive)
@@ -397,11 +401,7 @@ public static class IntervalAttribution
 
         // Pairs each Stop with the latest open Start of its phase (and, for a PerfXamlEvent, of its object) on the interval's
         // thread, over the interval and the events around it that decide its phases:
-        // - Before it, the phases that may have been open when it started. A phase whose events of any thread before it
-        //   aren't balanced, or whose latest event before it is a Start, is read from the thread's events before it;
-        //   PerfXamlEvent operations, which are rare, always are. Stops recorded before every Start (the recording or its
-        //   trimming began inside the phase) don't count against the balance. The others are closed, which the type index
-        //   alone tells, so the thread's whole history isn't read.
+        // - Before it, the thread's events of the phases that may have been open when it started (ReplayFrom).
         // - After it, for the occurrences still open at its end, their stops, read a batch at a time until each is found or
         //   LookAhead of the phase's events were read.
         // An occurrence in the interval without a recorded start (a Stop with none open) or stop (none found after the
@@ -463,7 +463,7 @@ public static class IntervalAttribution
                 }
             }
 
-            foreach (var item in reader.Before(Candidates(reader, interval), interval.ThreadId, interval.StartQpc, interval.EndSeq, token))
+            foreach (var item in reader.Before(ReplayFrom(reader, interval), interval.ThreadId, interval.StartQpc, interval.EndSeq, token))
             {
                 Add(item, inside: false);
             }
@@ -509,23 +509,30 @@ public static class IntervalAttribution
             return timeline;
         }
 
-        // The phase event types to read before the interval: those of the phases that may be open when it starts.
-        private static List<long> Candidates(SessionFile.PhaseReader reader, AttributionInterval interval)
+        // The phase event types to read on the interval's thread before it, each from the Seq it's read from. Nothing is read
+        // for a phase without a Start before the interval: none can be open.
+        // - The events from each phase's LookBehind-th latest Start before the interval are read and replayed on the thread,
+        //   so a Start among them is found open or closed from the thread's own events, also when another thread wrote events
+        //   of the phase or a Stop lost its Start. A phase with fewer Starts than that is read whole, and is exact.
+        // - Its older events are skipped when, over all threads, as many Starts as Stops were recorded before them (not
+        //   counting Stops recorded before every Start, where the recording or its trimming began inside the phase), and the
+        //   last of them was a Stop: the type index alone tells, so the whole history isn't read. Otherwise the phase may
+        //   still be open from then, and its whole history is read. An older Start can be missed only when the counts
+        //   balance on other threads' events: one still open on this thread while another thread recorded a Stop it didn't
+        //   pair, more than LookBehind of the phase's Starts before the interval.
+        // PerfXamlEvent operations, which are rare and pair by object, are always read whole.
+        private static Dictionary<long, long> ReplayFrom(SessionFile.PhaseReader reader, AttributionInterval interval)
         {
-            var counts = reader.CountBefore(interval.StartSeq).ToDictionary(count => count.TypeId);
-            var candidates = new List<long>();
+            var counts = reader.CountBefore(interval.StartSeq, LookBehind).ToDictionary(count => count.TypeId);
+            var from = new Dictionary<long, long>();
+            var truncated = new List<(List<PhaseTypeCount> Starts, List<PhaseTypeCount> Stops, long Bound)>();
             foreach (var phase in reader.Types.Values.GroupBy<PhaseEventType, (string Provider, string Name)?>(
                 type => type.PerfXaml ? null : KeyOf(type)))
             {
                 var present = phase.Where(type => counts.ContainsKey(type.TypeId)).ToList();
-                if (present.Count == 0)
-                {
-                    continue;
-                }
-
                 if (phase.Key is null)
                 {
-                    candidates.AddRange(phase.Select(type => type.TypeId));
+                    present.ForEach(type => from[type.TypeId] = 0);
                     continue;
                 }
 
@@ -536,20 +543,43 @@ public static class IntervalAttribution
                     continue;
                 }
 
-                var net = starts.Sum(count => count.Count) - stops.Sum(count => count.Count);
+                // The window starts at a Start, so it doesn't split a pair that follows the ones before it.
+                var bound = starts.Where(count => count.RecentSeq is not null).Select(count => count.RecentSeq!.Value)
+                    .DefaultIfEmpty(0).Min();
+                // Without a Start before the window, nothing older can be open.
+                if (bound > starts.Min(count => count.FirstSeq))
+                {
+                    truncated.Add((starts, stops, bound));
+                }
+                else
+                {
+                    starts.Concat(stops).ToList().ForEach(count => from[count.TypeId] = bound);
+                }
+            }
+
+            if (truncated.Count == 0)
+            {
+                return from;
+            }
+
+            var windows = reader.Window([.. truncated.SelectMany(phase => phase.Starts.Concat(phase.Stops)
+                .Select(count => (count.TypeId, phase.Bound)))], interval.StartSeq).ToDictionary(window => window.TypeId);
+            foreach (var (starts, stops, bound) in truncated)
+            {
+                long Older(PhaseTypeCount count) => count.Count - windows[count.TypeId].Count;
+                long LastOlder(PhaseTypeCount count) => windows[count.TypeId].LastBefore ?? 0;
+                var net = starts.Sum(Older) - stops.Sum(Older);
                 var firstStart = starts.Min(count => count.FirstSeq);
                 if (stops.Any(count => count.FirstSeq < firstStart))
                 {
                     net += reader.CountBefore([.. stops.Select(count => count.TypeId)], firstStart);
                 }
 
-                if (net != 0 || starts.Max(count => count.LastSeq) > stops.Select(count => count.LastSeq).DefaultIfEmpty(0).Max())
-                {
-                    candidates.AddRange(phase.Select(type => type.TypeId));
-                }
+                var closed = net == 0 && starts.Max(LastOlder) < stops.Select(LastOlder).DefaultIfEmpty(0).Max();
+                starts.Concat(stops).ToList().ForEach(count => from[count.TypeId] = closed ? bound : 0);
             }
 
-            return candidates;
+            return from;
         }
 
         // How many of the count occurrences of a phase still open at the interval's end have a recorded stop after it, looking

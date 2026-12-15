@@ -621,8 +621,9 @@ internal static class FrameTools
                 $"region {id} from the InterestingRows view, and checked its start and stop events and that no tick without a " +
                 $"recorded start ends inside it");
         var computed = $"Read {what}. Read UI thread {result.ThreadId}'s Start/Stop events of the XAML and marker providers " +
-            "between them; counted each phase's events before the interval from the type index, and read the thread's earlier " +
-            "events of the phases that may have been open when it started; paired each Stop with the latest open Start of its " +
+            "between them; replayed the thread's events of each phase from its 1,024th latest Start before the interval, and " +
+            "its older ones too unless, counted over all threads from the type index, they balance and end with a Stop; " +
+            "paired each Stop with the latest open Start of its " +
             "phase, and read on after the interval, up to 1,024 of each phase's events, for the stops of those still open at " +
             "its end. Cut the interval at every start " +
             "and stop, and gave each piece to the innermost open phase, summing each phase's exclusive time, the time outside " +

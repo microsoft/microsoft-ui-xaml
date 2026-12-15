@@ -50,6 +50,8 @@ internal static class IntervalAttributionTests
             Region(path, region);
             Boundaries(path, boundaryTick);
             StaleStarts(directory);
+            CrossThread(directory);
+            LookBehind(directory);
             RegionRows(path);
             CrossedTick(directory);
             Invalid(path);
@@ -138,11 +140,94 @@ internal static class IntervalAttributionTests
             result.Notes.Any(note => note.Contains("2 phase occurrences began before the interval or ended after it", StringComparison.Ordinal)) &&
             result.Notes.Any(note => note.Contains("3 phase occurrences in this interval had no recorded start or stop", StringComparison.Ordinal)),
             $"Phases open across the tick's boundaries must keep their time, and unpaired ones must not be timed: {Phases(result)}");
-        // Only the phases that may have been open when the tick started are read from before it: the marker's start and the
-        // PerfXamlEvent operations, not the earlier ticks' balanced layout and template phases.
+        // Every phase's events before the tick are within its last 1,024, so they're replayed on the UI thread: the 19 UI-thread
+        // events of ParseXaml, Layout, Measure, Arrange, ApplyTemplate, the GPU wait, the flyout operation and both markers.
         var before = observed.Single(query => query.Sql.Contains("+e.Qpc <", StringComparison.Ordinal));
-        Check(before.Rows == 3 && observed.Count(query => query.Sql.Contains("LIMIT 256", StringComparison.Ordinal)) >= 3,
-            $"Only candidate phases are read before the tick ({before.Rows} rows), and open ones after it: {before.Sql}");
+        Check(before.Rows == 19 && observed.Count(query => query.Sql.Contains("LIMIT 256", StringComparison.Ordinal)) >= 3,
+            $"Each phase's recent events are read before the tick ({before.Rows} rows), and open ones after it: {before.Sql}");
+    }
+
+    // Counts over every thread can't say whether a phase is open on the UI thread. Load starts on the UI thread before the
+    // tick and stops there after it, while another thread records a Stop it didn't pair; Sync's Stop without a Start on the
+    // UI thread leaves its next Start open across the tick although as many Starts as Stops came before it.
+    private static void CrossThread(string directory)
+    {
+        var path = Path.Combine(directory, "cross-thread.sqlite");
+        using (var writer = SessionWriter.Create(path, new(ProcessId, "AttributionTests", null, Frequency, 0, SessionCoverage.Trace)))
+        {
+            long sequence = 0;
+            void Store(double ms, string name, int opcode, int thread = UiThread, EventField[]? fields = null) =>
+                writer.Process(++sequence, new(Q(ms), ms, ProcessId, thread, opcode == 0 ? XamlProvider.Xaml : XamlProvider.Marker,
+                    true, name, opcode, fields ?? [], opcode == 0 ? null : Contoso));
+            Store(1, "Sync/Start", 1);
+            Store(2, "Sync/Stop", 2);
+            Store(3, "Sync/Stop", 2);
+            Store(4, "Sync/Start", 1);
+            Store(5, "Load/Start", 1);
+            Store(6, "Sync/Start", 1);
+            Store(7, "Sync/Stop", 2);
+            Store(8, "Load/Stop", 2, OtherThread);
+            Store(10, "CoreServices_Frame", 0, fields: [new("IsStart", true), new("FrameNumber", 0u)]);
+            Store(20, "CoreServices_Frame", 0, fields: [new("IsStart", false), new("FrameNumber", 0u)]);
+            Store(25, "Load/Stop", 2);
+            Store(30, "Sync/Stop", 2);
+            writer.Close("End of trace", 0, 0);
+            Check(writer.Failure is null, $"Fixture writing failed: {writer.Failure}");
+        }
+
+        var result = IntervalAttribution.Analyze(path, AttributionScope.Tick, SessionFile.ReadFrames(path).Single().FrameId);
+        Check(Phases(result) == "Contoso-App Load Work 1x 10/10  c1; Contoso-App Sync Work 1x 0/10  c1" &&
+            result.Unphased.Milliseconds == 0,
+            $"Phases open on the UI thread across the tick must be found from its own events: {Phases(result)}");
+    }
+
+    // A phase's older events are skipped when they balance and end with a Stop: only Layout's last 1,024 Starts, with their
+    // Stops, are read before the tick. Arrange's older events don't balance (an Arrange is open around all of them), so its
+    // whole history is read, and the outer Arrange is found open across the tick.
+    private static void LookBehind(string directory)
+    {
+        var path = Path.Combine(directory, "look-behind.sqlite");
+        const int Pairs = 1500;
+        using (var writer = SessionWriter.Create(path, new(ProcessId, "AttributionTests", null, Frequency, 0, SessionCoverage.Trace)))
+        {
+            long sequence = 0;
+            void Store(double ms, string name, int opcode, EventField[]? fields = null) =>
+                writer.Process(++sequence, new(Q(ms), ms, ProcessId, UiThread, XamlProvider.Xaml, opcode == 0, name, opcode, fields ?? []));
+            Store(1, "Arrange/Start", 1);
+            for (var pair = 0; pair < Pairs; pair++)
+            {
+                Store(2 + pair * 0.5, "Arrange/Start", 1);
+                Store(2.25 + pair * 0.5, "Arrange/Stop", 2);
+            }
+
+            for (var pair = 0; pair < Pairs; pair++)
+            {
+                Store(1000 + pair * 0.5, "Layout/Start", 1);
+                Store(1000.25 + pair * 0.5, "Layout/Stop", 2);
+            }
+
+            Store(2000, "CoreServices_Frame", 0, [new("IsStart", true), new("FrameNumber", 0u)]);
+            Store(2002, "Layout/Start", 1);
+            Store(2004, "Layout/Stop", 2);
+            Store(2010, "CoreServices_Frame", 0, [new("IsStart", false), new("FrameNumber", 0u)]);
+            Store(2020, "Arrange/Stop", 2);
+            writer.Close("End of trace", 0, 0);
+            Check(writer.Failure is null, $"Fixture writing failed: {writer.Failure}");
+        }
+
+        var observed = new List<SessionQuery>();
+        IntervalAttributionResult result;
+        using (SessionQueries.Observe(observed.Add))
+        {
+            result = IntervalAttribution.Analyze(path, AttributionScope.Tick, SessionFile.ReadFrames(path).Single().FrameId);
+        }
+
+        // Layout's last 1,024 Starts and their Stops, and all of Arrange's events.
+        var before = observed.Single(query => query.Sql.Contains("+e.Qpc <", StringComparison.Ordinal));
+        Check(before.Rows == 2 * 1024 + 2 * Pairs + 1 &&
+            Phases(result) == "Microsoft-Windows-XAML Arrange Work 1x 8/10  c1; Microsoft-Windows-XAML Layout Work 1x 2/2 " &&
+            result.Unphased.Milliseconds == 0,
+            $"Only a phase's recent events must be read when its older ones are closed ({before.Rows} rows): {Phases(result)}");
     }
 
     // A recording that began inside a marker phase has a Stop before every Start, and overlapping occurrences make the last
