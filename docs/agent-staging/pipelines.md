@@ -179,8 +179,8 @@ Contributor on the staging storage account (WI-10).
 
 1. **Gatekeeper GitHub App** (`GATEKEEPER_APP_ID`, `GATEKEEPER_PRIVATE_KEY`): check runs and webhooks.
 2. **Bot PAT** (`STAGING_GITHUB_PAT`).
-3. **GitHub service connection (default)**: the `\AgentStaging` pipelines are registered on the OAuth service
-   connection `github.com_neerajmsgithub` (`09520a95-bb57-4a3c-b5d5-f1fdf1c40e59`). Jobs that write to GitHub check
+3. **GitHub service connection (default)**: the GitHub service connection the `\AgentStaging` pipelines are
+   registered on (chosen at registration, not in YAML). Jobs that write to GitHub check
    out with `persistCredentials: true`, and the script reads the connection's token from the checkout's git config,
    the same credential `WinUI-SyncValidationBranch` pushes with. Results are commit statuses; slash commands are
    polled. Actions appear as the connection's account.
