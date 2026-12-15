@@ -1548,6 +1548,7 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+     } else { #>
 <#+         if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
         this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+<#+             value = "this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName();#>
 <#+         }#>
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
         if (this-><#=element.ObjectCodeName#> != nullptr)

@@ -1777,6 +1777,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         } else { #>
 <#+             if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
                 this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+<#+                 value = "this." + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName();#>
 <#+             }#>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
                 if (<#=objRef#> != null)

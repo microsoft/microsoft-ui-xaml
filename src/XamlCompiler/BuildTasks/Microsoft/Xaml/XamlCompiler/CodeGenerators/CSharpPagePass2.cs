@@ -3261,6 +3261,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 
 this.Write(";\r\n");
 
+                 value = "this." + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName();
              }
              if (element.NeedsNullCheckBeforeSetValue) { 
 this.Write("                if (");

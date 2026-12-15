@@ -2609,6 +2609,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 
 this.Write(";\r\n");
 
+             value = "this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName();
          }
          if (element.NeedsNullCheckBeforeSetValue) {
 this.Write("        if (this->");

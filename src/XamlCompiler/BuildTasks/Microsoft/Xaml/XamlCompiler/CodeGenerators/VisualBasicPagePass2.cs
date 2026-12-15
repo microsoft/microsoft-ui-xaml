@@ -3063,6 +3063,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 
 this.Write("\r\n");
 
+                 value = "Me." + bindAssignment.ObjectDeferredAssignmentCodeName.VBName();
              }
              if (element.NeedsNullCheckBeforeSetValue) { 
 this.Write("                If ");

@@ -1511,6 +1511,7 @@ End Namespace
 <#+         } else { #>
 <#+             if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
                 Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>
+<#+                 value = "Me." + bindAssignment.ObjectDeferredAssignmentCodeName.VBName();#>
 <#+             }#>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
                 If <#=objRef#> IsNot Nothing Then

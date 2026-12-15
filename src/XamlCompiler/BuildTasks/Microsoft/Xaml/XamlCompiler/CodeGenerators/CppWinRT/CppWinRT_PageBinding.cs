@@ -1192,7 +1192,7 @@ this.Write(")\r\n            {\r\n");
 
              PushIndent();
          }
-         var potentiallyBoxedValue = ba.NeedsBox ? $"::winrt::box_value({value})" : value; 
+         var potentiallyBoxedValue = (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) ? ba.ObjectDeferredAssignmentCodeName.CppWinRTName() : ba.NeedsBox ? $"::winrt::box_value({value})" : value; 
          if (ba.MemberType.IsNullable) { 
 this.Write("            Set_");
 
