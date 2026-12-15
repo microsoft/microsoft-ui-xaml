@@ -337,13 +337,14 @@ namespace UnitTests
             AssertCppWinRTDeferredNamedStrings("x:DeferLoadStrategy='Lazy'", "DeferLoadNamedStrings");
         }
 
-        private string GenerateVisualStatePage(string visualStateContent, CodeGenLanguage language)
+        private string GenerateVisualStatePage(string visualStateContent, CodeGenLanguage language, string siblings = "")
         {
             // Everything under VisualStateManager.VisualStateGroups is created on demand by the
             // visual state manager, or never if the groups are not on a control's root element.
             string xaml = @"
 <Page xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
     xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'
     x:Class='LibManagedDll.BindPathParserClass'>
     <Grid>
         <Grid>
@@ -352,7 +353,7 @@ namespace UnitTests
                     <VisualState>" + visualStateContent + @"</VisualState>
                 </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
-            <TextBlock x:Name='label'/>
+            <TextBlock x:Name='label'/>" + siblings + @"
         </Grid>
     </Grid>
 </Page>";
@@ -404,6 +405,40 @@ namespace UnitTests
             Assert.IsTrue(Regex.IsMatch(code,
                 @"if \(this\.(?<obj>obj\d+) != null\)\s*\{\s*XamlBindingSetters\.Set_Microsoft_UI_Xaml_Media_Animation_DoubleAnimation_To\(this\.\k<obj>, [^;]*\);\s*\}"),
                 "The storyboard binding is not deferred until the animation exists:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_ControlTemplateInVisualStateSetter_OnlyUsesDeclaredFields_CSharp()
+        {
+            // Template content is created when the template is applied, not by the visual state manager.
+            string code = GenerateVisualStatePage(
+                "<VisualState.Setters><Setter Target='label.Tag'><Setter.Value>" +
+                "<ControlTemplate TargetType='dll:LoadableTemplateControl'><TextBlock Text='{x:Bind Greeting}'/></ControlTemplate>" +
+                "</Setter.Value></Setter></VisualState.Setters>",
+                CodeGenLanguage.CSharp);
+
+            foreach (Match use in Regex.Matches(code, @"this\.(?<obj>obj\d+) = null;"))
+            {
+                string field = use.Groups["obj"].Value;
+                Assert.IsTrue(Regex.IsMatch(code, @"private [^;\r\n]+ " + field + ";"),
+                    "Generated code clears " + field + ", which is not declared:" + Environment.NewLine + code);
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_NamedStateTriggerAsBindingSource_KeepsBindingSourceUpdates_CSharp()
+        {
+            // A named visual state element used as a binding source, also from a template scope,
+            // keeps the plain update path; only x:Load sources queue updates for when they load.
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger x:Name='trigger' IsActive='{x:Bind BoolProperty}'/></VisualState.StateTriggers>",
+                CodeGenLanguage.CSharp,
+                "<TextBlock Tag='{x:Bind trigger.IsActive}'/>" +
+                "<ContentControl><ContentControl.ContentTemplate><DataTemplate x:DataType='dll:BindPathParserClass'>" +
+                "<TextBlock Tag='{x:Bind trigger.IsActive}'/></DataTemplate></ContentControl.ContentTemplate></ContentControl>");
+
+            Assert.IsFalse(code.Contains("UnloadableBindingSourcesToUpdate"),
+                "Generated code queues updates for a visual state element:" + Environment.NewLine + code);
         }
 
         private void AssertCppWinRTDeferredNamedStrings(string directive, string projectName)
