@@ -287,6 +287,151 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyAutomationValueClampIsFinalBeforeValueChanged()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBox = new NumberBox() { Maximum = 10 };
+                Content = numberBox;
+                Content.UpdateLayout();
+
+                var reportedValues = new List<double>();
+                numberBox.ValueChanged += (sender, args) =>
+                {
+                    reportedValues.Add(args.NewValue);
+                    if (args.NewValue == 10)
+                    {
+                        // The app widens the range while handling the clamped value.
+                        numberBox.Maximum = 30;
+                    }
+                };
+
+                var rangeValueProvider = (Microsoft.UI.Xaml.Automation.Provider.IRangeValueProvider)
+                    FrameworkElementAutomationPeer.CreatePeerForElement(numberBox).GetPattern(PatternInterface.RangeValue);
+                rangeValueProvider.SetValue(20);
+
+                Verify.AreEqual(1, reportedValues.Count, "ValueChanged is raised once, for the clamped value.");
+                Verify.AreEqual(10.0, reportedValues[0]);
+                Verify.AreEqual(10.0, numberBox.Value, "User input keeps the clamped value it reported, even if a ValueChanged handler widens the range.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyTypedValueEqualToClampedValueIsKeptWhenRangeWidens()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBox = new NumberBox() { Maximum = 10, AcceptsExpression = true };
+                Content = numberBox;
+                Content.UpdateLayout();
+
+                numberBox.Value = 20;
+                Verify.AreEqual(10.0, numberBox.Value, "Value above Maximum is coerced to Maximum.");
+
+                // Text input that evaluates to the clamped Value, so Value itself doesn't change.
+                numberBox.Text = "5+5";
+                Verify.AreEqual("10", numberBox.Text, "The expression is evaluated and reformatted.");
+
+                numberBox.Maximum = 30;
+                Verify.AreEqual(10.0, numberBox.Value, "Text input equal to the clamped Value is the user's choice and must stay when the range widens.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyEqualValueWriteAfterClampIsNotReplayed()
+        {
+            NumberBox numberBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox() { Maximum = 10 };
+                Content = numberBox;
+                Content.UpdateLayout();
+
+                numberBox.Value = 20;
+                Verify.AreEqual(10.0, numberBox.Value);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // SetValue bypasses the Value setter, and an equal value raises no property change.
+                numberBox.SetValue(NumberBox.ValueProperty, 10.0);
+                numberBox.Maximum = 30;
+                Verify.AreEqual(10.0, numberBox.Value, "A clamped Value from an earlier pass must not be replayed over a later write of the same value.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyClampedRequestIsNotReplayedInNextQueuedCallback()
+        {
+            NumberBox numberBox = null;
+            double valueAfterWidening = double.NaN;
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox() { Maximum = 10 };
+                Content = numberBox;
+                Content.UpdateLayout();
+
+                // Two consecutive UI-thread callbacks with no idle time between them.
+                numberBox.DispatcherQueue.TryEnqueue(() =>
+                {
+                    numberBox.Value = 20;
+                });
+                numberBox.DispatcherQueue.TryEnqueue(() =>
+                {
+                    numberBox.SetValue(NumberBox.ValueProperty, 10.0);
+                    numberBox.Maximum = 30;
+                    valueAfterWidening = numberBox.Value;
+                });
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(10.0, valueAfterWidening, "A clamped Value from an earlier callback must not be replayed over a later write of the same value.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyRebindToValueEqualToStaleClampKeepsNewItemValue()
+        {
+            // A {Binding} container rebound to an item whose value equals the previous item's clamp: the equal Value write
+            // raises no property change, so only the earlier request is known.
+            NumberBox numberBox = null;
+            var first = new NumberBoxRangeTestItem() { Min = 10, Current = 3 };
+            var second = new NumberBoxRangeTestItem() { Min = 0, Current = 10 };
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = (NumberBox)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                    @"<NumberBox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                        Value='{Binding Current, Mode=TwoWay}'
+                        Minimum='{Binding Min}' />");
+                numberBox.DataContext = first;
+                Content = numberBox;
+                Content.UpdateLayout();
+                Verify.AreEqual(10.0, numberBox.Value, "The first item's out-of-range Current is coerced to its Minimum.");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox.DataContext = second;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0.0, numberBox.Minimum);
+                Verify.AreEqual(10.0, second.Current, "Rebinding must not write the previous item's clamped request into the new item.");
+                Verify.AreEqual(10.0, numberBox.Value);
+            });
+        }
+
+        [TestMethod]
         public void VerifyRebindingDoesNotCorruptTwoWayBoundValue()
         {
             NumberBox numberBox = null;
