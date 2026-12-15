@@ -1,6 +1,9 @@
 # Merge-method audit for main (agentic staging WI-18).
-# Only promotion PRs (promote/* opened by the WinUI Gatekeeper App) may be merged into main with a merge commit;
-# every other PR keeps squash. Once main allows the merge method (WI-16), this flags any other PR merged that way.
+# Only agentic staging promotion PRs may be merged into main with a merge commit; every other PR keeps squash.
+# A promotion PR is one whose head is a promote/* branch in this repository, opened AND merged by one of the
+# configured promotion identities: repository variable STAGING_PROMOTION_IDENTITIES, a comma-separated list of
+# logins (the service-connection account and/or the Gatekeeper App bot, e.g. "winui-gatekeeper[bot]").
+# If the variable is empty, every merge-commit merge is flagged.
 # Read-only analysis plus one comment; runs the workflow from main (pull_request_target), never PR code.
 
 name: Merge Method Audit
@@ -27,21 +30,32 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
+          MERGED_BY: ${{ github.event.pull_request.merged_by.login }}
+          IDENTITIES: ${{ vars.STAGING_PROMOTION_IDENTITIES }}
         run: |
           parents=$(gh api "repos/$REPO/commits/$MERGE_SHA" --jq '.parents | length')
           if [ "$parents" -lt 2 ]; then
             echo "PR #$PR was squashed or rebased ($parents parent); nothing to audit."
             exit 0
           fi
-          case "$HEAD_REF" in
-            promote/*)
-              if [ "$AUTHOR_TYPE" = "Bot" ]; then
-                echo "Promotion PR #$PR by $AUTHOR merged with a merge commit, as intended."
-                exit 0
-              fi ;;
-          esac
-          body="Merge-method audit: this PR was merged into \`main\` with a merge commit. Only agentic staging promotion PRs (\`promote/*\` from the WinUI Gatekeeper App) may use the merge method; other PRs must be squash-merged. Please follow up (see docs/agent-staging/runbooks.md)."
+          is_identity() {
+            local login
+            login=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+            IFS=',' read -ra list <<< "$IDENTITIES"
+            for entry in "${list[@]}"; do
+              entry=$(printf '%s' "$entry" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+              if [ -n "$entry" ] && [ "$entry" = "$login" ]; then
+                return 0
+              fi
+            done
+            return 1
+          }
+          if [ "$HEAD_REPO" = "$REPO" ] && [[ "$HEAD_REF" == promote/* ]] && is_identity "$AUTHOR" && is_identity "$MERGED_BY"; then
+            echo "Promotion PR #$PR ($HEAD_REF) opened by $AUTHOR and merged by $MERGED_BY with a merge commit, as intended."
+            exit 0
+          fi
+          body="Merge-method audit: this PR was merged into \`main\` with a merge commit. Only agentic staging promotion PRs (\`promote/*\` branches in this repository, opened and merged by a configured promotion identity) may use the merge method; other PRs must be squash-merged. Please follow up."
           gh pr comment "$PR" --repo "$REPO" --body "$body"
-          echo "::warning::PR #$PR ($HEAD_REF by $AUTHOR) was merged into main with a merge commit"
+          echo "::warning::PR #$PR ($HEAD_REPO:$HEAD_REF, opened by $AUTHOR, merged by $MERGED_BY) was merged into main with a merge commit"
