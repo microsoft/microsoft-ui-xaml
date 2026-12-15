@@ -30,7 +30,7 @@ jobs:
   - checkout: self
     fetchDepth: 0
     fetchTags: true
-    persistCredentials: false
+    persistCredentials: true
 
   - template: Templates/WinUI-Staging-AgentStagingCli-Steps.yml
     parameters:

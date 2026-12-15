@@ -36,6 +36,7 @@ jobs:
       - checkout: self
         path: s/self
         fetchDepth: 0
+        persistCredentials: true
       - checkout: cortex
         path: s/cortex
         fetchDepth: 1
@@ -48,7 +49,7 @@ jobs:
         workingDirectory: $(Build.SourcesDirectory)/self
         displayName: Install dependencies
 
-      - pwsh: ./build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId $env:GATEKEEPER_APP_ID -PrivateKeyPem $env:GATEKEEPER_PRIVATE_KEY -SetPipelineVariable
+      - pwsh: ./build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId $env:GATEKEEPER_APP_ID -PrivateKeyPem $env:GATEKEEPER_PRIVATE_KEY -RepositoryPath . -SetPipelineVariable
         workingDirectory: $(Build.SourcesDirectory)/self
         displayName: Gatekeeper token
         env:

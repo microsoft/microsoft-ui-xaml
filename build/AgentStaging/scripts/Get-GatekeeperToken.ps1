@@ -1,7 +1,11 @@
 <#
 .SYNOPSIS
-    Provides the GitHub token for staging automation: a WinUI Gatekeeper App installation token, or, when no App is
-    configured, the bot PAT in STAGING_GITHUB_PAT (the same pattern main's pipelines use with GITHUB_PAT).
+    Provides the GitHub token for staging automation, in order of preference:
+    1. a WinUI Gatekeeper App installation token (GATEKEEPER_APP_ID + GATEKEEPER_PRIVATE_KEY);
+    2. a bot PAT in STAGING_GITHUB_PAT;
+    3. the GitHub service connection the pipeline checks out with: with `persistCredentials: true`, the agent stores
+       the connection's OAuth token in the repository's git config, the same credential main's
+       WinUI-SyncValidationBranch pushes with.
 
 .DESCRIPTION
     Signs an RS256 JWT with the App private key (PEM), exchanges it for an installation token scoped to
@@ -16,6 +20,7 @@ param(
     [string] $AppId = '',
     [string] $PrivateKeyPem = '',
     [string] $FallbackToken = $env:STAGING_GITHUB_PAT,
+    [string] $RepositoryPath = $(if ($env:BUILD_SOURCESDIRECTORY) { $env:BUILD_SOURCESDIRECTORY } else { '.' }),
     [string] $Owner = 'microsoft',
     [string] $Repo = 'microsoft-ui-xaml',
     [switch] $SetPipelineVariable
@@ -49,11 +54,40 @@ function Test-Configured([string] $value) {
     $value -and $value -notlike '<*' -and $value -notlike '$(*'
 }
 
-if (-not (Test-Configured $AppId) -or -not (Test-Configured $PrivateKeyPem)) {
-    if (-not (Test-Configured $FallbackToken)) {
-        throw 'No GitHub credential: configure the Gatekeeper App (GATEKEEPER_APP_ID, GATEKEEPER_PRIVATE_KEY) or STAGING_GITHUB_PAT.'
+function Get-TokenFromExtraHeader([string] $header) {
+    # "AUTHORIZATION: basic <base64(user:token)>" or "AUTHORIZATION: bearer <token>"
+    if ($header -match '(?i)authorization:\s*bearer\s+(\S+)') { return $Matches[1] }
+    if ($header -notmatch '(?i)authorization:\s*basic\s+(\S+)') { return '' }
+    $pair = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Matches[1]))
+    $parts = $pair -split ':', 2
+    $candidates = @($parts | Where-Object { $_ -match '^(gh[opsu]_|github_pat_)' })
+    if ($candidates) { return $candidates[0] }
+    # Fall back to the longest part; the other is a placeholder user such as x-access-token or pat.
+    ($parts | Sort-Object Length -Descending | Select-Object -First 1)
+}
+
+function Get-ServiceConnectionToken([string] $path) {
+    $headers = git -C $path config --get-regexp 'http\..*\.extraheader' 2>$null
+    foreach ($line in @($headers)) {
+        $value = ($line -split ' ', 2)[1]
+        $token = Get-TokenFromExtraHeader $value
+        if ($token) { return $token }
     }
-    Write-Host 'Gatekeeper App not configured; using STAGING_GITHUB_PAT.'
+    ''
+}
+
+if (-not (Test-Configured $AppId) -or -not (Test-Configured $PrivateKeyPem)) {
+    if (Test-Configured $FallbackToken) {
+        Write-Host 'Gatekeeper App not configured; using STAGING_GITHUB_PAT.'
+    }
+    else {
+        $FallbackToken = Get-ServiceConnectionToken $RepositoryPath
+        if (-not $FallbackToken) {
+            throw ('No GitHub credential: configure the Gatekeeper App, STAGING_GITHUB_PAT, or check out with ' +
+                   'persistCredentials: true on a GitHub service connection with write access.')
+        }
+        Write-Host 'Using the GitHub service connection credential from the checkout.'
+    }
     if ($SetPipelineVariable) {
         Write-Host "##vso[task.setvariable variable=GATEKEEPER_TOKEN;issecret=true]$FallbackToken"
     }

@@ -149,6 +149,7 @@ extends:
 
         - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml
           parameters:
+            needsGatekeeper: false  # the plan only reads git history and the state store
             scripts:
             - displayName: 'agentstaging validation-plan'
               script: |
@@ -247,6 +248,7 @@ extends:
         - checkout: self
           fetchDepth: 1
           submodules: false
+          persistCredentials: true
 
         - task: DownloadBuildArtifacts@1
           displayName: Download plan and leg results

@@ -172,3 +172,19 @@ Contributor on the staging storage account (WI-10).
   reason (by design, a BVT that runs nothing is not green).
 - A failure in RegenCheck or NonTaefTests fails the Build stage and therefore skips BVT and change tests.
 - The staging copies drift from their originals; the weekly drift job (spec section 31) updates only the copies.
+
+## GitHub credential
+
+`Get-GatekeeperToken.ps1` picks the first configured credential:
+
+1. **Gatekeeper GitHub App** (`GATEKEEPER_APP_ID`, `GATEKEEPER_PRIVATE_KEY`): check runs and webhooks.
+2. **Bot PAT** (`STAGING_GITHUB_PAT`).
+3. **GitHub service connection (default)**: the GitHub service connection the `\AgentStaging` pipelines are
+   registered on (chosen at registration, not in YAML). Jobs that write to GitHub check
+   out with `persistCredentials: true`, and the script reads the connection's token from the checkout's git config,
+   the same credential `WinUI-SyncValidationBranch` pushes with. Results are commit statuses; slash commands are
+   polled. Actions appear as the connection's account.
+
+Authorize the service connection for each `\AgentStaging` pipeline on its first run (or "Grant access permission
+to all pipelines" on the connection). Jobs that don't write to GitHub (Validation plan, Probe, ShadowBvt) set
+`needsGatekeeper: false`.

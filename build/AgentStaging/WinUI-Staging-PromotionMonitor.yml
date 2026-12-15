@@ -32,6 +32,7 @@ jobs:
   steps:
   - checkout: self
     fetchDepth: 1
+    persistCredentials: true
 
   - template: Templates/WinUI-Staging-AgentStagingCli-Steps.yml
     parameters:
