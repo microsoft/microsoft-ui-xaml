@@ -233,14 +233,83 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             get { return $"is{ConnectionIdElement.ObjectCodeName}{MemberName}Disabled"; }
         }
 
+        public bool HasConverter
+        {
+            get { return this.BindStatus.HasFlag(BindStatus.HasConverter); }
+        }
+
+        // Name of the local that holds the object returned by the converter, so it can be checked
+        // for DependencyProperty.UnsetValue before it is cast to the target or source type.
+        public string ConverterResultName
+        {
+            get { return $"{this.CodeName}_ConverterResult"; }
+        }
+
+        public LanguageSpecificString GetConverterResultDeclaration(LanguageSpecificString objectExpression)
+        {
+            return GetConverterResultDeclaration(objectExpression, false);
+        }
+
+        public LanguageSpecificString ConvertBackResultDeclaration
+        {
+            get { return GetConverterResultDeclaration(this.ConnectionIdElement.GetMemberGetExpression(this), true); }
+        }
+
+        private LanguageSpecificString GetConverterResultDeclaration(LanguageSpecificString objectExpression, bool convertBack)
+        {
+            LanguageSpecificString call = GetConverterCallExpression(objectExpression, convertBack);
+            string name = this.ConverterResultName;
+            return new LanguageSpecificString(
+                () => $"::Platform::Object^ {name} = {call.CppCXName()}",
+                () => $"::winrt::Windows::Foundation::IInspectable {name} = {call.CppWinRTName()}",
+                () => $"object {name} = {call.CSharpName()}",
+                () => $"Dim {name} As Object = {call.VBName()}");
+        }
+
+        // A converter returns DependencyProperty.UnsetValue when it has no value to give. That
+        // object is not an instance of the target or source type, so it must not be cast.
+        public LanguageSpecificString ConverterResultIsSetCondition
+        {
+            get
+            {
+                string name = this.ConverterResultName;
+                string dependencyProperty = KnownTypes.DependencyProperty;
+                return new LanguageSpecificString(
+                    () => $"{name} != ::{dependencyProperty.Replace(".", "::")}::UnsetValue",
+                    () => $"{name} != ::winrt::{dependencyProperty.Replace(".", "::")}::UnsetValue()",
+                    () => $"{name} != global::{dependencyProperty}.UnsetValue",
+                    () => $"{name} IsNot Global.{dependencyProperty}.UnsetValue");
+            }
+        }
+
+        public LanguageSpecificString GetConverterResultCast(bool convertBack)
+        {
+            string name = this.ConverterResultName;
+            return GetConverterCastExpression(new LanguageSpecificString(() => name), convertBack);
+        }
+
         public LanguageSpecificString GetConverterExpression(LanguageSpecificString objectExpression, bool convertBack)
+        {
+            return GetConverterCastExpression(GetConverterCallExpression(objectExpression, convertBack), convertBack);
+        }
+
+        private LanguageSpecificString GetConverterCastExpression(LanguageSpecificString valueExpression, bool convertBack)
+        {
+            XamlType converterType = convertBack ? this.PathStep.ValueType : this.MemberType;
+            return new LanguageSpecificString(
+                () => $"safe_cast<{converterType.CppCXName()}>({valueExpression.CppCXName()})",
+                () => $"::winrt::unbox_value<{converterType.CppWinRTName()}>({valueExpression.CppWinRTName()})",
+                () => $"({converterType.CSharpName()}){valueExpression.CSharpName()}",
+                () => $"DirectCast({valueExpression.VBName()},{converterType.VBName()})");
+        }
+
+        private LanguageSpecificString GetConverterCallExpression(LanguageSpecificString objectExpression, bool convertBack)
         {
             XamlType converterType = convertBack ? this.PathStep.ValueType : this.MemberType;
             string convertName = convertBack ? "ConvertBack" : "Convert";
 
             string cxConverter = String.Format(
-                "safe_cast<{0}>(this->LookupConverter(\"{1}\")->{6}({5}, {2}::typeid, {3}, {4}))",
-                converterType.CppCXName(),
+                "this->LookupConverter(\"{0}\")->{5}({4}, {1}::typeid, {2}, {3})",
                 this.Converter,
                 converterType.CppCXName(false),
                 this.ConverterParameter == null ? "nullptr" : this.ConverterParameter.Quotenate(),
@@ -249,8 +318,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 convertName);
 
             string cppConverter = String.Format(
-                    "::winrt::unbox_value<{0}>(LookupConverter(L\"{1}\").{6}(::winrt::box_value({5}), ::winrt::xaml_typename<{2}>(), {3}, {4}))",
-                    converterType.CppWinRTName(),
+                    "LookupConverter(L\"{0}\").{5}(::winrt::box_value({4}), ::winrt::xaml_typename<{1}>(), {2}, {3})",
                     this.Converter,
                     converterType.CppWinRTName(),
                     this.ConverterParameter == null ? "nullptr" : $"::winrt::box_value(::winrt::hstring(L\"{this.ConverterParameter}\"))",
@@ -259,7 +327,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     convertName);
 
             string csConverter = String.Format(
-                "({0})this.LookupConverter(\"{1}\").{5}({4}, typeof({0}), {2}, {3})",
+                "this.LookupConverter(\"{1}\").{5}({4}, typeof({0}), {2}, {3})",
                 converterType.CSharpName(),
                 this.Converter,
                 this.ConverterParameter == null ? "null" : this.ConverterParameter.Quotenate(),
@@ -268,7 +336,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 convertName);
 
             string vbConverter = String.Format(
-                "DirectCast(Me.LookupConverter(\"{1}\").{5}({4}, GetType({0}), {2}, {3}),{0})",
+                "Me.LookupConverter(\"{1}\").{5}({4}, GetType({0}), {2}, {3})",
                 converterType.VBName(),
                 this.Converter,
                 this.ConverterParameter == null ? "Nothing" : this.ConverterParameter.Quotenate(),

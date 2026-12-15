@@ -2626,6 +2626,10 @@ this.Write("\r\n");
 
                  Output_NullCheckedAssignment(bindBackStep, null);
          }
+         else if (ba.HasConverter)
+         {
+                 Output_NullCheckedAssignment(ba.PathStep, null, ba);
+         }
          else
          {
                  Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
@@ -2633,7 +2637,7 @@ this.Write("\r\n");
 this.Write("                End If\r\n            End Sub\r\n");
 
  } 
- void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) 
+ void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value, BindAssignment convertBackAssignment = null) 
  { 
      PushIndent(Indent.TwoTabs);
      foreach (var parent in step.Parents.Where(parent => parent.NeedsCheckForNull)) { 
@@ -2645,7 +2649,22 @@ this.Write(" IsNot Nothing Then\r\n");
 
          PushIndent(); 
      } 
-     if (value != null) { 
+     if (convertBackAssignment != null) { 
+this.Write("            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(convertBackAssignment.ConvertBackResultDeclaration));
+
+this.Write("\r\n            If ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(convertBackAssignment.ConverterResultIsSetCondition));
+
+this.Write(" Then\r\n                ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeGen().PathSetExpression(convertBackAssignment.GetConverterResultCast(true))));
+
+this.Write("\r\n            End If\r\n");
+
+     } else if (value != null) { 
 this.Write("            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeGen().PathSetExpression(value)));
@@ -2961,16 +2980,18 @@ this.Write("                End If\r\n");
 
              }
          }
+         else if (bindAssignment.HasConverter)
+         {
+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, null, true, isFunctionResult ? "result" : "obj");
+         }
          else
          {
              string value = bindAssignment.DirectAssignmentExpression(isFunctionResult ? "result" : "obj").VBName();
              Output_Binding_SetValue_Non_Function_Call(bindAssignment, value, true);
          }
      }
-     private void Output_Binding_SetValue_Non_Function_Call(BindAssignment bindAssignment, string value, bool includeDeferredSet)
+     private void Output_Binding_SetValue_Non_Function_Call(BindAssignment bindAssignment, string value, bool includeDeferredSet, string converterInput = null)
      {
-         ConnectionIdElement element = bindAssignment.ConnectionIdElement;
-         string objRef = element.ReferenceExpression.VBName();
          if (ProjectInfo.ShouldGenerateDisableXBind) 
          {
 this.Write("                If ");
@@ -2982,6 +3003,44 @@ this.Write(" = False Then\r\n");
              PushIndent();
          }
          Output_ApiInformationCall_Push(bindAssignment.ApiInformation, Indent.OneTab); 
+         if (converterInput != null) { 
+this.Write("                ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.GetConverterResultDeclaration(new LanguageSpecificString(() => converterInput))));
+
+this.Write("\r\n                If ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ConverterResultIsSetCondition));
+
+this.Write(" Then\r\n");
+
+             PushIndent();
+             Output_Binding_SetTargetValue(bindAssignment, bindAssignment.GetConverterResultCast(false).VBName(), includeDeferredSet);
+             PopIndent();
+             if (bindAssignment.BindStatus.HasFlag(BindStatus.HasFallbackValue)) { 
+this.Write("                Else\r\n");
+
+                 PushIndent();
+                 Output_Binding_SetTargetValue(bindAssignment, bindAssignment.FallbackValueExpression.VBName(), includeDeferredSet);
+                 PopIndent();
+             }
+this.Write("                End If\r\n");
+
+         } else { 
+             Output_Binding_SetTargetValue(bindAssignment, value, includeDeferredSet);
+         }
+         Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); 
+         if (ProjectInfo.ShouldGenerateDisableXBind) 
+         {
+             PopIndent();
+this.Write("                End If\r\n");
+
+         }
+     }
+     private void Output_Binding_SetTargetValue(BindAssignment bindAssignment, string value, bool includeDeferredSet)
+     {
+         ConnectionIdElement element = bindAssignment.ConnectionIdElement;
+         string objRef = element.ReferenceExpression.VBName();
          if (bindAssignment is BoundLoadAssignment) { 
              if (includeDeferredSet) { 
 this.Write("                Me.");
@@ -3121,13 +3180,6 @@ this.Write("\r\n");
 this.Write("                End If\r\n");
 
              }
-         }
-         Output_ApiInformationCall_Pop(bindAssignment.ApiInformation, Indent.OneTab); 
-         if (ProjectInfo.ShouldGenerateDisableXBind) 
-         {
-             PopIndent();
-this.Write("                End If\r\n");
-
          }
      }
  private void Output_Update_DataChanged_Step(string context, BindPathStep step)
