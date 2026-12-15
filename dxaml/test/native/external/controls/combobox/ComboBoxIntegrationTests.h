@@ -425,6 +425,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validate that pressing Enter in an Editable ComboBox with IsTextSearchEnabled=False selects the item whose text equals the typed text, without auto-completing it.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateTextSearchDisabledEditableComboBoxCommitsPartialTextAsCustomValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that pressing Enter in an Editable ComboBox with IsTextSearchEnabled=False after typing text that only starts an item's text raises TextSubmitted and keeps the text as a custom value.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateTextSearchDisabledEditableComboBoxExactMatchIgnoresLinguisticCase)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that the exact match in an Editable ComboBox with IsTextSearchEnabled=False ignores linguistic case and width differences but not accents.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateTextSearchEnabledEditableComboBoxCommitsAutoCompletedItem)
             TEST_METHOD_PROPERTY(L"Description", L"Validate that pressing Enter in an Editable ComboBox with IsTextSearchEnabled=True still selects the auto-completed item.")
         END_TEST_METHOD()
