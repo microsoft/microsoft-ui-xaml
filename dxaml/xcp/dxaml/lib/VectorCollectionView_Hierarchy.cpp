@@ -1278,7 +1278,6 @@ _Check_return_ HRESULT HierarchyStore::BuildTree(_Out_ HierarchyDiagnostics* pDi
                 auto& siblings = nodes[nodes[broken].parent].children;
                 siblings.erase(std::remove(siblings.begin(), siblings.end(), broken), siblings.end());
                 nodes[broken].parent = c_noNode;
-                nodes[broken].isCycleBroken = true;
                 ++cycleBrokenCount;
                 ++pDiagnostics->cycleCount;
             }
@@ -1557,7 +1556,7 @@ ctl::ComPtr<NodeListVector> HierarchyStore::NodeVector(NodeId parent, const Hier
 {
     if (parent == c_noNode)
     {
-        return output.pRoots;
+        return output.getRoots ? output.getRoots() : nullptr;
     }
     return LiveChildren(parent);
 }
@@ -2274,7 +2273,7 @@ HierarchyOutput VectorCollectionView::GetHierarchyOutput() const
 {
     HierarchyOutput output;
     output.pFlat = static_cast<InternalList*>(m_tpInternalList.Get());
-    output.pRoots = static_cast<NodeListVector*>(m_tpNodeList.Get());
+    output.getRoots = [this]() { return static_cast<NodeListVector*>(m_tpNodeList.Get()); };
     return output;
 }
 

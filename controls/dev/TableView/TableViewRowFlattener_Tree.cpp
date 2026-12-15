@@ -389,7 +389,7 @@ bool TableViewRowFlattener::AttachViewNodesNow()
         m_kind = Kind::None;
         m_rowMetadataStale = true;
     }
-    m_filterOverlayCollapsed.clear();
+    m_filterExpansion.SetAllExpanded(true);
     return true;
 }
 
@@ -485,7 +485,7 @@ void TableViewRowFlattener::DetachTreeRows(bool isDestroying)
     m_indexByNodeKey.clear();
     InvalidateNodeKeyIndex();
     m_treeRowsStale = false;
-    m_filterOverlayCollapsed.clear();
+    m_filterExpansion.SetAllExpanded(true);
     m_removedNodeKeys.clear();
     if (isDestroying)
     {
@@ -506,7 +506,7 @@ bool TableViewRowFlattener::EffectiveExpanded(winrt::hstring const& nodeKey, boo
     const bool isStale = IsStaleAddressKey(nodeKey);
     if (isContext)
     {
-        return isStale || !m_filterOverlayCollapsed.contains(nodeKey);
+        return isStale ? m_filterExpansion.IsExpandedByDefault() : m_filterExpansion.IsExpanded(nodeKey);
     }
     return isStale ? m_nodeExpansion.IsExpandedByDefault() : m_nodeExpansion.IsExpanded(nodeKey);
 }
@@ -575,7 +575,7 @@ void TableViewRowFlattener::PruneStaleAddressKeys()
             continue;
         }
         m_nodeExpansion.Forget(entry->first);
-        m_filterOverlayCollapsed.erase(entry->first);
+        m_filterExpansion.Forget(entry->first);
         entry = m_addressKeyOwners.erase(entry);
     }
 }
@@ -737,7 +737,7 @@ void TableViewRowFlattener::RebuildTreeRows()
         auto const done = wil::scope_exit([this]() noexcept { m_treeRowsInFlight = false; });
         if (std::exchange(m_treeRootsResetPending, false))
         {
-            m_filterOverlayCollapsed.clear();
+            m_filterExpansion.SetAllExpanded(true);
         }
 
         std::vector<winrt::IInspectable> items;
@@ -1422,7 +1422,7 @@ void TableViewRowFlattener::OnNodeListChanged(
     if (isRootsReset)
     {
         // The view recomputed (a new filter, sort or Refresh): context rows start expanded again.
-        m_filterOverlayCollapsed.clear();
+        m_filterExpansion.SetAllExpanded(true);
         RebuildTreeRows();
     }
     else if (!applied)
@@ -1578,33 +1578,65 @@ void TableViewRowFlattener::OnViewItemChanged(uint32_t index)
         return;
     }
 
-    try
+    auto const keepAlive = shared_from_this();
+    bool applied = true;
     {
-        // By node, not key: a node without a key is keyed by its item, which this change replaced. A framework view's
-        // leaf row holds no node; it has a key (TableViewRowFlattener::MakeNodeRow), so it is found by that.
-        auto const item = m_view.get().GetAt(index);
-        auto const node = m_hierarchy.get().NodeFromItem(item);
-        int32_t row = -1;
-        if (node && (TryGetIndexForNode(node, row) || TryGetIndexForNodeKey(NodeKeyFor(node, item), row)))
+        m_treeRowsInFlight = true;
+        auto const done = wil::scope_exit([this]() noexcept { m_treeRowsInFlight = false; });
+        try
         {
-            auto& nodeRow = m_nodeRows[row];
-            nodeRow.Item.set(item);
-            if (!node.Key())
+            // By node, not key: a node without a key is keyed by its item, which this change replaced. A framework view's
+            // leaf row holds no node; it has a key (TableViewRowFlattener::MakeNodeRow), so it is found by that.
+            auto const item = m_view.get().GetAt(index);
+            auto const node = m_hierarchy.get().NodeFromItem(item);
+            auto const keyObject = node ? node.Key() : nullptr;
+            auto const key = node ? NodeKeyOf(keyObject, item) : winrt::hstring{};
+            int32_t row = -1;
+            // App getters may have changed the tree. Rebuild instead of publishing their now-stale result.
+            if (!m_treeRowsPending && node &&
+                (TryGetIndexForNode(node, row) || TryGetIndexForNodeKey(key, row)))
             {
-                auto key = NodeKeyFor(node, item);
+                auto& nodeRow = m_nodeRows[row];
                 if (key != nodeRow.NodeKey)
                 {
-                    nodeRow.NodeKey = std::move(key);
-                    nodeRow.NodeKeyHash = HashNodeKey(nodeRow.NodeKey);
+                    auto const previousKey = nodeRow.NodeKey;
+                    m_nodeExpansion.SetExpandedSilently(key, m_nodeExpansion.IsExpanded(previousKey));
+                    m_nodeExpansion.Forget(previousKey);
+                    m_filterExpansion.SetExpandedSilently(key, m_filterExpansion.IsExpanded(previousKey));
+                    m_filterExpansion.Forget(previousKey);
+                    m_addressKeyOwners.erase(previousKey);
+                    RememberAddressKeyOwner(key, keyObject ? keyObject : item);
+                    const int32_t end = SubtreeEnd(row);
+                    for (int32_t child = row + 1; child < end; ++child)
+                    {
+                        if (m_nodeRows[child].ParentKey == previousKey)
+                        {
+                            m_nodeRows[child].ParentKey = key;
+                        }
+                    }
+                    nodeRow.NodeKey = key;
+                    nodeRow.NodeKeyHash = HashNodeKey(key);
                     InvalidateNodeKeyIndex();
                 }
+                nodeRow.Item.set(item);
+                m_treeRows.get().SetAt(static_cast<uint32_t>(row), item);
+                RaiseRowMetadataChanged();
             }
-            m_treeRows.get().SetAt(static_cast<uint32_t>(row), item);
+        }
+        catch (...)
+        {
+            TVDiag::LogRetailF(L"[TableView] A replaced tree row could not be read (HRESULT 0x%08X); rebuilding the rows.",
+                static_cast<unsigned int>(winrt::to_hresult()));
+            applied = false;
         }
     }
-    catch (...)
+    if (!applied || m_treeRowsPending)
     {
         RebuildTreeRows();
+    }
+    else
+    {
+        RunPendingAttachViewGroups();
     }
 }
 
@@ -1646,7 +1678,7 @@ void TableViewRowFlattener::QueueForgetRemovedKeys()
                 if (!strongThis->TryGetIndexForNodeKey(removed.Key, row) && !strongThis->IsNodeInView(removed.Node, removed.Key))
                 {
                     strongThis->m_nodeExpansion.Forget(removed.Key);
-                    strongThis->m_filterOverlayCollapsed.erase(removed.Key);
+                    strongThis->m_filterExpansion.Forget(removed.Key);
                     strongThis->m_addressKeyOwners.erase(removed.Key);
                 }
             }
@@ -1723,7 +1755,7 @@ void TableViewRowFlattener::SetNodeExpanded(winrt::hstring const& nodeKey, bool 
     if (IsStaleAddressKey(nodeKey))
     {
         m_nodeExpansion.Forget(nodeKey);
-        m_filterOverlayCollapsed.erase(nodeKey);
+        m_filterExpansion.Forget(nodeKey);
         m_addressKeyOwners.erase(nodeKey);
     }
     if (isVisible)
@@ -1732,14 +1764,7 @@ void TableViewRowFlattener::SetNodeExpanded(winrt::hstring const& nodeKey, bool 
     }
     if (isVisible && m_nodeRows[row].IsFilterContext)
     {
-        if (isExpanded)
-        {
-            m_filterOverlayCollapsed.erase(nodeKey);
-        }
-        else
-        {
-            m_filterOverlayCollapsed.insert(nodeKey);
-        }
+        m_filterExpansion.SetExpandedSilently(nodeKey, isExpanded);
         OnNodeExpansionChanged({ { nodeKey }, false, isExpanded });
         return;
     }
@@ -1757,7 +1782,7 @@ void TableViewRowFlattener::SetNodeExpanded(winrt::hstring const& nodeKey, bool 
 
 void TableViewRowFlattener::ExpandAllNodes()
 {
-    m_filterOverlayCollapsed.clear();
+    m_filterExpansion.SetAllExpanded(true);
     m_addressKeyOwners.clear();
     {
         // The model reports the change at once; one rebuild below instead of one there and one here.
@@ -1777,16 +1802,9 @@ void TableViewRowFlattener::CollapseAllNodes()
         auto const done = wil::scope_exit([this, wasInFlight]() noexcept { m_treeRowsInFlight = wasInFlight; });
         m_nodeExpansion.SetAllExpanded(false);
     }
-    // Context rows collapse too; the overlay records the visible ones.
+    // Context rows collapse too, including those hidden under an already-collapsed ancestor.
     m_addressKeyOwners.clear();
-    for (auto const& row : m_nodeRows)
-    {
-        if (row.IsFilterContext)
-        {
-            m_filterOverlayCollapsed.insert(row.NodeKey);
-            RememberAddressKeyOwner(row.NodeKey, AddressKeyOwner(row));
-        }
-    }
+    m_filterExpansion.SetAllExpanded(false);
     m_treeRowsPending = wasPending;
     if (!TryCollapseAllInPlace())
     {
@@ -1902,7 +1920,7 @@ void TableViewRowFlattener::ExpandSubtree(winrt::hstring const& nodeKey)
         }
         for (auto const& [key, owner] : keys)
         {
-            m_filterOverlayCollapsed.erase(key);
+            m_filterExpansion.SetExpandedSilently(key, true);
             RememberAddressKeyOwner(key, owner);
             m_nodeExpansion.SetExpanded(key, true);
         }

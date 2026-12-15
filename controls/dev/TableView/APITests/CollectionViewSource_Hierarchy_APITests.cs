@@ -300,6 +300,33 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         #region Incremental changes
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a filter that first reads and subscribes to CollectionNodes during an add receives the root insertion, and its vector events replay to the final tree.")]
+        public void VerifyFirstRootSubscriptionDuringAddReceivesChange()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var list = MakeTree();
+                var cvs = MakeTreeSource(list);
+                var view = cvs.View;
+                ReplayChecker checker = null;
+                ((ICollectionViewShaping)view).Filter = item =>
+                {
+                    if (NameOf(item) == "Hal" && checker == null)
+                    {
+                        checker = new ReplayChecker(view);
+                    }
+                    return true;
+                };
+
+                list.Add(new TreeEmployee { Id = 8, Name = "Hal" });
+                Verify.IsNotNull(checker, "The filter read and subscribed to the roots during the add.");
+                checker.Check("first root subscription during insertion", list, cvs);
+                Verify.AreEqual("Ada(0) Ben(1) Dan(2) Cy(1) Eve(0) Fay(1) Gus(0) Hal(0)", Tree(view));
+                Verify.AreEqual(0, checker.Resets, "The insertion was incremental.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies source Add, Remove, Replace and Move are applied in place: every vector raises single changes that replay to its contents, and the result equals a recompute.")]
         public void VerifyIncrementalChangesReplay()
         {
@@ -353,7 +380,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies random source changes, filter toggles and live ticks: after each step the incremental tree equals a recompute and every vector's events replay to its contents.")]
+        [TestProperty("Description", "Verifies random source changes and filter toggles, including duplicate keys and cycles: after each step the tree equals a recompute and every vector's events replay to its contents.")]
         public void VerifyIncrementalFuzz()
         {
             RunOnUIThread.Execute(() =>
@@ -409,7 +436,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                     checker.Check($"step {step} ({what})", list, cvs);
                 }
-                Log.Comment($"Resets: {checker.Resets}");
+                Log.Comment($"Resets (filter changes and duplicate/cycle fallbacks allowed): {checker.Resets}");
             });
         }
 
@@ -469,6 +496,59 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         #endregion
 
         #region Live shaping
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies random notifying property changes with live sorting and filtering enabled: after each dispatcher restore the tree equals a recompute, vector events replay, and small valid changes do not fall back to Reset.")]
+        public void VerifyIncrementalLiveFuzz()
+        {
+            var random = new Random(12655);
+            ObservableCollection<LiveRow> list = null;
+            CollectionViewSource cvs = null;
+            ReplayChecker checker = null;
+            RunOnUIThread.Execute(() =>
+            {
+                list = new ObservableCollection<LiveRow>();
+                // Small acyclic trees and at most two dirty rows per turn keep large-change resets out of this test.
+                for (var i = 0; i < 40; i++)
+                {
+                    var first = i / 10 * 10;
+                    list.Add(new LiveRow
+                    {
+                        Id = i + 1,
+                        ParentId = i == first ? (int?)null : random.Next(first + 1, i + 1),
+                        Name = $"L{i + 1}",
+                        Score = random.Next(100),
+                    });
+                }
+                cvs = MakeTreeSource(list, IdPath, ParentIdPath);
+                cvs.IsLiveSortingRequested = true;
+                cvs.IsLiveFilteringRequested = true;
+                cvs.LiveSortingProperties.Add(nameof(LiveRow.Score));
+                cvs.LiveFilteringProperties.Add(nameof(LiveRow.Score));
+                cvs.SortDescriptions.Add(new SortDescription(nameof(LiveRow.Score), CollectionViewSortDirection.Ascending));
+                ((ICollectionViewShaping)cvs.View).Filter = item => ((LiveRow)item).Score >= 50;
+                checker = new ReplayChecker(cvs.View);
+            });
+
+            for (var step = 0; step < 100; step++)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var changes = random.Next(1, 3);
+                    for (var change = 0; change < changes; change++)
+                    {
+                        var row = list[random.Next(list.Count)];
+                        row.Score = (row.Score + random.Next(1, 100)) % 100;
+                    }
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    checker.Check($"live step {step}", list, cvs);
+                    Verify.AreEqual(0, checker.Resets, $"live step {step}: small live changes stay incremental.");
+                });
+            }
+        }
 
         [TestMethod]
         [TestProperty("Description", "Verifies live sorting moves a node with its subtree within its siblings, and live filtering brings context ancestors in and out.")]
@@ -1232,7 +1312,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
             }
 
-            public void Check(string context, ObservableCollection<TreeEmployee> list, CollectionViewSource cvs)
+            public void Check<T>(string context, ObservableCollection<T> list, CollectionViewSource cvs)
             {
                 // A node that left the tree (or every node, after a recompute) is no longer checked.
                 var reachable = new HashSet<object>(ReferenceEqualityComparer.Instance) { _view };
@@ -1265,7 +1345,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                 }
 
-                var fresh = new CollectionViewSource { Source = new ObservableCollection<TreeEmployee>(list) };
+                var fresh = new CollectionViewSource { Source = new ObservableCollection<T>(list) };
                 fresh.HierarchyDescription = new PropertyHierarchyDescription(
                     ((PropertyHierarchyDescription)cvs.HierarchyDescription).ItemKeyPath, ((PropertyHierarchyDescription)cvs.HierarchyDescription).ParentKeyPath);
                 foreach (var sort in cvs.SortDescriptions)

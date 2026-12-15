@@ -475,9 +475,9 @@ private:
     static constexpr size_t c_indexScanPasses = 4;
     // Collapsed baseline, so the first build realizes only the roots.
     ShapingHelpers::RowExpansionModel m_nodeExpansion;
-    // Context rows (shown for a filter match below them) start expanded; collapsing one is recorded here, not as
-    // intent.
-    std::unordered_set<winrt::hstring> m_filterOverlayCollapsed;
+    // Context rows start expanded after a recompute. Bulk requests move this baseline too, including hidden nodes;
+    // per-node exceptions stay separate from the unfiltered expansion intent.
+    ShapingHelpers::RowExpansionModel m_filterExpansion;
     // The objects the intent and overlay entries of address keys (IsAddressKey) were recorded for.
     std::unordered_map<winrt::hstring, winrt::weak_ref<winrt::IInspectable>> m_addressKeyOwners;
     // Rows removed this turn, with the node each held: their intent is dropped at the turn's end unless they returned (a

@@ -769,6 +769,7 @@ void TableView::ApplyGroupExpansionByIdentity(
         if (provider->TryGetIndexForIdentity(identity, rowIndex) && TryGetRowInfo(rowIndex, rowInfo) &&
             rowInfo.IsExpanded && !desired.value_or(false))
         {
+            desired = false;
             MoveSelectionAndFocusOutOfCollapse(identity);
             // Selection and focus handlers are app code.
             provider = m_tableViewSourceRowMetadata;

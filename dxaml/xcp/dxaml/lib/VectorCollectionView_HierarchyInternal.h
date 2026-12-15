@@ -38,11 +38,6 @@ namespace DirectUI::ShapingEngine
         {
             return type == other.type && isObject == other.isObject && bits == other.bits && bits2 == other.bits2 && text == other.text;
         }
-
-        bool operator!=(const NodeKey& other) const
-        {
-            return !(*this == other);
-        }
     };
 
     struct NodeKeyHash
@@ -81,7 +76,6 @@ namespace DirectUI::ShapingEngine
         bool isOwner = false;
         bool isWaiting = false;
         bool isDuplicate = false;
-        bool isCycleBroken = false;
 
         bool IsKeptByRule() const
         {
@@ -237,8 +231,8 @@ namespace DirectUI::ShapingEngine
     struct HierarchyOutput
     {
         InternalList* pFlat = nullptr;
-        // Null while nobody has read CollectionNodes.
-        NodeListVector* pRoots = nullptr;
+        // Resolved when publishing: an app callback can read CollectionNodes for the first time during a change.
+        std::function<NodeListVector*()> getRoots;
     };
 
     // Data errors the view logs once per recompute.
@@ -373,7 +367,6 @@ namespace DirectUI::ShapingEngine
         void IndexIdentity(NodeId id, _In_opt_ IInspectable* pItem, bool isAdded);
         UINT AllocateKeyObject(_In_opt_ IInspectable* pObject);
         void FreeKeyObject(UINT slot);
-        _Check_return_ HRESULT AppendNodeVector(NodeId parent, UINT position, NodeId id, const HierarchyOutput& output);
         ctl::ComPtr<NodeListVector> NodeVector(NodeId parent, const HierarchyOutput& output);
         UINT EnsureProjectionSlot(NodeId id);
         struct ProjectionRefs;

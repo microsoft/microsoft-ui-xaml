@@ -177,8 +177,8 @@ public sealed partial class HierarchyPage : SamplePageBase
         {
             ProcessTable.Select(index);
             ProcessTable.StartBringItemIntoView(index, new BringIntoViewOptions());
+            SetLastAction("Revealed " + busiest.Name);
         }
-        SetLastAction("Revealed " + busiest.Name);
     }
     // </snippet>
 

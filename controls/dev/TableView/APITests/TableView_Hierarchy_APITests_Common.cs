@@ -324,13 +324,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         internal PlainNodeList ChildList { get; } = new PlainNodeList();
 
         public object Item { get; internal set; }
-        public object Key => ((TreeEmployee)Item).Id;
+        public object Key
+        {
+            get
+            {
+                var action = OnNextKeyRead;
+                OnNextKeyRead = null;
+                action?.Invoke();
+                return IsKeyless ? null : (object)((TreeEmployee)Item).Id;
+            }
+        }
         public ICollectionViewNode Parent { get; }
 
         // Reads of Children that throw before the getter answers again.
         internal int ThrowOnChildrenReads;
         // Run (once) by the next read of Children, as app code a node's getter calls.
         internal Action OnNextChildrenRead;
+        internal bool IsKeyless;
+        internal Action OnNextKeyRead;
 
         public global::Windows.Foundation.Collections.IObservableVector<object> Children
         {
@@ -347,7 +358,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 return ChildList;
             }
         }
-        public bool IsFilterContext => false;
+        public bool IsFilterContext { get; internal set; }
 
         // Run (once) by the next read of HasChildren.
         internal Action OnNextHasChildrenRead;

@@ -579,6 +579,43 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies CollapseAllRows also collapses context nodes hidden under an already-collapsed ancestor, while a later filter recompute starts context rows expanded again.")]
+        public void VerifyCollapseAllIncludesHiddenFilterContext()
+        {
+            var list = MakeTree();
+            ICollectionView view = null;
+            RunOnUIThread.Execute(() =>
+            {
+                view = MakeTreeSource(list).View;
+                ((ICollectionViewShaping)view).Filter = o => ((TreeEmployee)o).Name == "Dan";
+            });
+            var tableView = Place(view);
+            Toggle(tableView, "Ada", false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ada1+", "Ben is hidden under Ada");
+                tableView.CollapseAllRows();
+                tableView.ExpandRow(Named(list, "Ada"));
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ada1- Ben2+", "Ben stays collapsed after the bulk collapse");
+                tableView.ExpandRow(Named(list, "Ben"));
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ada1- Ben2- Dan3", "a later per-row expand overrides the context baseline");
+                tableView.CollapseAllRows();
+                ((ICollectionViewShaping)view).Refresh();
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Ben2- Dan3", "a recompute resets the filter overlay"));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a collapsed parent replaced by an item of the same key that fails the view's filter, while its children still match, becomes a context row and expands so the matches show, as a rebuild shows it.")]
         public void VerifyReplacedParentThatBecomesContextShowsItsMatches()
         {
@@ -2225,6 +2262,40 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies a chevron collapse stays a collapse when its SelectionChanged handler collapses the same row before the gesture applies.")]
+        public void VerifyChevronCollapseStaysCollapsedAfterReentrantCollapse()
+        {
+            var list = MakeTree();
+            var tableView = Place(list);
+            RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+            SettleLayout(tableView);
+
+            var reentered = false;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.Select(tableView.IndexOf(Named(list, "Dan")));
+                tableView.SelectionChanged += (s, e) =>
+                {
+                    if (!reentered && SelectedName(tableView) == "Ada")
+                    {
+                        reentered = true;
+                        tableView.CollapseRow(Named(list, "Ada"));
+                    }
+                };
+                Verify.IsTrue(Microsoft.UI.Private.Controls.TableViewTestHooks.ClickRowExpander(FindTreeRow(tableView, "Ada"), true),
+                    "The chevron requests a toggle.");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(reentered, "SelectionChanged collapsed Ada before the outer request finished.");
+                VerifyTree(tableView, "Ada1+ Eve1- Fay2 Gus1", "the outer request does not reopen Ada");
+                Verify.AreEqual("Ada", SelectedName(tableView), "Selection stays on the collapsed row.");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a Refresh that moves the selected row's key to another item keeps the selection on the selected object, not on the item that now has the key.")]
         public void VerifyRefreshKeepsSelectedObjectWhenKeysSwap()
         {
@@ -2600,6 +2671,124 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(tableView);
 
             RunOnUIThread.Execute(() => VerifyTree(tableView, "Z1- A02- A003 B1", "A's row shows the object that replaced it"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a replaced node's Key getter can clear CollectionNodes without invalidating the row being updated or leaving stale rows.")]
+        public void VerifyKeyGetterThatClearsRootsDuringReplaceKeepsRowsInStep()
+        {
+            var tableView = PlacePlainView(out var view, out var a, out _, (v, node, child) => node.IsKeyless = true);
+            var cleared = false;
+            RunOnUIThread.Execute(() =>
+            {
+                a.OnNextKeyRead = () =>
+                {
+                    cleared = true;
+                    view.Roots.Clear();
+                };
+                view.Replace(a, "Z");
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(cleared, "The replacement read the app's Key getter.");
+                Verify.AreEqual(0, GetProjectedCount(tableView), "The rows follow the cleared roots.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies replacing a keyless parent keeps its expansion through a rebuild and updates the parent identity used by keyboard navigation and collapse selection.")]
+        public void VerifyKeylessParentReplacementKeepsExpansionAndParentLinks()
+        {
+            var tableView = PlacePlainView(out var view, out var a, out var a0, (v, node, child) => node.IsKeyless = true);
+            RunOnUIThread.Execute(() => tableView.ExpandRow(a0.Item));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => view.Replace(a, "Z"));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Z1- A02- A003 B1", "the replacement keeps its shown subtree");
+                tableView.CollapseRow(a0.Item);
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(FindTreeRow(tableView, "A0").Focus(FocusState.Keyboard), "A0 takes focus.");
+                Verify.IsTrue(PressKey(tableView, "A0", global::Windows.System.VirtualKey.Left), "Left moves to the parent.");
+                Verify.AreEqual("Z", SelectedName(tableView), "The replacement is A0's parent.");
+                tableView.ExpandRow(a0.Item);
+                view.Roots.RaiseReset();
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Z1- A02- A003 B1", "the replacement keeps its expansion intent through a rebuild");
+                var grandchild = ((ICollectionViewNode)a0.Children[0]).Item;
+                tableView.Select(tableView.IndexOf(grandchild));
+                tableView.CollapseRow(a.Item);
+                Verify.AreEqual("Z", SelectedName(tableView), "Collapsing the replacement selects it instead of its hidden descendant.");
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Z1+ B1", "the replacement collapses"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies replacing a collapsed keyless parent preserves its explicit collapse when the default is expanded.")]
+        public void VerifyKeylessParentReplacementKeepsCollapsedIntent()
+        {
+            var tableView = PlacePlainView(out var view, out var a, out _, (v, node, child) => node.IsKeyless = true);
+            RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => tableView.CollapseRow(a.Item));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                view.Replace(a, "Z");
+                view.Roots.RaiseReset();
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Z1+ B1", "the replacement retains the collapse exception"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a keyless context parent's replacement retains both expand and collapse exceptions when another branch rebuilds the rows without resetting the filter overlay.")]
+        public void VerifyKeylessParentReplacementKeepsFilterContextIntent()
+        {
+            foreach (var expanded in new[] { false, true })
+            {
+                PlainNode b = null;
+                var tableView = PlacePlainView(out var view, out var a, out _, (v, node, child) =>
+                {
+                    node.IsKeyless = true;
+                    node.IsFilterContext = true;
+                    b = (PlainNode)v.Roots[1];
+                    v.Add(b, "B0");
+                });
+                RunOnUIThread.Execute(() =>
+                {
+                    if (expanded)
+                    {
+                        tableView.CollapseAllRows();
+                        tableView.ExpandRow(a.Item);
+                    }
+                    else
+                    {
+                        tableView.ExpandAllRows();
+                        tableView.CollapseRow(a.Item);
+                    }
+                    tableView.ExpandRow(b.Item);
+                });
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() =>
+                {
+                    view.Replace(a, "Z");
+                    b.ChildList.RaiseReset();
+                });
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() => VerifyTree(tableView, expanded ? "Z1- A02+ B1- B02" : "Z1+ B1- B02",
+                    "the replacement keeps its context exception through a row rebuild"));
+            }
         }
 
         [TestMethod]
