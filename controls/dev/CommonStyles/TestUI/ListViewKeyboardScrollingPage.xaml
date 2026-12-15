@@ -111,8 +111,8 @@
             <Button x:Name="ResetKeyboardScrolling" Content="Reset keyboard scrolling" Click="ResetKeyboardScrolling_Click" />
             <Button x:Name="PublicScrollIntoView" Content="Scroll item 11 into view" Click="PublicScrollIntoView_Click" />
             <Button x:Name="PrepareStickyHeader" Content="Focus item beneath pinned header" Click="PrepareStickyHeader_Click" />
-            <Button x:Name="RedirectFocusTarget" Content="Focus redirection target" />
             <CheckBox x:Name="NestedScrollViewerFocusTarget" Content="Nested button inside inner ScrollViewer" />
+            <Button x:Name="RedirectFocusTarget" Content="Focus redirection target" />
         </StackPanel>
         <ScrollViewer x:Name="KeyboardScrollingOuterScroller" Width="650" Height="320" HorizontalAlignment="Left"
                       HorizontalScrollMode="Disabled" VerticalScrollMode="Auto"
