@@ -1140,10 +1140,12 @@ namespace UnitTests
   <Page.Resources>
     <x:Double x:Key='MyMargin'>10</x:Double>
     <CornerRadius x:Key='MyRadius'>4</CornerRadius>
+    <x:Boolean x:Key='MyFlag'>True</x:Boolean>
   </Page.Resources>
   <StackPanel>
     <Button Content='Double' Margin='{StaticResource MyMargin}' />
     <Button Content='CornerRadius' Padding='{StaticResource ResourceKey=MyRadius}' />
+    <Button Content='Boolean' Width='{StaticResource MyFlag}' />
     <Grid>
       <Grid.Resources>
         <x:Double x:Key='Nested'>5</x:Double>
@@ -1154,7 +1156,7 @@ namespace UnitTests
 </Page>";
             var validator = _testHelper.ValidateXAML(xaml);
 
-            string[] expectedWarnings = { "WMC1511", "WMC1511", "WMC1511" };
+            string[] expectedWarnings = { "WMC1511", "WMC1511", "WMC1511", "WMC1511" };
             string result = _testHelper.MatchErrors(validator, new string[] { }, expectedWarnings);
             Assert.IsNull(result, result);
 
@@ -1168,7 +1170,8 @@ namespace UnitTests
             string xaml = @"
 <Page
     xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
-    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:absent='http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract,1)'>
   <Page.Resources>
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
@@ -1182,8 +1185,8 @@ namespace UnitTests
       <Thickness x:Key='RealMargin'>1</Thickness>
       <x:Double x:Key='Shadowed'>1</x:Double>
       <StaticResource x:Key='Alias' ResourceKey='RealMargin' />
-      <Border x:Key='LaterUse' Margin='{StaticResource DefinedLater}' />
-      <Thickness x:Key='DefinedLater'>2</Thickness>
+      <x:Double x:Key='DefinedLater'>2</x:Double>
+      <Thickness x:Key='Conditional'>2</Thickness>
     </ResourceDictionary>
   </Page.Resources>
   <StackPanel>
@@ -1192,7 +1195,27 @@ namespace UnitTests
     <Button Margin='{StaticResource Alias}' />
     <Button Margin='{StaticResource NotInThisFile}' />
     <Button Margin='{StaticResource ThemeOnly}' />
-    <Button Width='{StaticResource Size}' Height='{StaticResource Count}' Tag='{StaticResource Size}' />
+    <Button Width='{StaticResource Size}' Height='{StaticResource Count}' Tag='{StaticResource Size}' Visibility='{StaticResource Count}' />
+    <Grid>
+      <Grid.Resources>
+        <Border x:Key='LaterUse' Margin='{StaticResource DefinedLater}' />
+        <Thickness x:Key='DefinedLater'>2</Thickness>
+      </Grid.Resources>
+    </Grid>
+    <Grid>
+      <Grid.Resources>
+        <absent:CornerRadius x:Key='Conditional'>2</absent:CornerRadius>
+      </Grid.Resources>
+      <Button Margin='{StaticResource Conditional}' />
+    </Grid>
+    <Grid>
+      <Grid.Resources>
+        <absent:ResourceDictionary>
+          <x:Double x:Key='RealMargin'>2</x:Double>
+        </absent:ResourceDictionary>
+      </Grid.Resources>
+      <Button Margin='{StaticResource RealMargin}' />
+    </Grid>
     <Grid>
       <Grid.Resources>
         <ResourceDictionary>

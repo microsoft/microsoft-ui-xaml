@@ -747,9 +747,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             "System.Int64", "System.UInt64", "System.Single", "System.Double", "System.Decimal",
         };
 
-        private static bool IsNumericType(XamlType xamlType)
+        private static bool IsNumericOrEnumType(XamlType xamlType)
         {
-            return xamlType.UnderlyingType != null && s_numericTypeNames.Contains(xamlType.UnderlyingType.FullName);
+            return xamlType.UnderlyingType != null &&
+                (s_numericTypeNames.Contains(xamlType.UnderlyingType.FullName) || xamlType.UnderlyingType.IsEnum);
         }
 
         // Warn when "{StaticResource key}" on a value-type property resolves, in this file, to a resource
@@ -792,8 +793,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 return;
             }
 
-            // Leave number-to-number assignments alone; only clearly incompatible kinds are reported.
-            if (IsNumericType(resourceType) && IsNumericType(memberType))
+            // Leave number and enum pairs alone: generated setters for app and library properties
+            // unbox an integer into an enum (and back), so only clearly incompatible kinds are reported.
+            if (IsNumericOrEnumType(resourceType) && IsNumericOrEnumType(memberType))
             {
                 return;
             }
@@ -843,7 +845,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     if (resources != null)
                     {
                         XamlDomObject dictionary = resources.Item as XamlDomObject;
-                        if (dictionary == null || !resourceDictionaryType.Equals(dictionary.Type.UnderlyingType))
+                        if (dictionary == null || !resourceDictionaryType.Equals(dictionary.Type.UnderlyingType) ||
+                            resources.ApiInformation != null || dictionary.ApiInformation != null)
                         {
                             return null;
                         }
