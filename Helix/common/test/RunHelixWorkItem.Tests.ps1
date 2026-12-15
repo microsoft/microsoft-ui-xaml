@@ -217,6 +217,30 @@ Describe 'AppX 0x80073D05 deployment failure detection' {
         ) | Set-Content -LiteralPath $passedLog -Encoding UTF8
         (Test-RunExecutedTests -ConsoleLogPath $passedLog -WttPath (Join-Path $TestDrive 'absent.wtl')) | Should Be $true
     }
+
+    It 'preserves HashSet return type in Get-OwnedAppxPackageFamilies for 0 and 1 distinct families so Contains stays exact and case-insensitive' {
+        $emptyPayload = Join-Path $TestDrive 'empty-payload'
+        New-Item -ItemType Directory -Path $emptyPayload -Force | Out-Null
+        $emptySet = Get-OwnedAppxPackageFamilies -PayloadRoot $emptyPayload
+        ($emptySet -is [System.Collections.Generic.HashSet[string]]) | Should Be $true
+        $emptySet.Count | Should Be 0
+
+        $singlePayload = Join-Path $TestDrive 'single-family-payload'
+        $singleTestDir = Join-Path $singlePayload 'Test'
+        New-Item -ItemType Directory -Path $singleTestDir -Force | Out-Null
+        @'
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10">
+  <Identity Name="XamlTAEFTests" ProcessorArchitecture="x86" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" Version="1.0.0.0" />
+</Package>
+'@ | Set-Content -LiteralPath (Join-Path $singleTestDir 'AppXManifest.xml') -Encoding UTF8
+
+        $singleSet = Get-OwnedAppxPackageFamilies -PayloadRoot $singlePayload
+        ($singleSet -is [System.Collections.Generic.HashSet[string]]) | Should Be $true
+        $singleSet.Count | Should Be 1
+        $singleSet.Contains('xamltaeftests_8wekyb3d8bbwe') | Should Be $true
+        $singleSet.Contains('Tests_8wekyb3d8bbwe') | Should Be $false
+    }
 }
 
 Describe 'TestPass-EnsureMachineStateCore recovery helpers' {

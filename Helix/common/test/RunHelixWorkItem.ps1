@@ -494,7 +494,7 @@ function Get-OwnedAppxPackageFamilies
     $families = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     if (-not $PayloadRoot -or -not (Test-Path -LiteralPath $PayloadRoot -PathType Container))
     {
-        return $families
+        return ,$families
     }
 
     $searchDirs = @($PayloadRoot)
@@ -525,7 +525,7 @@ function Get-OwnedAppxPackageFamilies
         }
     }
 
-    return $families
+    return ,$families
 }
 
 function Get-AppxDeploymentFailureInfo
@@ -617,7 +617,7 @@ function Get-AppxDeploymentFailureInfo
                 {
                     $candidateFamily = "$($identity.Name)_$(Get-AppxPublisherId -Publisher $identity.Publisher)"
                     $ownedFamilies = Get-OwnedAppxPackageFamilies -PayloadRoot $PayloadRoot
-                    if ($ownedFamilies.Contains($candidateFamily))
+                    if (($null -ne $ownedFamilies) -and $ownedFamilies.Contains($candidateFamily))
                     {
                         $packageName = $identity.Name
                         $packageFamilyName = $candidateFamily
@@ -1338,9 +1338,16 @@ if ($failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
         Copy-MasterFiles
         $failedTestQuery = $null
         $rerunAppxFailure = Get-AppxDeploymentFailureInfo -ConsoleLogPath $script:teConsoleLog
-        if ($rerunAppxFailure -and -not $script:appxDeploymentFailureReport)
+        if (-not $script:appxDeploymentFailureReport)
         {
-            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $rerunAppxFailure -RunName "rerun" -RecoveryReason "Rerun hit both AppX 0x80073D05 and the hang watchdog."
+            if ($rerunAppxFailure)
+            {
+                $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $rerunAppxFailure -RunName "rerun" -RecoveryReason "Rerun hit both AppX 0x80073D05 and the hang watchdog."
+            }
+            elseif ($origAppxFailure)
+            {
+                $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $origAppxFailure -RunName "rerun" -RecoveryReason "Post-recovery rerun hit the hang watchdog before confirming AppX deployment recovery."
+            }
         }
     }
     else
@@ -1354,9 +1361,10 @@ if ($failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
         Copy-MasterFiles
 
         # Without a rerun log, the loop below reruns the tests that failed the first time.
-        if (Test-Path (Join-Path (Get-Location) "te_rerun.wtl"))
+        $rerunWttPath = Join-Path (Get-Location) "te_rerun.wtl"
+        if (Test-Path $rerunWttPath)
         {
-            $failedTestQuery = [HelixTestHelpers.FailedTestDetector]::GetFailedTestQuery((Join-Path (Get-Location) "te_rerun.wtl"))
+            $failedTestQuery = [HelixTestHelpers.FailedTestDetector]::GetFailedTestQuery($rerunWttPath)
         }
         Write-Host "failedTestQuery = $failedTestQuery"
 
@@ -1396,6 +1404,12 @@ if ($failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
                     $needsAppxVerifyBeforeLoop = $true
                 }
             }
+        }
+        elseif ($origAppxFailure -and -not (Test-RunExecutedTests -ConsoleLogPath $script:teConsoleLog -WttPath $rerunWttPath))
+        {
+            Write-Host "Post-recovery rerun exited without executing any test, so AppX deployment recovery could not be confirmed; skipping the 9x rerun loop."
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $origAppxFailure -RunName "rerun" -RecoveryReason "Post-recovery rerun exited without executing any test, so AppX deployment recovery could not be confirmed."
+            $failedTestQuery = $null
         }
     }
 }

@@ -322,6 +322,27 @@ public static class FakeTe
             return 1;
         }
 
+        if (allArgs.IndexOf("MODE_APPX_3D05_ORIG_RERUN_NO_TESTS", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            allArgs.IndexOf("FakeSuite::Appx3D05OrigRerunNoTests", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            int count = RecordInvocation(uploadRoot, allArgs);
+            if (count == 1)
+            {
+                Console.WriteLine("Error: TAEF: [HRESULT: 0x80073CF6] Failed to create the test host process for out of process test execution. (Package installation call failed for " + ownedManifest + ". (Extended Error Code: 0x80073D05))");
+                Console.WriteLine("StartGroup: FakeSuite::Appx3D05OrigRerunNoTests");
+                Console.WriteLine("EndGroup: FakeSuite::Appx3D05OrigRerunNoTests [Blocked]");
+                WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05OrigRerunNoTests", "Blocked");
+                return 1;
+            }
+
+            // First rerun (the recovery check) exits without logging 0x80073D05 and without executing any test.
+            Console.WriteLine("Error: TAEF: [HRESULT: 0x800706BE] Failed to create the test host process (RPC failure).");
+            Console.WriteLine("StartGroup: FakeSuite::Appx3D05OrigRerunNoTests");
+            Console.WriteLine("EndGroup: FakeSuite::Appx3D05OrigRerunNoTests [Blocked]");
+            WriteValidWtt(Path.Combine(Environment.CurrentDirectory, "te.wtl"), "FakeSuite::Appx3D05OrigRerunNoTests", "Blocked");
+            return 1;
+        }
+
         if (allArgs.IndexOf("MODE_APPX_3D05_ON_RERUN_VERIFY_NO_TESTS", StringComparison.OrdinalIgnoreCase) >= 0 ||
             allArgs.IndexOf("FakeSuite::Appx3D05VerifyNoTests", StringComparison.OrdinalIgnoreCase) >= 0)
         {
@@ -965,6 +986,29 @@ Write-Host 'TestPass-EnsureMachineStateCore.ps1 (stub)'
         $failurePath = Join-Path $harness.UploadDir 'WI1_VerifyNoTests\AppxDeploymentFailure.txt'
         Test-Path -LiteralPath $failurePath | Should Be $true
         (Get-Content -LiteralPath $failurePath -Raw) | Should Match 'exited without executing any test'
+    }
+
+    It 'skips the 9x loop and writes AppxDeploymentFailure.txt when the post-recovery first rerun executes zero tests without logging 0x80073D05' {
+        $root = Join-Path $TestDrive 'e2e-appx-orig-rerun-no-tests'
+        $pidDir = Join-Path $root 'pids'
+        New-Item -ItemType Directory -Path $pidDir -Force | Out-Null
+        $harness = New-FakeTestHarness -Root $root
+        Write-WorkItemsProj -Path (Join-Path $harness.ProjDir 'items.proj') -Items @(
+            @{ Name = 'WI1_OrigRerunNoTests'; Mode = 'MODE_APPX_3D05_ORIG_RERUN_NO_TESTS' }
+        )
+
+        $run = Invoke-SliceInChildPowerShell -Harness $harness -TeHangTimeoutMinutes 1 -MaxConsecutiveAppxDeploymentFailures 2 -PidDir $pidDir
+
+        $run.Finished | Should Be $true
+        $run.ExitCode | Should Not Be 0
+
+        $invocations = @(Get-Content -LiteralPath (Join-Path $harness.UploadDir 'WI1_OrigRerunNoTests\invocations.txt'))
+        ($invocations -join ',') | Should Be 'original,rerun'
+        Test-Path -LiteralPath (Join-Path $harness.UploadDir 'WI1_OrigRerunNoTests\te_rerun_multiple.wtl') | Should Be $false
+
+        $failurePath = Join-Path $harness.UploadDir 'WI1_OrigRerunNoTests\AppxDeploymentFailure.txt'
+        Test-Path -LiteralPath $failurePath | Should Be $true
+        (Get-Content -LiteralPath $failurePath -Raw) | Should Match 'Post-recovery rerun exited without executing any test'
     }
 
     It 'does not write AppxDeploymentFailure.txt when a transient 0x80073D05 on the first rerun is followed by a successful test deployment' {
