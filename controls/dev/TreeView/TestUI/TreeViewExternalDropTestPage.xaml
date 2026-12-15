@@ -15,18 +15,17 @@
         <!-- The drag source and the first TreeView row share the same top, so a drag from the source's center goes
              straight into the vertical middle of Item 1 without crossing the top or bottom edge of another row. -->
         <StackPanel Orientation="Horizontal" Spacing="48" VerticalAlignment="Top">
-            <StackPanel Spacing="48" VerticalAlignment="Top">
-                <Border x:Name="DragSource" AutomationProperties.Name="DragSource" Width="120" Height="50"
-                        CanDrag="True" DragStarting="DragSource_DragStarting" Background="LightPink">
-                    <TextBlock Text="Drag me" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <!-- Not part of a TreeView: shows that a drop of the same content is delivered at all. -->
-                <Border x:Name="ControlDropTarget" AutomationProperties.Name="ControlDropTarget" Width="120" Height="50"
-                        AllowDrop="True" DragOver="ControlDropTarget_DragOver" Drop="ControlDropTarget_Drop"
-                        BorderThickness="1" BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}">
-                    <TextBlock Text="Control target" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-            </StackPanel>
+            <!-- Not part of a TreeView: shows that a drop of the same content is delivered at all. Left of the drag source
+                 at the same top, so this drag is horizontal like the drags onto the TreeView rows. -->
+            <Border x:Name="ControlDropTarget" AutomationProperties.Name="ControlDropTarget" Width="120" Height="50"
+                    VerticalAlignment="Top" AllowDrop="True" DragOver="ControlDropTarget_DragOver" Drop="ControlDropTarget_Drop"
+                    BorderThickness="1" BorderBrush="{ThemeResource SystemControlForegroundBaseMediumBrush}">
+                <TextBlock Text="Control target" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Border x:Name="DragSource" AutomationProperties.Name="DragSource" Width="120" Height="50"
+                    VerticalAlignment="Top" CanDrag="True" DragStarting="DragSource_DragStarting" Background="LightPink">
+                <TextBlock Text="Drag me" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
 
             <!-- Like the GitHub #10246 repro: the TreeView takes no drops itself; each row is a TreeViewItem from the
                  item template with its own DragEnter/DragOver/DragLeave/Drop handlers. -->
