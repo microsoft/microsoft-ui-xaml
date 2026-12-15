@@ -555,7 +555,6 @@ namespace
     const std::map<std::wstring, const wchar_t*> c_compositionSkips =
     {
         { L"Microsoft.UI.Xaml.DispatcherTimer", L"composition terminates the test host" },
-        { L"Microsoft.UI.Xaml.Controls.TimePicker", L"releasing the composed object terminates the test host" },
         { L"Microsoft.UI.Xaml.Automation.Peers.MediaPlayerElementAutomationPeer", L"composition over a detached MediaPlayerElement terminates the test host" },
         { L"Microsoft.UI.Xaml.Automation.Peers.MediaTransportControlsAutomationPeer", L"composition over a detached MediaTransportControls terminates the test host" },
         { L"Microsoft.UI.Xaml.Automation.Peers.SplitMenuFlyoutItemAutomationPeer", L"composition over a detached SplitMenuFlyoutItem terminates the test host" },
