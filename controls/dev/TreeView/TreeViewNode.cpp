@@ -180,6 +180,13 @@ void TreeViewNode::OnItemsSourceChanged(const winrt::IInspectable& sender, const
     // tracker references. In this state tracker_refs do not resolve. So we check for this before handling the event.
     if(auto children = m_children.safe_get())
     {
+        // While SyncChildrenNodesWithItemsSource clears the old children, a SelectionChanged handler can change the
+        // new source. The children don't match the source yet, so let the sync build them from the current items.
+        if (m_isDroppingChildrenForItemsSource)
+        {
+            return;
+        }
+
         switch (args.Action())
         {
         case winrt::NotifyCollectionChangedAction::Add:
@@ -255,14 +262,17 @@ void TreeViewNode::SyncChildrenNodesWithItemsSource()
             TraceLoggingBool(IsExpanded(), "IsExpanded"));
 
         const auto children = winrt::get_self<TreeViewNodeVector>(Children());
+        const auto syncGeneration = ++m_itemsSourceSyncGeneration;
         {
             m_isDroppingChildrenForItemsSource = true;
             auto resetFlag = gsl::finally([this]() { m_isDroppingChildrenForItemsSource = false; });
             children->Clear(false /* updateItemsSource */, false /* updateIsExpanded */);
         }
 
-        // A SelectionChanged handler raised by the Clear can set a new ItemsSource, which syncs the children itself.
-        const auto size = (m_itemsDataSource && children->Size() == 0) ? m_itemsDataSource.Count() : 0;
+        // A SelectionChanged handler raised by the Clear can set a new ItemsSource, whose own sync then builds the
+        // children. If it changed the source collection instead, the new nodes are built from its current items below.
+        const bool nestedSyncRan = syncGeneration != m_itemsSourceSyncGeneration;
+        const auto size = (m_itemsDataSource && !nestedSyncRan) ? m_itemsDataSource.Count() : 0;
         for (auto i = 0; i < size; i++)
         {
             const auto item = m_itemsDataSource.GetAt(i);

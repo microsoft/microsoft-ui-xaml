@@ -73,6 +73,7 @@ private:
     void RemoveFromChildrenNodes(int index, int count);
     bool m_isContentMode{ false };
     bool m_isDroppingChildrenForItemsSource{ false };
+    uint32_t m_itemsSourceSyncGeneration{ 0 };
     TreeNodeSelectionState m_multiSelectionState{ TreeNodeSelectionState::UnSelected };
     hstring GetContentAsString();
 

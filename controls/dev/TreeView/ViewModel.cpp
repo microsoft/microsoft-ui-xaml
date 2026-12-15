@@ -1342,6 +1342,16 @@ void ViewModel::TreeViewNodeVectorChanged(winrt::TreeViewNode const& sender, win
             auto trackSelection = gsl::finally([this]() { EndSelectionChanges(); });
             BeginSelectionChanges();
             RemoveDetachedSelectedNodes();
+
+            // The reset node's new children start unselected, so a partially selected node (one with some selected
+            // children) is now unselected. A selected node keeps its state; SelectedNodeChildrenChanged selects its
+            // new children.
+            if (resetNode != m_originNode.safe_get() && NodeSelectionState(resetNode) == TreeNodeSelectionState::PartialSelected)
+            {
+                UpdateNodeSelection(resetNode, TreeNodeSelectionState::UnSelected);
+                NotifyContainerOfSelectionChange(resetNode, TreeNodeSelectionState::UnSelected);
+                UpdateSelectionStateOfAncestors(resetNode);
+            }
         }
 
         break;
