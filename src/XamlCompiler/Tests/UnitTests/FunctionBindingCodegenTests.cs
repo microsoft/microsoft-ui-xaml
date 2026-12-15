@@ -268,6 +268,25 @@ namespace UnitTests
         }
 
         /// <summary>
+        /// An event bound to a method on a named element (here a resource, as in #11491) calls it
+        /// through the same expression.
+        /// </summary>
+        [TestMethod]
+        public void EventBinding_CallsMethodOnNamedElementOnPage_CppWinRT()
+        {
+            string code = GenerateBindings(
+                "<StackPanel><StackPanel.Resources><dll:NamedElementForPathing x:Name='helper'/></StackPanel.Resources>" +
+                "<Button Click='{x:Bind helper.Print}'/></StackPanel>",
+                CodeGenLanguage.CppWinRT);
+
+            const string helper = @"::winrt::get_self<[^>]+>\(GetDataRoot\(\)\)->helper\(\)";
+            AssertGenerated(code, @"if \(" + helper + @" != nullptr\)");
+            AssertGenerated(code, helper + @"\.Print\(\);");
+            Assert.IsFalse(code.Contains("GetDataRoot().helper()"),
+                "Generated code reaches the named element through the projected page type:" + Environment.NewLine + code);
+        }
+
+        /// <summary>
         /// When the named element is loaded later (x:Load), its bindings are updated from the same
         /// expression once it exists.
         /// </summary>
