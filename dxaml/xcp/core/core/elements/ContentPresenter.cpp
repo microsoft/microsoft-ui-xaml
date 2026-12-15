@@ -211,8 +211,9 @@ _Check_return_ HRESULT CContentPresenter::OnPropertyChanged(_In_ const PropertyC
         textBlockPropertyIndex = KnownPropertyIndex::TextBlock_LineHeight;
         break;
     case KnownPropertyIndex::AutomationProperties_HeadingLevel:
-        // Only forward to our own secret TextBlock; a TextBlock at the root of an app's ContentTemplate is not ours to change.
-        if (m_pContentTemplate == nullptr && GetSelectedContentTemplate() == nullptr)
+        // Only forward to the TextBlock we created for the default template. The template properties alone are not enough:
+        // while ContentTemplate is being cleared (e.g. a DataTemplateSelector runs) both can be null with the app's TextBlock still attached.
+        if (IsUsingDefaultTemplate() && m_pContentTemplate == nullptr && GetSelectedContentTemplate() == nullptr)
         {
             // While Content is null the secret TextBlock is kept collapsed for reuse (m_cachedContent), so update it too.
             xref_ptr<CTextBlock> textBlock = GetTextBlockChildOfDefaultTemplate(m_content.IsNull() && !m_cachedContent.IsNull() /* fAllowNullContent */);
