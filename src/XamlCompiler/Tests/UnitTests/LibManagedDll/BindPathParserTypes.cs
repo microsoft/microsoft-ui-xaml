@@ -45,6 +45,20 @@ namespace LibManagedDll
         public T DescribeInherited<T>(T value) { return value; }
     }
 
+    public class AncestorWithGenericOverload
+    {
+        public T DescribeAncestor<T>(T value) { return value; }
+    }
+
+    public class MiddleWithNonGenericOverload : AncestorWithGenericOverload
+    {
+        public string DescribeAncestor(object value) { return "object"; }
+    }
+
+    public class LeafOfGenericAncestor : MiddleWithNonGenericOverload
+    {
+    }
+
     public class BindPathParserClass
     {
         public static BindPathParserClass Instance { get; } = new BindPathParserClass();
@@ -156,6 +170,8 @@ namespace LibManagedDll
         public string Shadow1(object value) { return "Shadow1(object)"; }
 
         public DerivedWithGenericOverload Inherited { get; }
+
+        public LeafOfGenericAncestor InheritedFromGenericAncestor { get; }
 
         public static explicit operator Thickness(BindPathParserClass instance)
         {

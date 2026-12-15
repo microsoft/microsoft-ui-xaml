@@ -208,6 +208,21 @@ namespace UnitTests
                 @"\.DescribeInherited\(\(global::System\.Object\)p0\);");
         }
 
+        /// <summary>
+        /// A generic overload declared on an ancestor of the selected overload's class cannot hide
+        /// it, so the receiver keeps its own type. Casting it to the class of the selected overload
+        /// would also lose access to that overload when it is protected.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_DoesNotCastReceiverForGenericAncestorOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind InheritedFromGenericAncestor.DescribeAncestor(StringProperty)}'/>", CodeGenLanguage.CSharp);
+
+            AssertGenerated(code,
+                @"global::System\.String result = instance\.DescribeAncestor\(\(global::System\.Object\)p0\);");
+        }
+
         [TestMethod]
         public void FunctionBinding_PinsCallToInheritedOverload_VisualBasic()
         {
