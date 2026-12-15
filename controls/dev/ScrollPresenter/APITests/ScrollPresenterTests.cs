@@ -994,54 +994,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        [TestMethod]
-        [TestProperty("Description", "Sets ScrollPresenter.ZoomMode to Enabled after Content is set and before the ScrollPresenter is loaded, and verifies the Scale animation is started on the Content (GH #10974).")]
-        public void ZoomModeEnabledBeforeLoadedStartsScaleAnimation()
-        {
-            if (!PlatformConfiguration.IsDebugBuildConfiguration())
-            {
-                Log.Comment("Skipping test: the expression animation status notifications are only raised by DBG builds.");
-                return;
-            }
-
-            ScrollPresenter scrollPresenter = null;
-            Rectangle rectangleScrollPresenterContent = null;
-            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
-
-            using (ScrollPresenterTestHooksHelper scrollPresenterTestHooksHelper = new ScrollPresenterTestHooksHelper(
-                enableAnchorNotifications: false,
-                enableInteractionSourcesNotifications: false,
-                enableExpressionAnimationStatusNotifications: true))
-            {
-                RunOnUIThread.Execute(() =>
-                {
-                    rectangleScrollPresenterContent = new Rectangle() { Width = c_defaultUIScrollPresenterContentWidth, Height = c_defaultUIScrollPresenterContentHeight };
-                    scrollPresenter = new ScrollPresenter() { Width = c_defaultUIScrollPresenterWidth, Height = c_defaultUIScrollPresenterHeight };
-
-                    // Accessing ExpressionAnimationSources creates the InteractionTracker, so the Content's animations are set up
-                    // when Content is set, before the ScrollPresenter is loaded.
-                    Verify.IsNotNull(scrollPresenter.ExpressionAnimationSources);
-                    scrollPresenter.Content = rectangleScrollPresenterContent;
-                    scrollPresenter.ZoomMode = ScrollingZoomMode.Enabled;
-
-                    scrollPresenterTestHooksHelper.ResetExpressionAnimationStatusChanges(scrollPresenter);
-
-                    SetupDefaultUI(scrollPresenter, null /*rectangleScrollPresenterContent*/, scrollPresenterLoadedEvent);
-                });
-
-                WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
-                IdleSynchronizer.Wait();
-
-                RunOnUIThread.Execute(() =>
-                {
-                    List<ExpressionAnimationStatusChange> statusChanges = scrollPresenterTestHooksHelper.GetExpressionAnimationStatusChanges(scrollPresenter);
-                    ScrollPresenterTestHooksHelper.LogExpressionAnimationStatusChanges(statusChanges);
-
-                    Verify.IsGreaterThanOrEqual(CountScaleAnimationStarts(statusChanges), 1, "The Scale animation is started on the Content once the ScrollPresenter is loaded with ZoomMode Enabled.");
-                });
-            }
-        }
-
         private static int CountScaleAnimationStarts(List<ExpressionAnimationStatusChange> statusChanges)
         {
             int scaleStartedCount = 0;

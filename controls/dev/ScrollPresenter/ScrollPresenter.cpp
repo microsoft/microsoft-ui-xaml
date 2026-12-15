@@ -4445,11 +4445,6 @@ void ScrollPresenter::OnLoaded(
             EnsureTransformExpressionAnimations();
             SetupTransformExpressionAnimations(content);
         }
-        else
-        {
-            // ZoomMode may have been enabled before the VisualInteractionSource existed.
-            EnsureZoomFactorExpressionAnimationStarted();
-        }
 
         // Process the potentially delayed operation in the OnCompositionTargetRendering handler.
         HookCompositionTargetRendering();
