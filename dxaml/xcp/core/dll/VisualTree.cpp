@@ -1635,7 +1635,7 @@ void VisualTree::CloseAllPopupsForTreeReset()
 
 IInspectable* VisualTree::GetOrCreateXamlRootNoRef()
 {
-    if (m_xamlRoot == nullptr)
+    if (m_xamlRoot == nullptr && !(m_isShutdown || m_shutdownInProgress))
     {
         m_xamlRoot.Attach(FxCallbacks::XamlRoot_Create(this));
         // Although we hold a reference to the xamlroot here, the object is not being pegged like we expect

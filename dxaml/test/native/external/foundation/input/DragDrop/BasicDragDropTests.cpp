@@ -15,6 +15,7 @@
 #include <ControlHelper.h>
 #include <HostingCoverageTestHelpers.h>
 #include <wil/resource.h>
+#include <GeneratedClassProbe.h>
 
 using namespace ::Windows::Foundation;
 using namespace Microsoft::UI::Xaml;
@@ -682,6 +683,9 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 {
                     LOG_OUTPUT(L"Rectangle DragStarting event");
 
+                    // Internal class IIDs of the generated DragStartingEventArgs and DragUI classes (DragStartingEventArgs.g.h, DragUI.g.h).
+                    ProbeGeneratedClass(args, L"{200f072c-dafb-4cd3-a06b-8093ca146825}");
+                    ProbeGeneratedClass(args->DragUI, L"{f994a62f-b072-4e48-a337-ea367bc1a208}");
                     args->Data->SetText(L"One Two Three");
                     args->Data->RequestedOperation = DataPackageOperation::Copy | DataPackageOperation::Move | DataPackageOperation::Link;
                     args->Cancel = false;
@@ -691,6 +695,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 {
                     LOG_OUTPUT(L"Rectangle DropCompleted event");
 
+                    // DropCompletedEventArgs.g.h: internal class IID of the generated DropCompletedEventArgs class.
+                    ProbeGeneratedClass(args, L"{7c1a59cb-0f5d-4604-9017-2cc8227b0fd5}");
                     VERIFY_ARE_EQUAL(DataPackageOperation::Move, args->DropResult);
                     rectDropCompletedEvent->Set();
                 }));
@@ -703,6 +709,9 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     auto border = dynamic_cast<Border^>(sender);
                     VERIFY_IS_NOT_NULL(border);
 
+                    // Internal class IIDs of the generated DragEventArgs and DragUIOverride classes (DragEventArgs.g.h, DragUIOverride.g.h).
+                    ProbeGeneratedClass(args, L"{9c6b4e13-b6b8-45f9-8a1b-250371c0aeae}");
+                    ProbeGeneratedClass(args->DragUIOverride, L"{a1fcdb3c-2a9e-488a-a3e6-3ac7db0e1cfa}");
                     args->AcceptedOperation = DataPackageOperation::Copy;
 
                     // Do not use the deferral. asyncCompleted will be set after the parent is called.
@@ -727,6 +736,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     // Use the deferral. asyncCompleted will be set before the parent is called.
                     dragDeferral = args->GetDeferral();
                     LOG_OUTPUT(L"Got the deferral");
+                    // DragOperationDeferral.g.h: internal class IID of the generated DragOperationDeferral class.
+                    ProbeGeneratedClass(dragDeferral, L"{e447a787-543a-435d-9b6b-c2ea37275011}");
 
                     args->AcceptedOperation = DataPackageOperation::Copy;
 
@@ -4518,6 +4529,238 @@ L"<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                 VERIFY_ARE_EQUAL(rectDropCompletedCount, 1u);
 
             });
+        }
+
+        void BasicDragDropTests::VerifyDragUIContentFromDisplayedBitmapImage()
+        {
+            TestCleanupWrapper cleanup([]() { BasicDragDropTests::DndTestCleanup(); });
+
+            EnsureDataExchangeHostStarted();
+
+            struct State
+            {
+                std::shared_ptr<Event> rectLoadedEvent = std::make_shared<Event>();
+                std::shared_ptr<Event> borderLoadedEvent = std::make_shared<Event>();
+                std::shared_ptr<Event> imageOpenedEvent = std::make_shared<Event>();
+                std::shared_ptr<Event> rectDropCompletedEvent = std::make_shared<Event>();
+                UINT imageOpenedCount = 0;
+                UINT imageFailedCount = 0;
+                UINT dragStartingCount = 0;
+                UINT dragStartingErrorCount = 0;
+                UINT borderDropCount = 0;
+                UINT dropCompletedCount = 0;
+                DataPackageOperation dropResult = DataPackageOperation::None;
+                BitmapImage^ bitmapImage = nullptr;
+            };
+            auto state = std::make_shared<State>();
+
+            Canvas^ canvas = nullptr;
+            Shapes::Rectangle^ rect = nullptr;
+            Border^ border = nullptr;
+            Image^ image = nullptr;
+            BitmapImage^ bitmapImage = nullptr;
+
+            auto rectLoadedRegistration = CreateSafeEventRegistration(Shapes::Rectangle, Loaded);
+            auto rectDragStartingRegistration = CreateSafeEventRegistration(Shapes::Rectangle, DragStarting);
+            auto rectDropCompletedRegistration = CreateSafeEventRegistration(Shapes::Rectangle, DropCompleted);
+
+            auto borderLoadedRegistration = CreateSafeEventRegistration(Border, Loaded);
+            auto borderDragEnterRegistration = CreateSafeEventRegistration(Border, DragEnter);
+            auto borderDragOverRegistration = CreateSafeEventRegistration(Border, DragOver);
+            auto borderDropRegistration = CreateSafeEventRegistration(Border, Drop);
+
+            auto imageOpenedRegistration = CreateSafeEventRegistration(Image, ImageOpened);
+            auto imageFailedRegistration = CreateSafeEventRegistration(Image, ImageFailed);
+
+            RunOnUIThread([&]()
+            {
+                Grid^ mainGrid = ref new Grid();
+
+                canvas = ref new Canvas();
+                canvas->Width = 300;
+                canvas->Height = 400;
+                canvas->HorizontalAlignment = HorizontalAlignment::Center;
+                canvas->VerticalAlignment = VerticalAlignment::Center;
+                canvas->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+                mainGrid->Children->Append(canvas);
+
+                rect = ref new Shapes::Rectangle();
+                rect->Width = 60;
+                rect->Height = 60;
+                rect->Fill = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+                rect->CanDrag = true;
+                canvas->Children->Append(rect);
+
+                border = ref new Border();
+                border->Width = 200;
+                border->Height = 60;
+                border->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Navy);
+                border->AllowDrop = true;
+                border->SetValue(Canvas::LeftProperty, 100.0f);
+                border->SetValue(Canvas::TopProperty, 0.0f);
+                canvas->Children->Append(border);
+
+                // The bitmap stays displayed by this Image for the whole test, including while it is used as drag content.
+                image = ref new Image();
+                image->Width = 150;
+                image->Height = 150;
+                image->SetValue(Canvas::LeftProperty, 0.0f);
+                image->SetValue(Canvas::TopProperty, 100.0f);
+                canvas->Children->Append(image);
+
+                bitmapImage = ref new BitmapImage();
+                state->bitmapImage = bitmapImage;
+
+                rectLoadedRegistration.Attach(rect, ref new RoutedEventHandler([state](Platform::Object^, RoutedEventArgs^)
+                {
+                    state->rectLoadedEvent->Set();
+                }));
+                borderLoadedRegistration.Attach(border, ref new RoutedEventHandler([state](Platform::Object^, RoutedEventArgs^)
+                {
+                    state->borderLoadedEvent->Set();
+                }));
+
+                imageOpenedRegistration.Attach(image, ref new RoutedEventHandler([state](Platform::Object^, RoutedEventArgs^)
+                {
+                    state->imageOpenedCount++;
+                    state->imageOpenedEvent->Set();
+                }));
+                imageFailedRegistration.Attach(image, ref new ExceptionRoutedEventHandler([state](Platform::Object^, ExceptionRoutedEventArgs^)
+                {
+                    state->imageFailedCount++;
+                    state->imageOpenedEvent->Set();
+                }));
+
+                rectDragStartingRegistration.Attach(rect, ref new wf::TypedEventHandler<UIElement^, DragStartingEventArgs^>([state](UIElement^ sender, DragStartingEventArgs^ args)
+                {
+                    state->dragStartingCount++;
+
+                    args->Data->SetText(L"Hello world");
+                    args->Data->RequestedOperation = DataPackageOperation::Copy;
+                    auto def = args->GetDeferral();
+
+                    // The bitmap is already decoded and displayed by an Image element at this point.
+                    try
+                    {
+                        args->DragUI->SetContentFromBitmapImage(state->bitmapImage);
+                    }
+                    catch (Platform::Exception^)
+                    {
+                        state->dragStartingErrorCount++;
+                    }
+                    def->Complete();
+                }));
+
+                rectDropCompletedRegistration.Attach(rect, ref new wf::TypedEventHandler<UIElement^, DropCompletedEventArgs^>([state](UIElement^ sender, DropCompletedEventArgs^ args)
+                {
+                    state->dropCompletedCount++;
+                    state->dropResult = args->DropResult;
+                    state->rectDropCompletedEvent->Set();
+                }));
+
+                borderDragEnterRegistration.Attach(border, ref new DragEventHandler([](Platform::Object^ sender, DragEventArgs^ args)
+                {
+                    args->AcceptedOperation = DataPackageOperation::Copy;
+                }));
+
+                borderDragOverRegistration.Attach(border, ref new DragEventHandler([](Platform::Object^ sender, DragEventArgs^ args)
+                {
+                    args->AcceptedOperation = DataPackageOperation::Copy;
+                }));
+
+                borderDropRegistration.Attach(border, ref new DragEventHandler([state](Platform::Object^ sender, DragEventArgs^ args)
+                {
+                    state->borderDropCount++;
+                    args->AcceptedOperation = DataPackageOperation::Copy;
+                }));
+
+                TestServices::WindowHelper->WindowContent = mainGrid;
+            });
+
+            // The XAML objects are released on the UI thread, also when a wait below times out.
+            auto releaseObjects = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        state->bitmapImage = nullptr;
+                        bitmapImage = nullptr;
+                        image = nullptr;
+                        border = nullptr;
+                        rect = nullptr;
+                        canvas = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                }
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+            state->rectLoadedEvent->WaitForDefault();
+            state->borderLoadedEvent->WaitForDefault();
+
+            // Start displaying the bitmap and wait until it is opened and rendered, so that it is decoded for display
+            // before the drag starts.
+            RunOnUIThread([&]()
+            {
+                bitmapImage->UriSource = ref new Uri(GetPackageFolder() + L"resources\\native\\external\\foundation\\input\\dragdrop\\pussinboots.jpg");
+                image->Source = bitmapImage;
+            });
+            state->imageOpenedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            int pixelWidth = 0;
+            int pixelHeight = 0;
+            UINT imageOpenedCount = 0;
+            UINT imageFailedCount = 0;
+            RunOnUIThread([&]()
+            {
+                pixelWidth = bitmapImage->PixelWidth;
+                pixelHeight = bitmapImage->PixelHeight;
+                imageOpenedCount = state->imageOpenedCount;
+                imageFailedCount = state->imageFailedCount;
+            });
+            VERIFY_ARE_EQUAL(1u, imageOpenedCount);
+            VERIFY_ARE_EQUAL(0u, imageFailedCount);
+            VERIFY_IS_TRUE(pixelWidth > 0);
+            VERIFY_IS_TRUE(pixelHeight > 0);
+
+            LOG_OUTPUT(L"Dragging Rectangle.");
+            TestServices::InputHelper->DragFromCenter(rect, 150 /*relX*/, 0 /*relY*/, DefaultSpeed /*velocityFactor*/);
+            state->rectDropCompletedEvent->WaitForDefault();
+
+            RestoreForegroundWindowIfAvailable();
+
+            // The counters are written on the UI thread; read them there and verify them on the test thread. The Image still
+            // shows the bitmap after the drag.
+            State observed;
+            bool imageStillShowsBitmap = false;
+            int pixelWidthAfterDrag = 0;
+            RunOnUIThread([&]()
+            {
+                observed = *state;
+                observed.bitmapImage = nullptr;
+                auto source = image->Source;
+                if (source != nullptr)
+                {
+                    Microsoft::WRL::ComPtr<IUnknown> sourceIdentity;
+                    Microsoft::WRL::ComPtr<IUnknown> bitmapIdentity;
+                    imageStillShowsBitmap =
+                        SUCCEEDED(reinterpret_cast<IUnknown*>(source)->QueryInterface(IID_PPV_ARGS(&sourceIdentity))) &&
+                        SUCCEEDED(reinterpret_cast<IUnknown*>(bitmapImage)->QueryInterface(IID_PPV_ARGS(&bitmapIdentity))) &&
+                        sourceIdentity.Get() == bitmapIdentity.Get();
+                }
+                pixelWidthAfterDrag = bitmapImage->PixelWidth;
+            });
+            VERIFY_IS_TRUE(imageStillShowsBitmap);
+            VERIFY_ARE_EQUAL(pixelWidth, pixelWidthAfterDrag);
+            VERIFY_ARE_EQUAL(1u, observed.dragStartingCount);
+            VERIFY_ARE_EQUAL(0u, observed.dragStartingErrorCount);
+            VERIFY_ARE_EQUAL(1u, observed.borderDropCount);
+            VERIFY_ARE_EQUAL(1u, observed.dropCompletedCount);
+            VERIFY_ARE_EQUAL(DataPackageOperation::Copy, observed.dropResult);
         }
 
         void BasicDragDropTests::DragBetweenPoints(wf::Point point1, wf::Point point2)

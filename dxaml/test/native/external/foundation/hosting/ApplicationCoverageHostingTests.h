@@ -41,6 +41,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Verifies that RequiresPointerMode can be set on a new Application before Xaml starts and is rejected with E_NOT_SUPPORTED, unchanged, after Xaml started, and that Xaml startup raises ResourceManagerRequested once from the Application with args that have no custom ResourceManager, only to handlers that are still registered.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(DerivedApplicationFirstLaunchReceivesPlainLaunchArguments)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies that the OnLaunched call that Xaml startup raises passes UWP launch args of kind Launch that report NotRunning, no splash screen, tile id or arguments, are both IActivatedEventArgs and ILaunchActivatedEventArgs, and are not file activation args.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(DerivedApplicationOnLaunchedFailureRaisesUnhandledException)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies that a Launch activation returns the failure of a throwing OnLaunched override and reports it once, as that error, through Application.UnhandledException, and that a later Launch activation succeeds without a report.")
     END_TEST_METHOD()

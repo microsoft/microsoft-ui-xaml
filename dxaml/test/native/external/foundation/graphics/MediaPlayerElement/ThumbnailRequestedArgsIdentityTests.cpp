@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <string>
 #include <vector>
+#include <GeneratedClassProbe.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -165,6 +166,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     ++state->requests;
                     if (state->args == nullptr)
                     {
+                        // Internal class IID of the generated MediaTransportControlsThumbnailRequestedEventArgs class (.g.h).
+                        ProbeGeneratedClass(args, L"{86b3a048-0b08-43e6-877f-c58a29ba7d30}");
                         state->args = args;
                         state->deferral = args->GetDeferral();
                     }

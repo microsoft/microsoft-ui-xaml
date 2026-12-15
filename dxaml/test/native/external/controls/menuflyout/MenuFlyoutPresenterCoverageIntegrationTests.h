@@ -36,6 +36,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyItemsSetAtRemoveAtEndAndInspectableIteration)
             TEST_METHOD_PROPERTY(L"Description", L"SetAt and RemoveAtEnd on an open MenuFlyout's Items and on a MenuFlyoutSubItem's Items update the collections and the open menu, the collection and its iterator also work as IIterable/IIterator of Object, and markup rejects a non-menu item.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyArrowKeysOnFocusedPresenterAndCanceledItemPress)
+            TEST_METHOD_PROPERTY(L"Description", L"Up and Down on a focused MenuFlyoutPresenter whose only item is disabled are handled by the presenter and keep the menu open, and pressing Down while Space is held on an item cancels that item's press: focus moves to the next item and releasing Space invokes nothing.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

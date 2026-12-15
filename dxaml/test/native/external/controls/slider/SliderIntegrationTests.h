@@ -110,7 +110,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyKeyboardSteppingEdgeCasesOfSlider)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates Slider keyboard stepping edge cases: ClearValue(Maximum) restores 100; an arrow key on a pointer-focused Slider steps, switches FocusState to Keyboard and opens the thumb ToolTip; SnapsTo=Ticks steps by TickFrequency; stepping back from a Maximum that is not a multiple of SmallChange lands on the last multiple; a key that is already handled or reaches a disabled Slider is ignored.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Slider keyboard stepping edge cases: ClearValue(Maximum) restores 100; an arrow key on a pointer-focused Slider steps, switches FocusState to Keyboard and opens the thumb ToolTip; SnapsTo=Ticks steps by TickFrequency; Home jumps to Minimum; stepping back from a Maximum that is not a multiple of SmallChange lands on the last multiple; a key that is already handled or reaches a disabled Slider is ignored.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyPointerInputOnReversedTickedSlider)

@@ -589,6 +589,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_IS_FALSE(toggleSwitch->IsOn);
         });
+
+        LOG_OUTPUT(L"Press GamepadA to toggle the switch On and then Off.");
+        bool isOnAfterFirstGamepadA = false;
+        bool isOnAfterSecondGamepadA = true;
+        TestServices::KeyboardHelper->GamepadA();
+        TestServices::WindowHelper->WaitForIdle();
+        toggledEvent.WaitForDefault();
+        RunOnUIThread([&]() { isOnAfterFirstGamepadA = toggleSwitch->IsOn; });
+
+        TestServices::KeyboardHelper->GamepadA();
+        TestServices::WindowHelper->WaitForIdle();
+        toggledEvent.WaitForDefault();
+        RunOnUIThread([&]() { isOnAfterSecondGamepadA = toggleSwitch->IsOn; });
+
+        VERIFY_IS_TRUE(isOnAfterFirstGamepadA);
+        VERIFY_IS_FALSE(isOnAfterSecondGamepadA);
     }
 
     void ToggleSwitchIntegrationTests::DoesNotToggleUsingDirectionalKeys()
