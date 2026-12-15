@@ -48,11 +48,13 @@ jobs:
         workingDirectory: $(Build.SourcesDirectory)/self
         displayName: Install dependencies
 
-      - pwsh: ./build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId "$(GATEKEEPER_APP_ID)" -PrivateKeyPem $env:GATEKEEPER_PRIVATE_KEY -SetPipelineVariable
+      - pwsh: ./build/AgentStaging/scripts/Get-GatekeeperToken.ps1 -AppId $env:GATEKEEPER_APP_ID -PrivateKeyPem $env:GATEKEEPER_PRIVATE_KEY -SetPipelineVariable
         workingDirectory: $(Build.SourcesDirectory)/self
         displayName: Gatekeeper token
         env:
+          GATEKEEPER_APP_ID: $(GATEKEEPER_APP_ID)
           GATEKEEPER_PRIVATE_KEY: $(GATEKEEPER_PRIVATE_KEY)
+          STAGING_GITHUB_PAT: $(STAGING_GITHUB_PAT)
 
       - pwsh: |
           $head = "$(System.PullRequest.SourceCommitId)"

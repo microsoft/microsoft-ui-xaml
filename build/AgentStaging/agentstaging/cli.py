@@ -591,7 +591,7 @@ def cmd_review_start(args):
     github, _, _ = _clients(args)
     for name in ("winui-agent-review/primary", "winui-agent-review/verifier"):
         if github and not args.dry_run:
-            github.create_check_run(args.head, name, status="in_progress", title="Agent review running",
+            github.publish_result(args.head, name, status="in_progress", title="Agent review running",
                                     summary=f"Started at {utc_iso(now_utc())}")
         print(f"{name}: in_progress")
     return 0
@@ -684,10 +684,10 @@ def cmd_review_decide(args):
         _summary(f"### {check.name}: {check.conclusion}\n\n{check.title}\n\n{check.summary}")
         if github and not args.dry_run:
             if check.conclusion == "pending":
-                github.create_check_run(args.head, check.name, status="in_progress", title=check.title,
+                github.publish_result(args.head, check.name, status="in_progress", title=check.title,
                                         summary=check.summary)
             else:
-                github.create_check_run(args.head, check.name, conclusion=check.conclusion, title=check.title,
+                github.publish_result(args.head, check.name, conclusion=check.conclusion, title=check.title,
                                         summary=check.summary)
     return 0
 
@@ -782,6 +782,52 @@ def cmd_revert_execute(args):
     return 0
 
 
+COMMENT_CURSOR = "commentCursor"
+
+
+def poll_comment_commands(store, github, repo, now):
+    """Slash commands from PR/issue comments without an App webhook: read new comments since the last poll and
+    record them through the same handler the webhook uses. Returns the number of comments handled."""
+    from datetime import timedelta
+    from . import dashboard_api
+
+    stored = store.get("state", COMMENT_CURSOR)
+    start = utc_iso(now - timedelta(minutes=15))
+    cursor = stored.value if stored else {"since": start, "createdFloor": start}
+    floor = cursor.get("createdFloor", cursor["since"])
+    owners = config.load_owners()
+    teams = {}
+    for team in {v for v in owners.get("roles", {}).values() if str(v).startswith("@")}:
+        org, slug = team[1:].split("/", 1)
+        teams[team] = {m["login"].lower() if isinstance(m, dict) else str(m).lower()
+                       for m in github.list_team_members(org, slug)}
+    handled = 0
+    for comment in github.list_issue_comments_since(cursor["since"]):
+        updated = comment.get("updated_at") or comment.get("created_at") or cursor["since"]
+        if (comment.get("created_at") or "") < floor:
+            # Edits to comments created before polling started never run commands.
+            _advance_cursor(store, updated, floor)
+            continue
+        number = int(str(comment.get("issue_url", "")).rstrip("/").rsplit("/", 1)[-1] or 0)
+        issue = {"number": number}
+        if "/pull/" in comment.get("html_url", ""):
+            issue["pull_request"] = {"url": comment["html_url"]}
+        payload = {"action": "created", "repository": {"full_name": repo}, "comment": comment, "issue": issue}
+        code, result = dashboard_api.handle_webhook(store, "issue_comment", payload, teams, owners, now, repo=repo)
+        if code == 200:
+            handled += 1
+            print(f"comment {comment['id']} on #{number}: {result.get('denied') or result.get('audit', {}).get('action')}")
+        _advance_cursor(store, updated, floor)
+    return handled
+
+
+def _advance_cursor(store, updated_at, floor):
+    """Persist after each comment so a failure mid-batch never replays earlier ones (they're also id-deduplicated)."""
+    store.update("state", COMMENT_CURSOR,
+                 lambda v: {"since": max(v.get("since", updated_at), updated_at), "createdFloor": floor},
+                 default={"since": updated_at, "createdFloor": floor})
+
+
 def cmd_process_requests(args):
     """Executes pending operator requests recorded by /commands and the dashboard."""
     from . import lkg
@@ -790,6 +836,9 @@ def cmd_process_requests(args):
     store = _store(args)
     now = now_utc()
     executor = _executor(args, store, now=now)
+    if executor.github is not None and not getattr(executor.github, "app_token", False):
+        # With the Gatekeeper App, comments arrive by webhook; polling is the no-App path.
+        poll_comment_commands(store, executor.github, args.repo, now)
     handled = 0
     for key, stored in store.list("requests"):
         request = stored.value
@@ -854,7 +903,7 @@ def cmd_process_requests(args):
                     else:
                         conclusion, title = "success", f"Overridden by @{request['actor']}"
                     for check in checks:
-                        executor.github.create_check_run(head, check, conclusion=conclusion, title=title,
+                        executor.github.publish_result(head, check, conclusion=conclusion, title=title,
                                                          summary=request.get("reason", ""))
             else:
                 result = f"skipped: no processor for {name}"

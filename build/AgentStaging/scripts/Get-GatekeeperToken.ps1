@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Mints a GitHub App installation token for the WinUI Gatekeeper App.
+    Provides the GitHub token for staging automation: a WinUI Gatekeeper App installation token, or, when no App is
+    configured, the bot PAT in STAGING_GITHUB_PAT (the same pattern main's pipelines use with GITHUB_PAT).
 
 .DESCRIPTION
     Signs an RS256 JWT with the App private key (PEM), exchanges it for an installation token scoped to
@@ -12,8 +13,9 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)] [string] $AppId,
-    [Parameter(Mandatory)] [string] $PrivateKeyPem,
+    [string] $AppId = '',
+    [string] $PrivateKeyPem = '',
+    [string] $FallbackToken = $env:STAGING_GITHUB_PAT,
     [string] $Owner = 'microsoft',
     [string] $Repo = 'microsoft-ui-xaml',
     [switch] $SetPipelineVariable
@@ -41,6 +43,24 @@ function New-AppJwt([string] $appId, [string] $pem) {
         $rsa.Dispose()
     }
     "$header.$payload.$(ConvertTo-Base64Url $signature)"
+}
+
+function Test-Configured([string] $value) {
+    $value -and $value -notlike '<*' -and $value -notlike '$(*'
+}
+
+if (-not (Test-Configured $AppId) -or -not (Test-Configured $PrivateKeyPem)) {
+    if (-not (Test-Configured $FallbackToken)) {
+        throw 'No GitHub credential: configure the Gatekeeper App (GATEKEEPER_APP_ID, GATEKEEPER_PRIVATE_KEY) or STAGING_GITHUB_PAT.'
+    }
+    Write-Host 'Gatekeeper App not configured; using STAGING_GITHUB_PAT.'
+    if ($SetPipelineVariable) {
+        Write-Host "##vso[task.setvariable variable=GATEKEEPER_TOKEN;issecret=true]$FallbackToken"
+    }
+    else {
+        $FallbackToken
+    }
+    return
 }
 
 $jwt = New-AppJwt $AppId $PrivateKeyPem
