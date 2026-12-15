@@ -1494,7 +1494,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     <#=ba.MemberType#> <#=param.Name#> = <#=ba.ReverseAssignmentExpression#>;
 <#+                 Output_NullCheckedAssignment(bindBackStep, null);#>
 <#+             }#>
-<#+             else if (ba.HasConverter)#>
+<#+             else if (ba.ConvertBackNeedsUnsetValueCheck)#>
 <#+             {#>
 <#+                 Output_NullCheckedAssignment(ba.PathStep, null, ba);#>
 <#+             }#>
@@ -1740,7 +1740,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 }
 <#+             }#>
 <#+         }#>
-<#+         else if (bindAssignment.HasConverter)#>
+<#+         else if (bindAssignment.ConvertNeedsUnsetValueCheck)#>
 <#+         {#>
 <#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, null, true, isFunctionResult ? "result" : "obj");#>
 <#+         }#>

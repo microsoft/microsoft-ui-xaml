@@ -69,7 +69,7 @@ namespace UnitTests
 
             AssertNotGenerated(code, @"\(global::Microsoft\.UI\.Xaml\.Visibility\)this\.LookupConverter\(", UnsetValueCast);
             AssertGenerated(code,
-                @"object (obj\d+_Visibility_ConverterResult) = this\.LookupConverter\(""HideConverter""\)\.Convert\(obj, typeof\(global::Microsoft\.UI\.Xaml\.Visibility\), null, null\);\s*" +
+                @"object (obj\d+_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult) = this\.LookupConverter\(""HideConverter""\)\.Convert\(obj, typeof\(global::Microsoft\.UI\.Xaml\.Visibility\), null, null\);\s*" +
                 @"if \(\1 != global::Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue\)\s*\{\s*" +
                 @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_UIElement_Visibility\(this\.obj\d+, \(global::Microsoft\.UI\.Xaml\.Visibility\)\1\);\s*" +
                 @"\}(?!\s*else)");
@@ -82,7 +82,7 @@ namespace UnitTests
 
             AssertNotGenerated(code, @"DirectCast\(Me\.LookupConverter\(", UnsetValueCast);
             AssertGenerated(code,
-                @"Dim (obj\d+_Visibility_ConverterResult) As Object = Me\.LookupConverter\(""HideConverter""\)\.Convert\(obj, GetType\(Global\.Microsoft\.UI\.Xaml\.Visibility\), Nothing, Nothing\)\s*" +
+                @"Dim (obj\d+_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult) As Object = Me\.LookupConverter\(""HideConverter""\)\.Convert\(obj, GetType\(Global\.Microsoft\.UI\.Xaml\.Visibility\), Nothing, Nothing\)\s*" +
                 @"If \1 IsNot Global\.Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue Then\s*" +
                 @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_UIElement_Visibility\(Me\.obj\d+, DirectCast\(\1,Global\.Microsoft\.UI\.Xaml\.Visibility\)\)\s*" +
                 @"End If");
@@ -95,7 +95,7 @@ namespace UnitTests
 
             AssertNotGenerated(code, @"safe_cast<[^>]*>\(this->LookupConverter\(", UnsetValueCast);
             AssertGenerated(code,
-                @"::Platform::Object\^ (obj\d+_Visibility_ConverterResult) = this->LookupConverter\(""HideConverter""\)->Convert\(obj, ::Microsoft::UI::Xaml::Visibility::typeid, nullptr, nullptr\);\s*" +
+                @"::Platform::Object\^ (obj\d+_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult) = this->LookupConverter\(""HideConverter""\)->Convert\(obj, ::Microsoft::UI::Xaml::Visibility::typeid, nullptr, nullptr\);\s*" +
                 @"if \(\1 != ::Microsoft::UI::Xaml::DependencyProperty::UnsetValue\)\s*\{\s*" +
                 @"Set_Microsoft_UI_Xaml_UIElement_Visibility\(this->obj\d+, safe_cast<::Microsoft::UI::Xaml::Visibility>\(\1\)\);\s*" +
                 @"\}");
@@ -108,7 +108,7 @@ namespace UnitTests
 
             AssertNotGenerated(code, @"::winrt::unbox_value<[^>]*>\(LookupConverter\(", UnsetValueCast);
             AssertGenerated(code,
-                @"::winrt::Windows::Foundation::IInspectable (obj\d+_Visibility_ConverterResult) = LookupConverter\(L""HideConverter""\)\.Convert\(::winrt::box_value\(obj\), ::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>\(\), nullptr, ::winrt::hstring\{\}\);\s*" +
+                @"::winrt::Windows::Foundation::IInspectable (obj\d+_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult) = LookupConverter\(L""HideConverter""\)\.Convert\(::winrt::box_value\(obj\), ::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>\(\), nullptr, ::winrt::hstring\{\}\);\s*" +
                 @"if \(\1 != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue\(\)\)\s*\{\s*" +
                 @"Set_Microsoft_UI_Xaml_UIElement_Visibility\(obj\d+, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>\(\1\)\);\s*" +
                 @"\}");
@@ -123,11 +123,37 @@ namespace UnitTests
 
             AssertNotGenerated(code, @"\(global::Microsoft\.UI\.Xaml\.Visibility\)this\.LookupConverter\(", UnsetValueCast);
             AssertGenerated(code,
-                @"if \((obj\d+_Visibility_ConverterResult) != global::Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue\)\s*\{\s*" +
+                @"if \((obj\d+_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult) != global::Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue\)\s*\{\s*" +
                 @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_UIElement_Visibility\(this\.obj\d+, \(global::Microsoft\.UI\.Xaml\.Visibility\)\1\);\s*" +
                 @"\}\s*else\s*\{\s*" +
                 @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_UIElement_Visibility\(this\.obj\d+, [^;]*Collapsed[^;]*\);\s*" +
                 @"\}");
+        }
+
+        [TestMethod]
+        public void Converter_ObjectTargetStillReceivesConverterResult()
+        {
+            string code = GenerateBindings(
+                "<ContentControl Content='{x:Bind StringProperty, Converter={StaticResource HideConverter}}'/>",
+                CodeGenLanguage.CSharp);
+
+            // UnsetValue can be cast to object, and a dependency property clears its value when it
+            // is set to UnsetValue, so object-typed targets keep the code they had before.
+            AssertNotGenerated(code, @"ConverterResult", "An object-typed target does not need the UnsetValue check.");
+            AssertGenerated(code,
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_Controls_ContentControl_Content\(this\.obj\d+, \([^()]*\)this\.LookupConverter\(""HideConverter""\)\.Convert\(obj, ");
+        }
+
+        [TestMethod]
+        public void Converter_AttachedPropertiesWithSameNameUseDistinctResults()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Grid.ColumnSpan='{x:Bind StringProperty, Converter={StaticResource SpanConverter}}' " +
+                "VariableSizedWrapGrid.ColumnSpan='{x:Bind StringProperty, Converter={StaticResource SpanConverter}}'/>",
+                CodeGenLanguage.CSharp);
+
+            AssertGenerated(code, @"object obj\d+_ColumnSpan_Microsoft_UI_Xaml_Controls_Grid_ConverterResult = ");
+            AssertGenerated(code, @"object obj\d+_ColumnSpan_Microsoft_UI_Xaml_Controls_VariableSizedWrapGrid_ConverterResult = ");
         }
 
         [TestMethod]
@@ -139,7 +165,7 @@ namespace UnitTests
 
             AssertNotGenerated(code, @"\(global::System\.String\)this\.LookupConverter\(""TextConverter""\)\.ConvertBack\(", UnsetValueCast);
             AssertGenerated(code,
-                @"object (obj\d+_Text_ConverterResult) = this\.LookupConverter\(""TextConverter""\)\.ConvertBack\(this\.obj\d+\.Text, typeof\(global::System\.String\), null, null\);\s*" +
+                @"object (obj\d+_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult) = this\.LookupConverter\(""TextConverter""\)\.ConvertBack\(this\.obj\d+\.Text, typeof\(global::System\.String\), null, null\);\s*" +
                 @"if \(\1 != global::Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue\)\s*\{\s*" +
                 @"[^;{}]*StringProperty = \(global::System\.String\)\1;\s*" +
                 @"\}");
@@ -154,7 +180,7 @@ namespace UnitTests
 
             AssertNotGenerated(code, @"::winrt::unbox_value<::winrt::hstring>\(LookupConverter\(L""TextConverter""\)\.ConvertBack\(", UnsetValueCast);
             AssertGenerated(code,
-                @"::winrt::Windows::Foundation::IInspectable (obj\d+_Text_ConverterResult) = LookupConverter\(L""TextConverter""\)\.ConvertBack\(::winrt::box_value\(obj\d+\.Text\(\)\), ::winrt::xaml_typename<::winrt::hstring>\(\), nullptr, ::winrt::hstring\{\}\);\s*" +
+                @"::winrt::Windows::Foundation::IInspectable (obj\d+_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult) = LookupConverter\(L""TextConverter""\)\.ConvertBack\(::winrt::box_value\(obj\d+\.Text\(\)\), ::winrt::xaml_typename<::winrt::hstring>\(\), nullptr, ::winrt::hstring\{\}\);\s*" +
                 @"if \(\1 != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue\(\)\)\s*\{\s*" +
                 @"[^;{}]*StringProperty\(::winrt::unbox_value<::winrt::hstring>\(\1\)\);\s*" +
                 @"\}");

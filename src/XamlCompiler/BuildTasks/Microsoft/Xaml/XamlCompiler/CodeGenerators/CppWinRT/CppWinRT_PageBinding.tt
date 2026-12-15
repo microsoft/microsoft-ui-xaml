@@ -617,7 +617,7 @@
 <#+         var param = bindBackStep.Parameters[0]; #>
                                 <#=ba.MemberType#> <#=param.Name#> = <#=ba.ReverseAssignmentExpression#>;
 <#+                         Output_NullCheckedAssignment(bindBackStep, null);#>
-<#+     } else if (ba.HasConverter) { #>
+<#+     } else if (ba.ConvertBackNeedsUnsetValueCheck) { #>
 <#+                         Output_NullCheckedAssignment(ba.PathStep, null, ba);#>
 <#+     } else { #>
 <#+                         Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);#>
@@ -756,7 +756,7 @@
 <#+         {#>
             PendingFunctionBindings[L"<#=bindAssignment.PathStep.CodeName#>"] = std::bind(&<#=bindAssignment.BindUniverse.BindingsClassName#>::Invoke_<#=bindAssignment.PathStep.CodeName#>, this, std::placeholders::_1);
 <#+         }#>
-<#+         else if (bindAssignment.HasConverter)#>
+<#+         else if (bindAssignment.ConvertNeedsUnsetValueCheck)#>
 <#+         {#>
 <#+             Output_Binding_SetValue_Non_Function_Call(bindAssignment, null, true, isFunctionResult ? "result" : "obj");#>
 <#+         }#>

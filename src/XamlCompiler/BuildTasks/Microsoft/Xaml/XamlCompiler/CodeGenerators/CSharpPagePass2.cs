@@ -2746,7 +2746,7 @@ this.Write(";\r\n");
 
                  Output_NullCheckedAssignment(bindBackStep, null);
              }
-             else if (ba.HasConverter)
+             else if (ba.ConvertBackNeedsUnsetValueCheck)
              {
                  Output_NullCheckedAssignment(ba.PathStep, null, ba);
              }
@@ -3172,7 +3172,7 @@ this.Write("                }\r\n");
 
              }
          }
-         else if (bindAssignment.HasConverter)
+         else if (bindAssignment.ConvertNeedsUnsetValueCheck)
          {
              Output_Binding_SetValue_Non_Function_Call(bindAssignment, null, true, isFunctionResult ? "result" : "obj");
          }

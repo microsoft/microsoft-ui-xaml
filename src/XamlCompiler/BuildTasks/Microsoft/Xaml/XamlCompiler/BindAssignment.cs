@@ -233,16 +233,25 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             get { return $"is{ConnectionIdElement.ObjectCodeName}{MemberName}Disabled"; }
         }
 
-        public bool HasConverter
+        // DependencyProperty.UnsetValue can be cast to object, so an object-typed target keeps
+        // receiving it (a dependency property then clears its local value) as before.
+        public bool ConvertNeedsUnsetValueCheck
         {
-            get { return this.BindStatus.HasFlag(BindStatus.HasConverter); }
+            get { return this.BindStatus.HasFlag(BindStatus.HasConverter) && !this.MemberType.IsObject(); }
+        }
+
+        public bool ConvertBackNeedsUnsetValueCheck
+        {
+            get { return this.BindStatus.HasFlag(BindStatus.HasConverter) && !this.PathStep.ValueType.IsObject(); }
         }
 
         // Name of the local that holds the object returned by the converter, so it can be checked
-        // for DependencyProperty.UnsetValue before it is cast to the target or source type.
+        // for DependencyProperty.UnsetValue before it is cast to the target or source type. The
+        // declaring type is part of the name because one element can bind attached properties
+        // with the same name from different owners in the same update method.
         public string ConverterResultName
         {
-            get { return $"{this.CodeName}_ConverterResult"; }
+            get { return $"{this.CodeName}_{this.MemberDeclaringType.MemberFriendlyName()}_ConverterResult"; }
         }
 
         public LanguageSpecificString GetConverterResultDeclaration(LanguageSpecificString objectExpression)

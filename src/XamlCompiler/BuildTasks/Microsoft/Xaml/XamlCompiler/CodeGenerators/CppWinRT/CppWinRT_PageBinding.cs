@@ -795,7 +795,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.ReverseAssignmentExpressio
 this.Write(";\r\n");
 
                          Output_NullCheckedAssignment(bindBackStep, null);
-     } else if (ba.HasConverter) { 
+     } else if (ba.ConvertBackNeedsUnsetValueCheck) { 
                          Output_NullCheckedAssignment(ba.PathStep, null, ba);
      } else { 
                          Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
@@ -1098,7 +1098,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.PathStep.CodeN
 this.Write(", this, std::placeholders::_1);\r\n");
 
          }
-         else if (bindAssignment.HasConverter)
+         else if (bindAssignment.ConvertNeedsUnsetValueCheck)
          {
              Output_Binding_SetValue_Non_Function_Call(bindAssignment, null, true, isFunctionResult ? "result" : "obj");
          }
