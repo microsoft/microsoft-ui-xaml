@@ -49,6 +49,7 @@ public:
 private:
     template <typename T> T GetAncestorView();
     com_ptr<TreeView> AncestorTreeView();
+    bool IsDragFromOwningTreeView();
     winrt::weak_ref<winrt::TreeView> m_ancestorTreeView{ nullptr };
     tracker_ref<winrt::CheckBox> m_selectionBox{ this };
     winrt::DispatcherTimer m_expandContentTimer{ nullptr };

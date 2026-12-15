@@ -122,13 +122,23 @@ void TreeViewItem::OnDrop(winrt::DragEventArgs const& args)
         }
     }
 
+    // ListViewItem's OnDragOver made this item the TreeView list's dragged-over item, which shows the PointerOver visual
+    // state. Normally the list's OnDrop or this item's OnDragLeave clears that, but neither runs when the list doesn't
+    // get the Drop (TreeView.AllowDrop is false, or a handler below the list marks the Drop handled). For a drag the
+    // TreeView didn't start, clear it here so the item doesn't stay in PointerOver after the drop.
+    if (!IsDragFromOwningTreeView())
+    {
+        __super::OnDragLeave(args);
+    }
+
     __super::OnDrop(args);
 }
 
 void TreeViewItem::OnDragOver(winrt::DragEventArgs const& args)
 {
+    const bool wasHandled = args.Handled();
     const auto treeView = AncestorTreeView();
-    if (treeView && !args.Handled())
+    if (treeView && !wasHandled)
     {
         const auto treeViewList = treeView->ListControl();
         winrt::TreeViewItem draggedOverItem = *this;
@@ -171,6 +181,14 @@ void TreeViewItem::OnDragOver(winrt::DragEventArgs const& args)
     }
 
     __super::OnDragOver(args);
+
+    // ListViewItem's OnDragOver marks the event handled while the drag is over the middle of the item, so the TreeView
+    // doesn't reorder there. That runs before the app's own DragOver handlers on this item and would skip them. For a drag
+    // the TreeView didn't start, the TreeView never reorders or moves anything, so leave the event unhandled.
+    if (!wasHandled && !IsDragFromOwningTreeView())
+    {
+        args.Handled(false);
+    }
 }
 
 void TreeViewItem::OnDragEnter(winrt::DragEventArgs const& args)
@@ -312,6 +330,19 @@ com_ptr<TreeView> TreeViewItem::AncestorTreeView()
         m_ancestorTreeView = winrt::make_weak<winrt::TreeView>(GetAncestorView<winrt::TreeView>());
     }
     return winrt::get_self<TreeView>(m_ancestorTreeView.get())->get_strong();
+}
+
+// True while the TreeView that owns this item is dragging one of its own nodes (a reorder or a move into an item).
+bool TreeViewItem::IsDragFromOwningTreeView()
+{
+    if (const auto treeView = AncestorTreeView())
+    {
+        if (const auto treeViewList = treeView->ListControl())
+        {
+            return treeViewList->DraggedTreeViewNode() != nullptr;
+        }
+    }
+    return false;
 }
 
 void TreeViewItem::OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
