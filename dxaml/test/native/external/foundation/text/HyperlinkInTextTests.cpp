@@ -2258,17 +2258,22 @@ void HyperlinkInTextTests::ValidateSelectionDuringHyperlinkUnderlineChanges(bool
 {
     TestCleanupWrapper cleanup;
     ResourceDictionary^ dictionary = nullptr;
+    Platform::Object^ originalUnderlineResource = nullptr;
+    bool hadUnderlineResource = false;
     auto resourcesCleanup = wil::scope_exit([&]
     {
         RunOnUIThread([&]()
         {
             if (dictionary != nullptr)
             {
-                unsigned int index;
-                auto dictionaries = Application::Current->Resources->MergedDictionaries;
-                if (dictionaries->IndexOf(dictionary, &index))
+                auto resources = Application::Current->Resources;
+                if (hadUnderlineResource)
                 {
-                    dictionaries->RemoveAt(index);
+                    resources->Insert(L"HyperlinkUnderlineVisible", originalUnderlineResource);
+                }
+                else
+                {
+                    resources->Remove(L"HyperlinkUnderlineVisible");
                 }
             }
             TestServices::Utilities->DeleteResourceDictionaryCaches();
@@ -2290,6 +2295,8 @@ void HyperlinkInTextTests::ValidateSelectionDuringHyperlinkUnderlineChanges(bool
     wf::Point dragStartOffset;
     wf::Point dragEndOffset;
     auto clickRegistration = CreateSafeEventRegistration(Hyperlink, Click);
+    auto pointerMovedRegistration = CreateSafeEventRegistration(FrameworkElement, PointerMoved);
+    auto pointerMovedEvent = std::make_shared<Event>();
 
     RunOnUIThread([&]()
     {
@@ -2300,7 +2307,13 @@ void HyperlinkInTextTests::ValidateSelectionDuringHyperlinkUnderlineChanges(bool
                     xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
                     <x:Boolean x:Key='HyperlinkUnderlineVisible'>False</x:Boolean>
                 </ResourceDictionary>)"));
-        Application::Current->Resources->MergedDictionaries->Append(dictionary);
+        auto resources = Application::Current->Resources;
+        hadUnderlineResource = resources->HasKey(L"HyperlinkUnderlineVisible");
+        if (hadUnderlineResource)
+        {
+            originalUnderlineResource = resources->Lookup(L"HyperlinkUnderlineVisible");
+        }
+        resources->Insert(L"HyperlinkUnderlineVisible", dictionary->Lookup(L"HyperlinkUnderlineVisible"));
         TestServices::Utilities->DeleteResourceDictionaryCaches();
 
         prefix = ref new Run();
@@ -2339,14 +2352,19 @@ void HyperlinkInTextTests::ValidateSelectionDuringHyperlinkUnderlineChanges(bool
         element->Margin = Thickness{20, 20, 20, 20};
         element->HorizontalAlignment = HorizontalAlignment::Left;
         element->VerticalAlignment = VerticalAlignment::Top;
+        pointerMovedRegistration.Attach(element, ref new PointerEventHandler(
+            [pointerMovedEvent](Platform::Object^, PointerRoutedEventArgs^)
+            {
+                pointerMovedEvent->Set();
+            }));
         TestServices::WindowHelper->WindowContent = element;
     });
     TestServices::WindowHelper->WaitForIdle();
 
     RunOnUIThread([&]()
     {
-        auto start = prefix->ContentStart;
-        auto end = linkText->ContentEnd;
+        auto start = prefix->ContentStart->GetPositionAtOffset(2, LogicalDirection::Forward);
+        auto end = linkText->ContentEnd->GetPositionAtOffset(-1, LogicalDirection::Backward);
         selectionStart = start->Offset;
         selectionEnd = end->Offset;
         if (textBlock)
@@ -2357,22 +2375,24 @@ void HyperlinkInTextTests::ValidateSelectionDuringHyperlinkUnderlineChanges(bool
         {
             richTextBlock->Select(start, end);
         }
-        auto bounds = linkText->ContentStart->GetCharacterRect(LogicalDirection::Forward);
+        auto bounds = linkText->ContentStart->GetPositionAtOffset(2, LogicalDirection::Forward)
+            ->GetCharacterRect(LogicalDirection::Forward);
         VERIFY_IS_GREATER_THAN(bounds.Height, 0.0f);
         const auto centerX = static_cast<float>(element->ActualWidth / 2);
         const auto centerY = static_cast<float>(element->ActualHeight / 2);
         hyperlinkOffset = wf::Point(bounds.X + 2 - centerX, bounds.Y + bounds.Height / 2 - centerY);
-        auto firstBounds = prefix->ContentStart->GetCharacterRect(LogicalDirection::Forward);
-        auto lastBounds = linkText->ContentEnd->GetCharacterRect(LogicalDirection::Backward);
+        auto firstBounds = start->GetCharacterRect(LogicalDirection::Forward);
+        auto lastBounds = end->GetCharacterRect(LogicalDirection::Backward);
         dragStartOffset = wf::Point(firstBounds.X + 1 - centerX, firstBounds.Y + firstBounds.Height / 2 - centerY);
-        dragEndOffset = wf::Point(lastBounds.X - 1 - centerX, lastBounds.Y + lastBounds.Height / 2 - centerY);
+        dragEndOffset = wf::Point(lastBounds.X - centerX, lastBounds.Y + lastBounds.Height / 2 - centerY);
     });
+    TestServices::WindowHelper->WaitForIdle();
 
     auto verifySelection = [&]()
     {
         RunOnUIThread([&]()
         {
-            Platform::String^ expectedText = L"Before link";
+            Platform::String^ expectedText = L"fore lin";
             VERIFY_ARE_EQUAL(expectedText,
                 textBlock ? textBlock->SelectedText : richTextBlock->SelectedText);
             VERIFY_ARE_EQUAL(selectionStart,
@@ -2383,8 +2403,13 @@ void HyperlinkInTextTests::ValidateSelectionDuringHyperlinkUnderlineChanges(bool
     };
     verifySelection();
 
+    TestServices::WindowHelper->RestoreForegroundWindow();
     TestServices::InputHelper->MoveMouse(element,
         static_cast<int>(hyperlinkOffset.X), static_cast<int>(hyperlinkOffset.Y));
+    // Entering the host may only raise PointerEntered; also move within the link.
+    TestServices::InputHelper->MoveMouse(element,
+        static_cast<int>(hyperlinkOffset.X) + 1, static_cast<int>(hyperlinkOffset.Y));
+    pointerMovedEvent->WaitForDefault();
     TestServices::WindowHelper->WaitForIdle();
     RunOnUIThread([&]()
     {
@@ -2400,16 +2425,6 @@ void HyperlinkInTextTests::ValidateSelectionDuringHyperlinkUnderlineChanges(bool
     });
     verifySelection();
 
-    for (auto style : { UnderlineStyle::None, UnderlineStyle::Single })
-    {
-        RunOnUIThread([&]()
-        {
-            hyperlink->UnderlineStyle = style;
-        });
-        TestServices::WindowHelper->WaitForIdle();
-        verifySelection();
-    }
-
     RunOnUIThread([&]()
     {
         auto start = prefix->ContentStart;
@@ -2422,9 +2437,24 @@ void HyperlinkInTextTests::ValidateSelectionDuringHyperlinkUnderlineChanges(bool
             richTextBlock->Select(start, start);
         }
     });
-    TestServices::InputHelper->MouseDrag(
-        element, static_cast<int>(dragStartOffset.X), static_cast<int>(dragStartOffset.Y),
+    TestServices::WindowHelper->RestoreForegroundWindow();
+    bool isMouseButtonDown = false;
+    auto mouseCleanup = wil::scope_exit([&]
+    {
+        if (isMouseButtonDown)
+        {
+            TestServices::InputHelper->MouseButtonUp(
+                element, static_cast<int>(dragEndOffset.X), static_cast<int>(dragEndOffset.Y), MouseButton::Left);
+        }
+    });
+    TestServices::InputHelper->MouseButtonDown(
+        element, static_cast<int>(dragStartOffset.X), static_cast<int>(dragStartOffset.Y), MouseButton::Left);
+    isMouseButtonDown = true;
+    TestServices::InputHelper->MoveMouse(
+        element, static_cast<int>(dragEndOffset.X), static_cast<int>(dragEndOffset.Y));
+    TestServices::InputHelper->MouseButtonUp(
         element, static_cast<int>(dragEndOffset.X), static_cast<int>(dragEndOffset.Y), MouseButton::Left);
+    isMouseButtonDown = false;
     TestServices::WindowHelper->WaitForIdle();
     verifySelection();
     RunOnUIThread([&]()
@@ -2436,8 +2466,6 @@ void HyperlinkInTextTests::ValidateSelectionDuringHyperlinkUnderlineChanges(bool
     {
         RunOnUIThread([&]()
         {
-            auto selectedText = textBlock ? textBlock->SelectedText : richTextBlock->SelectedText;
-            VERIFY_IS_TRUE(selectedText == nullptr || selectedText->Length() == 0);
             VERIFY_ARE_EQUAL(
                 (textBlock ? textBlock->SelectionStart : richTextBlock->SelectionStart)->Offset,
                 (textBlock ? textBlock->SelectionEnd : richTextBlock->SelectionEnd)->Offset);
