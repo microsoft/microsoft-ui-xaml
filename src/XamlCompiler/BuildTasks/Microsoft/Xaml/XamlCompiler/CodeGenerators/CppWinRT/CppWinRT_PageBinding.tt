@@ -786,6 +786,9 @@
 <#+         }#>
             }
 <#+     } else { #>
+<#+         if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
+            <#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.NeedsBox ? $"::winrt::box_value({value})" : value#>;
+<#+         }#>
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
             if (<#=element.ObjectCodeName#>)
             {
@@ -800,7 +803,7 @@
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
 <#+             PopIndent();#>
             }
-<#+             if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+<#+             if (includeDeferredSet && element.IsLoadDeferred) { #>
             else
             {
                 <#=ba.ObjectDeferredAssignmentCodeName#> = <#=potentiallyBoxedValue#>;

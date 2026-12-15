@@ -1546,6 +1546,9 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+         }#>
         }
 <#+     } else { #>
+<#+         if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
+        this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+<#+         }#>
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
         if (this-><#=element.ObjectCodeName#> != nullptr)
         {
@@ -1560,7 +1563,7 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
 <#+             PopIndent();#>
         }
-<#+             if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+<#+             if (includeDeferredSet && element.IsLoadDeferred) { #>
         else
         {
             this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;

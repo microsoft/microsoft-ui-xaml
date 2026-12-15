@@ -3052,6 +3052,18 @@ this.Write(")\r\n");
 this.Write("                End If\r\n");
 
          } else { 
+             if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { 
+this.Write("                Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write("\r\n");
+
+             }
              if (element.NeedsNullCheckBeforeSetValue) { 
 this.Write("                If ");
 
@@ -3106,7 +3118,7 @@ this.Write(")\r\n");
              }
              if (element.NeedsNullCheckBeforeSetValue) { 
                  PopIndent();
-                 if (includeDeferredSet && element.CanBeInstantiatedLater) { 
+                 if (includeDeferredSet && element.IsLoadDeferred) { 
 this.Write("                Else\r\n                    Me.");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));

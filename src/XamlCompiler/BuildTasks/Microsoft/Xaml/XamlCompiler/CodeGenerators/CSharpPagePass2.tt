@@ -1775,6 +1775,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             }#>
                 }
 <#+         } else { #>
+<#+             if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
+                this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+<#+             }#>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
                 if (<#=objRef#> != null)
                 {
@@ -1788,7 +1791,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
 <#+                 PopIndent();#>
                 }
-<#+                 if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
+<#+                 if (includeDeferredSet && element.IsLoadDeferred) { #>
                 else
                 {
                     this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
