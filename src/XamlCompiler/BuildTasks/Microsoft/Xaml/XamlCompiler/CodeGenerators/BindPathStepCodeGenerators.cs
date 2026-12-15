@@ -358,12 +358,20 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             // A field is assigned rather than called like a C++/WinRT property setter. GetDataRoot()
             // returns a copy of a struct data root, so, like C# does with this.dataRoot, the field is
             // written into the copy that the bindings store.
-            var pathExpression = PathExpression;
+            var baseSetExpression = base.PathSetExpression(value);
+            string cppWinRTTarget = CppWinRTAssignableExpression();
+            if (cppWinRTTarget == null)
+            {
+                // The struct is reached through a property or cast that returns a copy, so there is
+                // nothing to write the field back into. Assigning would compile for some field types
+                // and silently drop the value, so keep the existing output.
+                return baseSetExpression;
+            }
             return new LanguageSpecificString(
-                () => $"{pathExpression.CppCXName()} = {value.CppCXName()}",
-                () => $"{CppWinRTAssignableExpression()} = {value.CppWinRTName()}",
-                () => $"{pathExpression.CSharpName()} = {value.CSharpName()}",
-                () => $"{pathExpression.VBName()} = {value.VBName()}");
+                () => baseSetExpression.CppCXName(),
+                () => $"{cppWinRTTarget} = {value.CppWinRTName()}",
+                () => baseSetExpression.CSharpName(),
+                () => baseSetExpression.VBName());
         }
 
         private string CppWinRTAssignableExpression()
@@ -374,9 +382,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             }
             if (Instance.Parent is FieldStep parentField && parentField.ValueType.UnderlyingType.IsValueType)
             {
-                return $"{((FieldStepCodeGenerator)parentField.CodeGen()).CppWinRTAssignableExpression()}.{Instance.FieldName}";
+                string parentTarget = ((FieldStepCodeGenerator)parentField.CodeGen()).CppWinRTAssignableExpression();
+                return parentTarget == null ? null : $"{parentTarget}.{Instance.FieldName}";
             }
-            return PathExpression.CppWinRTName();
+            return null;
         }
 
         public override ICodeGenOutput UpdateCallParam

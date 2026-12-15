@@ -26,20 +26,20 @@ namespace UnitTests
         private const string StructTemplate = @"
             <ContentControl>
                 <ContentControl.ContentTemplate>
-                    <DataTemplate x:DataType='dll:BindStruct'>
+                    <DataTemplate x:DataType='dll:{1}'>
                         {0}
                     </DataTemplate>
                 </ContentControl.ContentTemplate>
             </ContentControl>";
 
-        private string GenerateBindings(string templateContent, CodeGenLanguage language)
+        private string GenerateBindings(string templateContent, CodeGenLanguage language, string dataType = "BindStruct")
         {
             string page = String.Format(
                 @"<Page x:Class='LibManagedDll.BindPathParserClass'
                 xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
                 xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
                 xmlns:dll='using:LibManagedDll'>{0}</Page>",
-                String.Format(StructTemplate, templateContent));
+                String.Format(StructTemplate, templateContent, dataType));
 
             var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "StructBindingCodegen");
             DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll);
@@ -94,6 +94,19 @@ namespace UnitTests
                 CodeGenLanguage.CSharp);
 
             AssertGenerated(code, @"this\.dataRoot\.Enabled = ");
+        }
+
+        [TestMethod]
+        public void TwoWayBinding_DoesNotAssignFieldOfStructCopy_CppWinRT()
+        {
+            string code = GenerateBindings(
+                "<TextBox Text='{x:Bind Item.Name, Mode=TwoWay}'/>",
+                CodeGenLanguage.CppWinRT,
+                "BindStructHolder");
+
+            // Item returns a copy of the struct, so assigning its field would compile and lose the value.
+            AssertNotGenerated(code, @"Item\(\)\.Name = ");
+            AssertNotGenerated(code, @"_dataRoot\.Item");
         }
 
         [TestMethod]

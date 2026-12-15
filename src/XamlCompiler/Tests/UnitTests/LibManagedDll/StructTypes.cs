@@ -14,4 +14,9 @@ namespace LibManagedDll
         public bool Enabled;
         public BindStructInner Inner;
     }
+
+    public class BindStructHolder
+    {
+        public BindStruct Item { get; set; }
+    }
 }
