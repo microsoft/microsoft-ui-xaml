@@ -200,11 +200,14 @@ static bool TryGetPropertyTypeOfBuiltinBox(_In_ KnownTypeIndex typeIndex, _Out_ 
     switch (typeIndex)
     {
     case KnownTypeIndex::Boolean:  *propertyType = wf::PropertyType_Boolean;  return true;
+    case KnownTypeIndex::Byte:     *propertyType = wf::PropertyType_UInt8;    return true;
     case KnownTypeIndex::Char16:   *propertyType = wf::PropertyType_Char16;   return true;
     case KnownTypeIndex::Int16:    *propertyType = wf::PropertyType_Int16;    return true;
     case KnownTypeIndex::UInt16:   *propertyType = wf::PropertyType_UInt16;   return true;
     case KnownTypeIndex::Int32:    *propertyType = wf::PropertyType_Int32;    return true;
+    case KnownTypeIndex::UInt32:   *propertyType = wf::PropertyType_UInt32;   return true;
     case KnownTypeIndex::Int64:    *propertyType = wf::PropertyType_Int64;    return true;
+    case KnownTypeIndex::UInt64:   *propertyType = wf::PropertyType_UInt64;   return true;
     case KnownTypeIndex::Float:    *propertyType = wf::PropertyType_Single;   return true;
     case KnownTypeIndex::Double:   *propertyType = wf::PropertyType_Double;   return true;
     case KnownTypeIndex::Point:    *propertyType = wf::PropertyType_Point;    return true;
