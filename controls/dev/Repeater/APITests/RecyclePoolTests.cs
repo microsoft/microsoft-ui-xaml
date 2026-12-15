@@ -377,6 +377,93 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: put a child of panel A in the pool with A as its owner, then ask for an element for panel B.
+        // Expected: the pool returns the child after removing it from A's Children.
+        // A failure means: an element recycled by one owner is handed to another owner while it is still A's child.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that RecyclePool removes an element from its previous owner when another owner takes it.")]
+        public void VerifyRecyclePoolRemovesElementFromPreviousOwner()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var pool = new RecyclePool();
+                var ownerA = new StackPanel();
+                var ownerB = new StackPanel();
+                var child = new Button();
+                ownerA.Children.Add(child);
+                pool.PutElement(child, "Key", ownerA);
+
+                Verify.AreSame(child, pool.TryGetElement("Key", ownerB));
+                Verify.AreEqual(0, ownerA.Children.Count, "The element was removed from its previous owner.");
+                Verify.IsNull(child.Parent);
+                Verify.IsNull(pool.TryGetElement("Key", ownerB), "The pool had only that element.");
+            });
+        }
+
+        // Scenario: put two children of a panel in the pool with the panel as owner, then remove the first one from the
+        //           panel and release every other reference to it.
+        // Expected: the pool skips the released element and returns the second one; after that it is empty.
+        // A failure means: the pool keeps elements that their owner no longer contains alive, or returns stale entries.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that RecyclePool skips an owned element that was released while it was in the pool.")]
+        public void VerifyRecyclePoolSkipsReleasedOwnedElement()
+        {
+            var pool = default(RecyclePool);
+            var owner = default(StackPanel);
+            var liveChild = default(Button);
+            WeakReference releasedChild = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                pool = new RecyclePool();
+                owner = new StackPanel();
+                liveChild = new Button();
+                releasedChild = PutChildThenRemoveItFromOwner(pool, owner);
+                owner.Children.Add(liveChild);
+                pool.PutElement(liveChild, "Key", owner);
+            });
+
+            for (int i = 0; i < 5; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                IdleSynchronizer.Wait();
+            }
+            Verify.IsFalse(releasedChild.IsAlive, "The released element's projection was collected.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(liveChild, pool.TryGetElement("Key", owner), "The pool skipped the released element.");
+                Verify.IsNull(pool.TryGetElement("Key", owner), "The pool is empty.");
+            });
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static WeakReference PutChildThenRemoveItFromOwner(RecyclePool pool, StackPanel owner)
+        {
+            var child = new Button();
+            owner.Children.Add(child);
+            pool.PutElement(child, "Key", owner);
+            owner.Children.Remove(child);
+            return new WeakReference(child);
+        }
+
+        // Scenario: put a null element in the pool with an owner.
+        // Expected: no failure, and the pool returns no element for that key.
+        // A failure means: PutElement crashes for a null element with an owner.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that RecyclePool accepts a null element with an owner.")]
+        public void VerifyRecyclePoolAcceptsNullElementWithOwner()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var pool = new RecyclePool();
+                var owner = new StackPanel();
+                pool.PutElement(null, "Key", owner);
+                Verify.IsNull(pool.TryGetElement("Key", owner));
+            });
+        }
+
         // Returns the native reference count of a projected WinRT object.
         private static int GetNativeRefCount(object value)
         {
