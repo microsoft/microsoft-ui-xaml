@@ -71,9 +71,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             HasGenericOverloads = memberInfos.OfType<MethodInfo>().Any(m => m.IsGenericMethodDefinition);
 
             // C# and VB only consider base class methods when no method of a more derived class
-            // applies, so a generic overload declared on another class can hide the selected one
-            // even when the arguments are cast to its parameter types.
-            if (memberInfos.OfType<MethodInfo>().Any(m => m.IsGenericMethodDefinition && !m.DeclaringType.Equals(selectedMethod.DeclaringType)))
+            // applies, so a generic overload declared on a class derived from the selected overload's
+            // class can hide it even when the arguments are cast to its parameter types.
+            if (memberInfos.OfType<MethodInfo>().Any(m => m.IsGenericMethodDefinition && m.DeclaringType.IsSubclassOf(selectedMethod.DeclaringType)))
             {
                 CallReceiverType = selectedMethod.DeclaringType;
             }
