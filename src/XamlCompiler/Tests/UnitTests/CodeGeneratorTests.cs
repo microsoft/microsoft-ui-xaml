@@ -377,6 +377,18 @@ namespace UnitTests
                 "Generated code refers to the root element through a field that native code does not have:" + Environment.NewLine + code);
         }
 
+        [TestMethod]
+        public void CodeGenerator_CppWinRTOneWayBindToNamedRootElement_TracksRootWeakly()
+        {
+            string code = GenerateCppWinRTPageWithNamedRoot("<TextBlock Tag='{x:Bind Root.Tag, Mode=OneWay}'/>");
+
+            // The root element owns the bindings, so a strong listener cache on it would be a reference cycle.
+            Assert.IsTrue(Regex.IsMatch(code, @"::winrt::weak_ref<::winrt::Microsoft::UI::Xaml::DependencyObject> cacheDPC_Root_Tag;"),
+                "The listener cache for the named root element is not weak:" + Environment.NewLine + code);
+            Assert.IsTrue(Regex.IsMatch(code, @"sender == cacheDPC_Root_Tag\.get\(\)"),
+                "The change handler does not compare against the weak listener cache:" + Environment.NewLine + code);
+        }
+
         private void AssertCppWinRTDeferredNamedStrings(string directive, string projectName)
         {
             // Cover resource, nonempty inline, and empty inline fields under one deferred ancestor.
