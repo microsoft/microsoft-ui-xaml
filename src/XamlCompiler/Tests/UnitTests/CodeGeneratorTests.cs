@@ -376,7 +376,7 @@ namespace UnitTests
             // which it does again each time the control re-enters the tree.
             Assert.IsTrue(Regex.IsMatch(code,
                 @"this\.(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*" +
-                @"if \(this\.\k<obj> != null\)\s*\{\s*XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, obj\);\s*\}\s*\}"),
+                @"if \(this\.\k<obj> != null\)\s*\{\s*XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, this\.\k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
                 "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
             Assert.IsTrue(Regex.IsMatch(code,
                 @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.(?<obj>obj\d+), this\.\k<obj>IsActiveDeferredValue\);"),
@@ -390,7 +390,7 @@ namespace UnitTests
 
             Assert.IsTrue(Regex.IsMatch(code,
                 @"(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*" +
-                @"if \(\k<obj>\)\s*\{\s*Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, obj\);\s*\}\s*\}"),
+                @"if \(\k<obj>\)\s*\{\s*Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, \k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
                 "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
         }
 
@@ -440,6 +440,32 @@ namespace UnitTests
 
             Assert.IsFalse(code.Contains("UnloadableBindingSourcesToUpdate"),
                 "Generated code queues updates for a visual state element:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_ConvertsOncePerUpdate_CSharp()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty, Converter={StaticResource conv}}'/></VisualState.StateTriggers>",
+                CodeGenLanguage.CSharp);
+
+            // The kept value is what gets set, so the converter runs once per update.
+            Assert.AreEqual(1, Regex.Matches(code, @"\.Convert\(").Count,
+                "The converter is not called exactly once:" + Environment.NewLine + code);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.(?<obj>obj\d+), this\.\k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
+                "The setter does not use the kept value:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_ConvertsOncePerUpdate_CppWinRT()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty, Converter={StaticResource conv}}'/></VisualState.StateTriggers>",
+                CodeGenLanguage.CppWinRT);
+
+            Assert.AreEqual(1, Regex.Matches(code, @"\.Convert\(").Count,
+                "The converter is not called exactly once:" + Environment.NewLine + code);
         }
 
         private void AssertCppWinRTDeferredNamedStrings(string directive, string projectName)
