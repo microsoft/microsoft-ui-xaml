@@ -25,6 +25,11 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that retained PrintDocumentSource callbacks handle live and expired owners without crashing.")
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD();
+
+    BEGIN_TEST_METHOD(MakeDocumentRaisesAddPagesWithThePrintTaskOptions)
+        TEST_METHOD_PROPERTY(L"Description", L"When the print system calls MakeDocument on a live PrintDocument's document source from a worker thread with print task options and a package target, the PrintDocument raises AddPages exactly once on the UI thread, and its args carry the print task options that were passed in.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD();
 };
 
 } } } } } }

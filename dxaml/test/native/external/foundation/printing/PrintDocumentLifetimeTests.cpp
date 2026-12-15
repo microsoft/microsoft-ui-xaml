@@ -4,9 +4,12 @@
 #include "pch.h"
 #include <DocumentSource.h>
 #include <thread>
+#include <memory>
 #include "PrintDocumentLifetimeTests.h"
+#include "PrintPreviewTestHarness.h"
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
+#include <TestEvent.h>
 
 using namespace Platform;
 using namespace Microsoft::UI::Xaml::Printing;
@@ -105,6 +108,140 @@ void PrintDocumentLifetimeTests::MakeDocumentAfterOwnerReleaseDoesNotCrash()
     VERIFY_ARE_EQUAL(E_UNEXPECTED, expiredOwnerResults.paginateResult);
     VERIFY_ARE_EQUAL(E_UNEXPECTED, expiredOwnerResults.makePageResult);
     VERIFY_IS_FALSE(expiredOwnerResults.previewCollectionReturned);
+}
+
+void PrintDocumentLifetimeTests::MakeDocumentRaisesAddPagesWithThePrintTaskOptions()
+{
+    TestCleanupWrapper cleanup;
+    using namespace PrintPreview;
+
+    // The print system's settings and package target. The target has no final-print package (only the preview one), so the
+    // print control the final print would write to is never created; the document still enters the print stage and asks
+    // the app for its pages.
+    auto capture = std::make_shared<PreviewCapture>();
+    Microsoft::WRL::ComPtr<PrintTaskOptionsDouble> options = Microsoft::WRL::Make<PrintTaskOptionsDouble>(200.0f, 100.0f, capture);
+    Microsoft::WRL::ComPtr<IPrintPreviewDxgiPackageTarget> previewTarget = Microsoft::WRL::Make<PreviewDxgiTarget>(capture);
+    Microsoft::WRL::ComPtr<IPrintDocumentPackageTarget> packageTarget = Microsoft::WRL::Make<PreviewPackageTarget>(previewTarget);
+    Microsoft::WRL::ComPtr<IUnknown> optionsIdentity;
+    VERIFY_SUCCEEDED(options.As(&optionsIdentity));
+
+    struct AddPagesRecord
+    {
+        int count = 0;
+        HRESULT readResult = E_PENDING;
+        bool argsCarryTheOptions = false;
+        HRESULT completeResult = E_PENDING;
+    };
+    auto record = std::make_shared<AddPagesRecord>();
+    auto raised = std::make_shared<Event>();
+
+    PrintDocument^ printDocument = nullptr;
+    ::Windows::Foundation::EventRegistrationToken addPagesToken = {};
+    Microsoft::WRL::ComPtr<IPrintDocumentPageSource> documentSource;
+    auto release = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                try
+                {
+                    if (printDocument)
+                    {
+                        printDocument->AddPages -= addPagesToken;
+                    }
+                }
+                catch (...)
+                {
+                }
+                documentSource = nullptr;
+                printDocument = nullptr;
+            });
+        }
+        catch (...)
+        {
+        }
+    });
+
+    RunOnUIThread([&]()
+    {
+        printDocument = ref new PrintDocument();
+        IUnknown* expectedIdentity = optionsIdentity.Get();
+        addPagesToken = printDocument->AddPages += ref new AddPagesEventHandler(
+            [record, raised, expectedIdentity](Object^ sender, AddPagesEventArgs^ args)
+            {
+                ++record->count;
+                try
+                {
+                    Object^ taskOptions = args->PrintTaskOptions;
+                    record->readResult = S_OK;
+                    Microsoft::WRL::ComPtr<IUnknown> identity;
+                    if (taskOptions != nullptr &&
+                        SUCCEEDED(reinterpret_cast<IInspectable*>(taskOptions)->QueryInterface(IID_PPV_ARGS(&identity))))
+                    {
+                        record->argsCarryTheOptions = identity.Get() == expectedIdentity;
+                    }
+                }
+                catch (Platform::Exception^ e)
+                {
+                    record->readResult = e->HResult;
+                }
+
+                try
+                {
+                    safe_cast<PrintDocument^>(sender)->AddPagesComplete();
+                    record->completeResult = S_OK;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    record->completeResult = e->HResult;
+                }
+                raised->Set();
+            });
+
+        Object^ managedDocumentSource = printDocument->DocumentSource;
+        VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(managedDocumentSource)->QueryInterface(IID_PPV_ARGS(&documentSource)));
+    });
+    VERIFY_IS_NOT_NULL(documentSource.Get());
+
+    // The print system calls MakeDocument from one of its own (MTA) threads.
+    HRESULT initializeResult = E_PENDING;
+    HRESULT makeDocumentResult = E_PENDING;
+    std::thread printSystem([&initializeResult, &makeDocumentResult, documentSource, options, packageTarget]()
+    {
+        initializeResult = ::RoInitialize(RO_INIT_MULTITHREADED);
+        if (SUCCEEDED(initializeResult))
+        {
+            makeDocumentResult = documentSource->MakeDocument(static_cast<IInspectable*>(options.Get()), packageTarget.Get());
+            ::RoUninitialize();
+        }
+    });
+    printSystem.join();
+    VERIFY_SUCCEEDED(initializeResult);
+    VERIFY_ARE_EQUAL(S_OK, makeDocumentResult);
+
+    const bool addPagesRaised = raised->WaitForNoThrow(std::chrono::seconds(30));
+    TestServices::WindowHelper->WaitForIdle();
+
+    int count = 0;
+    HRESULT readResult = E_PENDING;
+    bool argsCarryTheOptions = false;
+    HRESULT completeResult = E_PENDING;
+    RunOnUIThread([&]()
+    {
+        count = record->count;
+        readResult = record->readResult;
+        argsCarryTheOptions = record->argsCarryTheOptions;
+        completeResult = record->completeResult;
+    });
+    LOG_OUTPUT(L"AddPages raised %d time(s); reading the options 0x%08X; same options %d; AddPagesComplete 0x%08X.",
+        count, static_cast<unsigned int>(readResult), argsCarryTheOptions ? 1 : 0, static_cast<unsigned int>(completeResult));
+
+    VERIFY_IS_TRUE(addPagesRaised, L"AddPages is raised after MakeDocument");
+    VERIFY_ARE_EQUAL(1, count);
+    VERIFY_ARE_EQUAL(S_OK, readResult);
+    VERIFY_IS_TRUE(argsCarryTheOptions, L"The AddPages args carry the print task options passed to MakeDocument");
+    VERIFY_ARE_EQUAL(S_OK, completeResult);
 }
 
 } } } } } }

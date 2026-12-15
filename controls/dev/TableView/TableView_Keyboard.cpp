@@ -1195,7 +1195,7 @@ bool TableView::TryHandleHeaderSortKey(const winrt::KeyRoutedEventArgs& args)
         return true;
     }
 
-    if (!ToggleSortDirection(column))
+    if (!ToggleSortDirectionFromUserInput(column))
     {
         return false;
     }
@@ -1229,7 +1229,7 @@ bool TableView::TryHandleHeaderSortKeyUp(const winrt::KeyRoutedEventArgs& args)
         return false;
     }
 
-    if (!ToggleSortDirection(armed))
+    if (!ToggleSortDirectionFromUserInput(armed))
     {
         return false;
     }
@@ -1650,7 +1650,7 @@ void TableView::OnKeyDownForNavigation(
 }
 
 // Rows forward Left/Right (and row-level Up/Down) before PART_BodyScroller acts on them; the
-// handledEventsToo KeyDown then skips the key, since hierarchy Left/Right is not idempotent.
+// handledEventsToo KeyDown then skips the key, since a row-level Left/Right is not idempotent.
 void TableView::HandleBodyKeyFromRowInternal(const winrt::KeyRoutedEventArgs& args)
 {
     m_navKeyHandledEarly = true;
@@ -1725,8 +1725,237 @@ void TableView::CaptureBodyFocusForReshape()
     m_reshapeFocusCellLevel = cellLevel;
     m_reshapeFocusState = focusState;
     m_reshapeFocusValid = true;
+    // The item the focused row showed before the re-shape: tracked, since the rows already show the new order.
+    m_reshapeFocusItem.set((m_lastBodyFocusValid && m_lastBodyFocusRow == row) ? m_lastBodyFocusItem.get() : nullptr);
+    m_reshapeFocusFollowsItem = false;
 
     QueueReshapeFocusCaptureDisarm();
+}
+
+// A live move raises the focused row's Remove, then its Insert at the new index; ItemsRepeater meanwhile moves focus
+// to a neighbor. The item is remembered and focused where it lands once the turn's changes are in, unless its row
+// was scrolled out of view (focus is not worth moving the viewport for) or the app or user moves focus meanwhile.
+void TableView::CaptureBodyFocusForMove(int32_t focusedRow)
+{
+    if (m_reshapeFocusValid || !m_lastBodyFocusValid || focusedRow < 0 || IsFocusOnNonBodyElement() || !IsBodyRowInViewport(focusedRow))
+    {
+        return;
+    }
+
+    auto const item = m_lastBodyFocusItem.get();
+    if (!item || !IsItemInViewSource(UnwrapDataItem(item)))
+    {
+        // A deleted row: ItemsRepeater's choice of neighbor stands.
+        return;
+    }
+
+    SuppressBodyFocusTrackingForThisTurn();
+    m_reshapeFocusRow = -1;
+    m_reshapeFocusColumn = m_lastBodyFocusColumn;
+    m_reshapeFocusCellLevel = m_lastBodyFocusCellLevel;
+    m_reshapeFocusState = m_lastBodyFocusState;
+    m_reshapeFocusItem.set(item);
+    m_reshapeFocusFollowsItem = true;
+    m_reshapeFocusMovedElsewhere = false;
+    m_reshapeFocusValid = true;
+    RecordFocusRescueSource();
+    QueueReshapeFocusCaptureDisarm();
+}
+
+int32_t TableView::GetBodyFocusRowBeforeChange() const
+{
+    int32_t row = -1;
+    int32_t column = 0;
+    bool cellLevel = false;
+    if (TryResolveLiveBodyFocusPosition(row, column, cellLevel))
+    {
+        // Subscribed ahead of ItemsRepeater (UpdateReshapeFocusDetectorSubscription): it has not moved its rows yet.
+        MUX_ASSERT([&]()
+        {
+            auto const repeater = m_rowsRepeater.get();
+            auto const element = repeater ? repeater.TryGetElement(row) : nullptr;
+            return element && IsBodyFocusInContainer(element);
+        }());
+        return row;
+    }
+    return (m_lastBodyFocusValid && !IsFocusOnNonBodyElement()) ? m_lastBodyFocusRow : -1;
+}
+
+bool TableView::IsBodyRowInViewport(int32_t row) const
+{
+    auto const repeater = m_rowsRepeater.get();
+    if (!repeater || row < 0)
+    {
+        return false;
+    }
+    auto const element = repeater.TryGetElement(row);
+    return element && IsRowElementInViewport(element);
+}
+
+// The remembered row follows inserts, removals and moves before it, so a later change compares the right row.
+void TableView::ShiftLastBodyFocusRow(const winrt::NotifyCollectionChangedEventArgs& args)
+{
+    if (!m_lastBodyFocusValid || m_lastBodyFocusRow < 0)
+    {
+        return;
+    }
+
+    auto const countOf = [](auto const& items) { return items ? static_cast<int32_t>(items.Size()) : 1; };
+    int32_t& row = m_lastBodyFocusRow;
+    switch (args.Action())
+    {
+    case winrt::NotifyCollectionChangedAction::Add:
+        if (args.NewStartingIndex() >= 0 && args.NewStartingIndex() <= row)
+        {
+            row += countOf(args.NewItems());
+        }
+        break;
+    case winrt::NotifyCollectionChangedAction::Remove:
+        if (args.OldStartingIndex() >= 0 && row >= args.OldStartingIndex() + countOf(args.OldItems()))
+        {
+            row -= countOf(args.OldItems());
+        }
+        break;
+    case winrt::NotifyCollectionChangedAction::Move:
+    {
+        const int32_t from = args.OldStartingIndex();
+        const int32_t to = args.NewStartingIndex();
+        const int32_t count = countOf(args.OldItems());
+        if (from < 0 || to < 0)
+        {
+            break;
+        }
+        if (row >= from && row < from + count)
+        {
+            row = to + (row - from);
+        }
+        else
+        {
+            row -= (row >= from + count) ? count : 0;
+            row += (row >= to) ? count : 0;
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+winrt::DependencyObject TableView::GetFocusedBodyElement() const
+{
+    auto const root = XamlRoot();
+    if (!root)
+    {
+        return nullptr;
+    }
+    auto const focused = winrt::FocusManager::GetFocusedElement(root).try_as<winrt::DependencyObject>();
+    return IsElementInBody(focused) ? focused : nullptr;
+}
+
+// In a row ItemsRepeater has not realized at an index (it is being recycled or was cleared).
+bool TableView::IsInRecycledRow(const winrt::DependencyObject& element) const
+{
+    auto const repeater = m_rowsRepeater.get();
+    if (!repeater || !element)
+    {
+        return false;
+    }
+    auto const repeaterObject = repeater.try_as<winrt::DependencyObject>();
+    auto node = element;
+    while (node)
+    {
+        auto const parent = winrt::VisualTreeHelper::GetParent(node);
+        if (parent == repeaterObject)
+        {
+            auto const row = node.try_as<winrt::UIElement>();
+            return row && repeater.GetElementIndex(row) < 0;
+        }
+        node = parent;
+    }
+    return false;
+}
+
+// The row showing the item a followed-focus landing aims at.
+bool TableView::IsInPendingFocusItemRow(const winrt::DependencyObject& element) const
+{
+    auto const repeater = m_rowsRepeater.get();
+    auto const target = m_pendingBodyFocusItem.try_as<::IUnknown>();
+    if (!repeater || !target || !element)
+    {
+        return false;
+    }
+    auto const repeaterObject = repeater.try_as<winrt::DependencyObject>();
+    auto node = element;
+    while (node)
+    {
+        auto const parent = winrt::VisualTreeHelper::GetParent(node);
+        if (parent == repeaterObject)
+        {
+            auto const row = node.try_as<winrt::UIElement>();
+            if (!row)
+            {
+                return false;
+            }
+            auto const candidate = GetRowsSourceItemAt(repeater.GetElementIndex(row)).try_as<::IUnknown>();
+            return candidate && candidate.get() == target.get();
+        }
+        node = parent;
+    }
+    return false;
+}
+
+// Until a followed item's landing completes, focus the app or the user moves elsewhere wins over it; ItemsRepeater's
+// rescue off a recycled row and the landing itself do not count.
+void TableView::CancelFollowedFocusLandingForNewerFocus(const winrt::DependencyObject& oldFocus, const winrt::DependencyObject& newFocus)
+{
+    if (!newFocus || IsInRecycledRow(oldFocus) || IsInPendingFocusItemRow(newFocus))
+    {
+        return;
+    }
+    CancelReshapeFocusRestore();
+}
+
+void TableView::RecordFocusRescueSource()
+{
+    auto const focused = GetFocusedBodyElement();
+    m_focusRescueFrom = focused ? winrt::make_weak(focused) : winrt::weak_ref<winrt::DependencyObject>{ nullptr };
+}
+
+// Focus leaving the recycled row (ItemsRepeater's rescue, or the focus manager when the row leaves the tree) is the
+// change's doing; any other move while focus follows the item is a newer intent of the app or the user.
+void TableView::NoteFocusChangeWhileFollowingItem(const winrt::DependencyObject& oldFocus, const winrt::DependencyObject& newFocus)
+{
+    if (!newFocus)
+    {
+        return;
+    }
+
+    auto const expected = m_focusRescueFrom.get();
+    const bool fromCaptured = expected && oldFocus &&
+        (oldFocus == expected || SharedHelpers::IsAncestor(oldFocus, expected, false /* checkVisibility */));
+    if (fromCaptured || IsInRecycledRow(oldFocus))
+    {
+        m_focusRescueFrom = nullptr;
+        return;
+    }
+    m_reshapeFocusMovedElsewhere = true;
+}
+
+bool TableView::RestoreBodyFocusToCapturedItem()
+{
+    auto const item = m_reshapeFocusItem.get();
+    const int32_t index = IndexOfItem(item);
+    if (index < 0)
+    {
+        return false;
+    }
+
+    m_reshapeFocusRow = index;
+    RestoreBodyFocusAfterReshape();
+    // Landing follows the item if more changes shift it before its row is realized.
+    m_pendingBodyFocusItem = GetRowsSourceItemAt(index);
+    m_pendingFocusFollowsItem = true;
+    return true;
 }
 
 bool TableView::IsElementInBody(const winrt::DependencyObject& element) const
@@ -1765,6 +1994,7 @@ void TableView::ForgetBodyFocusPosition()
         m_lastBodyFocusValid = false;
         m_lastBodyFocusRow = -1;
         m_lastBodyFocusState = winrt::FocusState::Keyboard;
+        m_lastBodyFocusItem.set(nullptr);
 }
 
 // Pointer/app-placed focus is replayed as Programmatic so a restore never paints keyboard visuals.
@@ -1850,6 +2080,7 @@ void TableView::TrackBodyFocusPosition()
         m_lastBodyFocusRow = row;
         m_lastBodyFocusColumn = column;
         m_lastBodyFocusCellLevel = cellLevel;
+        m_lastBodyFocusItem.set(GetRowsSourceItemAt(row));
         if (auto const root = XamlRoot())
         {
             m_lastBodyFocusState = GetRestoreFocusStateFor(winrt::FocusManager::GetFocusedElement(root));
@@ -1880,6 +2111,21 @@ void TableView::OnTableViewLosingFocusForBodyTracking(
     const winrt::IInspectable& /*sender*/,
     const winrt::Microsoft::UI::Xaml::Input::LosingFocusEventArgs& args)
 {
+    // A cancelled move leaves focus where it is.
+    if (args.Cancel())
+    {
+        return;
+    }
+
+    if (m_reshapeFocusValid && m_reshapeFocusFollowsItem)
+    {
+        NoteFocusChangeWhileFollowingItem(args.OldFocusedElement(), args.NewFocusedElement());
+    }
+    else if (m_pendingFocusFollowsItem && m_pendingReshapeFocusRow >= 0)
+    {
+        CancelFollowedFocusLandingForNewerFocus(args.OldFocusedElement(), args.NewFocusedElement());
+    }
+
     if (m_suppressBodyFocusTracking)
     {
         // The re-shape's own focus rescue; see TrackBodyFocusPosition.
@@ -1932,7 +2178,8 @@ void TableView::SuppressBodyFocusTrackingForThisTurn()
 }
 
 // An app can raise Reset on its own collection, so a capture not claimed by a restore in the same
-// turn is dropped rather than left for an unrelated later re-shape to replay.
+// turn is dropped rather than left for an unrelated later re-shape to replay. A capture that follows
+// its item (a live move, a Reset the view raised on its own) is restored to the item instead.
 void TableView::QueueReshapeFocusCaptureDisarm()
 {
     if (m_reshapeFocusDisarmQueued)
@@ -1953,8 +2200,27 @@ void TableView::QueueReshapeFocusCaptureDisarm()
             if (auto strongThis = weakThis.get())
             {
                 strongThis->m_reshapeFocusDisarmQueued = false;
+                if (strongThis->IsReleased())
+                {
+                    return;
+                }
+                const bool followedItem = strongThis->m_reshapeFocusValid && strongThis->m_reshapeFocusFollowsItem;
+                const bool movedElsewhere = std::exchange(strongThis->m_reshapeFocusMovedElsewhere, false);
+                strongThis->m_focusRescueFrom = nullptr;
+                if (followedItem && !movedElsewhere && strongThis->RestoreBodyFocusToCapturedItem())
+                {
+                    return;
+                }
                 strongThis->m_reshapeFocusValid = false;
                 strongThis->m_reshapeFocusRow = -1;
+                strongThis->m_reshapeFocusFollowsItem = false;
+                strongThis->m_reshapeFocusItem.set(nullptr);
+                if (followedItem)
+                {
+                    // The item left the view, or the app or user moved focus: it stays where it is, which tracking
+                    // missed this turn.
+                    strongThis->TrackBodyFocusPosition();
+                }
             }
         }))
     {
@@ -1977,6 +2243,8 @@ void TableView::RestoreBodyFocusAfterReshape()
 
     m_reshapeFocusValid = false;
     m_reshapeFocusRow = -1;
+    m_reshapeFocusFollowsItem = false;
+    m_reshapeFocusItem.set(nullptr);
 
     if (row < 0)
     {
@@ -1986,6 +2254,7 @@ void TableView::RestoreBodyFocusAfterReshape()
     m_pendingReshapeFocusRow = row;
     m_pendingReshapeFocusAlign.reset();
     m_pendingBodyFocusItem = nullptr;
+    m_pendingFocusFollowsItem = false;
     m_pendingBodyFocusFromKeyboard = false;
     m_pendingBodyFocusOrigin = nullptr;
 
@@ -2060,6 +2329,10 @@ void TableView::ArmReshapeFocusAttempt()
                 if (auto strongThis = weakThis.get())
                 {
                     strongThis->m_reshapeFocusTurnQueued = false;
+                    if (strongThis->IsReleased())
+                    {
+                        return;
+                    }
                     try
                     {
                         strongThis->OnReshapeFocusAttempt();
@@ -2078,8 +2351,10 @@ void TableView::ArmReshapeFocusAttempt()
 
 void TableView::CancelReshapeFocusRestore()
 {
+    ReleaseReshapeFocusAnchor();
     m_pendingReshapeFocusRow = -1;
     m_pendingBodyFocusItem = nullptr;
+    m_pendingFocusFollowsItem = false;
     m_pendingBodyFocusFromKeyboard = false;
     m_pendingBodyFocusOrigin = nullptr;
     m_requestedBodyVerticalOffset.reset();
@@ -2099,11 +2374,7 @@ void TableView::CancelReshapeFocusRestore()
 // (a page PreviewKeyDown tunnels ahead of ours; a press-mode control inside the table bubbles first).
 void TableView::CancelReshapeFocusRestoreForUserInput()
 {
-    if (m_reshapeFocusArmedThisTurn)
-    {
-        return;
-    }
-    if (m_pendingReshapeFocusRow >= 0)
+    if (m_pendingReshapeFocusRow >= 0 && !m_reshapeFocusArmedThisTurn)
     {
         CancelReshapeFocusRestore();
     }
@@ -2207,6 +2478,9 @@ bool TableView::TryLandReshapeFocus()
     if (!element && m_pendingBodyFocusFromKeyboard)
     {
         // A keyboard move scrolls until the repeater realizes its row; see FocusRowElementInternal.
+        // An anchor a previous attempt made is for a row this no longer aims at (the target moved or
+        // its container recycled); held, it would keep the repeater realizing there instead.
+        ReleaseReshapeFocusAnchor();
         if (IsBodyScrollInFlight() || ScrollBodyToIndex(target, m_pendingReshapeFocusAlign))
         {
             m_reshapeFocusWaitForLayout = true;
@@ -2229,6 +2503,7 @@ bool TableView::TryLandReshapeFocus()
         {
             return false;
         }
+        m_reshapeFocusAnchor = winrt::make_weak(element);
     }
 
     if (!IsRowElementArranged(element))
@@ -2264,6 +2539,10 @@ bool TableView::TryLandReshapeFocus()
         const bool scrolling = IsBodyScrollInFlight() || ScrollBodyToRowElement(element, m_pendingReshapeFocusAlign);
         m_reshapeFocusWaitForLayout = scrolling || m_pendingBodyFocusFromKeyboard;
     }
+
+    // Focus is aimed; an anchor left in place keeps the repeater realizing only around it, which
+    // blanks the rest of the viewport until something else releases it.
+    ReleaseReshapeFocusAnchor();
     return false;
 }
 
@@ -2277,6 +2556,7 @@ void TableView::BeginPendingBodyFocus(
     m_pendingReshapeFocusAlign = alignRatio;
     // A caller that ran layout passes the item it captured before; the row may now hold another.
     m_pendingBodyFocusItem = item ? item : GetRowsSourceItemAt(row);
+    m_pendingFocusFollowsItem = false;
     m_pendingBodyFocusFromKeyboard = true;
     m_pendingBodyFocusOrigin = nullptr;
     m_reshapeFocusAttemptsLeft = s_keyboardFocusAttempts;
@@ -2285,23 +2565,23 @@ void TableView::BeginPendingBodyFocus(
 
 bool TableView::IsPendingBodyFocusItemAt(int32_t row) const
 {
-    if (!m_rowsItemsSourceView || row < 0 || row >= m_rowsItemsSourceView.Count())
+    if (!m_rowsItemsSourceView || row < 0 || row >= m_rowsItemsSourceView.get().Count())
     {
         return false;
     }
 
     auto const target = m_pendingBodyFocusItem.try_as<::IUnknown>();
-    auto const candidate = m_rowsItemsSourceView.GetAt(row).try_as<::IUnknown>();
+    auto const candidate = m_rowsItemsSourceView.get().GetAt(row).try_as<::IUnknown>();
     return target && candidate && target.get() == candidate.get();
 }
 
 winrt::IInspectable TableView::GetRowsSourceItemAt(int32_t index) const
 {
-    if (!m_rowsItemsSourceView || index < 0 || index >= m_rowsItemsSourceView.Count())
+    if (!m_rowsItemsSourceView || index < 0 || index >= m_rowsItemsSourceView.get().Count())
     {
         return nullptr;
     }
-    return m_rowsItemsSourceView.GetAt(index);
+    return m_rowsItemsSourceView.get().GetAt(index);
 }
 
 // A synchronous layout runs app code (SizeChanged, bindings) that can edit the source or recycle
@@ -2310,7 +2590,7 @@ bool TableView::ArrangeAndRevalidate(
     winrt::UIElement const& element, int32_t index, winrt::IInspectable const& expectedItem)
 {
     auto const repeater = m_rowsRepeater.get();
-    auto const view = m_rowsItemsSourceView;
+    auto const view = m_rowsItemsSourceView.get();
     if (!element || !repeater || index < 0)
     {
         return false;
@@ -2720,6 +3000,14 @@ void TableView::ReleaseRowsRepeaterAnchor(winrt::UIElement const& anchor)
         return;
     }
 
+    // Off the live tree the request raises nothing, so its target would linger and swallow a later,
+    // unrelated request. The anchor survives the unload; OnTableViewLoaded releases it.
+    if (!IsLoaded())
+    {
+        m_anchorReleaseDeferred = true;
+        return;
+    }
+
     auto target = anchor;
     if (!target || winrt::VisualTreeHelper::GetParent(target) != repeater)
     {
@@ -2736,6 +3024,14 @@ void TableView::ReleaseRowsRepeaterAnchor(winrt::UIElement const& anchor)
     options.AnimationDesired(false);
     options.TargetRect(winrt::Rect{});
     target.StartBringIntoView(options);
+}
+
+void TableView::ReleaseReshapeFocusAnchor()
+{
+    if (auto const anchor = std::exchange(m_reshapeFocusAnchor, {}).get())
+    {
+        ReleaseRowsRepeaterAnchor(anchor);
+    }
 }
 
 // XAML pads a keyboard-focus bring-into-view by 20 DIPs (or the focus visual margin), so focusing a
@@ -3368,6 +3664,7 @@ bool TableView::FocusRowElementInternal(
     // far jumps (key-repeat PageDown) left focus on such a container after the repeater re-indexed
     // it off-screen.
     auto element = repeater.TryGetElement(rowIndex);
+    MadeRowsAnchor madeAnchor{ *this };
     if (!element)
     {
         if (ScrollBodyToIndex(rowIndex, alignRatio))
@@ -3375,7 +3672,7 @@ bool TableView::FocusRowElementInternal(
             BeginPendingBodyFocus(rowIndex, targetColumn, cellLevel, alignRatio);
             return true;
         }
-        element = repeater.GetOrCreateElement(rowIndex);
+        element = madeAnchor.GetOrCreate(repeater, rowIndex);
     }
     if (!element || !element.try_as<winrt::Control>())
     {
@@ -3767,34 +4064,6 @@ bool TableView::TryHandleRowLevelDrillKey(const winrt::KeyRoutedEventArgs& args)
                 return true;
             }
             return false;
-        }
-
-        // Treegrid level: forward expands a collapsed node else drills in; backward collapses an
-        // expanded node else moves to the parent. Shift chords keep the plain drill.
-        if (row.Level() > 0 && !IsKeyDown(winrt::VirtualKey::Shift))
-        {
-            if (drillIn && row.IsExpandable() && !row.IsExpanded())
-            {
-                SetGroupExpansion(row, true);
-                args.Handled(true);
-                return true;
-            }
-
-            if (!drillIn)
-            {
-                if (row.IsExpandable() && row.IsExpanded())
-                {
-                    SetGroupExpansion(row, false);
-                }
-                else if (!TryFocusParentRow(row))
-                {
-                    ScrollBodyHorizontallyInternal(false);
-                }
-
-                // Consumed even at a root, for the same reason as the flat row below.
-                args.Handled(true);
-                return true;
-            }
         }
 
         if (!drillIn)

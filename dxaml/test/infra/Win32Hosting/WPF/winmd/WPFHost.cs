@@ -40,7 +40,7 @@ namespace Private.Infrastructure.Hosting.WPF
         private readonly Application application;
         private TaskCompletionSource<Microsoft.UI.Dispatching.DispatcherQueue> dispatcherQueue;
         private readonly Thread uiThread;
-        private bool noExit;
+        private volatile bool noExit;
         private readonly bool initializeXamlManager;
         private readonly DpiAwarenessContext _dpiAwarenessContext;
         private readonly bool useSystemCompositionEngine;
@@ -82,9 +82,10 @@ namespace Private.Infrastructure.Hosting.WPF
             SetThreadDpiAwarenessContext(this._dpiAwarenessContext);
             var dispatcher = Dispatcher.CurrentDispatcher;
             dispatcher.UnhandledException += this.OnDispatcherUnhandledException;
+            MUD::DispatcherQueueController dqc = null;
             try
             {
-                var dqc = MUD::DispatcherQueueController.CreateOnCurrentThread();
+                dqc = MUD::DispatcherQueueController.CreateOnCurrentThread();
                 if (this.useSystemCompositionEngine)
                 {
                     SystemCompositionEngineTestSupport.Configure(this.compositionEngineLafToken);
@@ -119,7 +120,6 @@ namespace Private.Infrastructure.Hosting.WPF
                     GC.WaitForPendingFinalizers();
                     dispatcher.DoEvents();
                 }
-                dqc.ShutdownQueue();
             }
             catch (Exception e)
             {
@@ -140,6 +140,33 @@ namespace Private.Infrastructure.Hosting.WPF
             finally
             {
                 dispatcher.UnhandledException -= this.OnDispatcherUnhandledException;
+
+                if (dqc != null)
+                {
+                    try
+                    {
+                        dqc.ShutdownQueue();
+                    }
+                    catch (Exception e)
+                    {
+                        AppDomainExceptionHandler.LogException(e);
+                    }
+                }
+
+                // Shut down the UI thread's WPF Dispatcher before the thread exits so WPF tears down
+                // its MediaContext, wpfgfx MIL channel/D3D resources, and HwndWrapper message window.
+                if (!dispatcher.HasShutdownStarted)
+                {
+                    try
+                    {
+                        dispatcher.InvokeShutdown();
+                    }
+                    catch (Exception e)
+                    {
+                        AppDomainExceptionHandler.LogException(e);
+                    }
+                }
+
                 this.dispatcherQueue.TrySetResult(null);
                 this.currentWindow.TrySetResult(null);
             }
@@ -408,6 +435,11 @@ namespace Private.Infrastructure.Hosting.WPF
 
         public void GCCollect()
         {
+            // CsWinRT RCWs and dispatcher-callback CCWs can take two GC/finalization passes to release
+            // their native peers, so match CommonTestSetupHelper.CommonTestClassCleanup and UIThreadProc
+            // to ensure all dead peers are queued before CleanupReleaseQueue runs.
+            GC.Collect(2, GCCollectionMode.Forced, true);
+            GC.WaitForPendingFinalizers();
             GC.Collect(2, GCCollectionMode.Forced, true);
             GC.WaitForPendingFinalizers();
         }

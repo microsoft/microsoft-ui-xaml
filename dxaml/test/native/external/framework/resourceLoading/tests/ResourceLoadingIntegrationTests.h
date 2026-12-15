@@ -39,6 +39,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"Use LoadComponent to load a file after adding it to the visual tree")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(PackagedResourceDictionarySourcePreservesValuesForUnresolvedRelativeUid)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"An ms-appx ResourceDictionary.Source resolves its packaged file; relative x:Uids without packaged resources keep the authored values, also after idle and for repeated x:Uids.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ResourceDictionarySourceRejectsUnresolvableUris)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"A package-root-relative ResourceDictionary.Source loads its file, while ms-resource, package-root, unknown-map and http Sources that resolve to no packaged file fail the load with a parse error.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(LoadComponentDictionarySourceKeepsValuesForUnresolvedRelativeUid)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"A component file with a relative x:Uid loads through Application::LoadComponent with both Nested and Application resource locations and keeps its authored values when the package has no matching resources, while a Nested URI with an empty first path segment fails with a parse error.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ResourceDictionarySourceLoadsAtLowDisplayScale)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"With a 25% rasterization scale (below the smallest resource scale qualifier), a packaged ResourceDictionary.Source still resolves.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ResourceDictionarySourceLoadsForRightToLeftAndVerticalAppLanguages)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"A packaged ResourceDictionary.Source still resolves after the XAML core starts with a right-to-left (ar-SA) or vertical (mn-Mong-CN) primary app language.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CanLoadCustomResourcesFromXaml)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Load a Xaml snippet containing custom resources, and verify the values are hooked up correctly")
@@ -94,6 +119,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(CustomResourceTypedValuesRoundTripThroughObjectProperty)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Verifies that Int64, UInt64, Matrix and Matrix3D values provided by a CustomXamlResourceLoader are converted by XAML and read back from an Object-typed property")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomResourceUInt8BoundariesRoundTripThroughObjectProperty)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies zero, an interior value, and the maximum UInt8 provided by a CustomXamlResourceLoader retain their numeric values in an Object-typed property")
         END_TEST_METHOD()
     private:
     };

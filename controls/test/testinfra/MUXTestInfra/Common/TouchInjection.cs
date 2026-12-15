@@ -22,7 +22,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
     // process falls about 100 ms behind (for example while the machine is busy starting processes), MITA injects all
     // the overdue frames back-to-back, and Windows rejects one partway through that burst. Every failed attempt is
     // logged with the frames MITA injected and some machine state.
-    internal static class TouchInjection
+    public static class TouchInjection
     {
         private const int ErrorInvalidParameter = 87;
         private const int MaxAttempts = 3;

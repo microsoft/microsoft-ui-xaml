@@ -376,19 +376,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewKeyboardScrollingDoesNotJump()
         {
-            foreach (var configuration in new[]
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                (Vertical: false, CacheLength: "0"), (Vertical: false, CacheLength: "2"),
-                (Vertical: true, CacheLength: "0"), (Vertical: true, CacheLength: "2")
-            })
-            {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                foreach (var configuration in new[]
+                {
+                    (Vertical: false, CacheLength: "0"), (Vertical: false, CacheLength: "2"),
+                    (Vertical: true, CacheLength: "0"), (Vertical: true, CacheLength: "2")
+                })
                 {
                     bool vertical = configuration.Vertical;
-                    if (vertical)
-                    {
-                        new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    }
+                    SetCheckBox("VerticalScrolling", vertical);
                     new ComboBox(FindElement.ById("CacheLength")).SelectItemByName(configuration.CacheLength);
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
@@ -401,23 +398,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     for (int index = 1; index < 39; index++)
                     {
                         KeyboardHelper.PressKey(vertical ? Key.Down : Key.Right);
-                        VerifyKeyboardScrollInput(++keysProcessed);
                         double expectedOffset = Math.Min(maximumOffset, Math.Max(0, (index + 1) * itemSize - viewportSize + 20));
-                        VerifyKeyboardScroll(index, previousOffset, expectedOffset);
+                        VerifyKeyboardScroll(index, previousOffset, expectedOffset, expectedKeysProcessed: ++keysProcessed);
                         previousOffset = expectedOffset;
                     }
 
                     KeyboardHelper.PressKey(vertical ? Key.Down : Key.Right);
-                    VerifyKeyboardScrollInput(++keysProcessed);
-                    VerifyKeyboardScroll(38, maximumOffset, maximumOffset);
+                    VerifyKeyboardScroll(38, maximumOffset, maximumOffset, expectedKeysProcessed: ++keysProcessed);
                     VerifyKeyboardScrollEvents(false, 0);
 
                     for (int index = 37; index >= 0; index--)
                     {
                         KeyboardHelper.PressKey(vertical ? Key.Up : Key.Left);
-                        VerifyKeyboardScrollInput(++keysProcessed);
                         double expectedOffset = Math.Min(previousOffset, Math.Max(0, index * itemSize - 20));
-                        VerifyKeyboardScroll(index, previousOffset, expectedOffset);
+                        VerifyKeyboardScroll(index, previousOffset, expectedOffset, expectedKeysProcessed: ++keysProcessed);
                         previousOffset = expectedOffset;
                     }
                 }
@@ -438,23 +432,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private void VerifyPageKeyScrolling(bool partialViewport)
         {
-            foreach (var configuration in new[]
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                (Vertical: false, CacheLength: "0"), (Vertical: false, CacheLength: "2"),
-                (Vertical: true, CacheLength: "0"), (Vertical: true, CacheLength: "2")
-            })
-            {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                SetCheckBox("PartialViewport", partialViewport);
+                foreach (var configuration in new[]
+                {
+                    (Vertical: false, CacheLength: "0"), (Vertical: false, CacheLength: "2"),
+                    (Vertical: true, CacheLength: "0"), (Vertical: true, CacheLength: "2")
+                })
                 {
                     Log.Comment($"Paging: vertical={configuration.Vertical}, cache={configuration.CacheLength}, partial={partialViewport}.");
-                    if (configuration.Vertical)
-                    {
-                        new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    }
-                    if (partialViewport)
-                    {
-                        new CheckBox(FindElement.ById("PartialViewport")).Check();
-                    }
+                    SetCheckBox("VerticalScrolling", configuration.Vertical);
                     new ComboBox(FindElement.ById("CacheLength")).SelectItemByName(configuration.CacheLength);
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
@@ -462,6 +450,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     int itemSize = configuration.Vertical ? 100 : 200;
                     int viewportSize = itemSize * 3 - (partialViewport ? 50 : 0);
                     int maximumOffset = 39 * itemSize - viewportSize;
+                    int keysProcessed = 0;
                     double previousOffset = 0;
                     int index = 0;
                     while (index < 38)
@@ -477,13 +466,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         KeyboardHelper.PressKey(Key.PageDown);
                         double expectedOffset = Math.Min(maximumOffset,
                             Math.Max(previousOffset, (index + 1) * itemSize - viewportSize + 20));
-                        VerifyKeyboardScroll(index, previousOffset, expectedOffset, paging: true);
-                        Verify.AreEqual(index.ToString(CultureInfo.InvariantCulture),
-                            new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText());
+                        var snapshot = VerifyKeyboardScroll(index, previousOffset, expectedOffset,
+                            paging: true, expectedKeysProcessed: ++keysProcessed);
+                        Verify.AreEqual(index.ToString(CultureInfo.InvariantCulture), snapshot.FocusedIndex);
                         previousOffset = expectedOffset;
                     }
                     KeyboardHelper.PressKey(Key.PageDown);
-                    VerifyKeyboardScroll(38, previousOffset, previousOffset, paging: true);
+                    VerifyKeyboardScroll(38, previousOffset, previousOffset,
+                        paging: true, expectedKeysProcessed: ++keysProcessed);
                     while (index > 0)
                     {
                         int firstFullyVisible = (int)Math.Ceiling(previousOffset / itemSize);
@@ -496,13 +486,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         Log.Comment($"PageUp to {index} from offset {previousOffset}.");
                         KeyboardHelper.PressKey(Key.PageUp);
                         double expectedOffset = Math.Min(previousOffset, Math.Max(0, index * itemSize - 20));
-                        VerifyKeyboardScroll(index, previousOffset, expectedOffset, paging: true);
-                        Verify.AreEqual(index.ToString(CultureInfo.InvariantCulture),
-                            new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText());
+                        var snapshot = VerifyKeyboardScroll(index, previousOffset, expectedOffset,
+                            paging: true, expectedKeysProcessed: ++keysProcessed);
+                        Verify.AreEqual(index.ToString(CultureInfo.InvariantCulture), snapshot.FocusedIndex);
                         previousOffset = expectedOffset;
                     }
                     KeyboardHelper.PressKey(Key.PageUp);
-                    VerifyKeyboardScroll(0, 0, 0, paging: true);
+                    VerifyKeyboardScroll(0, 0, 0, paging: true, expectedKeysProcessed: ++keysProcessed);
                 }
             }
         }
@@ -510,26 +500,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewKeyboardScrollingHomeEndDoNotJump()
         {
-            foreach (bool vertical in new[] { false, true })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                foreach (bool vertical in new[] { false, true })
                 {
-                    if (vertical)
-                    {
-                        new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    }
+                    SetCheckBox("VerticalScrolling", vertical);
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
                     int maximumOffset = vertical ? 3600 : 7200;
                     KeyboardHelper.PressKey(Key.End);
-                    VerifyKeyboardScroll(38, 0, maximumOffset);
+                    VerifyKeyboardScroll(38, 0, maximumOffset, expectedKeysProcessed: 1);
                     KeyboardHelper.PressKey(Key.End);
-                    VerifyKeyboardScroll(38, maximumOffset, maximumOffset);
+                    VerifyKeyboardScroll(38, maximumOffset, maximumOffset, expectedKeysProcessed: 2);
                     VerifyKeyboardScrollEvents(false, 0);
                     KeyboardHelper.PressKey(Key.Home);
-                    VerifyKeyboardScroll(0, maximumOffset, 0);
+                    VerifyKeyboardScroll(0, maximumOffset, 0, expectedKeysProcessed: 3);
                     KeyboardHelper.PressKey(Key.Home);
-                    VerifyKeyboardScroll(0, 0, 0);
+                    VerifyKeyboardScroll(0, 0, 0, expectedKeysProcessed: 4);
                     VerifyKeyboardScrollEvents(false, 0);
                 }
             }
@@ -538,54 +525,54 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewKeyboardScrollingModifiedKeysKeepSelectionSemantics()
         {
-            foreach (bool vertical in new[] { false, true })
-            foreach (ModifierKey modifier in new[]
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                ModifierKey.Control, ModifierKey.Shift, ModifierKey.Control | ModifierKey.Shift
-            })
-            {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                SetCheckBox("ExtendedSelection", true);
+                foreach (bool vertical in new[] { false, true })
                 {
-                    if (vertical)
+                    SetCheckBox("VerticalScrolling", vertical);
+                    foreach (ModifierKey modifier in new[]
                     {
-                        new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    }
-                    new CheckBox(FindElement.ById("ExtendedSelection")).Check();
-                    new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
-                    Wait.ForIdle();
-                    int itemSize = vertical ? 100 : 200;
-                    double previousOffset = 0;
-                    int largestSelectedIndex = 0;
-                    foreach (var step in new[]
-                    {
-                        (Key: Key.PageDown, Index: 2), (Key: Key.PageDown, Index: 5),
-                        (Key: vertical ? Key.Down : Key.Right, Index: 6),
-                        (Key: vertical ? Key.Up : Key.Left, Index: 5),
-                        (Key: Key.PageUp, Index: 2), (Key: Key.Home, Index: 0),
-                        (Key: Key.End, Index: 38), (Key: Key.Home, Index: 0)
+                        ModifierKey.Control, ModifierKey.Shift, ModifierKey.Control | ModifierKey.Shift
                     })
                     {
-                        KeyboardHelper.PressKey(step.Key, modifier);
-                        double expectedOffset = previousOffset;
-                        if (step.Index * itemSize - 20 < previousOffset)
+                        new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
+                        Wait.ForIdle();
+                        int itemSize = vertical ? 100 : 200;
+                        int keysProcessed = 0;
+                        double previousOffset = 0;
+                        int largestSelectedIndex = 0;
+                        foreach (var step in new[]
                         {
-                            expectedOffset = Math.Max(0, step.Index * itemSize - 20);
-                        }
-                        else if ((step.Index + 1) * itemSize + 20 > previousOffset + 3 * itemSize)
+                            (Key: Key.PageDown, Index: 2), (Key: Key.PageDown, Index: 5),
+                            (Key: vertical ? Key.Down : Key.Right, Index: 6),
+                            (Key: vertical ? Key.Up : Key.Left, Index: 5),
+                            (Key: Key.PageUp, Index: 2), (Key: Key.Home, Index: 0),
+                            (Key: Key.End, Index: 38), (Key: Key.Home, Index: 0)
+                        })
                         {
-                            expectedOffset = Math.Min(36 * itemSize, (step.Index - 2) * itemSize + 20);
+                            KeyboardHelper.PressKey(step.Key, modifier);
+                            double expectedOffset = previousOffset;
+                            if (step.Index * itemSize - 20 < previousOffset)
+                            {
+                                expectedOffset = Math.Max(0, step.Index * itemSize - 20);
+                            }
+                            else if ((step.Index + 1) * itemSize + 20 > previousOffset + 3 * itemSize)
+                            {
+                                expectedOffset = Math.Min(36 * itemSize, (step.Index - 2) * itemSize + 20);
+                            }
+                            bool paging = step.Key == Key.PageDown || step.Key == Key.PageUp;
+                            var snapshot = VerifyKeyboardScroll(step.Index, previousOffset, expectedOffset, paging,
+                                selectedIndex: 0, expectedKeysProcessed: ++keysProcessed);
+                            Verify.AreEqual(step.Index.ToString(CultureInfo.InvariantCulture), snapshot.FocusedIndex);
+                            largestSelectedIndex = Math.Max(largestSelectedIndex, step.Index);
+                            int expectedSelectionCount = modifier == ModifierKey.Control ? 1 :
+                                modifier == ModifierKey.Shift ? step.Index + 1 : largestSelectedIndex + 1;
+                            Verify.AreEqual(expectedSelectionCount.ToString(CultureInfo.InvariantCulture),
+                                new TextBlock(FindElement.ById("KeyboardScrollSelectedCount")).GetText(),
+                                "Ctrl moves only focus; Shift replaces the anchor range; Ctrl+Shift adds to it.");
+                            previousOffset = expectedOffset;
                         }
-                        bool paging = step.Key == Key.PageDown || step.Key == Key.PageUp;
-                        VerifyKeyboardScroll(step.Index, previousOffset, expectedOffset, paging, selectedIndex: 0);
-                        Verify.AreEqual(step.Index.ToString(CultureInfo.InvariantCulture),
-                            new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText());
-                        largestSelectedIndex = Math.Max(largestSelectedIndex, step.Index);
-                        int expectedSelectionCount = modifier == ModifierKey.Control ? 1 :
-                            modifier == ModifierKey.Shift ? step.Index + 1 : largestSelectedIndex + 1;
-                        Verify.AreEqual(expectedSelectionCount.ToString(CultureInfo.InvariantCulture),
-                            new TextBlock(FindElement.ById("KeyboardScrollSelectedCount")).GetText(),
-                            "Ctrl moves only focus; Shift replaces the anchor range; Ctrl+Shift adds to it.");
-                        previousOffset = expectedOffset;
                     }
                 }
             }
@@ -609,33 +596,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewKeyboardScrollingPageAndEndpointKeysHonorFocusHandlers()
         {
-            foreach (string setting in new[]
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                "CancelFocusChanges", "RedirectFocusChanges", "DisableFocusScrollingDuringFocus"
-            })
-            foreach (var step in new[]
-            {
-                // The list scrolls the newly selected item to its padded position before focus moves, so focus
-                // handlers that cancel, redirect, or stop focus scrolling do not change where it lands.
-                (Key: Key.PageDown, Index: 5, Offset: 620),
-                (Key: Key.PageUp, Index: 1, Offset: 20),
-                (Key: Key.Home, Index: 0, Offset: 0),
-                (Key: Key.End, Index: 38, Offset: 7200)
-            })
-            {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                foreach (string setting in new[]
                 {
-                    new CheckBox(FindElement.ById(setting)).Check();
-                    new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
-                    Wait.ForIdle();
-                    KeyboardHelper.PressKey(step.Key);
-                    VerifyKeyboardScroll(step.Index, 20, step.Offset,
-                        paging: step.Key == Key.PageDown || step.Key == Key.PageUp);
-                    int expectedFocus = setting == "CancelFocusChanges" ? 2 :
-                        setting == "RedirectFocusChanges" ? -1 : step.Index;
-                    Verify.AreEqual(expectedFocus.ToString(CultureInfo.InvariantCulture),
-                        new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText(),
-                        $"Focus handlers must retain control of navigation for {step.Key}.");
+                    "CancelFocusChanges", "RedirectFocusChanges", "DisableFocusScrollingDuringFocus"
+                })
+                {
+                    SetCheckBox("CancelFocusChanges", setting == "CancelFocusChanges");
+                    SetCheckBox("RedirectFocusChanges", setting == "RedirectFocusChanges");
+                    SetCheckBox("DisableFocusScrollingDuringFocus", setting == "DisableFocusScrollingDuringFocus");
+                    foreach (var step in new[]
+                    {
+                        // The list scrolls the newly selected item to its padded position before focus moves, so focus
+                        // handlers that cancel, redirect, or stop focus scrolling do not change where it lands.
+                        (Key: Key.PageDown, Index: 5, Offset: 620),
+                        (Key: Key.PageUp, Index: 1, Offset: 20),
+                        (Key: Key.Home, Index: 0, Offset: 0),
+                        (Key: Key.End, Index: 38, Offset: 7200)
+                    })
+                    {
+                        new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
+                        Wait.ForIdle();
+                        KeyboardHelper.PressKey(step.Key);
+                        var snapshot = VerifyKeyboardScroll(step.Index, 20, step.Offset,
+                            paging: step.Key == Key.PageDown || step.Key == Key.PageUp);
+                        int expectedFocus = setting == "CancelFocusChanges" ? 2 :
+                            setting == "RedirectFocusChanges" ? -1 : step.Index;
+                        Verify.AreEqual(expectedFocus.ToString(CultureInfo.InvariantCulture),
+                            snapshot.FocusedIndex,
+                            $"Focus handlers must retain control of navigation for {step.Key}.");
+                    }
                 }
             }
         }
@@ -663,22 +654,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewFocusEntryPadsVisibleSelectedItemOnce()
         {
-            foreach (bool vertical in new[] { false, true })
-            foreach (bool fromAfterList in new[] { false, true })
-            foreach (string position in new[] { "Leading", "Trailing" })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                VerifyFocusEntry(vertical, fromAfterList, position);
+                foreach (bool vertical in new[] { false, true })
+                foreach (bool fromAfterList in new[] { false, true })
+                foreach (string position in new[] { "Leading", "Trailing" })
+                {
+                    VerifyFocusEntry(vertical, fromAfterList, position);
+                }
             }
         }
 
         [TestMethod]
         public void ListViewFocusEntryScrollsHiddenSelectedItemOnce()
         {
-            foreach (bool vertical in new[] { false, true })
-            foreach (bool fromAfterList in new[] { false, true })
-            foreach (string position in new[] { "Before", "After", "Partial" })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                VerifyFocusEntry(vertical, fromAfterList, position);
+                foreach (bool vertical in new[] { false, true })
+                foreach (bool fromAfterList in new[] { false, true })
+                foreach (string position in new[] { "Before", "After", "Partial" })
+                {
+                    VerifyFocusEntry(vertical, fromAfterList, position);
+                }
             }
         }
 
@@ -706,13 +703,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewKeyboardFocusCompletesPendingSelectionLayout()
         {
-            foreach (string action in new[] { "Queue distant scroll", "Resize rows" })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                SetCheckBox("VerticalScrolling", true);
+                SetCheckBox("ExtendedSelection", true);
+                SetCheckBox("CommitLayoutDuringFocus", true);
+                foreach (string action in new[] { "Queue distant scroll", "Resize rows" })
                 {
-                    new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    new CheckBox(FindElement.ById("ExtendedSelection")).Check();
-                    new CheckBox(FindElement.ById("CommitLayoutDuringFocus")).Check();
                     new ComboBox(FindElement.ById("SelectionScrollAction")).SelectItemByName(action);
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
@@ -734,9 +731,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewKeyboardScrollingRevalidatesTargetAfterScrollLayout()
         {
-            foreach (string action in new[] { "Remove target", "Insert before target" })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                foreach (string action in new[] { "Remove target", "Insert before target" })
                 {
                     new ComboBox(FindElement.ById("ScrollLayoutAction")).SelectItemByName(action);
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
@@ -762,12 +759,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewShiftTabPadsPreservedNestedTargetOnce()
         {
-            foreach (string position in new[] { "Leading", "Trailing" })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                SetCheckBox("VerticalScrolling", true);
+                SetCheckBox("NestedFocusTarget", true);
+                foreach (string position in new[] { "Leading", "Trailing" })
                 {
-                    new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    new CheckBox(FindElement.ById("NestedFocusTarget")).Check();
                     new ComboBox(FindElement.ById("FocusEntryPosition")).SelectItemByName(position);
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
@@ -841,76 +838,71 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         // Selects item index 10, positions the viewport relative to it, then moves focus into the list with
         // Tab (from before the list) or Shift+Tab (from after it). Focus is redirected to the selected item, which
         // must reach its padded position in one scroll, before it gets focus.
+        // Caller must already be on the "ListView Keyboard Scrolling Tests" page.
         private void VerifyFocusEntry(bool vertical, bool fromAfterList, string position)
         {
-            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+            Log.Comment($"Focus entry: vertical={vertical}, fromAfterList={fromAfterList}, position={position}.");
+            SetCheckBox("VerticalScrolling", vertical);
+            new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
+            Wait.ForIdle();
+            new ComboBox(FindElement.ById("FocusEntryPosition")).SelectItemByName(position);
+            new Button(FindElement.ById(fromAfterList ? "PrepareFocusEntryAfter" : "PrepareFocusEntryBefore")).Invoke();
+            Wait.ForIdle();
+
+            int itemSize = vertical ? 100 : 200;
+            int viewportSize = 3 * itemSize;
+            bool itemVisible = position == "Leading" || position == "Trailing";
+            double initialOffset =
+                position == "Leading" ? 10 * itemSize :
+                position == "Trailing" ? 11 * itemSize - viewportSize :
+                position == "Before" ? 0 :
+                position == "After" ? 15 * itemSize :
+                10.5 * itemSize;
+            // The item lands 20 pixels away from the viewport edge it is brought in from.
+            double expectedOffset = position == "Trailing" || position == "Before" ?
+                11 * itemSize - viewportSize + 20 :
+                10 * itemSize - 20;
+            Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                IsKeyboardScrollOffsetNear(initialOffset) &&
+                new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText() == "0");
+            VerifyKeyboardScrollOffset(initialOffset);
+            Verify.AreEqual("10", new TextBlock(FindElement.ById("KeyboardScrollSelectedIndex")).GetText());
+            Verify.AreEqual("-1", new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText());
+
+            if (fromAfterList)
             {
-                Log.Comment($"Focus entry: vertical={vertical}, fromAfterList={fromAfterList}, position={position}.");
-                if (vertical)
-                {
-                    new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                }
-                new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
-                Wait.ForIdle();
-                new ComboBox(FindElement.ById("FocusEntryPosition")).SelectItemByName(position);
-                new Button(FindElement.ById(fromAfterList ? "PrepareFocusEntryAfter" : "PrepareFocusEntryBefore")).Invoke();
-                Wait.ForIdle();
-
-                int itemSize = vertical ? 100 : 200;
-                int viewportSize = 3 * itemSize;
-                bool itemVisible = position == "Leading" || position == "Trailing";
-                double initialOffset =
-                    position == "Leading" ? 10 * itemSize :
-                    position == "Trailing" ? 11 * itemSize - viewportSize :
-                    position == "Before" ? 0 :
-                    position == "After" ? 15 * itemSize :
-                    10.5 * itemSize;
-                // The item lands 20 pixels away from the viewport edge it is brought in from.
-                double expectedOffset = position == "Trailing" || position == "Before" ?
-                    11 * itemSize - viewportSize + 20 :
-                    10 * itemSize - 20;
-                Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
-                    IsKeyboardScrollOffsetNear(initialOffset) &&
-                    new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText() == "0");
-                VerifyKeyboardScrollOffset(initialOffset);
-                Verify.AreEqual("10", new TextBlock(FindElement.ById("KeyboardScrollSelectedIndex")).GetText());
-                Verify.AreEqual("-1", new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText());
-
-                if (fromAfterList)
-                {
-                    KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift);
-                }
-                else
-                {
-                    KeyboardHelper.PressKey(Key.Tab);
-                }
-                Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
-                    new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText() == "10");
-                Wait.ForIdle();
-
-                Verify.AreEqual("10", new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText(),
-                    "Focus entering the list must go to the selected item.");
-                double actualOffset = double.Parse(
-                    new TextBlock(FindElement.ById("KeyboardScrollOffset")).GetText(), CultureInfo.InvariantCulture);
-                string diagnostics =
-                    $"offset changes={new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText()}, " +
-                    $"offset history={new TextBlock(FindElement.ById("KeyboardScrollOffsetHistory")).GetText()}, " +
-                    $"offset at focus={new TextBlock(FindElement.ById("KeyboardScrollOffsetAtFocus")).GetText()}, " +
-                    $"focus sequence={new TextBlock(FindElement.ById("KeyboardScrollFocusSequence")).GetText()}, " +
-                    $"prepared={new TextBlock(FindElement.ById("KeyboardScrollPreparedIndices")).GetText()}";
-                Verify.IsTrue(Math.Abs(actualOffset - expectedOffset) < 0.1,
-                    $"Expected offset {expectedOffset} after focus entered the list, actual {actualOffset}; {diagnostics}.");
-                double offsetAtFocus = double.Parse(
-                    new TextBlock(FindElement.ById("KeyboardScrollOffsetAtFocus")).GetText(), CultureInfo.InvariantCulture);
-                Verify.IsTrue(Math.Abs(offsetAtFocus - expectedOffset) < 0.1,
-                    $"The viewport must already be at {expectedOffset} when the item gets focus, not {offsetAtFocus}; " +
-                    $"a later correction is visible as a jump; {diagnostics}.");
-                Verify.AreEqual("1", new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText(),
-                    (itemVisible ?
-                        "A fully visible item at the viewport edge must only be moved once, by the focus padding" :
-                        "A hidden item must be brought to its padded position in one scroll, not aligned with the edge first") +
-                    $"; {diagnostics}.");
+                KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift);
             }
+            else
+            {
+                KeyboardHelper.PressKey(Key.Tab);
+            }
+            Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
+                new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText() == "10");
+            Wait.ForIdle();
+
+            Verify.AreEqual("10", new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText(),
+                "Focus entering the list must go to the selected item.");
+            double actualOffset = double.Parse(
+                new TextBlock(FindElement.ById("KeyboardScrollOffset")).GetText(), CultureInfo.InvariantCulture);
+            string diagnostics =
+                $"offset changes={new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText()}, " +
+                $"offset history={new TextBlock(FindElement.ById("KeyboardScrollOffsetHistory")).GetText()}, " +
+                $"offset at focus={new TextBlock(FindElement.ById("KeyboardScrollOffsetAtFocus")).GetText()}, " +
+                $"focus sequence={new TextBlock(FindElement.ById("KeyboardScrollFocusSequence")).GetText()}, " +
+                $"prepared={new TextBlock(FindElement.ById("KeyboardScrollPreparedIndices")).GetText()}";
+            Verify.IsTrue(Math.Abs(actualOffset - expectedOffset) < 0.1,
+                $"Expected offset {expectedOffset} after focus entered the list, actual {actualOffset}; {diagnostics}.");
+            double offsetAtFocus = double.Parse(
+                new TextBlock(FindElement.ById("KeyboardScrollOffsetAtFocus")).GetText(), CultureInfo.InvariantCulture);
+            Verify.IsTrue(Math.Abs(offsetAtFocus - expectedOffset) < 0.1,
+                $"The viewport must already be at {expectedOffset} when the item gets focus, not {offsetAtFocus}; " +
+                $"a later correction is visible as a jump; {diagnostics}.");
+            Verify.AreEqual("1", new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText(),
+                (itemVisible ?
+                    "A fully visible item at the viewport edge must only be moved once, by the focus padding" :
+                    "A hidden item must be brought to its padded position in one scroll, not aligned with the edge first") +
+                $"; {diagnostics}.");
         }
 
         [TestMethod]
@@ -946,17 +938,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewFocusEntryPadsMarginedItemSlotOnce()
         {
-            foreach (bool vertical in new[] { false, true })
-            foreach (string margin in new[] { "Extends 20 past its slot", "Inset 10 in its slot" })
-            foreach (string position in new[] { "Before", "After" })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                foreach (bool vertical in new[] { false, true })
+                foreach (string margin in new[] { "Extends 20 past its slot", "Inset 10 in its slot" })
+                foreach (string position in new[] { "Before", "After" })
                 {
                     Log.Comment($"Margined focus entry: vertical={vertical}, margin={margin}, position={position}.");
-                    if (vertical)
-                    {
-                        new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    }
+                    SetCheckBox("VerticalScrolling", vertical);
                     new ComboBox(FindElement.ById("ItemMargin")).SelectItemByName(margin);
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
@@ -999,14 +988,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewLocalTabEntryRealizesItemWithPaddingOnce()
         {
-            foreach (bool fromAfterList in new[] { false, true })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                SetCheckBox("VerticalScrolling", true);
+                SetCheckBox("LocalTabNavigation", true);
+                SetCheckBox("ListHeaderFooter", true);
+                foreach (bool fromAfterList in new[] { false, true })
                 {
                     Log.Comment($"Local tab entry: fromAfterList={fromAfterList}.");
-                    new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    new CheckBox(FindElement.ById("LocalTabNavigation")).Check();
-                    new CheckBox(FindElement.ById("ListHeaderFooter")).Check();
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
 
@@ -1050,12 +1039,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             {
                 new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                 Wait.ForIdle();
+                int keysProcessed = 0;
                 double previousOffset = 0;
                 for (int index = 1; index <= 5; index++)
                 {
                     KeyboardHelper.PressKey(Key.Right);
                     double expectedOffset = Math.Max(0, (index + 1) * 200 - 600 + 20);
-                    VerifyKeyboardScroll(index, previousOffset, expectedOffset);
+                    VerifyKeyboardScroll(index, previousOffset, expectedOffset, expectedKeysProcessed: ++keysProcessed);
                     VerifyKeyboardScrollEvents(previousOffset != expectedOffset, 1);
                     previousOffset = expectedOffset;
                 }
@@ -1063,12 +1053,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 {
                     KeyboardHelper.PressKey(Key.Left);
                     double expectedOffset = Math.Min(previousOffset, Math.Max(0, index * 200 - 20));
-                    VerifyKeyboardScroll(index, previousOffset, expectedOffset);
+                    VerifyKeyboardScroll(index, previousOffset, expectedOffset, expectedKeysProcessed: ++keysProcessed);
                     VerifyKeyboardScrollEvents(previousOffset != expectedOffset, 1);
                     previousOffset = expectedOffset;
                 }
                 KeyboardHelper.PressKey(Key.Left);
-                VerifyKeyboardScroll(0, 0, 0);
+                VerifyKeyboardScroll(0, 0, 0, expectedKeysProcessed: ++keysProcessed);
                 VerifyKeyboardScrollEvents(false, 0);
             }
         }
@@ -1077,16 +1067,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             int? maximumViewportEvents = null, int? maximumPreparedContainers = null)
         {
             Wait.ForIdle();
+            string expectedFocusChanges = focusChanges.ToString(CultureInfo.InvariantCulture);
             foreach (string id in new[]
             {
                 "KeyboardScrollBringRequests", "KeyboardScrollAncestorRequests",
                 "KeyboardScrollSelectionChanges", "KeyboardScrollFocusChanges"
             })
             {
-                Verify.AreEqual(focusChanges.ToString(CultureInfo.InvariantCulture),
-                    new TextBlock(FindElement.ById(id)).GetText(),
-                    $"Each focus change must produce one notification per route, not duplicate {id} notifications. " +
-                    $"Focus sequence={new TextBlock(FindElement.ById("KeyboardScrollFocusSequence")).GetText()}.");
+                string actual = new TextBlock(FindElement.ById(id)).GetText();
+                if (actual != expectedFocusChanges)
+                {
+                    Verify.AreEqual(expectedFocusChanges, actual,
+                        $"Each focus change must produce one notification per route, not duplicate {id} notifications. " +
+                        $"Focus sequence={new TextBlock(FindElement.ById("KeyboardScrollFocusSequence")).GetText()}.");
+                }
             }
             foreach (string id in new[] { "KeyboardScrollViewChangingEvents", "KeyboardScrollViewChangedEvents" })
             {
@@ -1104,9 +1098,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
             int preparedContainers = int.Parse(
                 new TextBlock(FindElement.ById("KeyboardScrollPreparedContainers")).GetText(), CultureInfo.InvariantCulture);
-            Verify.IsTrue(preparedContainers <= (maximumPreparedContainers ?? (paging ? 12 : 2)),
-                $"One navigation key must not cause excessive container preparation: {preparedContainers}; " +
-                $"indices={new TextBlock(FindElement.ById("KeyboardScrollPreparedIndices")).GetText()}.");
+            int maxPrepared = maximumPreparedContainers ?? (paging ? 12 : 2);
+            if (preparedContainers > maxPrepared)
+            {
+                Verify.IsTrue(preparedContainers <= maxPrepared,
+                    $"One navigation key must not cause excessive container preparation: {preparedContainers}; " +
+                    $"indices={new TextBlock(FindElement.ById("KeyboardScrollPreparedIndices")).GetText()}.");
+            }
         }
 
         [TestMethod]
@@ -1117,6 +1115,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 new CheckBox(FindElement.ById("ProbeLayout")).Check();
                 new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                 Wait.ForIdle();
+                int keysProcessed = 0;
                 foreach (var step in new[]
                 {
                     (Key: Key.Right, Index: 1, Previous: 0, Offset: 0, Measures: "0"),
@@ -1127,7 +1126,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 })
                 {
                     KeyboardHelper.PressKey(step.Key);
-                    VerifyKeyboardScroll(step.Index, step.Previous, step.Offset);
+                    VerifyKeyboardScroll(step.Index, step.Previous, step.Offset, expectedKeysProcessed: ++keysProcessed);
                     Verify.AreEqual(step.Measures, new TextBlock(FindElement.ById("KeyboardScrollLayoutAtKeyDown")).GetText(),
                         "Only a changed viewport may synchronously flush pending layout, once.");
                 }
@@ -1172,24 +1171,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private void VerifyGroupedArrowScrolling(bool partialViewport)
         {
-            foreach (var configuration in new[]
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                (Vertical: true, CacheLength: "0"), (Vertical: true, CacheLength: "2"),
-                (Vertical: false, CacheLength: "0"), (Vertical: false, CacheLength: "2")
-            })
-            {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                SetCheckBox("GroupedItems", true);
+                SetCheckBox("PartialViewport", partialViewport);
+                foreach (var configuration in new[]
+                {
+                    (Vertical: true, CacheLength: "0"), (Vertical: true, CacheLength: "2"),
+                    (Vertical: false, CacheLength: "0"), (Vertical: false, CacheLength: "2")
+                })
                 {
                     Log.Comment($"Grouped arrows: vertical={configuration.Vertical}, cache={configuration.CacheLength}, partial={partialViewport}.");
-                    new CheckBox(FindElement.ById("GroupedItems")).Check();
-                    if (configuration.Vertical)
-                    {
-                        new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    }
-                    if (partialViewport)
-                    {
-                        new CheckBox(FindElement.ById("PartialViewport")).Check();
-                    }
+                    SetCheckBox("VerticalScrolling", configuration.Vertical);
                     new ComboBox(FindElement.ById("CacheLength")).SelectItemByName(configuration.CacheLength);
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
@@ -1197,6 +1190,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     int itemSize = configuration.Vertical ? 100 : 200;
                     int viewportSize = 3 * itemSize - (partialViewport ? 50 : 0);
                     int maximumOffset = 39 * itemSize + (configuration.Vertical ? 150 : 0) - viewportSize;
+                    int keysProcessed = 0;
                     double previousOffset = 0;
                     for (int index = 1; index < 39; index++)
                     {
@@ -1204,7 +1198,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         {
                             previousOffset = VerifyGroupedHeaderNavigation(
                                 configuration.Vertical ? Key.Down : Key.Right, index / 13, index - 1,
-                                configuration.Vertical, viewportSize, previousOffset);
+                                configuration.Vertical, viewportSize, previousOffset, ++keysProcessed);
                         }
                         int itemStart = index * itemSize + (configuration.Vertical ? 50 * (index / 13 + 1) : 0);
                         double expectedOffset = Math.Min(maximumOffset,
@@ -1212,7 +1206,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                                 Math.Max(0, itemStart - (configuration.Vertical ? 50 : 20)) :
                                 Math.Max(previousOffset, itemStart + itemSize + 20 - viewportSize));
                         KeyboardHelper.PressKey(configuration.Vertical ? Key.Down : Key.Right);
-                        VerifyKeyboardScroll(index, previousOffset, expectedOffset);
+                        VerifyKeyboardScroll(index, previousOffset, expectedOffset, expectedKeysProcessed: ++keysProcessed);
                         if (index == 13 || index == 26)
                         {
                             VerifyKeyboardScrollEvents(previousOffset != expectedOffset, 1);
@@ -1220,7 +1214,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         previousOffset = expectedOffset;
                     }
                     KeyboardHelper.PressKey(configuration.Vertical ? Key.Down : Key.Right);
-                    VerifyKeyboardScroll(38, previousOffset, previousOffset);
+                    VerifyKeyboardScroll(38, previousOffset, previousOffset, expectedKeysProcessed: ++keysProcessed);
                     VerifyKeyboardScrollEvents(false, 0);
 
                     for (int index = 37; index >= 0; index--)
@@ -1229,17 +1223,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         {
                             previousOffset = VerifyGroupedHeaderNavigation(
                                 configuration.Vertical ? Key.Up : Key.Left, (index + 1) / 13, index + 1,
-                                configuration.Vertical, viewportSize, previousOffset);
+                                configuration.Vertical, viewportSize, previousOffset, ++keysProcessed);
                         }
                         int itemStart = index * itemSize + (configuration.Vertical ? 50 * (index / 13 + 1) : 0);
                         double expectedOffset = Math.Min(previousOffset,
                             Math.Max(0, itemStart - (configuration.Vertical ? 50 : 20)));
                         KeyboardHelper.PressKey(configuration.Vertical ? Key.Up : Key.Left);
-                        VerifyKeyboardScroll(index, previousOffset, expectedOffset);
+                        var snapshot = VerifyKeyboardScroll(index, previousOffset, expectedOffset,
+                            expectedKeysProcessed: ++keysProcessed);
                         if (configuration.Vertical)
                         {
-                            double focusedTop = double.Parse(
-                                new TextBlock(FindElement.ById("KeyboardScrollFocusedTop")).GetText(), CultureInfo.InvariantCulture);
+                            double focusedTop = double.Parse(snapshot.FocusedTop, CultureInfo.InvariantCulture);
                             Verify.IsTrue(focusedTop >= 49.9,
                                 $"Item {index} must clear its sticky header, not start at {focusedTop}.");
                         }
@@ -1250,34 +1244,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         previousOffset = expectedOffset;
                     }
                     KeyboardHelper.PressKey(configuration.Vertical ? Key.Up : Key.Left);
-                    VerifyKeyboardScroll(0, 0, 0);
-                    Verify.AreEqual("Header", new TextBlock(FindElement.ById("KeyboardScrollFocusedKind")).GetText());
+                    var headerSnapshot = VerifyKeyboardScroll(0, 0, 0, expectedKeysProcessed: ++keysProcessed);
+                    Verify.AreEqual("Header", headerSnapshot.FocusedKind);
                     KeyboardHelper.PressKey(configuration.Vertical ? Key.Up : Key.Left);
-                    VerifyKeyboardScroll(0, 0, 0);
+                    VerifyKeyboardScroll(0, 0, 0, expectedKeysProcessed: ++keysProcessed);
                     VerifyKeyboardScrollEvents(false, 0);
                 }
             }
         }
 
         private double VerifyGroupedHeaderNavigation(Key key, int groupIndex, int selectedIndex,
-            bool vertical, int viewportSize, double previousOffset)
+            bool vertical, int viewportSize, double previousOffset, int expectedKeysProcessed)
         {
             int headerStart = groupIndex * (vertical ? 1350 : 2600);
             double expectedOffset = Math.Max(0,
                 headerStart - 20 < previousOffset ? headerStart - 20 :
                     Math.Max(previousOffset, headerStart + (vertical ? 50 : 80) + 20 - viewportSize));
-            int keysProcessed = int.Parse(
-                new TextBlock(FindElement.ById("KeyboardScrollKeysProcessed")).GetText(), CultureInfo.InvariantCulture);
             KeyboardHelper.PressKey(key);
-            VerifyKeyboardScrollInput(keysProcessed + 1);
-            Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
-                new TextBlock(FindElement.ById("KeyboardScrollFocusedKind")).GetText() == "Header");
-            Verify.AreEqual("Header", new TextBlock(FindElement.ById("KeyboardScrollFocusedKind")).GetText(),
-                $"Group {groupIndex}, key={key}, vertical={vertical}, previousOffset={previousOffset}, " +
-                $"offset={new TextBlock(FindElement.ById("KeyboardScrollOffset")).GetText()}, " +
-                $"selected={new TextBlock(FindElement.ById("KeyboardScrollSelectedIndex")).GetText()}, " +
-                $"focus sequence={new TextBlock(FindElement.ById("KeyboardScrollFocusSequence")).GetText()}.");
-            VerifyKeyboardScroll(selectedIndex, previousOffset, expectedOffset);
+            var snapshot = VerifyKeyboardScroll(selectedIndex, previousOffset, expectedOffset,
+                expectedKeysProcessed: expectedKeysProcessed);
+            if (snapshot.FocusedKind != "Header")
+            {
+                Verify.AreEqual("Header", snapshot.FocusedKind,
+                    $"Group {groupIndex}, key={key}, vertical={vertical}, previousOffset={previousOffset}, " +
+                    $"offset={snapshot.Offset}, selected={snapshot.SelectedIndex}, " +
+                    $"focus sequence={new TextBlock(FindElement.ById("KeyboardScrollFocusSequence")).GetText()}.");
+            }
             return expectedOffset;
         }
 
@@ -1291,6 +1283,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 new CheckBox(FindElement.ById("ProbeLayout")).Check();
                 new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                 Wait.ForIdle();
+                int keysProcessed = 0;
                 foreach (var step in new[]
                 {
                     (Key: Key.Down, Index: 1, Previous: 0, Offset: 0, Measures: "0"),
@@ -1301,7 +1294,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 })
                 {
                     KeyboardHelper.PressKey(step.Key);
-                    VerifyKeyboardScroll(step.Index, step.Previous, step.Offset);
+                    VerifyKeyboardScroll(step.Index, step.Previous, step.Offset, expectedKeysProcessed: ++keysProcessed);
                     Verify.AreEqual(step.Measures,
                         new TextBlock(FindElement.ById("KeyboardScrollLayoutAtKeyDown")).GetText(),
                         "Grouped navigation must not flush layout unless it requests an offset change.");
@@ -1320,35 +1313,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                 Wait.ForIdle();
                 // Measure preceding groups so exact offsets do not depend on estimates for unseen headers.
+                int keysProcessed = 0;
                 double visitedOffset = 0;
                 for (int index = 1; index <= 12; index++)
                 {
                     double expectedOffset = Math.Max(0, 50 + (index + 1) * 100 + 20 - 300);
                     KeyboardHelper.PressKey(Key.Down);
-                    VerifyKeyboardScroll(index, visitedOffset, expectedOffset);
+                    VerifyKeyboardScroll(index, visitedOffset, expectedOffset, expectedKeysProcessed: ++keysProcessed);
                     visitedOffset = expectedOffset;
                 }
                 KeyboardHelper.PressKey(Key.Down);
-                VerifyKeyboardScroll(12, 1070, 1150);
+                VerifyKeyboardScroll(12, 1070, 1150, expectedKeysProcessed: ++keysProcessed);
                 KeyboardHelper.PressKey(Key.Down);
-                VerifyKeyboardScroll(13, 1150, 1250);
+                VerifyKeyboardScroll(13, 1150, 1250, expectedKeysProcessed: ++keysProcessed);
                 KeyboardHelper.PressKey(Key.End);
-                VerifyKeyboardScroll(38, 1250, 3840, maximumOffsetChanges: 2);
+                VerifyKeyboardScroll(38, 1250, 3840, maximumOffsetChanges: 2, expectedKeysProcessed: ++keysProcessed);
                 double previousOffset = 3840;
                 for (int index = 37; index >= 26; index--)
                 {
                     double expectedOffset = Math.Min(previousOffset, index * 100 + 130);
                     KeyboardHelper.PressKey(Key.Up);
-                    VerifyKeyboardScroll(index, previousOffset, expectedOffset);
+                    VerifyKeyboardScroll(index, previousOffset, expectedOffset, expectedKeysProcessed: ++keysProcessed);
                     previousOffset = expectedOffset;
                 }
                 KeyboardHelper.PressKey(Key.Up);
-                Verify.AreEqual("Header", new TextBlock(FindElement.ById("KeyboardScrollFocusedKind")).GetText());
-                VerifyKeyboardScroll(26, previousOffset, 2710);
+                var headerSnapshot = VerifyKeyboardScroll(26, previousOffset, 2710, expectedKeysProcessed: ++keysProcessed);
+                Verify.AreEqual("Header", headerSnapshot.FocusedKind);
                 KeyboardHelper.PressKey(Key.Up);
-                VerifyKeyboardScroll(25, 2710, 2550);
-                double focusedTop = double.Parse(
-                    new TextBlock(FindElement.ById("KeyboardScrollFocusedTop")).GetText(), CultureInfo.InvariantCulture);
+                var itemSnapshot = VerifyKeyboardScroll(25, 2710, 2550, expectedKeysProcessed: ++keysProcessed);
+                double focusedTop = double.Parse(itemSnapshot.FocusedTop, CultureInfo.InvariantCulture);
                 Verify.IsTrue(Math.Abs(focusedTop - 80) < 0.1,
                     "Crossing backward into a group must use that group's 80-pixel header, not the previous 110-pixel header.");
             }
@@ -1378,12 +1371,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewGroupedKeyboardScrollingUpFromEndDoesNotJump()
         {
-            foreach (string cacheLength in new[] { "0", "2" })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                SetCheckBox("GroupedItems", true);
+                SetCheckBox("VerticalScrolling", true);
+                foreach (string cacheLength in new[] { "0", "2" })
                 {
-                    new CheckBox(FindElement.ById("GroupedItems")).Check();
-                    new CheckBox(FindElement.ById("VerticalScrolling")).Check();
                     new ComboBox(FindElement.ById("CacheLength")).SelectItemByName(cacheLength);
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
@@ -1404,17 +1397,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewGroupedKeyboardScrollingPageAndEndpointKeysDoNotJump()
         {
-            foreach (bool vertical in new[] { false, true })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                SetCheckBox("GroupedItems", true);
+                foreach (bool vertical in new[] { false, true })
                 {
-                    new CheckBox(FindElement.ById("GroupedItems")).Check();
-                    if (vertical)
-                    {
-                        new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    }
+                    SetCheckBox("VerticalScrolling", vertical);
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
+                    int keysProcessed = 0;
                     double previousOffset = 0;
                     foreach (var step in new[]
                     {
@@ -1430,10 +1421,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                         Log.Comment($"Grouped key: vertical={vertical}, key={step.Key}, target={step.Index}, from={previousOffset}.");
                         bool paging = step.Key == Key.PageDown || step.Key == Key.PageUp;
                         KeyboardHelper.PressKey(step.Key);
-                        VerifyKeyboardScroll(step.Index, previousOffset, step.Offset,
-                            paging: paging, maximumOffsetChanges: paging ? 5 : 2);
-                        Verify.AreEqual(step.Index.ToString(CultureInfo.InvariantCulture),
-                            new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText());
+                        var snapshot = VerifyKeyboardScroll(step.Index, previousOffset, step.Offset,
+                            paging: paging, maximumOffsetChanges: paging ? 5 : 2, expectedKeysProcessed: ++keysProcessed);
+                        Verify.AreEqual(step.Index.ToString(CultureInfo.InvariantCulture), snapshot.FocusedIndex);
                         if (paging)
                         {
                             VerifyKeyboardScrollEvents(previousOffset != step.Offset, 1, paging: true,
@@ -1448,28 +1438,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewGroupedKeyboardScrollingHonorsHeaderAndFocusSettings()
         {
-            foreach (bool sticky in new[] { true, false })
-            foreach (bool scaled in new[] { false, true })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                SetCheckBox("GroupedItems", true);
+                SetCheckBox("VerticalScrolling", true);
+                SetCheckBox("PartialViewport", true);
+                SetCheckBox("LargeFocusMargin", true);
+                foreach (bool sticky in new[] { true, false })
+                foreach (bool scaled in new[] { false, true })
                 {
-                    new CheckBox(FindElement.ById("GroupedItems")).Check();
-                    new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    new CheckBox(FindElement.ById("PartialViewport")).Check();
-                    new CheckBox(FindElement.ById("LargeFocusMargin")).Check();
-                    if (!sticky)
-                    {
-                        new CheckBox(FindElement.ById("DisableStickyHeaders")).Check();
-                    }
-                    if (scaled)
-                    {
-                        new CheckBox(FindElement.ById("ScaleItems")).Check();
-                    }
+                    SetCheckBox("DisableStickyHeaders", !sticky);
+                    SetCheckBox("ScaleItems", scaled);
                     var baselinePreparations = new int[8];
                     if (scaled)
                     {
                         // Compare against ordinary realization with the synchronous focus path disabled.
-                        new CheckBox(FindElement.ById("DisableFocusScrolling")).Check();
+                        SetCheckBox("DisableFocusScrolling", true);
                         new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                         Wait.ForIdle();
                         for (int index = 1; index <= 8; index++)
@@ -1488,7 +1472,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                             Verify.IsTrue(baselinePreparations[index - 1] <= 3,
                                 "Ordinary uncached realization must remain bounded.");
                         }
-                        new CheckBox(FindElement.ById("DisableFocusScrolling")).Uncheck();
+                        SetCheckBox("DisableFocusScrolling", false);
                     }
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
@@ -1518,36 +1502,40 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewGroupedKeyboardScrollingHonorsFocusHandlers()
         {
-            foreach (string setting in new[]
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                "CancelFocusChanges", "RedirectFocusChanges", "DisableFocusScrollingDuringFocus"
-            })
-            foreach (var step in new[]
-            {
-                // The list scrolls the newly selected item to its padded position before focus moves, so focus
-                // handlers that cancel, redirect, or stop focus scrolling do not change where it lands.
-                (Key: Key.Down, Index: 3, Offset: 170),
-                (Key: Key.PageDown, Index: 4, Offset: 270),
-                (Key: Key.PageUp, Index: 1, Offset: 70),
-                (Key: Key.Home, Index: 0, Offset: 0),
-                (Key: Key.End, Index: 38, Offset: 3750)
-            })
-            {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                SetCheckBox("GroupedItems", true);
+                SetCheckBox("VerticalScrolling", true);
+                foreach (string setting in new[]
                 {
-                    new CheckBox(FindElement.ById("GroupedItems")).Check();
-                    new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    new CheckBox(FindElement.ById(setting)).Check();
-                    new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
-                    Wait.ForIdle();
-                    KeyboardHelper.PressKey(step.Key);
-                    bool paging = step.Key == Key.PageDown || step.Key == Key.PageUp;
-                    VerifyKeyboardScroll(step.Index, 70, step.Offset,
-                        paging: paging, maximumOffsetChanges: paging ? 5 : 2);
-                    int expectedFocus = setting == "CancelFocusChanges" ? 2 :
-                        setting == "RedirectFocusChanges" ? -1 : step.Index;
-                    Verify.AreEqual(expectedFocus.ToString(CultureInfo.InvariantCulture),
-                        new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText());
+                    "CancelFocusChanges", "RedirectFocusChanges", "DisableFocusScrollingDuringFocus"
+                })
+                {
+                    SetCheckBox("CancelFocusChanges", setting == "CancelFocusChanges");
+                    SetCheckBox("RedirectFocusChanges", setting == "RedirectFocusChanges");
+                    SetCheckBox("DisableFocusScrollingDuringFocus", setting == "DisableFocusScrollingDuringFocus");
+                    foreach (var step in new[]
+                    {
+                        // The list scrolls the newly selected item to its padded position before focus moves, so focus
+                        // handlers that cancel, redirect, or stop focus scrolling do not change where it lands.
+                        (Key: Key.Down, Index: 3, Offset: 170),
+                        (Key: Key.PageDown, Index: 4, Offset: 270),
+                        (Key: Key.PageUp, Index: 1, Offset: 70),
+                        (Key: Key.Home, Index: 0, Offset: 0),
+                        (Key: Key.End, Index: 38, Offset: 3750)
+                    })
+                    {
+                        new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
+                        Wait.ForIdle();
+                        KeyboardHelper.PressKey(step.Key);
+                        bool paging = step.Key == Key.PageDown || step.Key == Key.PageUp;
+                        var snapshot = VerifyKeyboardScroll(step.Index, 70, step.Offset,
+                            paging: paging, maximumOffsetChanges: paging ? 5 : 2);
+                        int expectedFocus = setting == "CancelFocusChanges" ? 2 :
+                            setting == "RedirectFocusChanges" ? -1 : step.Index;
+                        Verify.AreEqual(expectedFocus.ToString(CultureInfo.InvariantCulture),
+                            snapshot.FocusedIndex);
+                    }
                 }
             }
         }
@@ -1577,17 +1565,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         [TestMethod]
         public void ListViewKeyboardScrollingToUnrealizedItemWithRoomForPaddingScrollsOnce()
         {
-            foreach (bool vertical in new[] { false, true })
+            using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
             {
-                using (var setup = new TestSetupHelper("ListView Keyboard Scrolling Tests"))
+                // The 60-pixel list header and footer leave room for the padding, so no clamping hides a second scroll.
+                SetCheckBox("ListHeaderFooter", true);
+                foreach (bool vertical in new[] { false, true })
                 {
                     Log.Comment($"Unrealized Home/End target with a list header and footer: vertical={vertical}.");
-                    if (vertical)
-                    {
-                        new CheckBox(FindElement.ById("VerticalScrolling")).Check();
-                    }
-                    // The 60-pixel list header and footer leave room for the padding, so no clamping hides a second scroll.
-                    new CheckBox(FindElement.ById("ListHeaderFooter")).Check();
+                    SetCheckBox("VerticalScrolling", vertical);
                     new Button(FindElement.ById("ResetKeyboardScrolling")).Invoke();
                     Wait.ForIdle();
                     Verify.AreEqual("False", new TextBlock(FindElement.ById("KeyboardScrollLastContainerRealized")).GetText(),
@@ -1669,53 +1654,94 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 $"{new TextBlock(FindElement.ById(elementId)).GetText()}.");
         }
 
-        private void VerifyKeyboardScroll(int index, double previousOffset, double expectedOffset,
-            bool paging = false, int? selectedIndex = null, int? maximumOffsetChanges = null)
+        private struct KeyboardScrollSnapshot
         {
+            public string SelectedIndex;
+            public string Offset;
+            public string Changes;
+            public string ChangesAtKeyDown;
+            public string OffsetAtKeyDown;
+            public string FocusedKind;
+            public string FocusedIndex;
+            public string FocusedTop;
+            public string KeysProcessed;
+        }
+
+        private static KeyboardScrollSnapshot ReadKeyboardScrollSnapshot()
+        {
+            string raw = new TextBlock(FindElement.ById("KeyboardScrollSnapshot")).GetText();
+            string[] parts = raw.Split('|');
+            Verify.AreEqual(9, parts.Length, $"Unexpected KeyboardScrollSnapshot format: '{raw}'.");
+            return new KeyboardScrollSnapshot
+            {
+                SelectedIndex = parts[0],
+                Offset = parts[1],
+                Changes = parts[2],
+                ChangesAtKeyDown = parts[3],
+                OffsetAtKeyDown = parts[4],
+                FocusedKind = parts[5],
+                FocusedIndex = parts[6],
+                FocusedTop = parts[7],
+                KeysProcessed = parts[8],
+            };
+        }
+
+        private KeyboardScrollSnapshot VerifyKeyboardScroll(int index, double previousOffset, double expectedOffset,
+            bool paging = false, int? selectedIndex = null, int? maximumOffsetChanges = null,
+            int? expectedKeysProcessed = null)
+        {
+            string expectedSelectedIndex = (selectedIndex ?? index).ToString(CultureInfo.InvariantCulture);
+            string expectedKeys = expectedKeysProcessed?.ToString(CultureInfo.InvariantCulture);
+            KeyboardScrollSnapshot snapshot = default;
             // Input delivery can follow the idle handshake. Scrolling must still finish inside the key handler.
             Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
-                new TextBlock(FindElement.ById("KeyboardScrollSelectedIndex")).GetText() ==
-                    (selectedIndex ?? index).ToString(CultureInfo.InvariantCulture));
-            Verify.AreEqual((selectedIndex ?? index).ToString(CultureInfo.InvariantCulture),
-                new TextBlock(FindElement.ById("KeyboardScrollSelectedIndex")).GetText(),
+            {
+                snapshot = ReadKeyboardScrollSnapshot();
+                return snapshot.SelectedIndex == expectedSelectedIndex &&
+                    (expectedKeys == null || snapshot.KeysProcessed == expectedKeys);
+            });
+            if (expectedKeys != null)
+            {
+                Verify.AreEqual(expectedKeys, snapshot.KeysProcessed,
+                    "The test app must receive each injected navigation key before its behavior is checked.");
+            }
+            Verify.AreEqual(expectedSelectedIndex, snapshot.SelectedIndex,
                 $"Navigation to {index} from offset {previousOffset}; focused kind " +
-                $"{new TextBlock(FindElement.ById("KeyboardScrollFocusedKind")).GetText()}, focused index " +
-                $"{new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText()}, offset at key return " +
-                $"{new TextBlock(FindElement.ById("KeyboardScrollOffsetAtKeyDown")).GetText()}.");
-            double actualOffset = double.Parse(
-                new TextBlock(FindElement.ById("KeyboardScrollOffset")).GetText(), CultureInfo.InvariantCulture);
+                $"{snapshot.FocusedKind}, focused index {snapshot.FocusedIndex}, offset at key return " +
+                $"{snapshot.OffsetAtKeyDown}.");
+            double actualOffset = double.Parse(snapshot.Offset, CultureInfo.InvariantCulture);
             Verify.IsTrue(Math.Abs(actualOffset - expectedOffset) < 0.1,
                 $"Expected offset {expectedOffset}, actual offset {actualOffset}, selected index {index}, " +
-                $"focused index {new TextBlock(FindElement.ById("KeyboardScrollFocusedIndex")).GetText()}, " +
-                $"offset at key return {new TextBlock(FindElement.ById("KeyboardScrollOffsetAtKeyDown")).GetText()}.");
-            string changes = new TextBlock(FindElement.ById("KeyboardScrollChanges")).GetText();
+                $"focused index {snapshot.FocusedIndex}, offset at key return {snapshot.OffsetAtKeyDown}.");
             if (paging || maximumOffsetChanges.HasValue)
             {
-                int changeCount = int.Parse(changes, CultureInfo.InvariantCulture);
+                int changeCount = int.Parse(snapshot.Changes, CultureInfo.InvariantCulture);
                 Verify.IsTrue(changeCount <= (maximumOffsetChanges ?? 4),
                     $"Navigation must stay within its bounded realization/restoration/alignment work: {changeCount} changes.");
             }
             else
             {
-                Verify.AreEqual(previousOffset == expectedOffset ? "0" : "1", changes,
+                Verify.AreEqual(previousOffset == expectedOffset ? "0" : "1", snapshot.Changes,
                     "Navigation must scroll directly to the padded focus bounds, without a second edge correction.");
             }
-            Verify.AreEqual(changes,
-                new TextBlock(FindElement.ById("KeyboardScrollChangesAtKeyDown")).GetText(),
+            Verify.AreEqual(snapshot.Changes, snapshot.ChangesAtKeyDown,
                 "No offset change may be deferred until after keyboard navigation returns.");
-            double offsetAtKeyDown = double.Parse(
-                new TextBlock(FindElement.ById("KeyboardScrollOffsetAtKeyDown")).GetText(), CultureInfo.InvariantCulture);
+            double offsetAtKeyDown = double.Parse(snapshot.OffsetAtKeyDown, CultureInfo.InvariantCulture);
             Verify.IsTrue(Math.Abs(offsetAtKeyDown - expectedOffset) < 0.1,
                 $"The viewport must already be at {expectedOffset} when keyboard navigation returns, not {offsetAtKeyDown}.");
+            return snapshot;
         }
 
         private void VerifyKeyboardScrollInput(int expectedCount)
         {
             string expected = expectedCount.ToString(CultureInfo.InvariantCulture);
+            string actual = null;
             Wait.RetryUntilEvalFuncSuccessOrTimeout(() =>
-                new TextBlock(FindElement.ById("KeyboardScrollKeysProcessed")).GetText() == expected);
-            Verify.AreEqual(expected,
-                new TextBlock(FindElement.ById("KeyboardScrollKeysProcessed")).GetText(),
+            {
+                actual = new TextBlock(FindElement.ById("KeyboardScrollKeysProcessed")).GetText();
+                return actual == expected;
+            });
+            Verify.AreEqual(expected, actual,
                 "The test app must receive each injected navigation key before its behavior is checked.");
         }
 
@@ -1847,7 +1873,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             using (var setup = new TestSetupHelper("ListView Focus Entry Tests"))
             {
                 // Five items with a cache keep every container realized, so the disabled selected item is known to be unfocusable.
-                SetFocusEntryCheckBox("FiveItems", true);
+                SetCheckBox("FiveItems", true);
                 new ComboBox(FindElement.ById("CacheLength")).SelectItemByName("2");
 
                 foreach (bool fromAfterList in new[] { false, true })
@@ -1886,14 +1912,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         {
             using (var setup = new TestSetupHelper("ListView Focus Entry Tests"))
             {
-                SetFocusEntryCheckBox("FiveItems", true);
+                SetCheckBox("FiveItems", true);
                 new ComboBox(FindElement.ById("CacheLength")).SelectItemByName("2");
 
                 foreach (bool focusableChildren in new[] { false, true })
                 foreach (bool fromAfterList in new[] { false, true })
                 {
                     Log.Comment($"Tab reentry: focusableChildren={focusableChildren}, fromAfterList={fromAfterList}.");
-                    SetFocusEntryCheckBox("FocusableChildren", focusableChildren);
+                    SetCheckBox("FocusableChildren", focusableChildren);
                     new Button(FindElement.ById("ResetFocusEntryList")).Invoke();
                     Wait.ForIdle();
 
@@ -1944,8 +1970,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         private void VerifyListViewFocusEntry(bool vertical, bool fromAfterList, string position, bool neverFocused)
         {
             Log.Comment($"Focus entry: vertical={vertical}, fromAfterList={fromAfterList}, position={position}, neverFocused={neverFocused}.");
-            SetFocusEntryCheckBox("VerticalScrolling", vertical);
-            SetFocusEntryCheckBox("ResetWithoutFocus", neverFocused);
+            SetCheckBox("VerticalScrolling", vertical);
+            SetCheckBox("ResetWithoutFocus", neverFocused);
             new Button(FindElement.ById("ResetFocusEntryList")).Invoke();
             Wait.ForIdle();
             new ComboBox(FindElement.ById("FocusEntryPosition")).SelectItemByName(position);
@@ -1996,7 +2022,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
-        private static void SetFocusEntryCheckBox(string automationId, bool isChecked)
+        private static void SetCheckBox(string automationId, bool isChecked)
         {
             var checkBox = new CheckBox(FindElement.ById(automationId));
             if (isChecked)

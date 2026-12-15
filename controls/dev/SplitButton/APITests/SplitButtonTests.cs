@@ -71,6 +71,41 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(isChecked, "ToggleSplitButton is not checked");
             });
         }
+
+        [TestMethod]
+        [Description("Verifies that the inner buttons of every SplitButton and ToggleSplitButton share one Style.")]
+        public void VerifyInnerButtonsShareOneStyle()
+        {
+            SplitButton splitButton1 = null;
+            SplitButton splitButton2 = null;
+            ToggleSplitButton toggleSplitButton = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                splitButton1 = new SplitButton() { Content = "One" };
+                splitButton2 = new SplitButton() { Content = "Two" };
+                toggleSplitButton = new ToggleSplitButton() { Content = "Three" };
+                var panel = new StackPanel();
+                panel.Children.Add(splitButton1);
+                panel.Children.Add(splitButton2);
+                panel.Children.Add(toggleSplitButton);
+                Content = panel;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var primary1 = VisualTreeUtils.FindVisualChildByName(splitButton1, "PrimaryButton") as Button;
+                var secondary1 = VisualTreeUtils.FindVisualChildByName(splitButton1, "SecondaryButton") as Button;
+                var primary2 = VisualTreeUtils.FindVisualChildByName(splitButton2, "PrimaryButton") as Button;
+                var primaryToggle = VisualTreeUtils.FindVisualChildByName(toggleSplitButton, "PrimaryButton") as Button;
+
+                Verify.IsNotNull(primary1.Style, "The inner buttons have an explicit style.");
+                Verify.AreSame(primary1.Style, secondary1.Style);
+                Verify.AreSame(primary1.Style, primary2.Style, "Two SplitButtons share the inner-button style.");
+                Verify.AreSame(primary1.Style, primaryToggle.Style, "ToggleSplitButton uses the same style.");
+            });
+        }
     }
 
 

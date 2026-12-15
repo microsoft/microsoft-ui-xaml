@@ -57,6 +57,7 @@ private:
     const winrt::float3 ScaleCollapsed{ 0.0f, 0.0f, 1.0f };
         
     winrt::IMap<winrt::Visual, winrt::CompositionAnimationGroup> m_currentAnimationGroupByVisual{ winrt::single_threaded_map<winrt::Visual, winrt::CompositionAnimationGroup>() };
+    winrt::IMap<winrt::Visual, winrt::InsetClip> m_clipByVisual{ winrt::single_threaded_map<winrt::Visual, winrt::InsetClip>() };
 
     winrt::CubicBezierEasingFunction m_easeInFunction{ nullptr };
     winrt::CubicBezierEasingFunction m_easeOutFunction{ nullptr };
