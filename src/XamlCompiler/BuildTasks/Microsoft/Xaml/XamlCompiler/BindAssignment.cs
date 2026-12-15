@@ -240,9 +240,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             get { return this.BindStatus.HasFlag(BindStatus.HasConverter) && !this.MemberType.IsObject(); }
         }
 
+        // ConvertBack returning UnsetValue means the source is not updated, as with {Binding}. This
+        // holds for object-typed sources too, which would otherwise store the sentinel itself.
         public bool ConvertBackNeedsUnsetValueCheck
         {
-            get { return this.BindStatus.HasFlag(BindStatus.HasConverter) && !this.PathStep.ValueType.IsObject(); }
+            get { return this.BindStatus.HasFlag(BindStatus.HasConverter); }
         }
 
         // Name of the local that holds the object returned by the converter, so it can be checked
