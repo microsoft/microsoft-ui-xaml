@@ -1131,6 +1131,105 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void WMC1511_StaticResourceTypeCannotBeAssignedToProperty()
+        {
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <Page.Resources>
+    <x:Double x:Key='MyMargin'>10</x:Double>
+    <CornerRadius x:Key='MyRadius'>4</CornerRadius>
+  </Page.Resources>
+  <StackPanel>
+    <Button Content='Double' Margin='{StaticResource MyMargin}' />
+    <Button Content='CornerRadius' Padding='{StaticResource ResourceKey=MyRadius}' />
+    <Grid>
+      <Grid.Resources>
+        <x:Double x:Key='Nested'>5</x:Double>
+      </Grid.Resources>
+      <Border Margin='{StaticResource Nested}' />
+    </Grid>
+  </StackPanel>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml);
+
+            string[] expectedWarnings = { "WMC1511", "WMC1511", "WMC1511" };
+            string result = _testHelper.MatchErrors(validator, new string[] { }, expectedWarnings);
+            Assert.IsNull(result, result);
+
+            string message = validator.Warnings[0].Message;
+            Assert.IsTrue(message.Contains("MyMargin") && message.Contains("Double") && message.Contains("Margin") && message.Contains("Thickness"), message);
+        }
+
+        [TestMethod]
+        public void StaticResourceTypeCheckSkipsValuesTheRuntimeAcceptsOrCannotResolveLocally()
+        {
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <Page.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key='Default'>
+          <x:Double x:Key='ThemeOnly'>3</x:Double>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <x:Double x:Key='Size'>10</x:Double>
+      <x:Int32 x:Key='Count'>2</x:Int32>
+      <x:String x:Key='MarginText'>1,2,3,4</x:String>
+      <Thickness x:Key='RealMargin'>1</Thickness>
+      <x:Double x:Key='Shadowed'>1</x:Double>
+      <StaticResource x:Key='Alias' ResourceKey='RealMargin' />
+      <Border x:Key='LaterUse' Margin='{StaticResource DefinedLater}' />
+      <Thickness x:Key='DefinedLater'>2</Thickness>
+    </ResourceDictionary>
+  </Page.Resources>
+  <StackPanel>
+    <Button Margin='{StaticResource MarginText}' />
+    <Button Margin='{StaticResource RealMargin}' />
+    <Button Margin='{StaticResource Alias}' />
+    <Button Margin='{StaticResource NotInThisFile}' />
+    <Button Margin='{StaticResource ThemeOnly}' />
+    <Button Width='{StaticResource Size}' Height='{StaticResource Count}' Tag='{StaticResource Size}' />
+    <Grid>
+      <Grid.Resources>
+        <ResourceDictionary>
+          <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source='ms-appx:///Margins.xaml' />
+          </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+      </Grid.Resources>
+      <Button Margin='{StaticResource Shadowed}' />
+    </Grid>
+    <Grid>
+      <Button Margin='{StaticResource Shadowed}' />
+      <Grid.Resources>
+        <Thickness x:Key='Shadowed'>2</Thickness>
+      </Grid.Resources>
+    </Grid>
+    <Button Margin='{StaticResource Shadowed}'>
+      <Button.Resources>
+        <Thickness x:Key='Shadowed'>2</Thickness>
+      </Button.Resources>
+    </Button>
+    <ContentControl>
+      <ContentControl.ContentTemplate>
+        <DataTemplate>
+          <Border Margin='{StaticResource Size}' />
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </StackPanel>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
         public void WMC0145_XamlValidationErrorStyleBasedOnBadStyleTargetType()
         {
             string xaml = @"
