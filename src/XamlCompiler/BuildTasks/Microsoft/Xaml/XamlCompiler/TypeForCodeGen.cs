@@ -199,6 +199,26 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     $"CType({p.Name}, {XamlSchemaCodeInfo.GetFullGenericNestedName(p.ParameterType, ProgrammingLanguage.VB, true)})").ToCommaSeparatedValues());
         }
 
+        /// <summary>
+        /// The receiver for a call to the overload x:Bind selected. See <see cref="MethodStep.CallReceiverType"/>.
+        /// </summary>
+        public static LanguageSpecificString CallReceiver(this MethodStep method, ICodeGenOutput receiver)
+        {
+            Type receiverType = method.CallReceiverType;
+            if (receiverType == null)
+            {
+                return new LanguageSpecificString(receiver.CppCXName, receiver.CppWinRTName, receiver.CSharpName, receiver.VBName);
+            }
+
+            string csType = XamlSchemaCodeInfo.GetFullGenericNestedName(receiverType, ProgrammingLanguage.CSharp, true);
+            string vbType = XamlSchemaCodeInfo.GetFullGenericNestedName(receiverType, ProgrammingLanguage.VB, true);
+            return new LanguageSpecificString(
+                receiver.CppCXName,
+                receiver.CppWinRTName,
+                () => method.IsStatic ? csType : $"(({csType}){receiver.CSharpName()})",
+                () => method.IsStatic ? vbType : $"CType({receiver.VBName()}, {vbType})");
+        }
+
         public static LanguageSpecificString Declaration(this IEnumerable<Parameter> parameters)
         {
             var cppDeclarations = parameters.Select(p => CppWinRTDeclaration(p));

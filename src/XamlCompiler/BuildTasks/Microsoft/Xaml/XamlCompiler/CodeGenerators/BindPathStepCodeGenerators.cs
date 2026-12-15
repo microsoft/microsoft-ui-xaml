@@ -464,7 +464,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         {
             get
             {
-                var parentPathExpression = Instance.Parent.CodeGen().PathExpression;
+                var parentPathExpression = Instance.CallReceiver(Instance.Parent.CodeGen().PathExpression);
                 var parentMemberAccessOperator = Instance.Parent.CodeGen().MemberAccessOperator;
                 var arguments = Instance.CallArguments();
                 return new LanguageSpecificString(
@@ -515,11 +515,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             MethodStep method = Instance.Method;
             var memberAccessOperator = method.Parent.CodeGen().MemberAccessOperator;
             var arguments = method.CallArguments();
+            var receiver = method.CallReceiver(new LanguageSpecificString(() => instanceName));
             return new LanguageSpecificString(
                 () => $"{instanceName}{memberAccessOperator.CppCXName()}{method.MethodName}({arguments.CppCXName()})",
                 () => $"{instanceName}{memberAccessOperator.CppWinRTName()}{method.MethodName}({arguments.CppWinRTName()})",
-                () => $"{instanceName}.{method.MethodName}({arguments.CSharpName()})",
-                () => $"{instanceName}.{method.MethodName}({arguments.VBName()})");
+                () => $"{receiver.CSharpName()}.{method.MethodName}({arguments.CSharpName()})",
+                () => $"{receiver.VBName()}.{method.MethodName}({arguments.VBName()})");
         }
     }
 }

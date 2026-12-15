@@ -54,8 +54,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             throw new ArgumentException("memberInfos must contain a non generic method");
         }
 
-        // The overload index stays relative to the full member list, so excluding generic overloads
-        // does not change the unique name of the overloads that remain.
+        // The selected overload keeps its index in the full member list, as it did before generic
+        // overloads were excluded, so the remaining overloads keep their unique names. Only the
+        // first selectable overload takes the plain name, which no other overload can use.
         private MethodStep(MemberInfo[] memberInfos, uint selectedOverload, XamlType ownerType, BindPathStep parent, ApiInformation apiInformation)
             : base(null, parent, apiInformation)
         {
@@ -68,12 +69,27 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             MethodName = selectedMethod.Name;
             IsOverloaded = memberInfos.Count(IsSelectableOverload) > 1;
             HasGenericOverloads = memberInfos.OfType<MethodInfo>().Any(m => m.IsGenericMethodDefinition);
+
+            // C# and VB only consider base class methods when no method of a more derived class
+            // applies, so a generic overload declared on another class can hide the selected one
+            // even when the arguments are cast to its parameter types.
+            if (memberInfos.OfType<MethodInfo>().Any(m => m.IsGenericMethodDefinition && !m.DeclaringType.Equals(selectedMethod.DeclaringType)))
+            {
+                CallReceiverType = selectedMethod.DeclaringType;
+            }
             IsStatic = selectedMethod.IsStatic;
             OwnerType = ownerType;
             ValueType = OwnerType.SchemaContext.GetXamlType(selectedMethod.ReturnType);
-            UniqueName = string.Format("M_{0}{1}", MethodName, selectedOverload == 0 ? "" : selectedOverload.ToString());
+            bool isFirstSelectableOverload = selectedOverload == FirstSelectableOverload(memberInfos);
+            UniqueName = string.Format("M_{0}{1}", MethodName, isFirstSelectableOverload ? "" : selectedOverload.ToString());
             parameters = selectedMethod.GetParameters().Select(p => new Parameter(p)).ToList();
         }
+
+        /// <summary>
+        /// The type the call has to be made through so that it reaches the selected overload, or null
+        /// when the receiver can be used as is.
+        /// </summary>
+        public Type CallReceiverType { get; }
 
         public IReadOnlyList<Parameter> Parameters => parameters as IReadOnlyList<Parameter>;
 
