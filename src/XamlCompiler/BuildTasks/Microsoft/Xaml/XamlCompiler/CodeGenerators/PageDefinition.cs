@@ -140,7 +140,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         {
             get
             {
-                return ConnectableElements.Where(e => e.CanBeInstantiatedLater);
+                return ConnectableElements.Where(e => e.IsLoadDeferred);
             }
         }
 

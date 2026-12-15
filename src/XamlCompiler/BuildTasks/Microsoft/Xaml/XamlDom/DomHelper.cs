@@ -504,6 +504,21 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.XamlDom
             return false;
         }
 
+        // The visual state manager creates visual states, their triggers and their storyboards on
+        // demand, and never creates them if the groups are not on a control's root element.
+        public static bool IsCreatedByVisualStateManager(XamlDomObject domObject)
+        {
+            return DomHelper.DomNodeAncestry(domObject).OfType<XamlDomMember>().Any(IsVisualStateGroupsMember);
+        }
+
+        private static bool IsVisualStateGroupsMember(XamlDomMember domMember)
+        {
+            XamlMember member = domMember.Member;
+            return member.IsAttachable
+                && member.Name == "VisualStateGroups"
+                && member.DeclaringType?.UnderlyingType?.FullName == KnownNamespaces.Xaml + ".VisualStateManager";
+        }
+
         public static bool HasLoadOrDeferLoadStrategyMember(XamlDomObject namedObject)
         {
             return namedObject.MemberNodes.Where(x => DomHelper.IsDeferLoadStrategyMember(x) || DomHelper.IsLoadMember(x)).Any();
