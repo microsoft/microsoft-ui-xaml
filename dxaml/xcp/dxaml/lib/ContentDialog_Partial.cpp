@@ -44,8 +44,6 @@
 #include <XamlRoot_Partial.h>
 #include "WindowChrome_Partial.h"
 #include "ElementSoundPlayerService_Partial.h"
-#include "PopupRoot.g.h"
-#include "VisualTreeHelper.h"
 #include "XamlTelemetry.h"
 
 #undef min
@@ -167,7 +165,15 @@ IFACEMETHODIMP ContentDialog::OnApplyTemplate()
     if (m_isSmokeLayerATemplatePart)
     {
         m_isSmokeLayerATemplatePart = false;
+        m_isSmokeLayerRequestedThemeOverridden = false;
         m_tpSmokeLayer.Clear();
+
+        if (m_placementMode == PlacementMode::Undetermined)
+        {
+            // m_tpPopup's transitions target the cleared part, and the new template may have no SmokeLayerBackground.
+            // Let the next ShowAsync build a new popup for whichever smoke layer PrepareSmokeLayer ends up with.
+            IFC_RETURN(DiscardPopup());
+        }
     }
 
     IFC_RETURN(DetachEventHandlers());
@@ -309,6 +315,7 @@ IFACEMETHODIMP ContentDialog::OnApplyTemplate()
                     SetPtrValueWithQIOrNull(m_tpSmokeLayer, smokeLayerPartAsFE.Get());
 
                     m_isSmokeLayerATemplatePart = true;
+                    m_isSmokeLayerRequestedThemeOverridden = false;
                 }
                 else if (m_placementMode == PlacementMode::Undetermined)
                 {
@@ -321,6 +328,7 @@ IFACEMETHODIMP ContentDialog::OnApplyTemplate()
                     SetPtrValueWithQIOrNull(m_tpSmokeLayer, smokeLayerPartAsFE.Get());
 
                     m_isSmokeLayerATemplatePart = true;
+                    m_isSmokeLayerRequestedThemeOverridden = false;
                 }
             }
         }
@@ -620,7 +628,10 @@ ContentDialog::HideAfterDeferralWorker(bool isCanceled, xaml_controls::ContentDi
                 std::bind(&ContentDialog::OnPopupChildUnloaded, this, _1, _2)));
 
             // Make these elements non-interactable while the closing transitions plays.
-            IFC_RETURN(m_tpSmokeLayer.AsOrNull<IUIElement>()->put_IsHitTestVisible(FALSE));
+            if (m_tpSmokeLayer)
+            {
+                IFC_RETURN(m_tpSmokeLayer.AsOrNull<IUIElement>()->put_IsHitTestVisible(FALSE));
+            }
 
             if (m_tpLayoutRootPart)
             {
@@ -1057,6 +1068,9 @@ _Check_return_ HRESULT ContentDialog::PrepareSmokeLayer()
         IFC_RETURN(m_tpSmokeLayer.Cast<Rectangle>()->put_Fill(brush.Get()));
     }
 
+    // Covers a part adopted after the smoke layer popup opened (HostDialogWithinPopup(true) from OnDialogSizeChanged).
+    IFC_RETURN(ForwardThemeToSmokeLayerPopup());
+
     return S_OK;
 }
 
@@ -1138,18 +1152,17 @@ _Check_return_ HRESULT ContentDialog::DeferredOpenPopup()
         {
             static_cast<CPopup*>(m_tpSmokeLayerPopup.Cast<DirectUI::Popup>()->GetHandle())->SetAssociatedVisualTree(tree);
 
-            if (m_isSmokeLayerATemplatePart)
-            {
-                IFC_RETURN(ForwardThemeToSmokeLayerPopup());
+            IFC_RETURN(ForwardThemeToSmokeLayerPopup());
 
-                if (!m_actualThemeChangedHandler)
-                {
-                    IFC_RETURN(m_actualThemeChangedHandler.AttachEventHandler(this,
-                        [this](auto&&, auto&&)
-                        {
-                            RRETURN(ForwardThemeToSmokeLayerPopup());
-                        }));
-                }
+            // Attached even while the smoke layer is a code-behind Rectangle: a dialog shown before its template is applied
+            // adopts the SmokeLayerBackground part later, in HostDialogWithinPopup(true).
+            if (!m_actualThemeChangedHandler)
+            {
+                IFC_RETURN(m_actualThemeChangedHandler.AttachEventHandler(this,
+                    [this](auto&&, auto&&)
+                    {
+                        RRETURN(ForwardThemeToSmokeLayerPopup());
+                    }));
             }
 
             IFC_RETURN(m_tpSmokeLayerPopup->put_IsOpen(TRUE));
@@ -1164,58 +1177,43 @@ _Check_return_ HRESULT ContentDialog::DeferredOpenPopup()
 }
 
 // m_tpSmokeLayerPopup has no parent, so theme changes on the dialog or its ancestors don't reach the SmokeLayerBackground
-// template part it hosts, and its {ThemeResource} Fill keeps the brush of the old theme. Give that popup the RequestedTheme
-// the dialog inherits, like FlyoutBase::ForwardThemeToPresenter does for a flyout's popup.
+// template part it hosts, and its {ThemeResource} Fill keeps the brush of the old theme. Give that popup and the part the
+// dialog's ActualTheme, like FlyoutBase::ForwardThemeToPresenter does for a flyout's popup and presenter. An explicit value
+// (never Default) keeps the smoke on the dialog's theme when only the app theme changes, for example after an ancestor's
+// RequestedTheme went from Default to the theme the dialog already had. The part needs it too: app theme walks reach the
+// popup's child directly, without going through the popup.
 _Check_return_ HRESULT ContentDialog::ForwardThemeToSmokeLayerPopup()
 {
-    ASSERT(m_tpSmokeLayerPopup);
-
-    xaml::ElementTheme requestedTheme = xaml::ElementTheme_Default;
-    ctl::ComPtr<IDependencyObject> current = this;
-
-    // Walk up from the dialog until an element sets RequestedTheme.
-    while (current)
+    if (!m_tpSmokeLayerPopup || !m_isSmokeLayerATemplatePart)
     {
-        ctl::ComPtr<IFrameworkElement> currentAsFE = current.AsOrNull<IFrameworkElement>();
-
-        if (currentAsFE)
-        {
-            IFC_RETURN(currentAsFE->get_RequestedTheme(&requestedTheme));
-
-            if (requestedTheme != xaml::ElementTheme_Default)
-            {
-                break;
-            }
-        }
-
-        ctl::ComPtr<IDependencyObject> parent;
-        IFC_RETURN(VisualTreeHelper::GetParentStatic(current.Get(), &parent));
-
-        if (currentAsFE && parent.AsOrNull<DirectUI::PopupRoot>())
-        {
-            // The dialog's own popup (or a popup that hosts the dialog) is under the PopupRoot; continue from the
-            // popup itself so that a parented popup still picks up the theme of its parent.
-            IFC_RETURN(currentAsFE->get_Parent(&parent));
-        }
-
-        current = std::move(parent);
+        return S_OK;
     }
 
-    // Clear rather than set Default, so the popup keeps no local value while nothing sets a theme.
+    xaml::ElementTheme actualTheme = xaml::ElementTheme_Default;
+    IFC_RETURN(get_ActualTheme(&actualTheme));
+
     ctl::ComPtr<IFrameworkElement> smokeLayerPopupAsFE = m_tpSmokeLayerPopup.AsOrNull<IFrameworkElement>();
     xaml::ElementTheme currentTheme = xaml::ElementTheme_Default;
     IFC_RETURN(smokeLayerPopupAsFE->get_RequestedTheme(&currentTheme));
 
-    if (currentTheme != requestedTheme)
+    if (currentTheme != actualTheme)
     {
-        if (requestedTheme == xaml::ElementTheme_Default)
+        IFC_RETURN(smokeLayerPopupAsFE->put_RequestedTheme(actualTheme));
+    }
+
+    // Only override the part's RequestedTheme if the app didn't set it.
+    if (m_tpSmokeLayer &&
+        (m_isSmokeLayerRequestedThemeOverridden ||
+         m_tpSmokeLayer.Cast<FrameworkElement>()->GetHandle()->IsPropertyDefaultByIndex(KnownPropertyIndex::FrameworkElement_RequestedTheme)))
+    {
+        IFC_RETURN(m_tpSmokeLayer->get_RequestedTheme(&currentTheme));
+
+        if (currentTheme != actualTheme)
         {
-            IFC_RETURN(m_tpSmokeLayerPopup.Cast<Popup>()->ClearValueByKnownIndex(KnownPropertyIndex::FrameworkElement_RequestedTheme));
+            IFC_RETURN(m_tpSmokeLayer->put_RequestedTheme(actualTheme));
         }
-        else
-        {
-            IFC_RETURN(smokeLayerPopupAsFE->put_RequestedTheme(requestedTheme));
-        }
+
+        m_isSmokeLayerRequestedThemeOverridden = true;
     }
 
     return S_OK;
@@ -1303,7 +1301,10 @@ ContentDialog::SizeAndPositionContentInPopup()
     // If smoke layer has a Y offset (due to being shifted down for making space for window chrome caption buttons)
     // add that to calculations in centering the popup
     xaml::Thickness margin {};
-    IFC_RETURN(m_tpSmokeLayer.Cast<Rectangle>()->get_Margin(&margin));
+    if (m_tpSmokeLayer)
+    {
+        IFC_RETURN(m_tpSmokeLayer->get_Margin(&margin));
+    }
     DOUBLE smokeLayerYOffset = margin.Top;
 
     double dialogMaxHeight = 0;
@@ -1556,7 +1557,10 @@ _Check_return_ HRESULT ContentDialog::OnFinishedClosing()
     {
         // Now that we've finished closing, make these interactable again.  They were temporarily
         // disabled while the closing transition played.
-        IFC_RETURN(m_tpSmokeLayer.AsOrNull<IUIElement>()->put_IsHitTestVisible(TRUE));
+        if (m_tpSmokeLayer)
+        {
+            IFC_RETURN(m_tpSmokeLayer.AsOrNull<IUIElement>()->put_IsHitTestVisible(TRUE));
+        }
 
         if (m_tpLayoutRootPart)
         {
@@ -1966,8 +1970,8 @@ _Check_return_ HRESULT ContentDialog::OnXamlRootChanged(
 
     if (m_tpSmokeLayer)
     {
-        IFC_RETURN(m_tpSmokeLayer.Cast<Rectangle>()->put_Width(currentXamlRootSize.Width));
-        IFC_RETURN(m_tpSmokeLayer.Cast<Rectangle>()->put_Height(currentXamlRootSize.Height));
+        IFC_RETURN(m_tpSmokeLayer->put_Width(currentXamlRootSize.Width));
+        IFC_RETURN(m_tpSmokeLayer->put_Height(currentXamlRootSize.Height));
     }
 
     if (m_placementMode != PlacementMode::InPlace)

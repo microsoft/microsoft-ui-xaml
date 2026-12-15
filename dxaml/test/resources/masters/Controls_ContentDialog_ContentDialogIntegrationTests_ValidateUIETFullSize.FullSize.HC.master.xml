@@ -508,6 +508,7 @@
         <Property Name="Name" Value="SmokeLayerBackground" />
         <Property Name="Parent" Value="[Microsoft.UI.Xaml.Controls.Primitives.Popup]" />
         <Property Name="RenderSize" Value="400x650" />
+        <Property Name="RequestedTheme" Value="1" />
         <Property Name="Width" Value="400" />
       </Element>
     </Element>
