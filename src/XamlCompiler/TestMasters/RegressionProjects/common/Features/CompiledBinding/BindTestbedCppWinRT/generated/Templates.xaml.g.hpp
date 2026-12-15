@@ -903,7 +903,11 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // Templates.xaml line 28
-                Set_Microsoft_UI_Xaml_UIElement_Visibility(obj13, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>(LookupConverter(L"BoolToVisibility").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>(), nullptr, ::winrt::hstring{})));
+                ::winrt::Windows::Foundation::IInspectable obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult = LookupConverter(L"BoolToVisibility").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>(), nullptr, ::winrt::hstring{});
+                if (obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue())
+                {
+                    Set_Microsoft_UI_Xaml_UIElement_Visibility(obj13, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>(obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult));
+                }
             }
         }
 

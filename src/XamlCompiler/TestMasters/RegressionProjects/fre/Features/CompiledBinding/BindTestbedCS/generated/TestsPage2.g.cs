@@ -667,7 +667,11 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // TestsPage2.xaml line 131
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj13, (global::Microsoft.UI.Xaml.Visibility)this.LookupConverter("BoolToVisibility").Convert(obj, typeof(global::Microsoft.UI.Xaml.Visibility), null, null));
+                    object obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult = this.LookupConverter("BoolToVisibility").Convert(obj, typeof(global::Microsoft.UI.Xaml.Visibility), null, null);
+                    if (obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj13, (global::Microsoft.UI.Xaml.Visibility)obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult);
+                    }
                     // TestsPage2.xaml line 131
                     XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj13, obj.ToString(), null);
                 }
@@ -704,9 +708,25 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // TestsPage2.xaml line 135
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj14, (global::Microsoft.UI.Xaml.Visibility)this.LookupConverter("BoolToVisibility").Convert(obj, typeof(global::Microsoft.UI.Xaml.Visibility), null, null));
+                    object obj14_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult = this.LookupConverter("BoolToVisibility").Convert(obj, typeof(global::Microsoft.UI.Xaml.Visibility), null, null);
+                    if (obj14_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj14, (global::Microsoft.UI.Xaml.Visibility)obj14_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult);
+                    }
+                    else
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj14, (global::Microsoft.UI.Xaml.Visibility) global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(global::Microsoft.UI.Xaml.Visibility), "Collapsed"));
+                    }
                     // TestsPage2.xaml line 137
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj15, (global::Microsoft.UI.Xaml.Visibility)this.LookupConverter("BoolToVisibility").Convert(obj, typeof(global::Microsoft.UI.Xaml.Visibility), null, null));
+                    object obj15_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult = this.LookupConverter("BoolToVisibility").Convert(obj, typeof(global::Microsoft.UI.Xaml.Visibility), null, null);
+                    if (obj15_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj15, (global::Microsoft.UI.Xaml.Visibility)obj15_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult);
+                    }
+                    else
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_UIElement_Visibility(this.obj15, (global::Microsoft.UI.Xaml.Visibility) global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(global::Microsoft.UI.Xaml.Visibility), "Visible"));
+                    }
                 }
             }
             private void Update_NullEmployee_FirstName(global::System.String obj, int phase)
@@ -956,7 +976,11 @@ namespace BindTestbed
                 if ((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
                 {
                     // TestsPage2.xaml line 107
-                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj43, (global::System.Int32)this.LookupConverter("DoubleToInt").Convert(obj, typeof(global::System.Int32), "DoItQuick", "Eng"));
+                    object obj43_Column_Microsoft_UI_Xaml_Controls_Grid_ConverterResult = this.LookupConverter("DoubleToInt").Convert(obj, typeof(global::System.Int32), "DoItQuick", "Eng");
+                    if (obj43_Column_Microsoft_UI_Xaml_Controls_Grid_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                    {
+                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Grid_Column(this.obj43, (global::System.Int32)obj43_Column_Microsoft_UI_Xaml_Controls_Grid_ConverterResult);
+                    }
                 }
             }
             private void Update_Tag(global::System.Object obj, int phase)

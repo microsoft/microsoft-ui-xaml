@@ -951,7 +951,11 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // TestsPage2.xaml line 131
-                Set_Microsoft_UI_Xaml_UIElement_Visibility(obj13, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>(LookupConverter(L"BoolToVisibility").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>(), nullptr, ::winrt::hstring{})));
+                ::winrt::Windows::Foundation::IInspectable obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult = LookupConverter(L"BoolToVisibility").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>(), nullptr, ::winrt::hstring{});
+                if (obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue())
+                {
+                    Set_Microsoft_UI_Xaml_UIElement_Visibility(obj13, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>(obj13_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult));
+                }
                 // TestsPage2.xaml line 131
                 Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj13, ::winrt::to_hstring(obj));
             }
@@ -990,9 +994,25 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // TestsPage2.xaml line 135
-                Set_Microsoft_UI_Xaml_UIElement_Visibility(obj14, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>(LookupConverter(L"BoolToVisibility").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>(), nullptr, ::winrt::hstring{})));
+                ::winrt::Windows::Foundation::IInspectable obj14_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult = LookupConverter(L"BoolToVisibility").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>(), nullptr, ::winrt::hstring{});
+                if (obj14_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue())
+                {
+                    Set_Microsoft_UI_Xaml_UIElement_Visibility(obj14, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>(obj14_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult));
+                }
+                else
+                {
+                    Set_Microsoft_UI_Xaml_UIElement_Visibility(obj14, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>(::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>(), ::winrt::box_value(::winrt::hstring(L"Collapsed")))));
+                }
                 // TestsPage2.xaml line 136
-                Set_Microsoft_UI_Xaml_UIElement_Visibility(obj15, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>(LookupConverter(L"BoolToVisibility").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>(), nullptr, ::winrt::hstring{})));
+                ::winrt::Windows::Foundation::IInspectable obj15_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult = LookupConverter(L"BoolToVisibility").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>(), nullptr, ::winrt::hstring{});
+                if (obj15_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue())
+                {
+                    Set_Microsoft_UI_Xaml_UIElement_Visibility(obj15, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>(obj15_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult));
+                }
+                else
+                {
+                    Set_Microsoft_UI_Xaml_UIElement_Visibility(obj15, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>(::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<::winrt::Microsoft::UI::Xaml::Visibility>(), ::winrt::box_value(::winrt::hstring(L"Visible")))));
+                }
             }
         }
 
@@ -1282,7 +1302,11 @@ namespace winrt::BindTestbed::implementation
             if((phase & ((1 << 0) | NOT_PHASED | DATA_CHANGED)) != 0)
             {
                 // TestsPage2.xaml line 110
-                Set_Microsoft_UI_Xaml_Controls_Grid_Column(obj40, ::winrt::unbox_value<int32_t>(LookupConverter(L"DoubleToInt").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<int32_t>(), ::winrt::box_value(::winrt::hstring(L"DoItQuick")), L"Eng")));
+                ::winrt::Windows::Foundation::IInspectable obj40_Column_Microsoft_UI_Xaml_Controls_Grid_ConverterResult = LookupConverter(L"DoubleToInt").Convert(::winrt::box_value(obj), ::winrt::xaml_typename<int32_t>(), ::winrt::box_value(::winrt::hstring(L"DoItQuick")), L"Eng");
+                if (obj40_Column_Microsoft_UI_Xaml_Controls_Grid_ConverterResult != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue())
+                {
+                    Set_Microsoft_UI_Xaml_Controls_Grid_Column(obj40, ::winrt::unbox_value<int32_t>(obj40_Column_Microsoft_UI_Xaml_Controls_Grid_ConverterResult));
+                }
             }
         }
 

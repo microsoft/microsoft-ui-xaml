@@ -286,7 +286,11 @@ namespace BindTestbed
                     // TwoWayTests.xaml line 28
                     if (!isobj5TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj5, (global::System.String)this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null), null);
+                        object obj5_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult = this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null);
+                        if (obj5_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj5, (global::System.String)obj5_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult, null);
+                        }
                     }
                 }
             }
@@ -926,7 +930,11 @@ namespace BindTestbed
                     // TwoWayTests.xaml line 64
                     if (!isobj14TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj14, (global::System.String)this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null), null);
+                        object obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult = this.LookupConverter("ColorToStringConverter").Convert(obj, typeof(global::System.String), null, null);
+                        if (obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                        {
+                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBox_Text(this.obj14, (global::System.String)obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult, null);
+                        }
                     }
                     // TwoWayTests.xaml line 69
                     if (!isobj27ColorDisabled)
@@ -1208,7 +1216,11 @@ namespace BindTestbed
                     {
                         if (this.dataRoot.Model != null)
                         {
-                            this.dataRoot.Model.ColorPropWithINPC = (global::Windows.UI.Color)this.LookupConverter("ColorToStringConverter").ConvertBack(this.obj14.Text, typeof(global::Windows.UI.Color), null, null);
+                            object obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult = this.LookupConverter("ColorToStringConverter").ConvertBack(this.obj14.Text, typeof(global::Windows.UI.Color), null, null);
+                            if (obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
+                            {
+                                this.dataRoot.Model.ColorPropWithINPC = (global::Windows.UI.Color)obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult;
+                            }
                         }
                     }
                 }
