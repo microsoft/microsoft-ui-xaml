@@ -1756,6 +1756,8 @@ _Check_return_ HRESULT ModernCollectionBasePanel::CorrectForEstimationErrors(boo
     // from a shifted anchor (for example after ApplyTrackedElementShift), not an estimation error. Applying it would
     // shift the window and the panel extent by that noise, which moves the ScrollViewer offset by a fraction of a
     // pixel, re-invalidates our measure and can repeat on every layout pass until layout fails with a layout cycle.
+    // The threshold is absolute: when item 0 is laid out across many items at large offsets, the accumulated noise
+    // can exceed it, and such corrections are still applied.
     if (std::fabs(neededCorrection) > EdgeOverlayDisambiguationDelta)
     {
         wf::Point neededCorrectionPoint = {};
