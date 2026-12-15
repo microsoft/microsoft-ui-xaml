@@ -107,10 +107,12 @@ private:
     bool m_coercingValue{ false };
     bool m_settingValue{ false };
 
-    // The last Value set by the app or a binding, before it was coerced into [Minimum, Maximum]. Coercion starts
-    // from it, so a Value clamped by bounds that later change (e.g. a recycled ListView container that gets its new
-    // Value before its new Minimum) is restored instead of keeping the stale clamp.
+    // The value CoerceValue restores from when Minimum or Maximum change: the Value requested by the app or a binding,
+    // before clamping. User input stores its clamped value here, so it stays clamped.
     double m_uncoercedValue{ std::numeric_limits<double>::quiet_NaN() };
+
+    // The text UpdateTextToValue last put in the TextBox, used to tell a user edit from re-validating unchanged text.
+    std::wstring m_lastFormattedText{};
 
     winrt::SignificantDigitsNumberRounder m_displayRounder{};
 

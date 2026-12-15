@@ -547,6 +547,12 @@ void NumberBox::ValidateInput()
                 if (value.Value() == Value())
                 {
                     // Even if the value hasn't changed, we still want to update the text (e.g. Value is 3, user types 1 + 2, we want to replace the text with 3)
+                    if (text != m_lastFormattedText)
+                    {
+                        // The user edited the text to the current (possibly clamped) Value; keep it as the user's choice.
+                        // Unchanged text (e.g. focus moving through) keeps the value requested by the app or binding.
+                        m_uncoercedValue = Value();
+                    }
                     UpdateTextToValue();
                 }
                 else
@@ -683,6 +689,7 @@ void NumberBox::UpdateTextToValue()
         }
 
         textBox.Text(newText);
+        m_lastFormattedText = trim(newText.data());
 
         auto scopeGuard = gsl::finally([this]()
         {
