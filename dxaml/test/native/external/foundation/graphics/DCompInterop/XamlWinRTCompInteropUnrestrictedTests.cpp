@@ -2570,8 +2570,8 @@ void XamlWinRTCompInteropUnrestrictedTests::HitTestHandOffVisualTranslateWithTra
 
     RunOnUIThread([&]()
     {
-        LOG_OUTPUT(L"Setting the HandOff visual's Offset to (250, 250)");
-        handOffVisual->Offset = {250, 250, 0};
+        LOG_OUTPUT(L"Setting the HandOff visual's Offset to (250, 40)");
+        handOffVisual->Offset = {250, 40, 0};
     });
     wh->WaitForIdle();
     wh->SynchronouslyTickUIThread(2);
@@ -2585,8 +2585,8 @@ void XamlWinRTCompInteropUnrestrictedTests::HitTestHandOffVisualTranslateWithTra
     wh->WaitForIdle();
     wh->SynchronouslyTickUIThread(2);
 
-    LOG_OUTPUT(L"Tapping the rendered Border (310..390) - expect hit");
-    TestServices::InputHelper->Tap(wf::Point(350, 350));
+    LOG_OUTPUT(L"Tapping the rendered Border (310..390, 100..180) - expect hit");
+    TestServices::InputHelper->Tap(wf::Point(350, 140));
     pointerPressedEvent->WaitForDefault();
     pointerPressedEvent->Reset();
 
