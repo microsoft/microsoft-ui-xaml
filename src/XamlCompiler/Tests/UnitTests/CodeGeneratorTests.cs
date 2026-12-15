@@ -372,10 +372,11 @@ namespace UnitTests
         {
             string code = GenerateVisualStatePage(StateTriggerBinding, CodeGenLanguage.CSharp);
 
-            // Until the trigger exists the value is kept, and it is applied when the trigger connects.
+            // The value is kept and applied whenever the visual state manager creates the trigger,
+            // which it does again each time the control re-enters the tree.
             Assert.IsTrue(Regex.IsMatch(code,
-                @"if \(this\.(?<obj>obj\d+) != null\)\s*\{\s*XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, obj\);\s*\}\s*" +
-                @"else\s*\{\s*this\.\k<obj>IsActiveDeferredValue = obj;\s*\}"),
+                @"this\.(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*" +
+                @"if \(this\.\k<obj> != null\)\s*\{\s*XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, obj\);\s*\}\s*\}"),
                 "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
             Assert.IsTrue(Regex.IsMatch(code,
                 @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.(?<obj>obj\d+), this\.\k<obj>IsActiveDeferredValue\);"),
@@ -388,8 +389,8 @@ namespace UnitTests
             string code = GenerateVisualStatePage(StateTriggerBinding, CodeGenLanguage.CppWinRT);
 
             Assert.IsTrue(Regex.IsMatch(code,
-                @"if \((?<obj>obj\d+)\)\s*\{\s*Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, obj\);\s*\}\s*" +
-                @"else\s*\{\s*\k<obj>IsActiveDeferredValue = obj;\s*\}"),
+                @"(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*" +
+                @"if \(\k<obj>\)\s*\{\s*Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, obj\);\s*\}\s*\}"),
                 "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
         }
 
