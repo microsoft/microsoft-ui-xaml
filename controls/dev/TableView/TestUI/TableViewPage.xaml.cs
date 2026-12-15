@@ -89,13 +89,12 @@ namespace MUXControlsTestApp
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 
-    // Data item for the Hierarchy pivot. Flat: the tree comes from PropertyHierarchyDescription(Id, ManagerId).
+    // Data item for the Hierarchy pivot. Each employee owns its observable children.
     public sealed class HierarchyTestEmployee
     {
-        public HierarchyTestEmployee(int id, int? managerId, string name, string dept, int score)
+        public HierarchyTestEmployee(int id, string name, string dept, int score)
         {
             Id = id;
-            ManagerId = managerId;
             Name = name;
             Dept = dept;
             Score = score;
@@ -103,7 +102,7 @@ namespace MUXControlsTestApp
 
         public int Id { get; }
 
-        public int? ManagerId { get; }
+        public ObservableCollection<HierarchyTestEmployee> Children { get; } = new ObservableCollection<HierarchyTestEmployee>();
 
         public string Name { get; set; }
 
@@ -498,18 +497,22 @@ namespace MUXControlsTestApp
 
         private static ObservableCollection<HierarchyTestEmployee> CreateHierarchySource()
         {
-            var items = new ObservableCollection<HierarchyTestEmployee>();
+            var items = new HierarchyTestEmployee[Facts.HierarchyIds.Length];
             for (int i = 0; i < Facts.HierarchyIds.Length; i++)
             {
-                items.Add(new HierarchyTestEmployee(
+                items[i] = new HierarchyTestEmployee(
                     Facts.HierarchyIds[i],
-                    Facts.HierarchyManagerIds[i],
                     Facts.HierarchyNames[i],
                     Facts.HierarchyDepts[i],
-                    Facts.HierarchyScores[i]));
+                    Facts.HierarchyScores[i]);
             }
 
-            return items;
+            items[0].Children.Add(items[1]);
+            items[0].Children.Add(items[2]);
+            items[1].Children.Add(items[3]);
+            items[4].Children.Add(items[5]);
+
+            return new ObservableCollection<HierarchyTestEmployee> { items[0], items[4], items[6] };
         }
 
         // HierarchyTable's source, for GrowHierarchy.
@@ -521,7 +524,7 @@ namespace MUXControlsTestApp
         private static object CreateHierarchyView(ObservableCollection<HierarchyTestEmployee> items)
         {
             var cvs = new Microsoft.UI.Xaml.Data.CollectionViewSource { Source = items };
-            cvs.HierarchyDescription = new Microsoft.UI.Xaml.Data.PropertyHierarchyDescription("Id", "ManagerId");
+            cvs.HierarchyDescription = new ChildrenHierarchyDescription { ChildrenPath = nameof(HierarchyTestEmployee.Children) };
             return cvs.View;
         }
 
@@ -558,11 +561,12 @@ namespace MUXControlsTestApp
             for (int i = 0; i < 60; i++)
             {
                 int id = 1000 + (2 * i);
-                _hierarchyItems.Add(new HierarchyTestEmployee(id, null, "Root" + i, "Ops", i));
+                var root = new HierarchyTestEmployee(id, "Root" + i, "Ops", i);
                 if (i % 2 == 0)
                 {
-                    _hierarchyItems.Add(new HierarchyTestEmployee(id + 1, id, "Leaf" + i, "Ops", i));
+                    root.Children.Add(new HierarchyTestEmployee(id + 1, "Leaf" + i, "Ops", i));
                 }
+                _hierarchyItems.Add(root);
             }
         }
 

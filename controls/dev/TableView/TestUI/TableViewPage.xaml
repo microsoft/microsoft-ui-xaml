@@ -406,7 +406,7 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Hierarchical rows: the same PropertyHierarchyDescription(Id, ManagerId) fixture shown left-to-right and
+            <!-- Hierarchical rows: the same ChildrenHierarchyDescription(Children) fixture shown left-to-right and
                  right-to-left. ResetHierarchy rebuilds both sources, so each test starts all collapsed. -->
             <Grid x:Name="HierarchyTableHost" Visibility="Collapsed" RowSpacing="4" ColumnSpacing="16">
                 <Grid.RowDefinitions>

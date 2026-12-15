@@ -414,7 +414,7 @@ namespace DirectUI
     _Check_return_ IActivationFactory* CreateActivationFactory_DockPatternIdentifiers();
     _Check_return_ IActivationFactory* CreateActivationFactory_DragPatternIdentifiers();
     _Check_return_ IActivationFactory* CreateActivationFactory_GridPatternIdentifiers();
-    _Check_return_ IActivationFactory* CreateActivationFactory_PropertyHierarchyDescription();
+    _Check_return_ IActivationFactory* CreateActivationFactory_ChildrenHierarchyDescription();
     _Check_return_ IActivationFactory* CreateActivationFactory_ProvideValueTargetProperty();
     _Check_return_ IActivationFactory* CreateActivationFactory_FrameNavigationOptions();
     _Check_return_ IActivationFactory* CreateActivationFactory_ElementCompositionPreview();
@@ -1077,7 +1077,7 @@ ACTIVATION_FACTORY_MAP_BEGIN()
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Automation.DockPatternIdentifiers"), &DirectUI::CreateActivationFactory_DockPatternIdentifiers)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Automation.DragPatternIdentifiers"), &DirectUI::CreateActivationFactory_DragPatternIdentifiers)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Automation.GridPatternIdentifiers"), &DirectUI::CreateActivationFactory_GridPatternIdentifiers)
-    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Data.PropertyHierarchyDescription"), &DirectUI::CreateActivationFactory_PropertyHierarchyDescription)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription"), &DirectUI::CreateActivationFactory_ChildrenHierarchyDescription)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Markup.ProvideValueTargetProperty"), &DirectUI::CreateActivationFactory_ProvideValueTargetProperty)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Navigation.FrameNavigationOptions"), &DirectUI::CreateActivationFactory_FrameNavigationOptions)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Hosting.ElementCompositionPreview"), &DirectUI::CreateActivationFactory_ElementCompositionPreview)

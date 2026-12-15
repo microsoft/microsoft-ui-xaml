@@ -6676,7 +6676,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         #region Hierarchical rows
 
-        // Tree fixture, ParentBy(Id, ManagerId): Ada > { Ben > { Dan }, Cy }, Eve > { Fay }, Gus.
+        // Nested Children fixture: Ada > { Ben > { Dan }, Cy }, Eve > { Fay }, Gus.
 
         [TestMethod]
         [TestProperty("Description", "Verifies a tree row's ExpandCollapse state matches its node, and Expand() grows the projection.")]
@@ -6732,12 +6732,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             var tableView = PlaceTreeTable(() =>
             {
-                var items = new List<TreeEmployee> { new TreeEmployee { Id = 1, Name = "Root" } };
+                var root = new TreeEmployee { Id = 1, Name = "Root" };
                 for (int i = 2; i <= 120; i++)
                 {
-                    items.Add(new TreeEmployee { Id = i, ManagerId = 1, Name = $"C{i:D3}" });
+                    root.Children.Add(new TreeEmployee { Id = i, Name = $"C{i:D3}" });
                 }
-                return items;
+                return new[] { root };
             });
 
             RunOnUIThread.Execute(() =>
@@ -6775,13 +6775,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var tableView = PlaceTreeTable(() =>
             {
                 root = new TreeEmployee { Id = 1, Name = "Root" };
-                var items = new List<TreeEmployee> { root };
                 for (int i = 2; i <= 120; i++)
                 {
-                    items.Add(new TreeEmployee { Id = i, ManagerId = 1, Name = $"C{i:D3}" });
+                    root.Children.Add(new TreeEmployee { Id = i, Name = $"C{i:D3}" });
                 }
-                items.Add(new TreeEmployee { Id = 121, ManagerId = 120, Name = "Leaf" });
-                return items;
+                root.Children[root.Children.Count - 1].Children.Add(new TreeEmployee { Id = 121, Name = "Leaf" });
+                return new[] { root };
             });
 
             IExpandCollapseProvider provider = null;
@@ -6833,7 +6832,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 EnsureTabularControlsResources();
                 tableView = TableViewTreeTestHelpers.CreateTreeTable(makeSource(),
-                    TableViewTreeTestHelpers.IdPath, TableViewTreeTestHelpers.ManagerPath);
+                    TableViewTreeTestHelpers.ChildrenPath);
                 LoadContent(tableView);
             });
 

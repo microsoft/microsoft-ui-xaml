@@ -531,6 +531,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Data::IBindingExpression IBindingExpression;
     typedef ABI::Microsoft::UI::Xaml::Data::IBindingExpressionBase IBindingExpressionBase;
     typedef ABI::Microsoft::UI::Xaml::Data::IBindingOperations IBindingOperations;
+    typedef ABI::Microsoft::UI::Xaml::Data::IChildrenHierarchyDescription IChildrenHierarchyDescription;
     typedef ABI::Microsoft::UI::Xaml::Data::ICollectionViewSource ICollectionViewSource;
     typedef ABI::Microsoft::UI::Xaml::Data::ICollectionViewSourceFeature_ExperimentalApi ICollectionViewSourceFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Data::ICurrentChangingEventArgs ICurrentChangingEventArgs;
@@ -559,7 +560,6 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Data::IValueConverter IValueConverter;
     typedef ABI::Microsoft::UI::Xaml::Data::IPropertyChangedEventArgs IPropertyChangedEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Data::IPropertyGroupDescription IPropertyGroupDescription;
-    typedef ABI::Microsoft::UI::Xaml::Data::IPropertyHierarchyDescription IPropertyHierarchyDescription;
     typedef ABI::Microsoft::UI::Xaml::Data::IRelativeSource IRelativeSource;
     typedef ABI::Microsoft::UI::Xaml::Data::ISortDescription ISortDescription;
     typedef ABI::Microsoft::UI::Xaml::Documents::IBlock IBlock;

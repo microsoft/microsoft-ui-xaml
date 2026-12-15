@@ -658,7 +658,7 @@ namespace Microsoft.UI.Xaml.Data
             get;
         }
 
-        // Builds a tree from the flat source (ICollectionViewHierarchy on View). Like Culture, the CollectionViewSource's
+        // Projects a tree from the source roots and their child collections (ICollectionViewHierarchy on View). Like Culture, the CollectionViewSource's
         // own value, applied to each view it creates and to View when it changes.
         [VelocityFeature("Feature_ExperimentalApi")]
         [TypeTable(IsExcludedFromCore = true)]
@@ -1040,8 +1040,8 @@ namespace Microsoft.UI.Xaml.Data
         public PropertyGroupDescription([Optional] Windows.Foundation.String propertyName, [Optional] Microsoft.UI.Xaml.Data.IValueConverter converter, Microsoft.UI.Xaml.Data.CollectionViewStringComparison stringComparison) { }
     }
 
-    // How a view builds a tree from a flat source (ICollectionViewHierarchy). Not activatable or derivable yet, so key
-    // functions and a children-path form can be added later. Raises PropertyChanged when it changes, as GroupDescription
+    // How a view accesses the source's child collections (ICollectionViewHierarchy). Not activatable or derivable.
+    // Raises PropertyChanged when it changes, as GroupDescription
     // does, so any view that uses it (an app's ICollectionViewHierarchy too) can rebuild.
     [DXamlIdlGroup("coretypes2")]
     [CodeGen(partial: true)]
@@ -1055,36 +1055,27 @@ namespace Microsoft.UI.Xaml.Data
         internal HierarchyDescription() { }
     }
 
-    // A tree by key and parent key: an item whose ParentKeyPath value equals another item's ItemKeyPath value is that
-    // item's child. Both are property paths, as SortDescription.PropertyName.
+    // Source contains roots. ChildrenPath resolves each item's existing child collection; null is a leaf.
     [DXamlIdlGroup("coretypes2")]
     [CodeGen(partial: true)]
     [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [VelocityFeature("Feature_ExperimentalApi")]
     [Guids(ClassGuid = "33f6a589-0873-47e5-90cf-c0051f0a8ab2")]
-    public sealed class PropertyHierarchyDescription
+    public sealed class ChildrenHierarchyDescription
         : Microsoft.UI.Xaml.Data.HierarchyDescription
     {
         [TypeTable(IsExcludedFromCore = true)]
         [DependencyPropertyModifier(Modifier.Internal)]
-        public Windows.Foundation.String ItemKeyPath
+        public Windows.Foundation.String ChildrenPath
         {
             get;
             set;
         }
 
-        [TypeTable(IsExcludedFromCore = true)]
-        [DependencyPropertyModifier(Modifier.Internal)]
-        public Windows.Foundation.String ParentKeyPath
-        {
-            get;
-            set;
-        }
+        public ChildrenHierarchyDescription() { }
 
-        public PropertyHierarchyDescription() { }
-
-        [FactoryMethodName("CreateInstanceWithKeyPaths")]
-        public PropertyHierarchyDescription([Optional] Windows.Foundation.String itemKeyPath, [Optional] Windows.Foundation.String parentKeyPath) { }
+        [FactoryMethodName("CreateInstanceWithChildrenPath")]
+        public ChildrenHierarchyDescription(Windows.Foundation.String childrenPath) { }
     }
 
     // Optional capability of an ICollectionView (like ICollectionViewLiveShaping): the view shows a tree. Its own list

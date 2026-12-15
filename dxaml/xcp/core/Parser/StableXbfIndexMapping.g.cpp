@@ -1008,7 +1008,8 @@ namespace Parser
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
         KnownTypeIndex::HierarchyDescription,
-        KnownTypeIndex::PropertyHierarchyDescription,
+        KnownTypeIndex::UnknownType,
+        KnownTypeIndex::ChildrenHierarchyDescription,
     };
 
     // Map known type indexes to stable Xbf type indexes
@@ -1367,6 +1368,7 @@ namespace Parser
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::CalendarViewHeaderAutomationPeer,
         StableXbfTypeIndex::UnknownType,
+        StableXbfTypeIndex::ChildrenHierarchyDescription,
         StableXbfTypeIndex::CircleEase,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::ColorAnimation,
@@ -1469,7 +1471,6 @@ namespace Parser
         StableXbfTypeIndex::PopupThemeTransition,
         StableXbfTypeIndex::PowerEase,
         StableXbfTypeIndex::PropertyGroupDescription,
-        StableXbfTypeIndex::PropertyHierarchyDescription,
         StableXbfTypeIndex::PVLStaggerFunction,
         StableXbfTypeIndex::QuadraticBezierSegment,
         StableXbfTypeIndex::QuadraticEase,
@@ -4519,8 +4520,9 @@ namespace Parser
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
         KnownPropertyIndex::CollectionViewSource_HierarchyDescription,
-        KnownPropertyIndex::PropertyHierarchyDescription_ItemKeyPath,
-        KnownPropertyIndex::PropertyHierarchyDescription_ParentKeyPath,
+        KnownPropertyIndex::UnknownType_UnknownProperty,
+        KnownPropertyIndex::UnknownType_UnknownProperty,
+        KnownPropertyIndex::ChildrenHierarchyDescription_ChildrenPath,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5043,6 +5045,7 @@ namespace Parser
         StableXbfPropertyIndex::Block_TextAlignment,
         StableXbfPropertyIndex::BounceEase_Bounces,
         StableXbfPropertyIndex::BounceEase_Bounciness,
+        StableXbfPropertyIndex::ChildrenHierarchyDescription_ChildrenPath,
         StableXbfPropertyIndex::ColorAnimation_By,
         StableXbfPropertyIndex::ColorAnimation_EasingFunction,
         StableXbfPropertyIndex::ColorAnimation_EnableDependentAnimation,
@@ -5246,8 +5249,6 @@ namespace Parser
         StableXbfPropertyIndex::PropertyGroupDescription_Converter,
         StableXbfPropertyIndex::PropertyGroupDescription_PropertyName,
         StableXbfPropertyIndex::PropertyGroupDescription_StringComparison,
-        StableXbfPropertyIndex::PropertyHierarchyDescription_ItemKeyPath,
-        StableXbfPropertyIndex::PropertyHierarchyDescription_ParentKeyPath,
         StableXbfPropertyIndex::PVLStaggerFunction_Delay,
         StableXbfPropertyIndex::PVLStaggerFunction_DelayReduce,
         StableXbfPropertyIndex::PVLStaggerFunction_Maximum,

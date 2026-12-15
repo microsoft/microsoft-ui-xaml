@@ -11,11 +11,11 @@
 
     <Page.Resources>
         <!-- snippet -->
-        <!-- The tree is the CollectionViewSource's: a flat process list, nested by parent process id. TableView has no
+        <!-- The tree is the CollectionViewSource's: roots with observable Children collections. TableView has no
              hierarchy of its own. The sort orders every sibling list; live sorting moves a process among its siblings. -->
         <CollectionViewSource x:Name="Processes" Filter="OnProcessFilter" IsLiveSortingRequested="True">
             <CollectionViewSource.HierarchyDescription>
-                <PropertyHierarchyDescription ItemKeyPath="Pid" ParentKeyPath="ParentPid"/>
+                <ChildrenHierarchyDescription ChildrenPath="Children"/>
             </CollectionViewSource.HierarchyDescription>
             <CollectionViewSource.SortDescriptions>
                 <SortDescription PropertyName="CpuPercent" Direction="Descending"/>
@@ -42,11 +42,11 @@
 
     <controls:SamplePresenter
         Header="Hierarchy"
-        Description="A Task Manager style process tree. The rows are one flat list of processes with a process id and a parent process id. The CollectionViewSource builds the tree (HierarchyDescription = PropertyHierarchyDescription with ItemKeyPath Pid and ParentKeyPath ParentPid), sorts each sibling list, filters (a match keeps its ancestors as context rows) and keeps it current as processes start, end and change. TableView only presents the view's nodes: it adds the chevrons, indentation, expansion (ExpandRow, CollapseRow, ExpandAllRows, CollapseAllRows) and the UI Automation tree pattern."
+        Description="A Task Manager style process tree. Source contains root processes, and each process owns an observable Children collection. The CollectionViewSource builds the tree (HierarchyDescription = ChildrenHierarchyDescription with ChildrenPath Children), sorts each sibling list, filters (a match keeps its ancestors as context rows) and keeps it current as processes start, end and change. TableView only presents the view's nodes: it adds the chevrons, indentation, expansion (ExpandRow, CollapseRow, ExpandAllRows, CollapseAllRows) and the UI Automation tree pattern."
         Snippet="Hierarchy"
         StretchExample="True"
         TryIt="Expand an app with its chevron or the Right arrow; Left collapses it or moves to its parent, and * expands its whole subtree. Turn on live updates: CPU values change every second and each process moves among its siblings, keeping its children and its expansion. Type a name in Filter: matching processes show under their parents, which stay as context rows. Select an app and choose Start a child process or End the selected process."
-        WhatToLookFor="The ListView in the rail is bound to the same View: it shows every process depth first, without indentation, because the view's own list is the tree in pre-order. Ending a parent process makes its children roots (their parent id no longer matches a process). Expansion is the table's, keyed by process id, so it survives sorting, filtering and Refresh().">
+        WhatToLookFor="The ListView in the rail is bound to the same View: it shows every process depth first, without indentation, because the view's own list is the full shaped tree in pre-order. Children may be discovered before expansion. Ending a process removes its subtree. Expansion is the table's and survives sorting, filtering and Refresh() for the same process objects, not replacement objects with equal process ids.">
 
         <controls:SamplePresenter.Example>
             <!-- snippet -->
@@ -141,7 +141,7 @@
 
                 <controls:RailSection
                     Header="Processes"
-                    Description="Each action changes the process list; the view updates the tree in place.">
+                    Description="Each action changes the roots or an actual Children collection; the view updates the tree in place.">
                     <StackPanel Spacing="8">
                         <Button
                             AutomationProperties.AutomationId="HierarchyStartChildButton"
@@ -154,7 +154,7 @@
                             AutomationProperties.AutomationId="HierarchyEndButton"
                             Content="End the selected process"
                             Click="OnEndClick"
-                            ToolTipService.ToolTip="Removes it; its child processes become roots."
+                            ToolTipService.ToolTip="Removes the selected process and its subtree."
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"/>
                         <Button

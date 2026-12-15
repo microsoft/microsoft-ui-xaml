@@ -252,8 +252,6 @@ namespace DirectUI::ShapingEngine
         static constexpr UINT c_maxFlatEvents = 64;
 
         std::shared_ptr<ShapingSortState> sort;
-        ShapingKeySelector keySelector;
-        ShapingKeySelector parentKeySelector;
         std::vector<HierarchyNode> nodes;
         // By node: its source index (apart from the nodes, so a shift touches 4 bytes a node).
         std::vector<UINT> sourceIndexOf;
@@ -337,6 +335,8 @@ namespace DirectUI::ShapingEngine
 
         // Detaches every public node (the view recomputed or stopped being hierarchical).
         void DetachProjections(bool isRaised);
+        _Check_return_ HRESULT AdoptProjections(HierarchyStore& previous);
+        _Check_return_ HRESULT NotifyRetainedProjections();
 
         // Between Begin and the outermost End, the flat list gets row events for the first c_maxFlatEvents rows changed in
         // total; once a change would pass that, it gets no more row events and one Reset at the End.

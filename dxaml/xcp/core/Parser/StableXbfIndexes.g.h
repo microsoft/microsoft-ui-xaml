@@ -1005,7 +1005,8 @@ namespace Parser
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
         HierarchyDescription = 989,
-        PropertyHierarchyDescription = 990,
+        PropertyHierarchyDescription_Deleted0 = 990,
+        ChildrenHierarchyDescription = 991,
     };
 
     enum class StableXbfPropertyIndex: UINT16
@@ -3503,8 +3504,9 @@ namespace Parser
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
         CollectionViewSource_HierarchyDescription = 2492,
-        PropertyHierarchyDescription_ItemKeyPath = 2493,
-        PropertyHierarchyDescription_ParentKeyPath = 2494,
+        PropertyHierarchyDescription_ItemKeyPath_Deleted0 = 2493,
+        PropertyHierarchyDescription_ParentKeyPath_Deleted0 = 2494,
+        ChildrenHierarchyDescription_ChildrenPath = 2495,
     };
 
     enum class StableEventIndex: UINT16
@@ -3854,7 +3856,7 @@ namespace Parser
         HierarchyDescription_PropertyChanged = 342,
     };
 
-    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::PropertyHierarchyDescription) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::PropertyHierarchyDescription_ParentKeyPath) + 1;
+    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::ChildrenHierarchyDescription) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::ChildrenHierarchyDescription_ChildrenPath) + 1;
     static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::HierarchyDescription_PropertyChanged) + 1;
 }

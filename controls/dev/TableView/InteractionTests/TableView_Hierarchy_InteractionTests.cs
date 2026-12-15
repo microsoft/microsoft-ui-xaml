@@ -24,7 +24,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 {
     // TableView hierarchical-row interaction tests: UI Automation, keyboard and pointer, end to end.
     //
-    // Every test runs on the page's Hierarchy pivot, over the ParentBy(Id, ManagerId) fixture described in
+    // Every test runs on the page's Hierarchy pivot, over the observable Children fixture described in
     // TableViewTestPageFacts. SelectHierarchyPivotAndGetTable resets the fixture first, so each test starts with
     // every root collapsed, nothing selected and no shaping applied.
     //
@@ -274,7 +274,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 VerifyTreeRowFocused(HierarchyTable, "Eve", "Left on collapsed root Eve must keep focus on Eve.");
                 Verify.AreEqual(HierarchyAllCollapsed, WaitForHierarchyField(TreeField, HierarchyAllCollapsed), "Left on a collapsed root must not change the tree.");
 
-                Log.Comment("Leaf root: Gus (an orphan, so a root).");
+                Log.Comment("Leaf root: Gus (explicitly included in the root source).");
                 if (FocusTreeRow(HierarchyTable, "Gus") == null) { return; }
                 KeyboardHelper.PressKey(Key.Left);
                 VerifyTreeRowFocused(HierarchyTable, "Gus", "Left on leaf root Gus must keep focus on Gus.");

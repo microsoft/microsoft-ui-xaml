@@ -20,8 +20,7 @@ using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewTestHelpers;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
-    // A non-notifying employee for hierarchy tests. PropertyHierarchyDescription("Id", "ManagerId") gives:
-    //   Ada > { Ben > { Dan }, Cy }, Eve > { Fay }, Gus (ManagerId 99 matches nobody, so a root).
+    // Legacy scalar fields remain available to flat shaping tests; only Children defines parentage.
     internal sealed class TreeEmployee
     {
         public int Id { get; set; }
@@ -36,6 +35,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public string Name { get; set; } = "";
         public string Dept { get; set; } = "";
         public int Score { get; set; }
+        public ObservableCollection<TreeEmployee> Children { get; set; } = new ObservableCollection<TreeEmployee>();
+        public ObservableCollection<TreeEmployee> AlternateChildren { get; set; } = new ObservableCollection<TreeEmployee>();
+        public TreeEmployee Branch => this;
     }
 
     // Observable row for live shaping; PropertyChanged is the only signal live shaping listens to.
@@ -48,9 +50,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private LiveAddress _addr = new LiveAddress("");
         private LiveRow _parentRow;
         private int _id;
+        private ObservableCollection<LiveRow> _children = new ObservableCollection<LiveRow>();
 
-        // Reads of Id (the tree key), so a test can tell how often a tree was rebuilt.
+        // Property-read probes; hierarchy discovery reads Children, never Id.
         public static int IdReads;
+        public static int ChildrenReads;
 
         public int Id { get { IdReads++; return _id; } set => _id = value; }
         public string Name { get => _name; set => Set(ref _name, value); }
@@ -58,6 +62,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public string Team { get => _team; set => Set(ref _team, value); }
         public int? ParentId { get => _parentId; set => Set(ref _parentId, value); }
         public LiveAddress Addr { get => _addr; set => Set(ref _addr, value); }
+        public ObservableCollection<LiveRow> Children { get { ChildrenReads++; return _children; } set => Set(ref _children, value); }
 
         // Same relation as ParentId, keyed by reference identity instead of by value.
         public LiveRow ParentRow { get => _parentRow; set => Set(ref _parentRow, value); }
@@ -110,14 +115,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public int Score { get; set; }
     }
 
-    // A tree keyed by values of any type (PropertyHierarchyDescription("Key", "ParentKey")): boxed scalars or objects.
+    // Scalar key fixtures are also used by custom ICollectionViewNode implementations.
     internal sealed class KeyedRow
     {
         public object Key { get; set; }
         public object ParentKey { get; set; }
         public string Name { get; set; } = "";
     }
-    // A tree keyed by floating-point values (PropertyHierarchyDescription("Key", "ParentKey")).
+    // Floating-point key fixture.
     internal sealed class FloatKeyRow
     {
         public double Key { get; set; }
@@ -219,14 +224,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             _notifyingNodes = notifyingNodes;
         }
 
-        public PlainNode Add(PlainNode parent, string name)
+        public PlainNode Add(PlainNode parent, string name, object key = null, bool customKey = false)
         {
             var item = new TreeEmployee { Id = _items.Count + 1, Name = name };
             var node = _notifyingNodes ? new NotifyingPlainNode(item, parent) : new PlainNode(item, parent);
+            node.CustomKey = key;
+            node.IsKeyless = customKey && key == null;
             _nodes[item] = node;
             (parent?.ChildList ?? _roots).Add(node);
             _items.Add(item);
             return node;
+        }
+
+        internal void RemoveSubtree(PlainNode node)
+        {
+            ((node.Parent as PlainNode)?.ChildList ?? _roots).Remove(node);
+            RemoveItems(node);
+        }
+
+        private void RemoveItems(PlainNode node)
+        {
+            foreach (PlainNode child in node.ChildList)
+            {
+                RemoveItems(child);
+            }
+            _nodes.Remove(node.Item);
+            _items.Remove((TreeEmployee)node.Item);
         }
 
         // Removes a root node (its subtree leaves the tree with it) and then its item, as the framework view orders them.
@@ -331,7 +354,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var action = OnNextKeyRead;
                 OnNextKeyRead = null;
                 action?.Invoke();
-                return IsKeyless ? null : (object)((TreeEmployee)Item).Id;
+                return IsKeyless ? null : CustomKey ?? (object)((TreeEmployee)Item).Id;
             }
         }
         public ICollectionViewNode Parent { get; }
@@ -341,6 +364,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Run (once) by the next read of Children, as app code a node's getter calls.
         internal Action OnNextChildrenRead;
         internal bool IsKeyless;
+        internal object CustomKey;
         internal Action OnNextKeyRead;
 
         public global::Windows.Foundation.Collections.IObservableVector<object> Children
@@ -515,7 +539,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
     internal static class TableViewTreeTestHelpers
     {
-        // The default relation: PropertyHierarchyDescription("Id", "ManagerId").
+        internal const string ChildrenPath = "Children";
+        // Retained for flat/live test fixtures outside this file.
         internal const string IdPath = "Id";
         internal const string ManagerPath = "ManagerId";
         internal const string ParentIdPath = "ParentId";
@@ -540,7 +565,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             ben.MentorId = 5;
             fay.MentorId = 1;
-            return new ObservableCollection<TreeEmployee>(all);
+            ada.Children.Add(ben);
+            ada.Children.Add(cy);
+            ben.Children.Add(dan);
+            eve.Children.Add(fay);
+            // A second, independently declared child path over the same roots.
+            ada.AlternateChildren.Add(fay);
+            eve.AlternateChildren.Add(ben);
+            eve.AlternateChildren.Add(cy);
+            ben.AlternateChildren.Add(dan);
+            return new ObservableCollection<TreeEmployee> { ada, eve, gus };
         }
 
         // Flat live fixture: source order A B C D, scores ascending, teams alternating X/Y.
@@ -574,8 +608,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return list;
         }
 
+        internal static ObservableCollection<LiveRow> MakeNestedLiveTree()
+        {
+            var ann = new LiveRow { Id = 1, Name = "Ann", Score = 50, Team = "X" };
+            ann.Children.Add(new LiveRow { Id = 2, Name = "Bob", Score = 30, Team = "X", ParentId = 1 });
+            ann.Children.Add(new LiveRow { Id = 3, Name = "Cat", Score = 10, Team = "X", ParentId = 1 });
+            var dee = new LiveRow { Id = 4, Name = "Dee", Score = 20, Team = "Y" };
+            dee.Children.Add(new LiveRow { Id = 5, Name = "Eli", Score = 5, Team = "Y", ParentId = 4 });
+            return new ObservableCollection<LiveRow> { ann, dee };
+        }
+
+        internal static IEnumerable<T> DescendantsAndSelf<T>(IEnumerable<T> roots) where T : class
+        {
+            foreach (var item in roots)
+            {
+                yield return item;
+                var children = item is TreeEmployee employee ? employee.Children as object
+                    : item is LiveRow row ? row.Children : null;
+                if (children is IEnumerable<T> nested)
+                {
+                    foreach (var descendant in DescendantsAndSelf(nested))
+                    {
+                        yield return descendant;
+                    }
+                }
+            }
+        }
+
         internal static T Named<T>(IEnumerable<T> items, string name) where T : class
-            => items.First(i => NameOf(i) == name);
+            => DescendantsAndSelf(items).First(i => NameOf(i) == name);
 
         internal static string NameOf(object item)
         {
@@ -595,21 +656,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // A single Name text template column over the source. With paths, the rows are the tree of a view that builds
         // one (CollectionViewSource.HierarchyDescription): the source's view, or a CollectionViewSource's over a plain
         // collection, which is then the table's Tag.
-        internal static TableView CreateTreeTable(object source, string itemKeyPath = null, string parentKeyPath = null)
+        internal static TableView CreateTreeTable(object source, string childrenPath = null)
         {
             var column = MakeTextTemplateColumn("Name", width: new GridLength(1, GridUnitType.Star));
 
             var tableView = new TableView { Width = 400, Height = 600 };
             tableView.Columns.Add(column);
-            if (itemKeyPath != null)
+            if (childrenPath != null)
             {
                 if (source is ICollectionViewHierarchy view)
                 {
-                    view.HierarchyDescription = new PropertyHierarchyDescription(itemKeyPath, parentKeyPath);
+                    view.HierarchyDescription = new ChildrenHierarchyDescription { ChildrenPath = childrenPath };
                 }
                 else
                 {
-                    var cvs = MakeTreeSource(source, itemKeyPath, parentKeyPath);
+                    var cvs = MakeTreeSource(source, childrenPath);
                     tableView.Tag = cvs;
                     source = cvs.View;
                 }
@@ -619,8 +680,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return tableView;
         }
 
-        internal static CollectionViewSource MakeTreeSource(object items, string itemKeyPath = IdPath, string parentKeyPath = ManagerPath)
-            => new CollectionViewSource { Source = items, HierarchyDescription = new PropertyHierarchyDescription(itemKeyPath, parentKeyPath) };
+        internal static CollectionViewSource MakeTreeSource(object items, string childrenPath = ChildrenPath)
+            => new CollectionViewSource { Source = items, HierarchyDescription = new ChildrenHierarchyDescription { ChildrenPath = childrenPath } };
 
         // The CollectionViewSource CreateTreeTable made for the table.
         internal static CollectionViewSource TreeSourceOf(TableView tableView) => (CollectionViewSource)tableView.Tag;

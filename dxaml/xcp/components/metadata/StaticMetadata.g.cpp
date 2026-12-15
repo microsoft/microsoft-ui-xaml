@@ -2250,6 +2250,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::RoutedEventArgs, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor)), // Type flags
     },
+    // Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription
+    {
+        KnownTypeIndex::ChildrenHierarchyDescription, // Index name
+        KnownTypeIndex::HierarchyDescription, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible)), // Type flags
+    },
     // Microsoft.UI.Xaml.Media.Animation.CircleEase
     {
         KnownTypeIndex::CircleEase, // Index name
@@ -2860,12 +2866,6 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
     {
         KnownTypeIndex::PropertyGroupDescription, // Index name
         KnownTypeIndex::GroupDescription, // Base index name
-        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible)), // Type flags
-    },
-    // Microsoft.UI.Xaml.Data.PropertyHierarchyDescription
-    {
-        KnownTypeIndex::PropertyHierarchyDescription, // Index name
-        KnownTypeIndex::HierarchyDescription, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible)), // Type flags
     },
     // Microsoft.UI.Xaml.PVLStaggerFunction
@@ -8297,6 +8297,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Input.CharacterReceivedRoutedEventArgs"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml_Input, // Declaring namespace index
     },
+    // Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription
+    {
+        XSTRING_PTR_STORAGE(L"ChildrenHierarchyDescription"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml_Data, // Declaring namespace index
+    },
     // Microsoft.UI.Xaml.Media.Animation.CircleEase
     {
         XSTRING_PTR_STORAGE(L"CircleEase"), // Name
@@ -8907,12 +8913,6 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
     {
         XSTRING_PTR_STORAGE(L"PropertyGroupDescription"), // Name
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Data.PropertyGroupDescription"), // Full name
-        KnownNamespaceIndex::Microsoft_UI_Xaml_Data, // Declaring namespace index
-    },
-    // Microsoft.UI.Xaml.Data.PropertyHierarchyDescription
-    {
-        XSTRING_PTR_STORAGE(L"PropertyHierarchyDescription"), // Name
-        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Data.PropertyHierarchyDescription"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml_Data, // Declaring namespace index
     },
     // Microsoft.UI.Xaml.PVLStaggerFunction
@@ -15403,6 +15403,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property = UnknownObject.UnknownProperty
         0, // Property slot count
     },
+    // Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription
+    {
+        KnownPropertyIndex::ChildrenHierarchyDescription_ChildrenPath, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        9, // Property slot count
+    },
     // Microsoft.UI.Xaml.Media.Animation.CircleEase
     {
         KnownPropertyIndex::EasingFunctionBase_EasingMode, // First property
@@ -16320,15 +16329,6 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
         13, // Property slot count
-    },
-    // Microsoft.UI.Xaml.Data.PropertyHierarchyDescription
-    {
-        KnownPropertyIndex::PropertyHierarchyDescription_ItemKeyPath, // First property
-        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
-        0, // First enter property = UnknownObject.UnknownProperty
-        0, // First render property = UnknownObject.UnknownProperty
-        0, // First object property = UnknownObject.UnknownProperty
-        10, // Property slot count
     },
     // Microsoft.UI.Xaml.PVLStaggerFunction
     {
@@ -21462,6 +21462,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Microsoft::UI::Xaml::IBringIntoViewRequestedEventArgs),
     GUID{} /*GUID_NULL*/,
     __uuidof(ABI::Microsoft::UI::Xaml::Input::ICharacterReceivedRoutedEventArgs),
+    __uuidof(ABI::Microsoft::UI::Xaml::Data::IChildrenHierarchyDescription),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::Animation::ICircleEase),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICleanUpVirtualizedItemEventArgs),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::Animation::IColorAnimation),
@@ -21564,7 +21565,6 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Microsoft::UI::Xaml::Media::Animation::IPopupThemeTransition),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::Animation::IPowerEase),
     __uuidof(ABI::Microsoft::UI::Xaml::Data::IPropertyGroupDescription),
-    __uuidof(ABI::Microsoft::UI::Xaml::Data::IPropertyHierarchyDescription),
     GUID{} /*GUID_NULL*/,
     __uuidof(ABI::Microsoft::UI::Xaml::Media::IQuadraticBezierSegment),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::Animation::IQuadraticEase),
@@ -22924,6 +22924,7 @@ extern const MetaDataTypeName c_aTypeNames[949] =
     { KnownTypeIndex::AutoSuggestBoxAutomationPeer },
     { KnownTypeIndex::CalendarViewTemplateSettings },
     { KnownTypeIndex::CanExecuteRequestedEventArgs },
+    { KnownTypeIndex::ChildrenHierarchyDescription },
     { KnownTypeIndex::ColorAnimationUsingKeyFrames },
     { KnownTypeIndex::ContentDialogClosedEventArgs },
     { KnownTypeIndex::ContentDialogOpenedEventArgs },
@@ -22936,7 +22937,6 @@ extern const MetaDataTypeName c_aTypeNames[949] =
     { KnownTypeIndex::MenuFlyoutItemBaseCollection },
     { KnownTypeIndex::NamedContainerAutomationPeer },
     { KnownTypeIndex::PointAnimationUsingKeyFrames },
-    { KnownTypeIndex::PropertyHierarchyDescription },
     { KnownTypeIndex::ResourceDictionaryCollection },
     { KnownTypeIndex::SecondaryContentRelationship },
     { KnownTypeIndex::TextBoxTextChangingEventArgs },
@@ -27211,6 +27211,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::BounceEase, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::StoreDoubleAsFloat)), // Property flags
     },
+    // Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription.ChildrenPath
+    {
+        KnownPropertyIndex::ChildrenHierarchyDescription_ChildrenPath, // Index name
+        KnownTypeIndex::String, // Property type
+        KnownTypeIndex::ChildrenHierarchyDescription, // Declaring type
+        KnownTypeIndex::ChildrenHierarchyDescription, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Media.Animation.ColorAnimation.By
     {
         KnownPropertyIndex::ColorAnimation_By, // Index name
@@ -28833,22 +28841,6 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::CollectionViewStringComparison, // Property type
         KnownTypeIndex::PropertyGroupDescription, // Declaring type
         KnownTypeIndex::PropertyGroupDescription, // Target type
-        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
-    },
-    // Microsoft.UI.Xaml.Data.PropertyHierarchyDescription.ItemKeyPath
-    {
-        KnownPropertyIndex::PropertyHierarchyDescription_ItemKeyPath, // Index name
-        KnownTypeIndex::String, // Property type
-        KnownTypeIndex::PropertyHierarchyDescription, // Declaring type
-        KnownTypeIndex::PropertyHierarchyDescription, // Target type
-        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
-    },
-    // Microsoft.UI.Xaml.Data.PropertyHierarchyDescription.ParentKeyPath
-    {
-        KnownPropertyIndex::PropertyHierarchyDescription_ParentKeyPath, // Index name
-        KnownTypeIndex::String, // Property type
-        KnownTypeIndex::PropertyHierarchyDescription, // Declaring type
-        KnownTypeIndex::PropertyHierarchyDescription, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Microsoft.UI.Xaml.PVLStaggerFunction.Delay
@@ -39397,6 +39389,7 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::TextElement_AccessKey, // Block_TextAlignment
     KnownPropertyIndex::BounceEase_Bounciness, // BounceEase_Bounces
     KnownPropertyIndex::EasingFunctionBase_EasingMode, // BounceEase_Bounciness
+    KnownPropertyIndex::DependencyObject_Column, // ChildrenHierarchyDescription_ChildrenPath
     KnownPropertyIndex::ColorAnimation_EasingFunction, // ColorAnimation_By
     KnownPropertyIndex::ColorAnimation_EnableDependentAnimation, // ColorAnimation_EasingFunction
     KnownPropertyIndex::ColorAnimation_From, // ColorAnimation_EnableDependentAnimation
@@ -39600,8 +39593,6 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::PropertyGroupDescription_PropertyName, // PropertyGroupDescription_Converter
     KnownPropertyIndex::PropertyGroupDescription_StringComparison, // PropertyGroupDescription_PropertyName
     KnownPropertyIndex::GroupDescription_GroupNames, // PropertyGroupDescription_StringComparison
-    KnownPropertyIndex::PropertyHierarchyDescription_ParentKeyPath, // PropertyHierarchyDescription_ItemKeyPath
-    KnownPropertyIndex::DependencyObject_Column, // PropertyHierarchyDescription_ParentKeyPath
     KnownPropertyIndex::PVLStaggerFunction_DelayReduce, // PVLStaggerFunction_Delay
     KnownPropertyIndex::PVLStaggerFunction_Maximum, // PVLStaggerFunction_DelayReduce
     KnownPropertyIndex::PVLStaggerFunction_Reverse, // PVLStaggerFunction_Maximum
@@ -41377,6 +41368,7 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     30, // Block_TextAlignment
     9, // BounceEase_Bounces
     10, // BounceEase_Bounciness
+    8, // ChildrenHierarchyDescription_ChildrenPath
     16, // ColorAnimation_By
     17, // ColorAnimation_EasingFunction
     18, // ColorAnimation_EnableDependentAnimation
@@ -41580,8 +41572,6 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     10, // PropertyGroupDescription_Converter
     11, // PropertyGroupDescription_PropertyName
     12, // PropertyGroupDescription_StringComparison
-    8, // PropertyHierarchyDescription_ItemKeyPath
-    9, // PropertyHierarchyDescription_ParentKeyPath
     8, // PVLStaggerFunction_Delay
     9, // PVLStaggerFunction_DelayReduce
     10, // PVLStaggerFunction_Maximum
@@ -43357,6 +43347,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"TextAlignment"),
     XSTRING_PTR_STORAGE(L"Bounces"),
     XSTRING_PTR_STORAGE(L"Bounciness"),
+    XSTRING_PTR_STORAGE(L"ChildrenPath"),
     XSTRING_PTR_STORAGE(L"By"),
     XSTRING_PTR_STORAGE(L"EasingFunction"),
     XSTRING_PTR_STORAGE(L"EnableDependentAnimation"),
@@ -43560,8 +43551,6 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Converter"),
     XSTRING_PTR_STORAGE(L"PropertyName"),
     XSTRING_PTR_STORAGE(L"StringComparison"),
-    XSTRING_PTR_STORAGE(L"ItemKeyPath"),
-    XSTRING_PTR_STORAGE(L"ParentKeyPath"),
     XSTRING_PTR_STORAGE(L"Delay"),
     XSTRING_PTR_STORAGE(L"DelayReduce"),
     XSTRING_PTR_STORAGE(L"Maximum"),

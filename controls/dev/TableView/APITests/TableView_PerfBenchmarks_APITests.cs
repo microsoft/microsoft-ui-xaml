@@ -261,9 +261,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Times TableView's tree over a sorted view: expanding every row and inserting one row.")]
+        [TestProperty("Description", "Times a sorted nested tree: expansion, child-list inserts/removals and explicit leaf moves between parents.")]
         public void BenchTree()
         {
+            Log.Comment("Tree input is nested Children collections. The retired Tree.ReparentTurnEach key-replacement metric is replaced by Tree.MoveLeafBetweenParentsTurnEach (two child-list edits).");
             foreach (var n in s_sizes)
             {
                 ObservableCollection<BenchRow> rows = null;
@@ -275,16 +276,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     cvs.SortDescriptions.Add(new SortDescription(nameof(BenchRow.Score), CollectionViewSortDirection.Ascending));
                     var ms = Time(() =>
                     {
-                        tableView = CreateTreeTable(cvs.View, nameof(BenchRow.Id), nameof(BenchRow.ParentId));
+                        tableView = CreateTreeTable(cvs.View, nameof(BenchRow.Children));
                         tableView.Tag = cvs;
                         LoadContent(tableView);
                     });
                     Report("Tree.Load", n, ms);
+                    Verify.AreEqual(n, cvs.View.Count, "The view retains the complete nested preorder.");
                 });
                 SettleLayout(tableView);
+                Verify.AreEqual(n / 10, CountProjected(tableView), "Only roots start projected.");
 
                 RunOnUIThread.Execute(() => Report("Tree.ExpandAll", n, Time(() => tableView.ExpandAllRows())));
                 SettleLayout(tableView);
+                Verify.AreEqual(n, CountProjected(tableView), "Every nested row is expanded.");
 
                 var total = 0.0;
                 const int inserts = 5;
@@ -292,8 +296,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     RunOnUIThread.Execute(() =>
                     {
-                        var row = new BenchRow(n + 1 + i, "Inserted", i, parentId: 1 + i);
-                        total += Time(() => rows.Insert(rows.Count / 2, row));
+                        var row = new BenchRow(n + 1 + i, "Inserted", i);
+                        var children = rows[i].Children;
+                        total += Time(() => children.Insert(children.Count / 2, row));
                     });
                     SettleLayout(tableView);
                 }
@@ -302,18 +307,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 total = 0.0;
                 for (var i = 0; i < inserts; i++)
                 {
-                    RunOnUIThread.Execute(() => total += Time(() => rows.RemoveAt(rows.Count - 1 - i)));
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var children = rows[rows.Count - 1 - 2 * i].Children;
+                        total += Time(() => children.RemoveAt(children.Count - 1));
+                    });
                     SettleLayout(tableView);
                 }
                 Report("Tree.RemoveLeafEach", n, total / inserts);
+                Verify.AreEqual(n, CountProjected(tableView), "Five inserts and five leaf removals preserve the row count.");
 
                 // Through the end of the dispatcher turn, which holds any work the tree defers.
                 Report("Tree.TurnBaseline", n, Enumerable.Range(0, inserts).Select(_ => TimeThroughTurn(() => { })).Average());
                 total = 0.0;
                 for (var i = 0; i < inserts; i++)
                 {
-                    var row = new BenchRow(n + 101 + i, "Inserted", i, parentId: 1 + i);
-                    total += TimeThroughTurn(() => rows.Insert(rows.Count / 2, row));
+                    var row = new BenchRow(n + 101 + i, "Inserted", i);
+                    var children = rows[i].Children;
+                    total += TimeThroughTurn(() => children.Insert(children.Count / 2, row));
                     SettleLayout(tableView);
                 }
                 Report("Tree.InsertTurnEach", n, total / inserts);
@@ -321,21 +332,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 total = 0.0;
                 for (var i = 0; i < inserts; i++)
                 {
-                    total += TimeThroughTurn(() => rows.RemoveAt(rows.Count - 1 - i));
+                    var children = rows[rows.Count - 1 - 2 * i].Children;
+                    total += TimeThroughTurn(() => children.RemoveAt(children.Count - 1));
                     SettleLayout(tableView);
                 }
                 Report("Tree.RemoveLeafTurnEach", n, total / inserts);
+                Verify.AreEqual(n, CountProjected(tableView), "Turn-settled inserts and removals preserve the row count.");
 
                 total = 0.0;
                 for (var i = 0; i < inserts; i++)
                 {
-                    var at = rows.Count - 1 - 2 * inserts - i;
-                    var old = rows[at];
-                    var moved = new BenchRow(old.Id, old.Name, old.Score, parentId: 1 + (old.ParentId.Value + 7 * (i + 1)) % (n / 10));
-                    total += TimeThroughTurn(() => rows[at] = moved);
+                    var from = rows[rows.Count - 1 - i].Children;
+                    var to = rows[(rows.Count - 1 - i + 7 * (i + 1)) % rows.Count].Children;
+                    var leaf = from[from.Count - 1];
+                    total += TimeThroughTurn(() =>
+                    {
+                        from.Remove(leaf);
+                        to.Add(leaf);
+                    });
                     SettleLayout(tableView);
                 }
-                Report("Tree.ReparentTurnEach", n, total / inserts);
+                Report("Tree.MoveLeafBetweenParentsTurnEach", n, total / inserts);
+                Verify.AreEqual(n, CountProjected(tableView), "Moving leaves does not replace or lose any row.");
 
                 RunOnUIThread.Execute(() => Report("Tree.CollapseAll", n, Time(() => tableView.CollapseAllRows())));
                 SettleLayout(tableView);
@@ -344,13 +362,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        // The scenario of the main-branch comparison (TableViewCompareBenchmarks.CompareTree): an unsorted tree of n/10
-        // roots with nine children each, timed until a low-priority dispatcher callback has run a layout pass. Median of
-        // three loads, then five single inserts into the expanded tree.
+        // Preserves the main-branch comparison's shape and settlement boundary, not its retired key-reconstruction input:
+        // n/10 roots with nine children each, three loads followed by five nested inserts.
         [TestMethod]
         [TestProperty("Description", "Times a settled tree load and a settled single insert, as the main-branch comparison does.")]
         public void BenchTreeCompare()
         {
+            Log.Comment("Tree.LoadSettled now includes nested Children discovery rather than reconstruction from flat parent keys; historical key-based timings are not the same input contract.");
             foreach (var n in s_sizes)
             {
                 var loads = new List<double>();
@@ -362,7 +380,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var source = rows;
                     loads.Add(TimeSettled(() =>
                     {
-                        tableView = CreateTreeTable(source, nameof(BenchRow.Id), nameof(BenchRow.ParentId));
+                        tableView = CreateTreeTable(source, nameof(BenchRow.Children));
                         LoadContent(tableView);
                     }));
                     SettleLayout(tableView);
@@ -381,8 +399,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var inserts = new List<double>();
                 for (var i = 0; i < 5; i++)
                 {
-                    var row = new BenchRow(n + 1 + i, "Inserted" + i, i, parentId: 1 + (n / 20) + i);
-                    inserts.Add(TimeSettled(() => rows.Insert(rows.Count / 2, row)));
+                    var row = new BenchRow(n + 1 + i, "Inserted" + i, i);
+                    var children = rows[n / 20 + i].Children;
+                    inserts.Add(TimeSettled(() => children.Insert(children.Count / 2, row)));
                     SettleLayout(tableView);
                 }
                 inserts.Sort();
@@ -402,7 +421,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var name = grouped ? "Grouped" : "Flat";
                 TableView tableView = null;
-                var rows = MakeTreeRows(n);
+                // Flat/grouped baselines must still contain all n rows in their original Id/source order.
+                var rows = new ObservableCollection<BenchRow>(MakeTreeRows(n)
+                    .SelectMany(root => new[] { root }.Concat(root.Children)).OrderBy(row => row.Id));
                 Report($"{name}.LoadSettled", n, TimeSettled(() =>
                 {
                     var cvs = new CollectionViewSource { Source = rows };
@@ -414,6 +435,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     LoadContent(tableView);
                 }));
                 SettleLayout(tableView);
+                Verify.AreEqual(n + (grouped ? 100 : 0), CountProjected(tableView),
+                    "The non-tree baseline still projects all rows and, when grouped, its 100 headers.");
 
                 var steps = new List<double>();
                 for (var step = 1; step <= 20; step++)
@@ -564,20 +587,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var letter = (char)('a' + random.Next(26));
                 chars[c] = random.Next(4) == 0 ? char.ToUpperInvariant(letter) : letter;
             }
-            return new BenchRow(id, new string(chars), random.Next(1_000_000), parentId: null);
+            return new BenchRow(id, new string(chars), random.Next(1_000_000));
         }
 
         // n/10 roots, each with nine children.
         private static ObservableCollection<BenchRow> MakeTreeRows(int n)
         {
-            var roots = n / 10;
+            var rootCount = n / 10;
             var random = new Random(7);
-            var rows = new List<BenchRow>(n);
+            var roots = new ObservableCollection<BenchRow>();
             for (var i = 0; i < n; i++)
             {
-                rows.Add(new BenchRow(i + 1, $"R{i}", random.Next(1_000_000), i < roots ? (int?)null : (i % roots) + 1));
+                var row = new BenchRow(i + 1, $"R{i}", random.Next(1_000_000));
+                if (i < rootCount)
+                {
+                    roots.Add(row);
+                }
+                else
+                {
+                    roots[i % rootCount].Children.Add(row);
+                }
             }
-            return new ObservableCollection<BenchRow>(rows);
+            return roots;
         }
 
         private static double Time(Action action)
@@ -635,12 +666,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     {
         private int _score;
 
-        public BenchRow(int id, string name, int score, int? parentId)
+        public BenchRow(int id, string name, int score)
         {
             Id = id;
             Name = name;
             _score = score;
-            ParentId = parentId;
             Team100 = $"T{id % 100:D2}";
             Team1k = $"K{id % 1000:D3}";
             Team10 = $"G{id % 10}";
@@ -650,7 +680,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         public int Id { get; }
         public string Name { get; }
-        public int? ParentId { get; }
+        public ObservableCollection<BenchRow> Children { get; } = new ObservableCollection<BenchRow>();
         public string Team100 { get; }
         public string Team1k { get; }
         public string Team10 { get; }

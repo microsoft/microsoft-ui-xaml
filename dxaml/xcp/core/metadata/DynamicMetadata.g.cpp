@@ -1030,6 +1030,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "BringIntoViewRequestedEventArgs.g.h"
 #include "CalendarViewHeaderAutomationPeer_Partial.h"
 #include "CharacterReceivedRoutedEventArgs.g.h"
+#include "ChildrenHierarchyDescription_Partial.h"
 #include "CircleEase.g.h"
 #include "CleanUpVirtualizedItemEventArgs.g.h"
 #include "ColorAnimation.g.h"
@@ -1132,7 +1133,6 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "PopupThemeTransition_Partial.h"
 #include "PowerEase.g.h"
 #include "PropertyGroupDescription_Partial.h"
-#include "PropertyHierarchyDescription_Partial.h"
 #include "PVLStaggerFunction_Partial.h"
 #include "QuadraticBezierSegment.g.h"
 #include "QuadraticEase.g.h"
@@ -3260,6 +3260,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         nullptr, // Core constructor
         nullptr, // Framework constructor
     },
+    // Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription
+    {
+        &OnCoreCreateChildrenHierarchyDescription, // Core constructor
+        &ctl::CreateComObjectInstanceNoInit<DirectUI::ChildrenHierarchyDescription>, // Framework constructor
+    },
     // Microsoft.UI.Xaml.Media.Animation.CircleEase
     {
         &OnCoreCreateCircleEase, // Core constructor
@@ -3769,11 +3774,6 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
     {
         &OnCoreCreatePropertyGroupDescription, // Core constructor
         &ctl::CreateComObjectInstanceNoInit<DirectUI::PropertyGroupDescription>, // Framework constructor
-    },
-    // Microsoft.UI.Xaml.Data.PropertyHierarchyDescription
-    {
-        &OnCoreCreatePropertyHierarchyDescription, // Core constructor
-        &ctl::CreateComObjectInstanceNoInit<DirectUI::PropertyHierarchyDescription>, // Framework constructor
     },
     // Microsoft.UI.Xaml.PVLStaggerFunction
     {
@@ -10154,6 +10154,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription.ChildrenPath
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Media.Animation.ColorAnimation.By
     {
         (METHODPFN)OFFSET(CColorAnimation, m_vBy), // Offset. Cast to METHODPFN to force it into the union.
@@ -11569,20 +11576,6 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         0 // Storage offset
     },
     // Microsoft.UI.Xaml.Data.PropertyGroupDescription.StringComparison
-    {
-        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
-        nullptr, // Render changed callback
-        nullptr, // Storage ensure method
-        0 // Storage offset
-    },
-    // Microsoft.UI.Xaml.Data.PropertyHierarchyDescription.ItemKeyPath
-    {
-        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
-        nullptr, // Render changed callback
-        nullptr, // Storage ensure method
-        0 // Storage offset
-    },
-    // Microsoft.UI.Xaml.Data.PropertyHierarchyDescription.ParentKeyPath
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback

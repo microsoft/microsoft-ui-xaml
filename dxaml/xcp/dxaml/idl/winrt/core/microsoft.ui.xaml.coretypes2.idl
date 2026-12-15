@@ -2223,6 +2223,17 @@ namespace Microsoft.UI.Xaml.Data
     [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
     [feature(Feature_ExperimentalApi)]
     [webhosthidden]
+    runtimeclass ChildrenHierarchyDescription
+        : Microsoft.UI.Xaml.Data.HierarchyDescription
+    {
+        ChildrenHierarchyDescription();
+        [method_name("CreateInstanceWithChildrenPath")] ChildrenHierarchyDescription(String childrenPath);
+        String ChildrenPath;
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
     runtimeclass PropertyGroupDescription
         : Microsoft.UI.Xaml.Data.GroupDescription
     {
@@ -2233,18 +2244,6 @@ namespace Microsoft.UI.Xaml.Data
         String PropertyName;
         Microsoft.UI.Xaml.Data.IValueConverter Converter;
         Microsoft.UI.Xaml.Data.CollectionViewStringComparison StringComparison;
-    };
-
-    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
-    [feature(Feature_ExperimentalApi)]
-    [webhosthidden]
-    runtimeclass PropertyHierarchyDescription
-        : Microsoft.UI.Xaml.Data.HierarchyDescription
-    {
-        PropertyHierarchyDescription();
-        [method_name("CreateInstanceWithKeyPaths")] PropertyHierarchyDescription(String itemKeyPath, String parentKeyPath);
-        String ItemKeyPath;
-        String ParentKeyPath;
     };
 
 }

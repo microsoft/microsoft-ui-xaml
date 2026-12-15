@@ -929,6 +929,12 @@ struct DependencyObjectTraits<CCalendarViewHeaderAutomationPeer>
 {
     static const KnownTypeIndex Index = KnownTypeIndex::CalendarViewHeaderAutomationPeer;
 };
+class CChildrenHierarchyDescription;
+template<>
+struct DependencyObjectTraits<CChildrenHierarchyDescription>
+{
+    static const KnownTypeIndex Index = KnownTypeIndex::ChildrenHierarchyDescription;
+};
 class CCircInterpolator;
 template<>
 struct DependencyObjectTraits<CCircInterpolator>
@@ -1384,12 +1390,6 @@ template<>
 struct DependencyObjectTraits<CPropertyGroupDescription>
 {
     static const KnownTypeIndex Index = KnownTypeIndex::PropertyGroupDescription;
-};
-class CPropertyHierarchyDescription;
-template<>
-struct DependencyObjectTraits<CPropertyHierarchyDescription>
-{
-    static const KnownTypeIndex Index = KnownTypeIndex::PropertyHierarchyDescription;
 };
 class CPVLStaggerFunction;
 template<>

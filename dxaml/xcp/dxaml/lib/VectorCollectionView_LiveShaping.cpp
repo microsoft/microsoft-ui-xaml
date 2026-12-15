@@ -664,7 +664,7 @@ _Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems(UINT64 eval
         }
     }
 
-    IFC_RETURN(m_tpSourceList->get_Size(&size));
+    IFC_RETURN(ShapingSource()->get_Size(&size));
 
     auto haveSamePaths = [&](const LiveShapingState& state, _Out_ bool* pIsSame) -> HRESULT
     {
@@ -722,7 +722,7 @@ _Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems(UINT64 eval
             ctl::ComPtr<IInspectable> spSourceItem;
             ctl::ComPtr<IUnknown> spIdentity;
             const auto& spItem = spState->items[i];
-            IFC_RETURN(m_tpSourceList->GetAt(i, spSourceItem.ReleaseAndGetAddressOf()));
+            IFC_RETURN(ShapingSource()->GetAt(i, spSourceItem.ReleaseAndGetAddressOf()));
             if (spSourceItem)
             {
                 IFC_RETURN(spSourceItem.As(&spIdentity));
@@ -802,7 +802,7 @@ _Check_return_ HRESULT VectorCollectionView::CreateLiveShapingItem(_In_ const Li
     ctl::ComPtr<IInspectable> spSourceItem;
     auto spItem = std::make_unique<LiveShapingItem>();
 
-    IFC_RETURN(m_tpSourceList->GetAt(sourceIndex, spSourceItem.ReleaseAndGetAddressOf()));
+    IFC_RETURN(ShapingSource()->GetAt(sourceIndex, spSourceItem.ReleaseAndGetAddressOf()));
     if (spSourceItem)
     {
         ctl::ComPtr<IUnknown> spIdentity;
@@ -1206,7 +1206,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
                     Entry entry;
                     bool isAccepted = false;
                     entry.sourceIndex = sourceIndex;
-                    IFC_RETURN(m_tpSourceList->GetAt(sourceIndex, entry.item.ReleaseAndGetAddressOf()));
+                    IFC_RETURN(ShapingSource()->GetAt(sourceIndex, entry.item.ReleaseAndGetAddressOf()));
                     IFC_RETURN(PassesFilter(spFilter.Get(), entry.item.Get(), &isAccepted));
                     if (isAccepted)
                     {
@@ -1660,7 +1660,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
             ctl::ComPtr<IInspectable> spItem;
             {
                 BusyScope busy(m_shapeBusyDepth);
-                hr = m_tpSourceList->GetAt(i, spItem.ReleaseAndGetAddressOf());
+                hr = ShapingSource()->GetAt(i, spItem.ReleaseAndGetAddressOf());
             }
             if (SUCCEEDED(hr))
             {

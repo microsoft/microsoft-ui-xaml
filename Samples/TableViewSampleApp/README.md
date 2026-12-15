@@ -112,11 +112,26 @@ that kind, so managers (people with reports) also get **Email team**; **Deactiva
 **Reactivate** bind `Visibility` to the person's `IsActive`. For resolution order, targeting and
 focus, see the API spec's [Context menus](../../docs/api-specs/TableView/TableView-spec.md#context-menus).
 
-**Hierarchy.** A Task Manager style process tree that the `CollectionViewSource` builds from one flat
-process list (`PropertyHierarchyDescription` with `ItemKeyPath="Pid"` and `ParentKeyPath="ParentPid"`),
-with filtering, per-sibling sorting and live sorting. `TableView` only presents the tree
-(`ExpandRow`, `ExpandAllRows`), and a `ListView` in the rail shows the same view depth first. See
-the API spec's [Hierarchical rows](../../docs/api-specs/TableView/TableView-spec.md#hierarchical-rows).
+**Hierarchy.** A Task Manager style process tree supplied as roots with existing nested `Children`
+collections. Configure the `CollectionViewSource` with
+`new ChildrenHierarchyDescription { ChildrenPath = "Children" }` or
+`new ChildrenHierarchyDescription("Children")`. The default constructor supports markup/property
+initialization, but the path must be explicitly set and nonempty. Every item type, including leaves,
+must expose the path; heterogeneous trees need a common path or application-owned model adapters.
+A missing/invalid path or noncollection value is an error; a resolved null or empty child collection
+is a leaf. Duplicate references, cycles and null items are rejected.
+
+CVS filters with ancestor retention and sorts each sibling list without reordering source child
+collections. Observable child changes and notified path replacements are followed even without live
+sort/filter enabled; ordinary item-property shaping still follows the live flags. Discovery may be
+eager. `TableView` only presents the tree (`ExpandRow`, `ExpandAllRows`); its expansion changes displayed
+rows, not the underlying view's full shaped pre-order, Count/indexes or currency. A `ListView` in the
+rail shows that full pre-order, including descendants collapsed in the table. Expansion intent
+survives refresh/sort/filter for surviving item objects, not a new object with an equal application ID.
+Custom hierarchy providers may still supply node keys. There is no new TableView API/flag, selector,
+parent-key adapter, asynchronous child loading or application-key restoration. `ChildrenPath` is a
+simplified binding-like accessor, not WPF or WinUI 2 API parity. See the API spec's
+[Hierarchical rows](../../docs/api-specs/TableView/TableView-spec.md#hierarchical-rows).
 
 ## Maintaining the sample
 

@@ -183,9 +183,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         // The Basic item at a given position after sorting by Age descending (ages are 20 + id, strictly increasing).
         internal static int BasicIdAtPositionWhenAgeDescending(int position) => BasicItemCount - 1 - position;
 
-        // ---- Hierarchy fixture (ParentBy(Id, ManagerId)) ----
+        // ---- Hierarchy fixture (ChildrenHierarchyDescription with ChildrenPath="Children") ----
         //
-        //   Ada (Eng)          Eve (Ops)       Gus (Ops, ManagerId 99: orphan, so a root leaf)
+        //   Ada (Eng)          Eve (Ops)       Gus (Ops, explicitly included as a root leaf)
         //   +- Ben             +- Fay
         //   |  +- Dan
         //   +- Cy
@@ -193,7 +193,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.TableViewShared
         // Roots start collapsed. Labels give the 1-based depth (TableViewRow.Level + 1; roots are 1).
 
         internal static readonly int[] HierarchyIds = { 1, 2, 3, 4, 5, 6, 7 };
-        internal static readonly int?[] HierarchyManagerIds = { null, 1, 1, 2, null, 5, 99 };
         internal static readonly string[] HierarchyNames = { "Ada", "Ben", "Cy", "Dan", "Eve", "Fay", "Gus" };
         internal static readonly string[] HierarchyDepts = { "Eng", "Eng", "Eng", "Eng", "Ops", "Ops", "Ops" };
         internal static readonly int[] HierarchyScores = { 90, 75, 60, 85, 70, 95, 50 };

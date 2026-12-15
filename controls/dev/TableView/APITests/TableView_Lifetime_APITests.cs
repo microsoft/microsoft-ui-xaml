@@ -550,6 +550,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             AssertCollected(tracked);
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies bounded collection during hierarchy edits, Children replacement and description detach/reattach releases retired observed collections while the view and source remain alive.")]
+        public void VerifyHierarchyObserverChangesSurviveGarbageCollection()
+        {
+            CollectionViewSource cvs = null;
+            ObservableCollection<LiveRow> roots = null;
+            LiveRow root = null;
+            ChildrenHierarchyDescription description = null;
+            var tracked = new Dictionary<string, WeakReference>();
+            var collectionsDuringNotification = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                root = new LiveRow { Name = "Root" };
+                root.Children.Add(new LiveRow { Name = "Initial" });
+                roots = new ObservableCollection<LiveRow> { root };
+                description = new ChildrenHierarchyDescription { ChildrenPath = "Children" };
+                cvs = new CollectionViewSource { Source = roots, HierarchyDescription = description };
+                cvs.View.VectorChanged += (sender, args) =>
+                {
+                    collectionsDuringNotification++;
+                    GC.Collect();
+                };
+            });
+
+            for (var cycle = 0; cycle < 4; cycle++)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    root.Children.Add(new LiveRow { Name = "Temporary" });
+                    Verify.IsTrue(CollectionViewHierarchyTests.Flat(cvs.View).EndsWith(" Temporary"));
+                    root.Children.RemoveAt(root.Children.Count - 1);
+                    tracked[$"Retired Children {cycle}"] = new WeakReference(root.Children);
+                    root.Children = new ObservableCollection<LiveRow>
+                    {
+                        new LiveRow { Name = $"Survivor{cycle}" }
+                    };
+                    Verify.AreEqual($"Root Survivor{cycle}", CollectionViewHierarchyTests.Flat(cvs.View));
+
+                    cvs.HierarchyDescription = null;
+                    root.Children.Add(new LiveRow { Name = "DetachedEdit" });
+                    Verify.AreEqual("Root", CollectionViewHierarchyTests.Flat(cvs.View), "Detached child edits cannot change the flat roots.");
+                    cvs.HierarchyDescription = description;
+                    Verify.AreEqual($"Root Survivor{cycle} DetachedEdit", CollectionViewHierarchyTests.Flat(cvs.View));
+                    root.Children.RemoveAt(1);
+                    Verify.AreEqual($"Root Survivor{cycle}", CollectionViewHierarchyTests.Flat(cvs.View), "Reattached observers process child edits.");
+                });
+                CollectGarbage(passes: 1);
+            }
+
+            AssertCollected(tracked);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsGreaterThan(collectionsDuringNotification, 4, "Collection ran inside native change publication callbacks.");
+                Verify.AreEqual("Root Survivor3", CollectionViewHierarchyTests.Flat(cvs.View));
+            });
+            GC.KeepAlive(cvs);
+            GC.KeepAlive(roots);
+        }
+
         // A page (Grid) whose items and the CollectionViewSource's CustomSort refer to it; every tree row is expanded and
         // shown, so the table holds the items, nodes and Children lists of its tree rows and has stamped realized rows.
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -559,13 +618,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var items = new ObservableCollection<PageBoundNode>();
             for (var i = 1; i <= 30; i++)
             {
-                items.Add(new PageBoundNode { Id = i, ParentId = i > 3 ? (i % 3) + 1 : (int?)null, Name = $"N{i}", Page = page });
+                var node = new PageBoundNode { Id = i, Name = $"N{i}", Page = page };
+                if (i <= 3)
+                {
+                    items.Add(node);
+                }
+                else
+                {
+                    items[i % 3].Children.Add(node);
+                }
             }
 
             var cvs = new CollectionViewSource
             {
                 Source = items,
-                HierarchyDescription = new PropertyHierarchyDescription("Id", "ParentId"),
+                HierarchyDescription = new ChildrenHierarchyDescription { ChildrenPath = "Children" },
             };
             cvs.CustomSort = (left, right) => page == null ? 0 : ((PageBoundNode)left).Id.CompareTo(((PageBoundNode)right).Id);
 
@@ -753,6 +820,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     {
         public int Id { get; set; }
         public int? ParentId { get; set; }
+        public ObservableCollection<PageBoundNode> Children { get; } = new ObservableCollection<PageBoundNode>();
         public string Name { get; set; } = "";
         public object Page { get; set; }
     }

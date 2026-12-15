@@ -29,8 +29,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     // TableView.ExpandRow / CollapseRow / ExpandAllRows / CollapseAllRows and TableViewRow.Level / IsExpandable /
     // IsExpanded.
     //
-    // Fixture (MakeTree, PropertyHierarchyDescription("Id", "ManagerId")):
-    //   Ada > { Ben > { Dan }, Cy }, Eve > { Fay }, Gus (ManagerId 99 matches nobody, so a root).
+    // Fixture (MakeTree, ChildrenHierarchyDescription.ChildrenPath = "Children"):
+    //   Ada > { Ben > { Dan }, Cy }, Eve > { Fay }, Gus.
     // Projections are asserted as TreeLabels strings; see TableView_Hierarchy_APITests_Common.cs.
     [TestClass]
     public class TableViewHierarchyTests : TableViewApiTestBase
@@ -38,8 +38,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private const string Roots = "Ada1+ Eve1+ Gus1";
         private const string AdaBenExpanded = "Ada1- Ben2- Dan3 Cy2 Eve1+ Gus1";
         private const string FullTree = "Ada1- Ben2- Dan3 Cy2 Eve1- Fay2 Gus1";
-        private const string AllRoots = "Ada1 Ben1 Cy1 Dan1 Eve1 Fay1 Gus1";
-        private const string Flat = "Ada Ben Cy Dan Eve Fay Gus";
+        private const string Flat = "Ada Eve Gus";
 
         // A test that failed before its own reset must not leave rows raising forced UI Automation events for the next.
         [TestCleanup]
@@ -52,7 +51,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         [TestMethod]
         [TestProperty("Description", "Verifies the first projection of a table over a hierarchical view shows only roots, collapsed.")]
-        public void VerifyKeyPathsProjectRootsCollapsed()
+        public void VerifyChildrenPathProjectsRootsCollapsed()
         {
             var tableView = Place(MakeTree());
 
@@ -60,15 +59,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a null parent key, or one that matches no item, makes the row a root and no row is dropped.")]
-        public void VerifyRootsAndOrphansAreRoots()
+        [TestProperty("Description", "Verifies Source contains just roots and expanding projects every nested item.")]
+        public void VerifyNestedSourceProjectsEveryItem()
         {
             var tableView = Place(MakeTree());
 
-            // Ada and Eve have a null ManagerId; Gus's ManagerId (99) matches nobody.
             RunOnUIThread.Execute(() =>
             {
-                VerifyTree(tableView, Roots, "null and orphan parent keys");
+                VerifyTree(tableView, Roots, "source roots");
                 tableView.ExpandAllRows();
             });
             SettleLayout(tableView);
@@ -81,12 +79,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies an empty-string parent key means no parent, not a key lookup.")]
-        public void VerifyEmptyStringParentIsRoot()
+        [TestProperty("Description", "Verifies null Children is a valid leaf.")]
+        public void VerifyNullChildrenIsLeaf()
         {
-            var tableView = Place(MakeTree(), "Code", "ParentCode");
+            var roots = MakeTree();
+            roots[2].Children = null;
+            var tableView = Place(roots);
 
-            RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "ParentCode \"\" on Ada and Eve"));
+            RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "Gus has null Children"));
         }
 
         [TestMethod]
@@ -109,7 +109,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 view = cvs.View;
                 VerifyTree(tableView, Flat, "no description");
                 Verify.IsNull(((ICollectionViewHierarchy)view).CollectionNodes, "A flat view has no nodes.");
-                cvs.HierarchyDescription = new PropertyHierarchyDescription(IdPath, ManagerPath);
+                cvs.HierarchyDescription = new ChildrenHierarchyDescription { ChildrenPath = ChildrenPath };
             });
             SettleLayout(tableView);
             RunOnUIThread.Execute(() =>
@@ -178,9 +178,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 VerifyTree(tableView, Roots, "collapsed");
-                list.Add(new TreeEmployee { Id = 8, ManagerId = 1, Name = "Hal" });
-                list.Add(new TreeEmployee { Id = 9, ManagerId = 7, Name = "Ivy" });
-                list.Remove(list.Single(e => e.Name == "Fay"));
+                Named(list, "Ada").Children.Add(new TreeEmployee { Id = 8, Name = "Hal" });
+                Named(list, "Gus").Children.Add(new TreeEmployee { Id = 9, Name = "Ivy" });
+                Named(list, "Eve").Children.Clear();
             });
             SettleLayout(tableView);
             RunOnUIThread.Execute(() =>
@@ -306,8 +306,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 EnsureTabularControlsResources();
                 var list = MakeTree();
-                managerTable = CreateTreeTable(list, IdPath, ManagerPath);
-                mentorTable = CreateTreeTable(list, IdPath, "MentorId");
+                managerTable = CreateTreeTable(list, ChildrenPath);
+                mentorTable = CreateTreeTable(list, "AlternateChildren");
                 managerTable.Width = 200;
                 mentorTable.Width = 200;
 
@@ -323,140 +323,83 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(managerTable);
             SettleLayout(mentorTable);
 
-            RunOnUIThread.Execute(() => VerifyTree(mentorTable, "Ada1+ Cy1 Dan1 Eve1+ Gus1", "mentor tree"));
+            RunOnUIThread.Execute(() => VerifyTree(mentorTable, Roots, "alternate tree"));
 
             Toggle(mentorTable, "Ada", true);
             Toggle(mentorTable, "Eve", true);
 
             RunOnUIThread.Execute(() =>
             {
-                VerifyTree(mentorTable, "Ada1- Fay2 Cy1 Dan1 Eve1- Ben2 Gus1", "mentor tree expanded");
+                VerifyTree(mentorTable, "Ada1- Fay2 Eve1- Ben2+ Cy2 Gus1", "alternate tree expanded");
                 VerifyTree(managerTable, Roots, "manager tree is unaffected by the mentor tree");
             });
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a new description with the same relation, or a key path change on the description in use, rebuilds the tree and keeps expansion by key.")]
-        public void VerifyNewDescriptionKeepsIntentByKey()
+        [TestProperty("Description", "Verifies changing a child path or replacing the description preserves expansion for surviving objects.")]
+        public void VerifyNewDescriptionKeepsIntentByObject()
         {
             var tableView = Place(MakeTree());
 
             Toggle(tableView, "Ada", true);
-            RunOnUIThread.Execute(() => TreeSourceOf(tableView).HierarchyDescription = new PropertyHierarchyDescription(IdPath, ManagerPath));
+            RunOnUIThread.Execute(() => TreeSourceOf(tableView).HierarchyDescription = new ChildrenHierarchyDescription { ChildrenPath = ChildrenPath });
             SettleLayout(tableView);
             RunOnUIThread.Execute(() =>
             {
                 VerifyTree(tableView, "Ada1- Ben2+ Cy2 Eve1+ Gus1", "a new description of the same relation");
-                ((PropertyHierarchyDescription)TreeSourceOf(tableView).HierarchyDescription).ParentKeyPath = "MentorId";
+                ((ChildrenHierarchyDescription)TreeSourceOf(tableView).HierarchyDescription).ChildrenPath = "AlternateChildren";
             });
             SettleLayout(tableView);
-            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Fay2 Cy1 Dan1 Eve1+ Gus1", "ParentKeyPath changed to MentorId"));
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Fay2 Eve1+ Gus1", "ChildrenPath changed"));
         }
         #endregion
 
-        #region 3.2 Key semantics
+        #region 3.2 Child paths and identity
 
         [TestMethod]
-        [TestProperty("Description", "Verifies keys compare by type and value: Int32 ids never link to Int64 parent keys.")]
-        public void VerifyInt32VsInt64KeysDoNotLink()
+        [TestProperty("Description", "Verifies a dotted ChildrenPath reads the actual nested collections.")]
+        public void VerifyDottedChildrenPath()
         {
-            var tableView = Place(MakeTree(), IdPath, "BigManagerId");
-
-            RunOnUIThread.Execute(() => VerifyTree(tableView, AllRoots, "Int32 keys, Int64 parent keys"));
+            var tableView = Place(MakeTree(), "Branch.Children");
+            RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "dotted child path"));
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a dotted ParentKeyPath reads the parent key through a reference, and a null link is a root.")]
-        public void VerifyDottedParentKeyPath()
-        {
-            var tableView = Place(MakeTree(), "Code", "Manager.Code");
-            RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "dotted parent path"));
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies expansion intent is keyed by node key, not object identity.")]
-        public void VerifyKeySurvivesRecreate()
+        [TestProperty("Description", "Verifies an equal-Id replacement starts collapsed instead of inheriting the removed object's expansion.")]
+        public void VerifyReplacementDoesNotInheritExpansion()
         {
             ObservableCollection<TreeEmployee> list = null;
             RunOnUIThread.Execute(() => list = MakeTree());
             var tableView = Place(list);
 
             Toggle(tableView, "Ada", true);
-            RunOnUIThread.Execute(() => list[0] = new TreeEmployee { Id = 1, Name = "Ada", Dept = "Eng" });
+            RunOnUIThread.Execute(() => list[0] = new TreeEmployee { Id = 1, Name = "Ada", Dept = "Eng", Children = list[0].Children });
             SettleLayout(tableView);
 
-            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Ben2+ Cy2 Eve1+ Gus1", "Ada replaced by a same-key object"));
+            RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "replacement is a new identity, despite the equal Id"));
         }
 
         #endregion
 
-        #region 3.3 Bad data degrades
+        #region 3.3 Independent item identities
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a key an earlier item has makes the later item a root with no children, without an exception.")]
-        public void VerifyDuplicateKeyIsRoot()
+        [TestProperty("Description", "Verifies equal Id fields do not affect parentage defined by child collections.")]
+        public void VerifyEqualIdsDoNotDefineParentage()
         {
             ObservableCollection<TreeEmployee> list = null;
             string thrown = null;
             RunOnUIThread.Execute(() => list = MakeTree());
             var tableView = Place(list);
-            RunOnUIThread.Execute(() => thrown = ThrownTypeName(() => list.Add(new TreeEmployee { Id = 1, ManagerId = 5, Name = "Zed", Dept = "Ops" })));
+            RunOnUIThread.Execute(() => thrown = ThrownTypeName(() => Named(list, "Eve").Children.Add(new TreeEmployee { Id = 1, Name = "Zed", Dept = "Ops" })));
             SettleLayout(tableView);
             Toggle(tableView, "Ada", true);
 
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual("no exception", thrown, "A duplicate key does not throw.");
-                VerifyTree(tableView, "Ada1- Ben2+ Cy2 Eve1+ Gus1 Zed1", "Zed duplicates Ada's key");
+                Verify.AreEqual("no exception", thrown, "Equal scalar fields are allowed.");
+                VerifyTree(tableView, "Ada1- Ben2+ Cy2 Eve1+ Gus1", "Zed belongs to Eve's collapsed child collection");
             });
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies an item with no key (empty string) cannot be a parent: the items that name it are roots.")]
-        public void VerifyEmptyKeyCannotBeParent()
-        {
-            ObservableCollection<TreeEmployee> list = null;
-            RunOnUIThread.Execute(() =>
-            {
-                list = MakeTree();
-                list[0].Code = "";
-            });
-            var tableView = Place(list, "Code", "ParentCode");
-
-            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1 Ben1+ Cy1 Eve1+ Gus1", "Ada has no Code"));
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies an item that is its own parent is a root.")]
-        public void VerifySelfParentIsRoot()
-        {
-            ObservableCollection<TreeEmployee> list = null;
-            RunOnUIThread.Execute(() =>
-            {
-                list = MakeTree();
-                list[0].BossId = 1;
-            });
-            var tableView = Place(list, IdPath, "BossId");
-
-            RunOnUIThread.Execute(() => VerifyTree(tableView, Roots, "Ada is her own boss"));
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies a cycle is broken at the member that comes first in the source, which becomes a root.")]
-        public void VerifyCycleBreaksAtFirstSourceItem()
-        {
-            ObservableCollection<TreeEmployee> list = null;
-            RunOnUIThread.Execute(() =>
-            {
-                list = MakeTree();
-                // Ben's boss is Dan, Dan's is Ben.
-                list[1].BossId = 4;
-            });
-            var tableView = Place(list, IdPath, "BossId");
-            RunOnUIThread.Execute(() => tableView.ExpandAllRows());
-            SettleLayout(tableView);
-
-            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Cy2 Ben1- Dan2 Eve1- Fay2 Gus1", "Ben and Dan form a cycle"));
         }
 
         #endregion
@@ -490,6 +433,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies explicit expansion for surviving objects survives Refresh, sibling sorting and a temporary filter context overlay.")]
+        public void VerifyExplicitExpansionSurvivesRefreshSortAndFilter()
+        {
+            var tableView = Place(MakeTree());
+            Toggle(tableView, "Ada", true);
+            Toggle(tableView, "Ben", true);
+            RunOnUIThread.Execute(() => ((ICollectionViewShaping)TreeSourceOf(tableView).View).Refresh());
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, AdaBenExpanded, "same-object Refresh");
+                TreeSourceOf(tableView).SortDescriptions.Add(
+                    new Microsoft.UI.Xaml.Data.SortDescription("Name", CollectionViewSortDirection.Descending));
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Gus1 Eve1+ Ada1- Cy2 Ben2- Dan3", "same-object sibling sorting");
+                ((ICollectionViewShaping)TreeSourceOf(tableView).View).Filter = item => NameOf(item) == "Dan";
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyTree(tableView, "Ada1- Ben2- Dan3", "temporary ancestor context");
+                ((ICollectionViewShaping)TreeSourceOf(tableView).View).Filter = null;
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Gus1 Eve1+ Ada1- Cy2 Ben2- Dan3", "explicit expansion survives the overlay"));
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies a header sort on a tree over a CollectionViewSource of a plain list orders each sibling set, leaves the list's order alone, and places a later child by its key.")]
         public void VerifyHeaderSortKeepsListOrder()
         {
@@ -504,8 +478,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 VerifyTree(tableView, "Gus1 Eve1+ Ada1- Cy2 Ben2+", "Name descending");
-                Verify.AreEqual("Ada Ben Cy Dan Eve Fay Gus", string.Join(" ", list.Select(e => e.Name)), "The list keeps its order.");
-                list.Add(new TreeEmployee { Id = 8, ManagerId = 1, Name = "Bo", Dept = "Eng" });
+                Verify.AreEqual("Ada Eve Gus", string.Join(" ", list.Select(e => e.Name)), "The root list keeps its order.");
+                Verify.AreEqual("Ben Cy", string.Join(" ", list[0].Children.Select(e => e.Name)), "The child list keeps its order.");
+                Named(list, "Ada").Children.Add(new TreeEmployee { Id = 8, Name = "Bo", Dept = "Eng" });
             });
             SettleLayout(tableView);
 
@@ -634,7 +609,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 VerifyTree(tableView, Roots, "everything matches, collapsed");
                 var ada = Named(list, "Ada");
-                list[list.IndexOf(ada)] = new TreeEmployee { Id = ada.Id, Name = "Ada2", Dept = "Hidden" };
+                list[list.IndexOf(ada)] = new TreeEmployee { Id = ada.Id, Name = "Ada2", Dept = "Hidden", Children = ada.Children };
             });
             SettleLayout(tableView);
 
@@ -658,7 +633,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 var grouped = MakeShapingView(MakeTree(), "Dept");
                 var groupedView = grouped.View;
-                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => ((ICollectionViewHierarchy)groupedView).HierarchyDescription = new PropertyHierarchyDescription(IdPath, ManagerPath)),
+                Verify.AreEqual("InvalidOperationException", ThrownTypeName(() => ((ICollectionViewHierarchy)groupedView).HierarchyDescription = new ChildrenHierarchyDescription { ChildrenPath = ChildrenPath }),
                     "A hierarchy on a grouping view throws.");
                 Verify.IsNull(((ICollectionViewHierarchy)groupedView).CollectionNodes, "The grouped view stays flat.");
             });
@@ -689,7 +664,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => list = MakeTree());
             var tableView = Place(list);
 
-            RunOnUIThread.Execute(() => list.Add(new TreeEmployee { Id = 9, ManagerId = 7, Name = "Ivy", Dept = "Ops" }));
+            RunOnUIThread.Execute(() => Named(list, "Gus").Children.Add(new TreeEmployee { Id = 9, Name = "Ivy", Dept = "Ops" }));
             SettleLayout(tableView);
             RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1+ Eve1+ Gus1+", "Gus gained a child"));
 
@@ -707,21 +682,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => tableView.ExpandAllRows());
             SettleLayout(tableView);
 
-            RunOnUIThread.Execute(() => list.Add(new TreeEmployee { Id = 9, ManagerId = 3, Name = "Ivy", Dept = "Eng" }));
+            RunOnUIThread.Execute(() => Named(list, "Cy").Children.Add(new TreeEmployee { Id = 9, Name = "Ivy", Dept = "Eng" }));
             SettleLayout(tableView);
             RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Ben2- Dan3 Cy2- Ivy3 Eve1- Fay2 Gus1", "Cy shows its first child"));
 
-            RunOnUIThread.Execute(() => list.Remove(list.First(e => e.Name == "Dan")));
+            RunOnUIThread.Execute(() => Named(list, "Ben").Children.Clear());
             SettleLayout(tableView);
             Toggle(tableView, "Eve", false);
-            RunOnUIThread.Execute(() => list.Remove(list.First(e => e.Name == "Fay")));
+            RunOnUIThread.Execute(() => Named(list, "Eve").Children.Clear());
             SettleLayout(tableView);
             RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Ben2 Cy2- Ivy3 Eve1 Gus1", "Ben and Eve lost their last child"));
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies removing a parent promotes its children to roots.")]
-        public void VerifyRemoveParentOrphansChildren()
+        [TestProperty("Description", "Verifies removing a parent removes its entire nested subtree.")]
+        public void VerifyRemoveParentRemovesSubtree()
         {
             ObservableCollection<TreeEmployee> list = null;
             RunOnUIThread.Execute(() => list = MakeTree());
@@ -731,19 +706,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => list.RemoveAt(0));
             SettleLayout(tableView);
 
-            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ben1+ Cy1 Eve1+ Gus1", "after removing Ada"));
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Eve1+ Gus1", "Ada and all her descendants leave"));
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a Replace with a changed parent key moves the subtree.")]
-        public void VerifyReplaceReparents()
+        [TestProperty("Description", "Verifies moving a child to another actual Children list updates parentage.")]
+        public void VerifyChildListEditReparents()
         {
             ObservableCollection<TreeEmployee> list = null;
             RunOnUIThread.Execute(() => list = MakeTree());
             var tableView = Place(list);
 
             Toggle(tableView, "Ada", true);
-            RunOnUIThread.Execute(() => list[2] = new TreeEmployee { Id = 3, ManagerId = 5, Name = "Cy", Dept = "Eng" });
+            RunOnUIThread.Execute(() =>
+            {
+                var cy = Named(list, "Cy");
+                Named(list, "Ada").Children.Remove(cy);
+                Named(list, "Eve").Children.Insert(0, cy);
+            });
             SettleLayout(tableView);
             Toggle(tableView, "Eve", true);
 
@@ -751,8 +731,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies an expanded row replaced by an item of the same key under a collapsed parent keeps its expansion: the row is hidden, not deleted, so its intent is not forgotten.")]
-        public void VerifySameKeyReparentUnderCollapsedParentKeepsExpansion()
+        [TestProperty("Description", "Verifies a same-object subtree moved under a collapsed parent during deferred refresh keeps expansion.")]
+        public void VerifySameObjectReparentUnderCollapsedParentKeepsExpansion()
         {
             ObservableCollection<TreeEmployee> list = null;
             RunOnUIThread.Execute(() => list = MakeTree());
@@ -764,7 +744,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 VerifyTree(tableView, AdaBenExpanded, "precondition");
                 var ben = Named(list, "Ben");
-                list[list.IndexOf(ben)] = new TreeEmployee { Id = ben.Id, ManagerId = 5, Name = "Ben", Dept = ben.Dept };
+                using (TreeSourceOf(tableView).DeferRefresh())
+                {
+                    Named(list, "Ada").Children.Remove(ben);
+                    Named(list, "Eve").Children.Insert(0, ben);
+                }
             });
             SettleLayout(tableView);
             RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1- Cy2 Eve1+ Gus1", "Ben moved under Eve, which is collapsed"));
@@ -787,7 +771,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 GetRowsRepeater(tableView).ItemsSourceView.CollectionChanged += (s, e) => actions.Add(e.Action.ToString());
                 list[0] = list[0];
-                list[2] = list[2];
+                Named(list, "Ada").Children[1] = Named(list, "Ada").Children[1];
             });
             SettleLayout(tableView);
 
@@ -799,8 +783,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a same-object Replace in the turn the tree read that row's keys reads its new parent key: the row read last at load (Gus) is reparented and moves under its new parent.")]
-        public void VerifySameObjectReplaceInLoadTurnReadsNewParentKey()
+        [TestProperty("Description", "Verifies a same-object Replace during load reads the replaced Children collection, without live shaping.")]
+        public void VerifySameObjectReplaceInLoadTurnReadsNewChildren()
         {
             ObservableCollection<TreeEmployee> list = null;
             TableView tableView = null;
@@ -808,15 +792,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 EnsureTabularControlsResources();
                 list = MakeTree();
-                tableView = CreateTreeTable(list, IdPath, ManagerPath);
-                list[6].ManagerId = 5;
-                list[6] = list[6];
+                tableView = CreateTreeTable(list, ChildrenPath);
+                list[2].Children = new ObservableCollection<TreeEmployee> { new TreeEmployee { Name = "Hal" } };
+                list[2] = list[2];
                 LoadContent(tableView);
             });
             SettleLayout(tableView);
-            Toggle(tableView, "Eve", true);
+            Toggle(tableView, "Gus", true);
 
-            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1+ Eve1- Fay2 Gus2", "Gus moved under Eve"));
+            RunOnUIThread.Execute(() => VerifyTree(tableView, "Ada1+ Eve1+ Gus1- Hal2", "Gus acquired a child in the load turn"));
         }
 
         [TestMethod]
@@ -827,14 +811,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => list = MakeTree());
             var tableView = Place(list);
 
-            RunOnUIThread.Execute(() => list.Move(6, 0));
+            RunOnUIThread.Execute(() => list.Move(2, 0));
             SettleLayout(tableView);
 
             RunOnUIThread.Execute(() => VerifyTree(tableView, "Gus1 Ada1+ Eve1+", "after moving Gus first"));
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a collection Reset keeps expansion intent for surviving keys.")]
+        [TestProperty("Description", "Verifies a collection Reset keeps expansion intent for surviving objects.")]
         public void VerifyResetKeepsIntent()
         {
             ResettableCollection<TreeEmployee> list = null;
@@ -949,7 +933,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         armed = false;
                         fired++;
                         TreeSourceOf(tableView).HierarchyDescription = null;
-                        TreeSourceOf(tableView).HierarchyDescription = new PropertyHierarchyDescription(IdPath, ManagerPath);
+                        TreeSourceOf(tableView).HierarchyDescription = new ChildrenHierarchyDescription { ChildrenPath = ChildrenPath };
                     };
                     var repeater = GetRowsRepeater(tableView);
                     repeater.ElementClearing += (s, e) => redeclare();
@@ -965,7 +949,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     unhandled.Dispose();
                     Verify.AreEqual(1, fired, "A repeater handler re-declared the relation during the collapse.");
                     Verify.AreEqual(0, unhandled.Messages.Count, $"Nothing is thrown: {string.Join(" | ", unhandled.Messages)}");
-                    VerifyTree(tableView, "Ada1+ Eve1- Fay2 Gus1", "a relation declared again keeps expansion by key");
+                    VerifyTree(tableView, "Ada1+ Eve1- Fay2 Gus1", "a relation declared again keeps expansion by surviving object");
                     Verify.AreEqual(4, GetProjectedCount(tableView), "Each row is projected once.");
                 });
             }
@@ -1012,8 +996,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     repeater.ElementClearing += (s, e) => clear();
                     repeater.ElementIndexChanged += (s, e) => clear();
                     armed = true;
-                    // Dan is a visible leaf: the Replace removes its row, then inserts Dov's.
-                    thrown = ThrownTypeName(() => list[3] = new TreeEmployee { Id = 8, ManagerId = 2, Name = "Dov", Dept = "Eng" });
+                    // Replacing a visible root exercises reentrant teardown, even with its own subtree.
+                    thrown = ThrownTypeName(() => list[1] = new TreeEmployee { Id = 8, Name = "Dov", Dept = "Eng" });
                 });
                 SettleLayout(tableView);
 
@@ -1023,7 +1007,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(1, fired, "A repeater handler cleared the relation during the Replace.");
                     Verify.AreEqual("no exception", thrown, "The Replace does not throw.");
                     Verify.AreEqual(0, unhandled.Messages.Count, $"Nothing is thrown later: {string.Join(" | ", unhandled.Messages)}");
-                    VerifyTree(tableView, "Ada Ben Cy Dov Eve Fay Gus", "the relation cleared during the Replace");
+                    VerifyTree(tableView, "Ada Dov Gus", "the relation cleared during the Replace: roots only");
                 });
             }
             finally
@@ -1099,13 +1083,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestProperty("Description", "Verifies a right-click on a leaf row's chevron gutter opens the lead cell menu, while an expandable row's gutter keeps the row menu, across leaf/expandable changes and recycling.")]
         public void VerifyLeafGutterRequestOpensCellMenu()
         {
-            var list = MakeLiveTree();
+            var list = MakeNestedLiveTree();
             var recorder = new MenuRecorder();
             TableView tableView = null;
             RunOnUIThread.Execute(() =>
             {
                 EnsureTabularControlsResources();
-                tableView = CreateTreeTable(list, IdPath, ParentIdPath);
+                tableView = CreateTreeTable(list, ChildrenPath);
                 tableView.Columns[0].CellContextFlyout = recorder.Create("CellMenu");
                 tableView.Resources[typeof(TableViewRow)] = new Style(typeof(TableViewRow))
                 {
@@ -1123,13 +1107,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             // Bob gains a child: leaf -> expandable on the same container.
             var fin = new LiveRow { Id = 6, Name = "Fin", Score = 1, Team = "X", ParentId = 2 };
-            RunOnUIThread.Execute(() => list.Add(fin));
+            RunOnUIThread.Execute(() => Named(list, "Bob").Children.Add(fin));
             SettleLayout(tableView);
             VerifyGutterRequest(tableView, recorder, "Bob", expandable: true, "Bob after gaining Fin");
             VerifyGutterRequest(tableView, recorder, "Fin", expandable: false, "new leaf grandchild");
 
             // And back: expandable -> leaf.
-            RunOnUIThread.Execute(() => list.Remove(fin));
+            RunOnUIThread.Execute(() => Named(list, "Bob").Children.Remove(fin));
             SettleLayout(tableView);
             VerifyGutterRequest(tableView, recorder, "Bob", expandable: false, "Bob after losing Fin");
 
@@ -1142,10 +1126,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var random = new Random(12654);
                 for (var i = 0; i < 40; i++)
                 {
-                    list.Add(new LiveRow { Id = 100 + i, Name = $"R{i}", Score = 100 + i, Team = "Z" });
+                    var root = new LiveRow { Id = 100 + i, Name = $"R{i}", Score = 100 + i, Team = "Z" };
+                    list.Add(root);
                     for (var j = random.Next(3); j > 0; j--)
                     {
-                        list.Add(new LiveRow { Id = 1000 + i * 10 + j, Name = $"C{i}.{j}", Score = j, Team = "Z", ParentId = 100 + i });
+                        root.Children.Add(new LiveRow { Id = 1000 + i * 10 + j, Name = $"C{i}.{j}", Score = j, Team = "Z" });
                     }
                 }
             });
@@ -1310,8 +1295,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         #region 3.10 Identity, lifetime and chrome
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a duplicate key sorted before the item that owns the key does not take the owner's row identity: ExpandRow expands the owner, and the selection restored after a recompute stays on the owner.")]
-        public void VerifyDuplicateKeySortedFirstKeepsOwnerIdentity()
+        [TestProperty("Description", "Verifies an equal-Id object sorted first cannot take another object's expansion or selected identity through Refresh.")]
+        public void VerifyEqualIdSortedFirstKeepsObjectIdentity()
         {
             ObservableCollection<TreeEmployee> list = null;
             RunOnUIThread.Execute(() =>
@@ -1343,18 +1328,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a row whose node has no key follows each Replace that keeps its (empty) key, not only the first.")]
-        public void VerifyKeylessRowFollowsEachReplace()
+        [TestProperty("Description", "Verifies repeated root replacements show the latest object despite equal scalar fields.")]
+        public void VerifyRowFollowsEachReplacement()
         {
             ObservableCollection<TreeEmployee> list = null;
             RunOnUIThread.Execute(() => list = MakeTree());
-            var tableView = Place(list, "Code", "ParentCode");
+            var tableView = Place(list);
 
             RunOnUIThread.Execute(() =>
             {
-                list[6] = new TreeEmployee { Id = 7, Name = "Hal", Code = "", ParentCode = "Z" };
-                list[6] = new TreeEmployee { Id = 7, Name = "Ivy", Code = "", ParentCode = "Z" };
-                list[6] = new TreeEmployee { Id = 7, Name = "Jo", Code = "", ParentCode = "Z" };
+                list[2] = new TreeEmployee { Id = 7, Name = "Hal" };
+                list[2] = new TreeEmployee { Id = 7, Name = "Ivy" };
+                list[2] = new TreeEmployee { Id = 7, Name = "Jo" };
             });
             SettleLayout(tableView);
 
@@ -1365,15 +1350,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestProperty("Description", "Verifies floating-point keys that print alike (1e-7 and 2e-7) stay distinct rows: expanding one does not address the other.")]
         public void VerifyCloseFloatingPointKeysStayDistinct()
         {
-            ObservableCollection<FloatKeyRow> list = null;
-            RunOnUIThread.Execute(() => list = new ObservableCollection<FloatKeyRow>(new[]
+            PlainHierarchyView view = null;
+            PlainNode b = null;
+            RunOnUIThread.Execute(() =>
             {
-                new FloatKeyRow { Key = 1e-7, Name = "A" },
-                new FloatKeyRow { Key = 2e-7, Name = "B" },
-                new FloatKeyRow { Key = 3e-7, ParentKey = 2e-7, Name = "C" },
-            }));
-            var tableView = Place(list, "Key", "ParentKey");
-            RunOnUIThread.Execute(() => tableView.ExpandRow(Named(list, "B")));
+                view = new PlainHierarchyView();
+                view.Add(null, "A", 1e-7, customKey: true);
+                b = view.Add(null, "B", 2e-7, customKey: true);
+                view.Add(b, "C", 3e-7, customKey: true);
+            });
+            var tableView = Place(view, childrenPath: null);
+            RunOnUIThread.Execute(() => tableView.ExpandRow(b.Item));
             SettleLayout(tableView);
 
             RunOnUIThread.Execute(() => VerifyTree(tableView, "A1 B1- C2", "B expands; A is a separate leaf"));
@@ -1475,7 +1462,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     Verify.IsNull(row.FindVisualChildByName("PART_RowExpanderGutter"), $"Flat row {NameOf(row.DataContext)} has no chevron gutter.");
                 }
-                cvs.HierarchyDescription = new PropertyHierarchyDescription(IdPath, ManagerPath);
+                cvs.HierarchyDescription = new ChildrenHierarchyDescription { ChildrenPath = ChildrenPath };
             });
             SettleLayout(tableView);
             RunOnUIThread.Execute(() =>
@@ -1551,14 +1538,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var list = new ObservableCollection<TreeEmployee>();
             for (var i = 0; i < 60; i++)
             {
-                list.Add(new TreeEmployee { Id = 1000 + i, Name = $"R{i:D2}" });
-                list.Add(new TreeEmployee { Id = 2000 + i, ManagerId = 1000 + i, Name = $"C{i:D2}" });
+                var root = new TreeEmployee { Id = 1000 + i, Name = $"R{i:D2}" };
+                root.Children.Add(new TreeEmployee { Id = 2000 + i, Name = $"C{i:D2}" });
+                list.Add(root);
             }
             TableView tableView = null;
             RunOnUIThread.Execute(() =>
             {
                 EnsureTabularControlsResources();
-                tableView = CreateTreeTable(list, IdPath, ManagerPath);
+                tableView = CreateTreeTable(list, ChildrenPath);
                 tableView.Height = 200;
                 LoadContent(tableView);
             });
@@ -1584,7 +1572,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var list = new ObservableCollection<TreeEmployee> { new TreeEmployee { Id = 1, Name = "Big" } };
             for (var i = 0; i < 70; i++)
             {
-                list.Add(new TreeEmployee { Id = 100 + i, ManagerId = 1, Name = $"K{i:D2}" });
+                list[0].Children.Add(new TreeEmployee { Id = 100 + i, Name = $"K{i:D2}" });
             }
             var tableView = Place(list);
             var big = list[0];
@@ -1614,7 +1602,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var list = new ObservableCollection<TreeEmployee> { new TreeEmployee { Id = 1, Name = "Big" } };
             for (var i = 0; i < 70; i++)
             {
-                list.Add(new TreeEmployee { Id = 100 + i, ManagerId = 1, Name = $"K{i:D2}" });
+                list[0].Children.Add(new TreeEmployee { Id = 100 + i, Name = $"K{i:D2}" });
             }
             list.Add(new TreeEmployee { Id = 2, Name = "Other" });
             var tableView = Place(list);
@@ -1656,7 +1644,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreSame(big, FocusedTreeRowItem(tableView), $"Big's row keeps focus ({context}).");
                 });
 
-                RunOnUIThread.Execute(() => list.Add(new TreeEmployee { Id = expand ? 900 : 901, ManagerId = 105, Name = expand ? "Ivy" : "Joe" }));
+                RunOnUIThread.Execute(() => Named(list, "K05").Children.Add(new TreeEmployee { Id = expand ? 900 : 901, Name = expand ? "Ivy" : "Joe" }));
                 SettleLayout(tableView);
                 RunOnUIThread.Execute(() =>
                 {
@@ -1685,68 +1673,71 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies keys of every scalar type, object keys, duplicates and keyless items address the same row through the rows the table reads in bulk, ExpandRow and CollapseRow (the node's Key) and a Replace: keys that compare equal (-0 and 0) link, keys that print alike (1e-7 and 2e-7, a Single's NaNs, strings alike to the first NUL) do not, and long string keys address their rows as short ones do.")]
+        [TestProperty("Description", "Verifies custom ICollectionViewNode keys of every scalar type and object keys address rows consistently through expansion, replacement and collapse; custom views still own their keys.")]
         public void VerifyKeyTypesAddressRowsAlike()
         {
             var keyObject = new object();
             var otherObject = new object();
-            // Parent key, a second root's key, and the child's parent key (equal to the parent's).
-            var cases = new (string Type, object Parent, object Other, object ChildParent)[]
+            // Keys are supplied by the custom view, never interpreted as parent links.
+            var cases = new (string Type, object Parent, object Other)[]
             {
-                ("Int32", -5, 7, -5),
-                ("Int64", -5000000000L, 7L, -5000000000L),
-                ("Int16", (short)-3, (short)3, (short)-3),
-                ("UInt8", (byte)200, (byte)1, (byte)200),
-                ("UInt16", (ushort)60000, (ushort)1, (ushort)60000),
-                ("UInt32", 4000000000u, 1u, 4000000000u),
-                ("UInt64", ulong.MaxValue, 1ul, ulong.MaxValue),
-                ("Char16", 'x', 'y', 'x'),
-                ("Boolean", true, false, true),
-                ("Double", -0.0, 2e-7, 0.0),
-                ("Double close", 1e-7, 2e-7, 1e-7),
-                ("Single", -0.0f, 1.5f, 0.0f),
-                ("Single NaNs", BitConverter.Int32BitsToSingle(0x7FA00000), BitConverter.Int32BitsToSingle(0x7FC00000), BitConverter.Int32BitsToSingle(0x7FA00000)),
-                ("Guid", new Guid("6f2a1c3e-0b4d-4e5f-8a9b-0c1d2e3f4a5b"), Guid.Empty, new Guid("6f2a1c3e-0b4d-4e5f-8a9b-0c1d2e3f4a5b")),
-                ("DateTime", new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero), DateTimeOffset.MinValue.ToUniversalTime(), new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero)),
-                ("TimeSpan", TimeSpan.FromMinutes(-3), TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(-3)),
-                ("String", "p", "q", "p"),
+                ("Int32", -5, 7),
+                ("Int64", -5000000000L, 7L),
+                ("Int16", (short)-3, (short)3),
+                ("UInt8", (byte)200, (byte)1),
+                ("UInt16", (ushort)60000, (ushort)1),
+                ("UInt32", 4000000000u, 1u),
+                ("UInt64", ulong.MaxValue, 1ul),
+                ("Char16", 'x', 'y'),
+                ("Boolean", true, false),
+                ("Double", -0.0, 2e-7),
+                ("Double close", 1e-7, 2e-7),
+                ("Single", -0.0f, 1.5f),
+                ("Single NaNs", BitConverter.Int32BitsToSingle(0x7FA00000), BitConverter.Int32BitsToSingle(0x7FC00000)),
+                ("Guid", new Guid("6f2a1c3e-0b4d-4e5f-8a9b-0c1d2e3f4a5b"), Guid.Empty),
+                ("DateTime", new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero), DateTimeOffset.MinValue.ToUniversalTime()),
+                ("TimeSpan", TimeSpan.FromMinutes(-3), TimeSpan.FromSeconds(1)),
+                ("String", "p", "q"),
                 // The row key's inline text holds 48 characters ("18:" and the string): 45 fit, 46 and more do not.
-                ("String 45", new string('s', 45), new string('s', 44) + "t", new string('s', 45)),
-                ("String 46", new string('s', 46), new string('s', 45) + "t", new string('s', 46)),
-                ("String 48", new string('s', 48), new string('s', 47) + "t", new string('s', 48)),
-                ("String 60", new string('s', 60), new string('s', 45), new string('s', 60)),
-                ("String NUL", "k\0a", "k", "k\0a"),
-                ("Object", keyObject, otherObject, keyObject),
+                ("String 45", new string('s', 45), new string('s', 44) + "t"),
+                ("String 46", new string('s', 46), new string('s', 45) + "t"),
+                ("String 48", new string('s', 48), new string('s', 47) + "t"),
+                ("String 60", new string('s', 60), new string('s', 45)),
+                ("String NUL", "k\0a", "k"),
+                ("Object", keyObject, otherObject),
             };
 
             foreach (var keyCase in cases)
             {
-                ObservableCollection<KeyedRow> list = null;
-                RunOnUIThread.Execute(() => list = new ObservableCollection<KeyedRow>
+                PlainHierarchyView view = null;
+                PlainNode p = null;
+                PlainNode q = null;
+                RunOnUIThread.Execute(() =>
                 {
-                    new KeyedRow { Key = keyCase.Parent, Name = "P" },
-                    new KeyedRow { Key = keyCase.Other, Name = "Q" },
-                    new KeyedRow { ParentKey = keyCase.ChildParent, Name = "C" },
+                    view = new PlainHierarchyView();
+                    p = view.Add(null, "P", keyCase.Parent, customKey: true);
+                    q = view.Add(null, "Q", keyCase.Other, customKey: true);
+                    view.Add(p, "C", new object(), customKey: true);
                 });
-                var tableView = Place(list, "Key", "ParentKey");
+                var tableView = Place(view, childrenPath: null);
                 var context = keyCase.Type;
                 RunOnUIThread.Execute(() =>
                 {
-                    VerifyTree(tableView, "P1+ Q1", $"{context}: the child links to P");
-                    tableView.ExpandRow(list[0]);
+                    VerifyTree(tableView, "P1+ Q1", $"{context}: the custom view puts C under P");
+                    tableView.ExpandRow(p.Item);
                 });
                 SettleLayout(tableView);
                 RunOnUIThread.Execute(() =>
                 {
                     VerifyTree(tableView, "P1- C2 Q1", $"{context}: ExpandRow finds P's row");
-                    list[1] = new KeyedRow { Key = keyCase.Other, Name = "Q2" };
-                    list[0] = new KeyedRow { Key = keyCase.Parent, Name = "P2" };
+                    view.Replace(q, "Q2");
+                    view.Replace(p, "P2");
                 });
                 SettleLayout(tableView);
                 RunOnUIThread.Execute(() =>
                 {
                     VerifyTree(tableView, "P21- C2 Q21", $"{context}: a Replace with the same keys updates the rows in place");
-                    tableView.CollapseRow(list[0]);
+                    tableView.CollapseRow(p.Item);
                 });
                 SettleLayout(tableView);
                 RunOnUIThread.Execute(() =>
@@ -1757,21 +1748,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             // No key (null, an empty string) and a duplicate key: the rows are keyed by their items.
-            ObservableCollection<KeyedRow> keyless = null;
-            RunOnUIThread.Execute(() => keyless = new ObservableCollection<KeyedRow>
+            PlainHierarchyView keyless = null;
+            PlainNode duplicate = null;
+            PlainNode none = null;
+            PlainNode empty = null;
+            RunOnUIThread.Execute(() =>
             {
-                new KeyedRow { Key = 1, Name = "A" },
-                new KeyedRow { Key = 1, Name = "Dup" },
-                new KeyedRow { Name = "None" },
-                new KeyedRow { Key = "", Name = "Empty" },
+                keyless = new PlainHierarchyView();
+                keyless.Add(null, "A", 1, customKey: true);
+                duplicate = keyless.Add(null, "Dup", 1, customKey: true);
+                none = keyless.Add(null, "None", null, customKey: true);
+                empty = keyless.Add(null, "Empty", "", customKey: true);
             });
-            var keylessTable = Place(keyless, "Key", "ParentKey");
+            var keylessTable = Place(keyless, childrenPath: null);
             RunOnUIThread.Execute(() =>
             {
                 VerifyTree(keylessTable, "A1 Dup1 None1 Empty1", "keyless and duplicate rows");
-                keyless[1] = new KeyedRow { Key = 1, Name = "Dup2" };
-                keyless[2] = new KeyedRow { Name = "None2" };
-                keyless[3] = new KeyedRow { Key = "", Name = "Empty2" };
+                keyless.Replace(duplicate, "Dup2");
+                keyless.Replace(none, "None2");
+                keyless.Replace(empty, "Empty2");
             });
             SettleLayout(keylessTable);
             RunOnUIThread.Execute(() => VerifyTree(keylessTable, "A1 Dup21 None21 Empty21", "a Replace of a row keyed by its item updates it"));
@@ -1783,8 +1778,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var list = new ObservableCollection<TreeEmployee> { new TreeEmployee { Id = 1, Name = "Top" } };
             for (var i = 0; i < 70; i++)
             {
-                list.Add(new TreeEmployee { Id = 100 + i, ManagerId = 1, Name = $"K{i:D2}" });
-                list.Add(new TreeEmployee { Id = 1000 + i, ManagerId = 100 + i, Name = $"G{i:D2}" });
+                var child = new TreeEmployee { Id = 100 + i, Name = $"K{i:D2}" };
+                child.Children.Add(new TreeEmployee { Id = 1000 + i, Name = $"G{i:D2}" });
+                list[0].Children.Add(child);
             }
             var tableView = Place(list);
             RunOnUIThread.Execute(() => tableView.ExpandRow(list[0]));
@@ -1866,20 +1862,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var list = new ObservableCollection<TreeEmployee>();
             for (var i = 0; i < 60; i++)
             {
-                list.Add(new TreeEmployee { Id = 1000 + i, Name = $"R{i:D2}" });
-                list.Add(new TreeEmployee { Id = 2000 + i, ManagerId = 1000 + i, Name = $"C{i:D2}" });
+                var root = new TreeEmployee { Id = 1000 + i, Name = $"R{i:D2}" };
+                root.Children.Add(new TreeEmployee { Id = 2000 + i, Name = $"C{i:D2}" });
+                list.Add(root);
             }
             TableView tableView = null;
             RunOnUIThread.Execute(() =>
             {
                 EnsureTabularControlsResources();
-                tableView = CreateTreeTable(list, IdPath, ManagerPath);
+                tableView = CreateTreeTable(list, ChildrenPath);
                 tableView.Height = 200;
                 LoadContent(tableView);
             });
             SettleLayout(tableView);
-            var expanded = list[100];
-            var collapsed = list[96];
+            var expanded = list[50];
+            var collapsed = list[48];
             RunOnUIThread.Execute(() => tableView.ExpandRow(collapsed));
             SettleLayout(tableView);
 
@@ -2323,8 +2320,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a SelectionChanged handler that selects another row while a row is being selected keeps the selection's object and key together: a Reset that replaces the handler's row with one of the same key selects that one, not the row first asked for.")]
-        public void VerifySelectionChangedHandlerSelectionKeepsItsOwnKey()
+        [TestProperty("Description", "Verifies a reentrant SelectionChanged selection follows the surviving object across Reset, not the row first requested.")]
+        public void VerifySelectionChangedHandlerSelectionKeepsItsOwnObject()
         {
             ResettableCollection<TreeEmployee> list = null;
             RunOnUIThread.Execute(() => list = new ResettableCollection<TreeEmployee>(MakeTree()));
@@ -2351,12 +2348,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var items = list.ToList();
                 var eve = Named(items, "Eve");
-                items[items.IndexOf(eve)] = new TreeEmployee { Id = eve.Id, Name = "Eve2", Dept = eve.Dept };
+                eve.Name = "Eve2";
                 list.ReplaceAll(items);
             });
             SettleLayout(tableView);
 
-            RunOnUIThread.Execute(() => Verify.AreEqual("Eve2", SelectedName(tableView), "The selection follows Eve's key, not Ada's."));
+            RunOnUIThread.Execute(() => Verify.AreEqual("Eve2", SelectedName(tableView), "The selection follows the surviving Eve object, not Ada."));
         }
 
         private static bool PressKey(TableView tableView, string name, global::Windows.System.VirtualKey key,
@@ -2499,13 +2496,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyChevronPressDoesNotSurviveRecycling()
         {
             var list = MakeTree();
-            RunOnUIThread.Execute(() => list.Remove(Named(list, "Cy")));
+            RunOnUIThread.Execute(() => Named(list, "Ada").Children.Remove(Named(list, "Cy")));
             var tableView = Place(list);
             RunOnUIThread.Execute(() =>
             {
                 Verify.IsTrue(Microsoft.UI.Private.Controls.TableViewTestHooks.PressRowExpander(FindTreeRow(tableView, "Ada"), 1), "Pointer 1 presses Ada's chevron.");
-                // Ben becomes a root in Ada's place, shown by a recycled row.
-                list.Remove(Named(list, "Ada"));
+                // Explicitly promote Ben as Ada leaves; a recycled row must not inherit Ada's press.
+                var ben = Named(list, "Ben");
+                list.RemoveAt(0);
+                list.Insert(0, ben);
             });
             SettleLayout(tableView);
 
@@ -2832,7 +2831,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 EnsureTabularControlsResources();
-                tableView = CreateTreeTable(MakeTree(), IdPath, ManagerPath);
+                tableView = CreateTreeTable(MakeTree(), ChildrenPath);
                 tableView.Resources["TableViewRowIndentSize"] = 30.0;
                 tableView.Resources["TableViewRowExpanderSize"] = 40.0;
                 LoadContent(tableView);
@@ -2866,7 +2865,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     EnsureTabularControlsResources();
                     Microsoft.UI.Private.Controls.TableViewTestHooks.SetHighContrastForced(true);
-                    tableView = CreateTreeTable(MakeTree(), IdPath, ManagerPath);
+                    tableView = CreateTreeTable(MakeTree(), ChildrenPath);
                     tableView.Resources.ThemeDictionaries["HighContrast"] = new ResourceDictionary
                     {
                         ["TableViewRowIndentSize"] = 30.0,
@@ -2897,46 +2896,47 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
-        // Adds a row keyed by a new object, under parentKey, with one child. Not inlined, so no local keeps the key alive.
+        // The custom view owns opaque keys independently of the framework's children-path engine.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static ObjectKeyedRow AddObjectKeyedPair(ObservableCollection<ObjectKeyedRow> list, object parentKey, string name)
+        private static PlainNode AddObjectKeyedPair(PlainHierarchyView view, PlainNode parent, string name)
         {
-            var key = new object();
-            var row = new ObjectKeyedRow { Key = key, ParentKey = parentKey, Name = name };
-            list.Add(row);
-            list.Add(new ObjectKeyedRow { Key = new object(), ParentKey = key, Name = name + "c" });
-            return row;
+            var node = view.Add(parent, name, new object(), customKey: true);
+            view.Add(node, name + "c", new object(), customKey: true);
+            return node;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void RemoveObjectKeyedPair(ObservableCollection<ObjectKeyedRow> list)
+        private static void RemoveObjectKeyedPair(PlainHierarchyView view, PlainNode parent)
         {
-            list.RemoveAt(list.Count - 1);
-            list.RemoveAt(list.Count - 1);
+            view.RemoveSubtree((PlainNode)parent.ChildList[parent.ChildList.Count - 1]);
         }
 
         [TestMethod]
         [TestProperty("Description", "Verifies expansion recorded for a row keyed by an object, removed while hidden under a collapsed row, is not inherited by a new key object once the old one is gone, even one at the same address.")]
         public void VerifyObjectKeyIntentIsNotInheritedAfterTheKeyIsFreed()
         {
-            var rootKey = new object();
-            var root = new ObjectKeyedRow { Key = rootKey, Name = "A" };
-            var list = new ObservableCollection<ObjectKeyedRow> { root };
-            var tableView = Place(list, "Key", "ParentKey");
+            PlainHierarchyView view = null;
+            PlainNode root = null;
+            RunOnUIThread.Execute(() =>
+            {
+                view = new PlainHierarchyView();
+                root = view.Add(null, "A", new object(), customKey: true);
+            });
+            var tableView = Place(view, childrenPath: null);
 
             for (var attempt = 0; attempt < 20; attempt++)
             {
-                RunOnUIThread.Execute(() => tableView.ExpandRow(AddObjectKeyedPair(list, rootKey, "P")));
+                RunOnUIThread.Execute(() => tableView.ExpandRow(AddObjectKeyedPair(view, root, "P").Item));
                 SettleLayout(tableView);
                 RunOnUIThread.Execute(() =>
                 {
                     VerifyTree(tableView, "A1- P2- Pc3", $"attempt {attempt}: P is expanded");
-                    tableView.CollapseRow(root);
+                    tableView.CollapseRow(root.Item);
                 });
                 SettleLayout(tableView);
 
                 // P leaves while hidden, so no row of it is removed.
-                RunOnUIThread.Execute(() => RemoveObjectKeyedPair(list));
+                RunOnUIThread.Execute(() => RemoveObjectKeyedPair(view, root));
                 SettleLayout(tableView);
                 RunOnUIThread.Execute(() =>
                 {
@@ -2948,15 +2948,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 RunOnUIThread.Execute(() =>
                 {
-                    AddObjectKeyedPair(list, rootKey, "Q");
-                    tableView.ExpandRow(root);
+                    AddObjectKeyedPair(view, root, "Q");
+                    tableView.ExpandRow(root.Item);
                 });
                 SettleLayout(tableView);
                 RunOnUIThread.Execute(() =>
                 {
                     VerifyTree(tableView, "A1- Q2+", $"attempt {attempt}: a new key object starts collapsed");
-                    tableView.CollapseRow(root);
-                    RemoveObjectKeyedPair(list);
+                    tableView.CollapseRow(root.Item);
+                    RemoveObjectKeyedPair(view, root);
                 });
                 SettleLayout(tableView);
             }
@@ -3014,8 +3014,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static void ShowExpandedTree(out TableView tableView, out ObservableCollection<TreeEmployee> list, out List<WeakReference> weak)
         {
             list = MakeTree();
-            weak = list.Select(e => new WeakReference(e)).ToList();
-            tableView = CreateTreeTable(list, IdPath, ManagerPath);
+            weak = DescendantsAndSelf(list).Select(e => new WeakReference(e)).ToList();
+            tableView = CreateTreeTable(list, ChildrenPath);
         }
 
         // As many new items as there were, so every realized row is prepared again for one of them.
@@ -3031,13 +3031,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Loads a tree table over items as the test content and settles it. Call off the UI thread.
-        private TableView Place(object items, string itemKeyPath = IdPath, string parentKeyPath = ManagerPath)
+        private TableView Place(object items, string childrenPath = ChildrenPath)
         {
             TableView tableView = null;
             RunOnUIThread.Execute(() =>
             {
                 EnsureTabularControlsResources();
-                tableView = CreateTreeTable(items, itemKeyPath, parentKeyPath);
+                tableView = CreateTreeTable(items, childrenPath);
                 LoadContent(tableView);
             });
             SettleLayout(tableView);
@@ -3092,8 +3092,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static void RetractAndEmpty(out TableView tableView, out ObservableCollection<TreeEmployee> list, out List<WeakReference> weak)
         {
             list = MakeTree();
-            weak = list.Select(e => new WeakReference(e)).ToList();
-            tableView = CreateTreeTable(list, IdPath, ManagerPath);
+            weak = DescendantsAndSelf(list).Select(e => new WeakReference(e)).ToList();
+            tableView = CreateTreeTable(list, ChildrenPath);
             TreeSourceOf(tableView).HierarchyDescription = null;
             list.Clear();
         }
@@ -3107,8 +3107,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 EnsureTabularControlsResources();
                 var list = MakeTree();
-                list.Add(new TreeEmployee { Id = 8, ManagerId = 4, Name = "Hal", Dept = "Eng", Code = "H", ParentCode = "D", Score = 5 });
-                tableView = CreateTreeTable(list, IdPath, ManagerPath);
+                Named(list, "Dan").Children.Add(new TreeEmployee { Id = 8, Name = "Hal", Dept = "Eng", Score = 5 });
+                tableView = CreateTreeTable(list, ChildrenPath);
                 tableView.Columns[0].Width = new GridLength(30);
                 tableView.Columns.Add(MakeTextTemplateColumn("Dept", "Dept", new GridLength(1, GridUnitType.Star)));
                 LoadContent(tableView);

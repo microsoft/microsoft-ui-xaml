@@ -16,23 +16,23 @@
 #include <Indexes.g.h>
 #include <minxcptypes.h>
 
-class CPropertyHierarchyDescription : public CHierarchyDescription
+class CChildrenHierarchyDescription : public CHierarchyDescription
 {
 protected:
-    CPropertyHierarchyDescription(_In_ CCoreServices *pCore)
+    CChildrenHierarchyDescription(_In_ CCoreServices *pCore)
         : CHierarchyDescription(pCore)
     {
         SetIsCustomType();
     }
 
-    ~CPropertyHierarchyDescription() override = default;
+    ~CChildrenHierarchyDescription() override = default;
 
 public:
-    DECLARE_CREATE(CPropertyHierarchyDescription);
+    DECLARE_CREATE(CChildrenHierarchyDescription);
 
     KnownTypeIndex GetTypeIndex() const override
     {
-        return KnownTypeIndex::PropertyHierarchyDescription;
+        return KnownTypeIndex::ChildrenHierarchyDescription;
     }
 
     XUINT32 ParticipatesInManagedTreeInternal() override

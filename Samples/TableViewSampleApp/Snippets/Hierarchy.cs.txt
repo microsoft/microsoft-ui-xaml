@@ -3,7 +3,7 @@ private readonly DispatcherQueueTimer _filterTimer = DispatcherQueue.GetForCurre
 
 // The CollectionViewSource and its HierarchyDescription and SortDescriptions are declared in the page's markup.
 InitializeComponent();
-Processes.Source = ProcessList;
+Processes.Source = ProcessRoots;
 ProcessTable.ItemsSource = Processes.View;
 // A ListView over the same view shows the tree's nodes depth first.
 ViewList.ItemsSource = Processes.View;
@@ -12,8 +12,20 @@ _filterTimer.Interval = TimeSpan.FromMilliseconds(250);
 _filterTimer.IsRepeating = false;
 _filterTimer.Tick += (_, _) => ApplyFilter();
 
-// One flat list: each child process records its parent's id in ParentPid.
-public ObservableCollection<ProcessItem> ProcessList { get; } = new();
+// Source contains only roots; Children holds each process's observable child collection.
+public ObservableCollection<ProcessItem> ProcessRoots { get; } = new();
+
+private static IEnumerable<ProcessItem> EnumerateProcesses(IEnumerable<ProcessItem> processes)
+{
+    foreach (var process in processes)
+    {
+        yield return process;
+        foreach (var descendant in EnumerateProcesses(process.Children))
+        {
+            yield return descendant;
+        }
+    }
+}
 
 // A match keeps its ancestors in the view as context, so a matching child process shows under its app.
 private void OnProcessFilter(object sender, FilterEventArgs e) =>
@@ -49,7 +61,7 @@ private void OnSortChanged(object sender, SelectionChangedEventArgs e)
 // IsLiveSortingRequested: a CPU change moves the process among its siblings at the next dispatcher turn.
 private void Tick()
 {
-    foreach (var process in ProcessList.Where(_ => _rng.Next(3) == 0).ToList())
+    foreach (var process in EnumerateProcesses(ProcessRoots).Where(_ => _rng.Next(3) == 0).ToList())
     {
         UpdateValues(process);
     }
@@ -62,7 +74,8 @@ private void OnCollapseAllClick(object sender, RoutedEventArgs e) => ProcessTabl
 // ExpandRow also expands the row's ancestors, so the row is shown.
 private void OnRevealClick(object sender, RoutedEventArgs e)
 {
-    var busiest = ProcessList.Where(p => p.ParentPid is not null).OrderByDescending(p => p.CpuPercent).FirstOrDefault();
+    var busiest = ProcessRoots.SelectMany(root => EnumerateProcesses(root.Children))
+        .OrderByDescending(p => p.CpuPercent).FirstOrDefault();
     if (busiest is null)
     {
         return;
@@ -77,7 +90,7 @@ private void OnRevealClick(object sender, RoutedEventArgs e)
     }
 }
 
-// A new process whose ParentPid is the selected process's Pid lands under it at its sorted place.
+// Mutate the actual child collection; the view discovers the new process and sorts it among its siblings.
 private void OnStartChildClick(object sender, RoutedEventArgs e)
 {
     var parent = Selected;
@@ -89,18 +102,23 @@ private void OnStartChildClick(object sender, RoutedEventArgs e)
         ParentPid = parent?.Pid,
     };
     UpdateValues(process);
-    ProcessList.Add(process);
+    (parent?.Children ?? ProcessRoots).Add(process);
     if (parent is not null)
     {
         ProcessTable.ExpandRow(parent);
     }
 }
 
-// Ending a parent makes its child processes roots: their ParentPid no longer matches a process.
+// Removing a process from its owning collection also removes its subtree from the view.
 private void OnEndClick(object sender, RoutedEventArgs e)
 {
     if (Selected is { } process)
     {
-        ProcessList.Remove(process);
+        var siblings = EnumerateProcesses(ProcessRoots).Select(parent => parent.Children)
+            .Prepend(ProcessRoots).FirstOrDefault(items => items.Contains(process));
+        if (siblings?.Remove(process) == true)
+        {
+            // …
+        }
     }
 }

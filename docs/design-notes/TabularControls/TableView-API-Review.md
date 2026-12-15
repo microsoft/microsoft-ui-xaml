@@ -46,8 +46,8 @@ Data shaping moves to `CollectionViewSource` (§2.1). These are the TableView me
 | Added | `TableViewGroupInfo.Group`; `Group` on `TableViewGroupExpandingEventArgs`/`TableViewGroupCollapsedEventArgs`; `ExpandGroup`/`CollapseGroup` accept a group object | A key cannot name one of two subgroups with the same key (Designer under Studio and under Platform), nor a subgroup whose key a top-level group has. The view's group object can: `ExpandGroup(info.Group)` changes exactly that group, and the events report which group changed. Additive; `GroupKey` and key lookup are unchanged. WCT `DataGrid.ExpandRowGroup(ICollectionViewGroup, Boolean)` precedent. |
 | Added | `TableViewGroupInfo.Level` (re-added) | It was removed while it was always 0. Nested group headers now ship, so it is the header's 0-based depth (top-level 0, nested 1), for templates that indent or style by depth. UIA still reports depth through the group-header and row peers' 1-based `Level`. |
 | Removed | `TableViewSource.ParentBy` (table-owned hierarchy) | The tree is the view's: `CollectionViewSource.HierarchyDescription` (below). TableView has no key paths. |
-| Added | Framework (experimental): `CollectionViewSource.HierarchyDescription`, `HierarchyDescription` (not activatable; `INotifyPropertyChanged`), `PropertyHierarchyDescription { ItemKeyPath, ParentKeyPath }`, `ICollectionViewHierarchy { HierarchyDescription, CanBuildHierarchy, CollectionNodes, NodeFromItem }`, `ICollectionViewNode { Item, Key, Parent, Children, IsFilterContext, HasChildren }` (`HasChildren` lets a tree UI draw its chevron without making `Children`) | Hierarchy as a view rule beside sort, filter and group, so every items control sees one tree; WPF has none (its `TreeView` shapes per level). |
-| Added | `TableView.ExpandRow(Object)`/`CollapseRow(Object)`, `ExpandAllRows`/`CollapseAllRows`, `TableViewRow.Level`/`IsExpandable`/`IsExpanded` (read-only DPs), the row peer's `IExpandCollapseProvider` | Present the view's tree: expansion is the control's, keyed by node `Key`, so two controls over one view expand independently. `Level` is the 0-based tree depth (a root is 0), the same base as `TableViewGroupInfo.Level` and `TreeViewNode.Depth`; a row that is not a tree row is 0 too. It is not the UIA level: the row peer reports `Level + 1` for a tree row, as `TreeViewItem` does, and a row under nested groups has a UIA level but `Level` 0. |
+| Added | Framework (experimental): `CollectionViewSource.HierarchyDescription`, `HierarchyDescription` (not activatable; `INotifyPropertyChanged`), `ChildrenHierarchyDescription { ChildrenPath }` (default and string constructors), `ICollectionViewHierarchy { HierarchyDescription, CanBuildHierarchy, CollectionNodes, NodeFromItem }`, `ICollectionViewNode { Item, Key, Parent, Children, IsFilterContext, HasChildren }` (`HasChildren` lets a tree UI draw its chevron without making `Children`) | Shape roots with existing nested child collections. `ChildrenPath` is explicit/nonempty and simplified binding-like access, not WPF/WinUI 2 API parity. The ordinary view retains full shaped pre-order, not just roots. |
+| Added | `TableView.ExpandRow(Object)`/`CollapseRow(Object)`, `ExpandAllRows`/`CollapseAllRows`, `TableViewRow.Level`/`IsExpandable`/`IsExpanded` (read-only DPs), the row peer's `IExpandCollapseProvider` | Present the view's tree: expansion is the control's, so two controls over one view expand independently. Built-in nested input uses surviving item-object identity; custom providers may supply node keys. `Level` is the 0-based tree depth (a root is 0), the same base as `TableViewGroupInfo.Level` and `TreeViewNode.Depth`; a row that is not a tree row is 0 too. It is not the UIA level: the row peer reports `Level + 1` for a tree row, as `TreeViewItem` does, and a row under nested groups has a UIA level but `Level` 0. |
 
 ### 1.3 Editing removal
 
@@ -67,6 +67,20 @@ Member semantics live in the [API spec](../../api-specs/TableView/TableView-spec
 TableView has no shaping type of its own. `ItemsSource` takes a plain collection or an `ICollectionView`; to sort, filter or group from code, the app binds a `CollectionViewSource`'s `View`, and TableView renders the rows and groups the view publishes. A plain collection is shown through a `CollectionViewSource` view the table creates over it, so a header click sorts that view and the collection itself is never reordered. TableView uses `SortDescriptions`, `CustomSort`, `Filter`, `GroupDescriptions`, `Refresh()`/`DeferRefresh()` and `HierarchyDescription`: see the API spec's [Using a CollectionViewSource](../../api-specs/TableView/TableView-spec.md#using-a-collectionviewsource) and [Hierarchical rows](../../api-specs/TableView/TableView-spec.md#hierarchical-rows); the framework surface (behind `Feature_ExperimentalApi`) is specified in [CollectionViewSource shaping](../CollectionViewSourceShaping.md).
 
 **`TableViewSource` removed.** The earlier preview shipped a table-specific `TableViewSource` (fluent `Filter`/`Sort`/`ThenSort`/`GroupBy`/`SortGroups`/`ParentBy`, `IsLiveShaping`, `DeferRefresh`). It is removed so that TableView's public data-shaping story is `CollectionViewSource` only. Open items are in §6.
+
+**Confirmed nested hierarchy input.** Use `new ChildrenHierarchyDescription { ChildrenPath = "Children" }`
+or `new ChildrenHierarchyDescription("Children")`; the default constructor does not infer a path.
+`Source` is roots, with existing nested child collections. Every item type, including leaves, must expose the
+configured path; heterogeneous trees need a common path or application-owned model adapters. Missing/invalid paths
+and noncollection values are errors; resolved null/empty collections are leaves. Duplicate references, cycles and
+null items are rejected by the built-in input. CVS sorts siblings without mutating source child collections and
+retains nonmatching ancestors of filter matches. Discovery may be eager; ordinary `ICollectionView` enumeration,
+Count/Size, indexing and currency retain all shaped descendants regardless of TableView expansion.
+Observable child changes and notified path replacements are followed without enabling live sort/filter; item
+properties used in shaping retain the existing live flags. Expansion intent survives refresh/sort/filter for actual
+surviving objects, not a new object with an equal application ID. Custom hierarchy providers and their node keys
+remain supported. This redesign adds no TableView API/flags, selector, parent-key adapter, asynchronous loading or
+application-key restoration.
 
 ### 2.2 Columns
 
@@ -136,7 +150,7 @@ Classification: **P** = parity, **I** = intentional difference (§4), **G** = ga
 |---|---|---|---|
 | Where shaping lives | `CollectionViewSource` (`SortDescriptions`, `Filter`, `GroupDescriptions`) | WPF `ICollectionView`/`CollectionViewSource`. WCT ACV. 3P: descriptor collections on the grid. Qt proxy model, JavaFX `SortedList`/`FilteredList`. | P (WPF) |
 | Index mapping | `TableView.IndexOf` (displayed rows, including group header rows) | WPF `CollectionView.IndexOf`/`GetItemAt`/`Count`; ACV `IndexOf`; `ItemsSourceView.IndexOf`; Swing `convertRowIndexToModel/View`; Qt `mapToSource/FromSource`; JavaFX `getSourceIndex`/`getViewIndex`. | P (item→view); view→item, `Count` G |
-| Tree from flat list | `CollectionViewSource.HierarchyDescription` (`PropertyHierarchyDescription` key/parent key); TableView `ExpandRow`/`CollapseRow`/`ExpandAllRows`/`CollapseAllRows` | DevExpress `KeyFieldName`/`ParentFieldName`; AG Grid `treeDataParentIdField`; Syncfusion `SfTreeGrid` (unv.); MUI `getTreeDataPath`. | P (key/parent key, on the view); grouping with it G |
+| Nested tree presentation | `CollectionViewSource.HierarchyDescription` (`ChildrenHierarchyDescription.ChildrenPath`); existing TableView row expansion methods | Other frameworks offer tree presentations with different input contracts; this simplified binding-like accessor is not WPF or WinUI 2 API parity. | I (nested input shaped by the view); grouping with it G |
 
 ### 3.2 Columns
 
@@ -265,7 +279,7 @@ Classification: **P** = parity, **I** = intentional difference (§4), **G** = ga
 | **`StartBringItemIntoView` overloads** | Same-arity overloads: a C# item that converts implicitly to `Int32` binds to the index overload (cast to `object`). | Project the item version under its ABI name `StartBringItemIntoViewByItem` instead. |
 | **Incremental loading** | No `ISupportIncrementalLoading` story. | Define how the shaped projection interacts with partial data. |
 | **`CollectionViewSource` interop** | `TableView.ItemsSource` accepts an `ICollectionView` such as `CollectionViewSource.View`; `CollectionGroups` become group header rows (§2.6), and a header sort writes `SortDescriptions` or `CustomSort` through `ICollectionViewShaping` (§2.3). `TableViewSource` is removed. Still open: the `CollectionViewSource` object itself is not a collection (bind its `View`); current-item sync. | Hierarchy on CVS is `CollectionViewSource.HierarchyDescription` (no grouping with it yet). CVS shaping gaps are tracked in [CollectionViewSource shaping: Out of scope](../CollectionViewSourceShaping.md#out-of-scope). |
-| **Row identity selector** | Object-reference identity breaks for re-created items. | Optional `getRowId`-style selector. |
+| **Hierarchy identity scope** | Built-in expansion intent follows surviving objects; re-created equal-ID items are new nodes. | Confirmed scope: no identity selector or application-key restoration. Custom `ICollectionViewHierarchy` providers may continue to supply keys. |
 | Peer `ClassName` | Mixed fully qualified vs short names. | Pick one before stabilizing. |
 | Theme keys / template parts | Which `TabularSurface*`/`TableView*` keys and parts are contract. | Publish the supported list. |
 | `TableViewRowTemplateSelector` | `[MUX_INTERNAL]` type in the public namespace. | Move to `Microsoft.UI.Private.Controls`. |

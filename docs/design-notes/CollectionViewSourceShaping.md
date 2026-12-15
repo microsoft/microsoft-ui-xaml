@@ -17,8 +17,8 @@ group, closer to WPF.
   only additionally answers `ICollectionViewShaping`; see "Behavior").
 - Produce standard `ICollectionView` / `ICollectionViewGroup` output, so existing `ItemsControl`s (ListView,
   GridView, SemanticZoom) work unchanged and any control can consume the same contract (see "Consumers").
-- Let the view build a tree from a flat source by key and parent key (`HierarchyDescription`), as an optional
-  `ICollectionViewHierarchy` on the same view (see "Hierarchy (experimental)").
+- Let the view shape an existing tree of roots and nested child collections (`ChildrenHierarchyDescription`),
+  as an optional `ICollectionViewHierarchy` on the same view (see "Hierarchy (experimental)").
 
 ## API sketch
 
@@ -165,22 +165,20 @@ interface ICollectionViewLiveShaping
     Windows.Foundation.Collections.IObservableVector<String> LiveGroupingProperties { get; };  // empty: PropertyGroupDescriptions'
 };
 
-// How a view builds a tree from a flat source. No public constructor and nothing to override, so other forms (key
-// selectors, a children path) can be added later. Raises PropertyChanged when it changes, as GroupDescription does.
+// Hierarchy rule base. No public constructor or overridables.
+// Raises PropertyChanged when its description changes, as GroupDescription does.
 [contract(Microsoft.UI.Xaml.WinUIContract, 12)] [feature(Feature_ExperimentalApi)]
 unsealed runtimeclass HierarchyDescription : Microsoft.UI.Xaml.DependencyObject, INotifyPropertyChanged
 {
 };
 
-// A tree by key and parent key: an item whose ParentKeyPath value equals another item's ItemKeyPath value is its
-// child. Both are property paths, as SortDescription.PropertyName.
+// Shape existing nested collections; Source contains roots. ChildrenPath is explicit and nonempty.
 [contract(Microsoft.UI.Xaml.WinUIContract, 12)] [feature(Feature_ExperimentalApi)]
-runtimeclass PropertyHierarchyDescription : HierarchyDescription
+runtimeclass ChildrenHierarchyDescription : HierarchyDescription
 {
-    PropertyHierarchyDescription();
-    [method_name("CreateInstanceWithKeyPaths")] PropertyHierarchyDescription(String itemKeyPath, String parentKeyPath);
-    String ItemKeyPath;                                    // DependencyProperties (no public identifiers)
-    String ParentKeyPath;
+    ChildrenHierarchyDescription();
+    ChildrenHierarchyDescription(String childrenPath);
+    String ChildrenPath;                                  // DependencyProperty (no public identifier)
 };
 
 // Optional capability of an ICollectionView, like ICollectionViewLiveShaping: the view shows a tree. Its own list is
@@ -199,7 +197,7 @@ interface ICollectionViewHierarchy
 interface ICollectionViewNode
 {
     Object Item { get; };
-    Object Key { get; };                                   // the item's key; null for a duplicate or no key
+    Object Key { get; };                                   // built-in: object identity; custom providers may supply keys
     ICollectionViewNode Parent { get; };                   // null for a root
     IObservableVector<Object> Children { get; };           // ICollectionViewNode, in sort order
     Boolean IsFilterContext { get; };                      // kept only because a descendant passes the filter
@@ -266,7 +264,7 @@ view other consumers share.
 | `PropertyGroupDescription.CompareNameAscending` / `CompareNameDescending` | `GroupDescription.SortDescriptions.Add(new SortDescription("Name", ...))` | Skip | The sort on `Name` reads each group's key once and orders groups by binary search; a static comparer delegate would be slower and adds statics the codegen has no precedent for on an instance class. |
 | `ListCollectionView.GroupBySelector` | A `GroupDescription` subclass | Skip | Covers custom grouping without a delegate call per group; no consumer needs it. |
 | `IsDataInGroupOrder`, `CompositeCollection` | — | Skip | No consumer needs them. |
-| — (WPF views are flat; a tree comes from the data, shown with `HierarchicalDataTemplate`) | `CollectionViewSource.HierarchyDescription`, `ICollectionViewHierarchy` | WinUI-only | The view builds a tree from a flat source by key and parent key, sorted and filtered with the same rules; see "Hierarchy (experimental)". A separate optional interface, as `ICollectionViewLiveShaping` is, so `ICollectionViewShaping` keeps only WPF members (decision 10 under "Design decisions and precedents"). |
+| — (WPF views are flat; a tree comes from the data, shown with `HierarchicalDataTemplate`) | `CollectionViewSource.HierarchyDescription`, `ICollectionViewHierarchy` | WinUI-only | The view shapes existing nested child collections, sorting siblings and retaining filter ancestors; see "Hierarchy (experimental)". This is not WPF or WinUI 2 API parity. A separate optional interface, as `ICollectionViewLiveShaping` is, so `ICollectionViewShaping` keeps only WPF members (decision 10 under "Design decisions and precedents"). |
 | **Source changes, live shaping and incremental loading** | | | |
 | `ListCollectionView` fine-grained `Add` / `Remove` / `Replace` | Incremental updates on **flat and grouped** shaped views | Match | Sort + filter + `CustomSort`, with or without groups. See "Source changes". |
 | `ListCollectionView.AddItemToGroups` / `RemoveItemFromGroups` | Grouped incremental updates | Match | An item joins its bottom-level group at its sorted position; a group it starts is inserted among its siblings (by the group order, else before the first sibling whose first item sorts after it, as WPF's `FindIndex` with a seed); a group it empties is removed. |
@@ -391,6 +389,8 @@ sealed class InitialGroupDescription : GroupDescription
 
 Property names use the same path syntax and resolution as `{Binding Path=...}`, including nested paths
 (`Address.City`). An empty name means the item itself, as in WPF.
+This describes sort/group property names, not `ChildrenHierarchyDescription.ChildrenPath`: that is an explicit,
+nonempty, simplified binding-like accessor, not a promise of full binding-path syntax or API parity.
 
 ## Behavior
 
@@ -614,8 +614,9 @@ Property names use the same path syntax and resolution as `{Binding Path=...}`, 
      `ListCollectionView` (see "Architecture" below).
    - A new `CollectionView` subclass would need a `KnownTypeIndex` and metadata-table changes: framework views are
      `DependencyObject`s activated by type index, so a C++-only subclass cannot be created.
-7. **Property paths use the framework's `PropertyPathListener`**, the same way `GroupedDataCollectionView` resolves
+7. **Sort/group property paths use the framework's `PropertyPathListener`**, the same way `GroupedDataCollectionView` resolves
    `ItemsPath` (`GroupedDataCollectionView_Partial.cpp:302-323`). Paths therefore resolve exactly like `{Binding}`.
+   `ChildrenPath` has the narrower simplified binding-like accessor contract described under "Hierarchy".
 8. **Rebuild on descriptor change** copies `OnIsSourceGroupedChanged` → `EnsureView`
    (`CollectionViewSource_Partial.cpp:73`, `:122`), but only to start shaping a view that cannot shape. Otherwise
    the shaped view is reshaped in place, including when grouping starts or stops.
@@ -821,15 +822,22 @@ WinUI classes and keep their names.
 
 ## Hierarchy (experimental)
 
-The view builds trees. A `CollectionViewSource.HierarchyDescription` (`PropertyHierarchyDescription { ItemKeyPath,
-ParentKeyPath }`) turns the flat source into a tree: an item whose `ParentKeyPath` value equals another item's
-`ItemKeyPath` value is its child. The view answers `ICollectionViewHierarchy`; its roots are `CollectionNodes` and each
-node is an `ICollectionViewNode` (see "API sketch"). WPF has no counterpart.
+The view shapes an existing tree. Set `CollectionViewSource.Source` to the roots, whose items already expose
+nested child collections, and set `HierarchyDescription` to `new ChildrenHierarchyDescription { ChildrenPath = "Children" }`
+or `new ChildrenHierarchyDescription("Children")`. The default constructor supports markup and property initialization;
+it does not infer a path. `ChildrenPath` must be explicitly set and nonempty. This is a simplified binding-like
+accessor, not WPF or WinUI 2 API parity or a full binding expression. Every item type, including leaves, must expose
+the configured path. Heterogeneous trees require a common path or application-owned model adapters.
+
+The view answers `ICollectionViewHierarchy`; its roots are `CollectionNodes` and each node is an
+`ICollectionViewNode` (see "API sketch"). Discovery may be eager, including descendants of collapsed rows.
+Expansion belongs to the consumer, not the view: ordinary `ICollectionView` enumeration, Count/Size, indexing
+and currency retain the **full shaped pre-order**, including descendants hidden by a TableView collapse.
 
 ```xml
 <CollectionViewSource x:Name="Processes" IsLiveSortingRequested="True">
   <CollectionViewSource.HierarchyDescription>
-    <PropertyHierarchyDescription ItemKeyPath="Pid" ParentKeyPath="ParentPid"/>
+    <ChildrenHierarchyDescription ChildrenPath="Children"/>
   </CollectionViewSource.HierarchyDescription>
 </CollectionViewSource>
 <ListView ItemsSource="{x:Bind Processes.View}"/>   <!-- every node, depth first -->
@@ -837,28 +845,29 @@ node is an `ICollectionViewNode` (see "API sketch"). WPF has no counterpart.
 
 | Rule | Behavior |
 |---|---|
-| Keys | Read once per item with the view's property path reader. Typed: `Int32` 5 ≠ `Int64` 5, strings ordinal, `Guid` by value, other objects by identity. A null or empty parent key, or one no item has, makes a root. |
-| Filter | A node is kept if it matches or a descendant matches; kept non-matching ancestors are `IsFilterContext` and stay in the view (its list, `CollectionNodes`, `Children`) by design, so a match is shown under its path. The key index covers the unfiltered source, so a filtered-out parent never orphans its children. |
-| Sort | `SortDescriptions`/`CustomSort` order every sibling list, roots included; ties in source order. |
+| Input and path errors | `Source` contains roots, not every item flattened together. The configured path must resolve on every item, including leaves. A missing/invalid path or a noncollection value is an error; a successfully resolved null or empty child collection is a leaf. There is no implicit `Children` convention or selector fallback. |
+| Identity | Built-in nodes are identified by their actual item objects, not an application ID property. Surviving objects retain expansion intent across `Refresh()`, sort and filter; a new object with an equal application ID does not inherit it. Custom hierarchy providers may still supply their own node keys. |
+| Filter | A node is kept if it matches or a descendant matches; kept non-matching ancestors are `IsFilterContext` and stay in the view (its list, `CollectionNodes`, `Children`) by design, so a match is shown under its path. |
+| Sort | `SortDescriptions`/`CustomSort` order every sibling list, roots included; ties follow source sibling order. The view never reorders the source roots or child collections. |
 | Grouping | Not with a hierarchy in V1. The second rule is refused before it is added (`InvalidOperationException`): a `GroupDescription` is not added, a `HierarchyDescription` on a grouping `CollectionViewSource` is undone, and a view whose `CollectionViewSource` declares both is never created half-attached. `CanGroup` is false while a hierarchy is set; `CanBuildHierarchy` is false while grouping. Each raises `PropertyChanged` when it changes; `CanBuildHierarchy` only once something has read it, so a view that only groups raises nothing new. |
 | Other views | A `CollectionViewSource` whose `View` does not answer `ICollectionViewHierarchy`, or whose `CanBuildHierarchy` is false, throws `InvalidOperationException` for a non-null `HierarchyDescription`, as for the other rules (see "Precedence" under "Behavior"). |
 | The view's list | Every kept node, depth first (pre-order), context nodes included; read-only. |
-| Source changes | Add, Remove and Replace update the tree in place: a node and its subtree move as one; a removed parent's children become roots and are adopted again when the key returns. A Replace with the same keys updates in place; a same-object Replace raises `ItemChanged` on the flat list (a refresh, as a flat view does). Changes are published per vector (node lists first, then the flat list; a node arrives with its subtree complete), so a node-list handler must not expect the view's own list to have changed yet. App code runs before anything is published, a `CustomSort` included (it is run on the new item's siblings first): a change it fails is not applied, and the recompute that follows keeps the previous output if it fails too. One source change raises at most 64 rows of fine-grained flat-list changes; once its running total passes 64 the rest is one `Reset` (a consumer may see some inserts, then the `Reset`). Likewise, adding the missing parent of more than 64 roots moves them under it with one `Reset` of `CollectionNodes`, not a removal per root. A node whose parent changes (orphaned or adopted) raises `PropertyChanged("Parent")`. |
-| Live shaping | A live sort moves the node (with its subtree) among its siblings; a live filter change brings context ancestors in or out. A change to an item's key or parent key is seen on `Replace`/`Refresh()`, not live. |
-| Bad data | Never throws: a later duplicate key is a root that cannot be a parent, and its node's `Key` is null (only the owner reports the key, so a consumer that keys rows by `Key` never takes the duplicate for the owner); an item without a key (null or empty) also has a null `Key`, so in V1 a consumer cannot tell "no key" from "duplicate"; the member of a cycle that comes first in the source becomes a root. Logged once per recompute (binding debug output and a `CollectionViewHierarchyDataError` trace). A change that touches a duplicate owner or a cycle recomputes. |
-| Recompute | `Refresh()`, a rule or description change, or a source `Reset`: one `Reset` on the flat list and on `CollectionNodes`; node objects are new. The old nodes are inert: each is detached first (`HasChildren` false, `Parent` null, without `PropertyChanged`), then its `Children` list empties and raises a `Reset` (after the roots' `Reset`, so a consumer that rebuilt from the new roots has already let go of them). `CollectionNodes` is one object for the view's lifetime (null while flat), and `PropertyChanged("CollectionNodes")` precedes the `Reset` when the hierarchy is turned on or off; turning it off, the view keeps its tree until the new output is computed (for grouping, until the groups are in place), so a recompute that fails keeps the tree, as it keeps any previous output. |
+| Source changes | Observable root and child collection changes update the shaped tree. Removing a parent removes its subtree from the view; children do not become roots automatically. A notified replacement along `ChildrenPath` is observed and subscriptions follow the new collection, even when live sorting and filtering are disabled. Populated-subtree additions, complex subtree replacements and notified path replacements use a full recompute so filter/comparer failures cannot publish only part of the change. Notification-handler failures are reported after synchronization finishes. Non-notifying changes require `Refresh()`. |
+| Live shaping | A live sort moves the node with its subtree among siblings; a live filter change brings context ancestors in or out. Item properties used by sort/filter follow the existing live-shaping flags and property lists. Structural child collection/path observation is independent of those flags. |
+| Bad data | The built-in nested input is a strict tree: duplicate item references (including one object under multiple parents), cycles and null items are rejected, not promoted to roots or silently dropped. Equal application IDs on distinct objects are not duplicate references. |
+| Recompute | `Refresh()`, rule/description changes and source `Reset` recompute the shaped tree. Expansion intent follows surviving item objects even if public node wrappers are rebuilt; replacing an item by a new equal-ID object does not restore its expansion. `CollectionNodes` remains the root-node result (null while flat), not the ordinary view's root-only replacement. A failed recompute keeps the previous output. |
 
 The CVS sets its `HierarchyDescription` object itself on the view (not a copy), and a description can be shared, as a
 `GroupDescription` can: one instance on several `CollectionViewSource`s (in code or as a markup resource) builds each
-view's tree, and a key path change rebuilds every view that holds it, including a view its `CollectionViewSource` has
-replaced, then raises `PropertyChanged` (`ItemKeyPath` or `ParentKeyPath`; `HierarchyDescription` implements
+view's tree, and a `ChildrenPath` change rebuilds every view that holds it, including a view its `CollectionViewSource` has
+replaced, then raises `PropertyChanged` (`ChildrenPath`; `HierarchyDescription` implements
 `INotifyPropertyChanged`, as `GroupDescription` does, so an app's view can follow it). Every view is told even if one
 fails to rebuild; the first failure is returned after. As for `CustomSort`, the CVS reads the view's description only
 while it has one or gave the view one, and clearing its own clears the view's only if it came from the CVS.
 
-Engine: one native node per source item (`VectorCollectionView_Hierarchy.cpp`, `_HierarchyInternal.h`): key and
-parent-key maps, waiting orphans by parent key, sorted kept-children lists, kept-subtree counts for pre-order index
-math, and filter counts for context. Public nodes and their `Children` lists are created on first read and held
+Engine (`VectorCollectionView_Hierarchy.cpp`, `_HierarchyInternal.h`): discover roots and nested collections,
+track item-object identity and structural subscriptions, shape sibling lists, and compute pre-order and
+ancestor-filter context. Public nodes and their `Children` lists are created on first read and held
 weakly by the store: one nobody references is released, and the next read makes a new node object (the same `Children`
 list while that is referenced). `HasChildren` (raising `PropertyChanged("HasChildren")` when it changes) tells a consumer
 whether to draw a chevron without making the `Children` list (a consumer of an app view's nodes that lack
@@ -871,10 +880,12 @@ without making node objects, and reports a node's `HasChildren` change by positi
 is in (see "Private node-batch ABI" under "Known risks"). It knows no consumer: a control keys and lays out the nodes
 itself.
 
-Performance (fre, VM, 100k items as 10k roots × 9 children, `CollectionViewHierarchyBenchmarks`): building the view
-takes 889 ms. A WPR profile of that build puts the engine's own code at ~3% of samples; the per-item key reads (two
-`ICustomPropertyProvider` reads through the property path reader, boxed keys, GC) dominate, so a faster load needs a
-cheaper shared key reader, not tree changes.
+An app view may continue to implement `ICollectionViewHierarchy` and supply `ICollectionViewNode` objects with
+provider-defined `Key` values. That extensibility contract is unchanged; the strict nested-input rules describe
+the built-in `ChildrenHierarchyDescription`, not a restriction on custom provider keys. No selector API,
+parent-key adapter, asynchronous child loading or application-key expansion restoration is introduced.
+
+Previous hierarchy timings measured the removed key/parent-key input and do not characterize this design.
 
 TableView shows this view as tree rows; see the
 [TableView dev spec](TabularControls/TableView-dev-spec.md#tree-rows).
@@ -1030,8 +1041,8 @@ TableView: see its [dev spec](TabularControls/TableView-dev-spec.md#collectionvi
 
 - Key-selector delegates. The `CustomSort` comparer covers C++ and AOT callers.
 - `GroupNames` in markup is supported; nested groups in ListView / GridView (they show the first level) are not.
-- **Hierarchy V2**: grouping of roots, a children-path description, live reparenting, delegate key selectors (see
-  [Hierarchy](#hierarchy-experimental)).
+- **Hierarchy extensions**: grouping of roots, selector APIs, parent-key adapters, asynchronous child loading and
+  application-key state restoration are not included (see [Hierarchy](#hierarchy-experimental)).
 - **`ItemCollection` shaping** (`ItemsControl.Items.SortDescriptions` and friends, as WPF's `ItemCollection`): a separate
   proposal.
 - **Editing** (`IEditableCollectionView`, `NewItemPlaceholder`): not supported; it would be a separate optional
@@ -1177,10 +1188,9 @@ TableView: see its [dev spec](TabularControls/TableView-dev-spec.md#collectionvi
   change, rerun `dxaml\xcp\runcodegen.cmd` and keep all of its output (the IDL in
   `microsoft.ui.xaml.coretypes2.idl`, `winrtgeneratedclasses/*.g.h/.g.cpp`, `Factories.g.cpp`, `synonyms.g.h`,
   `Aggregate.g.cpp` and the index tables); do not edit generated files by hand.
-- Stable XBF and event indexes are append-only; existing entries never move. In use by this API: types 984-990
-  (`GroupDescription` to `PropertyHierarchyDescription`), properties 2476-2494
-  (`CollectionViewSource_GroupDescriptions` to `PropertyHierarchyDescription_ParentKeyPath`), events 340-342
-  (`CollectionViewSource_Filter`, `GroupDescription_PropertyChanged`, `HierarchyDescription_PropertyChanged`).
+- Stable XBF and event indexes are append-only; existing entries never move. Removed experimental type/property
+  entries remain tombstones; `ChildrenHierarchyDescription` and `ChildrenPath` append new entries rather than
+  reusing the removed key/parent-key entries. Consult the generated diff for the exact inventory.
 - Reference documentation (`packaging/Intellisense`) is generated when the API is promoted.
 
 Hand-written files: `CollectionViewSource_Partial.h/.cpp` (`EnsureView`), `CollectionViewSource_Shaping.cpp`
@@ -1191,7 +1201,7 @@ failure containment, in the named namespace `DirectUI::ShapingEngine`), `VectorC
 `VectorCollectionView_LiveShaping.cpp` (live shaping), `VectorCollectionView_Currency.cpp` (currency of a shaped view),
 `VectorCollectionView_Hierarchy.cpp` and `VectorCollectionView_HierarchyInternal.h` (the hierarchy engine and its
 nodes), `PropertyGroupDescription_Partial.h` (group order), `HierarchyDescription_Partial.h` and
-`PropertyHierarchyDescription_Partial.h`, `CollectionViewLiveShapingProperties.h` (the `Live*Properties`
+`ChildrenHierarchyDescription_Partial.h`, `CollectionViewLiveShapingProperties.h` (the `Live*Properties`
 collections), `CollectionViewManager.h/.cpp` (`GetViewRecord`), `CollectionViewRefreshDeferral.h`, the private
 `dxaml\xcp\dxaml\idl\com\microsoft.ui.xaml.collectionviewnodebatch-private.idl` (see "Private node-batch ABI" under
 "Known risks"), `ShapingDescriptionOwners.h` (the views a shared description tells of its changes), and
@@ -1206,7 +1216,7 @@ collections), `CollectionViewManager.h/.cpp` (`GetViewRecord`), `CollectionViewR
 | `MoCoGroupingIntegrationTests` (`ListViewFollowsCollectionViewSourceGrouping`, `GridViewFollowsCollectionViewSourceGrouping`) | `dxaml/test/native/external/controls/moco` | ListView and GridView follow grouping on, regroup and off with the same `ItemsSource`. |
 | `CollectionViewCoverageIntegrationTests` | `dxaml/test/native/external/framework/collections` | The custom property provider, currency and incremental-loading contracts of views and groups. |
 | `TableViewViewEngineTests` (`TableView_ViewEngine_APITests.cs`) | `controls/dev/TableView/APITests` | Random source operations, rule changes, refreshes and live edits compared with a fresh view; re-entrancy and app code that throws; factory views; leaks; incremental loading through a filter; mixed key types; live ticks; currency. |
-| `CollectionViewHierarchyTests` (`CollectionViewSource_Hierarchy_APITests.cs`) | same | Every rule under "Hierarchy (experimental)": keys, bad data, filter context, sort, grouping exclusivity, incremental changes (with a fuzz test), live shaping, node lifetime and notifications, shared descriptions. |
+| `CollectionViewHierarchyTests` (`CollectionViewSource_Hierarchy_APITests.cs`) | same | Hierarchy regression suite; migrate coverage to nested input, strict validation, child/path observation, full shaped pre-order, filter context, sibling sort, object identity, grouping exclusivity and shared descriptions. |
 | `CollectionViewPerfBenchmarks` (`TableView_PerfBenchmarks_APITests.cs`), `CollectionViewHierarchyBenchmarks` (`CollectionViewSource_Hierarchy_APITests.cs`) | same | The benchmarks under "Performance" (`Ignore=True`). |
 
 ## Remaining work before leaving experimental

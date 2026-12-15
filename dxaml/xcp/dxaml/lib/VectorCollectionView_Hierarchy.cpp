@@ -2,21 +2,517 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 //  Abstract:
-//      Hierarchy in a CollectionView (ICollectionViewHierarchy): a tree built from a flat source by key and parent key
-//      (PropertyHierarchyDescription), sorted per sibling list and filtered with the ancestors of matches kept as
+//      Hierarchy in a CollectionView (ICollectionViewHierarchy): roots and existing child collections
+//      (ChildrenHierarchyDescription), sorted per sibling list and filtered with the ancestors of matches kept as
 //      context. The view's own list is every kept node in pre-order. See
 //      docs\design-notes\CollectionViewSourceShaping.md.
 
 #include "precomp.h"
 #include "VectorCollectionView_HierarchyInternal.h"
 #include "HierarchyDescription.g.h"
-#include "PropertyHierarchyDescription.g.h"
+#include "ChildrenHierarchyDescription.g.h"
+#include "CollectionViewManager.h"
 #include "DebugOutput.h"
 #include <XStringUtils.h>
 #include <XamlTraceLogging.h>
+#include <unordered_set>
 
 using namespace DirectUI;
 using namespace DirectUI::ShapingEngine;
+
+// Adapts the app's nested collections to the shaping engine's private source positions. Parentage is captured
+// directly from collection membership; no application keys or second application-maintained list are involved.
+class DirectUI::ShapingEngine::HierarchySource final : public std::enable_shared_from_this<HierarchySource>
+{
+    struct Observation final : IPropertyPathListenerHost, std::enable_shared_from_this<Observation>
+    {
+        std::weak_ptr<HierarchySource> owner;
+        TrackerPtrVector<PropertyPathListener> listeners;
+        TrackerPtrVector<wfc::IVector<IInspectable*>> collections;
+        ctl::EventPtr<VectorChangedEventCallback> changed;
+        bool connecting = true;
+
+        ~Observation()
+        {
+            if (!listeners.Empty())
+            {
+                listeners.Begin()->Get()->ClearOwner();
+            }
+            if (changed && !collections.Empty())
+            {
+                auto collection = collections.Begin()->GetSafeReference();
+                auto observable = collection.AsOrNull<wfc::IObservableVector<IInspectable*>>();
+                if (observable)
+                {
+                    IGNOREHR(changed.DetachEventHandler(observable.Get()));
+                }
+            }
+        }
+
+        _Check_return_ HRESULT GetTraceString(_Outptr_result_z_ const WCHAR** value) override
+        {
+            *value = L"ChildrenPath";
+            return S_OK;
+        }
+
+        _Check_return_ HRESULT SourceChanged() override
+        {
+            auto keepAlive = shared_from_this();
+            if (!connecting)
+            {
+                if (auto source = owner.lock())
+                {
+                    source->Invalidate(true);
+                    IFC_RETURN(source->Changed());
+                }
+            }
+            return S_OK;
+        }
+
+        void ReferenceTrackerWalk(EReferenceTrackerWalkType type)
+        {
+            listeners.ReferenceTrackerWalk(type);
+            collections.ReferenceTrackerWalk(type);
+        }
+    };
+
+public:
+    explicit HierarchySource(VectorCollectionView* view) : m_view(view) {}
+
+    _Check_return_ HRESULT Initialize(HSTRING path)
+    {
+        IFC_RETURN(m_path.Set(path));
+        ctl::ComPtr<InternalList> items;
+        IFC_RETURN(ctl::ComObject<InternalList>::CreateInstance(items.ReleaseAndGetAddressOf()));
+        m_storage.Append(items.Get());
+        m_items = items.Get();
+        return S_OK;
+    }
+
+    wfc::IVector<IInspectable*>* Items() const { return m_items; }
+    bool IsUpdating() const { return m_updating; }
+    void Invalidate(bool reset = false)
+    {
+        m_pending = true;
+        m_reset = m_reset || reset;
+    }
+
+    _Check_return_ HRESULT ParentOf(IInspectable* item, IInspectable** parent) const
+    {
+        *parent = nullptr;
+        ctl::ComPtr<IUnknown> identity;
+        IFC_RETURN(ctl::do_query_interface(identity, item));
+        auto found = m_parents.find(identity.Get());
+        if (found != m_parents.end())
+        {
+            *parent = found->second;
+            ctl::addref_interface(*parent);
+        }
+        return S_OK;
+    }
+
+    bool UsesPath(HSTRING path) const
+    {
+        INT32 result = 1;
+        return SUCCEEDED(WindowsCompareStringOrdinal(m_path.Get(), path, &result)) && result == 0;
+    }
+
+    void ReferenceTrackerWalk(EReferenceTrackerWalkType type)
+    {
+        m_storage.ReferenceTrackerWalk(type);
+        for (auto const& observer : m_observers)
+        {
+            observer->ReferenceTrackerWalk(type);
+        }
+    }
+
+    _Check_return_ HRESULT RecordChange(wfc::IVector<IInspectable*>* collection, wfc::IVectorChangedEventArgs* args)
+    {
+        wfc::CollectionChange change;
+        IFC_RETURN(args->get_CollectionChange(&change));
+        if (change == wfc::CollectionChange_Reset)
+        {
+            m_reset = true;
+        }
+        if (change == wfc::CollectionChange_ItemChanged)
+        {
+            UINT index = 0;
+            ctl::ComPtr<IInspectable> item;
+            ctl::ComPtr<IUnknown> identity;
+            IFC_RETURN(args->get_Index(&index));
+            IFC_RETURN(collection->GetAt(index, item.ReleaseAndGetAddressOf()));
+            if (item)
+            {
+                IFC_RETURN(ctl::do_query_interface(identity, item.Get()));
+                m_replaced.insert(identity.Get());
+            }
+        }
+        return S_OK;
+    }
+
+    _Check_return_ HRESULT Changed(wfc::IVector<IInspectable*>* collection = nullptr, wfc::IVectorChangedEventArgs* args = nullptr)
+    {
+        auto keepAlive = shared_from_this();
+        auto peg = ctl::try_make_autopeg(m_view);
+        if (peg)
+        {
+            IFC_RETURN(m_view->CheckThread());
+            if (args)
+            {
+                IFC_RETURN(RecordChange(collection, args));
+            }
+            if (m_updating)
+            {
+                m_pending = true;
+            }
+            else
+            {
+                IFC_RETURN(m_view->OnHierarchySourceChanged());
+            }
+        }
+        return S_OK;
+    }
+
+    _Check_return_ HRESULT Update(bool publish)
+    {
+        if (m_updating)
+        {
+            return S_OK;
+        }
+        auto keepAlive = shared_from_this();
+        m_updating = true;
+        auto done = wil::scope_exit([&]() noexcept { m_updating = false; });
+        HRESULT notificationFailure = S_OK;
+        auto publishChange = [&](wfc::CollectionChange change, UINT index) -> HRESULT
+        {
+            IFC_RETURN(m_view->ProcessHierarchySourceChange(change, index, &notificationFailure));
+            return S_OK;
+        };
+        for (UINT attempt = 0; attempt < 16; ++attempt)
+        {
+            m_pending = false;
+            std::vector<ctl::ComPtr<IInspectable>> items;
+            std::unordered_map<IUnknown*, IInspectable*> parents;
+            std::vector<std::shared_ptr<Observation>> observers;
+            HRESULT hr = S_OK;
+            {
+                BusyScope busy(m_view->m_shapeBusyDepth);
+                hr = Read(items, parents, observers);
+            }
+            if (m_pending)
+            {
+                continue;
+            }
+            IFC_RETURN(hr);
+            if (!m_view->HasHierarchyDescription())
+            {
+                IFC_RETURN(notificationFailure);
+                return S_OK;
+            }
+
+            auto previousParents = std::move(m_parents);
+            auto replaced = std::exchange(m_replaced, {});
+            bool reset = std::exchange(m_reset, false);
+            m_parents = std::move(parents);
+            {
+                BusyScope busy(m_view->m_shapeBusyDepth);
+                {
+                    AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
+                    m_observers.swap(observers);
+                }
+                observers.clear();
+            }
+            if (!m_view->HasHierarchyDescription())
+            {
+                IFC_RETURN(notificationFailure);
+                return S_OK;
+            }
+            UINT size = 0;
+            IFC_RETURN(m_items->get_Size(&size));
+            if (publish && !reset)
+            {
+                UINT added = 0;
+                for (auto const& entry : m_parents)
+                {
+                    if (previousParents.find(entry.first) == previousParents.end() && ++added > 1)
+                    {
+                        // Validate a populated subtree before publishing any of its nodes.
+                        reset = true;
+                        break;
+                    }
+                }
+            }
+            for (auto identity : replaced)
+            {
+                if (previousParents.find(identity) == previousParents.end())
+                {
+                    // A replacement that changes a whole subtree needs one complete plan before publication.
+                    UINT differences = 0;
+                    if (size == items.size())
+                    {
+                        for (UINT i = 0; i < size && differences < 2; ++i)
+                        {
+                            ctl::ComPtr<IInspectable> current;
+                            IFC_RETURN(m_items->GetAt(i, current.ReleaseAndGetAddressOf()));
+                            differences += current.Get() != items[i].Get();
+                        }
+                    }
+                    reset = reset || size != items.size() || differences > 1;
+                    break;
+                }
+            }
+            if (!publish)
+            {
+                IFC_RETURN(m_items->ReplaceAll(items));
+            }
+            else if (reset || (size > items.size() ? size - items.size() : items.size() - size) > HierarchyStore::c_maxFlatEvents)
+            {
+                IFC_RETURN(m_items->ReplaceAll(items));
+                IFC_RETURN(publishChange(wfc::CollectionChange_Reset, 0));
+            }
+            else
+            {
+                // Preserve Replace as one planned change: a failing filter/comparer must not publish the old
+                // item's removal before the replacement has been validated.
+                if (size == items.size())
+                {
+                    UINT replacement = size;
+                    for (UINT i = 0; i < size; ++i)
+                    {
+                        ctl::ComPtr<IInspectable> current;
+                        IFC_RETURN(m_items->GetAt(i, current.ReleaseAndGetAddressOf()));
+                        if (current.Get() != items[i].Get())
+                        {
+                            if (replacement != size)
+                            {
+                                replacement = size;
+                                break;
+                            }
+                            replacement = i;
+                        }
+                    }
+                    if (replacement != size)
+                    {
+                        ctl::ComPtr<IInspectable> current;
+                        ctl::ComPtr<IUnknown> oldIdentity;
+                        ctl::ComPtr<IUnknown> newIdentity;
+                        IFC_RETURN(m_items->GetAt(replacement, current.ReleaseAndGetAddressOf()));
+                        IFC_RETURN(ctl::do_query_interface(oldIdentity, current.Get()));
+                        IFC_RETURN(ctl::do_query_interface(newIdentity, items[replacement].Get()));
+                        if (m_parents.find(oldIdentity.Get()) == m_parents.end() &&
+                            previousParents.find(newIdentity.Get()) == previousParents.end())
+                        {
+                            IFC_RETURN(m_items->StorageCollection::SetAt(replacement, items[replacement].Get()));
+                            IFC_RETURN(publishChange(wfc::CollectionChange_ItemChanged, replacement));
+                            if (!IsCurrent())
+                            {
+                                IFC_RETURN(notificationFailure);
+                                return S_OK;
+                            }
+                        }
+                    }
+                }
+                // Removing descendants before their parents avoids temporarily promoting removed subtrees.
+                for (UINT i = size; i > 0; --i)
+                {
+                    ctl::ComPtr<IInspectable> item;
+                    ctl::ComPtr<IUnknown> identity;
+                    IFC_RETURN(m_items->GetAt(i - 1, item.ReleaseAndGetAddressOf()));
+                    IFC_RETURN(ctl::do_query_interface(identity, item.Get()));
+                    if (m_parents.find(identity.Get()) == m_parents.end())
+                    {
+                        IFC_RETURN(m_items->StorageCollection::RemoveAt(i - 1));
+                        IFC_RETURN(publishChange(wfc::CollectionChange_ItemRemoved, i - 1));
+                        if (!IsCurrent())
+                        {
+                            IFC_RETURN(notificationFailure);
+                            return S_OK;
+                        }
+                    }
+                }
+                for (UINT i = 0; i < items.size(); ++i)
+                {
+                    UINT position = 0;
+                    BOOLEAN found = FALSE;
+                    UINT currentSize = 0;
+                    IFC_RETURN(m_items->get_Size(&currentSize));
+                    if (i < currentSize)
+                    {
+                        ctl::ComPtr<IInspectable> current;
+                        IFC_RETURN(m_items->GetAt(i, current.ReleaseAndGetAddressOf()));
+                        if (current.Get() == items[i].Get())
+                        {
+                            found = TRUE;
+                            position = i;
+                        }
+                    }
+                    if (!found)
+                    {
+                        IFC_RETURN(m_items->IndexOf(items[i].Get(), &position, &found));
+                    }
+                    if (found && position != i)
+                    {
+                        IFC_RETURN(m_items->StorageCollection::RemoveAt(position));
+                        IFC_RETURN(publishChange(wfc::CollectionChange_ItemRemoved, position));
+                        if (!IsCurrent())
+                        {
+                            IFC_RETURN(notificationFailure);
+                            return S_OK;
+                        }
+                        found = FALSE;
+                    }
+                    if (!found)
+                    {
+                        IFC_RETURN(m_items->StorageCollection::InsertAt(i, items[i].Get()));
+                        IFC_RETURN(publishChange(wfc::CollectionChange_ItemInserted, i));
+                        if (!IsCurrent())
+                        {
+                            IFC_RETURN(notificationFailure);
+                            return S_OK;
+                        }
+                    }
+                    else
+                    {
+                        ctl::ComPtr<IUnknown> identity;
+                        IFC_RETURN(ctl::do_query_interface(identity, items[i].Get()));
+                        auto previous = previousParents.find(identity.Get());
+                        if (previous != previousParents.end() &&
+                            (previous->second != m_parents.at(identity.Get()) || replaced.find(identity.Get()) != replaced.end()))
+                        {
+                            IFC_RETURN(publishChange(wfc::CollectionChange_ItemChanged, i));
+                            if (!IsCurrent())
+                            {
+                                IFC_RETURN(notificationFailure);
+                                return S_OK;
+                            }
+                        }
+                    }
+                }
+            }
+            m_items->ReleaseParked();
+            if (!m_pending)
+            {
+                IFC_RETURN(notificationFailure);
+                return S_OK;
+            }
+        }
+        IFC_RETURN(InvalidSource(L"Children collections kept changing while their hierarchy was being read."));
+        return S_OK;
+    }
+
+private:
+    bool IsCurrent() const
+    {
+        return m_view->HasHierarchyDescription() && m_view->m_spHierarchySource.get() == this;
+    }
+
+    static _Check_return_ HRESULT InvalidSource(const WCHAR* message)
+    {
+        IFC_RETURN(ErrorHelper::OriginateError(E_INVALIDARG, static_cast<UINT>(wcslen(message)), message));
+        return S_OK;
+    }
+
+    _Check_return_ HRESULT Read(
+        std::vector<ctl::ComPtr<IInspectable>>& items,
+        std::unordered_map<IUnknown*, IInspectable*>& parents,
+        std::vector<std::shared_ptr<Observation>>& observers)
+    {
+        struct Frame
+        {
+            ctl::ComPtr<wfc::IVector<IInspectable*>> collection;
+            ctl::ComPtr<IInspectable> parent;
+            UINT index = 0;
+        };
+        std::vector<Frame> stack;
+        stack.push_back({ m_view->m_tpSourceList.Get(), nullptr, 0 });
+        while (!stack.empty())
+        {
+            auto& frame = stack.back();
+            UINT size = 0;
+            IFC_RETURN(frame.collection->get_Size(&size));
+            if (frame.index == size)
+            {
+                stack.pop_back();
+                continue;
+            }
+            ctl::ComPtr<IInspectable> item;
+            ctl::ComPtr<IUnknown> identity;
+            IFC_RETURN(frame.collection->GetAt(frame.index++, item.ReleaseAndGetAddressOf()));
+            if (!item)
+            {
+                IFC_RETURN(InvalidSource(L"A hierarchy item must not be null."));
+            }
+            IFC_RETURN(ctl::do_query_interface(identity, item.Get()));
+            if (!parents.emplace(identity.Get(), frame.parent.Get()).second)
+            {
+                IFC_RETURN(InvalidSource(L"A hierarchy must be a tree: an item cannot occur twice or contain an ancestor."));
+            }
+            items.push_back(item);
+
+            auto observer = std::make_shared<Observation>();
+            observer->owner = shared_from_this();
+            PropertyPathParser parser;
+            IFC_RETURN(parser.SetSource(m_path.GetRawBuffer(nullptr), nullptr));
+            ctl::ComPtr<PropertyPathListener> listener;
+            IFC_RETURN(ctl::make<PropertyPathListener>(observer.get(), &parser, true, false, &listener));
+            observer->listeners.Append(listener.Get());
+            IFC_RETURN(listener->SetSource(item.Get()));
+            if (!listener->FullPathExists())
+            {
+                IFC_RETURN(InvalidSource(L"ChildrenPath does not resolve on a hierarchy item."));
+            }
+            ctl::ComPtr<IInspectable> children;
+            IFC_RETURN(listener->GetValue(children.ReleaseAndGetAddressOf()));
+            observer->connecting = false;
+            observers.push_back(observer);
+            if (children)
+            {
+                if (!ctl::is<wfc::IIterable<IInspectable*>>(children.Get()) &&
+                    !ctl::is<xaml_interop::IBindableIterable>(children.Get()) &&
+                    !ctl::is<wfc::IVector<IInspectable*>>(children.Get()) &&
+                    !ctl::is<xaml_interop::IBindableVector>(children.Get()))
+                {
+                    IFC_RETURN(InvalidSource(L"ChildrenPath must return a collection or null."));
+                }
+                ctl::ComPtr<wfc::IVector<IInspectable*>> collection;
+                IFC_RETURN(CollectionViewManager::GetVectorFromSource(children.Get(), collection.ReleaseAndGetAddressOf()));
+                observer->collections.Append(collection.Get());
+                auto observable = collection.AsOrNull<wfc::IObservableVector<IInspectable*>>();
+                if (observable)
+                {
+                    std::weak_ptr<Observation> weak = observer;
+                    IFC_RETURN(observer->changed.AttachEventHandler(observable.Get(),
+                        [weak](wfc::IObservableVector<IInspectable*>* sender, wfc::IVectorChangedEventArgs* args) -> HRESULT
+                        {
+                            if (auto current = weak.lock())
+                            {
+                                if (auto source = current->owner.lock())
+                                {
+                                    ctl::ComPtr<wfc::IVector<IInspectable*>> collection;
+                                    IFC_RETURN(ctl::do_query_interface(collection, sender));
+                                    IFC_RETURN(source->Changed(collection.Get(), args));
+                                }
+                            }
+                            return S_OK;
+                        }));
+                }
+                stack.push_back({ collection, item, 0 });
+            }
+        }
+        return S_OK;
+    }
+
+    VectorCollectionView* m_view;
+    wrl_wrappers::HString m_path;
+    TrackerPtrVector<InternalList> m_storage;
+    InternalList* m_items = nullptr;
+    std::unordered_map<IUnknown*, IInspectable*> m_parents;
+    std::unordered_set<IUnknown*> m_replaced;
+    std::vector<std::shared_ptr<Observation>> m_observers;
+    bool m_updating = false;
+    bool m_pending = false;
+    bool m_reset = false;
+};
 
 namespace
 {
@@ -1099,6 +1595,54 @@ void HierarchyStore::DetachProjections(bool isRaised)
         m_freeProjections.push_back(slot);
         DetachRefs(refs, isRaised);
     }
+}
+
+_Check_return_ HRESULT HierarchyStore::AdoptProjections(HierarchyStore& previous)
+{
+    for (NodeId oldId = 0; oldId < previous.nodes.size(); ++oldId)
+    {
+        auto& oldNode = previous.nodes[oldId];
+        auto found = owners.find(oldNode.key);
+        if (oldNode.projectionSlot == c_noTrackerSlot || found == owners.end())
+        {
+            continue;
+        }
+        const NodeId id = found->second;
+        const UINT slot = EnsureProjectionSlot(id);
+        m_projections[slot] = std::exchange(previous.m_projections[oldNode.projectionSlot], ProjectionRefs());
+        oldNode.projectionSlot = c_noTrackerSlot;
+        if (auto projection = LiveProjection(id))
+        {
+            ctl::ComPtr<IInspectable> item;
+            ctl::ComPtr<IInspectable> key;
+            IFC_RETURN(GetItem(id, item.ReleaseAndGetAddressOf()));
+            IFC_RETURN(GetKey(id, key.ReleaseAndGetAddressOf()));
+            IFC_RETURN(projection->Initialize(shared_from_this(), id, item.Get(), key.Get(), !nodes[id].isMatch));
+        }
+        if (auto children = LiveChildren(id))
+        {
+            children->Bind(shared_from_this(), id);
+        }
+    }
+    return S_OK;
+}
+
+_Check_return_ HRESULT HierarchyStore::NotifyRetainedProjections()
+{
+    for (NodeId id = 0; id < nodes.size(); ++id)
+    {
+        if (auto projection = LiveProjection(id))
+        {
+            IFC_RETURN(projection->RaisePropertyChanged(L"Parent"));
+            IFC_RETURN(projection->RaisePropertyChanged(L"HasChildren"));
+            IFC_RETURN(projection->RaisePropertyChanged(L"IsFilterContext"));
+        }
+        if (auto children = LiveChildren(id))
+        {
+            IFC_RETURN(children->RaiseChanged(wfc::CollectionChange_Reset, 0));
+        }
+    }
+    return S_OK;
 }
 
 void HierarchyStore::BeginFlatBatch()
@@ -2262,6 +2806,7 @@ _Check_return_ HRESULT HierarchyStore::UpdateNode(NodeId id, _In_opt_ IInspectab
         node.isKept = true;
         node.kept.clear();
         node.keptSubtree = 1;
+        IFC_RETURN(SetIsFilterContext(id));
         IFC_RETURN(PromoteAncestors(id, output));
     }
     return S_OK;
@@ -2332,6 +2877,17 @@ _Check_return_ HRESULT VectorCollectionView::SetHierarchyDescription(_In_opt_ xa
     auto spDescription = ctl::query_interface_cast<HierarchyDescription>(pValue);
     if (pValue && IsHierarchyEnabled())
     {
+        auto childrenDescription = ctl::query_interface_cast<xaml_data::IChildrenHierarchyDescription>(pValue);
+        wrl_wrappers::HString path;
+        if (childrenDescription)
+        {
+            IFC_RETURN(childrenDescription->get_ChildrenPath(path.GetAddressOf()));
+        }
+        if (WindowsGetStringLen(path.Get()) == 0)
+        {
+            static constexpr WCHAR message[] = L"An active ChildrenHierarchyDescription requires an explicit, nonempty ChildrenPath.";
+            IFC_RETURN(ErrorHelper::OriginateError(E_INVALIDARG, ARRAYSIZE(message) - 1, message));
+        }
         UINT groupCount = 0;
         if (m_tpGroupDescriptions)
         {
@@ -2444,8 +3000,86 @@ _Check_return_ HRESULT VectorCollectionView::EnsureNodeList()
 
 // Full build (RefreshOverride while hierarchical): every source item gets a node; keys, filter and sort keys are read
 // once per item. The flat list and CollectionNodes are each announced with one Reset.
+wfc::IVector<IInspectable*>* VectorCollectionView::ShapingSource() const
+{
+    return HasHierarchyDescription() && m_spHierarchySource ? m_spHierarchySource->Items() : m_tpSourceList.Get();
+}
+
+_Check_return_ HRESULT VectorCollectionView::OnHierarchySourceChanged(_In_opt_ wfc::IVectorChangedEventArgs* args)
+{
+    ++m_sourceListChangeCount;
+    if (m_spHierarchySource)
+    {
+        if (args)
+        {
+            IFC_RETURN(m_spHierarchySource->RecordChange(m_tpSourceList.Get(), args));
+        }
+        m_spHierarchySource->Invalidate();
+    }
+    if (m_shapeBusyDepth > 0 || m_deferRefreshLevel > 0)
+    {
+        m_areSourceIndicesValid = false;
+        if (m_shapeBusyDepth > 0)
+        {
+            m_isRecomputePending = true;
+        }
+        if (m_deferRefreshLevel > 0)
+        {
+            m_isRefreshPending = true;
+        }
+        return S_OK;
+    }
+    if (!m_spHierarchySource || !m_areSourceIndicesValid)
+    {
+        IFC_RETURN(RefreshOrDefer());
+    }
+    else if (!m_spHierarchySource->IsUpdating())
+    {
+        IFC_RETURN(m_spHierarchySource->Update(true));
+        IFC_RETURN(RunPendingRecompute());
+    }
+    return S_OK;
+}
+
+_Check_return_ HRESULT VectorCollectionView::ProcessHierarchySourceChange(wfc::CollectionChange change, UINT index, _Inout_opt_ HRESULT* pNotificationFailure)
+{
+    ctl::ComPtr<VectorChangedEventArgs> args;
+    IFC_RETURN(ctl::ComObject<VectorChangedEventArgs>::CreateInstance(args.ReleaseAndGetAddressOf()));
+    IFC_RETURN(args->put_CollectionChange(change));
+    IFC_RETURN(args->put_Index(index));
+    IFC_RETURN(ProcessShapingCollectionChanged(args.Get(), pNotificationFailure));
+    return S_OK;
+}
+
 _Check_return_ HRESULT VectorCollectionView::RefreshHierarchy()
 {
+    ctl::ComPtr<xaml_data::IHierarchyDescription> originalDescription = m_tpHierarchyDescription.Get();
+    auto description = originalDescription.AsOrNull<xaml_data::IChildrenHierarchyDescription>();
+    wrl_wrappers::HString path;
+    IFC_RETURN(description->get_ChildrenPath(path.GetAddressOf()));
+    if (WindowsGetStringLen(path.Get()) == 0)
+    {
+        static constexpr WCHAR message[] = L"ChildrenPath must not be empty.";
+        IFC_RETURN(ErrorHelper::OriginateError(E_INVALIDARG, ARRAYSIZE(message) - 1, message));
+    }
+    auto source = m_spHierarchySource;
+    if (!source || !source->UsesPath(path.Get()))
+    {
+        source = std::make_shared<HierarchySource>(this);
+        IFC_RETURN(source->Initialize(path.Get()));
+    }
+    IFC_RETURN(source->Update(false));
+    if (m_tpHierarchyDescription.Get() != originalDescription.Get())
+    {
+        return S_OK;
+    }
+    {
+        std::shared_ptr<HierarchySource> previous;
+        {
+            AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
+            previous = std::exchange(m_spHierarchySource, source);
+        }
+    }
     auto spSort = std::make_shared<ShapingSortState>();
     auto spStore = std::make_shared<HierarchyStore>();
     ctl::ComPtr<xaml_data::ICollectionViewFilter> spFilter;
@@ -2462,20 +3096,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshHierarchy()
     spSort->keys.Reset(spSort->comparer.FieldCount());
     spStore->sort = spSort;
 
-    {
-        wrl_wrappers::HString itemKeyPath;
-        wrl_wrappers::HString parentKeyPath;
-        auto spDescription = m_tpHierarchyDescription.AsOrNull<xaml_data::IPropertyHierarchyDescription>();
-        if (spDescription)
-        {
-            IFC_RETURN(spDescription->get_ItemKeyPath(itemKeyPath.GetAddressOf()));
-            IFC_RETURN(spDescription->get_ParentKeyPath(parentKeyPath.GetAddressOf()));
-        }
-        IFC_RETURN(CreateKeySelector(itemKeyPath.Get(), &spStore->keySelector));
-        IFC_RETURN(CreateKeySelector(parentKeyPath.Get(), &spStore->parentKeySelector));
-    }
-
-    IFC_RETURN(m_tpSourceList->get_Size(&size));
+    IFC_RETURN(ShapingSource()->get_Size(&size));
     spFilter = m_tpFilter.Get();
     spStore->Reserve(size);
 
@@ -2485,7 +3106,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshHierarchy()
     for (UINT i = 0; i < size; ++i)
     {
         ctl::ComPtr<IInspectable> spItem;
-        IFC_RETURN(m_tpSourceList->GetAt(i, spItem.ReleaseAndGetAddressOf()));
+        IFC_RETURN(ShapingSource()->GetAt(i, spItem.ReleaseAndGetAddressOf()));
         NodeId id = c_noNode;
         IFC_RETURN(AllocateHierarchyNode(*spStore, spFilter.Get(), spItem.Get(), i, &id));
         spStore->bySource.push_back(id);
@@ -2512,6 +3133,10 @@ _Check_return_ HRESULT VectorCollectionView::RefreshHierarchy()
     m_sourceListSize = size;
     m_areSourceIndicesValid = (sourceChangeCount == m_sourceListChangeCount);
 
+    if (spPrevious)
+    {
+        IFC_RETURN(spStore->AdoptProjections(*spPrevious));
+    }
     if (m_tpNodeList)
     {
         auto pRoots = static_cast<NodeListVector*>(m_tpNodeList.Get());
@@ -2523,6 +3148,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshHierarchy()
         IFC_RETURN(ContainRaiseFailure(RaisePropertyChanged(STR_LEN_PAIR(L"CollectionNodes"))));
     }
     IFC_RETURN(static_cast<InternalList*>(m_tpInternalList.Get())->ReplaceAll(outputItems));
+    IFC_RETURN(spStore->NotifyRetainedProjections());
 
     // After the roots' Reset, so a consumer that rebuilt from the new roots has already let go of these: the old
     // nodes' Children lists empty, and each one somebody still follows says so.
@@ -2542,11 +3168,14 @@ _Check_return_ HRESULT VectorCollectionView::LeaveHierarchy()
     }
 
     std::shared_ptr<HierarchyStore> spPrevious;
+    std::shared_ptr<HierarchySource> previousSource;
     {
         AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
         spPrevious = std::move(m_spHierarchy);
+        previousSource = std::move(m_spHierarchySource);
     }
     m_isHierarchical = false;
+    previousSource.reset();
     if (m_tpNodeList)
     {
         IFC_RETURN(static_cast<NodeListVector*>(m_tpNodeList.Get())->Detach(true /* isRaised */));
@@ -2573,9 +3202,9 @@ _Check_return_ HRESULT VectorCollectionView::AllocateHierarchyNode(
     SortKeys keys;
     bool isMatch = true;
 
-    IFC_RETURN(EvaluateKey(store.keySelector, pItem, spKey.ReleaseAndGetAddressOf()));
+    spKey = pItem;
     IFC_RETURN(MakeNodeKey(spKey.Get(), &key));
-    IFC_RETURN(EvaluateKey(store.parentKeySelector, pItem, spParentKey.ReleaseAndGetAddressOf()));
+    IFC_RETURN(m_spHierarchySource->ParentOf(pItem, spParentKey.ReleaseAndGetAddressOf()));
     IFC_RETURN(MakeNodeKey(spParentKey.Get(), &parentKey));
     IFC_RETURN(PassesFilter(pFilter, pItem, &isMatch));
     if (store.sort->keys.FieldCount() > 0)
@@ -2665,11 +3294,11 @@ _Check_return_ HRESULT VectorCollectionView::ProcessHierarchyCollectionChanged(w
         hr = [&]() -> HRESULT
         {
             // The source is app code too: a Refresh from its GetAt runs once this change is applied, not over it.
-            IFC_RETURN(m_tpSourceList->GetAt(index, spItem.ReleaseAndGetAddressOf()));
+            IFC_RETURN(ShapingSource()->GetAt(index, spItem.ReleaseAndGetAddressOf()));
             ctl::ComPtr<xaml_data::ICollectionViewFilter> spFilter = m_tpFilter.Get();
-            IFC_RETURN(EvaluateKey(spStore->keySelector, spItem.Get(), spKey.ReleaseAndGetAddressOf()));
+            spKey = spItem;
             IFC_RETURN(MakeNodeKey(spKey.Get(), &key));
-            IFC_RETURN(EvaluateKey(spStore->parentKeySelector, spItem.Get(), spParentKey.ReleaseAndGetAddressOf()));
+            IFC_RETURN(m_spHierarchySource->ParentOf(spItem.Get(), spParentKey.ReleaseAndGetAddressOf()));
             IFC_RETURN(MakeNodeKey(spParentKey.Get(), &parentKey));
             IFC_RETURN(PassesFilter(spFilter.Get(), spItem.Get(), &isMatch));
             if (spStore->sort->keys.FieldCount() > 0)
@@ -2831,6 +3460,10 @@ _Check_return_ HRESULT VectorCollectionView::RestoreHierarchyItem(UINT sourceInd
 }
 void VectorCollectionView::WalkHierarchy(EReferenceTrackerWalkType walkType)
 {
+    if (m_spHierarchySource)
+    {
+        m_spHierarchySource->ReferenceTrackerWalk(walkType);
+    }
     if (m_spHierarchy)
     {
         // The current tree sorts with the view's sort state, which the view walks itself.
@@ -2840,18 +3473,20 @@ void VectorCollectionView::WalkHierarchy(EReferenceTrackerWalkType walkType)
 
 void VectorCollectionView::ReleaseHierarchy()
 {
-    if (!m_spHierarchy)
+    if (!m_spHierarchy && !m_spHierarchySource)
     {
         return;
     }
     std::shared_ptr<HierarchyStore> spHierarchy;
+    std::shared_ptr<HierarchySource> source;
     {
         AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
         spHierarchy = std::move(m_spHierarchy);
+        source = std::move(m_spHierarchySource);
     }
 }
 
-// ---- HierarchyDescription / PropertyHierarchyDescription ----
+// ---- HierarchyDescription / ChildrenHierarchyDescription ----
 
 _Check_return_ HRESULT HierarchyDescription::AddOwner(_In_ VectorCollectionView* pView)
 {
@@ -2889,31 +3524,25 @@ _Check_return_ HRESULT HierarchyDescription::OnPropertiesChanged(std::initialize
     return S_OK;
 }
 
-_Check_return_ HRESULT PropertyHierarchyDescriptionFactory::CreateInstanceWithKeyPathsImpl(
-    _In_opt_ HSTRING itemKeyPath,
-    _In_opt_ HSTRING parentKeyPath,
-    _Outptr_ xaml_data::IPropertyHierarchyDescription** ppInstance)
+_Check_return_ HRESULT ChildrenHierarchyDescriptionFactory::CreateInstanceWithChildrenPathImpl(
+    _In_ HSTRING childrenPath,
+    _Outptr_ xaml_data::IChildrenHierarchyDescription** ppInstance)
 {
-    ctl::ComPtr<PropertyHierarchyDescription> spDescription;
+    ctl::ComPtr<ChildrenHierarchyDescription> spDescription;
     IFC_RETURN(ctl::make(&spDescription));
-    IFC_RETURN(spDescription->put_ItemKeyPath(itemKeyPath));
-    IFC_RETURN(spDescription->put_ParentKeyPath(parentKeyPath));
+    IFC_RETURN(spDescription->put_ChildrenPath(childrenPath));
     IFC_RETURN(spDescription.CopyTo(ppInstance));
     return S_OK;
 }
 
-_Check_return_ HRESULT PropertyHierarchyDescription::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
+_Check_return_ HRESULT ChildrenHierarchyDescription::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 {
-    IFC_RETURN(PropertyHierarchyDescriptionGenerated::OnPropertyChanged2(args));
+    IFC_RETURN(ChildrenHierarchyDescriptionGenerated::OnPropertyChanged2(args));
 
     switch (args.m_pDP->GetIndex())
     {
-    case KnownPropertyIndex::PropertyHierarchyDescription_ItemKeyPath:
-        IFC_RETURN(OnPropertiesChanged({ L"ItemKeyPath" }));
-        break;
-
-    case KnownPropertyIndex::PropertyHierarchyDescription_ParentKeyPath:
-        IFC_RETURN(OnPropertiesChanged({ L"ParentKeyPath" }));
+    case KnownPropertyIndex::ChildrenHierarchyDescription_ChildrenPath:
+        IFC_RETURN(OnPropertiesChanged({ L"ChildrenPath" }));
         break;
     }
     return S_OK;

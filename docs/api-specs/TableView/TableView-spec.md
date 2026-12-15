@@ -652,16 +652,25 @@ To filter, attach one `Filter` handler that reads the current filter input, and 
 
 ### Hierarchical rows
 
-TableView has no hierarchy of its own: it shows the tree of a view that builds one. Set `CollectionViewSource.HierarchyDescription` to a `PropertyHierarchyDescription` and bind the view; an item whose `ParentKeyPath` value equals another item's `ItemKeyPath` value is its child (experimental, `ICollectionViewHierarchy`; see the [CollectionViewSource shaping design note](../../design-notes/CollectionViewSourceShaping.md#hierarchy-experimental)).
+TableView has no hierarchy of its own: it presents the tree supplied by a view. Set `CollectionViewSource.Source`
+to roots with existing nested child collections, set `HierarchyDescription` to
+`new ChildrenHierarchyDescription { ChildrenPath = "Children" }` (or `new ChildrenHierarchyDescription("Children")`),
+and bind the view (experimental, `ICollectionViewHierarchy`; see the
+[CollectionViewSource shaping design note](../../design-notes/CollectionViewSourceShaping.md#hierarchy-experimental)).
+The default constructor supports markup/property initialization, but the path must be explicitly set and nonempty.
+`ChildrenPath` is a simplified binding-like accessor, not full binding syntax or WPF/WinUI 2 API parity.
+All item types, including leaves, must expose it; heterogeneous trees need a common path or application-owned
+model adapters. A missing/invalid path or noncollection value is an error; a resolved null or empty child collection
+is a leaf. Duplicate item references, cycles and null items are rejected by the built-in nested input.
 
 ```xml
 <CollectionViewSource x:Name="Processes">
     <CollectionViewSource.HierarchyDescription>
-        <PropertyHierarchyDescription ItemKeyPath="Pid" ParentKeyPath="ParentPid"/>
+        <ChildrenHierarchyDescription ChildrenPath="Children"/>
     </CollectionViewSource.HierarchyDescription>
 </CollectionViewSource>
 
-<tv:TableView ItemsSource="{x:Bind Processes.View}"/>
+<tabular:TableView ItemsSource="{x:Bind Processes.View}"/>
 ```
 
 ```csharp
@@ -669,9 +678,22 @@ ProcessTable.ExpandRow(selectedProcess);   // also expands its ancestors
 ProcessTable.CollapseAllRows();
 ```
 
-Rows start collapsed (only the roots show). The view sorts each sibling list and filters (a match keeps its ancestors as context rows, which start expanded so the match shows); a header click sorts the siblings. Expansion is intent keyed by the node's `Key` (by the item when `Key` is null: a duplicate or keyless item), so it survives sort, filter, `Refresh()` and an item replaced by one with the same key; two tables over one view keep their own expansion. A row has `Level` (0 for a root), `IsExpandable` and `IsExpanded`; the lead cell is indented per level (`TableViewRowIndentSize`) and hosts the chevron. Keyboard: <kbd>Right</kbd> expands a collapsed row, then moves into its first cell; <kbd>Left</kbd> collapses an expanded row, then moves to its parent; <kbd>*</kbd> (numpad, or <kbd>Shift</kbd>+<kbd>8</kbd>) expands the row's subtree. `IndexOf` is the displayed row (`-1` inside a collapsed row); a collapse that hides the selected row selects the collapsed row instead (for `CollapseAllRows`, the hidden row's root), and one that hides the keyboard-focused row moves focus there, as WPF `TreeView` does. The row peer implements `IExpandCollapseProvider` (`Expand`/`Collapse` fail with `UIA_E_INVALIDOPERATION` on a leaf and `UIA_E_ELEMENTNOTENABLED` while the table is disabled) and reports `Level`, `PositionInSet` and `SizeOfSet` within the sibling set. The chevron gutter (`PART_RowExpanderGutter`, `x:Load="False"`) is loaded the first time a row shows a tree row, so flat and grouped tables never create it; its glyph size is the `TableViewRowExpanderGlyphSize` resource. A view cannot group and build a hierarchy at once.
+Rows start collapsed (only the roots show). The view sorts each sibling list and filters (a match keeps its ancestors as context rows, which start expanded so the match shows); a header click sorts the siblings without reordering source child collections. For built-in nested input, expansion intent follows actual surviving item objects across sort, filter and `Refresh()`; a replacement object with the same application ID does not inherit expansion. Two tables over one view keep their own expansion. A row has `Level` (0 for a root), `IsExpandable` and `IsExpanded`; the lead cell is indented per level (`TableViewRowIndentSize`) and hosts the chevron. Keyboard: <kbd>Right</kbd> expands a collapsed row, then moves into its first cell; <kbd>Left</kbd> collapses an expanded row, then moves to its parent; <kbd>*</kbd> (numpad, or <kbd>Shift</kbd>+<kbd>8</kbd>) expands the row's subtree. `IndexOf` is the displayed row (`-1` inside a collapsed row); a collapse that hides the selected row selects the collapsed row instead (for `CollapseAllRows`, the hidden row's root), and one that hides the keyboard-focused row moves focus there, as WPF `TreeView` does. The row peer implements `IExpandCollapseProvider` (`Expand`/`Collapse` fail with `UIA_E_INVALIDOPERATION` on a leaf and `UIA_E_ELEMENTNOTENABLED` while the table is disabled) and reports `Level`, `PositionInSet` and `SizeOfSet` within the sibling set. The chevron gutter (`PART_RowExpanderGutter`, `x:Load="False"`) is loaded the first time a row shows a tree row, so flat and grouped tables never create it; its glyph size is the `TableViewRowExpanderGlyphSize` resource. A view cannot group and build a hierarchy at once.
 
-An app view can supply its own nodes (`ICollectionViewHierarchy` on the view, `ICollectionViewNode` nodes). A collapsed row learns that its chevron appears or goes from the node's `PropertyChanged("HasChildren")`, so a node should implement `INotifyPropertyChanged` and raise it; for a node that does not, TableView watches the node's `Children` list instead (reading `Children` for each such row). Nodes the view stops using (after a `Refresh()` or rule change) are inert: their `Children` empty and raise one `Reset`, and their `HasChildren` and `Parent` read `false` and `null` without a change notification.
+Discovery may be eager. The ordinary `ICollectionView` retains the full shaped pre-order: enumeration,
+Count/Size, indexes and currency include descendants hidden by TableView collapse. TableView's displayed-row
+projection alone applies expansion. Observable child collection changes and notified replacements along
+`ChildrenPath` are observed even without live sort/filter enabled; sort/filter item properties still follow the
+existing live-shaping flags. No new TableView API or flags, selector, parent-key adapter, asynchronous child-loading
+contract or application-key expansion restoration is introduced.
+
+An app view can supply its own nodes (`ICollectionViewHierarchy` on the view, `ICollectionViewNode` nodes),
+including provider-defined `Key` values used for expansion identity; the built-in object-identity rule does not
+remove that contract. A collapsed row learns that its chevron appears or goes from the node's
+`PropertyChanged("HasChildren")`, so a node should implement `INotifyPropertyChanged` and raise it; for a node that
+does not, TableView watches the node's `Children` list instead (reading `Children` for each such row).
+Nodes the framework view retires are inert: their `Children` empty and raise one `Reset`, and their `HasChildren`
+and `Parent` read `false` and `null` without a change notification.
 
 | Member | Kind | Description |
 |---|---|---|
@@ -789,7 +811,7 @@ Group-header slots: `Select(headerIndex)` is a silent no-op that keeps the curre
 | `Deselect(Int32 index)` | `void` | Clears the selection only when `index` is the selected index, so a stale call cannot clobber a newer selection. |
 | `IsSelected(Int32 index)` | `Boolean` | Whether `index` is the selected index. |
 | `DeselectAll()` | `void` | Clears the selection. Works regardless of `SelectionMode`, so turning selection off can always be made to stick. |
-| `IndexOf(Object item)` | `Int32` | The item's row index in TableView's displayed rows, the index space of `Select`, `SelectedIndex` and `StartBringItemIntoView`: each group header row takes an index, and rows under a collapsed group are absent. This is not the index the bound view's or collection's own `IndexOf` returns (that one counts no header rows and includes collapsed rows); the two agree only for a source with no groups. `-1` for null, or when the item is not displayed (absent, filtered out, or under a collapsed group). Value-typed items (boxed numbers, strings) match by value, reference items by identity; duplicates, including equal boxed values, resolve to the first displayed match. Works before `Loaded`. |
+| `IndexOf(Object item)` | `Int32` | The item's row index in TableView's displayed rows, the index space of `Select`, `SelectedIndex` and `StartBringItemIntoView`: each group header row takes an index, and rows under a collapsed group or tree parent are absent. This can differ from the bound view's own `IndexOf`, which counts no header rows and includes collapsed descendants in the full shaped pre-order. `-1` for null, or when the item is not displayed (absent, filtered out, or under a collapsed group or tree parent). Value-typed items (boxed numbers, strings) match by value, reference items by identity; duplicates, including equal boxed values, resolve to the first displayed match. Works before `Loaded`. |
 | `StartBringItemIntoView(Int32 index, BringIntoViewOptions options)` | `void` | Asynchronously realizes the row at `index`, lays it out, and brings its real bounds into view, accounting for the sticky header and frozen columns. Same shape as `ItemsView`. `options` may be null; an out-of-range index throws `E_INVALIDARG`. Safe before `Loaded`. A pending request is cancelled when `ItemsSource` changes or the table unloads. |
 | `StartBringItemIntoView(Object item, BringIntoViewOptions options)` | `void` | Brings `item`'s row into view, expanding the groups that hide it first. The collapsed groups that contain the item are expanded outermost first, synchronously, each raising `GroupExpanding` as `ExpandGroup` does; the row is then realized and brought into view asynchronously, as by the index overload. The request follows the item: its row is found again on each attempt, so a reshape — for example a `GroupExpanding` handler that loads the group's rows — does not cancel it. A null item, or one the view does not show (absent or filtered out), is a no-op and raises no event. A later `StartBringItemIntoView` (either overload, even one that is a no-op) supersedes it; an `ItemsSource` change cancels it, also from a `GroupExpanding` handler, in which case the remaining groups stay collapsed. A call made during layout or from a `GroupExpanding` handler is posted whole to the next turn, so the groups still expand outermost first. In C#, an item whose type converts implicitly to `Int32` (an `int`, `short`, `byte` or `char`) binds to the index overload; cast it to `object` to pass it as an item. Value-typed items match by value, reference items by identity, as in `IndexOf`. WPF and Windows Community Toolkit `DataGrid` precedent: `ScrollIntoView(item)`, which in the toolkit also expands collapsed parent groups. |
 

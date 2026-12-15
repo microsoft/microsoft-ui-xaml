@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
@@ -15,8 +16,8 @@ using TableViewSampleApp.Models;
 namespace TableViewSampleApp.Pages;
 
 /// <summary>
-/// A Task Manager style process tree. The CollectionViewSource builds the tree from a flat list by process id and
-/// parent process id (CollectionViewSource.HierarchyDescription); TableView presents the view's nodes.
+/// A Task Manager style process tree. The CollectionViewSource follows each process's observable Children
+/// collection (CollectionViewSource.HierarchyDescription); TableView presents the view's nodes.
 /// </summary>
 public sealed partial class HierarchyPage : SamplePageBase
 {
@@ -36,7 +37,7 @@ public sealed partial class HierarchyPage : SamplePageBase
         // <snippet>
         // The CollectionViewSource and its HierarchyDescription and SortDescriptions are declared in the page's markup.
         InitializeComponent();
-        Processes.Source = ProcessList;
+        Processes.Source = ProcessRoots;
         ProcessTable.ItemsSource = Processes.View;
         // A ListView over the same view shows the tree's nodes depth first.
         ViewList.ItemsSource = Processes.View;
@@ -54,8 +55,20 @@ public sealed partial class HierarchyPage : SamplePageBase
     }
 
     // <snippet>
-    // One flat list: each child process records its parent's id in ParentPid.
-    public ObservableCollection<ProcessItem> ProcessList { get; } = new();
+    // Source contains only roots; Children holds each process's observable child collection.
+    public ObservableCollection<ProcessItem> ProcessRoots { get; } = new();
+
+    private static IEnumerable<ProcessItem> EnumerateProcesses(IEnumerable<ProcessItem> processes)
+    {
+        foreach (var process in processes)
+        {
+            yield return process;
+            foreach (var descendant in EnumerateProcesses(process.Children))
+            {
+                yield return descendant;
+            }
+        }
+    }
     // </snippet>
 
     private ProcessItem? Selected => ProcessTable?.SelectedItem as ProcessItem;
@@ -64,17 +77,13 @@ public sealed partial class HierarchyPage : SamplePageBase
 
     private void Reload()
     {
-        ProcessList.Clear();
+        ProcessRoots.Clear();
         foreach (var process in ProcessData.All())
         {
-            ProcessList.Add(process);
-            foreach (var child in process.Children)
-            {
-                ProcessList.Add(child);
-            }
+            ProcessRoots.Add(process);
         }
 
-        foreach (var process in ProcessList)
+        foreach (var process in EnumerateProcesses(ProcessRoots))
         {
             UpdateValues(process);
         }
@@ -144,7 +153,7 @@ public sealed partial class HierarchyPage : SamplePageBase
     // IsLiveSortingRequested: a CPU change moves the process among its siblings at the next dispatcher turn.
     private void Tick()
     {
-        foreach (var process in ProcessList.Where(_ => _rng.Next(3) == 0).ToList())
+        foreach (var process in EnumerateProcesses(ProcessRoots).Where(_ => _rng.Next(3) == 0).ToList())
         {
             UpdateValues(process);
         }
@@ -165,7 +174,8 @@ public sealed partial class HierarchyPage : SamplePageBase
     // ExpandRow also expands the row's ancestors, so the row is shown.
     private void OnRevealClick(object sender, RoutedEventArgs e)
     {
-        var busiest = ProcessList.Where(p => p.ParentPid is not null).OrderByDescending(p => p.CpuPercent).FirstOrDefault();
+        var busiest = ProcessRoots.SelectMany(root => EnumerateProcesses(root.Children))
+            .OrderByDescending(p => p.CpuPercent).FirstOrDefault();
         if (busiest is null)
         {
             return;
@@ -183,7 +193,7 @@ public sealed partial class HierarchyPage : SamplePageBase
     // </snippet>
 
     // <snippet>
-    // A new process whose ParentPid is the selected process's Pid lands under it at its sorted place.
+    // Mutate the actual child collection; the view discovers the new process and sorts it among its siblings.
     private void OnStartChildClick(object sender, RoutedEventArgs e)
     {
         var parent = Selected;
@@ -195,7 +205,7 @@ public sealed partial class HierarchyPage : SamplePageBase
             ParentPid = parent?.Pid,
         };
         UpdateValues(process);
-        ProcessList.Add(process);
+        (parent?.Children ?? ProcessRoots).Add(process);
         if (parent is not null)
         {
             ProcessTable.ExpandRow(parent);
@@ -203,13 +213,17 @@ public sealed partial class HierarchyPage : SamplePageBase
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Started {0} (PID {1})", process.Name, process.Pid));
     }
 
-    // Ending a parent makes its child processes roots: their ParentPid no longer matches a process.
+    // Removing a process from its owning collection also removes its subtree from the view.
     private void OnEndClick(object sender, RoutedEventArgs e)
     {
         if (Selected is { } process)
         {
-            ProcessList.Remove(process);
-            SetLastAction("Ended " + process.Name);
+            var siblings = EnumerateProcesses(ProcessRoots).Select(parent => parent.Children)
+                .Prepend(ProcessRoots).FirstOrDefault(items => items.Contains(process));
+            if (siblings?.Remove(process) == true)
+            {
+                SetLastAction("Ended " + process.Name + " and its child processes");
+            }
         }
     }
     // </snippet>
@@ -228,8 +242,9 @@ public sealed partial class HierarchyPage : SamplePageBase
         }
 
         var hierarchy = (ICollectionViewHierarchy)Processes.View;
-        Status.Rows = string.Format(CultureInfo.CurrentCulture, "the view holds {0:N0} of {1:N0} processes", Processes.View.Count, ProcessList.Count);
-        Status.ShapingText = "Tree by ParentPid";
+        Status.Rows = string.Format(CultureInfo.CurrentCulture, "the view holds {0:N0} of {1:N0} processes",
+            Processes.View.Count, EnumerateProcesses(ProcessRoots).Count());
+        Status.ShapingText = "Tree by Children";
         RootsText.Text = (hierarchy.CollectionNodes?.Count ?? 0).ToString(CultureInfo.CurrentCulture);
         if (Selected is { } selected)
         {

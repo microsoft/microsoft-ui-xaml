@@ -1,8 +1,8 @@
-<!-- The tree is the CollectionViewSource's: a flat process list, nested by parent process id. TableView has no
+<!-- The tree is the CollectionViewSource's: roots with observable Children collections. TableView has no
      hierarchy of its own. The sort orders every sibling list; live sorting moves a process among its siblings. -->
 <CollectionViewSource x:Name="Processes" Filter="OnProcessFilter" IsLiveSortingRequested="True">
     <CollectionViewSource.HierarchyDescription>
-        <PropertyHierarchyDescription ItemKeyPath="Pid" ParentKeyPath="ParentPid"/>
+        <ChildrenHierarchyDescription ChildrenPath="Children"/>
     </CollectionViewSource.HierarchyDescription>
     <CollectionViewSource.SortDescriptions>
         <SortDescription PropertyName="CpuPercent" Direction="Descending"/>

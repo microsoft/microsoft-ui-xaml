@@ -17,6 +17,7 @@ namespace DirectUI
     namespace ShapingEngine
     {
         class HierarchyStore;
+        class HierarchySource;
         struct HierarchyOutput;
     }
     struct ShapingSortState;
@@ -38,6 +39,7 @@ namespace DirectUI
         public xaml_data::ICollectionViewLiveShaping,
         public xaml_data::ICollectionViewHierarchy
     {
+        friend class ShapingEngine::HierarchySource;
     protected:
 
         VectorCollectionView();
@@ -214,6 +216,7 @@ namespace DirectUI
         // Runs a recompute deferred while app code ran or the view raised its changes.
         _Check_return_ HRESULT RunPendingRecompute();
         _Check_return_ HRESULT ProcessCollectionChanged(_In_ wfc::IVectorChangedEventArgs* pArgs);
+        _Check_return_ HRESULT ProcessShapingCollectionChanged(_In_ wfc::IVectorChangedEventArgs* pArgs, _Inout_opt_ HRESULT* pNotificationFailure = nullptr);
         _Check_return_ HRESULT ProcessCollectionChangedWithAdjustedIndex(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied);
         _Check_return_ HRESULT ProcessGroupedCollectionChanged(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied);
         _Check_return_ HRESULT CheckGroupOrderAfterChange(_Inout_ bool* pIsApplied);
@@ -246,6 +249,9 @@ namespace DirectUI
 
         // Hierarchy (VectorCollectionView_Hierarchy.cpp).
         _Check_return_ HRESULT RefreshHierarchy();
+        _Check_return_ HRESULT OnHierarchySourceChanged(_In_opt_ wfc::IVectorChangedEventArgs* args = nullptr);
+        _Check_return_ HRESULT ProcessHierarchySourceChange(wfc::CollectionChange change, UINT index, _Inout_opt_ HRESULT* pNotificationFailure = nullptr);
+        wfc::IVector<IInspectable*>* ShapingSource() const;
         _Check_return_ HRESULT LeaveHierarchy();
         _Check_return_ HRESULT EnsureNodeList();
         _Check_return_ HRESULT AllocateHierarchyNode(_In_ ShapingEngine::HierarchyStore& store, _In_opt_ xaml_data::ICollectionViewFilter* pFilter, _In_opt_ IInspectable* pItem, UINT sourceIndex, _Out_ UINT* pId);
@@ -387,6 +393,7 @@ namespace DirectUI
         // unused; CollectionNodes is one list object for the view's lifetime, bound to each tree the view builds.
         TrackerPtr<xaml_data::IHierarchyDescription> m_tpHierarchyDescription;
         std::shared_ptr<ShapingEngine::HierarchyStore> m_spHierarchy;
+        std::shared_ptr<ShapingEngine::HierarchySource> m_spHierarchySource;
         TrackerPtr<wfc::IVector<IInspectable*>> m_tpNodeList;
         bool m_isHierarchical = false;
         // CanGroup / CanBuildHierarchy as last announced (PropertyChanged when a rule change flips them; CanBuildHierarchy
