@@ -130,5 +130,12 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual(self.store.get("incidents", "INC-9").value["state"], "revert-pending")
 
 
+    def test_squash_merge_is_counted_and_branch_update_executes(self):
+        self.executor.run([{"type": "merge", "pr": 7, "sha": "abc", "method": "squash"},
+                           {"type": "update-branch", "pr": 8, "sha": "def"}])
+        self.assertEqual(len(self.store.list("merges", NOW.strftime("%Y-%m-%d"))), 1)
+        self.assertEqual([c[0] for c in self.github.calls[-2:]], ["merge_pr", "update_branch"])
+
+
 if __name__ == "__main__":
     unittest.main()
