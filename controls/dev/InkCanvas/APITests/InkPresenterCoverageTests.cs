@@ -143,14 +143,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // InputProcessingConfiguration: RightDragAction and Mode are independent.
                 var processing = presenter.InputProcessingConfiguration;
                 Verify.AreEqual(InkInputProcessingMode.Inking, processing.Mode, "Mode should default to Inking.");
-                Verify.AreEqual(InkInputRightDragAction.LeaveUnprocessed, processing.RightDragAction, "RightDragAction should default to LeaveUnprocessed.");
-                processing.RightDragAction = InkInputRightDragAction.AllowProcessing;
-                Verify.AreEqual(InkInputRightDragAction.AllowProcessing, processing.RightDragAction, "RightDragAction should read back AllowProcessing.");
-                Verify.AreEqual(InkInputProcessingMode.Inking, processing.Mode, "Setting RightDragAction should not change Mode.");
-                processing.Mode = InkInputProcessingMode.Erasing;
-                Verify.AreEqual(InkInputRightDragAction.AllowProcessing, processing.RightDragAction, "Setting Mode should not change RightDragAction.");
+                // UWP parity: the OS presenter processes right-drag (barrel button / right mouse) input as ink by default.
+                Verify.AreEqual(InkInputRightDragAction.AllowProcessing, processing.RightDragAction, "RightDragAction should default to AllowProcessing.");
                 processing.RightDragAction = InkInputRightDragAction.LeaveUnprocessed;
                 Verify.AreEqual(InkInputRightDragAction.LeaveUnprocessed, processing.RightDragAction, "RightDragAction should read back LeaveUnprocessed.");
+                Verify.AreEqual(InkInputProcessingMode.Inking, processing.Mode, "Setting RightDragAction should not change Mode.");
+                processing.Mode = InkInputProcessingMode.Erasing;
+                Verify.AreEqual(InkInputRightDragAction.LeaveUnprocessed, processing.RightDragAction, "Setting Mode should not change RightDragAction.");
+                processing.RightDragAction = InkInputRightDragAction.AllowProcessing;
+                Verify.AreEqual(InkInputRightDragAction.AllowProcessing, processing.RightDragAction, "RightDragAction should read back AllowProcessing.");
                 Verify.AreEqual(InkInputProcessingMode.Erasing, processing.Mode, "Setting RightDragAction should not change Mode.");
                 processing.Mode = InkInputProcessingMode.Inking;
 
@@ -159,7 +160,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 presenter.IsInputEnabled = false;
                 presenter.HighContrastAdjustment = InkHighContrastAdjustment.UseOriginalColors;
                 inputConfiguration.IsEraserInputEnabled = false;
-                processing.RightDragAction = InkInputRightDragAction.AllowProcessing;
+                processing.RightDragAction = InkInputRightDragAction.LeaveUnprocessed;
                 presenter.UpdateDefaultDrawingAttributes(new WinInk.InkDrawingAttributes { Color = Color.FromArgb(255, 30, 160, 90), Size = new Size(5, 9) });
                 presenter.StrokeContainer.AddStroke(CreateStroke(50, 50, 150, 50));
 
@@ -184,7 +185,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsFalse(presenter.IsInputEnabled, "IsInputEnabled set before loading should still be reported.");
                 Verify.AreEqual(InkHighContrastAdjustment.UseOriginalColors, presenter.HighContrastAdjustment, "HighContrastAdjustment set before loading should still be reported.");
                 VerifyInputConfiguration(presenter.InputConfiguration, true, false, "set before loading");
-                Verify.AreEqual(InkInputRightDragAction.AllowProcessing, presenter.InputProcessingConfiguration.RightDragAction, "RightDragAction set before loading should still be reported.");
+                Verify.AreEqual(InkInputRightDragAction.LeaveUnprocessed, presenter.InputProcessingConfiguration.RightDragAction, "RightDragAction set before loading should still be reported.");
 
                 presenter.IsInputEnabled = true;
                 Verify.IsTrue(presenter.IsInputEnabled, "IsInputEnabled should be settable on a loaded canvas.");

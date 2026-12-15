@@ -8,9 +8,47 @@
 
 namespace winrt::Microsoft::UI::Xaml::Controls
 {
-    CppWinRTActivatableClassWithBasicFactory(InkToolbarRulerButton)
+    CppWinRTActivatableClassWithDPFactory(InkToolbarRulerButton)
 }
 
 #include "InkToolbarRulerButton.g.cpp"
 
+GlobalDependencyProperty InkToolbarRulerButtonProperties::s_RulerProperty{ nullptr };
 
+InkToolbarRulerButtonProperties::InkToolbarRulerButtonProperties()
+{
+    EnsureProperties();
+}
+
+void InkToolbarRulerButtonProperties::EnsureProperties()
+{
+    if (!s_RulerProperty)
+    {
+        s_RulerProperty =
+            InitializeDependencyProperty(
+                L"Ruler",
+                winrt::name_of<winrt::InkPresenterRuler>(),
+                winrt::name_of<winrt::InkToolbarRulerButton>(),
+                false /* isAttached */,
+                ValueHelper<winrt::InkPresenterRuler>::BoxedDefaultValue(),
+                nullptr);
+    }
+}
+
+void InkToolbarRulerButtonProperties::ClearProperties()
+{
+    s_RulerProperty = nullptr;
+}
+
+void InkToolbarRulerButtonProperties::Ruler(winrt::InkPresenterRuler const& value)
+{
+    [[gsl::suppress(con)]]
+    {
+    static_cast<InkToolbarRulerButton*>(this)->SetValue(s_RulerProperty, ValueHelper<winrt::InkPresenterRuler>::BoxValueIfNecessary(value));
+    }
+}
+
+winrt::InkPresenterRuler InkToolbarRulerButtonProperties::Ruler()
+{
+    return ValueHelper<winrt::InkPresenterRuler>::CastOrUnbox(static_cast<InkToolbarRulerButton*>(this)->GetValue(s_RulerProperty));
+}
