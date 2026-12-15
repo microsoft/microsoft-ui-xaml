@@ -46,8 +46,12 @@
 
   <!-- Binplace dotnet installer -->
   <ItemGroup>
-    <BinplaceItem Include="$(ProjectRoot).tools\$(DotNetRuntimeInstallerArch)\dotnet-windowsdesktop-runtime-installer.exe">
+    <BinplaceItem Include="$(ProjectRoot).tools\$(DotNetRuntimeInstallerArch)\$(_DotNetMoniker)\dotnet-windowsdesktop-runtime-installer.exe">
       <Destination>$(TestDependenciesResourcesDestinationPath)</Destination>
+    </BinplaceItem>
+    <!-- CsWinRT 2.x test and sample apps target .NET 10, so test machines also need its runtime. -->
+    <BinplaceItem Condition="'$(_DotNetMoniker)' != 'net10.0'" Include="$(ProjectRoot).tools\$(DotNetRuntimeInstallerArch)\net10.0\dotnet-windowsdesktop-runtime-installer.exe">
+      <Destination>$(TestDependenciesResourcesDestinationPath)\net10.0</Destination>
     </BinplaceItem>
   </ItemGroup>
 

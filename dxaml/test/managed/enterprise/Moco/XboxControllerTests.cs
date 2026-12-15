@@ -2361,6 +2361,11 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
             {
                 TestServices.WindowHelper.SetWindowSizeOverride(new Size(400, 400));
 
+                // Move the pointer off the top-left 'before' button so leftover cursor position
+                // does not put it in PointerOver state during the MockDComp visual tree dump.
+                TestServices.InputHelper.MoveMouse(new Point(350, 350));
+                TestServices.WindowHelper.WaitForIdle();
+
                 ListBox lb = null;
                 Button before = null;
                 Button after = null;

@@ -15,10 +15,11 @@ function Invoke-WebRequest {
 }
 
 try {
-    New-Item -ItemType Directory -Path "$fixture\build", "$fixture\.tools\amd64" -Force | Out-Null
+    New-Item -ItemType Directory -Path "$fixture\build", "$fixture\eng", "$fixture\.tools\amd64\net10.0" -Force | Out-Null
     Copy-Item -LiteralPath "$repoRoot\build\DownloadDotNetRuntimeInstaller.ps1" -Destination "$fixture\build"
+    Copy-Item -LiteralPath "$repoRoot\eng\Versions.props" -Destination "$fixture\eng"
     $env:_BuildArch = 'amd64'
-    $installer = "$fixture\.tools\amd64\dotnet-windowsdesktop-runtime-installer.exe"
+    $installer = "$fixture\.tools\amd64\net10.0\dotnet-windowsdesktop-runtime-installer.exe"
     [IO.File]::WriteAllText($installer, 'unidentified-old-installer')
 
     $env:_DotNetMoniker = 'net10.0'
@@ -27,6 +28,7 @@ try {
     if ($downloadState.Count -ne 1) { throw 'Existing installer prevented a download' }
 
     $env:_DotNetMoniker = 'net11.0'
+    $installer = "$fixture\.tools\amd64\net11.0\dotnet-windowsdesktop-runtime-installer.exe"
     & "$fixture\build\DownloadDotNetRuntimeInstaller.ps1"
     $v3 = Get-Content -LiteralPath $installer -Raw
     if ($downloadState.Count -ne 2 -or $v3 -eq $v2 -or $v3 -notmatch 'win-x64\.exe$') { throw 'Wrong runtime installer downloaded' }

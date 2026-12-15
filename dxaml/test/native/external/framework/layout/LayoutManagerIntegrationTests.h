@@ -37,6 +37,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that a non-invertible transform reports an invalid viewport instead of failing the layout pass.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ValidateEffectiveViewportChangedWithNonInvertibleTransformBetweenViewports)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates that a non-invertible transform between two nested viewports (a 0 scale on the inner viewport, or a singular matrix on an element between the viewports that is not on the listener's own transform to the inner viewport) reports exactly the invalid effective and max viewport to a listener inside the inner viewport, that a finite viewport is reported again once the transform is restored, and that a viewport moved within the outer viewport reports the viewport of its new position.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(ThrowsExceptionIfLayoutIsInvalidatedDuringViewportWalk)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that the IsViewport override cannot be used to invalidate layout.")
             END_TEST_METHOD()

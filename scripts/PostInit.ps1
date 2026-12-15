@@ -63,6 +63,11 @@ Write-Progress "Restoring packages for build platform $buildPlatform..." -Comple
 
 . $repoRoot\build\DownloadDotNetCoreSdk.ps1
 . $repoRoot\build\DownloadDotNetRuntimeInstaller.ps1
+# CsWinRT 2.x test and sample apps target .NET 10, so test machines also need its runtime.
+if ($env:_DotNetMoniker -ne 'net10.0')
+{
+    & $repoRoot\build\DownloadDotNetRuntimeInstaller.ps1 -DotNetMoniker net10.0
+}
 
 # FrameworkUdk and WinUIDetails are consumed by raw path Import, not PackageReference, so no
 # solution restore pulls them. This is the local equivalent of the pipeline's

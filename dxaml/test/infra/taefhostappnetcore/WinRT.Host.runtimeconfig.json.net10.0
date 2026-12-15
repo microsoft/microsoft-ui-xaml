@@ -5,11 +5,11 @@
     "frameworks": [
       {
         "name": "Microsoft.NETCore.App",
-        "version": "10.0.14"
+        "version": "10.0.0"
       },
       {
         "name": "Microsoft.WindowsDesktop.App",
-        "version": "10.0.14"
+        "version": "10.0.0"
       }
     ]
   }

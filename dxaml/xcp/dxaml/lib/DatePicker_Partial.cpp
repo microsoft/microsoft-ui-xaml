@@ -21,6 +21,8 @@
 #include "UIElement.g.h"
 #include "DatePickerAutomationPeer.g.h"
 #include "Window.g.h"
+#include "XamlRoot.g.h"
+#include "FrameworkApplication.g.h"
 #include <xstrutil.h>
 #include "AutomationProperties.h"
 #include "localizedResource.h"
@@ -64,14 +66,19 @@ DatePicker::~DatePicker()
         VERIFYHR(m_tpAsyncSelectionInfo->Cancel());
     }
 
-    if (m_windowActivatedHandler && DXamlCore::GetCurrent() != nullptr)
+    if (m_loadedEventHandler)
     {
-        Window* window = nullptr;
-        VERIFYHR(DXamlCore::GetCurrent()->GetAssociatedWindowNoRef(this, true /*onlyForDesktopWindowXamlSource*/, &window));
-        if (window)
-        {
-            VERIFYHR(m_windowActivatedHandler.DetachEventHandler(ctl::iinspectable_cast(window)));
-        }
+        IGNOREHR(m_loadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
+    }
+
+    if (m_unloadedEventHandler)
+    {
+        IGNOREHR(m_unloadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
+    }
+
+    if (DXamlCore::GetCurrent() != nullptr)
+    {
+        DetachActivationHandler();
     }
 }
 
@@ -83,7 +90,134 @@ _Check_return_ HRESULT DatePicker::PrepareState()
     // We should update our state during initialization because we still want our dps to function properly
     // until we get applied a template, to do this we need our state information.
     IFC_RETURN(UpdateState());
+
+    IFC_RETURN(m_loadedEventHandler.AttachEventHandler(this, std::bind(&DatePicker::OnLoaded, this, _1, _2)));
+    IFC_RETURN(m_unloadedEventHandler.AttachEventHandler(this, std::bind(&DatePicker::OnUnloaded, this, _1, _2)));
+
     return S_OK;
+}
+
+_Check_return_ HRESULT DatePicker::OnLoaded(_In_ IInspectable* /*sender*/, _In_ xaml::IRoutedEventArgs* /*args*/)
+{
+    IFC_RETURN(AttachActivationHandler());
+    return S_OK;
+}
+
+_Check_return_ HRESULT DatePicker::OnUnloaded(_In_ IInspectable* /*sender*/, _In_ xaml::IRoutedEventArgs* /*args*/)
+{
+    DetachActivationHandler();
+    return S_OK;
+}
+
+_Check_return_ HRESULT DatePicker::AttachActivationHandler()
+{
+    DetachActivationHandler();
+
+    Window* window = nullptr;
+    // Setting onlyForDesktopWindowXamlSource here to avoid the failfast described in the function's impl.
+    VERIFYHR(DXamlCore::GetCurrent()->GetAssociatedWindowNoRef(this, true /*onlyForDesktopWindowXamlSource*/, &window));
+
+    ctl::WeakRefPtr weakInstance;
+    IFC_RETURN(ctl::AsWeak(this, &weakInstance));
+
+    if (window)
+    {
+        // The UWP Window lives as long as the app, so it is looked up again on detach instead of
+        // being held weakly. A weak reference would allocate a block that lives as long as that Window.
+        m_isActivationWindowUwp = FrameworkApplication::GetCurrentNoRef()->GetAppPolicyWindowingModel() == AppPolicyWindowingModel_Universal;
+        if (!m_isActivationWindowUwp)
+        {
+            IFC_RETURN(ctl::AsWeak(window, &m_weakActivationWindow));
+        }
+        IFC_RETURN(m_windowActivatedHandler.AttachEventHandler(
+            window,
+            [weakInstance] (IInspectable*, xaml::IWindowActivatedEventArgs* pArgs) mutable
+            {
+                ctl::ComPtr<DatePicker> instance = weakInstance.AsOrNull<DatePicker>();
+                if (instance != nullptr)
+                {
+                    xaml::WindowActivationState state = xaml::WindowActivationState_CodeActivated;
+                    IFC_RETURN(pArgs->get_WindowActivationState(&state));
+
+                    if (state == xaml::WindowActivationState_CodeActivated
+                        || state == xaml::WindowActivationState_PointerActivated)
+                    {
+                        instance->ClearCachedFormatters();
+                        IFC_RETURN(instance->RefreshSetup());
+                    }
+                }
+                return S_OK;
+            }));
+    }
+    else
+    {
+        ctl::ComPtr<XamlRoot> xamlRoot = XamlRoot::GetImplementationForElementStatic(this);
+        if (xamlRoot)
+        {
+            IFC_RETURN(ctl::AsWeak(xamlRoot.Get(), &m_weakActivationXamlRoot));
+            auto callback = wrl::Callback<wf::ITypedEventHandler<xaml::XamlRoot*, xaml::XamlRootChangedEventArgs*>>(
+                [weakInstance](xaml::IXamlRoot* sender, xaml::IXamlRootChangedEventArgs*) mutable -> HRESULT
+                {
+                    ctl::ComPtr<DatePicker> instance = weakInstance.AsOrNull<DatePicker>();
+                    if (instance != nullptr && sender != nullptr)
+                    {
+                        ctl::ComPtr<XamlRoot> spXamlRoot;
+                        if (SUCCEEDED(sender->QueryInterface(IID_PPV_ARGS(&spXamlRoot))) && spXamlRoot)
+                        {
+                            BOOLEAN isInputActive = FALSE;
+                            IFC_RETURN(spXamlRoot->get_IsInputActive(&isInputActive));
+                            if (isInputActive)
+                            {
+                                instance->ClearCachedFormatters();
+                                IFC_RETURN(instance->RefreshSetup());
+                            }
+                        }
+                    }
+                    return S_OK;
+                });
+            IFC_RETURN(xamlRoot->add_InputActivationChanged(callback.Get(), &m_xamlRootInputActivationChangedToken));
+        }
+    }
+
+    return S_OK;
+}
+
+void DatePicker::DetachActivationHandler()
+{
+    if (m_windowActivatedHandler)
+    {
+        ctl::ComPtr<Window> window;
+        if (m_isActivationWindowUwp)
+        {
+            window = DXamlCore::GetCurrent()->GetUwpWindowNoRef();
+        }
+        else
+        {
+            window = m_weakActivationWindow.AsOrNull<Window>();
+        }
+
+        if (window)
+        {
+            IGNOREHR(m_windowActivatedHandler.DetachEventHandler(ctl::iinspectable_cast(window.Get())));
+        }
+        else
+        {
+            m_windowActivatedHandler = ctl::EventPtr<WindowActivatedEventCallback>();
+        }
+        m_weakActivationWindow.Reset();
+        m_isActivationWindowUwp = false;
+    }
+
+    if (m_xamlRootInputActivationChangedToken.value != 0)
+    {
+        ctl::ComPtr<xaml::IXamlRoot> xamlRoot = m_weakActivationXamlRoot.AsOrNull<xaml::IXamlRoot>();
+        if (xamlRoot)
+        {
+            IGNOREHR(xamlRoot.Cast<XamlRoot>()->remove_InputActivationChanged(m_xamlRootInputActivationChangedToken));
+        }
+        m_xamlRootInputActivationChangedToken.value = 0;
+        m_weakActivationXamlRoot.Reset();
+    }
 }
 
 // Called when the IsEnabled property changes.
@@ -360,38 +494,6 @@ DatePicker::OnApplyTemplate()
         IFC(RefreshFlyoutButtonAutomationName());
     }
 
-    Window* window = nullptr;
-    // Setting onlyForDesktopWindowXamlSource here to avoid the failfast described in the function's impl.
-    VERIFYHR(DXamlCore::GetCurrent()->GetAssociatedWindowNoRef(this, true /*onlyForDesktopWindowXamlSource*/, &window));
-    if (window)
-    {
-        ctl::WeakRefPtr weakInstance;
-        IFC(ctl::AsWeak(this, &weakInstance));
-
-        IFC(m_windowActivatedHandler.AttachEventHandler(
-            window,
-            [weakInstance] (IInspectable*, xaml::IWindowActivatedEventArgs* pArgs) mutable
-            {
-                HRESULT hr = S_OK;
-                ctl::ComPtr<DatePicker> instance  = weakInstance.AsOrNull<DatePicker>();
-                if (instance != nullptr)
-                {
-                    xaml::WindowActivationState state =
-                        xaml::WindowActivationState_CodeActivated;
-                    IFC(pArgs->get_WindowActivationState(&state));
-
-                    if (state == xaml::WindowActivationState_CodeActivated
-                        || state == xaml::WindowActivationState_PointerActivated)
-                    {
-                        IFC(instance->RefreshSetup());
-                    }
-                }
-
-            Cleanup:
-                RRETURN(hr);
-            }));
-    }
-
     // Create the collections that we will use as itemssources for the selectors.
     if (!(m_tpYearSource.Get() && m_tpMonthSource.Get() && m_tpDaySource.Get()))
     {
@@ -566,38 +668,41 @@ DatePicker::RefreshSources(
 
     PreventReactionToSelectionChange();
 
-    IFC(GetIndices(yearIndex, monthIndex, dayIndex));
-
-    IFC(ClearSelectors(refreshDay, refreshMonth, refreshYear));
-
-    if (m_tpYearPicker.Get())
+    if (m_tpYearPicker.Get() || m_tpMonthPicker.Get() || m_tpDayPicker.Get())
     {
-        if (refreshYear)
-        {
-            IFC(GenerateYears());
-            IFC(m_tpYearPicker.Cast<Selector>()->put_ItemsSource(ctl::iinspectable_cast(m_tpYearSource.Get())));
-        }
-        IFC(m_tpYearPicker->put_SelectedIndex(yearIndex));
-    }
+        IFC(GetIndices(yearIndex, monthIndex, dayIndex));
 
-    if (m_tpMonthPicker.Get())
-    {
-        if (refreshMonth)
-        {
-            IFC(GenerateMonths(yearIndex));
-            IFC(m_tpMonthPicker.Cast<Selector>()->put_ItemsSource(ctl::iinspectable_cast(m_tpMonthSource.Get())));
-        }
-        IFC(m_tpMonthPicker->put_SelectedIndex(monthIndex));
-    }
+        IFC(ClearSelectors(refreshDay, refreshMonth, refreshYear));
 
-    if (m_tpDayPicker.Get())
-    {
-        if(refreshDay)
+        if (m_tpYearPicker.Get())
         {
-            IFC(GenerateDays(yearIndex, monthIndex));
-            IFC(m_tpDayPicker.Cast<Selector>()->put_ItemsSource(ctl::iinspectable_cast(m_tpDaySource.Get())));
+            if (refreshYear)
+            {
+                IFC(GenerateYears());
+                IFC(m_tpYearPicker.Cast<Selector>()->put_ItemsSource(ctl::iinspectable_cast(m_tpYearSource.Get())));
+            }
+            IFC(m_tpYearPicker->put_SelectedIndex(yearIndex));
         }
-        IFC(m_tpDayPicker->put_SelectedIndex(dayIndex));
+
+        if (m_tpMonthPicker.Get())
+        {
+            if (refreshMonth)
+            {
+                IFC(GenerateMonths(yearIndex));
+                IFC(m_tpMonthPicker.Cast<Selector>()->put_ItemsSource(ctl::iinspectable_cast(m_tpMonthSource.Get())));
+            }
+            IFC(m_tpMonthPicker->put_SelectedIndex(monthIndex));
+        }
+
+        if (m_tpDayPicker.Get())
+        {
+            if(refreshDay)
+            {
+                IFC(GenerateDays(yearIndex, monthIndex));
+                IFC(m_tpDayPicker.Cast<Selector>()->put_ItemsSource(ctl::iinspectable_cast(m_tpDaySource.Get())));
+            }
+            IFC(m_tpDayPicker->put_SelectedIndex(dayIndex));
+        }
     }
 
     if (m_tpFlyoutButton.Get())
@@ -1167,35 +1272,39 @@ DatePicker::OnDateChanged(
         // No need to refresh any itemsources only if the day changes.
         if (refreshDay || refreshMonth)
         {
+            // RefreshSources updates the FlyoutButton content when m_tpFlyoutButton is present.
             IFC_RETURN(RefreshSources(refreshDay, refreshMonth, FALSE));
         }
         else
         {
-            // Just set the indices to correct values. If the date has been changed by the end user
-            // using the comboboxes put_SelectedIndex will no-op since they are already at the correct
-            // index.
-            INT32 yearIndex = 0;
-            INT32 monthIndex = 0;
-            INT32 dayIndex = 0;
+            if (m_tpYearPicker || m_tpMonthPicker || m_tpDayPicker)
+            {
+                // Just set the indices to correct values. If the date has been changed by the end user
+                // using the comboboxes put_SelectedIndex will no-op since they are already at the correct
+                // index.
+                INT32 yearIndex = 0;
+                INT32 monthIndex = 0;
+                INT32 dayIndex = 0;
 
-            IFC_RETURN(GetIndices(yearIndex, monthIndex, dayIndex));
-            if (m_tpYearPicker)
-            {
-                IFC_RETURN(m_tpYearPicker->put_SelectedIndex(yearIndex));
+                IFC_RETURN(GetIndices(yearIndex, monthIndex, dayIndex));
+                if (m_tpYearPicker)
+                {
+                    IFC_RETURN(m_tpYearPicker->put_SelectedIndex(yearIndex));
+                }
+                if (m_tpMonthPicker)
+                {
+                    IFC_RETURN(m_tpMonthPicker->put_SelectedIndex(monthIndex));
+                }
+                if (m_tpDayPicker)
+                {
+                    IFC_RETURN(m_tpDayPicker->put_SelectedIndex(dayIndex));
+                }
             }
-            if (m_tpMonthPicker)
-            {
-                IFC_RETURN(m_tpMonthPicker->put_SelectedIndex(monthIndex));
-            }
-            if (m_tpDayPicker)
-            {
-                IFC_RETURN(m_tpDayPicker->put_SelectedIndex(dayIndex));
-            }
-        }
 
-        if (m_tpFlyoutButton.Get())
-        {
-            IFC_RETURN(UpdateFlyoutButtonContent());
+            if (m_tpFlyoutButton.Get())
+            {
+                IFC_RETURN(UpdateFlyoutButtonContent());
+            }
         }
     }
 
@@ -1280,6 +1389,8 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 {
     IFC_RETURN(DatePickerGenerated::OnPropertyChanged2(args));
 
+    bool flyoutButtonContentUpdated = false;
+
     switch (args.m_pDP->GetIndex())
     {
     case KnownPropertyIndex::DatePicker_Date:
@@ -1318,22 +1429,21 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             ctl::ComPtr<wf::IReference<wf::DateTime>> selectedDate;
             IFC_RETURN(get_SelectedDate(&selectedDate));
 
+            wf::DateTime targetDate = GetNullDateSentinel();
             if (selectedDate)
             {
-                wf::DateTime date;
-                IFC_RETURN(selectedDate->get_Value(&date));
-
-                {
-                    m_isPropagatingDate = true;
-                    auto scopeGuard = wil::scope_exit([this]() { m_isPropagatingDate = false; });
-                    IFC_RETURN(put_Date(date));
-                }
+                IFC_RETURN(selectedDate->get_Value(&targetDate));
             }
-            else
+
             {
                 m_isPropagatingDate = true;
-                auto scopeGuard = wil::scope_exit([this]() { m_isPropagatingDate = false; });
-                IFC_RETURN(put_Date(GetNullDateSentinel()));
+                m_flyoutButtonContentUpdated = false;
+                auto scopeGuard = wil::scope_exit([this]() {
+                    m_isPropagatingDate = false;
+                    m_flyoutButtonContentUpdated = false;
+                });
+                IFC_RETURN(put_Date(targetDate));
+                flyoutButtonContentUpdated = m_flyoutButtonContentUpdated;
             }
         }
         break;
@@ -1358,7 +1468,15 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
         case KnownPropertyIndex::DatePicker_SelectedDate:
             if (m_tpFlyoutButton.Get())
             {
-                IFC_RETURN(UpdateFlyoutButtonContent());
+                if (!flyoutButtonContentUpdated)
+                {
+                    IFC_RETURN(UpdateFlyoutButtonContent());
+                }
+                else
+                {
+                    // DateChanged/SelectedDateChanged handlers may have updated Header or AutomationProperties.Name.
+                    IFC_RETURN(RefreshFlyoutButtonAutomationName());
+                }
             }
 
             IFC_RETURN(UpdateVisualState());
@@ -1400,6 +1518,44 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
     return S_OK;
 }
 
+_Check_return_
+HRESULT
+DatePicker::GetCachedFormatter(
+    _In_ HSTRING strFormat,
+    _In_ HSTRING strCalendarIdentifier,
+    _Inout_ TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter>& tpFormatter,
+    _Inout_opt_ wrl_wrappers::HString* pstrCachedFormat,
+    _Inout_ wrl_wrappers::HString& strCachedCalendarIdentifier,
+    _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateTimeFormatter)
+{
+    if (!(tpFormatter.Get()
+        && (!pstrCachedFormat || strFormat == *pstrCachedFormat)
+        && strCalendarIdentifier == strCachedCalendarIdentifier))
+    {
+        ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatter> spFormatter;
+        wrl_wrappers::HString strFormatCopy;
+        wrl_wrappers::HString strCalendarCopy;
+
+        IFC_RETURN(CreateNewFormatter(strFormat, strCalendarIdentifier, &spFormatter));
+        if (pstrCachedFormat)
+        {
+            IFC_RETURN(::WindowsDuplicateString(strFormat, strFormatCopy.ReleaseAndGetAddressOf()));
+        }
+        IFC_RETURN(::WindowsDuplicateString(strCalendarIdentifier, strCalendarCopy.ReleaseAndGetAddressOf()));
+
+        SetPtrValue(tpFormatter, spFormatter.Get());
+        if (pstrCachedFormat)
+        {
+            pstrCachedFormat->Attach(strFormatCopy.Detach());
+        }
+        strCachedCalendarIdentifier.Attach(strCalendarCopy.Detach());
+    }
+
+    IFC_RETURN(tpFormatter.CopyTo(ppDateTimeFormatter));
+
+    return S_OK;
+}
+
 // Returns the cached DateTimeFormatter for the given Calendar - Format pair for generating the strings
 // representing the years in our date range. If there isn't a cached DateTimeFormatter instance,
 // creates one and caches it to be returned for the following calls with the same pair.
@@ -1410,29 +1566,15 @@ DatePicker::GetYearFormatter(
     _In_ HSTRING strCalendarIdentifier,
     _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateTimeFormatter)
 {
-    HRESULT hr = S_OK;
+    IFC_RETURN(GetCachedFormatter(
+        strFormat,
+        strCalendarIdentifier,
+        m_tpYearFormatter,
+        &m_strYearFormat,
+        m_strYearCalendarIdentifier,
+        ppDateTimeFormatter));
 
-    // We can only use the cached formatter if there is a cached formatter, cached formatter's format is the same as the new one's
-    // and cached formatter's calendar identifier is the same as the new one's.
-    if (!(m_tpYearFormatter.Get()
-        && strFormat == m_strYearFormat
-        && strCalendarIdentifier == m_strYearCalendarIdentifier))
-    {
-        // We either do not have a cached formatter or it is stale. We need a create a new one and cache it along
-        // with its identifying info.
-        ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatter> spFormatter;
-
-        m_tpYearFormatter.Clear();
-        IFC(CreateNewFormatter(strFormat, strCalendarIdentifier, &spFormatter));
-        SetPtrValue(m_tpYearFormatter, spFormatter);
-        IFC(::WindowsDuplicateString(strFormat, m_strYearFormat.ReleaseAndGetAddressOf()));
-        IFC(::WindowsDuplicateString(strCalendarIdentifier, m_strYearCalendarIdentifier.ReleaseAndGetAddressOf()));
-    }
-
-    IFC(m_tpYearFormatter.CopyTo(ppDateTimeFormatter));
-
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 // Returns the cached DateTimeFormatter for the given Calendar - Format pair for generating the strings
@@ -1445,29 +1587,15 @@ DatePicker::GetMonthFormatter(
     _In_ HSTRING strCalendarIdentifier,
     _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateTimeFormatter)
 {
-    HRESULT hr = S_OK;
+    IFC_RETURN(GetCachedFormatter(
+        strFormat,
+        strCalendarIdentifier,
+        m_tpMonthFormatter,
+        &m_strMonthFormat,
+        m_strMonthCalendarIdentifier,
+        ppDateTimeFormatter));
 
-    // We can only use the cached formatter if there is a cached formatter, cached formatter's format is the same as the new one's
-    // and cached formatter's calendar identifier is the same as the new one's.
-    if (!(m_tpMonthFormatter.Get()
-        && strFormat == m_strMonthFormat
-        && strCalendarIdentifier == m_strMonthCalendarIdentifier))
-    {
-        // We either do not have a cached formatter or it is stale. We need a create a new one and cache it along
-        // with its identifying info.
-        ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatter> spFormatter;
-
-        m_tpMonthFormatter.Clear();
-        IFC(CreateNewFormatter(strFormat, strCalendarIdentifier, &spFormatter));
-        SetPtrValue(m_tpMonthFormatter, spFormatter.Get());
-        IFC(::WindowsDuplicateString(strFormat, m_strYearFormat.ReleaseAndGetAddressOf()));
-        IFC(::WindowsDuplicateString(strCalendarIdentifier, m_strMonthCalendarIdentifier.ReleaseAndGetAddressOf()));
-    }
-
-    IFC(m_tpMonthFormatter.CopyTo(ppDateTimeFormatter));
-
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 // Returns the cached DateTimeFormatter for the given Calendar - Format pair for generating the strings
@@ -1480,29 +1608,15 @@ DatePicker::GetDayFormatter(
     _In_ HSTRING strCalendarIdentifier,
     _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateTimeFormatter)
 {
-    HRESULT hr = S_OK;
+    IFC_RETURN(GetCachedFormatter(
+        strFormat,
+        strCalendarIdentifier,
+        m_tpDayFormatter,
+        &m_strDayFormat,
+        m_strDayCalendarIdentifier,
+        ppDateTimeFormatter));
 
-    // We can only use the cached formatter if there is a cached formatter, cached formatter's format is the same as the new one's
-    // and cached formatter's calendar identifier is the same as the new one's.
-    if (!(m_tpDayFormatter.Get()
-        && strFormat == m_strDayFormat
-        && strCalendarIdentifier == m_strDayCalendarIdentifier))
-    {
-        // We either do not have a cached formatter or it is stale. We need a create a new one and cache it along
-        // with its identifying info.
-        ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatter> spFormatter;
-
-        m_tpDayFormatter.Clear();
-        IFC(CreateNewFormatter(strFormat, strCalendarIdentifier, &spFormatter));
-        SetPtrValue(m_tpDayFormatter, spFormatter.Get());
-        IFC(::WindowsDuplicateString(strFormat, m_strYearFormat.ReleaseAndGetAddressOf()));
-        IFC(::WindowsDuplicateString(strCalendarIdentifier, m_strMonthCalendarIdentifier.ReleaseAndGetAddressOf()));
-    }
-
-    IFC(m_tpDayFormatter.CopyTo(ppDateTimeFormatter));
-
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 // Creates a new DateTimeFormatter with the given parameters.
@@ -1589,30 +1703,49 @@ DatePicker::GetDateFormatter(
     _In_ HSTRING strCalendarIdentifier,
    _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateFormatter)
 {
-    HRESULT hr = S_OK;
+    IFC_RETURN(GetCachedFormatter(
+        wrl_wrappers::HStringReference(STR_LEN_PAIR(L"shortdate")).Get(),
+        strCalendarIdentifier,
+        m_tpDateFormatter,
+        nullptr,
+        m_strDateCalendarIdentifier,
+        ppDateFormatter));
 
-    // We can only use the cached formatter if there is a cached formatter, cached formatter's format is the same as the new one's
-    // and cached formatter's calendar identifier is the same as the new one's.
-    if (!(m_tpDateFormatter.Get()
-        && strCalendarIdentifier == m_strDateCalendarIdentifier))
-    {
-        // We either do not have a cached formatter or it is stale. We need a create a new one and cache it along
-        // with its identifying info.
-        ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatter> spFormatter;
+    return S_OK;
+}
 
-        m_tpDateFormatter.Clear();
-        IFC(CreateNewFormatter(
-            wrl_wrappers::HStringReference(STR_LEN_PAIR(L"shortdate")).Get(),
-            strCalendarIdentifier,
-            &spFormatter));
-        SetPtrValue(m_tpDateFormatter, spFormatter.Get());
-        IFC(::WindowsDuplicateString(strCalendarIdentifier, m_strMonthCalendarIdentifier.ReleaseAndGetAddressOf()));
-    }
+_Check_return_
+HRESULT
+DatePicker::GetSelectedDateFormatter(
+    _In_ HSTRING strCalendarIdentifier,
+    _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateFormatter)
+{
+    IFC_RETURN(GetCachedFormatter(
+        wrl_wrappers::HStringReference(STR_LEN_PAIR(L"day month.full year")).Get(),
+        strCalendarIdentifier,
+        m_tpSelectedDateFormatter,
+        nullptr,
+        m_strSelectedDateCalendarIdentifier,
+        ppDateFormatter));
 
-    IFC(m_tpDateFormatter.CopyTo(ppDateFormatter));
+    return S_OK;
+}
 
-Cleanup:
-    RRETURN(hr);
+void DatePicker::ClearCachedFormatters()
+{
+    m_tpDateFormatter.Clear();
+    m_strDateCalendarIdentifier.Release();
+    m_tpSelectedDateFormatter.Clear();
+    m_strSelectedDateCalendarIdentifier.Release();
+    m_tpYearFormatter.Clear();
+    m_strYearFormat.Release();
+    m_strYearCalendarIdentifier.Release();
+    m_tpMonthFormatter.Clear();
+    m_strMonthFormat.Release();
+    m_strMonthCalendarIdentifier.Release();
+    m_tpDayFormatter.Clear();
+    m_strDayFormat.Release();
+    m_strDayCalendarIdentifier.Release();
 }
 
 _Check_return_
@@ -1635,10 +1768,8 @@ DatePicker::UpdateFlyoutButtonContent()
     wrl_wrappers::HString strDayFormat;
     wrl_wrappers::HString strDay;
 
-    // Get the calendar identifier string from the DP and use it to retrieve the cached
-    // DateFormatter.
+    // Get the calendar identifier string from the DP.
     IFC_RETURN(get_CalendarIdentifier(strCalendarIdentifier.GetAddressOf()));
-    IFC_RETURN(GetDateFormatter(strCalendarIdentifier.Get(), spDateFormatter.GetAddressOf()));
 
     // Get the date to display.
     ctl::ComPtr<wf::IReference<wf::DateTime>> selectedDate;
@@ -1656,6 +1787,7 @@ DatePicker::UpdateFlyoutButtonContent()
     if (m_tpFlyoutButton.Get() && !m_tpYearTextBlock && !m_tpMonthTextBlock && !m_tpDayTextBlock)
     {
         // Format the Date into a string and set it as the content of the FlyoutButton
+        IFC_RETURN(GetDateFormatter(strCalendarIdentifier.Get(), spDateFormatter.GetAddressOf()));
         IFC_RETURN(spDateFormatter->Format(date, strFormattedDate.GetAddressOf()));
         IFC_RETURN(PropertyValue::CreateFromString(strFormattedDate.Get(), &spInspectable));
         IFC_RETURN(spInspectable.As(&spReference));
@@ -1724,6 +1856,8 @@ DatePicker::UpdateFlyoutButtonContent()
         }
     }
     IFC_RETURN(RefreshFlyoutButtonAutomationName());
+
+    m_flyoutButtonContentUpdated = true;
 
     return S_OK;
 }
@@ -2301,7 +2435,7 @@ _Check_return_ HRESULT DatePicker::GetSelectedDateAsString(_Out_ HSTRING* strPla
     if (date.UniversalTime != GetNullDateSentinelValue())
     {
         IFC_RETURN(get_CalendarIdentifier(strCalendarIdentifier.GetAddressOf()));
-        IFC_RETURN(CreateNewFormatter(wrl_wrappers::HStringReference(STR_LEN_PAIR(L"day month.full year")).Get(), strCalendarIdentifier.Get(), &spFormatter));
+        IFC_RETURN(GetSelectedDateFormatter(strCalendarIdentifier.Get(), &spFormatter));
         IFC_RETURN(spFormatter->Format(date, strData.ReleaseAndGetAddressOf()));
         IFC_RETURN(strData.CopyTo(strPlainText));
     }

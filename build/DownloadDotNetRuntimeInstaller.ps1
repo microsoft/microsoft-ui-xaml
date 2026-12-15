@@ -4,7 +4,9 @@
 param(
     [string]$downloadurlx86,
     [string]$downloadurlx64,
-    [string]$downloadurlarm64
+    [string]$downloadurlarm64,
+    # Defaults to init.cmd's target framework; pass net10.0 to also fetch the runtime for the CsWinRT 2.x test and sample apps.
+    [string]$DotNetMoniker = $env:_DotNetMoniker
 )
 
 $ProgressPreference = "SilentlyContinue"
@@ -17,7 +19,7 @@ if ($arch -eq "ARM64EC")
 }
 
 $reporoot = Join-Path $PSScriptRoot ".." -resolve
-$outputDir = Join-Path $reporoot (Join-Path ".tools" $arch)
+$outputDir = Join-Path $reporoot (Join-Path ".tools" (Join-Path $arch $DotNetMoniker))
 $outputPath = Join-Path $outputDir "dotnet-windowsdesktop-runtime-installer.exe"
 
 if(!(Test-Path $outputDir))
@@ -28,7 +30,7 @@ if(!(Test-Path $outputDir))
 if (([string]::IsNullOrEmpty($downloadurlx86)) -or ([string]::IsNullOrEmpty($downloadurlx64)) -or ([string]::IsNullOrEmpty($downloadurlarm64)))
 {
     # Find .NET runtime direct download links at https://dotnet.microsoft.com/en-us/download/dotnet
-    switch($env:_DotNetMoniker)
+    switch($DotNetMoniker)
     {
         "net11.0"
         {
@@ -38,9 +40,15 @@ if (([string]::IsNullOrEmpty($downloadurlx86)) -or ([string]::IsNullOrEmpty($dow
         }
         "net10.0"
         {
-            $downloadurlx86 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.14/windowsdesktop-runtime-10.0.14-win-x86.exe"
-            $downloadurlx64 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.14/windowsdesktop-runtime-10.0.14-win-x64.exe"
-            $downloadurlarm64 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.14/windowsdesktop-runtime-10.0.14-win-arm64.exe"
+            [xml]$versions = Get-Content -LiteralPath (Join-Path $reporoot "eng\Versions.props") -Raw -ErrorAction Stop
+            $runtimeVersion = $versions.SelectSingleNode("/Project/PropertyGroup/Net10TargetingPackVersion").InnerText
+            if ($runtimeVersion -notmatch '^10\.0\.\d+$')
+            {
+                throw "eng\Versions.props must declare a valid Net10TargetingPackVersion."
+            }
+            $downloadurlx86 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$runtimeVersion/windowsdesktop-runtime-$runtimeVersion-win-x86.exe"
+            $downloadurlx64 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$runtimeVersion/windowsdesktop-runtime-$runtimeVersion-win-x64.exe"
+            $downloadurlarm64 = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$runtimeVersion/windowsdesktop-runtime-$runtimeVersion-win-arm64.exe"
         }
         "net8.0"
         {

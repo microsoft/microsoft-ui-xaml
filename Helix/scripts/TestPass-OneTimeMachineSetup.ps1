@@ -63,6 +63,27 @@ if (!$dotNetInstallResult)
     exit 1
 }
 
+# The CsWinRT 2.x test and sample apps target .NET 10; its installer is in the payload when the default runtime differs.
+if (Test-Path .\net10.0\dotnet-windowsdesktop-runtime-installer.exe)
+{
+    Write-Host "Install .NET 10 dotnet runtime"
+    .\net10.0\dotnet-windowsdesktop-runtime-installer.exe /quiet /install /norestart /log dotnetinstalllog-net10.txt |Out-Null
+    $dotNet10InstallResult = $?
+
+    Get-Content .\dotnetinstalllog-net10.txt
+    if($env:HELIX_WORKITEM_UPLOAD_ROOT)
+    {
+        Copy-Item .\dotnetinstalllog-net10.txt $env:HELIX_WORKITEM_UPLOAD_ROOT -Force
+    }
+
+    if (!$dotNet10InstallResult)
+    {
+        Write-Host "##vso[task.logissue type=error;]Failed to install .NET 10 dotnet runtime.  Copied log to artifacts dir as dotnetinstalllog-net10.txt."
+        Write-Error "Failed to install .NET 10 dotnet runtime.  Copied log to artifacts dir as dotnetinstalllog-net10.txt."
+        exit 1
+    }
+}
+
 
 $redistPlatform = $Platform
 if($Platform -eq "arm64ec")

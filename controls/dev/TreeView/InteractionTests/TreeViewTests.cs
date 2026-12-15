@@ -2900,6 +2900,96 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        // Scenario: Node mode, Multiple selection, Root expanded. A real mouse click on a button outside the tree (so the
+        //   last input device is the mouse, as for a Voice Access user who also uses the mouse), then UIA Invoke on Root.0
+        //   ("click Root.0"), then another mouse click and UIA SetFocus on Root.1, then a real Space key ("press space").
+        // Expected: Invoke raises ItemInvoked for Root.0 and leaves Root.0 with Keyboard focus; SetFocus leaves Root.1 with
+        //   Keyboard focus; Space then selects Root.1 (ADO 62851374).
+        // Failure means: an item focused through UIA Invoke or SetFocus is left with Pointer focus, so no focus rectangle
+        //   shows where a following Space or arrow key will act (TreeViewItemAutomationPeer Invoke/SetFocusCore).
+        [TestMethod]
+        [TestProperty("TestSuite", "C")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void TreeViewItemUiaInvokeAndSetFocusGiveKeyboardFocus()
+        {
+            if (IsPhoneDevice())
+            {
+                return;
+            }
+
+            using (var setup = new TestSetupHelper("TreeView Tests"))
+            {
+                ClickButton("ToggleSelectionMode"); // Single -> Multiple
+                UIObject root = LabelFirstItem();
+                new ExpandCollapseImplementation(root).Expand();
+                Wait.ForIdle();
+                ClickButton("GetItemCount");
+                Verify.AreEqual("4", ReadResult(), "Root should be expanded");
+                ClickButton("LabelItems");
+                UIObject root0 = FindElement.ById("Root.0");
+                UIObject root1 = FindElement.ById("Root.1");
+                Verify.IsNotNull(root0);
+                Verify.IsNotNull(root1);
+
+                Log.Comment("Mouse click outside the tree, then UIA Invoke on Root.0");
+                InputHelper.LeftClick(FindElement.ByName("GetSelected"));
+                Wait.ForIdle();
+                new InvokeImplementation(root0).Invoke();
+                Wait.ForIdle();
+                Verify.AreEqual("ItemClicked:Root.0", ReadResult());
+                ClickButton("GetFocusedItemState");
+                Verify.AreEqual("Root.0:Keyboard", ReadResult());
+
+                Log.Comment("Mouse click outside the tree, then UIA SetFocus on Root.1, then Space");
+                InputHelper.LeftClick(FindElement.ByName("GetSelected"));
+                Wait.ForIdle();
+                root1.SetFocus();
+                Wait.ForIdle();
+                ClickButton("GetFocusedItemState");
+                Verify.AreEqual("Root.1:Keyboard", ReadResult());
+
+                KeyboardHelper.PressKey(Key.Space);
+                Wait.ForIdle();
+                ClickButton("GetSelected");
+                Verify.AreEqual("Selected: Root.1", ReadResult());
+            }
+        }
+
+        // Scenario: Node mode, Multiple selection. ItemInvoked moves Win32 focus to a native EDIT window outside the XAML island
+        //   (MoveFocusOutsideIslandOnInvoke). A real mouse click on a button, then UIA Invoke on the root item.
+        // Expected: right after the Invoke, the EDIT still has Win32 focus.
+        // Failure means: showing keyboard focus after UIA Invoke (TreeViewItemAutomationPeer) re-activated the island
+        //   and took Win32 focus back from the app's native control; it must use FocusNoActivate.
+        [TestMethod]
+        [TestProperty("TestSuite", "C")]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        public void TreeViewItemUiaInvokeKeepsFocusMovedOutsideIsland()
+        {
+            if (IsPhoneDevice())
+            {
+                return;
+            }
+
+            using (var setup = new TestSetupHelper("TreeView Tests"))
+            {
+                ClickButton("ToggleSelectionMode"); // Single -> Multiple
+                ClickButton("DisableClickToExpand");
+                ClickButton("MoveFocusOutsideIslandOnInvoke");
+                UIObject root = LabelFirstItem();
+
+                InputHelper.LeftClick(FindElement.ByName("GetSelected"));
+                Wait.ForIdle();
+                new InvokeImplementation(root).Invoke();
+
+                // UIA Invoke is synchronous, so the peer's focus handling has already run. Read Win32 focus right away,
+                // before other test helpers interact with the app.
+                string focusAfterInvoke = GetAppWin32FocusClass();
+                Wait.ForIdle();
+                Log.Comment("Win32 focus after Wait.ForIdle: " + GetAppWin32FocusClass());
+                Verify.AreEqual("Edit", focusAfterInvoke, "The native EDIT should keep the Win32 focus that ItemInvoked gave it");
+            }
+        }
+
         // Regression test for bug 16833853
         // Scenario: Node mode: add second-level nodes, expand Root and Root.0, hold the focused UIA element of
         //   Root.0.0, then RemoveSecondLevelOfNode removes that node.
@@ -3490,6 +3580,44 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct GUITHREADINFO
+        {
+            public int cbSize;
+            public int flags;
+            public IntPtr hwndActive;
+            public IntPtr hwndFocus;
+            public IntPtr hwndCapture;
+            public IntPtr hwndMenuOwner;
+            public IntPtr hwndMoveSize;
+            public IntPtr hwndCaret;
+            public int caretLeft, caretTop, caretRight, caretBottom;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool GetGUIThreadInfo(uint threadId, ref GUITHREADINFO info);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder className, int maxCount);
+
+        // Window class of the window that has Win32 focus on the test app's UI thread ("none" if no window has it).
+        private static string GetAppWin32FocusClass()
+        {
+            uint threadId = GetWindowThreadProcessId(TestEnvironment.Application.Hwnd, out _);
+            var info = new GUITHREADINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<GUITHREADINFO>() };
+            if (!GetGUIThreadInfo(threadId, ref info) || info.hwndFocus == IntPtr.Zero)
+            {
+                return "none";
+            }
+
+            var className = new System.Text.StringBuilder(256);
+            GetClassName(info.hwndFocus, className, className.Capacity);
+            return className.ToString();
+        }
 
         // Verifies a UIA bounding-rectangle height (physical px) against an expected XAML height in DIPs, scaled by
         // the test window DPI and rounded, allowing +/-1 px for layout rounding.

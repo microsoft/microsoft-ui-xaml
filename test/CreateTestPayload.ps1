@@ -236,6 +236,8 @@ if ($Mode -eq "DevTestSuite" -or $Mode -eq "ScenarioTestSuite")
     Publish-Item "$repoRoot\controls\tools\EnableMUXControlsTestAppManagedDebugging.*" "$outpath"
     
     Publish-Item "$binpath\TestDependencies\dotnet-windowsdesktop-runtime-installer.exe" "$outpath"
+    # .NET 10 runtime for the CsWinRT 2.x test and sample apps, when the default installer is another version.
+    Publish-Item "$binpath\TestDependencies\net10.0\dotnet-windowsdesktop-runtime-installer.exe" "$outpath\net10.0" -IfExists
 
     if ($IncludeWebView2RuntimeInstaller)
     {

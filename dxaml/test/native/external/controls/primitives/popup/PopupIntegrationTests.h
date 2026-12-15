@@ -185,6 +185,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(WindowedPopupWithProjectedChildIsNotWindowed)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that a parented popup with ShouldConstrainToRootBounds=false is not given its own window while Popup.Child has a PlaneProjection, and is windowed once the projection is removed.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(PopupRTL)
             TEST_METHOD_PROPERTY(L"Description", L"Verify popup renders correctly in RTL flow")
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")

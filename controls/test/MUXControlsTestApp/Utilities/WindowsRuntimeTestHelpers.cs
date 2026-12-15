@@ -9,6 +9,7 @@ namespace MUXControlsTestApp.Utilities
     internal static class WindowsRuntimeTestHelpers
     {
         private static readonly Guid IID_IInspectable = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
+        private const int E_NOINTERFACE = unchecked((int)0x80004002);
 
         public static unsafe string GetRuntimeClassName(object instance)
         {
@@ -68,6 +69,97 @@ namespace MUXControlsTestApp.Utilities
             }
         }
 
+        // Queries the native object behind a projected object for an interface. On success the caller owns 'pointer'.
+        // Returns the QueryInterface HRESULT, or E_NOINTERFACE when the object doesn't wrap a native object.
+        public static unsafe int TryQueryNativeInterface(object projected, Guid iid, out IntPtr pointer)
+        {
+            pointer = IntPtr.Zero;
+#if CSWINRT3_0
+            if (projected == null || !global::WindowsRuntime.InteropServices.WindowsRuntimeMarshal.TryGetNativeObject(projected, out void* nativeObject))
+            {
+                return E_NOINTERFACE;
+            }
+            try
+            {
+                return Marshal.QueryInterface((IntPtr)nativeObject, in iid, out pointer);
+            }
+            finally
+            {
+                Marshal.Release((IntPtr)nativeObject);
+            }
+#else
+            if (projected is not global::WinRT.IWinRTObject winrtObject || winrtObject.NativeObject == null)
+            {
+                return E_NOINTERFACE;
+            }
+            int hr = winrtObject.NativeObject.TryAs(iid, out pointer);
+            GC.KeepAlive(projected);
+            return hr;
+#endif
+        }
+
+        // Returns an owned pointer to the given interface of the native object behind a projected object.
+        public static IntPtr QueryNativeInterface(object projected, Guid iid)
+        {
+            Marshal.ThrowExceptionForHR(TryQueryNativeInterface(projected, iid, out IntPtr pointer));
+            return pointer;
+        }
+
+        // Whether the object wraps a native object (rather than being a managed object, or a CCW for one).
+        public static unsafe bool IsNativeObject(object value)
+        {
+#if CSWINRT3_0
+            if (value != null && global::WindowsRuntime.InteropServices.WindowsRuntimeMarshal.TryGetNativeObject(value, out void* nativeObject))
+            {
+                Marshal.Release((IntPtr)nativeObject);
+                return true;
+            }
+            return false;
+#else
+            return value is global::WinRT.IWinRTObject winrtObject && winrtObject.NativeObject != null;
+#endif
+        }
+
+        // The managed object for a native IInspectable pointer. Doesn't take ownership of the pointer.
+        public static unsafe object ToManaged(IntPtr inspectable)
+        {
+#if CSWINRT3_0
+            return global::WindowsRuntime.InteropServices.WindowsRuntimeMarshal.ConvertToManaged((void*)inspectable);
+#else
+            return global::WinRT.MarshalInspectable<object>.FromAbi(inspectable);
+#endif
+        }
+
+        // An owned HSTRING for the string; release it with DeleteHString.
+        public static IntPtr CreateHString(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return IntPtr.Zero;
+            }
+            Marshal.ThrowExceptionForHR(WindowsCreateString(value, value.Length, out IntPtr hstring));
+            return hstring;
+        }
+
+        public static void DeleteHString(IntPtr hstring)
+        {
+            if (hstring != IntPtr.Zero)
+            {
+                WindowsDeleteString(hstring);
+            }
+        }
+
+        // The string of an HSTRING. Doesn't take ownership of it.
+        public static unsafe string HStringToString(IntPtr hstring)
+        {
+            if (hstring == IntPtr.Zero)
+            {
+                return string.Empty;
+            }
+            char* buffer = WindowsGetStringRawBuffer(hstring, out uint length);
+            return new string(buffer, 0, checked((int)length));
+        }
+
         // Returns an owned IActivationFactory pointer; the caller must release it.
         public static unsafe IntPtr GetActivationFactory(string className)
         {
@@ -111,5 +203,8 @@ namespace MUXControlsTestApp.Utilities
 
         [DllImport("combase.dll", ExactSpelling = true)]
         private static extern int WindowsDeleteString(IntPtr value);
+
+        [DllImport("combase.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        private static extern int WindowsCreateString(string sourceString, int length, out IntPtr hstring);
     }
 }

@@ -78,6 +78,126 @@ namespace WrapperNavigationMocks
     private:
         NonPeerMode m_mode;
     };
+
+    // A non-XAML UIA fragment (IInspectable, IRawElementProviderSimple and IRawElementProviderFragment) that an app peer
+    // can return as the element at a point or as its focused element. Only identity is used by the tests.
+    class NativeFragmentNode : public IInspectable, public ::IRawElementProviderSimple, public ::IRawElementProviderFragment
+    {
+    public:
+        ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&m_refs); }
+        ULONG STDMETHODCALLTYPE Release() override
+        {
+            const ULONG refs = InterlockedDecrement(&m_refs);
+            if (refs == 0)
+            {
+                delete this;
+            }
+            return refs;
+        }
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override
+        {
+            if (riid == __uuidof(IUnknown) || riid == __uuidof(IInspectable))
+            {
+                *ppv = static_cast<IInspectable*>(this);
+            }
+            else if (riid == __uuidof(::IRawElementProviderSimple))
+            {
+                *ppv = static_cast<::IRawElementProviderSimple*>(this);
+            }
+            else if (riid == __uuidof(::IRawElementProviderFragment))
+            {
+                *ppv = static_cast<::IRawElementProviderFragment*>(this);
+            }
+            else
+            {
+                *ppv = nullptr;
+                return E_NOINTERFACE;
+            }
+            AddRef();
+            return S_OK;
+        }
+
+        // IInspectable
+        HRESULT STDMETHODCALLTYPE GetIids(ULONG* count, IID** iids) override { *count = 0; *iids = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE GetRuntimeClassName(HSTRING* name) override { *name = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE GetTrustLevel(TrustLevel* level) override { *level = BaseTrust; return S_OK; }
+
+        // IRawElementProviderSimple
+        HRESULT STDMETHODCALLTYPE get_ProviderOptions(ProviderOptions* options) override
+        {
+            *options = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID, IUnknown** provider) override { *provider = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID, VARIANT* value) override { value->vt = VT_EMPTY; return S_OK; }
+        HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(::IRawElementProviderSimple** provider) override { *provider = nullptr; return S_OK; }
+
+        // IRawElementProviderFragment
+        HRESULT STDMETHODCALLTYPE Navigate(NavigateDirection, ::IRawElementProviderFragment** result) override { *result = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY** runtimeId) override { *runtimeId = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect* bounds) override { *bounds = {}; return S_OK; }
+        HRESULT STDMETHODCALLTYPE GetEmbeddedFragmentRoots(SAFEARRAY** roots) override { *roots = nullptr; return S_OK; }
+        HRESULT STDMETHODCALLTYPE SetFocus() override { return S_OK; }
+        HRESULT STDMETHODCALLTYPE get_FragmentRoot(::IRawElementProviderFragmentRoot** root) override { *root = nullptr; return S_OK; }
+
+        virtual ~NativeFragmentNode() = default;
+
+    private:
+        ULONG m_refs = 1;
+    };
+
+    // Peer that reports the given object both as its element at any point and as its focused element.
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class NativeResultPeer sealed : public xaml_automation_peers::FrameworkElementAutomationPeer
+    {
+    internal:
+        NativeResultPeer(xaml::FrameworkElement^ owner, Platform::Object^ result) : xaml_automation_peers::FrameworkElementAutomationPeer(owner), m_result(result) {}
+
+    protected:
+        Platform::Object^ GetElementFromPointCore(::Windows::Foundation::Point) override { return m_result; }
+        Platform::Object^ GetFocusedElementCore() override { return m_result; }
+
+    private:
+        Platform::Object^ m_result;
+    };
+
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class NativeResultHost sealed : public xaml_controls::Button
+    {
+    internal:
+        NativeResultHost(Platform::Object^ result) : m_result(result) {}
+
+    protected:
+        xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
+        {
+            return ref new NativeResultPeer(this, m_result);
+        }
+
+    private:
+        Platform::Object^ m_result;
+    };
+
+    // TextBox peer that reports no automation children, so last-child navigation of the TextBox falls back to the
+    // windowless text provider (the same provider that first-child navigation always returns for a TextBox).
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class ChildlessTextBoxPeer sealed : public xaml_automation_peers::TextBoxAutomationPeer
+    {
+    internal:
+        ChildlessTextBoxPeer(xaml_controls::TextBox^ owner) : xaml_automation_peers::TextBoxAutomationPeer(owner) {}
+
+    protected:
+        wfc::IVector<xaml_automation_peers::AutomationPeer^>^ GetChildrenCore() override { return nullptr; }
+    };
+
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class ChildlessPeerTextBox sealed : public xaml_controls::TextBox
+    {
+    protected:
+        xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
+        {
+            return ref new ChildlessTextBoxPeer(this);
+        }
+    };
 }
 
 #pragma warning(pop)
@@ -483,6 +603,167 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void UIAWrapperNavigationIntegrationTests::VerifyNativeFragmentResultsOfPointAndFocusQueries()
+    {
+        TestCleanupWrapper cleanup;
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+        wrl::ComPtr<IInspectable> native;
+        WrapperNavigationMocks::NativeResultHost^ hostButton = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    hostButton = nullptr;
+                    native = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: releasing the native fragment failed.");
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            native.Attach(static_cast<IInspectable*>(new WrapperNavigationMocks::NativeFragmentNode()));
+            auto panel = ref new xaml_controls::StackPanel();
+            hostButton = SizedButton(ref new WrapperNavigationMocks::NativeResultHost(reinterpret_cast<Platform::Object^>(native.Get())), L"NativeHost");
+            panel->Children->Append(hostButton);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The UIA client locates the host, which also initializes XAML's window provider, and reports its screen bounds.
+        RECT bounds = {};
+        bool located = false;
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            auto automation = CreateUiaClient();
+            auto host = GetHostElement(automation.Get());
+            wrl::ComPtr<IUIAutomationElement> nativeHost;
+            if (host)
+            {
+                nativeHost = FindByAutomationId(automation.Get(), host.Get(), L"NativeHost");
+            }
+            located = nativeHost && SUCCEEDED(nativeHost->get_CurrentBoundingRectangle(&bounds));
+        });
+        VERIFY_IS_TRUE(located);
+        if (!located)
+        {
+            return;
+        }
+
+        struct
+        {
+            HRESULT fromPoint = E_PENDING;
+            bool pointIsNative = false;
+            bool focused = false;
+            HRESULT focus = E_PENDING;
+            bool focusIsNative = false;
+        } r;
+
+        auto isNative = [&native](::IRawElementProviderFragment* fragment)
+        {
+            wrl::ComPtr<IUnknown> fragmentIdentity;
+            wrl::ComPtr<IUnknown> nativeIdentity;
+            return fragment &&
+                SUCCEEDED(fragment->QueryInterface(IID_PPV_ARGS(&fragmentIdentity))) &&
+                SUCCEEDED(native.As(&nativeIdentity)) &&
+                fragmentIdentity == nativeIdentity;
+        };
+
+        LOG_OUTPUT(L"The window provider returns the native fragment that the hit-tested peer reports as its element at the point.");
+        RunOnUIThread([&]()
+        {
+            Platform::Object^ windowObject = nullptr;
+            TestServices::WindowHelper->GetUIAWindow(&windowObject);
+            wrl::ComPtr<::IRawElementProviderFragmentRoot> windowRoot;
+            if (windowObject)
+            {
+                reinterpret_cast<IInspectable*>(windowObject)->QueryInterface(IID_PPV_ARGS(&windowRoot));
+            }
+            if (!windowRoot)
+            {
+                return;
+            }
+            wrl::ComPtr<::IRawElementProviderFragment> fragment;
+            r.fromPoint = windowRoot->ElementProviderFromPoint((bounds.left + bounds.right) / 2.0, (bounds.top + bounds.bottom) / 2.0, &fragment);
+            r.pointIsNative = isNative(fragment.Get());
+            r.focused = hostButton->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"The window provider returns the native fragment that the focused peer reports as its focused element.");
+        RunOnUIThread([&]()
+        {
+            Platform::Object^ windowObject = nullptr;
+            TestServices::WindowHelper->GetUIAWindow(&windowObject);
+            wrl::ComPtr<::IRawElementProviderFragmentRoot> windowRoot;
+            if (windowObject)
+            {
+                reinterpret_cast<IInspectable*>(windowObject)->QueryInterface(IID_PPV_ARGS(&windowRoot));
+            }
+            if (!windowRoot)
+            {
+                return;
+            }
+            wrl::ComPtr<::IRawElementProviderFragment> fragment;
+            r.focus = windowRoot->GetFocus(&fragment);
+            r.focusIsNative = isNative(fragment.Get());
+        });
+
+        LOG_OUTPUT(L"ElementProviderFromPoint 0x%08X (native %d); focused %d; GetFocus 0x%08X (native %d).",
+            static_cast<unsigned int>(r.fromPoint), r.pointIsNative, r.focused, static_cast<unsigned int>(r.focus), r.focusIsNative);
+        VERIFY_ARE_EQUAL(S_OK, r.fromPoint);
+        VERIFY_IS_TRUE(r.pointIsNative);
+        VERIFY_IS_TRUE(r.focused);
+        VERIFY_ARE_EQUAL(S_OK, r.focus);
+        VERIFY_IS_TRUE(r.focusIsNative);
+    }
+
+    void UIAWrapperNavigationIntegrationTests::VerifyNativeTextContentIsLastChildOfChildlessTextBoxPeer()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto textBox = ref new WrapperNavigationMocks::ChildlessPeerTextBox();
+            textBox->Text = L"Text content";
+            xaml_automation::AutomationProperties::SetAutomationId(textBox, L"ChildlessPeerTextBox");
+            // A C++/CX-derived control cannot be the window content itself.
+            auto panel = ref new xaml_controls::StackPanel();
+            panel->Children->Append(textBox);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            auto automation = CreateUiaClient();
+            auto host = GetHostElement(automation.Get());
+            VERIFY_IS_NOT_NULL(host.Get());
+            wrl::ComPtr<IUIAutomationTreeWalker> walker;
+            VERIFY_SUCCEEDED(automation->get_RawViewWalker(&walker));
+            auto textBox = FindByAutomationId(automation.Get(), host.Get(), L"ChildlessPeerTextBox");
+            VERIFY_IS_NOT_NULL(textBox.Get());
+
+            // The peer has no children, so the last child is the windowless text provider, which is also the first child.
+            wrl::ComPtr<IUIAutomationElement> first;
+            wrl::ComPtr<IUIAutomationElement> last;
+            VERIFY_SUCCEEDED(walker->GetFirstChildElement(textBox.Get(), &first));
+            VERIFY_SUCCEEDED(walker->GetLastChildElement(textBox.Get(), &last));
+            VERIFY_IS_NOT_NULL(first.Get());
+            VERIFY_IS_NOT_NULL(last.Get());
+            VERIFY_IS_TRUE(AreSameElement(automation.Get(), first.Get(), last.Get()));
+        });
+    }
+
     void UIAWrapperNavigationIntegrationTests::VerifyRootPeerEventsSourceIsReturnedAsWindowChild()
     {
         TestCleanupWrapper cleanup;
@@ -624,6 +905,148 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // The XAML content next to the child window is still reachable.
             VERIFY_IS_NOT_NULL(FindByAutomationId(automation.Get(), host.Get(), L"XamlButton").Get());
         });
+    }
+
+    void UIAWrapperNavigationIntegrationTests::VerifyRootLevelPeersNavigateAsSiblings()
+    {
+        TestCleanupWrapper cleanup;
+
+        // A StackPanel has no peer, so the Buttons' peers have no parent peer: UIA finds their parent and siblings among the
+        // children of the XAML window. The panel is the whole window content, so the window has no other children.
+        RunOnUIThread([&]()
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+            for (auto automationId : { L"RootSiblingFirst", L"RootSiblingMiddle", L"RootSiblingLast" })
+            {
+                auto button = ref new xaml_controls::Button();
+                button->Width = 80;
+                button->Height = 30;
+                button->Content = ref new Platform::String(automationId);
+                xaml_automation::AutomationProperties::SetAutomationId(button, ref new Platform::String(automationId));
+                panel->Children->Append(button);
+            }
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Collected on the UIA client thread and verified on the test thread. Each comparison records the HRESULT of
+        // IUIAutomation::CompareElements and its result; a missing element counts as "not the same".
+        struct Comparison
+        {
+            HRESULT result = E_PENDING;
+            BOOL same = FALSE;
+        };
+        struct SiblingWalk
+        {
+            bool found = false;
+            HRESULT walkerResult = E_PENDING;
+            HRESULT parentResults[3] = { E_PENDING, E_PENDING, E_PENDING };
+            bool parentsFound = false;
+            Comparison middleHasParentOfFirst;
+            Comparison lastHasParentOfFirst;
+            HRESULT previousResults[3] = { E_PENDING, E_PENDING, E_PENDING };
+            HRESULT nextResults[3] = { E_PENDING, E_PENDING, E_PENDING };
+            Comparison previousOfLastIsMiddle;
+            Comparison previousOfMiddleIsFirst;
+            bool previousOfFirstIsNull = false;
+            Comparison nextOfFirstIsMiddle;
+            Comparison nextOfMiddleIsLast;
+            bool nextOfLastIsNull = false;
+        };
+        SiblingWalk walk;
+        UiaClientScope client;
+        client.Run([&](IUIAutomation* automation, IUIAutomationElement* host, RecordingUiaEventHandler*)
+        {
+            auto compare = [automation](IUIAutomationElement* first, IUIAutomationElement* second)
+            {
+                Comparison comparison;
+                if (first == nullptr || second == nullptr)
+                {
+                    comparison.result = S_OK;
+                    return comparison;
+                }
+                comparison.result = automation->CompareElements(first, second, &comparison.same);
+                return comparison;
+            };
+
+            wrl::ComPtr<IUIAutomationTreeWalker> walker;
+            walk.walkerResult = automation->get_RawViewWalker(&walker);
+
+            auto first = FindByAutomationId(automation, host, L"RootSiblingFirst");
+            auto middle = FindByAutomationId(automation, host, L"RootSiblingMiddle");
+            auto last = FindByAutomationId(automation, host, L"RootSiblingLast");
+            walk.found = walker && first && middle && last;
+            if (!walk.found)
+            {
+                return;
+            }
+
+            wrl::ComPtr<IUIAutomationElement> parentOfFirst;
+            wrl::ComPtr<IUIAutomationElement> parentOfMiddle;
+            wrl::ComPtr<IUIAutomationElement> parentOfLast;
+            walk.parentResults[0] = walker->GetParentElement(first.Get(), &parentOfFirst);
+            walk.parentResults[1] = walker->GetParentElement(middle.Get(), &parentOfMiddle);
+            walk.parentResults[2] = walker->GetParentElement(last.Get(), &parentOfLast);
+            walk.parentsFound = parentOfFirst && parentOfMiddle && parentOfLast;
+            walk.middleHasParentOfFirst = compare(parentOfMiddle.Get(), parentOfFirst.Get());
+            walk.lastHasParentOfFirst = compare(parentOfLast.Get(), parentOfFirst.Get());
+
+            wrl::ComPtr<IUIAutomationElement> previousOfLast;
+            walk.previousResults[0] = walker->GetPreviousSiblingElement(last.Get(), &previousOfLast);
+            walk.previousOfLastIsMiddle = compare(previousOfLast.Get(), middle.Get());
+            wrl::ComPtr<IUIAutomationElement> previousOfMiddle;
+            walk.previousResults[1] = walker->GetPreviousSiblingElement(middle.Get(), &previousOfMiddle);
+            walk.previousOfMiddleIsFirst = compare(previousOfMiddle.Get(), first.Get());
+            wrl::ComPtr<IUIAutomationElement> previousOfFirst;
+            walk.previousResults[2] = walker->GetPreviousSiblingElement(first.Get(), &previousOfFirst);
+            walk.previousOfFirstIsNull = previousOfFirst.Get() == nullptr;
+
+            wrl::ComPtr<IUIAutomationElement> nextOfFirst;
+            walk.nextResults[0] = walker->GetNextSiblingElement(first.Get(), &nextOfFirst);
+            walk.nextOfFirstIsMiddle = compare(nextOfFirst.Get(), middle.Get());
+            wrl::ComPtr<IUIAutomationElement> nextOfMiddle;
+            walk.nextResults[1] = walker->GetNextSiblingElement(middle.Get(), &nextOfMiddle);
+            walk.nextOfMiddleIsLast = compare(nextOfMiddle.Get(), last.Get());
+            wrl::ComPtr<IUIAutomationElement> nextOfLast;
+            walk.nextResults[2] = walker->GetNextSiblingElement(last.Get(), &nextOfLast);
+            walk.nextOfLastIsNull = nextOfLast.Get() == nullptr;
+        });
+
+        auto verifyResults = [](const HRESULT (&results)[3], const wchar_t* what)
+        {
+            for (int i = 0; i < 3; ++i)
+            {
+                LOG_OUTPUT(L"%s %d: 0x%08x", what, i, results[i]);
+                VERIFY_SUCCEEDED(results[i]);
+            }
+        };
+        auto verifySame = [](const Comparison& comparison, const wchar_t* what)
+        {
+            LOG_OUTPUT(L"%s: CompareElements 0x%08x, same %d", what, comparison.result, comparison.same);
+            VERIFY_SUCCEEDED(comparison.result);
+            VERIFY_IS_TRUE(!!comparison.same);
+        };
+
+        VERIFY_SUCCEEDED(walk.walkerResult);
+        VERIFY_IS_TRUE(walk.found);
+
+        LOG_OUTPUT(L"The three buttons have the same parent.");
+        verifyResults(walk.parentResults, L"GetParentElement");
+        VERIFY_IS_TRUE(walk.parentsFound);
+        verifySame(walk.middleHasParentOfFirst, L"Parent of the middle button is the parent of the first one");
+        verifySame(walk.lastHasParentOfFirst, L"Parent of the last button is the parent of the first one");
+
+        LOG_OUTPUT(L"Previous siblings walk from the last button back to the first one.");
+        verifyResults(walk.previousResults, L"GetPreviousSiblingElement");
+        verifySame(walk.previousOfLastIsMiddle, L"Previous sibling of the last button is the middle one");
+        verifySame(walk.previousOfMiddleIsFirst, L"Previous sibling of the middle button is the first one");
+        VERIFY_IS_TRUE(walk.previousOfFirstIsNull);
+
+        LOG_OUTPUT(L"Next siblings walk the other way, and the last button has no next sibling.");
+        verifyResults(walk.nextResults, L"GetNextSiblingElement");
+        verifySame(walk.nextOfFirstIsMiddle, L"Next sibling of the first button is the middle one");
+        verifySame(walk.nextOfMiddleIsLast, L"Next sibling of the middle button is the last one");
+        VERIFY_IS_TRUE(walk.nextOfLastIsNull);
     }
 
 } } } } } }

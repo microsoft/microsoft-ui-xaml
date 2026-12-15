@@ -40,13 +40,13 @@ variables:
     'false','')]
 
   # Convert the dotNetFrameworkVersion variable to the parameter passed to init.cmd to specify what .NET version to target.
-  # Can be blank for the existing runtime default, or select net6/net7/net8/net10/net11.
+  # Can be blank to use init.cmd's default target framework, or select net6/net7/net8/net10/net11.
   _dotNetFrameworkVersionInitParam: $[lower(coalesce(variables.dotNetFrameworkVersion, ''))]
 
   rerunPassesRequiredToAvoidFailure: 5
 
-  # General pipeline image default; .NET 11 build pipelines override this with VS 2026.
-  WindowsContainerImage: 'onebranch.azurecr.io/windows/ltsc2022/vse2022:latest'
+  # Pipeline image defaults
+  WindowsContainerImage: 'onebranch.azurecr.io/windows/ltsc2025/vse2026:latest'
   Codeql.Enabled: true #  CodeQL once every 3 days on the default branch for all language
 
   # Native compiler override compatible with the VS 2026 v145 matching WinAppSDK mono build.
