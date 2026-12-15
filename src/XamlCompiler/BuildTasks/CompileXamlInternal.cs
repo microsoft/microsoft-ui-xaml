@@ -2767,6 +2767,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
             validator.IsPass1 = IsPass1;
             validator.IsApplicationDefinition = isApplication;
+            validator.IsLibrary = _projectInfo.IsLibrary;
             validator.TargetPlatformMinVersion = _projectInfo.TargetPlatformMinVersion;
             validator.XamlPlatform = this.XamlPlatform;
             validator.Validate(domRoot);

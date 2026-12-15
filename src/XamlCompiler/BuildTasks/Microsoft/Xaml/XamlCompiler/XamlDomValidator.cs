@@ -42,6 +42,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         // True when the XAML file is the project's ApplicationDefinition item (App.xaml).
         public bool IsApplicationDefinition { get; set; }
 
+        // True when the project builds a class library or WinMD, which has no ApplicationDefinition.
+        public bool IsLibrary { get; set; }
+
         public bool HasUnknownChildren { get; set; }
 
         public Version TargetPlatformMinVersion { get; set; }
@@ -489,8 +492,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
                 // An Application class gets its entry point and XAML type information only from the ApplicationDefinition
                 // item. If its XAML file is a Page instead (for example App.xaml moved out of the project folder, which the
-                // default items then add as a Page), the build succeeds but the app fails at startup.
-                if (!IsApplicationDefinition && _schemaContext.DirectUISystem.Application.IsAssignableFrom(domRoot.Type.UnderlyingType))
+                // default items then add as a Page), the build succeeds but the app fails at startup. A library can
+                // legitimately provide a XAML-based Application base class as a Page, so it isn't reported there.
+                if (!IsApplicationDefinition && !IsLibrary && _schemaContext.DirectUISystem.Application.IsAssignableFrom(domRoot.Type.UnderlyingType))
                 {
                     Warnings.Add(new XamlApplicationNotApplicationDefinitionWarning(domRoot, className));
                 }

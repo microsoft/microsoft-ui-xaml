@@ -671,6 +671,17 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void WMC1512_NotReportedForLibrary()
+        {
+            var validator = new XamlDomValidator();
+            validator.IsPass1 = false;
+            validator.IsLibrary = true;
+            validator.Validate(_testHelper.LoadXamlDom(AppXamlWithApplicationRoot, SchemaMode.ManagedRuntime));
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
         public void WMC1512_NotReportedForNonApplicationRoot()
         {
             string xaml = @"
