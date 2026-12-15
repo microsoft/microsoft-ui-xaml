@@ -20,9 +20,11 @@ public:
 
     // Enables reference tracking for m_dataTemplate using the provided owner's
     // ITrackerHandleManager. This makes the DataTemplate visible to the XAML
-    // reference tracker, allowing cycle detection and breaking for:
-    //   ItemsRepeater → ItemTemplateWrapper → DataTemplate → RecyclePool → m_owner → ItemsRepeater
-    // Same pattern as RecyclePool::ElementInfo and ViewManager::PinnedElementInfo.
+    // reference tracker, so .NET apps can collect DataTemplate → RecyclePool → recycled element →
+    // OriginTemplate → DataTemplate cycles for elements pooled without an owner. RecyclePool only holds
+    // weak references to elements that have an owner and to the owner itself, so the pool does not
+    // keep the ItemsRepeater alive.
+    // Same pattern as ViewManager::PinnedElementInfo.
     // Must be called after construction (cannot be done in constructor because
     // winrt::make doesn't support ITrackerHandleManager* as first argument).
     void EnableTracking(const ITrackerHandleManager* owner);
