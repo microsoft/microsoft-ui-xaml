@@ -57,3 +57,5 @@ python build/AgentStaging/scripts/agent_staging_checks.py guard --base origin/ma
 See also [security-policy.md](security-policy.md) and [pipeline-owner-runbook.md](pipeline-owner-runbook.md).
 
 More: [architecture.md](architecture.md), [runbooks.md](runbooks.md), [pipelines.md](pipelines.md), [admin-setup.md](admin-setup.md), Control Center: `build/AgentStaging/dashboard/README.md`.
+
+Public docs rule: Markdown in this area must not contain secrets, credentials, personal data or internal identifiers (service connection or subscription GUIDs, ADO group/pipeline/work item ids, internal URLs). `agent_staging_checks.py validate` enforces it in `Staging infra checks`.
