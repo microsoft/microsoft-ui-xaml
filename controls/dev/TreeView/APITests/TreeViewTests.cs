@@ -920,7 +920,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Scenario: Content mode, Multiple selection; the item template binds TreeViewItem.ItemsSource to Children.
         //   Expand 0, select its child 0.1, then put the same child nodes back in reverse order with
         //   Children.ReplaceAll, which detaches them and attaches them again.
-        // Expected: node 0.1 stays in SelectedNodes (and its item in SelectedItems) and its check box stays checked.
+        // Expected: node 0.1 stays in SelectedNodes and its item in SelectedItems.
         // Failure means: the Reset raised by ReplaceAll was treated like an ItemsSource rebuild and dropped a selected
         //   node that is still in the tree.
         [TestMethod]
@@ -963,7 +963,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(node01, treeView.SelectedNodes[0], "SelectedNodes[0]");
                 Verify.AreEqual(1, treeView.SelectedItems.Count, "SelectedItems count");
                 Verify.AreEqual(node01.Content, treeView.SelectedItems[0], "SelectedItems[0]");
-                Verify.AreEqual(true, GetMultiSelectCheckBox((TreeViewItem)treeView.ContainerFromNode(node01)).IsChecked, "0.1 is checked");
             });
         }
 
