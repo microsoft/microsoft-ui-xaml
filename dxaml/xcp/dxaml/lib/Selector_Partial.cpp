@@ -469,15 +469,18 @@ _Check_return_ HRESULT Selector::OnItemsSourceChanged(
 
     // Evaluate before OnItemsSourceChanged since the value can be modified during the call.
     bool hasPendingSelectedIndex = m_selectedIndexValueSetBeforeItemsAvailable >= 0;
-    // The pending SelectedValue is selected by OnItemsChanged during the call; don't clear that selection below.
-    bool hasPendingSelectedValue = m_selectedValueSetBeforeItemsAvailable;
+    bool hadPendingSelectedValue = m_selectedValueSetBeforeItemsAvailable;
+    bool selectedPendingValue = false;
 
     IFC(SelectorGenerated::OnItemsSourceChanged(pNewValue));
+
+    // The pending SelectedValue was consumed during the call (OnItemsChanged selected its item); don't clear that selection below.
+    selectedPendingValue = hadPendingSelectedValue && !m_selectedValueSetBeforeItemsAvailable;
 
     IFC(BeginChange(&pSelectionChanger));
 
     // If we do not have a pending selected index, clear selection
-    if (!hasPendingSelectedIndex && !hasPendingSelectedValue)
+    if (!hasPendingSelectedIndex && !selectedPendingValue)
     {
         IFC(m_selection.GetNumItemsSelected(nSelectedCount));
         for (UINT i = 0; i < nSelectedCount; ++i)
@@ -2049,6 +2052,13 @@ _Check_return_
     if (!areValuesEqual && !m_bSelectionChangeCausedBySelectedValuePathPropertyChange)
     {
         IFC_RETURN(put_SelectedValue(spInternalSelectedValue.Get()));
+    }
+
+    // An item is selected now (by SelectedIndex, SelectedItem, a SelectedValuePath change or the pending value itself),
+    // so a SelectedValue that was waiting for items is no longer pending, even when it was not rewritten above.
+    if (newSelectedIndex >= 0)
+    {
+        m_selectedValueSetBeforeItemsAvailable = false;
     }
 
     // If the ItemCollection contains an ICollectionView sync the selected index
