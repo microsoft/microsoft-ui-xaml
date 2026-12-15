@@ -701,6 +701,10 @@
   <data name="XamlCompiler_BindingAotCompatibility" xml:space="preserve">
     <value>Ensure the property path is trimming and AOT compatible by making use of 'Compiled Bindings (x:bind)' if possible or by specifying the 'x:DataType' directive with the respective binding data context and marking the type declaration with the 'WinRT.GeneratedBindableCustomProperty' attribute or the 'Microsoft.UI.Xaml.Data.Bindable' attribute. If you are unable to do either but can ensure the data type is attributed correctly, then you can also suppress the warning by specifying `x:SuppressXamlTrimWarnings=True` within the closest element. If not, the property path might be trimmed and will not be AOT compatible.</value>
   </data>
+  <data name="XamlCompiler_StaticResourceTypeMismatch" xml:space="preserve">
+    <value>StaticResource '{0}' resolves to a value of type '{1}', which cannot be assigned to property '{2}' of type '{3}'. Loading this XAML will fail at runtime with a XamlParseException.</value>
+    <comment>StaticResource and XamlParseException are system names</comment>
+  </data>
   <data name="XamlCompiler_InvalidValueForSuppressXamlTrimWarnings" xml:space="preserve">
     <value>Value for 'x:SuppressXamlTrimWarnings' must be True or False.</value>
   </data>

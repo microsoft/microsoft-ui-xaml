@@ -655,6 +655,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to StaticResource &apos;{0}&apos; resolves to a value of type &apos;{1}&apos;, which cannot be assigned to property &apos;{2}&apos; of type &apos;{3}&apos;. Loading this XAML will fail at runtime with a XamlParseException..
+        /// </summary>
+        internal static string XamlCompiler_StaticResourceTypeMismatch {
+            get {
+                return ResourceManager.GetString("XamlCompiler_StaticResourceTypeMismatch", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Binding failure in assigning &apos;{0}.{1}&apos; = &apos;{2}&apos; at {3}, line {4} : .
         /// </summary>
         internal static string XamlCompiler_BindingSetValueFailed {
