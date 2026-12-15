@@ -16,6 +16,7 @@ namespace Win8Xaml.CompilerProxies
         static MethodInfo _isValidKeyIdentifierNameMethod;
         static MethodInfo _isValidIdentifierNameMethod;
         static PropertyInfo _isPass1Property;
+        static PropertyInfo _isApplicationDefinitionProperty;
         static PropertyInfo _errorsProperty;
         static PropertyInfo _warningsProperty;
         static PropertyInfo _targetPlatformMinVersionProperty;
@@ -32,6 +33,7 @@ namespace Win8Xaml.CompilerProxies
             _isValidIdentifierNameMethod = _xamlDomValidatorType.GetStaticMethod("IsValidIdentifierName", 1);
 
             _isPass1Property = _xamlDomValidatorType.GetProperty("IsPass1");
+            _isApplicationDefinitionProperty = _xamlDomValidatorType.GetProperty("IsApplicationDefinition");
             _errorsProperty = _xamlDomValidatorType.GetProperty("Errors");
             _warningsProperty = _xamlDomValidatorType.GetProperty("Warnings");
             _targetPlatformMinVersionProperty = _xamlDomValidatorType.GetProperty("TargetPlatformMinVersion");
@@ -58,6 +60,12 @@ namespace Win8Xaml.CompilerProxies
         {
             get { return (bool)_isPass1Property.GetValue(_instance, null); }
             set { _isPass1Property.SetValue(_instance, value); }
+        }
+
+        public bool IsApplicationDefinition
+        {
+            get { return (bool)_isApplicationDefinitionProperty.GetValue(_instance, null); }
+            set { _isApplicationDefinitionProperty.SetValue(_instance, value); }
         }
 
         public Version TargetPlatformMinVersion
