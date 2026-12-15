@@ -16,7 +16,8 @@ public:
 
     winrt::InkDrawingAttributes CreateInkDrawingAttributes(winrt::Brush brush, double strokeWidth)
     {
-        return CreateInkDrawingAttributesCore(brush, strokeWidth);
+        // Dispatch through the overridable interface so an app's CreateInkDrawingAttributesCore override runs.
+        return overridable().CreateInkDrawingAttributesCore(brush, strokeWidth);
     }
 
     winrt::InkDrawingAttributes CreateInkDrawingAttributesCore(winrt::Brush brush, double strokeWidth)

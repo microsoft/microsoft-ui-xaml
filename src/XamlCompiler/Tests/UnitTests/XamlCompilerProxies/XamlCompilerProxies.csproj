@@ -85,6 +85,7 @@
     <Compile Include="XbfMetadataProvider_P.cs" />
     <Compile Include="XamlNodeStreamHelper_P.cs" />
     <Compile Include="XamlProjectInfo_P.cs" />
+    <Compile Include="UnionTypeSupport_P.cs" />
     <Compile Include="XamlSchemaCodeInfo_P.cs" />
     <Compile Include="XamlTypeUniverse_P.cs" />
     <Compile Include="XbfFileinfoArrayToken.cs" />
