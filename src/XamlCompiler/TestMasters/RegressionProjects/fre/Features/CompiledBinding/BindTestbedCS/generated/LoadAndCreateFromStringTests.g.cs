@@ -535,7 +535,6 @@ namespace BindTestbed
                 };
             }
             private global::System.Collections.Generic.Queue<global::System.Action> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Queue<global::System.Action>();
-            private int boundLoadsInProgress = 0;
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 
             private LoadAndCreateFromStringTests_obj1_BindingsTracking bindingsTracking;
@@ -646,7 +645,7 @@ namespace BindTestbed
                         }
                         break;
                     case 32: // LoadAndCreateFromStringTests.xaml line 108
-                        this.UpdateUnloadableBindingSource(new global::System.Action(() =>
+                        this.UpdateUnloadableBindingSource(target, new global::System.Action(() =>
                         {
                             this.Update_innerMostNestedPanelStaticText(this.dataRoot.innerMostNestedPanelStaticText, NOT_PHASED);
                         }));
@@ -932,7 +931,6 @@ namespace BindTestbed
                     case 6: // LoadAndCreateFromStringTests.xaml line 80
                     {
                         // LoadAndCreateFromStringTests.xaml line 80
-                        this.boundLoadsInProgress++;
                         if (this.obj6LoadDeferredValue)
                         {
                             dataRoot.FindName("YouShouldSeeMe");
@@ -941,13 +939,11 @@ namespace BindTestbed
                         {
                             dataRoot.UnloadObject(this.obj6);
                         }
-                        this.boundLoadsInProgress--;
                         break;
                     }
                     case 7: // LoadAndCreateFromStringTests.xaml line 81
                     {
                         // LoadAndCreateFromStringTests.xaml line 81
-                        this.boundLoadsInProgress++;
                         if (this.obj7LoadDeferredValue)
                         {
                             dataRoot.FindName("YouShouldNotSeeMe");
@@ -956,13 +952,11 @@ namespace BindTestbed
                         {
                             dataRoot.UnloadObject(this.obj7);
                         }
-                        this.boundLoadsInProgress--;
                         break;
                     }
                     case 8: // LoadAndCreateFromStringTests.xaml line 83
                     {
                         // LoadAndCreateFromStringTests.xaml line 83
-                        this.boundLoadsInProgress++;
                         if (this.obj8LoadDeferredValue)
                         {
                             dataRoot.FindName("UberStackPanel");
@@ -971,13 +965,11 @@ namespace BindTestbed
                         {
                             dataRoot.UnloadObject(this.obj8);
                         }
-                        this.boundLoadsInProgress--;
                         break;
                     }
                     case 9: // LoadAndCreateFromStringTests.xaml line 97
                     {
                         // LoadAndCreateFromStringTests.xaml line 97
-                        this.boundLoadsInProgress++;
                         if (this.obj9LoadDeferredValue)
                         {
                             dataRoot.FindName("nestedOuterPanel");
@@ -986,13 +978,11 @@ namespace BindTestbed
                         {
                             dataRoot.UnloadObject(this.obj9);
                         }
-                        this.boundLoadsInProgress--;
                         break;
                     }
                     case 10: // LoadAndCreateFromStringTests.xaml line 126
                     {
                         // LoadAndCreateFromStringTests.xaml line 126
-                        this.boundLoadsInProgress++;
                         if (this.obj10LoadDeferredValue)
                         {
                             dataRoot.FindName("FallbackValueLoad");
@@ -1001,13 +991,11 @@ namespace BindTestbed
                         {
                             dataRoot.UnloadObject(this.obj10);
                         }
-                        this.boundLoadsInProgress--;
                         break;
                     }
                     case 26: // LoadAndCreateFromStringTests.xaml line 100
                     {
                         // LoadAndCreateFromStringTests.xaml line 100
-                        this.boundLoadsInProgress++;
                         if (this.obj26LoadDeferredValue)
                         {
                             dataRoot.FindName("nestedInnerPanel");
@@ -1016,13 +1004,11 @@ namespace BindTestbed
                         {
                             dataRoot.UnloadObject(this.obj26);
                         }
-                        this.boundLoadsInProgress--;
                         break;
                     }
                     case 31: // LoadAndCreateFromStringTests.xaml line 106
                     {
                         // LoadAndCreateFromStringTests.xaml line 106
-                        this.boundLoadsInProgress++;
                         if (this.obj31LoadDeferredValue)
                         {
                             dataRoot.FindName("innerMostNestedPanel");
@@ -1031,13 +1017,11 @@ namespace BindTestbed
                         {
                             dataRoot.UnloadObject(this.obj31);
                         }
-                        this.boundLoadsInProgress--;
                         break;
                     }
                     case 35: // LoadAndCreateFromStringTests.xaml line 111
                     {
                         // LoadAndCreateFromStringTests.xaml line 111
-                        this.boundLoadsInProgress++;
                         if (this.obj35LoadDeferredValue)
                         {
                             dataRoot.FindName("ButtonWithXLoadOn");
@@ -1046,7 +1030,6 @@ namespace BindTestbed
                         {
                             dataRoot.UnloadObject(this.obj35);
                         }
-                        this.boundLoadsInProgress--;
                         break;
                     }
                     default:
@@ -1192,7 +1175,6 @@ namespace BindTestbed
                     // LoadAndCreateFromStringTests.xaml line 97
                     this.obj9LoadDeferredValue = result;
     
-                    this.boundLoadsInProgress++;
                     if (result)
                     {
                         dataRoot.FindName("nestedOuterPanel");
@@ -1201,7 +1183,6 @@ namespace BindTestbed
                     {
                         dataRoot.UnloadObject(this.obj9);
                     }
-                    this.boundLoadsInProgress--;
                 }
             }
 
@@ -1245,7 +1226,6 @@ namespace BindTestbed
                     // LoadAndCreateFromStringTests.xaml line 100
                     this.obj26LoadDeferredValue = result;
     
-                    this.boundLoadsInProgress++;
                     if (result)
                     {
                         dataRoot.FindName("nestedInnerPanel");
@@ -1254,7 +1234,6 @@ namespace BindTestbed
                     {
                         dataRoot.UnloadObject(this.obj26);
                     }
-                    this.boundLoadsInProgress--;
                 }
             }
 
@@ -1268,7 +1247,6 @@ namespace BindTestbed
                     // LoadAndCreateFromStringTests.xaml line 106
                     this.obj31LoadDeferredValue = result;
     
-                    this.boundLoadsInProgress++;
                     if (result)
                     {
                         dataRoot.FindName("innerMostNestedPanel");
@@ -1277,7 +1255,6 @@ namespace BindTestbed
                     {
                         dataRoot.UnloadObject(this.obj31);
                     }
-                    this.boundLoadsInProgress--;
                 }
             }
 
@@ -1315,20 +1292,26 @@ namespace BindTestbed
                 while (this.PendingFunctionBindings.Count > 0 || this.UnloadableBindingSourcesToUpdate.Count > 0 || this.UnloadedElementsToUpdate.Count > 0);
             }
 
-            private void UpdateUnloadableBindingSource(global::System.Action update)
+            private void UpdateUnloadableBindingSource(object target, global::System.Action update)
             {
                 this.UnloadableBindingSourcesToUpdate.Enqueue(update);
-                if (!this.initialized || this.boundLoadsInProgress > 0)
+                var element = target as global::Microsoft.UI.Xaml.FrameworkElement;
+                if (!this.initialized || element == null)
                 {
                     return;
                 }
-                var pendingFunctionBindings = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-                var unloadedElementsToUpdate = this.UnloadedElementsToUpdate;
-                this.UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
-                this.CompleteUpdate(NOT_PHASED);
-                this.PendingFunctionBindings = pendingFunctionBindings;
-                this.UnloadedElementsToUpdate = unloadedElementsToUpdate;
+                var weakThis = new global::System.WeakReference<LoadAndCreateFromStringTests_obj1_Bindings>(this);
+                global::Microsoft.UI.Xaml.RoutedEventHandler loadedHandler = null;
+                loadedHandler = (sender, args) =>
+                {
+                    ((global::Microsoft.UI.Xaml.FrameworkElement)sender).Loaded -= loadedHandler;
+                    LoadAndCreateFromStringTests_obj1_Bindings owner;
+                    if (weakThis.TryGetTarget(out owner) && owner.initialized)
+                    {
+                        owner.CompleteUpdate(NOT_PHASED);
+                    }
+                };
+                element.Loaded += loadedHandler;
             }
 
             // Update methods for each path node used in binding steps.
@@ -1414,7 +1397,6 @@ namespace BindTestbed
                     // LoadAndCreateFromStringTests.xaml line 80
                     this.obj6LoadDeferredValue = obj;
     
-                    this.boundLoadsInProgress++;
                     if (obj)
                     {
                         dataRoot.FindName("YouShouldSeeMe");
@@ -1423,7 +1405,6 @@ namespace BindTestbed
                     {
                         dataRoot.UnloadObject(this.obj6);
                     }
-                    this.boundLoadsInProgress--;
                 }
             }
             private void Update_Model_BoolPropWithINPC(global::System.Boolean obj, int phase)
@@ -1433,7 +1414,6 @@ namespace BindTestbed
                     // LoadAndCreateFromStringTests.xaml line 83
                     this.obj8LoadDeferredValue = obj;
     
-                    this.boundLoadsInProgress++;
                     if (obj)
                     {
                         dataRoot.FindName("UberStackPanel");
@@ -1442,14 +1422,12 @@ namespace BindTestbed
                     {
                         dataRoot.UnloadObject(this.obj8);
                     }
-                    this.boundLoadsInProgress--;
                 }
                 if ((phase & ((1 << 0) | NOT_PHASED )) != 0)
                 {
                     // LoadAndCreateFromStringTests.xaml line 81
                     this.obj7LoadDeferredValue = obj;
     
-                    this.boundLoadsInProgress++;
                     if (obj)
                     {
                         dataRoot.FindName("YouShouldNotSeeMe");
@@ -1458,11 +1436,9 @@ namespace BindTestbed
                     {
                         dataRoot.UnloadObject(this.obj7);
                     }
-                    this.boundLoadsInProgress--;
                     // LoadAndCreateFromStringTests.xaml line 111
                     this.obj35LoadDeferredValue = obj;
     
-                    this.boundLoadsInProgress++;
                     if (obj)
                     {
                         dataRoot.FindName("ButtonWithXLoadOn");
@@ -1471,7 +1447,6 @@ namespace BindTestbed
                     {
                         dataRoot.UnloadObject(this.obj35);
                     }
-                    this.boundLoadsInProgress--;
                 }
             }
             private void Update_Model_NestedLoad(global::BindTestbedModel.NestedLoadModel obj, int phase)
@@ -1536,7 +1511,6 @@ namespace BindTestbed
                     // LoadAndCreateFromStringTests.xaml line 126
                     this.obj10LoadDeferredValue = obj;
     
-                    this.boundLoadsInProgress++;
                     if (obj)
                     {
                         dataRoot.FindName("FallbackValueLoad");
@@ -1545,7 +1519,6 @@ namespace BindTestbed
                     {
                         dataRoot.UnloadObject(this.obj10);
                     }
-                    this.boundLoadsInProgress--;
                 }
             }
             private void Update_Model_Employees(global::BindTestbedModel.EmployeeCollection obj, int phase)
@@ -1840,7 +1813,6 @@ namespace BindTestbed
                     // LoadAndCreateFromStringTests.xaml line 126
                     this.obj10LoadDeferredValue = (global::System.Boolean) global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(global::System.Boolean), "True");
     
-                    this.boundLoadsInProgress++;
                     if ((global::System.Boolean) global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(typeof(global::System.Boolean), "True"))
                     {
                         dataRoot.FindName("FallbackValueLoad");
@@ -1849,7 +1821,6 @@ namespace BindTestbed
                     {
                         dataRoot.UnloadObject(this.obj10);
                     }
-                    this.boundLoadsInProgress--;
                 }
             }
 

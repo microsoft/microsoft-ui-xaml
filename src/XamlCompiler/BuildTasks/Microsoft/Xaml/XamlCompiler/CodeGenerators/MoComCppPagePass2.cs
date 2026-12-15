@@ -894,7 +894,7 @@ this.Write(");\r\n            }\r\n");
          } 
      } 
      if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
-this.Write("                this->UpdateUnloadableBindingSource([this]()\r\n      " +
+this.Write("                this->UpdateUnloadableBindingSource(__target, [this]()\r\n      " +
         "          {\r\n");
 
          PushIndent(Indent.TwoTabs); 
@@ -1541,7 +1541,7 @@ this.Write(";\r\n");
                  }
              }
              if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
-this.Write("    std::list<std::function<void ()>> UnloadableBindingSourcesToUpdate;\r\n    int boundLoadsInProgress = 0;\r\n");
+this.Write("    std::list<std::function<void ()>> UnloadableBindingSourcesToUpdate;\r\n");
 
              } 
              if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
@@ -2541,11 +2541,6 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 this.Write(";\r\n\r\n");
 
      }
-         if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
-this.Write("        {\r\n            this->boundLoadsInProgress++;\r\n            struct BoundLoadScope { int& count; ~BoundLoadScope() { count--; } } boundLoadScope { this->boundLoadsInProgress };\r\n");
-
-             PushIndent(); 
-         }
 this.Write("        if (");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(value));
@@ -2602,11 +2597,6 @@ this.Write(");\r\n");
          }
 this.Write("        }\r\n");
 
-         if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
-             PopIndent(); 
-this.Write("        }\r\n");
-
-         }
      } else { 
          if (element.NeedsNullCheckBeforeSetValue) {
 this.Write("        if (this->");
@@ -2924,51 +2914,46 @@ this.Write(");\r\n");
 this.Write("    }\r\n");
 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
-         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a 
-         // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would 
-         // run the update, so this runs CompleteUpdate now, to attach the listeners. Connect runs before the parser 
-         // sets the element's own properties, so the update is queued again for the next CompleteUpdate, which 
-         // reads them. Function bindings and bound x:Load updates queued before this call belong to the update in 
-         // progress (or to the element being built) and are kept. 
+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound 
+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs 
+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own 
+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. 
 this.Write(@"
-    void UpdateUnloadableBindingSource(std::function<void ()> update)
+    void UpdateUnloadableBindingSource(::Platform::Object^ target, std::function<void ()> update)
     {
-        this->UnloadableBindingSourcesToUpdate.push_back(update);
-        if (!this->_isInitialized || this->boundLoadsInProgress > 0)
+        this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+        auto element = dynamic_cast<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
+
+this.Write(@"::FrameworkElement^>(target);
+        if (!this->_isInitialized || element == nullptr)
         {
             return;
         }
-");
+        ::Platform::WeakReference owner = this->owningXamlBindings;
+        auto token = std::make_shared<::Windows::Foundation::EventRegistrationToken>();
+        *token = element->Loaded += ref new ");
 
-         if (bindUniverse.HasFunctionBindings) { 
-this.Write(@"        auto pendingFunctionBindings = std::move(this->PendingFunctionBindings);
-        this->PendingFunctionBindings = std::map<::Platform::String^, std::function<void (int)>>();
-");
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
 
-         } 
-         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write(@"        auto unloadedElementsToUpdate = std::move(this->UnloadedElementsToUpdate);
-        this->UnloadedElementsToUpdate = std::list<int>();
-");
+this.Write(@"::RoutedEventHandler(
+            [this, owner, token](::Platform::Object^ sender, ");
 
-         } 
-this.Write(@"        struct ScopeExit { std::function<void ()> action; ~ScopeExit() { action(); } } restore { [&]()
-        {
-");
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
 
-         if (bindUniverse.HasFunctionBindings) { 
-this.Write(@"            this->PendingFunctionBindings = std::move(pendingFunctionBindings);
-");
+this.Write(@"::RoutedEventArgs^)
+            {
+                safe_cast<");
 
-         } 
-         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write(@"            this->UnloadedElementsToUpdate = std::move(unloadedElementsToUpdate);
-");
+this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xaml)));
 
-         } 
-this.Write(@"            this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
-        } };
-        this->CompleteUpdate(NOT_PHASED);
+this.Write(@"::FrameworkElement^>(sender)->Loaded -= *token;
+                if (owner.Resolve<::XamlBindingInfo::XamlBindings>() != nullptr && this->_isInitialized)
+                {
+                    this->CompleteUpdate(NOT_PHASED);
+                }
+            });
     }
 ");
 

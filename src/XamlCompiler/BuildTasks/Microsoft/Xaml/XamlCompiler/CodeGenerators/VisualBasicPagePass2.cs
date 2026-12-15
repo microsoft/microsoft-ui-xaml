@@ -789,7 +789,7 @@ this.Write("\r\n");
              if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
 this.Write("            Private UnloadableBindingSourcesToUpdate As Global.System.Collections" +
         ".Generic.Queue(Of Global.System.Action) = new Global.System.Collections.Generic." +
-        "Queue(Of Global.System.Action)()\r\n            Private boundLoadsInProgress As Integer = 0\r\n");
+        "Queue(Of Global.System.Action)()\r\n");
 
              } 
              if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
@@ -1183,7 +1183,7 @@ this.Write(")\r\n                        End If\r\n");
                      } 
                  } 
                  if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
-this.Write("                        Me.UpdateUnloadableBindingSource(new Global.Sy" +
+this.Write("                        Me.UpdateUnloadableBindingSource(target, new Global.Sy" +
         "stem.Action(\r\n                        Sub()\r\n");
 
                      PushIndent(Indent.FourTabs); 
@@ -2995,11 +2995,6 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 this.Write("\r\n\r\n");
 
              }
-             if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
-this.Write("                Me.boundLoadsInProgress += 1\r\n                Try\r\n");
-
-                 PushIndent(); 
-             }
 this.Write("                If ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(value));
@@ -3056,11 +3051,6 @@ this.Write(")\r\n");
              }
 this.Write("                End If\r\n");
 
-             if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
-                 PopIndent(); 
-this.Write("                Finally\r\n                    Me.boundLoadsInProgress -= 1\r\n                End Try\r\n");
-
-             }
          } else { 
              if (element.NeedsNullCheckBeforeSetValue) { 
 this.Write("                If ");
@@ -3385,49 +3375,60 @@ this.Write("\r\n");
 this.Write("            End Sub\r\n");
 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
-         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a 
-         // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would 
-         // run the update, so this runs CompleteUpdate now, to attach the listeners. Connect runs before the parser 
-         // sets the element's own properties, so the update is queued again for the next CompleteUpdate, which 
-         // reads them. Function bindings and bound x:Load updates queued before this call belong to the update in 
-         // progress (or to the element being built) and are kept. 
+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound 
+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs 
+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own 
+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. 
 this.Write(@"
-            Private Sub UpdateUnloadableBindingSource(update As Global.System.Action)
+            Private Sub UpdateUnloadableBindingSource(target As Global.System.Object, update As Global.System.Action)
                 Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
-                If Not Me.initialized OrElse Me.boundLoadsInProgress > 0 Then
+                Dim element As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".FrameworkElement = TryCast(target, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".FrameworkElement)
+                If Not Me.initialized OrElse element Is Nothing Then
                     Return
                 End If
-");
+                Dim weakThis As New Global.System.WeakReference(Of ");
 
-         if (bindUniverse.HasFunctionBindings) { 
-this.Write(@"                Dim pendingFunctionBindings As Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate) = Me.PendingFunctionBindings
-                Me.PendingFunctionBindings = New Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate)()
-");
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
-         } 
-         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write(@"                Dim unloadedElementsToUpdate As Global.System.Collections.Generic.Queue(Of Global.System.Int32) = Me.UnloadedElementsToUpdate
-                Me.UnloadedElementsToUpdate = New Global.System.Collections.Generic.Queue(Of Global.System.Int32)()
-");
+this.Write(@")(Me)
+                Dim loadedHandler As ");
 
-         } 
-this.Write(@"                Try
-                    Me.CompleteUpdate(NOT_PHASED)
-                Finally
-");
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
 
-         if (bindUniverse.HasFunctionBindings) { 
-this.Write(@"                    Me.PendingFunctionBindings = pendingFunctionBindings
-");
+this.Write(@".RoutedEventHandler = Nothing
+                loadedHandler = Sub(sender As Global.System.Object, args As ");
 
-         } 
-         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write(@"                    Me.UnloadedElementsToUpdate = unloadedElementsToUpdate
-");
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
 
-         } 
-this.Write(@"                    Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
-                End Try
+this.Write(@".RoutedEventArgs)
+                                    Dim loadedElement As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".FrameworkElement = DirectCast(sender, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".FrameworkElement)
+                                    RemoveHandler loadedElement.Loaded, loadedHandler
+                                    Dim owner As ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write(@" = Nothing
+                                    If weakThis.TryGetTarget(owner) AndAlso owner.initialized Then
+                                        owner.CompleteUpdate(NOT_PHASED)
+                                    End If
+                                End Sub
+                AddHandler element.Loaded, loadedHandler
             End Sub
 ");
 

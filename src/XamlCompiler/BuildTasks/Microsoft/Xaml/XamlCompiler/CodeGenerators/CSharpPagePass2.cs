@@ -895,7 +895,7 @@ this.Write(" = false;\r\n");
              if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
 this.Write("            private global::System.Collections.Generic.Queue<global::System.Actio" +
         "n> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Que" +
-        "ue<global::System.Action>();\r\n            private int boundLoadsInProgress = 0;\r\n");
+        "ue<global::System.Action>();\r\n");
 
              } 
              if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
@@ -1189,7 +1189,7 @@ this.Write(");\r\n                        }\r\n");
                      } 
                  } 
                  if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
-this.Write("                        this.UpdateUnloadableBindingSource(new global:" +
+this.Write("                        this.UpdateUnloadableBindingSource(target, new global:" +
         ":System.Action(() =>\r\n                        {\r\n");
 
                      PushIndent(Indent.FourTabs); 
@@ -3193,11 +3193,6 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 this.Write(";\r\n\r\n");
 
              }
-             if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
-this.Write("                this.boundLoadsInProgress++;\r\n                try\r\n                {\r\n");
-
-                 PushIndent(); 
-             }
 this.Write("                if (");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(value));
@@ -3254,11 +3249,6 @@ this.Write(");\r\n");
              }
 this.Write("                }\r\n");
 
-             if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
-                 PopIndent(); 
-this.Write("                }\r\n                finally\r\n                {\r\n                    this.boundLoadsInProgress--;\r\n                }\r\n");
-
-             }
          } else { 
              if (element.NeedsNullCheckBeforeSetValue) { 
 this.Write("                if (");
@@ -3586,54 +3576,51 @@ this.Write(");\r\n");
 this.Write("            }\r\n");
 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
-         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a 
-         // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would 
-         // run the update, so this runs CompleteUpdate now, to attach the listeners. Connect runs before the parser 
-         // sets the element's own properties, so the update is queued again for the next CompleteUpdate, which 
-         // reads them. Function bindings and bound x:Load updates queued before this call belong to the update in 
-         // progress (or to the element being built) and are kept. 
+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound 
+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs 
+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own 
+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. 
 this.Write(@"
-            private void UpdateUnloadableBindingSource(global::System.Action update)
+            private void UpdateUnloadableBindingSource(object target, global::System.Action update)
             {
                 this.UnloadableBindingSourcesToUpdate.Enqueue(update);
-                if (!this.initialized || this.boundLoadsInProgress > 0)
+                var element = target as ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.FrameworkElement)));
+
+this.Write(@";
+                if (!this.initialized || element == null)
                 {
                     return;
                 }
-");
+                var weakThis = new global::System.WeakReference<");
 
-         if (bindUniverse.HasFunctionBindings) { 
-this.Write(@"                var pendingFunctionBindings = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-");
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
-         } 
-         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write(@"                var unloadedElementsToUpdate = this.UnloadedElementsToUpdate;
-                this.UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
-");
+this.Write(@">(this);
+                ");
 
-         } 
-this.Write(@"                try
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.Xaml)));
+
+this.Write(@".RoutedEventHandler loadedHandler = null;
+                loadedHandler = (sender, args) =>
                 {
-                    this.CompleteUpdate(NOT_PHASED);
-                }
-                finally
-                {
-");
+                    ((");
 
-         if (bindUniverse.HasFunctionBindings) { 
-this.Write(@"                    this.PendingFunctionBindings = pendingFunctionBindings;
-");
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.FrameworkElement)));
 
-         } 
-         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write(@"                    this.UnloadedElementsToUpdate = unloadedElementsToUpdate;
-");
+this.Write(@")sender).Loaded -= loadedHandler;
+                    ");
 
-         } 
-this.Write(@"                    this.UnloadableBindingSourcesToUpdate.Enqueue(update);
-                }
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write(@" owner;
+                    if (weakThis.TryGetTarget(out owner) && owner.initialized)
+                    {
+                        owner.CompleteUpdate(NOT_PHASED);
+                    }
+                };
+                element.Loaded += loadedHandler;
             }
 ");
 

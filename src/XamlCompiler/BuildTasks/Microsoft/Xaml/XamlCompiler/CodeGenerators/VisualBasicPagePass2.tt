@@ -390,7 +390,6 @@ End Namespace
 <#+             }#>
 <#+             if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
             Private UnloadableBindingSourcesToUpdate As Global.System.Collections.Generic.Queue(Of Global.System.Action) = new Global.System.Collections.Generic.Queue(Of Global.System.Action)()
-            Private boundLoadsInProgress As Integer = 0
 <#+             } #>
 <#+             if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
             Private UnloadedElementsToUpdate As Global.System.Collections.Generic.Queue(Of Global.System.Int32)  = new Global.System.Collections.Generic.Queue(Of Global.System.Int32)()
@@ -561,7 +560,7 @@ End Namespace
 <#+                     } #>
 <#+                 } #>
 <#+                 if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { #>
-                        Me.UpdateUnloadableBindingSource(new Global.System.Action(
+                        Me.UpdateUnloadableBindingSource(target, new Global.System.Action(
                         Sub()
 <#+                     PushIndent(Indent.FourTabs); #>
 <#+                     Output_Custom_Update_Call("Me", element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.VBName(), KnownStrings.NotPhased);#>
@@ -1493,11 +1492,6 @@ End Namespace
                 Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>
 
 <#+             }#>
-<#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
-                Me.boundLoadsInProgress += 1
-                Try
-<#+                PushIndent(); #>
-<#+            }#>
                 If <#=value#> Then
 <#+             if (bindAssignment.BindUniverse.IsFileRoot) { #>
                     dataRoot.FindName("<#=element.ElementName#>")
@@ -1514,12 +1508,6 @@ End Namespace
                     Me.DisconnectUnloadedObject(<#=element.ConnectionId#>)
 <#+             }#>
                 End If
-<#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
-<#+                PopIndent(); #>
-                Finally
-                    Me.boundLoadsInProgress -= 1
-                End Try
-<#+            }#>
 <#+         } else { #>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
                 If <#=objRef#> IsNot Nothing Then
@@ -1707,37 +1695,28 @@ End Namespace
 <#+     } #>
             End Sub
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
-<#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a #>
-<#+         // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would #>
-<#+         // run the update, so this runs CompleteUpdate now, to attach the listeners. Connect runs before the parser #>
-<#+         // sets the element's own properties, so the update is queued again for the next CompleteUpdate, which #>
-<#+         // reads them. Function bindings and bound x:Load updates queued before this call belong to the update in #>
-<#+         // progress (or to the element being built) and are kept. #>
+<#+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound #>
+<#+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs #>
+<#+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own #>
+<#+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. #>
 
-            Private Sub UpdateUnloadableBindingSource(update As Global.System.Action)
+            Private Sub UpdateUnloadableBindingSource(target As Global.System.Object, update As Global.System.Action)
                 Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
-                If Not Me.initialized OrElse Me.boundLoadsInProgress > 0 Then
+                Dim element As <#=Globalize(KnownNamespaces.Xaml)#>.FrameworkElement = TryCast(target, <#=Globalize(KnownNamespaces.Xaml)#>.FrameworkElement)
+                If Not Me.initialized OrElse element Is Nothing Then
                     Return
                 End If
-<#+         if (bindUniverse.HasFunctionBindings) { #>
-                Dim pendingFunctionBindings As Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate) = Me.PendingFunctionBindings
-                Me.PendingFunctionBindings = New Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate)()
-<#+         } #>
-<#+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
-                Dim unloadedElementsToUpdate As Global.System.Collections.Generic.Queue(Of Global.System.Int32) = Me.UnloadedElementsToUpdate
-                Me.UnloadedElementsToUpdate = New Global.System.Collections.Generic.Queue(Of Global.System.Int32)()
-<#+         } #>
-                Try
-                    Me.CompleteUpdate(NOT_PHASED)
-                Finally
-<#+         if (bindUniverse.HasFunctionBindings) { #>
-                    Me.PendingFunctionBindings = pendingFunctionBindings
-<#+         } #>
-<#+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
-                    Me.UnloadedElementsToUpdate = unloadedElementsToUpdate
-<#+         } #>
-                    Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
-                End Try
+                Dim weakThis As New Global.System.WeakReference(Of <#=bindUniverse.BindingsClassName#>)(Me)
+                Dim loadedHandler As <#=Globalize(KnownNamespaces.Xaml)#>.RoutedEventHandler = Nothing
+                loadedHandler = Sub(sender As Global.System.Object, args As <#=Globalize(KnownNamespaces.Xaml)#>.RoutedEventArgs)
+                                    Dim loadedElement As <#=Globalize(KnownNamespaces.Xaml)#>.FrameworkElement = DirectCast(sender, <#=Globalize(KnownNamespaces.Xaml)#>.FrameworkElement)
+                                    RemoveHandler loadedElement.Loaded, loadedHandler
+                                    Dim owner As <#=bindUniverse.BindingsClassName#> = Nothing
+                                    If weakThis.TryGetTarget(owner) AndAlso owner.initialized Then
+                                        owner.CompleteUpdate(NOT_PHASED)
+                                    End If
+                                End Sub
+                AddHandler element.Loaded, loadedHandler
             End Sub
 <#+     } #>
 <#+ } #>

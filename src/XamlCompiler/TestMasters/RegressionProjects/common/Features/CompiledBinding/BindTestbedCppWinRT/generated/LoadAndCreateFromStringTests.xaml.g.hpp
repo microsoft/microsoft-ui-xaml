@@ -1003,7 +1003,7 @@ namespace winrt::BindTestbed::implementation
                 break;
             case 33: // LoadAndCreateFromStringTests.xaml line 107
                 {
-                    this->UpdateUnloadableBindingSource([this]()
+                    this->UpdateUnloadableBindingSource(target, [this]()
                     {
                         Update_innerMostNestedPanelStaticText(GetDataRoot().innerMostNestedPanelStaticText(), NOT_PHASED);
                     });
@@ -1341,7 +1341,6 @@ namespace winrt::BindTestbed::implementation
             case 6: // LoadAndCreateFromStringTests.xaml line 79
                 {
                     // LoadAndCreateFromStringTests.xaml line 79
-                    boundLoadsInProgress++;
                     if (obj6LoadDeferredValue)
                     {
                         GetDataRoot().FindName(L"YouShouldSeeMe");
@@ -1350,13 +1349,11 @@ namespace winrt::BindTestbed::implementation
                     {
                         ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj6);
                     }
-                    boundLoadsInProgress--;
                     }
                     break;
             case 7: // LoadAndCreateFromStringTests.xaml line 80
                 {
                     // LoadAndCreateFromStringTests.xaml line 80
-                    boundLoadsInProgress++;
                     if (obj7LoadDeferredValue)
                     {
                         GetDataRoot().FindName(L"YouShouldNotSeeMe");
@@ -1365,13 +1362,11 @@ namespace winrt::BindTestbed::implementation
                     {
                         ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj7);
                     }
-                    boundLoadsInProgress--;
                     }
                     break;
             case 8: // LoadAndCreateFromStringTests.xaml line 82
                 {
                     // LoadAndCreateFromStringTests.xaml line 82
-                    boundLoadsInProgress++;
                     if (obj8LoadDeferredValue)
                     {
                         GetDataRoot().FindName(L"UberStackPanel");
@@ -1380,13 +1375,11 @@ namespace winrt::BindTestbed::implementation
                     {
                         ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj8);
                     }
-                    boundLoadsInProgress--;
                     }
                     break;
             case 9: // LoadAndCreateFromStringTests.xaml line 96
                 {
                     // LoadAndCreateFromStringTests.xaml line 96
-                    boundLoadsInProgress++;
                     if (obj9LoadDeferredValue)
                     {
                         GetDataRoot().FindName(L"nestedOuterPanel");
@@ -1395,13 +1388,11 @@ namespace winrt::BindTestbed::implementation
                     {
                         ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj9);
                     }
-                    boundLoadsInProgress--;
                     }
                     break;
             case 10: // LoadAndCreateFromStringTests.xaml line 125
                 {
                     // LoadAndCreateFromStringTests.xaml line 125
-                    boundLoadsInProgress++;
                     if (obj10LoadDeferredValue)
                     {
                         GetDataRoot().FindName(L"FallbackValueLoad");
@@ -1410,13 +1401,11 @@ namespace winrt::BindTestbed::implementation
                     {
                         ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj10);
                     }
-                    boundLoadsInProgress--;
                     }
                     break;
             case 20: // LoadAndCreateFromStringTests.xaml line 167
                 {
                     // LoadAndCreateFromStringTests.xaml line 167
-                    boundLoadsInProgress++;
                     if (obj20LoadDeferredValue)
                     {
                         GetDataRoot().FindName(L"BoxedDeferredValueLoad");
@@ -1425,13 +1414,11 @@ namespace winrt::BindTestbed::implementation
                     {
                         ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj20);
                     }
-                    boundLoadsInProgress--;
                     }
                     break;
             case 27: // LoadAndCreateFromStringTests.xaml line 99
                 {
                     // LoadAndCreateFromStringTests.xaml line 99
-                    boundLoadsInProgress++;
                     if (obj27LoadDeferredValue)
                     {
                         GetDataRoot().FindName(L"nestedInnerPanel");
@@ -1440,13 +1427,11 @@ namespace winrt::BindTestbed::implementation
                     {
                         ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj27);
                     }
-                    boundLoadsInProgress--;
                     }
                     break;
             case 32: // LoadAndCreateFromStringTests.xaml line 105
                 {
                     // LoadAndCreateFromStringTests.xaml line 105
-                    boundLoadsInProgress++;
                     if (obj32LoadDeferredValue)
                     {
                         GetDataRoot().FindName(L"innerMostNestedPanel");
@@ -1455,13 +1440,11 @@ namespace winrt::BindTestbed::implementation
                     {
                         ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj32);
                     }
-                    boundLoadsInProgress--;
                     }
                     break;
             case 36: // LoadAndCreateFromStringTests.xaml line 110
                 {
                     // LoadAndCreateFromStringTests.xaml line 110
-                    boundLoadsInProgress++;
                     if (obj36LoadDeferredValue)
                     {
                         GetDataRoot().FindName(L"ButtonWithXLoadOn");
@@ -1470,7 +1453,6 @@ namespace winrt::BindTestbed::implementation
                     {
                         ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj36);
                     }
-                    boundLoadsInProgress--;
                     }
                     break;
             default:
@@ -1532,7 +1514,6 @@ namespace winrt::BindTestbed::implementation
         ::winrt::hstring obj47TextDeferredValue {};
         ::winrt::Microsoft::UI::Xaml::Controls::TextBlock obj48 { nullptr };
         std::list<std::function<void ()>> UnloadableBindingSourcesToUpdate;
-        int boundLoadsInProgress = 0;
         std::list<int> UnloadedElementsToUpdate;
 
         // Fields for binding tracking.
@@ -1658,7 +1639,6 @@ namespace winrt::BindTestbed::implementation
                 // LoadAndCreateFromStringTests.xaml line 96
                 obj9LoadDeferredValue = result;
     
-                boundLoadsInProgress++;
                 if (result)
                 {
                     GetDataRoot().FindName(L"nestedOuterPanel");
@@ -1667,7 +1647,6 @@ namespace winrt::BindTestbed::implementation
                 {
                     ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj9);
                 }
-                boundLoadsInProgress--;
             }
         }
 
@@ -1711,7 +1690,6 @@ namespace winrt::BindTestbed::implementation
                 // LoadAndCreateFromStringTests.xaml line 99
                 obj27LoadDeferredValue = result;
     
-                boundLoadsInProgress++;
                 if (result)
                 {
                     GetDataRoot().FindName(L"nestedInnerPanel");
@@ -1720,7 +1698,6 @@ namespace winrt::BindTestbed::implementation
                 {
                     ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj27);
                 }
-                boundLoadsInProgress--;
             }
         }
 
@@ -1734,7 +1711,6 @@ namespace winrt::BindTestbed::implementation
                 // LoadAndCreateFromStringTests.xaml line 105
                 obj32LoadDeferredValue = result;
     
-                boundLoadsInProgress++;
                 if (result)
                 {
                     GetDataRoot().FindName(L"innerMostNestedPanel");
@@ -1743,7 +1719,6 @@ namespace winrt::BindTestbed::implementation
                 {
                     ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj32);
                 }
-                boundLoadsInProgress--;
             }
         }
 
@@ -1786,20 +1761,27 @@ namespace winrt::BindTestbed::implementation
             while (!this->PendingFunctionBindings.empty() || !this->UnloadableBindingSourcesToUpdate.empty() || !this->UnloadedElementsToUpdate.empty());
         }
 
-        void UpdateUnloadableBindingSource(std::function<void ()> update)
+        void UpdateUnloadableBindingSource(IInspectable const& target, std::function<void ()> update)
         {
             this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
-            if (!this->_isInitialized || this->boundLoadsInProgress > 0)
+            auto element = target.try_as<::winrt::Microsoft::UI::Xaml::FrameworkElement>();
+            if (!this->_isInitialized || !element)
             {
                 return;
             }
-            auto pendingFunctionBindings = std::move(this->PendingFunctionBindings);
-            this->PendingFunctionBindings = std::map<::std::wstring, std::function<void (int)>>();
-            auto unloadedElementsToUpdate = std::move(this->UnloadedElementsToUpdate);
-            this->UnloadedElementsToUpdate = std::list<int>();
-            this->CompleteUpdate(NOT_PHASED);
-            this->PendingFunctionBindings = std::move(pendingFunctionBindings);
-            this->UnloadedElementsToUpdate = std::move(unloadedElementsToUpdate);
+            std::weak_ptr<LoadAndCreateFromStringTests_obj1_Bindings> weakThis = this->shared_from_this();
+            auto token = std::make_shared<::winrt::event_token>();
+            *token = element.Loaded([weakThis, token](IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::RoutedEventArgs const&)
+            {
+                sender.as<::winrt::Microsoft::UI::Xaml::FrameworkElement>().Loaded(*token);
+                if (auto owner = weakThis.lock())
+                {
+                    if (owner->_isInitialized)
+                    {
+                        owner->CompleteUpdate(NOT_PHASED);
+                    }
+                }
+            });
         }
 
         // Update methods for each path node used in binding steps.
@@ -1889,7 +1871,6 @@ namespace winrt::BindTestbed::implementation
                 // LoadAndCreateFromStringTests.xaml line 79
                 obj6LoadDeferredValue = obj;
     
-                boundLoadsInProgress++;
                 if (obj)
                 {
                     GetDataRoot().FindName(L"YouShouldSeeMe");
@@ -1898,7 +1879,6 @@ namespace winrt::BindTestbed::implementation
                 {
                     ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj6);
                 }
-                boundLoadsInProgress--;
             }
         }
 
@@ -1909,7 +1889,6 @@ namespace winrt::BindTestbed::implementation
                 // LoadAndCreateFromStringTests.xaml line 82
                 obj8LoadDeferredValue = obj;
     
-                boundLoadsInProgress++;
                 if (obj)
                 {
                     GetDataRoot().FindName(L"UberStackPanel");
@@ -1918,11 +1897,9 @@ namespace winrt::BindTestbed::implementation
                 {
                     ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj8);
                 }
-                boundLoadsInProgress--;
                 // LoadAndCreateFromStringTests.xaml line 167
                 obj20LoadDeferredValue = obj;
     
-                boundLoadsInProgress++;
                 if (obj)
                 {
                     GetDataRoot().FindName(L"BoxedDeferredValueLoad");
@@ -1931,14 +1908,12 @@ namespace winrt::BindTestbed::implementation
                 {
                     ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj20);
                 }
-                boundLoadsInProgress--;
             }
             if((phase & ((1 << 0) | NOT_PHASED )) != 0)
             {
                 // LoadAndCreateFromStringTests.xaml line 80
                 obj7LoadDeferredValue = obj;
     
-                boundLoadsInProgress++;
                 if (obj)
                 {
                     GetDataRoot().FindName(L"YouShouldNotSeeMe");
@@ -1947,11 +1922,9 @@ namespace winrt::BindTestbed::implementation
                 {
                     ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj7);
                 }
-                boundLoadsInProgress--;
                 // LoadAndCreateFromStringTests.xaml line 110
                 obj36LoadDeferredValue = obj;
     
-                boundLoadsInProgress++;
                 if (obj)
                 {
                     GetDataRoot().FindName(L"ButtonWithXLoadOn");
@@ -1960,7 +1933,6 @@ namespace winrt::BindTestbed::implementation
                 {
                     ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj36);
                 }
-                boundLoadsInProgress--;
             }
         }
 
@@ -2032,7 +2004,6 @@ namespace winrt::BindTestbed::implementation
                 // LoadAndCreateFromStringTests.xaml line 125
                 obj10LoadDeferredValue = obj;
     
-                boundLoadsInProgress++;
                 if (obj)
                 {
                     GetDataRoot().FindName(L"FallbackValueLoad");
@@ -2041,7 +2012,6 @@ namespace winrt::BindTestbed::implementation
                 {
                     ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj10);
                 }
-                boundLoadsInProgress--;
             }
         }
 
@@ -2366,7 +2336,6 @@ namespace winrt::BindTestbed::implementation
                 // LoadAndCreateFromStringTests.xaml line 125
                 obj10LoadDeferredValue = ::winrt::unbox_value<bool>(::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<bool>(), ::winrt::box_value(::winrt::hstring(L"True"))));
     
-                boundLoadsInProgress++;
                 if (::winrt::unbox_value<bool>(::winrt::Microsoft::UI::Xaml::Markup::XamlBindingHelper::ConvertValue(::winrt::xaml_typename<bool>(), ::winrt::box_value(::winrt::hstring(L"True")))))
                 {
                     GetDataRoot().FindName(L"FallbackValueLoad");
@@ -2375,7 +2344,6 @@ namespace winrt::BindTestbed::implementation
                 {
                     ::winrt::get_self<::winrt::BindTestbed::implementation::LoadAndCreateFromStringTests>(GetDataRoot())->UnloadObject(obj10);
                 }
-                boundLoadsInProgress--;
             }
         }
 

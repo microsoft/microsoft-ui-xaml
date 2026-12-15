@@ -487,7 +487,6 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
 <#+             if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
             private global::System.Collections.Generic.Queue<global::System.Action> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Queue<global::System.Action>();
-            private int boundLoadsInProgress = 0;
 <#+             } #>
 <#+             if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
@@ -619,7 +618,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     } #>
 <#+                 } #>
 <#+                 if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { #>
-                        this.UpdateUnloadableBindingSource(new global::System.Action(() =>
+                        this.UpdateUnloadableBindingSource(target, new global::System.Action(() =>
                         {
 <#+                     PushIndent(Indent.FourTabs); #>
 <#+                     Output_Custom_Update_Call("this", element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.CSharpName(), KnownStrings.NotPhased);#>
@@ -1755,12 +1754,6 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
 
 <#+             }#>
-<#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
-                this.boundLoadsInProgress++;
-                try
-                {
-<#+                PushIndent(); #>
-<#+            }#>
                 if (<#=value#>)
                 {
 <#+             if (bindAssignment.BindUniverse.IsFileRoot) { #>
@@ -1781,14 +1774,6 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     this.DisconnectUnloadedObject(<#=element.ConnectionId#>);
 <#+             }#>
                 }
-<#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
-<#+                PopIndent(); #>
-                }
-                finally
-                {
-                    this.boundLoadsInProgress--;
-                }
-<#+            }#>
 <#+         } else { #>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
                 if (<#=objRef#> != null)
@@ -1993,42 +1978,31 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+     } #>
             }
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
-<#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a #>
-<#+         // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would #>
-<#+         // run the update, so this runs CompleteUpdate now, to attach the listeners. Connect runs before the parser #>
-<#+         // sets the element's own properties, so the update is queued again for the next CompleteUpdate, which #>
-<#+         // reads them. Function bindings and bound x:Load updates queued before this call belong to the update in #>
-<#+         // progress (or to the element being built) and are kept. #>
+<#+         // Until the bindings are initialized the update waits for the CompleteUpdate of Initialize, and when a bound #>
+<#+         // x:Load loads the element, for the CompleteUpdate of the update that loads it. FindName from app code runs #>
+<#+         // outside any update, so nothing else would run it. Connect runs before the parser sets the element's own #>
+<#+         // properties, so CompleteUpdate runs when the element is loaded, after it has been built. #>
 
-            private void UpdateUnloadableBindingSource(global::System.Action update)
+            private void UpdateUnloadableBindingSource(object target, global::System.Action update)
             {
                 this.UnloadableBindingSourcesToUpdate.Enqueue(update);
-                if (!this.initialized || this.boundLoadsInProgress > 0)
+                var element = target as <#=Globalize(KnownTypes.FrameworkElement)#>;
+                if (!this.initialized || element == null)
                 {
                     return;
                 }
-<#+         if (bindUniverse.HasFunctionBindings) { #>
-                var pendingFunctionBindings = this.PendingFunctionBindings;
-                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
-<#+         } #>
-<#+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
-                var unloadedElementsToUpdate = this.UnloadedElementsToUpdate;
-                this.UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
-<#+         } #>
-                try
+                var weakThis = new global::System.WeakReference<<#=bindUniverse.BindingsClassName#>>(this);
+                <#=Globalize(KnownNamespaces.Xaml)#>.RoutedEventHandler loadedHandler = null;
+                loadedHandler = (sender, args) =>
                 {
-                    this.CompleteUpdate(NOT_PHASED);
-                }
-                finally
-                {
-<#+         if (bindUniverse.HasFunctionBindings) { #>
-                    this.PendingFunctionBindings = pendingFunctionBindings;
-<#+         } #>
-<#+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
-                    this.UnloadedElementsToUpdate = unloadedElementsToUpdate;
-<#+         } #>
-                    this.UnloadableBindingSourcesToUpdate.Enqueue(update);
-                }
+                    ((<#=Globalize(KnownTypes.FrameworkElement)#>)sender).Loaded -= loadedHandler;
+                    <#=bindUniverse.BindingsClassName#> owner;
+                    if (weakThis.TryGetTarget(out owner) && owner.initialized)
+                    {
+                        owner.CompleteUpdate(NOT_PHASED);
+                    }
+                };
+                element.Loaded += loadedHandler;
             }
 <#+     } #>
 <#+ } #>
