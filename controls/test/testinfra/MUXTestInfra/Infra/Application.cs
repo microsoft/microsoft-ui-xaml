@@ -507,34 +507,47 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                 bool windowProcessExited = false;
                 if (closeAppWindow())
                 {
-                    try
+                    if (isApplicationFrameHost)
                     {
-                        using (var windowProcess = Process.GetProcessById(appWindowsProcessId))
+                        if (Process != null && TryGetProcessId(Process, out _))
                         {
-                            Process processToWait = (isApplicationFrameHost || IsApplicationFrameHost(windowProcess)) ? Process : windowProcess;
-                            if (processToWait != null && TryGetProcessId(processToWait, out _))
+                            windowProcessExited = WaitForProcessExit(Process, 20 * 1000 /*milliseconds*/);
+                            if (!windowProcessExited)
                             {
-                                windowProcessExited = processToWait.WaitForExit(20 * 1000 /*milliseconds*/);
-                                if (!windowProcessExited)
-                                {
-                                    Log.Comment("Invoked the close button, but the process has not exited as expected.");
-                                }
+                                Log.Comment("Invoked the close button, but the process has not exited as expected.");
                             }
                         }
                     }
-                    catch (ArgumentException)
+                    else
                     {
-                        // Only treat a vanished window PID as confirmed app exit when it was not ApplicationFrameHost.
-                        windowProcessExited = !isApplicationFrameHost;
-                    }
-                    catch (InvalidOperationException)
-                    {
-                        // Process handle no longer associated with a running process.
-                        windowProcessExited = true;
-                    }
-                    catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 5 /* ERROR_ACCESS_DENIED */)
-                    {
-                        Log.Comment("Waiting on window process {0} returned Access Denied (process may be terminating): {1}", appWindowsProcessId, ex.Message);
+                        try
+                        {
+                            using (var windowProcess = Process.GetProcessById(appWindowsProcessId))
+                            {
+                                Process processToWait = IsApplicationFrameHost(windowProcess) ? Process : windowProcess;
+                                if (processToWait != null && TryGetProcessId(processToWait, out _))
+                                {
+                                    windowProcessExited = WaitForProcessExit(processToWait, 20 * 1000 /*milliseconds*/);
+                                    if (!windowProcessExited)
+                                    {
+                                        Log.Comment("Invoked the close button, but the process has not exited as expected.");
+                                    }
+                                }
+                            }
+                        }
+                        catch (ArgumentException)
+                        {
+                            windowProcessExited = true;
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            // Process handle no longer associated with a running process.
+                            windowProcessExited = true;
+                        }
+                        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 5 /* ERROR_ACCESS_DENIED */)
+                        {
+                            Log.Comment("Waiting on window process {0} returned Access Denied (process may be terminating): {1}", appWindowsProcessId, ex.Message);
+                        }
                     }
                 }
                 else
@@ -542,7 +555,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                     Log.Comment("Failed to close application window. We will fall back to terminating the app process.");
                 }
 
-                EnsureApplicationProcessHasExited(appWindowsProcessId, sweepByProcessName: !windowProcessExited);
+                EnsureApplicationProcessHasExited(
+                    appWindowsProcessId,
+                    sweepByProcessName: !windowProcessExited,
+                    isApplicationFrameHost: isApplicationFrameHost);
             }
 
             if (Process != null)
@@ -610,7 +626,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             }
         }
 
-        internal void EnsureApplicationProcessHasExited(int appWindowsProcessId, bool sweepByProcessName = true)
+        internal void EnsureApplicationProcessHasExited(int appWindowsProcessId, bool sweepByProcessName = true, bool isApplicationFrameHost = false)
         {
             // Ensure that the application process has exited. 
             // Terminate the process and wait if necessary.
@@ -625,6 +641,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             var appProcesses = new List<Process>();
             var ownedProcesses = new List<Process>();
+            bool knownWindowProcessAlreadyExited = false;
 
             try
             {
@@ -635,28 +652,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
                 if (appWindowsProcessId != -1)
                 {
-                    try
+                    if (isApplicationFrameHost)
                     {
-                        var windowProcess = Process.GetProcessById(appWindowsProcessId);
-                        ownedProcesses.Add(windowProcess);
-                        if (!IsApplicationFrameHost(windowProcess))
-                        {
-                            appProcesses.Add(windowProcess);
-                        }
-                        else
-                        {
-                            Log.Comment("Skipping termination of ApplicationFrameHost process {0}.", appWindowsProcessId);
-                        }
+                        Log.Comment("Skipping termination of ApplicationFrameHost process {0}.", appWindowsProcessId);
                     }
-                    catch (ArgumentException)
+                    else
                     {
-                        // Process has already exited.
+                        try
+                        {
+                            var windowProcess = Process.GetProcessById(appWindowsProcessId);
+                            ownedProcesses.Add(windowProcess);
+                            if (!IsApplicationFrameHost(windowProcess))
+                            {
+                                appProcesses.Add(windowProcess);
+                            }
+                            else
+                            {
+                                Log.Comment("Skipping termination of ApplicationFrameHost process {0}.", appWindowsProcessId);
+                            }
+                        }
+                        catch (ArgumentException)
+                        {
+                            knownWindowProcessAlreadyExited = true;
+                        }
                     }
                 }
 
                 // Only sweep by process name when target exit is unconfirmed and we have no direct app PID
                 // (for example, a UWP ApplicationFrameWindow whose CoreWindow already closed in AssemblyCleanup).
-                if (sweepByProcessName && appProcesses.Count == 0)
+                if (sweepByProcessName && !knownWindowProcessAlreadyExited && appProcesses.Count == 0)
                 {
                     // On .NET 8+, Process.GetProcessesByName(string.Empty) enumerates every process on the machine
                     // starting with PID 0 (Idle), whose HasExited throws Win32Exception (5: Access is denied).

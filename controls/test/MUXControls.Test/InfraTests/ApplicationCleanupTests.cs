@@ -39,10 +39,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 exitedProcess.Kill();
                 Verify.IsTrue(exitedProcess.WaitForExit(5000), "Helper process should exit after Kill.");
 
-                // Untracked Application (Process == null) with empty _appProcessName and vanished window PID:
-                // appProcesses.Count == 0 and sweepByProcessName == true, directly exercising the empty-name guard.
+                // Untracked Application (Process == null) with empty _appProcessName:
+                // exercise both the vanished-PID close path and the direct sweep-by-name guard (appWindowsProcessId == -1).
                 var app = CreateUnpackagedApplication(processName: string.Empty);
                 app.Close(exitedPid, isApplicationFrameHost: false, closeAppWindow: () => false);
+                app.Close(exitedPid, isApplicationFrameHost: true, closeAppWindow: () => false);
                 app.EnsureApplicationProcessHasExited(appWindowsProcessId: -1, sweepByProcessName: true);
 
                 Verify.IsFalse(unrelatedSibling.HasExited, "Empty-name cleanup must not touch unrelated processes.");
@@ -155,6 +156,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             {
                 CleanupHelperProcess(targetProcess);
                 CleanupHelperProcess(targetObserver);
+                CleanupHelperProcess(unrelatedSibling);
+            }
+        }
+
+        [TestMethod]
+        [Description("When an untracked named app exits before the close-button fallback runs, Close skips the name sweep so other same-name instances survive.")]
+        public void CloseWithNamedAppSkipsNameSweepWhenWindowProcessVanishesBeforeFallback()
+        {
+            Process targetProcess = null;
+            Process unrelatedSibling = null;
+
+            try
+            {
+                targetProcess = StartIdleHelperProcess();
+                unrelatedSibling = StartIdleHelperProcess();
+
+                int targetPid = targetProcess.Id;
+                targetProcess.Kill();
+                Verify.IsTrue(targetProcess.WaitForExit(5000), "Target process should exit after Kill.");
+
+                var app = CreateUnpackagedApplication(processName: "ping.exe");
+                app.Close(targetPid, isApplicationFrameHost: false, closeAppWindow: () => false);
+
+                Verify.IsFalse(unrelatedSibling.HasExited, "Vanished non-host PID must not trigger a process-name sweep that kills sibling instances.");
+            }
+            finally
+            {
+                CleanupHelperProcess(targetProcess);
                 CleanupHelperProcess(unrelatedSibling);
             }
         }
