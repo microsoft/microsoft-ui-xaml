@@ -895,7 +895,7 @@ this.Write(" = false;\r\n");
              if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
 this.Write("            private global::System.Collections.Generic.Queue<global::System.Actio" +
         "n> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Que" +
-        "ue<global::System.Action>();\r\n");
+        "ue<global::System.Action>();\r\n            private int boundLoadsInProgress = 0;\r\n");
 
              } 
              if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
@@ -3193,6 +3193,10 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 this.Write(";\r\n\r\n");
 
              }
+             if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
+this.Write("                this.boundLoadsInProgress++;\r\n");
+
+             }
 this.Write("                if (");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(value));
@@ -3249,6 +3253,10 @@ this.Write(");\r\n");
              }
 this.Write("                }\r\n");
 
+             if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
+this.Write("                this.boundLoadsInProgress--;\r\n");
+
+             }
          } else { 
              if (element.NeedsNullCheckBeforeSetValue) { 
 this.Write("                if (");
@@ -3576,12 +3584,13 @@ this.Write(");\r\n");
 this.Write("            }\r\n");
 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
-         // Until the bindings are initialized, CompleteUpdate runs the update. After that (for example 
-         // FindName or UnloadObject from app code) nothing else would run it, so it runs right away. 
+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, the update 
+         // is queued for CompleteUpdate, which runs after the element is built. Otherwise (FindName or UnloadObject 
+         // from app code) nothing else would run it, so it runs right away. 
 this.Write(@"
             private void UpdateUnloadableBindingSource(global::System.Action update)
             {
-                if (!this.initialized)
+                if (!this.initialized || this.boundLoadsInProgress > 0)
                 {
                     this.UnloadableBindingSourcesToUpdate.Enqueue(update);
                     return;

@@ -487,6 +487,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 
 <#+             if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
             private global::System.Collections.Generic.Queue<global::System.Action> UnloadableBindingSourcesToUpdate = new global::System.Collections.Generic.Queue<global::System.Action>();
+            private int boundLoadsInProgress = 0;
 <#+             } #>
 <#+             if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
             private global::System.Collections.Generic.Queue<global::System.Int32> UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
@@ -1754,6 +1755,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
 
 <#+             }#>
+<#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
+                this.boundLoadsInProgress++;
+<#+            }#>
                 if (<#=value#>)
                 {
 <#+             if (bindAssignment.BindUniverse.IsFileRoot) { #>
@@ -1774,6 +1778,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     this.DisconnectUnloadedObject(<#=element.ConnectionId#>);
 <#+             }#>
                 }
+<#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
+                this.boundLoadsInProgress--;
+<#+            }#>
 <#+         } else { #>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
                 if (<#=objRef#> != null)
@@ -1978,12 +1985,13 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+     } #>
             }
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
-<#+         // Until the bindings are initialized, CompleteUpdate runs the update. After that (for example #>
-<#+         // FindName or UnloadObject from app code) nothing else would run it, so it runs right away. #>
+<#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, the update #>
+<#+         // is queued for CompleteUpdate, which runs after the element is built. Otherwise (FindName or UnloadObject #>
+<#+         // from app code) nothing else would run it, so it runs right away. #>
 
             private void UpdateUnloadableBindingSource(global::System.Action update)
             {
-                if (!this.initialized)
+                if (!this.initialized || this.boundLoadsInProgress > 0)
                 {
                     this.UnloadableBindingSourcesToUpdate.Enqueue(update);
                     return;

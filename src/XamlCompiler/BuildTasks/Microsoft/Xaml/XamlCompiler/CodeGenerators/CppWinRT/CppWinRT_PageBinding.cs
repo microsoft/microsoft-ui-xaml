@@ -290,7 +290,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
       } 
   } 
   if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
-            this.Write("        std::list<std::function<void ()>> UnloadableBindingSourcesToUpdate;\r\n");
+            this.Write("        std::list<std::function<void ()>> UnloadableBindingSourcesToUpdate;\r\n        int boundLoadsInProgress = 0;\r\n");
   } 
   if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
             this.Write("        std::list<int> UnloadedElementsToUpdate;\r\n");
@@ -1110,6 +1110,10 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 this.Write(";\r\n\r\n");
 
      }
+         if (ba.BindUniverse.UnloadableBindingSourceElements.Any()) { 
+this.Write("            boundLoadsInProgress++;\r\n");
+
+         }
 this.Write("            if (");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(value));
@@ -1170,6 +1174,10 @@ this.Write(");\r\n");
          }
 this.Write("            }\r\n");
 
+         if (ba.BindUniverse.UnloadableBindingSourceElements.Any()) { 
+this.Write("            boundLoadsInProgress--;\r\n");
+
+         }
      } else { 
          if (element.NeedsNullCheckBeforeSetValue) {
 this.Write("            if (");
@@ -1430,16 +1438,24 @@ this.Write(@"        auto copiedBindings = std::move(PendingFunctionBindings);
          conditions.Add("!this->PendingFunctionBindings.empty()"); 
      } 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) {
-this.Write("            while (!this->UnloadableBindingSourcesToUpdate.empty())\r\n            " +
-        "{\r\n                this->UnloadableBindingSourcesToUpdate.front()();\r\n          " +
-        "      this->UnloadableBindingSourcesToUpdate.pop_front();\r\n            }\r\n");
+this.Write(@"            while (!this->UnloadableBindingSourcesToUpdate.empty())
+            {
+                auto update = std::move(this->UnloadableBindingSourcesToUpdate.front());
+                this->UnloadableBindingSourcesToUpdate.pop_front();
+                update();
+            }
+");
 
          conditions.Add("!this->UnloadableBindingSourcesToUpdate.empty()"); 
      } 
      if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write("            while (!UnloadedElementsToUpdate.empty())\r\n            {\r\n           " +
-        "     UpdateUnloadedElement(UnloadedElementsToUpdate.front());\r\n                U" +
-        "nloadedElementsToUpdate.pop_front();\r\n            }\r\n");
+this.Write(@"            while (!UnloadedElementsToUpdate.empty())
+            {
+                int connectionId = UnloadedElementsToUpdate.front();
+                UnloadedElementsToUpdate.pop_front();
+                UpdateUnloadedElement(connectionId);
+            }
+");
 
          conditions.Add("!this->UnloadedElementsToUpdate.empty()"); 
      } 
@@ -1455,12 +1471,13 @@ this.Write(");\r\n");
 this.Write("        }\r\n");
 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
-         // Until the bindings are initialized, CompleteUpdate runs the update. After that (for example 
-         // FindName or UnloadObject from app code) nothing else would run it, so it runs right away. 
+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, the update 
+         // is queued for CompleteUpdate, which runs after the element is built. Otherwise (FindName or UnloadObject 
+         // from app code) nothing else would run it, so it runs right away. 
 this.Write(@"
         void UpdateUnloadableBindingSource(std::function<void ()> update)
         {
-            if (!this->_isInitialized)
+            if (!this->_isInitialized || boundLoadsInProgress > 0)
             {
                 this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
                 return;

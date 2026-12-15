@@ -922,6 +922,7 @@ private:
 <#+             }#>
 <#+             if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
     std::list<std::function<void ()>> UnloadableBindingSourcesToUpdate;
+    int boundLoadsInProgress = 0;
 <#+             } #>
 <#+             if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
     std::list<int> UnloadedElementsToUpdate;
@@ -1525,6 +1526,9 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
         this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
 
 <#+     }#>
+<#+         if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
+        this->boundLoadsInProgress++;
+<#+         }#>
         if (<#=value#>)
         {
 <#+         if (bindAssignment.BindUniverse.IsFileRoot) { #>
@@ -1545,6 +1549,9 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
             this->DisconnectUnloadedObject(<#=element.ConnectionId#>);
 <#+         }#>
         }
+<#+         if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
+        this->boundLoadsInProgress--;
+<#+         }#>
 <#+     } else { #>
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
         if (this-><#=element.ObjectCodeName#> != nullptr)
@@ -1735,16 +1742,18 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) {#>
         while (!this->UnloadableBindingSourcesToUpdate.empty())
         {
-            this->UnloadableBindingSourcesToUpdate.front()();
+            auto update = std::move(this->UnloadableBindingSourcesToUpdate.front());
             this->UnloadableBindingSourcesToUpdate.pop_front();
+            update();
         }
 <#+         conditions.Add("!this->UnloadableBindingSourcesToUpdate.empty()"); #>
 <#+     } #>
 <#+     if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
         while (!this->UnloadedElementsToUpdate.empty())
         {
-            this->UpdateUnloadedElement(this->UnloadedElementsToUpdate.front());
+            int connectionId = this->UnloadedElementsToUpdate.front();
             this->UnloadedElementsToUpdate.pop_front();
+            this->UpdateUnloadedElement(connectionId);
         }
 <#+         conditions.Add("!this->UnloadedElementsToUpdate.empty()"); #>
 <#+     } #>
@@ -1755,12 +1764,13 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+     } #>
     }
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
-<#+         // Until the bindings are initialized, CompleteUpdate runs the update. After that (for example #>
-<#+         // FindName or UnloadObject from app code) nothing else would run it, so it runs right away. #>
+<#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, the update #>
+<#+         // is queued for CompleteUpdate, which runs after the element is built. Otherwise (FindName or UnloadObject #>
+<#+         // from app code) nothing else would run it, so it runs right away. #>
 
     void UpdateUnloadableBindingSource(std::function<void ()> update)
     {
-        if (!this->_isInitialized)
+        if (!this->_isInitialized || this->boundLoadsInProgress > 0)
         {
             this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
             return;

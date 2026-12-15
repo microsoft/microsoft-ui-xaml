@@ -789,7 +789,7 @@ this.Write("\r\n");
              if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
 this.Write("            Private UnloadableBindingSourcesToUpdate As Global.System.Collections" +
         ".Generic.Queue(Of Global.System.Action) = new Global.System.Collections.Generic." +
-        "Queue(Of Global.System.Action)()\r\n");
+        "Queue(Of Global.System.Action)()\r\n            Private boundLoadsInProgress As Integer = 0\r\n");
 
              } 
              if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
@@ -2995,6 +2995,10 @@ this.Write(this.ToStringHelper.ToStringWithCulture(value));
 this.Write("\r\n\r\n");
 
              }
+             if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
+this.Write("                Me.boundLoadsInProgress += 1\r\n");
+
+             }
 this.Write("                If ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(value));
@@ -3051,6 +3055,10 @@ this.Write(")\r\n");
              }
 this.Write("                End If\r\n");
 
+             if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
+this.Write("                Me.boundLoadsInProgress -= 1\r\n");
+
+             }
          } else { 
              if (element.NeedsNullCheckBeforeSetValue) { 
 this.Write("                If ");
@@ -3375,11 +3383,12 @@ this.Write("\r\n");
 this.Write("            End Sub\r\n");
 
      if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
-         // Until the bindings are initialized, CompleteUpdate runs the update. After that (for example 
-         // FindName or UnloadObject from app code) nothing else would run it, so it runs right away. 
+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, the update 
+         // is queued for CompleteUpdate, which runs after the element is built. Otherwise (FindName or UnloadObject 
+         // from app code) nothing else would run it, so it runs right away. 
 this.Write(@"
             Private Sub UpdateUnloadableBindingSource(update As Global.System.Action)
-                If Not Me.initialized Then
+                If Not Me.initialized OrElse Me.boundLoadsInProgress > 0 Then
                     Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
                     Return
                 End If

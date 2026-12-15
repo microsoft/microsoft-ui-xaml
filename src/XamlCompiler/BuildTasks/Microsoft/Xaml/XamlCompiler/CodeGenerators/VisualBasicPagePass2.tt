@@ -390,6 +390,7 @@ End Namespace
 <#+             }#>
 <#+             if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
             Private UnloadableBindingSourcesToUpdate As Global.System.Collections.Generic.Queue(Of Global.System.Action) = new Global.System.Collections.Generic.Queue(Of Global.System.Action)()
+            Private boundLoadsInProgress As Integer = 0
 <#+             } #>
 <#+             if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
             Private UnloadedElementsToUpdate As Global.System.Collections.Generic.Queue(Of Global.System.Int32)  = new Global.System.Collections.Generic.Queue(Of Global.System.Int32)()
@@ -1492,6 +1493,9 @@ End Namespace
                 Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>
 
 <#+             }#>
+<#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
+                Me.boundLoadsInProgress += 1
+<#+            }#>
                 If <#=value#> Then
 <#+             if (bindAssignment.BindUniverse.IsFileRoot) { #>
                     dataRoot.FindName("<#=element.ElementName#>")
@@ -1508,6 +1512,9 @@ End Namespace
                     Me.DisconnectUnloadedObject(<#=element.ConnectionId#>)
 <#+             }#>
                 End If
+<#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
+                Me.boundLoadsInProgress -= 1
+<#+            }#>
 <#+         } else { #>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
                 If <#=objRef#> IsNot Nothing Then
@@ -1695,11 +1702,12 @@ End Namespace
 <#+     } #>
             End Sub
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
-<#+         // Until the bindings are initialized, CompleteUpdate runs the update. After that (for example #>
-<#+         // FindName or UnloadObject from app code) nothing else would run it, so it runs right away. #>
+<#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, the update #>
+<#+         // is queued for CompleteUpdate, which runs after the element is built. Otherwise (FindName or UnloadObject #>
+<#+         // from app code) nothing else would run it, so it runs right away. #>
 
             Private Sub UpdateUnloadableBindingSource(update As Global.System.Action)
-                If Not Me.initialized Then
+                If Not Me.initialized OrElse Me.boundLoadsInProgress > 0 Then
                     Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
                     Return
                 End If
