@@ -6,7 +6,7 @@
     "x64fre",
     "arm64fre"
   ],
-  "selection": "0 failures and 0 retries across 80 Win11 runs of WinUI-GitHub-PR (195405)",
+  "selection": "0 failures and 0 retries across 80 Win11 runs of WinUI-GitHub-PR",
   "tests": [
     {
       "name": "Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.WinUICsDesktopSampleAppTests.SimpleLaunchTest",

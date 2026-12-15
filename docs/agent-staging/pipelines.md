@@ -127,7 +127,7 @@ secret `GATEKEEPER_TOKEN`; PowerShell 7). Global CLI flags go before the subcomm
 
 ## Variables and secrets
 
-New variable group **`AgentStaging-Secrets`** (the existing `WinUITeamKeyVault-Secrets` group is not used):
+New variable group **`AgentStaging-Secrets`** (no existing variable group is used):
 
 | Variable | Secret | Purpose |
 | --- | --- | --- |

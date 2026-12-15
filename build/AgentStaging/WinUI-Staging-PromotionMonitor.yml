@@ -5,7 +5,7 @@
 # (`process-requests`: approve-revert, rollback, run-now, sync, lkg invalidate, eject/reject, review overrides), then
 # watches the open promotion PR: reruns failed WinUI-GitHub-PR
 # test jobs (up to 2 times), classifies failures, notifies, reminds reviewers and asks the App to merge when green.
-# Needs 'Queue builds' on WinUI-GitHub-PR (195405) for this pipeline's build service identity (System.AccessToken).
+# Needs 'Queue builds' on WinUI-GitHub-PR for this pipeline's build service identity (System.AccessToken).
 
 trigger: none
 pr: none

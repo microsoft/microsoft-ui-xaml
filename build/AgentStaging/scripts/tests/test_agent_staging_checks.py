@@ -276,11 +276,11 @@ class PublicDocsTests(unittest.TestCase):
     def test_flags_credentials_emails_guids_urls_and_ids(self):
         text = "\n".join([
             "token ghp_" + "a" * 36,
-            "mail someone@microsoft.com",
-            "connection 40419ca6-61a5-498b-80df-f1734aba3dde",
-            "connection 09520a95-… shortened",
-            "https://dev.azure.com/microsoft/WinUI/_apis/x",
-            "group 6785 and ruleset 1069940 and `WinUI-GitHub-PR` (195405)",
+            "mail someone@contoso.com",
+            "connection 12345678-90ab-cdef-1234-567890abcdef",
+            "connection abcdef12-… shortened",
+            "https://contoso.visualstudio.com/project/_apis/x",
+            "group 1234 and ruleset 9876543 and `SomePipeline` (123456)",
         ])
         kinds = self.kinds(text)
         for kind in ("credential", "email address", "internal URL", "internal numeric id"):
