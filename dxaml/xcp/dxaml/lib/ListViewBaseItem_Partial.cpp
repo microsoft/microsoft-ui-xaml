@@ -32,15 +32,6 @@
 using namespace DirectUI;
 using namespace DirectUI::Components;
 
-// The ZIndex used by ListViewBaseItem during user interaction.
-// Note that ZIndex==1 is used by opaque headers which should be above rest items but below dragged one
-#define LISTVIEWBASEITEM_INTERACTION_ZINDEX 2
-// The ZIndex used by ListViewBaseItem when no user is performing an interaction.
-#define LISTVIEWBASEITEM_REST_ZINDEX 0
-// The name of the NoSelectionHint VisualState.
-#define LISTVIEWBASEITEM_NO_SELECTION_HINT_STATE_NAME L"NoSelectionHint"
-// The name of the NoReorderHint VisualState.
-#define LISTVIEWBASEITEM_NO_REORDER_HINT_STATE_NAME L"NoReorderHint"
 // The name of the content container template part (the bit that becomes the drag visual).
 #define LISTVIEWBASEITEM_CONTENT_CONTAINER_PART_NAME L"ContentContainer"
 // (phone only) The name of the checkbox container template part (used to determine the source of a PointerPress).
@@ -87,10 +78,6 @@ ListViewBaseItem::ListViewBaseItem()
     m_lastTouchDownPosition.Y = 0;
 
     // These static_casts are to keep the compiler happy.
-    m_isTopmost = FALSE;
-    m_inReorderHintState = FALSE;
-    m_inSelectionHintState = FALSE;
-
     m_shouldEnterPointerOver = FALSE;
     m_isLeftButtonPressed = FALSE;
     m_isRightButtonPressed = FALSE;
@@ -117,7 +104,6 @@ ListViewBaseItem::~ListViewBaseItem()
     }
 
     VERIFYHR(DetachHandler(m_epTouchTimerEvent, m_tpTouchTimer));
-    VERIFYHR(UnregisterNoHintVisualStateHandlers());
 }
 
 // Get the parent ListViewBase of this item.  Note that we retrieve the parent
@@ -265,11 +251,7 @@ IFACEMETHODIMP ListViewBaseItem::OnApplyTemplate()
     ctl::ComPtr<IDependencyObject> spCheckboxContainerValue;
     ctl::ComPtr<IUIElement> spCheckboxContainer;
 
-    IFC(UnregisterNoHintVisualStateHandlers());
-
     IFC(ListViewBaseItemGenerated::OnApplyTemplate());
-
-    IFC(RegisterNoHintVisualStateHandlers());
 
     // Grab the ContentContainer template part.
     m_tpContentContainer.Clear();
@@ -305,100 +287,6 @@ IFACEMETHODIMP ListViewBaseItem::OnApplyTemplate()
 
     // Sync the logical and visual states of the control
     IFC(ChangeVisualState(false));
-
-Cleanup:
-    RRETURN(hr);
-}
-
-// Registers a handler to be called when the ListViewBaseItem completes a transition to the named VisualState.
-_Check_return_ HRESULT ListViewBaseItem::AttachTransitionCompleted(
-    _In_reads_(nStateNameLength + 1) _Null_terminated_ const WCHAR* pszStateName,
-    _In_ XUINT32 nStateNameLength,
-    _In_ std::function<HRESULT(IInspectable*, IInspectable*)> callableHandler,
-    _Outptr_result_maybenull_ xaml_animation::ITimeline** ppAttachedTo,
-    _Out_ EventPtr<TimelineCompletedEventCallback>* pCompletedEvent)
-{
-    HRESULT hr = S_OK;
-    BOOLEAN found = FALSE;
-    ctl::ComPtr<xaml::IVisualState> spState;
-
-    IFCPTR(ppAttachedTo);
-    IFCPTR(pszStateName);
-
-    *ppAttachedTo = nullptr;
-
-    // TODO: We shouldn't be registering on a VisualState's Storyboard.Completed
-    // here. Instead, we should listen to VSG.CurrentStateChanged. There's a bug preventing us from
-    // doing so: 101520 - CurrentStateChanged event fires immediately, before animation completes.
-    // Current workaround will fail if there are VisualTransitions in the VSG.
-
-    // Try to find the VisualState.
-    IFC(VisualStateManager::TryGetState(this, pszStateName, nullptr, &spState, &found));
-
-    if (found && spState)
-    {
-        ctl::ComPtr<IStoryboard> spStoryboard;
-
-        // Register for Completed on the Storyboard.
-        IFC(spState->get_Storyboard(&spStoryboard));
-
-        if (spStoryboard)
-        {
-            ctl::ComPtr<xaml_animation::ITimeline> spTimeline;
-
-            IFC(spStoryboard.As<ITimeline>(&spTimeline));
-
-            IFC(pCompletedEvent->AttachEventHandler(
-                spTimeline.Get(),
-                callableHandler));
-
-            *ppAttachedTo = spTimeline.Detach();
-        }
-    }
-
-Cleanup:
-    RRETURN(hr);
-}
-
-// Registers event handlers on the Storyboard within the NoSelectionHint
-// VisualState.
-_Check_return_ HRESULT ListViewBaseItem::RegisterNoHintVisualStateHandlers()
-{
-    HRESULT hr = S_OK;
-    ctl::ComPtr<xaml_animation::ITimeline> spNoSelectionHintTimeline;
-    ctl::ComPtr<xaml_animation::ITimeline> spNoReorderHintTimeline;
-
-    IFC(AttachTransitionCompleted(
-        STR_LEN_PAIR(LISTVIEWBASEITEM_NO_SELECTION_HINT_STATE_NAME),
-        std::bind(&ListViewBaseItem::OnNoSelectionHintStoryboardCompleted, this, _1, _2),
-        &spNoSelectionHintTimeline,
-        &m_epNoSelectionHintTimelineCompletedHandler));
-
-    SetPtrValue(m_tpNoSelectionHintTimeline, spNoSelectionHintTimeline);
-
-    IFC(AttachTransitionCompleted(
-        STR_LEN_PAIR(LISTVIEWBASEITEM_NO_REORDER_HINT_STATE_NAME),
-        std::bind(&ListViewBaseItem::OnNoReorderHintStoryboardCompleted, this, _1, _2),
-        &spNoReorderHintTimeline,
-        &m_epNoReorderHintTimelineCompletedHandler));
-
-    SetPtrValue(m_tpNoReorderHintTimeline, spNoReorderHintTimeline);
-
-Cleanup:
-    RRETURN(hr);
-}
-
-// Unregisters all event handlers on the Storyboard within the NoSelectionHint
-// VisualState.
-_Check_return_ HRESULT ListViewBaseItem::UnregisterNoHintVisualStateHandlers()
-{
-    HRESULT hr = S_OK;
-
-    IFC(DetachHandler(m_epNoSelectionHintTimelineCompletedHandler, m_tpNoSelectionHintTimeline));
-    IFC(DetachHandler(m_epNoReorderHintTimelineCompletedHandler, m_tpNoReorderHintTimeline));
-
-    m_tpNoSelectionHintTimeline.Clear();
-    m_tpNoReorderHintTimeline.Clear();
 
 Cleanup:
     RRETURN(hr);
@@ -1513,87 +1401,6 @@ Cleanup:
     return hr;
 }
 
-// Called when the NoSelectionHint VisualState's Storyboard completes.
-_Check_return_ HRESULT ListViewBaseItem::OnNoSelectionHintStoryboardCompleted(
-    _In_ IInspectable* pSender,
-    _In_ IInspectable* pArgs)
-{
-    m_inSelectionHintState = FALSE;
-    RRETURN(UpdateTopmost());
-}
-
-// Called when the NoReorderingHint VisualState's Storyboard completes.
-_Check_return_ HRESULT ListViewBaseItem::OnNoReorderHintStoryboardCompleted(
-    _In_ IInspectable* pSender,
-    _In_ IInspectable* pArgs)
-{
-    m_inReorderHintState = FALSE;
-    RRETURN(UpdateTopmost());
-}
-
-// Sets this ListViewBaseItem to the appropriate Z-Order,
-// based on whether it is in a Hint state.
-_Check_return_ HRESULT ListViewBaseItem::UpdateTopmost()
-{
-    HRESULT hr = S_OK;
-
-    if (m_inSelectionHintState || m_inReorderHintState)
-    {
-        IFC(MakeTopmost());
-    }
-    else
-    {
-        IFC(ClearTopmost());
-    }
-
-Cleanup:
-    RRETURN(hr);
-}
-
-// Raises this ListViewBaseItem above its siblings.
-_Check_return_ HRESULT ListViewBaseItem::MakeTopmost()
-{
-    HRESULT hr = S_OK;
-
-    if (!m_isTopmost)
-    {
-        // TODO: Use a Storyboard to avoid overwriting a user-set value. Work item: 102347.
-        ctl::ComPtr<IActivationFactory> spCanvasActivationFactory;
-        ctl::ComPtr<xaml_controls::ICanvasStatics> spCanvasStatics;
-        spCanvasActivationFactory.Attach(ctl::ActivationFactoryCreator<DirectUI::CanvasFactory>::CreateActivationFactory());
-        IFC(spCanvasActivationFactory.As<xaml_controls::ICanvasStatics>(&spCanvasStatics));
-
-        IFC(spCanvasStatics->SetZIndex(this, LISTVIEWBASEITEM_INTERACTION_ZINDEX));
-
-        m_isTopmost = TRUE;
-    }
-
-Cleanup:
-    RRETURN(hr);
-}
-
-// Restores this ListViewBaseItem to its default Z-Order.
-_Check_return_ HRESULT ListViewBaseItem::ClearTopmost()
-{
-    HRESULT hr = S_OK;
-
-    if (m_isTopmost)
-    {
-        // TODO: Use a Storyboard to avoid overwriting a user-set value. Work item: 102347.
-        ctl::ComPtr<IActivationFactory> spCanvasActivationFactory;
-        ctl::ComPtr<xaml_controls::ICanvasStatics> spCanvasStatics;
-        spCanvasActivationFactory.Attach(ctl::ActivationFactoryCreator<DirectUI::CanvasFactory>::CreateActivationFactory());
-        IFC(spCanvasActivationFactory.As<xaml_controls::ICanvasStatics>(&spCanvasStatics));
-
-        IFC(spCanvasStatics->SetZIndex(this, LISTVIEWBASEITEM_REST_ZINDEX));
-
-        m_isTopmost = FALSE;
-    }
-
-Cleanup:
-    RRETURN(hr);
-}
-
 // determines if this element should be transitioned using the passed in transition
 IFACEMETHODIMP ListViewBaseItem::GetCurrentTransitionContext(
     _In_ INT layoutTickId,
@@ -1961,9 +1768,6 @@ _Check_return_ HRESULT ListViewBaseItem::ClearInteractionState()
 
     IFC(ClearPointerState());
     m_isCheckingForMouseDrag = FALSE;
-    m_inReorderHintState = FALSE;
-    m_inSelectionHintState = FALSE;
-    m_isTopmost = FALSE;
 
 Cleanup:
     RRETURN(hr);
