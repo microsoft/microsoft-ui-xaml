@@ -12,7 +12,7 @@
 #include <MUX-ETWEvents.h>
 #include <wininet.h>
 
-#define CB_TEMP_BUFFER_SIZE 4096
+#define CB_TEMP_BUFFER_SIZE 65536
 #define HTTP_STATUS_CODE_NOT_SET 0
 
 //-------------------------------------------------------------------------

@@ -532,6 +532,12 @@ void LargeImageDownloadCoverageIntegrationTests::VerifyLargeFileUriBitmapImageDe
         // One byte below and exactly at the size from which downloads are buffered in a mapped file.
         { L"1600x1599 (10,239,999 bytes)", 1600, 1599, c_mediaStreamMinSize - 1, 160, 160 },
         { L"1600x1599 (10,240,000 bytes)", 1600, 1599, c_mediaStreamMinSize, 160, 160 },
+        { L"16x32 (4,095 bytes)", 16, 32, 4095, 64, 128 },
+        { L"16x32 (4,096 bytes)", 16, 32, 4096, 64, 128 },
+        { L"16x32 (4,097 bytes)", 16, 32, 4097, 64, 128 },
+        { L"16x32 (65,535 bytes)", 16, 32, 65535, 64, 128 },
+        { L"16x32 (65,536 bytes)", 16, 32, 65536, 64, 128 },
+        { L"16x32 (65,537 bytes)", 16, 32, 65537, 64, 128 },
     };
     VERIFY_IS_TRUE(cases[0].totalSize > c_mappingGrowSize);
 
