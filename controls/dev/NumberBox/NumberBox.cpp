@@ -143,8 +143,41 @@ void NumberBox::Value(double value)
 
 void NumberBox::SetValueFromUserInput(double value)
 {
+    // OnValuePropertyChanged stores the clamped value before raising ValueChanged and clears this flag.
+    m_settingUserInput = true;
     Value(value);
-    m_uncoercedValue = Value();
+
+    if (m_settingUserInput)
+    {
+        // Value didn't change (equal or NaN), so no property change ran; the current Value is the user's choice.
+        m_settingUserInput = false;
+        m_uncoercedValue = Value();
+    }
+}
+
+void NumberBox::ScheduleRequestedValueCommit()
+{
+    // A clamped request is kept only until the current UI-thread callback returns. That covers bindings that set Value
+    // before Minimum/Maximum in the same pass (a recycled ListView container). Later writes, including equal ones that
+    // raise no property change, then start from the current Value instead of an old request. High priority runs the
+    // commit before any other queued callback.
+    if (!m_requestedValueCommitPending)
+    {
+        if (auto const dispatcherQueue = DispatcherQueue())
+        {
+            m_requestedValueCommitPending = dispatcherQueue.TryEnqueue(
+                winrt::DispatcherQueuePriority::High,
+                winrt::DispatcherQueueHandler([weakThis = winrt::make_weak(static_cast<winrt::NumberBox>(*this))]()
+                {
+                    if (auto const numberBox = weakThis.get())
+                    {
+                        auto const self = winrt::get_self<NumberBox>(numberBox);
+                        self->m_requestedValueCommitPending = false;
+                        self->m_uncoercedValue = self->Value();
+                    }
+                }));
+        }
+    }
 }
 
 double NumberBox::Value()
@@ -284,6 +317,14 @@ void NumberBox::OnValuePropertyChanged(const winrt::DependencyPropertyChangedEve
         m_valueUpdating = true;
 
         CoerceValue();
+
+        if (m_settingUserInput)
+        {
+            // User input keeps its clamped value. Store it before ValueChanged so a handler that widens the range
+            // doesn't bring back the unclamped input; an app value set from the handler is still recorded.
+            m_settingUserInput = false;
+            m_uncoercedValue = Value();
+        }
 
         const auto newValue = Value();
         if (newValue != oldValue && !(std::isnan(newValue) && std::isnan(oldValue)))
@@ -509,6 +550,11 @@ void NumberBox::CoerceValue()
             m_coercingValue = true;
 
             Value(coercedValue);
+        }
+
+        if (coercedValue != value)
+        {
+            ScheduleRequestedValueCommit();
         }
     }
 }

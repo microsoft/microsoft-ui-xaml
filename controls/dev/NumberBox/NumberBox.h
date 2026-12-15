@@ -101,14 +101,18 @@ private:
     void MoveCaretToTextEnd();
 
     void SetDefaultInputScope();
+    void ScheduleRequestedValueCommit();
 
     bool m_valueUpdating{ false };
     bool m_textUpdating{ false };
     bool m_coercingValue{ false };
     bool m_settingValue{ false };
+    bool m_settingUserInput{ false };
+    bool m_requestedValueCommitPending{ false };
 
     // The value CoerceValue restores from when Minimum or Maximum change: the Value requested by the app or a binding,
-    // before clamping. User input stores its clamped value here, so it stays clamped.
+    // before clamping, until the current UI-thread callback returns (ScheduleRequestedValueCommit). User input stores its
+    // clamped value here, so it stays clamped.
     double m_uncoercedValue{ std::numeric_limits<double>::quiet_NaN() };
 
     // The text UpdateTextToValue last put in the TextBox, used to tell a user edit from re-validating unchanged text.
