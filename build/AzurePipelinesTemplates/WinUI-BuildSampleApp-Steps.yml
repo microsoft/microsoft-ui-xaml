@@ -42,7 +42,7 @@ steps:
 
   - task: MSBuild@1
     displayName: 'Build ${{ parameters.displayName }}'
-    condition: ${{ parameters.condition }}
+    condition: and(succeeded(), ${{ parameters.condition }})
     inputs:
       msbuildLocationMethod: 'location'
       msbuildLocation: ${{ parameters.msbuildInstallDir }}\MSBuild\Current\Bin\amd64\MSBuild.exe
@@ -87,7 +87,7 @@ steps:
 - ${{ if eq(parameters.useDotNet, true) }}:
   - task: DotNetCoreCLI@2
     displayName: 'Build ${{ parameters.displayName}} using dotnet build'
-    condition: ${{ parameters.condition }}
+    condition: and(succeeded(), ${{ parameters.condition }})
     inputs:
       command: build
       projects: ${{ parameters.solution }}
