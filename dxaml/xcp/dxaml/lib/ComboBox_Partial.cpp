@@ -4116,7 +4116,13 @@ _Check_return_ HRESULT ComboBox::SearchItemSourceIndex(_In_ WCHAR keyCode, _In_ 
             // On Editable mode Backspace should only search for exact matches. This prevents auto-complete from stopping backspacing.
             if (searchExactMatch || IsEditable() && keyCode == VK_BACK)
             {
-                if (AreStringsEqual(strItem, m_searchString))
+                // With IsTextSearchEnabled=False the exact match replaces the language-aware prefix match, so it keeps
+                // ignoring linguistic case, width and kana type differences.
+                const bool isMatch = (searchExactMatch && !IsTextSearchEnabled())
+                    ? ComboBox::AreStringsEqualIgnoreLinguisticCase(strItem, m_searchString)
+                    : AreStringsEqual(strItem, m_searchString);
+
+                if (isMatch)
                 {
                     foundIndex = searchIndex;
 
@@ -4196,6 +4202,25 @@ bool ComboBox::AreStringsEqual(const wrl_wrappers::HString& str1, const wrl_wrap
 
     int result = _wcsicmp(buffer1, buffer2);
     return result == 0;
+}
+
+bool ComboBox::AreStringsEqualIgnoreLinguisticCase(const wrl_wrappers::HString& str1, const wrl_wrappers::HString& str2)
+{
+    // Accents stay significant (no NORM_IGNORENONSPACE / LINGUISTIC_IGNOREDIACRITIC), unlike StartsWithIgnoreLinguisticSemantics.
+    UINT32 lenStr1 = 0;
+    UINT32 lenStr2 = 0;
+
+    const wchar_t* buffer1 = str1.GetRawBuffer(&lenStr1);
+    const wchar_t* buffer2 = str2.GetRawBuffer(&lenStr2);
+
+    return CompareStringEx(
+        LOCALE_NAME_USER_DEFAULT,
+        NORM_IGNORECASE | NORM_LINGUISTIC_CASING | NORM_IGNOREWIDTH | NORM_IGNOREKANATYPE,
+        buffer1, static_cast<int>(lenStr1),
+        buffer2, static_cast<int>(lenStr2),
+        nullptr, /* lpVersionInformation */
+        nullptr, /* lpReserved */
+        0 /* lParam */) == CSTR_EQUAL;
 }
 
 bool ComboBox::IsSearchStringValid(const wrl_wrappers::HString& str)

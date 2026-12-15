@@ -612,6 +612,7 @@ namespace DirectUI
 
         static bool StartsWithIgnoreLinguisticSemantics(const wrl_wrappers::HString& strSource, const wrl_wrappers::HString& strPrefix);
         static bool AreStringsEqual(const wrl_wrappers::HString& strSource, const wrl_wrappers::HString& strPrefix);
+        static bool AreStringsEqualIgnoreLinguisticCase(const wrl_wrappers::HString& str1, const wrl_wrappers::HString& str2);
         static bool IsSearchStringValid(const wrl_wrappers::HString& str);
         static _Check_return_ HRESULT FindParentComboBoxFromDO(_In_ CDependencyObject* pSender, _Out_ ComboBox** parentComboBox);
 
