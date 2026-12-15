@@ -864,7 +864,7 @@ namespace BindTestbed
                         }
                         break;
                     case 32: // LoadAndCreateFromStringTests.xaml line 108
-                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
+                        this.UpdateUnloadableBindingSource(new global::System.Action(() =>
                         {
                             this.Update_innerMostNestedPanelStaticText(this.dataRoot.innerMostNestedPanelStaticText, NOT_PHASED);
                         }));
@@ -1100,7 +1100,7 @@ namespace BindTestbed
                     }
                     case 32: // LoadAndCreateFromStringTests.xaml line 108
                     {
-                        this.UnloadableBindingSourcesToUpdate.Enqueue(new global::System.Action(() =>
+                        this.UpdateUnloadableBindingSource(new global::System.Action(() =>
                         {
                             this.Update_innerMostNestedPanelStaticText(null, NOT_PHASED);
                         }));
@@ -1587,6 +1587,28 @@ namespace BindTestbed
                     }
                 }
                 while (this.PendingFunctionBindings.Count > 0 || this.UnloadableBindingSourcesToUpdate.Count > 0 || this.UnloadedElementsToUpdate.Count > 0);
+            }
+
+            private void UpdateUnloadableBindingSource(global::System.Action update)
+            {
+                if (!this.initialized)
+                {
+                    this.UnloadableBindingSourcesToUpdate.Enqueue(update);
+                    return;
+                }
+                var pendingFunctionBindings = this.PendingFunctionBindings;
+                this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+                update();
+                while (this.PendingFunctionBindings.Count > 0)
+                {
+                    var functions = this.PendingFunctionBindings;
+                    this.PendingFunctionBindings = new global::System.Collections.Generic.Dictionary<string, InvokeFunctionDelegate>();
+                    foreach (var function in functions.Values)
+                    {
+                        function.Invoke(NOT_PHASED);
+                    }
+                }
+                this.PendingFunctionBindings = pendingFunctionBindings;
             }
 
             // Update methods for each path node used in binding steps.

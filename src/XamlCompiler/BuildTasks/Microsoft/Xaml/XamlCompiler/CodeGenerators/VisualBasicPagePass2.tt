@@ -560,7 +560,7 @@ End Namespace
 <#+                     } #>
 <#+                 } #>
 <#+                 if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { #>
-                        Me.UnloadableBindingSourcesToUpdate.Enqueue(new Global.System.Action(
+                        Me.UpdateUnloadableBindingSource(new Global.System.Action(
                         Sub()
 <#+                     PushIndent(Indent.FourTabs); #>
 <#+                     Output_Custom_Update_Call("Me", element.RootNamedElementStep, element.RootNamedElementStep.CodeGen().PathExpression.VBName(), KnownStrings.NotPhased);#>
@@ -838,7 +838,7 @@ End Namespace
 <#+                         Output_ApiInformationCall_Pop(element.ApiInformation, Indent.OneTab); #>
 <#+                         } #>
 <#+                         if (element.HasRootNamedElementStep) { #>
-                        Me.UnloadableBindingSourcesToUpdate.Enqueue(new Global.System.Action(
+                        Me.UpdateUnloadableBindingSource(new Global.System.Action(
                         Sub()
 <#+                             PushIndent(Indent.FourTabs); #>
 <#+                             Output_Custom_Update_Call("Me", element.RootNamedElementStep, "Nothing", KnownStrings.NotPhased);#>
@@ -1694,6 +1694,32 @@ End Namespace
                 Loop While <#=string.Join(" Or ", conditions)#>
 <#+     } #>
             End Sub
+<#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
+<#+         // Until the bindings are initialized, CompleteUpdate runs the update. After that (for example #>
+<#+         // FindName or UnloadObject from app code) nothing else would run it, so it runs right away. #>
+
+            Private Sub UpdateUnloadableBindingSource(update As Global.System.Action)
+                If Not Me.initialized Then
+                    Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
+                    Return
+                End If
+<#+         if (bindUniverse.HasFunctionBindings) { #>
+                Dim pendingFunctionBindings As Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate) = Me.PendingFunctionBindings
+                Me.PendingFunctionBindings = New Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate)()
+<#+         } #>
+                update()
+<#+         if (bindUniverse.HasFunctionBindings) { #>
+                Do While Me.PendingFunctionBindings.Count > 0
+                    Dim functions As Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate) = Me.PendingFunctionBindings
+                    Me.PendingFunctionBindings = New Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate)()
+                    For Each func As InvokeFunctionDelegate In functions.Values
+                        func.Invoke(NOT_PHASED)
+                    Next
+                Loop
+                Me.PendingFunctionBindings = pendingFunctionBindings
+<#+         } #>
+            End Sub
+<#+     } #>
 <#+ } #>
 
 <#+ private void Output_FunctionBindings(BindUniverse bindUniverse)#>

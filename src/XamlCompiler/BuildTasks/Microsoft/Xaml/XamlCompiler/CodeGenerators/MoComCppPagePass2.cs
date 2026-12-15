@@ -894,7 +894,7 @@ this.Write(");\r\n            }\r\n");
          } 
      } 
      if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
-this.Write("                this->UnloadableBindingSourcesToUpdate.push_back([this]()\r\n      " +
+this.Write("                this->UpdateUnloadableBindingSource([this]()\r\n      " +
         "          {\r\n");
 
          PushIndent(Indent.TwoTabs); 
@@ -1107,7 +1107,7 @@ this.Write(");\r\n");
                  Output_ApiInformationCall_Pop(element.ApiInformation, Indent.OneTab); 
                  } 
                  if (element.HasRootNamedElementStep) { 
-this.Write("                this->UnloadableBindingSourcesToUpdate.push_back([this]()\r\n      " +
+this.Write("                this->UpdateUnloadableBindingSource([this]()\r\n      " +
         "          {\r\n");
 
                      PushIndent(Indent.TwoTabs); 
@@ -2905,6 +2905,44 @@ this.Write(");\r\n");
      } 
 this.Write("    }\r\n");
 
+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
+         // Until the bindings are initialized, CompleteUpdate runs the update. After that (for example 
+         // FindName or UnloadObject from app code) nothing else would run it, so it runs right away. 
+this.Write(@"
+    void UpdateUnloadableBindingSource(std::function<void ()> update)
+    {
+        if (!this->_isInitialized)
+        {
+            this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+            return;
+        }
+");
+
+         if (bindUniverse.HasFunctionBindings) { 
+this.Write(@"        auto pendingFunctionBindings = std::move(this->PendingFunctionBindings);
+        this->PendingFunctionBindings = std::map<::Platform::String^, std::function<void (int)>>();
+");
+
+         } 
+this.Write("        update();\r\n");
+
+         if (bindUniverse.HasFunctionBindings) { 
+this.Write(@"        while (!this->PendingFunctionBindings.empty())
+        {
+            auto functions = std::move(this->PendingFunctionBindings);
+            this->PendingFunctionBindings = std::map<::Platform::String^, std::function<void (int)>>();
+            for (auto& pair : functions)
+            {
+                pair.second(NOT_PHASED);
+            }
+        }
+        this->PendingFunctionBindings = std::move(pendingFunctionBindings);
+");
+
+         } 
+this.Write("    }\r\n");
+
+     } 
  }
  private void Output_FunctionBindings(BindUniverse bindUniverse)
  {

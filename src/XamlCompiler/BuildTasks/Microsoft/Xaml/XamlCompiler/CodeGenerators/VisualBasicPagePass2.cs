@@ -1183,7 +1183,7 @@ this.Write(")\r\n                        End If\r\n");
                      } 
                  } 
                  if (element.CanBeInstantiatedLater && element.HasRootNamedElementStep) { 
-this.Write("                        Me.UnloadableBindingSourcesToUpdate.Enqueue(new Global.Sy" +
+this.Write("                        Me.UpdateUnloadableBindingSource(new Global.Sy" +
         "stem.Action(\r\n                        Sub()\r\n");
 
                      PushIndent(Indent.FourTabs); 
@@ -1677,7 +1677,7 @@ this.Write(")\r\n");
                          Output_ApiInformationCall_Pop(element.ApiInformation, Indent.OneTab); 
                          } 
                          if (element.HasRootNamedElementStep) { 
-this.Write("                        Me.UnloadableBindingSourcesToUpdate.Enqueue(new Global.Sy" +
+this.Write("                        Me.UpdateUnloadableBindingSource(new Global.Sy" +
         "stem.Action(\r\n                        Sub()\r\n");
 
                              PushIndent(Indent.FourTabs); 
@@ -3374,6 +3374,40 @@ this.Write("\r\n");
      } 
 this.Write("            End Sub\r\n");
 
+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
+         // Until the bindings are initialized, CompleteUpdate runs the update. After that (for example 
+         // FindName or UnloadObject from app code) nothing else would run it, so it runs right away. 
+this.Write(@"
+            Private Sub UpdateUnloadableBindingSource(update As Global.System.Action)
+                If Not Me.initialized Then
+                    Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
+                    Return
+                End If
+");
+
+         if (bindUniverse.HasFunctionBindings) { 
+this.Write(@"                Dim pendingFunctionBindings As Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate) = Me.PendingFunctionBindings
+                Me.PendingFunctionBindings = New Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate)()
+");
+
+         } 
+this.Write("                update()\r\n");
+
+         if (bindUniverse.HasFunctionBindings) { 
+this.Write(@"                Do While Me.PendingFunctionBindings.Count > 0
+                    Dim functions As Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate) = Me.PendingFunctionBindings
+                    Me.PendingFunctionBindings = New Global.System.Collections.Generic.Dictionary(Of string, InvokeFunctionDelegate)()
+                    For Each func As InvokeFunctionDelegate In functions.Values
+                        func.Invoke(NOT_PHASED)
+                    Next
+                Loop
+                Me.PendingFunctionBindings = pendingFunctionBindings
+");
+
+         } 
+this.Write("            End Sub\r\n");
+
+     } 
  } 
  private void Output_FunctionBindings(BindUniverse bindUniverse)
  {
