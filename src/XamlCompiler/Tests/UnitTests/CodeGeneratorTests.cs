@@ -337,6 +337,75 @@ namespace UnitTests
             AssertCppWinRTDeferredNamedStrings("x:DeferLoadStrategy='Lazy'", "DeferLoadNamedStrings");
         }
 
+        private string GenerateVisualStatePage(string visualStateContent, CodeGenLanguage language)
+        {
+            // Everything under VisualStateManager.VisualStateGroups is created on demand by the
+            // visual state manager, or never if the groups are not on a control's root element.
+            string xaml = @"
+<Page xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    x:Class='LibManagedDll.BindPathParserClass'>
+    <Grid>
+        <Grid>
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup>
+                    <VisualState>" + visualStateContent + @"</VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <TextBlock x:Name='label'/>
+        </Grid>
+    </Grid>
+</Page>";
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll);
+            var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "VisualStateBindings");
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(
+                context, new List<string> { xaml }, schema, language);
+            return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+        }
+
+        private const string StateTriggerBinding =
+            "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty}'/></VisualState.StateTriggers>";
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_WaitsForTrigger_CSharp()
+        {
+            string code = GenerateVisualStatePage(StateTriggerBinding, CodeGenLanguage.CSharp);
+
+            // Until the trigger exists the value is kept, and it is applied when the trigger connects.
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \(this\.(?<obj>obj\d+) != null\)\s*\{\s*XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, obj\);\s*\}\s*" +
+                @"else\s*\{\s*this\.\k<obj>IsActiveDeferredValue = obj;\s*\}"),
+                "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.(?<obj>obj\d+), this\.\k<obj>IsActiveDeferredValue\);"),
+                "The kept value is not applied when the trigger connects:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_WaitsForTrigger_CppWinRT()
+        {
+            string code = GenerateVisualStatePage(StateTriggerBinding, CodeGenLanguage.CppWinRT);
+
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \((?<obj>obj\d+)\)\s*\{\s*Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, obj\);\s*\}\s*" +
+                @"else\s*\{\s*\k<obj>IsActiveDeferredValue = obj;\s*\}"),
+                "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateStoryboardBinding_WaitsForAnimation_CSharp()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.Storyboard><Storyboard><DoubleAnimation Storyboard.TargetName='label' " +
+                "Storyboard.TargetProperty='Opacity' To='{x:Bind Double3dot0}'/></Storyboard></VisualState.Storyboard>",
+                CodeGenLanguage.CSharp);
+
+            // A state's storyboard is only created when the state is first applied.
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \(this\.(?<obj>obj\d+) != null\)\s*\{\s*XamlBindingSetters\.Set_Microsoft_UI_Xaml_Media_Animation_DoubleAnimation_To\(this\.\k<obj>, [^;]*\);\s*\}"),
+                "The storyboard binding is not deferred until the animation exists:" + Environment.NewLine + code);
+        }
+
         private void AssertCppWinRTDeferredNamedStrings(string directive, string projectName)
         {
             // Cover resource, nonempty inline, and empty inline fields under one deferred ancestor.
