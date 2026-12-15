@@ -58,7 +58,7 @@ jobs:
     path: s
     fetchDepth: 0
     fetchTags: true
-    persistCredentials: false
+    persistCredentials: true
 
   - checkout: cortex
     path: cortex

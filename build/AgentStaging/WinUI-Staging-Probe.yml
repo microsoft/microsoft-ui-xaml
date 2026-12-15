@@ -213,6 +213,7 @@ extends:
 
         - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml
           parameters:
+            needsGatekeeper: false  # probe-record only writes the state store
             condition: and(succeeded(), ne(variables['probe.result'], 'infra'))
             scripts:
             - displayName: 'agentstaging probe-record'
