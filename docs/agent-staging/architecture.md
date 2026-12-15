@@ -1,7 +1,7 @@
 # Agentic staging: architecture and module contracts
 
 This is the implementation contract for the staging infrastructure. The design rationale lives in the
-proposal (ADO deliverable 66183268). The runtime is:
+proposal (tracked in the internal ADO deliverable). The runtime is:
 
 - **Policy core** (`build/AgentStaging/agentstaging/`, Python 3.12, stdlib plus PyYAML): deterministic
   decisions with unit tests. No module except `store`, `clients` and `cli` performs I/O.

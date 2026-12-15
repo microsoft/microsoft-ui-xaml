@@ -155,7 +155,7 @@ Contributor on the staging storage account (WI-10).
    branch; SyncMain still merges `origin/main`, and ShadowBvt runs on staging, which matches `main` until agent PRs land.
 4. Set the five `STAGING_*_PIPELINE_ID` values from the new definition ids.
 5. Grant the project build service identity: Queue builds on `\AgentStaging` pipelines (Culprit queues Probe;
-   process-requests queues Validation, SyncMain, Promotion, Culprit and Revert) and on `WinUI-GitHub-PR` (195405,
+   process-requests queues Validation, SyncMain, Promotion, Culprit and Revert) and on `WinUI-GitHub-PR` (the
    PromotionMonitor reruns failed jobs); Edit work items in the staging area paths (ADO tasks).
 6. Run ShadowBvt manually once and check that `shadow-results` contains both architectures.
 

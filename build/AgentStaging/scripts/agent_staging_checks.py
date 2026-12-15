@@ -285,6 +285,46 @@ def check_bvt_sources(manifest, repo_root):
     return errors
 
 
+DOC_GLOBS = ["docs/agent-staging/**/*.md", ".github/agent-staging/**/*.md", "build/AgentStaging/**/*.md",
+             "test/bvt/**/*.md"]
+DOC_RULES = [
+    ("credential", re.compile(r"\b(ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|AKIA[0-9A-Z]{16}"
+                              r"|-----BEGIN [A-Z ]*PRIVATE KEY|AccountKey=|SharedAccessSignature|[?&]sig=[A-Za-z0-9%]{16,}"
+                              r"|eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}\.")),
+    ("email address", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")),
+    ("GUID (service connection, subscription or resource id)",
+     re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b|\b[0-9a-f]{8}-…")),
+    ("internal URL", re.compile(r"dev\.azure\.com/microsoft|[a-z0-9-]+\.visualstudio\.com|\btask\.ms/|portal\.azure\.com")),
+    ("internal numeric id", re.compile(r"(?i)\b(definition|ruleset|variable group|group|queue|work item|deliverable|"
+                                       r"build|pipeline|connection)\s*(id)?\s*[`(#]?\s*\d{4,}\b|\(\s*\d{5,}\s*[,)]")),
+]
+
+
+def scan_doc_text(text):
+    """Return (line, kind, match) for content that must not be published in public docs."""
+    findings = []
+    for number, line in enumerate(text.splitlines(), 1):
+        for kind, pattern in DOC_RULES:
+            for match in pattern.finditer(line):
+                value = match.group(0)
+                if kind == "email address" and value.lower().endswith(("@example.com", "@users.noreply.github.com")):
+                    continue
+                findings.append((number, kind, value))
+    return findings
+
+
+def check_public_docs(repo_root):
+    errors = []
+    root = Path(repo_root)
+    for path in sorted(root.rglob("*.md")):
+        rel = path.relative_to(root).as_posix()
+        if not matches_any(rel, DOC_GLOBS):
+            continue
+        for number, kind, value in scan_doc_text(path.read_text(encoding="utf-8")):
+            errors.append(f"{rel}:{number}: {kind} must not be published ({value[:40]})")
+    return errors
+
+
 def parse_name_status(text):
     """Parse `git diff --name-status` output into (status, path) pairs.
 
@@ -348,6 +388,12 @@ def cmd_validate():
         print(f"::error file={MANIFEST_PATH}::{error}")
     failures += len(errors)
     print(f"BVT source cross-check: {'OK' if not errors else f'{len(errors)} error(s)'}")
+
+    errors = check_public_docs(REPO)
+    for error in errors:
+        print(f"::error::{error}")
+    failures += len(errors)
+    print(f"Public docs (no secrets, credentials, personal data or internal ids): {'OK' if not errors else f'{len(errors)} error(s)'}")
     return 1 if failures else 0
 
 

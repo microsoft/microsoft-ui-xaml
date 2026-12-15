@@ -266,5 +266,33 @@ class ParseNameStatusTests(unittest.TestCase):
         ])
 
 
+class PublicDocsTests(unittest.TestCase):
+    def kinds(self, text):
+        return [kind for _, kind, _ in checks.scan_doc_text(text)]
+
+    def test_clean_text_passes(self):
+        self.assertEqual(self.kinds("Run `WinUI-GitHub-PR` on #13175; see docs/agent-staging/runbooks.md."), [])
+
+    def test_flags_credentials_emails_guids_urls_and_ids(self):
+        text = "\n".join([
+            "token ghp_" + "a" * 36,
+            "mail someone@microsoft.com",
+            "connection 40419ca6-61a5-498b-80df-f1734aba3dde",
+            "connection 09520a95-… shortened",
+            "https://dev.azure.com/microsoft/WinUI/_apis/x",
+            "group 6785 and ruleset 1069940 and `WinUI-GitHub-PR` (195405)",
+        ])
+        kinds = self.kinds(text)
+        for kind in ("credential", "email address", "internal URL", "internal numeric id"):
+            self.assertIn(kind, kinds)
+        self.assertEqual(sum(k.startswith("GUID") for k in kinds), 2)
+
+    def test_allowed_example_and_noreply_emails(self):
+        self.assertEqual(self.kinds("t@example.com and 1+bot@users.noreply.github.com"), [])
+
+    def test_checked_in_docs_are_clean(self):
+        self.assertEqual(checks.check_public_docs(REPO), [])
+
+
 if __name__ == "__main__":
     unittest.main()
