@@ -1527,7 +1527,10 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 
 <#+     }#>
 <#+         if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
-        this->boundLoadsInProgress++;
+        {
+            this->boundLoadsInProgress++;
+            struct BoundLoadScope { int& count; ~BoundLoadScope() { count--; } } boundLoadScope { this->boundLoadsInProgress };
+<#+             PushIndent(); #>
 <#+         }#>
         if (<#=value#>)
         {
@@ -1550,7 +1553,8 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+         }#>
         }
 <#+         if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
-        this->boundLoadsInProgress--;
+<#+             PopIndent(); #>
+        }
 <#+         }#>
 <#+     } else { #>
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
@@ -1766,12 +1770,14 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
 <#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a #>
 <#+         // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would #>
-<#+         // run the update, so this runs CompleteUpdate now. Function bindings and bound x:Load updates queued #>
-<#+         // before this call belong to the update in progress (or to the element being built) and are kept. #>
+<#+         // run the update, so this runs CompleteUpdate now, to attach the listeners. Connect runs before the parser #>
+<#+         // sets the element's own properties, so the update is queued again for the next CompleteUpdate, which #>
+<#+         // reads them. Function bindings and bound x:Load updates queued before this call belong to the update in #>
+<#+         // progress (or to the element being built) and are kept. #>
 
     void UpdateUnloadableBindingSource(std::function<void ()> update)
     {
-        this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+        this->UnloadableBindingSourcesToUpdate.push_back(update);
         if (!this->_isInitialized || this->boundLoadsInProgress > 0)
         {
             return;
@@ -1784,13 +1790,17 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
         auto unloadedElementsToUpdate = std::move(this->UnloadedElementsToUpdate);
         this->UnloadedElementsToUpdate = std::list<int>();
 <#+         } #>
-        this->CompleteUpdate(NOT_PHASED);
+        struct ScopeExit { std::function<void ()> action; ~ScopeExit() { action(); } } restore { [&]()
+        {
 <#+         if (bindUniverse.HasFunctionBindings) { #>
-        this->PendingFunctionBindings = std::move(pendingFunctionBindings);
+            this->PendingFunctionBindings = std::move(pendingFunctionBindings);
 <#+         } #>
 <#+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
-        this->UnloadedElementsToUpdate = std::move(unloadedElementsToUpdate);
+            this->UnloadedElementsToUpdate = std::move(unloadedElementsToUpdate);
 <#+         } #>
+            this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+        } };
+        this->CompleteUpdate(NOT_PHASED);
     }
 <#+     } #>
 <#+ }#>

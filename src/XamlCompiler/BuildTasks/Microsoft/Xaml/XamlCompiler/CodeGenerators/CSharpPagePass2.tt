@@ -1757,6 +1757,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             }#>
 <#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
                 this.boundLoadsInProgress++;
+                try
+                {
+<#+                PushIndent(); #>
 <#+            }#>
                 if (<#=value#>)
                 {
@@ -1779,7 +1782,12 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             }#>
                 }
 <#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
-                this.boundLoadsInProgress--;
+<#+                PopIndent(); #>
+                }
+                finally
+                {
+                    this.boundLoadsInProgress--;
+                }
 <#+            }#>
 <#+         } else { #>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
@@ -1987,8 +1995,10 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
 <#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a #>
 <#+         // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would #>
-<#+         // run the update, so this runs CompleteUpdate now. Function bindings and bound x:Load updates queued #>
-<#+         // before this call belong to the update in progress (or to the element being built) and are kept. #>
+<#+         // run the update, so this runs CompleteUpdate now, to attach the listeners. Connect runs before the parser #>
+<#+         // sets the element's own properties, so the update is queued again for the next CompleteUpdate, which #>
+<#+         // reads them. Function bindings and bound x:Load updates queued before this call belong to the update in #>
+<#+         // progress (or to the element being built) and are kept. #>
 
             private void UpdateUnloadableBindingSource(global::System.Action update)
             {
@@ -2005,13 +2015,20 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                 var unloadedElementsToUpdate = this.UnloadedElementsToUpdate;
                 this.UnloadedElementsToUpdate = new global::System.Collections.Generic.Queue<global::System.Int32>();
 <#+         } #>
-                this.CompleteUpdate(NOT_PHASED);
+                try
+                {
+                    this.CompleteUpdate(NOT_PHASED);
+                }
+                finally
+                {
 <#+         if (bindUniverse.HasFunctionBindings) { #>
-                this.PendingFunctionBindings = pendingFunctionBindings;
+                    this.PendingFunctionBindings = pendingFunctionBindings;
 <#+         } #>
 <#+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
-                this.UnloadedElementsToUpdate = unloadedElementsToUpdate;
+                    this.UnloadedElementsToUpdate = unloadedElementsToUpdate;
 <#+         } #>
+                    this.UnloadableBindingSourcesToUpdate.Enqueue(update);
+                }
             }
 <#+     } #>
 <#+ } #>

@@ -1111,8 +1111,9 @@ this.Write(";\r\n\r\n");
 
      }
          if (ba.BindUniverse.UnloadableBindingSourceElements.Any()) { 
-this.Write("            boundLoadsInProgress++;\r\n");
+this.Write("            {\r\n                this->boundLoadsInProgress++;\r\n                struct BoundLoadScope { int& count; ~BoundLoadScope() { count--; } } boundLoadScope { this->boundLoadsInProgress };\r\n");
 
+             PushIndent(); 
          }
 this.Write("            if (");
 
@@ -1175,7 +1176,8 @@ this.Write(");\r\n");
 this.Write("            }\r\n");
 
          if (ba.BindUniverse.UnloadableBindingSourceElements.Any()) { 
-this.Write("            boundLoadsInProgress--;\r\n");
+             PopIndent(); 
+this.Write("            }\r\n");
 
          }
      } else { 
@@ -1473,12 +1475,14 @@ this.Write("        }\r\n");
      if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
          // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a 
          // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would 
-         // run the update, so this runs CompleteUpdate now. Function bindings and bound x:Load updates queued 
-         // before this call belong to the update in progress (or to the element being built) and are kept. 
+         // run the update, so this runs CompleteUpdate now, to attach the listeners. Connect runs before the parser 
+         // sets the element's own properties, so the update is queued again for the next CompleteUpdate, which 
+         // reads them. Function bindings and bound x:Load updates queued before this call belong to the update in 
+         // progress (or to the element being built) and are kept. 
 this.Write(@"
         void UpdateUnloadableBindingSource(std::function<void ()> update)
         {
-            this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+            this->UnloadableBindingSourcesToUpdate.push_back(update);
             if (!this->_isInitialized || this->boundLoadsInProgress > 0)
             {
                 return;
@@ -1497,20 +1501,24 @@ this.Write(@"            auto unloadedElementsToUpdate = std::move(this->Unloade
 ");
 
          } 
-this.Write(@"            this->CompleteUpdate(NOT_PHASED);
+this.Write(@"            struct ScopeExit { std::function<void ()> action; ~ScopeExit() { action(); } } restore { [&]()
+            {
 ");
 
          if (bindUniverse.HasFunctionBindings) { 
-this.Write(@"            this->PendingFunctionBindings = std::move(pendingFunctionBindings);
+this.Write(@"                this->PendingFunctionBindings = std::move(pendingFunctionBindings);
 ");
 
          } 
          if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write(@"            this->UnloadedElementsToUpdate = std::move(unloadedElementsToUpdate);
+this.Write(@"                this->UnloadedElementsToUpdate = std::move(unloadedElementsToUpdate);
 ");
 
          } 
-this.Write(@"        }
+this.Write(@"                this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+            } };
+            this->CompleteUpdate(NOT_PHASED);
+        }
 ");
 
      } 

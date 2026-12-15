@@ -2996,8 +2996,9 @@ this.Write("\r\n\r\n");
 
              }
              if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
-this.Write("                Me.boundLoadsInProgress += 1\r\n");
+this.Write("                Me.boundLoadsInProgress += 1\r\n                Try\r\n");
 
+                 PushIndent(); 
              }
 this.Write("                If ");
 
@@ -3056,7 +3057,8 @@ this.Write(")\r\n");
 this.Write("                End If\r\n");
 
              if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { 
-this.Write("                Me.boundLoadsInProgress -= 1\r\n");
+                 PopIndent(); 
+this.Write("                Finally\r\n                    Me.boundLoadsInProgress -= 1\r\n                End Try\r\n");
 
              }
          } else { 
@@ -3385,8 +3387,10 @@ this.Write("            End Sub\r\n");
      if (bindUniverse.UnloadableBindingSourceElements.Any()) { 
          // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a 
          // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would 
-         // run the update, so this runs CompleteUpdate now. Function bindings and bound x:Load updates queued 
-         // before this call belong to the update in progress (or to the element being built) and are kept. 
+         // run the update, so this runs CompleteUpdate now, to attach the listeners. Connect runs before the parser 
+         // sets the element's own properties, so the update is queued again for the next CompleteUpdate, which 
+         // reads them. Function bindings and bound x:Load updates queued before this call belong to the update in 
+         // progress (or to the element being built) and are kept. 
 this.Write(@"
             Private Sub UpdateUnloadableBindingSource(update As Global.System.Action)
                 Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
@@ -3407,20 +3411,24 @@ this.Write(@"                Dim unloadedElementsToUpdate As Global.System.Colle
 ");
 
          } 
-this.Write(@"                Me.CompleteUpdate(NOT_PHASED)
+this.Write(@"                Try
+                    Me.CompleteUpdate(NOT_PHASED)
+                Finally
 ");
 
          if (bindUniverse.HasFunctionBindings) { 
-this.Write(@"                Me.PendingFunctionBindings = pendingFunctionBindings
+this.Write(@"                    Me.PendingFunctionBindings = pendingFunctionBindings
 ");
 
          } 
          if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { 
-this.Write(@"                Me.UnloadedElementsToUpdate = unloadedElementsToUpdate
+this.Write(@"                    Me.UnloadedElementsToUpdate = unloadedElementsToUpdate
 ");
 
          } 
-this.Write(@"            End Sub
+this.Write(@"                    Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
+                End Try
+            End Sub
 ");
 
      } 

@@ -1495,6 +1495,8 @@ End Namespace
 <#+             }#>
 <#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
                 Me.boundLoadsInProgress += 1
+                Try
+<#+                PushIndent(); #>
 <#+            }#>
                 If <#=value#> Then
 <#+             if (bindAssignment.BindUniverse.IsFileRoot) { #>
@@ -1513,7 +1515,10 @@ End Namespace
 <#+             }#>
                 End If
 <#+            if (bindAssignment.BindUniverse.UnloadableBindingSourceElements.Any()) { #>
-                Me.boundLoadsInProgress -= 1
+<#+                PopIndent(); #>
+                Finally
+                    Me.boundLoadsInProgress -= 1
+                End Try
 <#+            }#>
 <#+         } else { #>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>
@@ -1704,8 +1709,10 @@ End Namespace
 <#+     if (bindUniverse.UnloadableBindingSourceElements.Any()) { #>
 <#+         // Until the bindings are initialized, and while a bound x:Load is loading or unloading elements, a #>
 <#+         // CompleteUpdate runs after the element is built. Otherwise (FindName from app code) nothing else would #>
-<#+         // run the update, so this runs CompleteUpdate now. Function bindings and bound x:Load updates queued #>
-<#+         // before this call belong to the update in progress (or to the element being built) and are kept. #>
+<#+         // run the update, so this runs CompleteUpdate now, to attach the listeners. Connect runs before the parser #>
+<#+         // sets the element's own properties, so the update is queued again for the next CompleteUpdate, which #>
+<#+         // reads them. Function bindings and bound x:Load updates queued before this call belong to the update in #>
+<#+         // progress (or to the element being built) and are kept. #>
 
             Private Sub UpdateUnloadableBindingSource(update As Global.System.Action)
                 Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
@@ -1720,13 +1727,17 @@ End Namespace
                 Dim unloadedElementsToUpdate As Global.System.Collections.Generic.Queue(Of Global.System.Int32) = Me.UnloadedElementsToUpdate
                 Me.UnloadedElementsToUpdate = New Global.System.Collections.Generic.Queue(Of Global.System.Int32)()
 <#+         } #>
-                Me.CompleteUpdate(NOT_PHASED)
+                Try
+                    Me.CompleteUpdate(NOT_PHASED)
+                Finally
 <#+         if (bindUniverse.HasFunctionBindings) { #>
-                Me.PendingFunctionBindings = pendingFunctionBindings
+                    Me.PendingFunctionBindings = pendingFunctionBindings
 <#+         } #>
 <#+         if (bindUniverse.ElementsWithBoundLoadAssignments.Any()) { #>
-                Me.UnloadedElementsToUpdate = unloadedElementsToUpdate
+                    Me.UnloadedElementsToUpdate = unloadedElementsToUpdate
 <#+         } #>
+                    Me.UnloadableBindingSourcesToUpdate.Enqueue(update)
+                End Try
             End Sub
 <#+     } #>
 <#+ } #>
