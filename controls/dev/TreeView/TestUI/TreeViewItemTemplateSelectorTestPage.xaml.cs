@@ -16,6 +16,21 @@ namespace MUXControlsTestApp
         }
     }
 
+    // A TreeViewItem subclass created by DerivedContainerTreeViewList, so tests can check which code created a container.
+    public partial class DerivedContainerTreeViewItem : TreeViewItem
+    {
+    }
+
+    // A TreeViewList whose GetContainerForItemOverride returns DerivedContainerTreeViewItem. It is referenced from this
+    // page's markup so that it has XAML type info and API tests can use it in a TreeView template.
+    public partial class DerivedContainerTreeViewList : TreeViewList
+    {
+        protected override DependencyObject GetContainerForItemOverride()
+        {
+            return new DerivedContainerTreeViewItem();
+        }
+    }
+
     public partial class TreeViewItemTemplateSelector : DataTemplateSelector
     {
         public DataTemplate Template1 { get; set; }

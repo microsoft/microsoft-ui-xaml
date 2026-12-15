@@ -4421,7 +4421,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             VerifyTemplateSelectorContainersMatchItemsWhileScrolling(rootIsTreeViewItemA: true, rootIsTreeViewItemB: false);
         }
 
-        private void VerifyTemplateSelectorContainersMatchItemsWhileScrolling(bool rootIsTreeViewItemA, bool rootIsTreeViewItemB)
+        // Scenario: Same as the mixed test, but the TreeView is re-templated to use DerivedContainerTreeViewList, whose
+        //   GetContainerForItemOverride returns DerivedContainerTreeViewItem.
+        // Expected: every B item (plain template) gets a DerivedContainerTreeViewItem, including containers that
+        //   TreeViewList creates itself when it rejects a template A root suggested for a B item.
+        // Failure means: TreeViewList created a base TreeViewItem for a replacement container instead of calling the
+        //   (overridden) GetContainerForItemOverride, so a derived list that expects its own container type gets another.
+        [TestMethod]
+        public void TreeViewTemplateSelectorReplacementContainersComeFromGetContainerForItemOverride()
+        {
+            VerifyTemplateSelectorContainersMatchItemsWhileScrolling(rootIsTreeViewItemA: true, rootIsTreeViewItemB: false, useDerivedListControl: true);
+        }
+
+        private void VerifyTemplateSelectorContainersMatchItemsWhileScrolling(bool rootIsTreeViewItemA, bool rootIsTreeViewItemB, bool useDerivedListControl = false)
         {
             Func<string, bool> rootIsTreeViewItem = (kind) => kind == "A" ? rootIsTreeViewItemA : rootIsTreeViewItemB;
             const int itemsPerKind = 100;
@@ -4452,9 +4464,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     ItemTemplateSelector = new TreeViewKindTemplateSelector() { TemplateA = makeTemplate("A"), TemplateB = makeTemplate("B") },
                     ItemsSource = items
                 };
+                if (useDerivedListControl)
+                {
+                    treeView.Template = (ControlTemplate)XamlReader.Load(
+                        @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                           xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                           xmlns:muxcontrols='using:Microsoft.UI.Xaml.Controls'
+                                           xmlns:local='using:MUXControlsTestApp'
+                                           TargetType='muxcontrols:TreeView'>
+                              <local:DerivedContainerTreeViewList x:Name='ListControl' ItemTemplateSelector='{TemplateBinding ItemTemplateSelector}'/>
+                          </ControlTemplate>");
+                }
                 Content = treeView;
                 Content.UpdateLayout();
                 listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+                Verify.AreEqual(useDerivedListControl, listControl is DerivedContainerTreeViewList, "the TreeView uses the expected list control");
             });
             IdleSynchronizer.Wait();
 
@@ -4481,6 +4505,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         else
                         {
                             Verify.IsNull(container.Tag, $"{step}: item '{item.Content}' (index {i}) must not get a template root container");
+                            if (useDerivedListControl)
+                            {
+                                Verify.IsTrue(container is DerivedContainerTreeViewItem,
+                                    $"{step}: the container of item '{item.Content}' (index {i}) must come from GetContainerForItemOverride, got {container.GetType().Name}");
+                            }
                         }
                     }
                     Verify.IsGreaterThan(realizedCount, 0, $"{step}: some containers are realized");

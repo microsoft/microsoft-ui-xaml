@@ -36,6 +36,12 @@
             <local:TreeViewItemStyleSelector x:Key="TreeViewItemStyleSelector"
                 Style1="{StaticResource Style1}"
                 Style2="{StaticResource Style2}" />
+
+            <!-- Not used by this page. Gives DerivedContainerTreeViewList/Item XAML type info for the TreeView API tests. -->
+            <ControlTemplate x:Key="TreeViewWithDerivedContainersTemplate" TargetType="muxcontrols:TreeView">
+                <local:DerivedContainerTreeViewList x:Name="ListControl" ItemTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
+            </ControlTemplate>
+            <Style x:Key="DerivedContainerTreeViewItemStyle" TargetType="local:DerivedContainerTreeViewItem"/>
         </ResourceDictionary>
     </Page.Resources>
 
