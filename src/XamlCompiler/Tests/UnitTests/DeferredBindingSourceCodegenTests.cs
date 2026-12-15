@@ -60,6 +60,26 @@ namespace UnitTests
                 String.Format("Generated code does not match '{0}':{1}{2}", pattern, Environment.NewLine, code));
         }
 
+        // Shared shape of the generated helper. It runs CompleteUpdate when nothing else would, and
+        // always queues the update again afterwards: Connect runs before the parser sets the
+        // element's own properties, so a OneTime binding is only right after the next CompleteUpdate.
+        private const string CSharpHelperStart =
+            @"private void UpdateUnloadableBindingSource\(global::System\.Action update\)\s*\{\s*" +
+            @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*" +
+            @"if \(!this\.initialized \|\| this\.boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*";
+
+        private const string CppHelperStart =
+            @"void UpdateUnloadableBindingSource\(std::function<void \(\)> update\)\s*\{\s*" +
+            @"this->UnloadableBindingSourcesToUpdate\.push_back\(update\);\s*" +
+            @"if \(!this->_isInitialized \|\| this->boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*";
+
+        private const string CppScopeExitStart =
+            @"struct ScopeExit \{ std::function<void \(\)> action; ~ScopeExit\(\) \{ action\(\); \} \} restore \{ \[&\]\(\)\s*\{\s*";
+
+        private const string CppScopeExitEnd =
+            @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*\} \};\s*" +
+            @"this->CompleteUpdate\(NOT_PHASED\);\s*\}";
+
         [TestMethod]
         public void DeferredBindingSource_UpdatesWhenLoadedAfterInitialize_CSharp()
         {
@@ -75,14 +95,16 @@ namespace UnitTests
                 @"case \d+: // [^\r\n]*\s*\{\s*" +
                 @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(new global::System\.Action\(\(\) =>\s*\{\s*" +
                 @"this\.Update_Box\(null, NOT_PHASED\);\s*\}\)\);\s*break;");
+        }
 
-            // Before the bindings are initialized, or while a bound x:Load runs, a CompleteUpdate
-            // follows. Otherwise nothing else would run the queued update, so CompleteUpdate runs now.
-            AssertGenerated(code,
-                @"private void UpdateUnloadableBindingSource\(global::System\.Action update\)\s*\{\s*" +
-                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*" +
-                @"if \(!this\.initialized \|\| this\.boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*" +
-                @"this\.CompleteUpdate\(NOT_PHASED\);\s*\}");
+        [TestMethod]
+        public void DeferredBindingSource_RequeuesUpdateForOneTimeBindings_CSharp()
+        {
+            string code = GenerateBindings(PropertyBinding, CodeGenLanguage.CSharp);
+
+            AssertGenerated(code, CSharpHelperStart +
+                @"try\s*\{\s*this\.CompleteUpdate\(NOT_PHASED\);\s*\}\s*" +
+                @"finally\s*\{\s*this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*\}\s*\}");
         }
 
         [TestMethod]
@@ -91,19 +113,17 @@ namespace UnitTests
             string code = GenerateBindings(FunctionBinding, CodeGenLanguage.CSharp);
 
             // Function bindings that an update in progress already scheduled are kept for that
-            // update's CompleteUpdate; the ones scheduled by Update_Box run now.
-            AssertGenerated(code,
-                @"private void UpdateUnloadableBindingSource\(global::System\.Action update\)\s*\{\s*" +
-                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*" +
-                @"if \(!this\.initialized \|\| this\.boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*" +
+            // update's CompleteUpdate, also when CompleteUpdate throws.
+            AssertGenerated(code, CSharpHelperStart +
                 @"var pendingFunctionBindings = this\.PendingFunctionBindings;\s*" +
                 @"this\.PendingFunctionBindings = new [^;]+;\s*" +
-                @"this\.CompleteUpdate\(NOT_PHASED\);\s*" +
-                @"this\.PendingFunctionBindings = pendingFunctionBindings;\s*\}");
+                @"try\s*\{\s*this\.CompleteUpdate\(NOT_PHASED\);\s*\}\s*" +
+                @"finally\s*\{\s*this\.PendingFunctionBindings = pendingFunctionBindings;\s*" +
+                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*\}\s*\}");
         }
 
         [TestMethod]
-        public void DeferredBindingSource_UpdatesWhenLoadedAfterInitialize_VisualBasic()
+        public void DeferredBindingSource_RequeuesUpdateForOneTimeBindings_VisualBasic()
         {
             string code = GenerateBindings(PropertyBinding, CodeGenLanguage.VisualBasic);
 
@@ -115,11 +135,12 @@ namespace UnitTests
                 @"Private Sub UpdateUnloadableBindingSource\(update As Global\.System\.Action\)\s*" +
                 @"Me\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\)\s*" +
                 @"If Not Me\.initialized OrElse Me\.boundLoadsInProgress > 0 Then\s*Return\s*End If\s*" +
-                @"Me\.CompleteUpdate\(NOT_PHASED\)\s*End Sub");
+                @"Try\s*Me\.CompleteUpdate\(NOT_PHASED\)\s*" +
+                @"Finally\s*Me\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\)\s*End Try\s*End Sub");
         }
 
         [TestMethod]
-        public void DeferredBindingSource_UpdatesWhenLoadedAfterInitialize_CppCX()
+        public void DeferredBindingSource_RequeuesUpdateForOneTimeBindings_CppCX()
         {
             string code = GenerateBindings(PropertyBinding, CodeGenLanguage.Cpp);
 
@@ -127,15 +148,11 @@ namespace UnitTests
                 @"case \d+: // [^\r\n]*\s*" +
                 @"this->UpdateUnloadableBindingSource\(\[this\]\(\)\s*\{\s*" +
                 @"(this->)?Update_Box\([^;]*Box[^;]*, NOT_PHASED\);\s*\}\);");
-            AssertGenerated(code,
-                @"void UpdateUnloadableBindingSource\(std::function<void \(\)> update\)\s*\{\s*" +
-                @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*" +
-                @"if \(!this->_isInitialized \|\| this->boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*" +
-                @"this->CompleteUpdate\(NOT_PHASED\);\s*\}");
+            AssertGenerated(code, CppHelperStart + CppScopeExitStart + CppScopeExitEnd);
         }
 
         [TestMethod]
-        public void DeferredBindingSource_UpdatesWhenLoadedAfterInitialize_CppWinRT()
+        public void DeferredBindingSource_RequeuesUpdateForOneTimeBindings_CppWinRT()
         {
             string code = GenerateBindings(PropertyBinding, CodeGenLanguage.CppWinRT);
 
@@ -143,11 +160,7 @@ namespace UnitTests
                 @"case \d+: // [^\r\n]*\s*\{\s*" +
                 @"this->UpdateUnloadableBindingSource\(\[this\]\(\)\s*\{\s*" +
                 @"(this->)?Update_Box\([^;]*Box\(\), NOT_PHASED\);\s*\}\);");
-            AssertGenerated(code,
-                @"void UpdateUnloadableBindingSource\(std::function<void \(\)> update\)\s*\{\s*" +
-                @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*" +
-                @"if \(!this->_isInitialized \|\| this->boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*" +
-                @"this->CompleteUpdate\(NOT_PHASED\);\s*\}");
+            AssertGenerated(code, CppHelperStart + CppScopeExitStart + CppScopeExitEnd);
         }
 
         [TestMethod]
@@ -155,14 +168,12 @@ namespace UnitTests
         {
             string code = GenerateBindings(FunctionBinding, CodeGenLanguage.CppWinRT);
 
-            AssertGenerated(code,
-                @"void UpdateUnloadableBindingSource\(std::function<void \(\)> update\)\s*\{\s*" +
-                @"this->UnloadableBindingSourcesToUpdate\.push_back\(std::move\(update\)\);\s*" +
-                @"if \(!this->_isInitialized \|\| this->boundLoadsInProgress > 0\)\s*\{\s*return;\s*\}\s*" +
+            AssertGenerated(code, CppHelperStart +
                 @"auto pendingFunctionBindings = std::move\(this->PendingFunctionBindings\);\s*" +
                 @"this->PendingFunctionBindings = [^;]+;\s*" +
-                @"this->CompleteUpdate\(NOT_PHASED\);\s*" +
-                @"this->PendingFunctionBindings = std::move\(pendingFunctionBindings\);\s*\}");
+                CppScopeExitStart +
+                @"this->PendingFunctionBindings = std::move\(pendingFunctionBindings\);\s*" +
+                CppScopeExitEnd);
         }
 
         [TestMethod]
@@ -172,20 +183,22 @@ namespace UnitTests
 
             // A bound x:Load loads Box from inside a bindings update. Connect runs before the parser
             // sets Box's own properties, so the update for Box has to stay queued until the
-            // CompleteUpdate of that update, which runs after FindName has built the element.
+            // CompleteUpdate of that update, which runs after FindName has built the element. The
+            // count is restored even if FindName or UnloadObject throws.
             AssertGenerated(code,
-                @"this\.boundLoadsInProgress\+\+;\s*" +
+                @"this\.boundLoadsInProgress\+\+;\s*try\s*\{\s*" +
                 @"if \(.+\)\s*\{\s*dataRoot\.FindName\(""Box""\);\s*\}\s*" +
                 @"else\s*\{\s*dataRoot\.UnloadObject\([^;]+\);\s*\}\s*" +
-                @"this\.boundLoadsInProgress--;");
+                @"\}\s*finally\s*\{\s*this\.boundLoadsInProgress--;\s*\}");
 
             // Bound x:Load updates queued before the call (for example for children of the element
             // being built) are kept; only the ones queued by this CompleteUpdate run now.
             AssertGenerated(code,
                 @"var unloadedElementsToUpdate = this\.UnloadedElementsToUpdate;\s*" +
                 @"this\.UnloadedElementsToUpdate = new [^;]+;\s*" +
-                @"this\.CompleteUpdate\(NOT_PHASED\);\s*" +
-                @"this\.UnloadedElementsToUpdate = unloadedElementsToUpdate;");
+                @"try\s*\{\s*this\.CompleteUpdate\(NOT_PHASED\);\s*\}\s*" +
+                @"finally\s*\{\s*this\.UnloadedElementsToUpdate = unloadedElementsToUpdate;\s*" +
+                @"this\.UnloadableBindingSourcesToUpdate\.Enqueue\(update\);\s*\}");
         }
 
         [TestMethod]
@@ -194,10 +207,11 @@ namespace UnitTests
             string code = GenerateBindings(BoundLoadBinding, CodeGenLanguage.CppWinRT);
 
             AssertGenerated(code,
-                @"boundLoadsInProgress\+\+;\s*" +
+                @"\{\s*this->boundLoadsInProgress\+\+;\s*" +
+                @"struct BoundLoadScope \{ int& count; ~BoundLoadScope\(\) \{ count--; \} \} " +
+                @"boundLoadScope \{ this->boundLoadsInProgress \};\s*" +
                 @"if \(.+\)\s*\{\s*GetDataRoot\(\)\.FindName\(L""Box""\);\s*\}\s*" +
-                @"else\s*\{\s*[^;]*UnloadObject\([^;]+\);\s*\}\s*" +
-                @"boundLoadsInProgress--;");
+                @"else\s*\{\s*[^;]*UnloadObject\([^;]+\);\s*\}\s*\}");
         }
     }
 }
