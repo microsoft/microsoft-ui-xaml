@@ -682,7 +682,7 @@
     <value>x:Class '{0}' derives from another x:Class '{1}'.  This can negatively affect performance as {1}'s .xaml file content will be loaded and then replaced by {0}'s .xaml content.  Consider using templates to control markup appearance instead.</value>
   </data>
   <data name="XamlCompiler_ApplicationNotApplicationDefinition" xml:space="preserve">
-    <value>x:Class '{0}' derives from Application, but this XAML file is not the project's ApplicationDefinition item, so the XAML compiler doesn't generate the app's entry point or XAML type information and the app fails at startup. By default only App.xaml in the project folder is the ApplicationDefinition. To use this file, add &lt;ApplicationDefinition Include="path\to\this.xaml" /&gt; and &lt;Page Remove="path\to\this.xaml" /&gt; to the project file.</value>
+    <value>The root element of this XAML file is an Application (x:Class '{0}'), but the file is not the project's ApplicationDefinition item, so the XAML compiler doesn't generate the app's entry point or XAML type information and the app fails at startup. By default only App.xaml in the project folder is the ApplicationDefinition. To use this file, add &lt;ApplicationDefinition Include="path\to\this.xaml" /&gt; and &lt;Page Remove="path\to\this.xaml" /&gt; to the project file.</value>
   </data>
   <data name="XamlCompiler_LocalAssemblyMissingWarning" xml:space="preserve">
     <value>No LocalAssembly parameter given during MarkupCompilePass2 for the currently building project.  This will likely cause type resolution errors for any types from the current project.</value>
