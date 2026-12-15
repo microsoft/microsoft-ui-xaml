@@ -35,6 +35,16 @@ namespace LibManagedDll
         public new string Hidden() { return "Hidden()"; }
     }
 
+    public class BaseWithNonGenericOverload
+    {
+        public string DescribeInherited(object value) { return "object"; }
+    }
+
+    public class DerivedWithGenericOverload : BaseWithNonGenericOverload
+    {
+        public T DescribeInherited<T>(T value) { return value; }
+    }
+
     public class BindPathParserClass
     {
         public static BindPathParserClass Instance { get; } = new BindPathParserClass();
@@ -139,6 +149,13 @@ namespace LibManagedDll
         public string Collide<T>(T value) { return "Collide<T>(T)"; }
         public string Collide(int a, int b) { return "Collide(int, int)"; }
         public string Collide1(int a, int b) { return "Collide1(int, int)"; }
+
+        // With the generic overload first, the non generic one must not take the name of Shadow1.
+        public T Shadow<T>(T value) { return value; }
+        public string Shadow(object value) { return "Shadow(object)"; }
+        public string Shadow1(object value) { return "Shadow1(object)"; }
+
+        public DerivedWithGenericOverload Inherited { get; }
 
         public static explicit operator Thickness(BindPathParserClass instance)
         {

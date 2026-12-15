@@ -183,6 +183,43 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void FunctionBinding_KeepsOverloadNamesDistinct_GenericFirst()
+        {
+            string code = GenerateBindings(
+                "<StackPanel><TextBlock Text='{x:Bind Shadow(IntValue)}'/><TextBlock Text='{x:Bind Shadow1(IntValue)}'/></StackPanel>",
+                CodeGenLanguage.CSharp);
+
+            AssertGenerated(code, @"this\.dataRoot\.Shadow\(\(global::System\.Object\)p0\);");
+            AssertGenerated(code, @"this\.dataRoot\.Shadow1\(p0\);");
+        }
+
+        /// <summary>
+        /// C# only considers base class methods when no method of the derived class applies, so the
+        /// argument casts alone would still call the generic overload declared on the derived class.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_PinsCallToInheritedOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind Inherited.DescribeInherited(StringProperty)}'/>", CodeGenLanguage.CSharp);
+
+            AssertGenerated(code,
+                @"global::System\.String result = \(\(global::LibManagedDll\.BaseWithNonGenericOverload\)instance\)" +
+                @"\.DescribeInherited\(\(global::System\.Object\)p0\);");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_PinsCallToInheritedOverload_VisualBasic()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind Inherited.DescribeInherited(StringProperty)}'/>", CodeGenLanguage.VisualBasic);
+
+            AssertGenerated(code,
+                @"CType\(instance, Global\.LibManagedDll\.BaseWithNonGenericOverload\)" +
+                @"\.DescribeInherited\(CType\(p0, Global\.System\.Object\)\)");
+        }
+
+        [TestMethod]
         public void FunctionBinding_KeepsNullCheckOnPathSteps()
         {
             string code = GenerateBindings(
