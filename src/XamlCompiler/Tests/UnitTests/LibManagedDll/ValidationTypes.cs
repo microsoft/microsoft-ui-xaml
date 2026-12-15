@@ -170,4 +170,7 @@ namespace LibManagedDll
 
     public class CustomMarkupExtension : MarkupExtension
     {}
+
+    public class CustomApplicationBase : Microsoft.UI.Xaml.Application
+    {}
 }

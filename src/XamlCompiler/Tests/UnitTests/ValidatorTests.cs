@@ -620,6 +620,58 @@ namespace UnitTests
             Assert.IsTrue(validator.Warnings[0].ErrorCode == "WMC1501"); // XamlValidationWarningExperimental
         }
 
+        // An Application XAML file that is a Page item instead of the ApplicationDefinition (for example App.xaml moved
+        // into a subfolder, where the default items make it a Page) gets no entry point or XAML type information, and
+        // the app fails at startup without an error (#11949). Pass 2 reports it.
+        private const string AppXamlWithApplicationRoot = @"
+<Application x:Class='Foo.App'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+</Application>";
+
+        [TestMethod]
+        public void WMC1512_ApplicationXamlNotApplicationDefinition()
+        {
+            var validator = _testHelper.ValidateXAML(AppXamlWithApplicationRoot);
+            string result = _testHelper.MatchErrors(validator, null, new[] { "WMC1512" });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void WMC1512_ApplicationXamlNotApplicationDefinition_RootDerivesFromApplication()
+        {
+            string xaml = @"
+<dll:CustomApplicationBase x:Class='Foo.App'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+</dll:CustomApplicationBase>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+            string result = _testHelper.MatchErrors(validator, null, new[] { "WMC1512" });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void WMC1512_NotReportedInPass1()
+        {
+            var validator = _testHelper.ValidateXAML(AppXamlWithApplicationRoot, isPass1: true);
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void WMC1512_NotReportedForNonApplicationRoot()
+        {
+            string xaml = @"
+<Page x:Class='Foo.MainPage'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml);
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
         [TestMethod]
         public void WMC0001_UnresolvedAssemblyForwardedType()
         {
