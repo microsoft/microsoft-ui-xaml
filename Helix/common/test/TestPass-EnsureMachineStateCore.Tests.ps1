@@ -87,11 +87,14 @@ Describe 'TestPass-EnsureMachineStateCore error dialog cleanup' {
         [WinUITestInfra.ErrorDialogCleaner]::IsErrorDialog($ClassName, $Title, $ProcessName) | Should Be $false
     }
 
-    It 'dismisses only the targeted #32770 modal dialog by HWND and PID' {
+    It 'discovers via EnumWindows scan and dismisses only the targeted #32770 modal dialog by HWND and PID' {
         $marker = "PesterErrorDialogStandIn-$([guid]::NewGuid().ToString('N'))"
         $dialogTitle = "$marker`: TE.ProcessHost.exe - Application Error"
 
-        $helperScript = Join-Path $TestDrive 'show-error-dialog.ps1'
+        # Place the helper script under a path containing spaces to verify Start-Process -File quoting.
+        $helperDir = Join-Path $TestDrive 'dir with spaces'
+        New-Item -ItemType Directory -Path $helperDir -Force | Out-Null
+        $helperScript = Join-Path $helperDir 'show error dialog.ps1'
         @"
 Add-Type -TypeDefinition @'
 using System;
@@ -106,7 +109,7 @@ public static class StandInMessageBox
 "@ | Set-Content -LiteralPath $helperScript -Encoding UTF8
 
         $psExe = Join-Path $PSHOME 'powershell.exe'
-        $standIn = Start-Process -FilePath $psExe -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $helperScript) -WindowStyle Hidden -PassThru
+        $standIn = Start-Process -FilePath $psExe -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$helperScript`"") -WindowStyle Hidden -PassThru
         try
         {
             # Wait for the #32770 MessageBox window to appear before invoking cleanup.
@@ -128,18 +131,29 @@ public static class StandInMessageBox
             }
             ($standInHwnd -ne [IntPtr]::Zero) | Should Be $true
 
+            # Verify the read-only EnumWindows scan skips powershell under the default production allowlist
+            # and discovers this exact stand-in window when powershell is allowlisted.
+            $defaultScan = @([WinUITestInfra.ErrorDialogCleaner]::FindLingeringErrorDialogs() | Where-Object { $_.Handle -eq $standInHwnd })
+            $defaultScan.Count | Should Be 0
+
+            $allowlistedScan = @([WinUITestInfra.ErrorDialogCleaner]::FindLingeringErrorDialogs(@('powershell')) | Where-Object { $_.Handle -eq $standInHwnd })
+            $allowlistedScan.Count | Should Be 1
+            $allowlistedScan[0].ProcessId | Should Be $standIn.Id
+            $allowlistedScan[0].ClassName | Should Be '#32770'
+            $allowlistedScan[0].Title | Should Be $dialogTitle
+
             # Production default allowlist excludes powershell.exe, so the targeted path leaves it alone.
-            $skippedByOwner = @(Clear-LingeringErrorDialogs -TargetHandle $standInHwnd -TargetProcessId $standIn.Id -WaitTimeoutMilliseconds 500)
+            $skippedByOwner = @(Clear-LingeringErrorDialogs -TargetHandle $allowlistedScan[0].Handle -TargetProcessId $allowlistedScan[0].ProcessId -WaitTimeoutMilliseconds 500)
             $skippedByOwner.Count | Should Be 0
             $standIn.HasExited | Should Be $false
 
             # Mismatched PID must also be rejected even when powershell is allowlisted.
-            $skippedByPid = @(Clear-LingeringErrorDialogs -TargetHandle $standInHwnd -TargetProcessId ($standIn.Id + 1) -KnownTestProcesses @('powershell') -WaitTimeoutMilliseconds 500)
+            $skippedByPid = @(Clear-LingeringErrorDialogs -TargetHandle $allowlistedScan[0].Handle -TargetProcessId ($standIn.Id + 1) -KnownTestProcesses @('powershell') -WaitTimeoutMilliseconds 500)
             $skippedByPid.Count | Should Be 0
             $standIn.HasExited | Should Be $false
 
-            # Single-window dismissal with matching HWND, PID, and allowlist closes only this stand-in.
-            $results = @(Clear-LingeringErrorDialogs -TargetHandle $standInHwnd -TargetProcessId $standIn.Id -KnownTestProcesses @('powershell') -WaitTimeoutMilliseconds 3000)
+            # Single-window dismissal with the discovered HWND and PID closes only this stand-in.
+            $results = @(Clear-LingeringErrorDialogs -TargetHandle $allowlistedScan[0].Handle -TargetProcessId $allowlistedScan[0].ProcessId -KnownTestProcesses @('powershell') -WaitTimeoutMilliseconds 3000)
             $results.Count | Should Be 1
             $results[0].Handle | Should Be $standInHwnd
             $results[0].ProcessId | Should Be $standIn.Id
@@ -148,6 +162,66 @@ public static class StandInMessageBox
             $results[0].Method | Should Be 'PostMessage'
 
             $standIn.WaitForExit(5000) | Should Be $true
+        }
+        finally
+        {
+            if (-not $standIn.HasExited)
+            {
+                $standIn.Kill()
+                $standIn.WaitForExit(5000) | Out-Null
+            }
+        }
+    }
+
+    It 'does not activate unrecognized buttons when a matched #32770 dialog has no OK or Cancel button' {
+        $marker = "PesterNoOkCancelStandIn-$([guid]::NewGuid().ToString('N'))"
+        $dialogTitle = "$marker`: TE.ProcessHost.exe - Application Error"
+
+        $helperDir = Join-Path $TestDrive 'no ok cancel dir'
+        New-Item -ItemType Directory -Path $helperDir -Force | Out-Null
+        $helperScript = Join-Path $helperDir 'show yes no dialog.ps1'
+        # MB_ICONERROR (0x10) | MB_YESNO (0x04) = 0x14: has IDYES (6) and IDNO (7), no IDOK/IDCANCEL.
+        @"
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class StandInYesNoBox
+{
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int MessageBoxTimeoutW(IntPtr hWnd, string text, string caption, uint type, ushort languageId, uint milliseconds);
+}
+'@
+`$rc = [StandInYesNoBox]::MessageBoxTimeoutW([IntPtr]::Zero, 'No OK/Cancel buttons', '$dialogTitle', 0x00000014, 0, 15000)
+exit `$rc
+"@ | Set-Content -LiteralPath $helperScript -Encoding UTF8
+
+        $psExe = Join-Path $PSHOME 'powershell.exe'
+        $standIn = Start-Process -FilePath $psExe -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$helperScript`"") -WindowStyle Hidden -PassThru
+        try
+        {
+            $deadline = (Get-Date).AddSeconds(10)
+            $standInHwnd = [IntPtr]::Zero
+            while ((Get-Date) -lt $deadline)
+            {
+                if ($standIn.HasExited)
+                {
+                    break
+                }
+                $standIn.Refresh()
+                if ($standIn.MainWindowHandle -ne [IntPtr]::Zero -and $standIn.MainWindowTitle -eq $dialogTitle)
+                {
+                    $standInHwnd = $standIn.MainWindowHandle
+                    break
+                }
+                Start-Sleep -Milliseconds 50
+            }
+            ($standInHwnd -ne [IntPtr]::Zero) | Should Be $true
+
+            # Without IDOK/IDCANCEL, cleaner sends only WM_CLOSE (which MB_YESNO ignores) and must NOT click Yes/No.
+            $results = @(Clear-LingeringErrorDialogs -TargetHandle $standInHwnd -TargetProcessId $standIn.Id -KnownTestProcesses @('powershell') -WaitTimeoutMilliseconds 250)
+            $results.Count | Should Be 1
+            $results[0].Dismissed | Should Be $false
+            $standIn.HasExited | Should Be $false
         }
         finally
         {
@@ -167,14 +241,34 @@ Describe 'TestPass-OneTimeMachineSetupCore WER and ErrorMode configuration' {
     $ast = [Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors)
     $content = Get-Content -LiteralPath $scriptPath -Raw
 
+    $checkedRegAddFn = @($ast.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-CheckedRegAdd'
+    }, $true))
+    if ($checkedRegAddFn.Count -ne 1) { throw 'Invoke-CheckedRegAdd was not found.' }
+    . ([scriptblock]::Create($checkedRegAddFn[0].Extent.Text))
+
     It 'parses cleanly with no syntax errors' {
         $errors.Count | Should Be 0
     }
 
-    It 'configures WER DontShowUI and Windows ErrorMode under Helix while retaining LocalDumps' {
-        $content | Should Match 'Windows Error Reporting"\s+/v\s+DontShowUI\s+/t\s+REG_DWORD\s+/d\s+1'
-        $content | Should Match 'Policies\\Microsoft\\Windows\\Windows Error Reporting"\s+/v\s+DontShowUI\s+/t\s+REG_DWORD\s+/d\s+1'
-        $content | Should Match 'Control\\Windows"\s+/v\s+ErrorMode\s+/t\s+REG_DWORD\s+/d\s+2'
+    It 'configures WER DontShowUI and Windows ErrorMode via Invoke-CheckedRegAdd while retaining LocalDumps' {
+        $content | Should Match 'Invoke-CheckedRegAdd[^\r\n]+Windows Error Reporting[^\r\n]+DontShowUI[^\r\n]+"1"[^\r\n]+"/reg:32"'
+        $content | Should Match 'Invoke-CheckedRegAdd[^\r\n]+Policies\\Microsoft\\Windows\\Windows Error Reporting[^\r\n]+DontShowUI[^\r\n]+"1"[^\r\n]+"/reg:32"'
+        $content | Should Match 'Invoke-CheckedRegAdd[^\r\n]+Windows Error Reporting[^\r\n]+DontShowUI[^\r\n]+"1"[^\r\n]+"/reg:64"'
+        $content | Should Match 'Invoke-CheckedRegAdd[^\r\n]+Policies\\Microsoft\\Windows\\Windows Error Reporting[^\r\n]+DontShowUI[^\r\n]+"1"[^\r\n]+"/reg:64"'
+        $content | Should Match 'Invoke-CheckedRegAdd[^\r\n]+Control\\Windows[^\r\n]+ErrorMode[^\r\n]+"2"'
         $content | Should Match 'Windows Error Reporting\\LocalDumps'
+    }
+
+    It 'throws from Invoke-CheckedRegAdd when a registry write fails so setup is not marked complete' {
+        $failingStub = Join-Path $TestDrive 'fail-reg.cmd'
+        "@exit /b 5" | Set-Content -LiteralPath $failingStub -Encoding ASCII
+        { Invoke-CheckedRegAdd -RegExecutable $failingStub -RegArguments @('HKLM\Software\Test', '/v', 'DontShowUI', '/t', 'REG_DWORD', '/d', '1', '/f') } |
+            Should Throw 'exit code 5'
+
+        $succeedingStub = Join-Path $TestDrive 'ok-reg.cmd'
+        "@exit /b 0" | Set-Content -LiteralPath $succeedingStub -Encoding ASCII
+        Invoke-CheckedRegAdd -RegExecutable $succeedingStub -RegArguments @('HKLM\Software\Test', '/v', 'DontShowUI', '/t', 'REG_DWORD', '/d', '1', '/f')
     }
 }

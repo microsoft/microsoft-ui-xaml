@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <Windows.h>
+#include <WerApi.h>
 #include <vector>
 #include <string>
 #include <sstream>
@@ -93,6 +94,30 @@ namespace {
     }
 #endif
 
+#ifndef _DEBUG
+    void EnableWerNoUi()
+    {
+        // Suppress WER UI without setting SEM_NOGPFAULTERRORBOX, which skips WER
+        // (and therefore LocalDumps crash dump collection) on unhandled exceptions.
+        if (HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll"))
+        {
+            using WerGetFlagsFn = HRESULT (WINAPI*)(HANDLE, PDWORD);
+            using WerSetFlagsFn = HRESULT (WINAPI*)(DWORD);
+            auto werGetFlags = reinterpret_cast<WerGetFlagsFn>(GetProcAddress(kernel32, "WerGetFlags"));
+            auto werSetFlags = reinterpret_cast<WerSetFlagsFn>(GetProcAddress(kernel32, "WerSetFlags"));
+            if (werSetFlags)
+            {
+                DWORD flags = 0;
+                if (!werGetFlags || FAILED(werGetFlags(GetCurrentProcess(), &flags)))
+                {
+                    flags = 0;
+                }
+                (void)werSetFlags(flags | WER_FAULT_REPORTING_NO_UI);
+            }
+        }
+    }
+#endif
+
     void ApplyErrorDialogSuppression()
     {
 #ifdef _DEBUG
@@ -102,13 +127,19 @@ namespace {
         _CrtSetReportMode(_CRT_WARN,   _CRTDBG_MODE_DEBUG);
         _CrtSetReportHookW2(_CRT_RPTHOOK_INSTALL, CrashOnCrtFailure);
         _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-#else
-        // In Release builds, suppress the CRT abort message box while preserving
-        // _CALL_REPORTFAULT so abort() still triggers WER/LocalDumps collection.
-        _set_abort_behavior(0, _WRITE_ABORT_MSG);
-#endif
         const UINT prevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
         SetErrorMode(prevErrorMode | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+#else
+        // In Release builds, keep suppression UI-only so WER/LocalDumps still collects
+        // crash dumps on unhandled exceptions and abort():
+        // - Clear only _WRITE_ABORT_MSG (preserving _CALL_REPORTFAULT).
+        // - Set only SEM_FAILCRITICALERRORS (not SEM_NOGPFAULTERRORBOX, which bypasses WER).
+        // - Set WER_FAULT_REPORTING_NO_UI via WerSetFlags.
+        _set_abort_behavior(0, _WRITE_ABORT_MSG);
+        const UINT prevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
+        SetErrorMode(prevErrorMode | SEM_FAILCRITICALERRORS);
+        EnableWerNoUi();
+#endif
     }
 
     struct ErrorDialogSuppressor {

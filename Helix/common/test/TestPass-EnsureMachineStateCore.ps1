@@ -31,7 +31,6 @@ namespace WinUITestInfra
     {
         private const uint WM_CLOSE = 0x0010;
         private const uint WM_COMMAND = 0x0111;
-        private const uint BM_CLICK = 0x00F5;
         private const int IDOK = 1;
         private const int IDCANCEL = 2;
 
@@ -78,10 +77,6 @@ namespace WinUITestInfra
 
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc lpEnumFunc, IntPtr lParam);
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool IsWindow(IntPtr hWnd);
 
         [DllImport("user32.dll")]
@@ -102,9 +97,6 @@ namespace WinUITestInfra
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetDlgItem(IntPtr hDlg, int nIDDlgItem);
-
-        [DllImport("user32.dll")]
-        private static extern int GetDlgCtrlID(IntPtr hWnd);
 
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -332,21 +324,9 @@ namespace WinUITestInfra
                 return cancelButton;
             }
 
-            IntPtr firstButton = IntPtr.Zero;
-            int firstButtonId = 0;
-            EnumChildWindows(dialogHwnd, (child, lParam) =>
-            {
-                if (string.Equals(GetClassNameSafe(child), "Button", StringComparison.OrdinalIgnoreCase))
-                {
-                    firstButton = child;
-                    firstButtonId = GetDlgCtrlID(child);
-                    return false;
-                }
-                return true;
-            }, IntPtr.Zero);
-
-            controlId = firstButtonId;
-            return firstButton;
+            // Do not activate an unrecognized button; fall through to WM_CLOSE instead.
+            controlId = 0;
+            return IntPtr.Zero;
         }
 
         private static bool WaitForWindowGone(IntPtr hWnd, int timeoutMs)
@@ -370,21 +350,11 @@ namespace WinUITestInfra
             int halfTimeout = Math.Max(50, effectiveTimeout / 2);
             int buttonId = 0;
             IntPtr buttonHwnd = FindDismissButton(item.Handle, out buttonId);
-            if (buttonHwnd != IntPtr.Zero)
+            if (buttonHwnd != IntPtr.Zero && buttonId > 0)
             {
-                if (buttonId > 0)
+                if (!PostMessageW(item.Handle, WM_COMMAND, new IntPtr(buttonId), buttonHwnd))
                 {
-                    if (!PostMessageW(item.Handle, WM_COMMAND, new IntPtr(buttonId), buttonHwnd))
-                    {
-                        lastError = Marshal.GetLastWin32Error();
-                    }
-                }
-                else
-                {
-                    if (!PostMessageW(buttonHwnd, BM_CLICK, IntPtr.Zero, IntPtr.Zero))
-                    {
-                        lastError = Marshal.GetLastWin32Error();
-                    }
+                    lastError = Marshal.GetLastWin32Error();
                 }
 
                 if (WaitForWindowGone(item.Handle, halfTimeout))
@@ -412,6 +382,47 @@ namespace WinUITestInfra
             // Do not force-kill csrss.exe or WerFault.exe (a visible reporter may still be writing a dump).
             item.Dismissed = false;
             item.Method = "Failed";
+        }
+
+        public static ErrorDialogDismissResult[] FindLingeringErrorDialogs()
+        {
+            return FindLingeringErrorDialogs(DefaultKnownTestProcesses);
+        }
+
+        public static ErrorDialogDismissResult[] FindLingeringErrorDialogs(string[] knownTestProcesses)
+        {
+            List<ErrorDialogDismissResult> matches = new List<ErrorDialogDismissResult>();
+
+            EnumWindows((hWnd, lParam) =>
+            {
+                if (!IsWindowVisible(hWnd))
+                {
+                    return true;
+                }
+
+                string className = GetClassNameSafe(hWnd);
+                string title = GetWindowTextSafe(hWnd);
+                uint rawPid = 0;
+                GetWindowThreadProcessId(hWnd, out rawPid);
+                int pid = unchecked((int)rawPid);
+                string processName = GetProcessNameSafe(pid);
+
+                if (IsErrorDialog(className, title, processName, knownTestProcesses))
+                {
+                    matches.Add(new ErrorDialogDismissResult
+                    {
+                        Handle = hWnd,
+                        Title = title,
+                        ClassName = className,
+                        ProcessId = pid,
+                        ProcessName = processName
+                    });
+                }
+
+                return true;
+            }, IntPtr.Zero);
+
+            return matches.ToArray();
         }
 
         public static ErrorDialogDismissResult DismissErrorDialogWindow(IntPtr hWnd, int expectedProcessId, int waitTimeoutMs)
@@ -467,43 +478,14 @@ namespace WinUITestInfra
         public static ErrorDialogDismissResult[] DismissLingeringErrorDialogs(int waitTimeoutMs, string[] knownTestProcesses)
         {
             int effectiveTimeout = Math.Max(100, waitTimeoutMs);
-            List<ErrorDialogDismissResult> matches = new List<ErrorDialogDismissResult>();
-
-            EnumWindows((hWnd, lParam) =>
-            {
-                if (!IsWindowVisible(hWnd))
-                {
-                    return true;
-                }
-
-                string className = GetClassNameSafe(hWnd);
-                string title = GetWindowTextSafe(hWnd);
-                uint rawPid = 0;
-                GetWindowThreadProcessId(hWnd, out rawPid);
-                int pid = unchecked((int)rawPid);
-                string processName = GetProcessNameSafe(pid);
-
-                if (IsErrorDialog(className, title, processName, knownTestProcesses))
-                {
-                    matches.Add(new ErrorDialogDismissResult
-                    {
-                        Handle = hWnd,
-                        Title = title,
-                        ClassName = className,
-                        ProcessId = pid,
-                        ProcessName = processName
-                    });
-                }
-
-                return true;
-            }, IntPtr.Zero);
+            ErrorDialogDismissResult[] matches = FindLingeringErrorDialogs(knownTestProcesses);
 
             foreach (ErrorDialogDismissResult item in matches)
             {
                 DismissMatchedDialog(item, effectiveTimeout);
             }
 
-            return matches.ToArray();
+            return matches;
         }
     }
 }
