@@ -2606,4 +2606,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_FALSE(isOpen);
     }
 
+    void SelectorCoverageIntegrationTests::VerifyListViewSelectedValueSetBeforeItemsSourceSelectsItem()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ListView^ list = nullptr;
+        RunOnUIThread([&]()
+        {
+            list = ref new xaml_controls::ListView();
+            TestServices::WindowHelper->WindowContent = list;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            list->SelectedValue = Str(L"c");
+
+            auto items = ref new Platform::Collections::Vector<Platform::String^>();
+            items->Append(L"a");
+            items->Append(L"b");
+            items->Append(L"c");
+            list->ItemsSource = items;
+
+            VERIFY_ARE_EQUAL(2, list->SelectedIndex);
+            VerifyText(L"c", ItemText(list->SelectedItem));
+            VerifyText(L"c", ItemText(list->SelectedValue));
+        });
+    }
+
 } } } } } }

@@ -2054,6 +2054,45 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ComboBoxIntegrationTests::ValidatePendingSelectedIndexAndValueThenItemsSourceReplaced()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            comboBox = ref new xaml_controls::ComboBox();
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Both are pending: there are no items yet.
+            comboBox->SelectedIndex = 1;
+            comboBox->SelectedValue = L"b";
+
+            auto firstList = ref new Platform::Collections::Vector<Platform::String^>();
+            firstList->Append(L"a");
+            firstList->Append(L"b");
+            firstList->Append(L"c");
+            comboBox->ItemsSource = firstList;
+            VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"b"), safe_cast<Platform::String^>(comboBox->SelectedValue));
+
+            // A new ItemsSource clears the selection, even when it has an equal item at the same index.
+            auto secondList = ref new Platform::Collections::Vector<Platform::String^>();
+            secondList->Append(L"x");
+            secondList->Append(L"b");
+            comboBox->ItemsSource = secondList;
+
+            LOG_OUTPUT(L"SelectedIndex=%d", comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex);
+            VERIFY_IS_NULL(comboBox->SelectedItem);
+        });
+    }
+
     void ComboBoxIntegrationTests::ValidateCustomizedPaddingWithTouch()
     {
         TestCleanupWrapper cleanup;

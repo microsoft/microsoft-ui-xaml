@@ -140,7 +140,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateSelectedValueMatchesBoxedEnumItem)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that a SelectedValue holding a separately boxed framework enum value selects the equal enum item.")
+            TEST_METHOD_PROPERTY(L"Description", L"Guard (passes on main too): a SelectedValue holding a separately boxed framework enum value selects the equal enum item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidatePendingSelectedIndexAndValueThenItemsSourceReplaced)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that when SelectedIndex and a matching SelectedValue are both set before items exist, replacing ItemsSource afterwards still clears the selection, as it does when only SelectedIndex was pending.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateCustomizedPaddingWithTouch)
