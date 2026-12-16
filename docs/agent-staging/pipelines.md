@@ -50,7 +50,7 @@ Parameters:
 | `mode` | `scheduled` | `verify-branch`: queued on a revert branch; Build + BVT only, `--dry-run` state writes and `--force`, no LKG, posts GitHub commit status `staging-verify-branch` with the Gatekeeper token |
 | `force` | `false` | Passes `--force` to `validation-plan` |
 | `validationIntervalHours` | `1` | 1 to 4. Exported as `AGENT_STAGING_VALIDATION_INTERVAL_HOURS`. The cron is hourly; for 2-4 hours edit the cron hours field (for example `0 */2 * * *`). The controller also honors the interval stored in the state |
-| `arm64TestsEnabled` | `true` | Set to `false` until the Win11-25H2 arm64 image exists (WI-36). arm64 is then build-only and no LKG can be produced |
+| `arm64TestsEnabled` | `false` | Set the default to `true` once the Win11-25H2 arm64 image exists (WI-36); scheduled runs use the default. While `false`, arm64 is build-only and no LKG can be produced |
 | `arm64Win11_25H2Image` | `Win11-25H2-pro-arm64` | `ImageOverride` demand for the arm64 test jobs in `WinDevPool-Arm64` (placeholder name until WI-36) |
 | `runRepoChecks` | `true` | Run RegenCheck and NonTaefTests |
 

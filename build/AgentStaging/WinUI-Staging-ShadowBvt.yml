@@ -22,7 +22,7 @@ parameters:
 - name: arm64TestsEnabled
   displayName: 'Run arm64 tests (false until the Win11-25H2 arm64 image exists, WI-36)'
   type: boolean
-  default: true
+  default: false  # Set to true once the Win11-25H2 arm64 image exists (WI-36); scheduled runs use this default.
 - name: arm64Win11_25H2Image
   displayName: 'WinDevPool-Arm64 ImageOverride for Win11-25H2'
   type: string
