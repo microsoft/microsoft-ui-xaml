@@ -46,7 +46,9 @@ pipelines (process-requests queues them) and on `WinUI-GitHub-PR` for the promot
 ## Rulesets (steps 8 and 9)
 
 Staging (replaces the interim ruleset): target `refs/heads/staging/agentic_signoff`; rules: deletion, non_fast_forward,
-pull_request (0 approvals, dismiss stale reviews, squash only), required_status_checks (strict) `license/cla`,
+pull_request (0 approvals, dismiss stale reviews, require approval of the most recent push, squash only, required
+reviewers: at least 1 approval from the sign-off team, which holds the required sign-off logins, on all files),
+required_status_checks (strict) `license/cla`,
 `Validate area owners`, `staging-intake-policy`, `winui-agent-review/primary`, `winui-agent-review/verifier` and
 `staging-human-signoff` (GitHub Actions only, from the `Staging Merge Gate` workflow); bypass: the repository Admin
 role (always), so the pipeline identity can push the daily sync merge and reverts. The pipeline identity must stay a

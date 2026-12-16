@@ -14,7 +14,9 @@ plus two human area experts.
    **Current setting:** the agent reviewers are a placeholder that approves immediately, and every PR also needs
    the human sign-off check `staging-human-signoff`: each login in the repository variable
    `STAGING_REQUIRED_SIGNOFFS` must approve the PR's latest commit (a required login that
-   authored the PR counts as signed off). Both come from the `Staging Merge Gate` workflow.
+   authored the PR counts as signed off). Both come from the `Staging Merge Gate` workflow. Independently of any
+   workflow, the staging ruleset also requires at least one approval from the sign-off team and approval of the
+   most recent push by someone other than its pusher.
 2. **Scheduled validation (hourly, configurable 1 to 4 hours)**: x64fre and arm64fre build plus the BVT
    (`test/bvt/bvt-manifest.json`, at most 50 tests) on Win11 25H2 x64fre over `LKG..head`. arm64 is build-only, as in `main`. A green run advances LKG.
 3. **Failure handling**: an agent finds the culprit PR, notifies the PR owner and pipeline owners, and opens an
