@@ -348,6 +348,15 @@ private:
 
     _Check_return_ HRESULT RedrawText();
 
+    // WINUI_ELEMENT_LAZY_TEXTLAYOUT: release the retained IDWriteTextLayout after arrange and rebuild on demand.
+public:
+    static bool IsLazyTextLayoutEnabled();
+private:
+    _Check_return_ HRESULT TryReleaseTextLayoutAfterArrange();
+    _Check_return_ HRESULT MaterializeLazyTextLayout();
+    static HRESULT MaterializeLazyTextLayoutCallback(void* owner);
+    void ResetTextLayout();
+
     _Check_return_ XUINT32 GetLinkAPChildrenCount() override;
 
 protected:
@@ -513,6 +522,10 @@ private:
     // Determines if the control has to override the foreground to the hyperlink foreground brush when HighContrastAdjustment is enabled.
     // unique to TextBlock
     uint32_t                                    m_useHyperlinkForegroundOnBackPlate                 : 1;
+
+    // True when m_pTextLayout is a LazyDWriteTextLayout stand-in (WINUI_ELEMENT_LAZY_TEXTLAYOUT).
+    // unique to TextBlock
+    uint32_t                                    m_textLayoutIsLazy                                  : 1;
 
 // ApplicationHighContrastAdjustment is an enum with 2 values: 0 and 0xffffffff
 // We store this enum as 1 bits in CTextBlock. In order to do that we map ApplicationHighContrastAdjustment to ApplicationHighContrastAdjustmentConsecutive

@@ -38,6 +38,7 @@
 #include "RootScale.h"
 
 #include <TextAnalysis.h>
+#include "LazyDWriteTextLayout.h"
 
 #undef max
 
@@ -85,6 +86,7 @@ CTextBlock::CTextBlock(_In_ CCoreServices *pCore)
     m_fFastPathOptOutConditions = 0;
     m_hasBeenMeasured = FALSE;
     m_isDWriteTextLayoutDirty = FALSE;
+    m_textLayoutIsLazy = FALSE;
 
     // Fields common to TextBlock and RichTextBlock
     m_eLineHeight = 0.0f; //implies no line height override
@@ -145,6 +147,8 @@ CTextBlock::~CTextBlock()
 
     delete m_pTextView;
     VERIFYHR(TextSelectionManager::Destroy(&m_pSelectionManager));
+
+    ResetTextLayout();
 }
 
 //------------------------------------------------------------------------
@@ -1256,6 +1260,11 @@ _Check_return_ HRESULT CTextBlock::ConfigureDWriteTextLayout(
          };
     DWRITE_OPTICAL_ALIGNMENT dwriteOpticalAlignment = m_opticalMarginAlignment == DirectUI::OpticalMarginAlignment::TrimSideBearings ? DWRITE_OPTICAL_ALIGNMENT_NO_SIDE_BEARINGS : DWRITE_OPTICAL_ALIGNMENT_NONE;
 
+    if (m_textLayoutIsLazy)
+    {
+        ResetTextLayout();
+    }
+
     if (m_pTextLayout == nullptr) // If there is no DWriteTextLayout object available, we need to create one.
     {
         Microsoft::WRL::ComPtr<IDWriteTextFormat> pTextFormat;
@@ -1640,9 +1649,9 @@ _Check_return_ HRESULT CTextBlock::MeasureOverride(
 
     if (m_textMode == TextMode::DWriteLayout)
     {
-        if (m_isDWriteTextLayoutDirty == TRUE)
+        if (m_isDWriteTextLayoutDirty == TRUE || m_textLayoutIsLazy)
         {
-            m_pTextLayout = nullptr;
+            ResetTextLayout();
             m_isDWriteTextLayoutDirty = FALSE;
         }
 
@@ -1799,6 +1808,9 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
             }
             else if (m_pTextLayout != nullptr)
             {
+                // Arrange may change max width and redraws glyph runs, so it needs the real layout.
+                IFC_RETURN(MaterializeLazyTextLayout());
+
                 std::shared_ptr<HighlightRegion> selection;
                 if (m_pTextView != nullptr &&
                     IsSelectionEnabled() &&
@@ -1845,6 +1857,11 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
                 }
 
                 IFC_RETURN(UpdateIsTextTrimmedFastPath(&m));
+
+                if (!selection)
+                {
+                    IFC_RETURN(TryReleaseTextLayoutAfterArrange());
+                }
             }
         }
     }
@@ -3023,7 +3040,7 @@ _Check_return_ HRESULT CTextBlock::ResolveTextMode()
         {
             IFC_RETURN(DeferredCreateInlineCollection());
             m_textMode = TextMode::Normal;
-            m_pTextLayout = nullptr;
+            ResetTextLayout();
             m_pTextDrawingContext.reset();
         }
     }
@@ -3192,6 +3209,8 @@ _Check_return_ HRESULT CTextBlock::GetLineStackingOffset(_In_ uint32_t lineCount
 
 _Check_return_ HRESULT CTextBlock::GetDWriteTextLayout(_Out_ IDWriteTextLayout** textLayout) const
 {
+    // Callers (TextBlockView, renderers) may use the full layout API, so hand out the real layout.
+    IFC_RETURN(const_cast<CTextBlock*>(this)->MaterializeLazyTextLayout());
     IFC_RETURN(m_pTextLayout.CopyTo(textLayout));
     return S_OK;
 }
@@ -3436,6 +3455,111 @@ _Check_return_ HRESULT CTextBlock::RedrawText()
         IFC_RETURN(m_pPageNode->Draw(TRUE));
     }
 
+    return S_OK;
+}
+
+bool CTextBlock::IsLazyTextLayoutEnabled()
+{
+    static const bool s_enabled = []()
+    {
+        wchar_t value[8] = {};
+        const DWORD length = ::GetEnvironmentVariableW(L"WINUI_ELEMENT_LAZY_TEXTLAYOUT", value, ARRAYSIZE(value));
+        return length > 0 && length < ARRAYSIZE(value) && value[0] == L'1';
+    }();
+    return s_enabled;
+}
+
+void CTextBlock::ResetTextLayout()
+{
+    if (m_textLayoutIsLazy)
+    {
+        static_cast<LazyDWriteTextLayout*>(m_pTextLayout.Get())->DetachOwner();
+        m_textLayoutIsLazy = FALSE;
+    }
+    m_pTextLayout = nullptr;
+}
+
+HRESULT CTextBlock::MaterializeLazyTextLayoutCallback(void* owner)
+{
+    return static_cast<CTextBlock*>(owner)->MaterializeLazyTextLayout();
+}
+
+// Rebuilds the real IDWriteTextLayout behind a LazyDWriteTextLayout stand-in, using the same configuration
+// and max width/height the real layout had when it was released.
+_Check_return_ HRESULT CTextBlock::MaterializeLazyTextLayout()
+{
+    if (!m_textLayoutIsLazy)
+    {
+        return S_OK;
+    }
+
+    Microsoft::WRL::ComPtr<IDWriteTextLayout> proxyRef = m_pTextLayout;
+    LazyDWriteTextLayout* proxy = static_cast<LazyDWriteTextLayout*>(proxyRef.Get());
+
+    m_pTextLayout = nullptr;
+    m_textLayoutIsLazy = FALSE;
+
+    auto restoreProxy = wil::scope_exit([&]()
+    {
+        m_pTextLayout = proxyRef;
+        m_textLayoutIsLazy = TRUE;
+    });
+
+    float baseline;
+    float lineAdvance;
+    IFC_RETURN(GetLineHeight(&baseline, &lineAdvance));
+    IFC_RETURN(ConfigureDWriteTextLayout({ proxy->GetCapturedMaxWidth(), proxy->GetCapturedMaxHeight() }, baseline, lineAdvance));
+    restoreProxy.release();
+
+    proxy->SetRealLayout(m_pTextLayout.Get());
+    return S_OK;
+}
+
+// Called at the end of a DWrite-mode arrange, after the glyph runs have been captured in m_pTextDrawingContext.
+// Swaps the retained IDWriteTextLayout for a small stand-in that answers metric queries from cached values.
+_Check_return_ HRESULT CTextBlock::TryReleaseTextLayoutAfterArrange()
+{
+    if (!IsLazyTextLayoutEnabled() ||
+        m_textLayoutIsLazy ||
+        m_pTextLayout == nullptr ||
+        m_textMode != TextMode::DWriteLayout ||
+        m_strText.GetCount() == 0 ||
+        m_maxLines != 0 ||              // MaxLines adjusts max height/trimming after configure; not replayed on rebuild.
+        m_pTextView != nullptr ||       // Selection / hit testing in use.
+        m_pSelectionManager != nullptr ||
+        m_isTextSelectionEnabled ||
+        m_textHighlighters != nullptr ||
+        m_redrawForArrange ||
+        IsHighContrastAdjustmentActive() ||
+        m_pTextDrawingContext == nullptr)
+    {
+        return S_OK;
+    }
+
+    DWRITE_TEXT_METRICS metrics = {};
+    IFC_RETURN(m_pTextLayout->GetMetrics(&metrics));
+
+    std::vector<DWRITE_LINE_METRICS> lineMetrics(metrics.lineCount);
+    UINT32 actualLineCount = 0;
+    IFC_RETURN(m_pTextLayout->GetLineMetrics(lineMetrics.data(), metrics.lineCount, &actualLineCount));
+    lineMetrics.resize(actualLineCount);
+
+    Microsoft::WRL::ComPtr<IDWriteTextLayout> proxy;
+    proxy.Attach(new(std::nothrow) LazyDWriteTextLayout(
+        this,
+        &CTextBlock::MaterializeLazyTextLayoutCallback,
+        metrics,
+        std::move(lineMetrics),
+        m_pTextLayout->GetMaxWidth(),
+        m_pTextLayout->GetMaxHeight()));
+    if (proxy == nullptr)
+    {
+        return S_OK;
+    }
+
+    LazyDWriteTextLayout::OnCreated();
+    m_pTextLayout = std::move(proxy);
+    m_textLayoutIsLazy = TRUE;
     return S_OK;
 }
 
