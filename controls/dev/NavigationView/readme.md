@@ -27,6 +27,14 @@ Selection can be changed through 3 different ways:
 
 To allow this, every NavigationViewItem is aware of its parent NavigationView.
 
+Explicit NavigationViewItem descendants keep a weak reference to their owning NavigationView
+even before their containers enter the visual tree. Initial IsSelected values and subsequent
+changes use the existing SelectionModel; an unrealized item's IndexPath is found in the item
+collections without expanding its ancestors or creating data-template containers. Preselected
+descendants are selected from the dispatcher queue rather than during collection notifications,
+because selecting can release SelectionModel nodes whose handlers are still pending. Items removed
+from those collections cannot change their former NavigationView's selection.
+
 Keyboard navigation and item invocation are both handled by the NavigationView.
 
 ## Flows
@@ -47,6 +55,10 @@ Keyboard navigation and item invocation are both handled by the NavigationView.
 3. Previously selected NavigationViewItem gets unselected
 3. New selected NavigationViewItem gets selected
 4. Update UI (SelectionIndicator, Flyouts)
+
+Setting SelectedItem to null (or to an item that isn't in the menus) also removes any IndexPath left in the
+SelectionModel (and the IsChildSelected flags of its ancestors), for example when the selected data item's
+container was never selected because it did not exist when the item was selected.
 
 
 ### Compact pane length change

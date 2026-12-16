@@ -12,7 +12,6 @@
 #include <Utils.h>
 #include "KeyboardInjectionOverride.h"
 #include <WUCRenderingScopeGuard.h>
-#include <TestComparisonGuards.h>
 #include <FocusTestHelper.h>
 #include <AutomationClient\AutomationClientManager.h>
 
@@ -72,26 +71,6 @@ void HyperlinkInTextTests::ValidateHyperlinkInText()
 // Validates the look of hyperlink in text without underline in PointerOver visual state
 void HyperlinkInTextTests::ValidateHyperlinkInTextWithoutPointerOverUnderline()
 {
-    // On Win11 25H2, the PointerOver hover color shifted from light-blue to orange
-    // and a new underline visual appears. We use $$variables$$ in the PointerOver
-    // XML master so one file works for both OS versions.
-    // Text glyph antialiasing also shifted slightly (max 15/255 grayscale),
-    // so we set tolerance=15 on 25H2 to share the PNG surface masters.
-    if (IsOSBuildAtLeast(26200))
-    {
-        TestServices::Utilities->SetDCompXmlVariable(L"HyperlinkHoverColor", L"rgb {1, 0.6471, 0}");
-        TestServices::Utilities->SetDCompXmlVariable(L"HyperlinkHoverUnderline",
-            L"                <wucSpriteVisual SizeX=\"60.84\" SizeY=\"0.87\" BorderMode=\"Soft\" OffsetX=\"140.1\" OffsetY=\"99\" OffsetZ=\"0\">\r\n"
-            L"                  <ColorBrush Color=\"rgb {1, 0.6471, 0}\" />\r\n"
-            L"                </wucSpriteVisual>\r\n");
-    }
-    else
-    {
-        TestServices::Utilities->SetDCompXmlVariable(L"HyperlinkHoverColor", L"rgb {0.651, 0.8471, 1}");
-        TestServices::Utilities->SetDCompXmlVariable(L"HyperlinkHoverUnderline", L"");
-    }
-
-    ImageCompareToleranceGuard tolerance(IsOSBuildAtLeast(26200) ? 15 : 0);
     ValidateHyperlinkInText(true /*testPointerOver*/, false /*withUnderline*/, false /*useHighContrast*/);
 }
 
@@ -128,6 +107,8 @@ void HyperlinkInTextTests::ValidateHyperlinkInText(bool testPointerOver, bool wi
 
     auto pointerEnteredTextBlockEvent = std::make_shared<Event>();
     auto pointerEnteredTextBlockRegistration = CreateSafeEventRegistration(TextBlock, PointerEntered);
+    auto pointerMovedTextBlockEvent = std::make_shared<Event>();
+    auto pointerMovedTextBlockRegistration = CreateSafeEventRegistration(TextBlock, PointerMoved);
 
     // Clear out the current window content before injecting MockDComp, to
     // MockDComp doesn't capture an image for anything currently in the content,
@@ -147,6 +128,7 @@ void HyperlinkInTextTests::ValidateHyperlinkInText(bool testPointerOver, bool wi
 
             LOG_OUTPUT(L"Adding dictionary with HyperlinkUnderlineVisible=False.");
             Application::Current->Resources->MergedDictionaries->Append(dictionary);
+            TestServices::Utilities->DeleteResourceDictionaryCaches();
         }
 
         if (useHighContrast)
@@ -170,17 +152,37 @@ void HyperlinkInTextTests::ValidateHyperlinkInText(bool testPointerOver, bool wi
                 LOG_OUTPUT(L"Pointer entered TextBlock.");
                 pointerEnteredTextBlockEvent->Set();
             }));
+
+        pointerMovedTextBlockRegistration.Attach(textBlock, ref new PointerEventHandler(
+            [pointerMovedTextBlockEvent](Platform::Object^, PointerRoutedEventArgs^)
+            {
+                LOG_OUTPUT(L"Pointer moved on TextBlock.");
+                pointerMovedTextBlockEvent->Set();
+            }));
     });
 
     TestServices::WindowHelper->WaitForIdle();
 
     if (testPointerOver)
     {
+        // Prime pointer input after WindowContent is live (in the top-left 20px margin,
+        // away from both TextBlocks) so InputHelper::EnsureInputReady()'s cross-process move
+        // out of the window settles before Normal verification rather than racing with the
+        // subsequent hover move onto TextBlock2 and reverting the hyperlink back to Normal.
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        TestServices::WindowHelper->WaitForIdle();
+
         TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::AllSurfaces, "Normal");
+
+        pointerEnteredTextBlockEvent->Reset();
+        pointerMovedTextBlockEvent->Reset();
 
         LOG_OUTPUT(L"Move the mouse to the TextBlock");
         TestServices::InputHelper->MoveMouse(textBlock, 50, 2);
         pointerEnteredTextBlockEvent->WaitForDefault();
+        // CTextBlock updates Hyperlink PointerOver state in OnPointerMoved (WM_POINTERUPDATE),
+        // which can arrive separately after PointerEntered (WM_POINTERENTER).
+        pointerMovedTextBlockEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::AllSurfaces, "PointerOver");
@@ -1727,9 +1729,6 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
     auto gotFocusEvent = std::make_shared<Event>();
     auto gotFocusRegistration = CreateSafeEventRegistration(xaml_docs::Hyperlink, GotFocus);
 
-    auto windowActivatedEvent = std::make_shared<Event>();
-    auto windowActivatedRegistration = CreateSafeEventRegistration(Window, Activated);
-
     RunOnUIThread([&]()
     {
         root = safe_cast<StackPanel^>(xaml_markup::XamlReader::Load(
@@ -1741,12 +1740,6 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
 
         TestServices::WindowHelper->WindowContent = root;
         hyperlink1 = safe_cast<Hyperlink^>(root->FindName(L"Hyperlink1"));
-
-        windowActivatedRegistration.Attach(Window::Current, [&]()
-        {
-            LOG_OUTPUT(L"Window activated");
-            windowActivatedEvent->Set();
-        });
 
         lostFocusRegistration.Attach(
             hyperlink1,
@@ -1772,6 +1765,23 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
         xamlRoot = hyperlink1->XamlRoot;
     });
 
+    auto waitForWindowFocus = [&](bool expectedFocus)
+    {
+        constexpr unsigned int maximumAttempts = 100;
+        for (unsigned int attempt = 0; attempt < maximumAttempts; ++attempt)
+        {
+            TestServices::Utilities->IsWindowFocused(&isFocused, xamlRoot);
+            if (!!isFocused == expectedFocus)
+            {
+                return;
+            }
+
+            Sleep(100);
+        }
+
+        VERIFY_ARE_EQUAL(expectedFocus, !!isFocused);
+    };
+
     //Puts Keyboard focus onto the hyperlink.
     TestServices::KeyboardHelper->Tab();
     TestServices::WindowHelper->WaitForIdle();
@@ -1789,9 +1799,7 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
     TestServices::KeyboardHelper->PressKeySequence("$d$_lwin#$u$_lwin");
     TestServices::WindowHelper->WaitForIdle();
 
-    windowActivatedEvent->WaitForDefault();
-    windowActivatedEvent->Reset();
-    TestServices::Utilities->IsWindowFocused(&isFocused, xamlRoot);
+    waitForWindowFocus(false);
 
     //Checks that the hyperlink has lost focus.
     RunOnUIThread([&]()
@@ -1819,8 +1827,7 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
         TestServices::KeyboardHelper->Escape();
     }
     TestServices::WindowHelper->WaitForIdle();
-    windowActivatedEvent->WaitForDefault();
-    TestServices::Utilities->IsWindowFocused(&isFocused, xamlRoot);
+    waitForWindowFocus(true);
 
     //Checks that the hyperlink has received focus once more.
     RunOnUIThread([&]()

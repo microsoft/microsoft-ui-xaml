@@ -95,7 +95,8 @@ private:
 
     bool ProcessInteraction(
         const winrt::UIElement& element,
-        const winrt::FocusState& focusState);
+        const winrt::FocusState& focusState,
+        const winrt::ItemContainerInteractionTrigger& interactionTrigger);
 
     bool ProcessNavigationKeys();
 
@@ -131,6 +132,10 @@ private:
     void OnScrollViewAnchorRequested(
         const winrt::ScrollView& scrollView,
         const winrt::ScrollingAnchorRequestedEventArgs& args);
+
+    bool IsValidScrollAnchor(
+        const winrt::ScrollView& scrollView,
+        const winrt::UIElement& element) const;
 
     void OnScrollViewBringingIntoView(
         const winrt::ScrollView& scrollView,
@@ -355,9 +360,15 @@ private:
 
     bool m_setVerticalScrollControllerOnLoaded{ false };
 
-    // Set to True in ItemsView::OnSelectionModelSelectionChanged to delay the application
-    // of the selection changes until the imminent ItemsView::OnSourceListChanged call.
-    bool m_applySelectionChangeOnSourceListChanged{ false };
+    // Set to True in ItemsView::OnSelectionModelSelectionChanged when applying collection-driven
+    // selection changes is deferred to OnSourceListChanged (when SelectionModel subscribed first)
+    // or a Normal-priority DispatcherQueue callback.
+    bool m_applySelectionChangePending{ false };
+
+    // Tracks whether m_selectionModel subscribed to the current ItemsSource's CollectionChanged
+    // event before m_itemsRepeater. Only then has m_selectionModel already processed the current
+    // notification when ItemsView::OnSourceListChanged runs.
+    bool m_isSelectionModelListeningBeforeItemsRepeater{ false };
 
     std::shared_ptr<SelectorBase> m_selector;
 

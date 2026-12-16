@@ -12,7 +12,7 @@ parameters:
     default: true
 
 variables:
-- template: AzurePipelinesTemplates\WindowsAppSDK-Versions.yml@WindowsAppSDKVersionConfig
+- template: AzurePipelinesTemplates\WinUI-Versions.yml
 - template: AzurePipelinesTemplates\WinUI-BuildVariables.yml
 - template: AzurePipelinesTemplates\WinUI-PGO-BuildMatrix.yml
 - name: perfPath
@@ -28,14 +28,6 @@ resources:
       type: git
       name: OneBranch.Pipelines/GovernedTemplates
       ref: refs/heads/main
-    - repository: WindowsAppSDKConfig
-      type: git
-      name: ProjectReunion/WindowsAppSDKConfig
-      ref: refs/heads/main
-    - repository: WindowsAppSDKVersionConfig
-      type: git
-      name: ProjectReunion/WindowsAppSDKConfig
-      ref: refs/heads/main
 
 extends:
   template: v2/Microsoft.NonOfficial.yml@templates
@@ -43,7 +35,7 @@ extends:
     featureFlags:
       EnableCDPxPAT: false
       WindowsHostVersion:
-        Version: 2022
+        Version: 2025
         Network: KS3
     platform:
       name: 'windows_undocked' # windows undocked

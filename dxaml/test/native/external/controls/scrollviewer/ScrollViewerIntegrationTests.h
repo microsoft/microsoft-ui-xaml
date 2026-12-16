@@ -30,6 +30,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that we can successfully add/remove a ScrollViewer from the live tree.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(HandledReleasePreservesAnotherPointerPress)
+            TEST_METHOD_PROPERTY(L"Description", L"A handled second-contact release preserves an active ScrollViewer press.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CanScrollToHorizontalOffset)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that ScrollToHorizontalOffset properly changes the view.")
         END_TEST_METHOD()
@@ -633,6 +638,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Ignore", L"TRUE") // TODO 36060166: Re-enable after fixing unreliability.
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateIndicatorsHideAfterVerticalScrollBarHover)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that indicators hide after the pointer leaves the vertical scrollbar.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateIndicatorsHideAfterHorizontalScrollBarHover)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that indicators hide after the pointer leaves the horizontal scrollbar.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ConstrainImageAvailableSize)
             TEST_METHOD_PROPERTY(L"Description", L"Validate basic effect of ScrollContentPresenter's SizesContentToTemplatedParent property.")
         END_TEST_METHOD()
@@ -662,6 +677,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(ValidateScrollViewerTakingFocus)
             TEST_METHOD_PROPERTY(L"Description", L"Validate ScrollViewer does not take focus when clicked, while IsTabStop is False and focused element is within it.")
             TEST_METHOD_PROPERTY(L"TestPass:MaxOSVer", WINDOWS_OS_VERSION_22H2) // This test is currently failing on 23h2.
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateStaticElementRelationshipFollowsScrollOffsets)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a static-element SecondaryContentRelationship translates its auxiliary transform by the scrolled offset (or its inverse) along the static axis and pins the other axis to zero.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateClipTransformRelationshipClampsToScrollableHeight)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a clip-transform SecondaryContentRelationship moves the clip transform with the vertical offset up to the list's scrollable height, and pins its horizontal translation to zero.")
         END_TEST_METHOD()
 
     private:
@@ -710,10 +733,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         void ValidateNoLayoutCycleWithScaledMargins(float scaleFactor);
         void ValidateNoLayoutCycleWithMaxOffset(float scaleFactor);
         void ValidateScrollBarTrackLengthWithContentChanged(bool isVerticalScenario);
+        void ValidateIndicatorsHideAfterScrollBarHover(xaml_controls::Orientation orientation);
         void ValidateUIElementTreeHelper();
     };
 
 } } } } } }
-
 
 

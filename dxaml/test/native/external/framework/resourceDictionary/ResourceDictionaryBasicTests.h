@@ -221,7 +221,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VSLooseGenericXaml)
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(AccentColorChangeUpdatesGlobalThemes)
@@ -235,7 +235,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             BEGIN_TEST_METHOD(MergedDictionariesInThemeDictionaries)
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(PageThemeResourceMultiplePagesOneOverride)
@@ -267,7 +267,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CorrectThemeChangesForMergedDictionaryInAppResources)
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyDictionaryReentryOnThemeChange)
@@ -290,7 +290,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(FollowPopupsInThemeResourceResolution)
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyThatThemeResourceAliasesDontExist)
@@ -299,6 +299,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             TEST_METHOD(VerifyKeyNotFoundCacheInvalidation)
+
+            BEGIN_TEST_METHOD(VerifyXamlResourceReferenceTraceNamesHighContrastTheme)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify the XamlResourceReferenceFailed trace names the active high-contrast theme (White, Black, Custom) when it searches a theme dictionary.")
+            END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyXamlResourceReferenceTraceSimpleStaticResource)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify XAML resource reference lookup tracing in the simple failure case: "
@@ -313,6 +317,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(VerifyXamlResourceReferenceTraceResourceDictionarySource)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify XAML resource reference lookup tracing when a ResourceDictionary set "
                     L"through the 'Source' property is in the search path.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifyXamlResourceReferenceTraceDeferredTemplateStaticResource)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a compiled deferred StaticResource miss traces its saved source path.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifyXamlResourceReferenceTraceDeferredTemplateThemeResource)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify a compiled deferred ThemeResource miss traces its saved source path.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifySourceUriCacheHandlesPrefixAndExtensionKeys)
+                TEST_METHOD_PROPERTY(L"Description", L"Setting ResourceDictionary.Source to missing URIs that are prefixes, extensions and near-misses of each other (including the same URI twice, and a URI that ends where a longer one's leading block ends) fails the same way every time, and a real Source still loads afterwards.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifySelfReferencingSourceIsReportedAsCycle)
+                TEST_METHOD_PROPERTY(L"Description", L"A Source dictionary that merges itself through the same Source string fails to load (from markup and from code) instead of recursing, while Source dictionaries that merge a dictionary whose Source string is a prefix or an extension of their own load both dictionaries' resources.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifyLargeSourceDictionaryResolvesDeferredKeys)
+                TEST_METHOD_PROPERTY(L"Description", L"A large Source-loaded dictionary resolves its deferred keys on lookup and reports all items in Size, and still rejects local entries afterwards, on both parser routes.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifyLargeDeferredDictionariesUndeferOnSizeAndNestedKeyedDictionary)
+                TEST_METHOD_PROPERTY(L"Description", L"Large deferred dictionaries (a root dictionary, one with an x:ConnectionId item, and a theme dictionary with a nested keyed dictionary) resolve keys looked up before and after Size, report all items in Size, and return the nested dictionary with its own resource, on both parser routes; a nested dictionary whose Source is missing makes the load fail on the XBFv2 route, and lookups in its deferred theme dictionary fail on the text route.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifyDeferredDictionaryResolvesNonShareableOuterResource)
+                TEST_METHOD_PROPERTY(L"Description", L"A StaticResource in a large deferred child dictionary to a non-shareable XamlUICommand in an outer dictionary resolves to that same command instance (the Setter value of the Button's Style from the child dictionary), exactly as in a small non-deferred child dictionary, on both parser routes.")
             END_TEST_METHOD()
 
 

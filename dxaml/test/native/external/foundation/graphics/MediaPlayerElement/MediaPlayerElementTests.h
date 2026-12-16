@@ -40,6 +40,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(ConfigureThenRemoveDefaultMediaPlayer)
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(PausesMediaPlayerWhenWindowCloses)
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(ParseSourceUri)
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
@@ -59,6 +62,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             inline Platform::String^ GetResourcesPath() const;
 
+            BEGIN_TEST_METHOD(EmptyPlayerDoesNotDrawFrames)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that UI ticks don't draw frames for a MediaPlayerElement that has no video.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
         private:
             void CanPlayWithMTCInternal();
             void RasterizationScale(double mediaPlayerRasterizationScale, double rootRasterizationScale);
@@ -66,4 +74,3 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
     } } }
 } } } }
-

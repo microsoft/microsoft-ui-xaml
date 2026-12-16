@@ -9,6 +9,7 @@
 #include "TestCleanupWrapper.h"
 #include "SafeEventRegistration.h"
 #include "WUCRenderingScopeGuard.h"
+#include <ControlHelper.h>
 #include <WindowsNumerics.h>
 
 using namespace ::Windows::UI;
@@ -23,6 +24,16 @@ using namespace MockDComp;
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Tests::Foundation::Graphics;
+
+namespace
+{
+    void SetWindowContentTopLeft(FrameworkElement^ content)
+    {
+        content->HorizontalAlignment = HorizontalAlignment::Left;
+        content->VerticalAlignment = VerticalAlignment::Top;
+        TestServices::WindowHelper->WindowContent = content;
+    }
+}
 
 bool UIElementFacadeTests::ClassSetup()
 {
@@ -58,10 +69,12 @@ void UIElementFacadeTests::ActualOffsetAPI()
     TestCleanupWrapper cleanup;
 
     auto wh = TestServices::WindowHelper;
+    Canvas^ root;
     Canvas^ canvas;
 
     RunOnUIThread([&]()
     {
+        root = ref new Canvas();
         canvas = ref new Canvas();
         wfn_::float3 actualOffset = canvas->ActualOffset;
         VERIFY_IS_TRUE(actualOffset == wfn_::float3(0, 0, 0));
@@ -71,7 +84,8 @@ void UIElementFacadeTests::ActualOffsetAPI()
 
         VERIFY_IS_TRUE(actualOffset == wfn_::float3(0, 0, 0));    // Layout must run first
 
-        wh->WindowContent = canvas;
+        root->Children->Append(canvas);
+        wh->WindowContent = root;
     });
     wh->WaitForIdle();
 
@@ -608,7 +622,7 @@ void UIElementFacadeTests::TranslationAPIInternal(bool useClip)
         VERIFY_IS_TRUE(translation == wfn_::float3(10, 20, 30));
 
         root->Children->Append(canvas);
-        wh->WindowContent = root;
+        SetWindowContentTopLeft(root);
     });
     wh->WaitForIdle();
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
@@ -684,7 +698,7 @@ void UIElementFacadeTests::RotationAPI()
         canvas->Rotation = 45;
         VERIFY_IS_TRUE(canvas->Rotation == 45);
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
     });
     wh->WaitForIdle();
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
@@ -719,7 +733,7 @@ void UIElementFacadeTests::ScaleAPI()
         scale = canvas->Scale;
         VERIFY_IS_TRUE(scale == wfn_::float3(1, 2, 3));
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
     });
     wh->WaitForIdle();
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
@@ -754,7 +768,7 @@ void UIElementFacadeTests::TransformMatrixAPI()
         transformMatrix = canvas->TransformMatrix;
         VERIFY_IS_TRUE(transformMatrix == wfn_::float4x4(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16));
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
     });
     wh->WaitForIdle();
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
@@ -789,7 +803,7 @@ void UIElementFacadeTests::CenterPointAPI()
         centerPoint = canvas->CenterPoint;
         VERIFY_IS_TRUE(centerPoint == wfn_::float3(4, 5, 6));
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
     });
     wh->WaitForIdle();
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
@@ -824,7 +838,7 @@ void UIElementFacadeTests::RotationAxisAPI()
         rotationAxis = canvas->RotationAxis;
         VERIFY_IS_TRUE(rotationAxis == wfn_::float3(7, 8, 9));
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
     });
     wh->WaitForIdle();
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
@@ -866,7 +880,7 @@ void UIElementFacadeTests::CombinedAPI()
         VERIFY_IS_TRUE(canvas->CenterPoint == wfn_::float3(4, 5, 6));
         VERIFY_IS_TRUE(canvas->RotationAxis == wfn_::float3(7, 8, 9));
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
     });
     wh->WaitForIdle();
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
@@ -1856,7 +1870,7 @@ void UIElementFacadeTests::TranslationAnimationPlusECPInternal(bool useClip)
         VERIFY_IS_TRUE(translation == wfn_::float3(11, 21, 31));
 
         root->Children->Append(canvas);
-        wh->WindowContent = root;
+        SetWindowContentTopLeft(root);
     });
     wh->WaitForIdle();
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
@@ -2041,7 +2055,7 @@ void UIElementFacadeTests::TranslationPlusLTETarget()
         canvas->Translation = {10, 20, 30};
 
         root->Children->Append(canvas);
-        wh->WindowContent = root;
+        SetWindowContentTopLeft(root);
     });
     wh->WaitForIdle();
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
@@ -4068,7 +4082,7 @@ void UIElementFacadeTests::HitTestingAnimated()
         canvas->Height = 100;
         canvas->Background = ref new xaml_media::SolidColorBrush(mu::Colors::Red);
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
         compositor = CompositionTarget::GetCompositorForCurrentThread();
     });
     wh->WaitForIdle();
@@ -4300,7 +4314,7 @@ void UIElementFacadeTests::HitTestingAnimatedAndReferenced()
         canvas->Height = 100;
         canvas->Background = ref new xaml_media::SolidColorBrush(mu::Colors::Red);
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
         compositor = CompositionTarget::GetCompositorForCurrentThread();
     });
     wh->WaitForIdle();
@@ -4659,7 +4673,7 @@ void UIElementFacadeTests::HitTesting3D()
         canvas->Height = 100;
         canvas->Children->Append(rect);
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
         compositor = CompositionTarget::GetCompositorForCurrentThread();
     });
     wh->WaitForIdle();
@@ -4908,7 +4922,7 @@ void UIElementFacadeTests::HitTesting2DRotations()
         canvas->Height = 100;
         canvas->Children->Append(rect);
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
         compositor = CompositionTarget::GetCompositorForCurrentThread();
     });
     wh->WaitForIdle();
@@ -5334,6 +5348,103 @@ void UIElementFacadeTests::StrictChecks()
     wh->WaitForIdle();
 }
 
+void UIElementFacadeTests::StrictChecksWithRunningFacadeAnimation()
+{
+    TestCleanupWrapper cleanup;
+    auto wh = TestServices::WindowHelper;
+
+    Canvas^ canvas;
+    Vector3KeyFrameAnimation^ animation;
+    RunOnUIThread([&]()
+    {
+        canvas = ref new Canvas();
+        canvas->Width = 50;
+        canvas->Height = 50;
+        SetWindowContentTopLeft(canvas);
+    });
+    wh->WaitForIdle();
+
+    // Returns the HRESULT of a product call made inside a UI thread callback, so the outcome is verified on the test thread.
+    auto hrOf = [](const std::function<void()>& call) -> HRESULT
+    {
+        try
+        {
+            call();
+        }
+        catch (Platform::Exception^ e)
+        {
+            return e->HResult;
+        }
+        return S_OK;
+    };
+
+    HRESULT startHr = E_FAIL, deniedTransformHr = S_OK, deniedProjectionHr = S_OK;
+    bool deniedTransformStored = true, deniedProjectionStored = true, projectionStillNull = false;
+    RunOnUIThread([&]()
+    {
+        // Scale stays at its default value, so only the running animation keeps the element strict. WaitForIdle would
+        // wait for the 1000 s animation, so the steps run in one UI thread callback.
+        auto compositor = CompositionTarget::GetCompositorForCurrentThread();
+        animation = compositor->CreateVector3KeyFrameAnimation();
+        animation->InsertKeyFrame(0.0f, wfn_::float3(1.0f, 1.0f, 1.0f));
+        animation->InsertKeyFrame(1.0f, wfn_::float3(1.0f, 1.0f, 1.0f));
+        animation->Duration = { 10000000000L };    // 1000 seconds
+        animation->Target = "Scale";
+
+        LOG_OUTPUT(L"StartAnimation: Scale");
+        startHr = hrOf([&]() { canvas->StartAnimation(animation); });
+        auto stopAnimation = wil::scope_exit([&]()
+        {
+            try
+            {
+                canvas->StopAnimation(animation);
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"StopAnimation failed with 0x%08X", e->HResult);
+            }
+        });
+
+        LOG_OUTPUT(L"RenderTransform and Projection are denied while the Scale animation runs");
+        TranslateTransform^ deniedTransform = ref new TranslateTransform();
+        PlaneProjection^ deniedProjection = ref new PlaneProjection();
+        deniedTransformHr = hrOf([&]() { canvas->RenderTransform = deniedTransform; });
+        deniedProjectionHr = hrOf([&]() { canvas->Projection = deniedProjection; });
+        deniedTransformStored = ControlHelper::AreSameObject(deniedTransform, canvas->RenderTransform);
+        deniedProjectionStored = ControlHelper::AreSameObject(deniedProjection, canvas->Projection);
+        projectionStillNull = canvas->Projection == nullptr;
+    });
+    wh->WaitForIdle();
+    VERIFY_ARE_EQUAL(S_OK, startHr);
+    VERIFY_ARE_EQUAL(E_ACCESSDENIED, deniedTransformHr);
+    VERIFY_ARE_EQUAL(E_ACCESSDENIED, deniedProjectionHr);
+    VERIFY_IS_FALSE(deniedTransformStored);
+    VERIFY_IS_FALSE(deniedProjectionStored);
+    VERIFY_IS_TRUE(projectionStillNull);
+
+    // The stopped animation only stops keeping the element strict after the UI thread has ticked.
+    HRESULT transformAfterStopHr = E_FAIL, restartHr = S_OK;
+    bool transformStored = false;
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"RenderTransform can be set once no strict-only property is in use");
+        TranslateTransform^ transform = ref new TranslateTransform();
+        transformAfterStopHr = hrOf([&]() { canvas->RenderTransform = transform; });
+        transformStored = ControlHelper::AreSameObject(transform, canvas->RenderTransform);
+
+        LOG_OUTPUT(L"The element is now non-strict, so the Scale animation can't start again");
+        restartHr = hrOf([&]()
+        {
+            canvas->StartAnimation(animation);
+            canvas->StopAnimation(animation);
+        });
+    });
+    wh->WaitForIdle();
+    VERIFY_ARE_EQUAL(S_OK, transformAfterStopHr);
+    VERIFY_IS_TRUE(transformStored);
+    VERIFY_ARE_EQUAL(E_ACCESSDENIED, restartHr);
+}
+
 void UIElementFacadeTests::TranslationTransition()
 {
     WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
@@ -5353,7 +5464,7 @@ void UIElementFacadeTests::TranslationTransition()
         wfn_::float3 translation = canvas->Translation;
         VERIFY_IS_TRUE(translation == wfn_::float3(0, 0, 0));
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
     });
     wh->WaitForIdle();
 
@@ -5496,7 +5607,7 @@ void UIElementFacadeTests::ScaleTransition()
         wfn_::float3 scale = canvas->Scale;
         VERIFY_IS_TRUE(scale == wfn_::float3(1, 1, 1));
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
     });
     wh->WaitForIdle();
 
@@ -5642,7 +5753,7 @@ void UIElementFacadeTests::RotationTransition()
         float rotation = canvas->Rotation;
         VERIFY_IS_TRUE(rotation == 0);
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
     });
     wh->WaitForIdle();
 
@@ -5766,7 +5877,7 @@ void UIElementFacadeTests::OpacityTransition()
         double opacity = canvas->Opacity;
         VERIFY_IS_TRUE(opacity == 1);
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
     });
     wh->WaitForIdle();
 
@@ -5894,7 +6005,7 @@ void UIElementFacadeTests::OpacityTransitionTo0()
         transition->Duration = { 1000L * 10000L };
         canvas->OpacityTransition = transition;
 
-        wh->WindowContent = canvas;
+        SetWindowContentTopLeft(canvas);
     });
     wh->WaitForIdle();
 
@@ -5967,7 +6078,7 @@ void UIElementFacadeTests::TransitionsFromMarkup()
         LOG_OUTPUT(L"> Loading markup.");
 
         canvas = dynamic_cast<Canvas^>(xaml_markup::XamlReader::Load(
-            L"<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Background='Red' Width='100' Height='100' > "
+            L"<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Background='Red' Width='100' Height='100' HorizontalAlignment='Left' VerticalAlignment='Top' > "
             L"  <Canvas.BackgroundTransition> "
             L"    <BrushTransition /> "
             L"  </Canvas.BackgroundTransition> "
@@ -6001,6 +6112,12 @@ void UIElementFacadeTests::TransitionsFromMarkup()
     });
     wh->SynchronouslyTickUIThread(2);
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
+
+    // Clear the content so we don't need to wait for the animation to complete.
+    RunOnUIThread([&]()
+    {
+        wh->WindowContent = nullptr;
+    });
 }
 
 void UIElementFacadeTests::VerifyCannotQIToDO(IInspectable* inspectable)
@@ -6090,11 +6207,148 @@ void UIElementFacadeTests::PropertiesFromMarkup()
                 L"<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Background='Red' Width='100' Height='100' Rotation='45' Scale='1,2,3' Translation='-0.5,2e3,2.5' /> "));
             VERIFY_IS_NOT_NULL(canvas);
 
-            wh->WindowContent = canvas;
+            SetWindowContentTopLeft(canvas);
 
             LOG_OUTPUT(L"> Loaded markup.");
         });
     wh->WaitForIdle();
     wh->SynchronouslyTickUIThread(2);
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
+}
+
+void UIElementFacadeTests::StrictModePromotionAndInUseDetection()
+{
+    TestCleanupWrapper cleanup;
+
+    Canvas^ root = nullptr;
+    Canvas^ storyboardTarget = nullptr;
+    Canvas^ facadeTarget = nullptr;
+    xaml_animation::Storyboard^ storyboard = nullptr;
+    ScalarKeyFrameAnimation^ rotationAnimation = nullptr;
+
+    // Stops both long-running animations on every exit path, before the cleanup wrapper waits for idle.
+    auto stopAnimations = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                if (storyboard)
+                {
+                    storyboard->Stop();
+                }
+                if (facadeTarget && rotationAnimation)
+                {
+                    facadeTarget->StopAnimation(rotationAnimation);
+                }
+                storyboard = nullptr;
+                rotationAnimation = nullptr;
+                storyboardTarget = nullptr;
+                facadeTarget = nullptr;
+                root = nullptr;
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Stopping the animations failed.");
+        }
+    });
+
+    RunOnUIThread([&]()
+    {
+        auto isRenderTransformUnset = [](UIElement^ element)
+        {
+            return element->ReadLocalValue(UIElement::RenderTransformProperty) == DependencyProperty::UnsetValue;
+        };
+
+        LOG_OUTPUT(L"Once the legacy property is cleared, a facade property promotes the element to strict mode.");
+        auto canvas = ref new Canvas();
+        canvas->RenderTransform = ref new TranslateTransform();
+        ExpectEAccessDenied([&]()
+        {
+            canvas->Rotation = 45;
+        });
+        VERIFY_ARE_EQUAL(0.0f, canvas->Rotation);
+        canvas->ClearValue(UIElement::RenderTransformProperty);
+        VERIFY_IS_TRUE(isRenderTransformUnset(canvas));
+        ExpectSuccess([&]()
+        {
+            canvas->Rotation = 45;
+        });
+        VERIFY_ARE_EQUAL(45.0f, canvas->Rotation);
+        ExpectEAccessDenied([&]()
+        {
+            canvas->RenderTransform = ref new TranslateTransform();
+        });
+        VERIFY_IS_TRUE(isRenderTransformUnset(canvas));
+        VERIFY_ARE_EQUAL(45.0f, canvas->Rotation);
+
+        root = ref new Canvas();
+        storyboardTarget = ref new Canvas();
+        storyboardTarget->Width = 50;
+        storyboardTarget->Height = 50;
+        facadeTarget = ref new Canvas();
+        facadeTarget->Width = 50;
+        facadeTarget->Height = 50;
+        root->Children->Append(storyboardTarget);
+        root->Children->Append(facadeTarget);
+
+        auto pointAnimation = ref new xaml_animation::PointAnimation();
+        pointAnimation->EnableDependentAnimation = true;
+        pointAnimation->From = wf::Point(0, 0);
+        pointAnimation->To = wf::Point(1, 1);
+        ::Windows::Foundation::TimeSpan longSpan = { 10000000000L };    // 1000 seconds
+        pointAnimation->Duration = DurationHelper::FromTimeSpan(longSpan);
+        xaml_animation::Storyboard::SetTarget(pointAnimation, storyboardTarget);
+        xaml_animation::Storyboard::SetTargetProperty(pointAnimation, L"RenderTransformOrigin");
+        storyboard = ref new xaml_animation::Storyboard();
+        storyboard->Children->Append(pointAnimation);
+        storyboard->Begin();
+
+        auto compositor = CompositionTarget::GetCompositorForCurrentThread();
+        rotationAnimation = compositor->CreateScalarKeyFrameAnimation();
+        rotationAnimation->InsertKeyFrame(1.0, 90);
+        rotationAnimation->Duration = longSpan;
+        rotationAnimation->Target = "Rotation";
+        rotationAnimation->StopBehavior = AnimationStopBehavior::LeaveCurrentValue;
+        facadeTarget->StartAnimation(rotationAnimation);
+
+        SetWindowContentTopLeft(root);
+    });
+    TestServices::WindowHelper->SynchronouslyTickUIThread(3);
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"A legacy property animated by a Storyboard keeps the element out of strict mode.");
+        auto origin = storyboardTarget->RenderTransformOrigin;
+        LOG_OUTPUT(L"Animated RenderTransformOrigin: (%f, %f)", origin.X, origin.Y);
+        ExpectEAccessDenied([&]()
+        {
+            storyboardTarget->Rotation = 45;
+        });
+        VERIFY_ARE_EQUAL(0.0f, storyboardTarget->Rotation);
+
+        LOG_OUTPUT(L"Clearing the animated legacy property's base value doesn't stop the Storyboard, so it still keeps the element out of strict mode.");
+        storyboardTarget->ClearValue(UIElement::RenderTransformOriginProperty);
+        ExpectEAccessDenied([&]()
+        {
+            storyboardTarget->Rotation = 45;
+        });
+        VERIFY_ARE_EQUAL(0.0f, storyboardTarget->Rotation);
+
+        LOG_OUTPUT(L"A running facade animation keeps the element in strict mode.");
+        ExpectEAccessDenied([&]()
+        {
+            facadeTarget->RenderTransform = ref new TranslateTransform();
+        });
+        VERIFY_IS_TRUE(facadeTarget->ReadLocalValue(UIElement::RenderTransformProperty) == DependencyProperty::UnsetValue);
+
+        LOG_OUTPUT(L"Once the Storyboard is stopped, the facade property promotes the element to strict mode.");
+        storyboard->Stop();
+        ExpectSuccess([&]()
+        {
+            storyboardTarget->Rotation = 45;
+        });
+        VERIFY_ARE_EQUAL(45.0f, storyboardTarget->Rotation);
+    });
 }

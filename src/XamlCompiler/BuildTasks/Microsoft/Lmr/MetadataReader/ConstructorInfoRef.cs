@@ -1,7 +1,7 @@
 ﻿// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using Debug = Microsoft.UI.Xaml.Markup.Compiler.Lmr.Internal.Debug;
+using Debug = System.Diagnostics.Debug;
 using System.Collections.Generic;
 using System;
 using System.Text;
@@ -41,7 +41,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
 
         protected override ConstructorInfo GetResolvedWorker()
         {
-            MethodBase method = m_scope.ResolveMethod(MetadataTokens.GetToken(m_handle));
+            MethodBase method = m_scope.ResolveMethodLmr(MetadataTokens.GetToken(m_handle));
             return (ConstructorInfo)method;
         }
 

@@ -177,6 +177,9 @@ public:
 protected:
     bool m_fDecodeToRenderSize;
     bool m_fDecodeToRenderSizeForcedOff;
+
+    // Set when only liveness disabled DecodeToRenderSize, cleared when the SVG enters the live tree.
+    bool m_decodeToRenderSizeDisqualifiedByLiveness;
     uint32_t m_frameIndex = 0;
 
     _Check_return_ HRESULT OnImageAvailableCommon(
@@ -186,10 +189,10 @@ protected:
     void DisconnectImageOperation();
 
     virtual XUINT32 GetDecodeWidth(
-        );
+        ) const;
 
     virtual XUINT32 GetDecodeHeight(
-        );
+        ) const;
 
     virtual DirectUI::DecodePixelType GetDecodeType() const;
 
@@ -281,7 +284,8 @@ protected:
         _In_ const XUINT32 uDecodePixelWidthInLogicalPixels,
         _In_ const XUINT32 uDecodePixelHeightInLogicalPixels,
         _Out_ XUINT32 * const pDecodePixelWidthInPhysicalPixels,
-        _Out_ XUINT32 * const pDecodePixelHeightInPhysicalPixels
+        _Out_ XUINT32 * const pDecodePixelHeightInPhysicalPixels,
+        _Out_opt_ float * const pScaleFactor = nullptr
     );
 
     virtual bool ShouldKeepSoftwareSurfaces() { return true; }
@@ -448,6 +452,8 @@ public:
 
     virtual XINT32 GetPixelWidth() const;
     virtual XINT32 GetPixelHeight() const;
+
+    bool HasIntrinsicSize() const;
 
     // uriChanged means we need to drop the existing image operation because the URI may have changed
     // and we need to start a fresh image operation.
@@ -617,6 +623,9 @@ private:
     bool m_publicBitmapEventFired : 1;
 
     xref_ptr<IPALUri> m_absoluteUri; // Cached to avoid redoing expensive URI combine operations.
+
+    // Rasterization scale DecodeStream applied to a logical decode size; GetLogicalSize divides by the same value.
+    float m_logicalDecodeScale = 1.0f;
 };
 
 class CBitmapSource : public CImageSource

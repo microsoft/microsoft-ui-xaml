@@ -69,6 +69,7 @@
 #include "LoadLibraryAbs.h"
 #include "xcpwindow.h"
 #include "OptionalChangeState.h"
+#include "MaxTextureSizeProvider.h"
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
 
@@ -216,6 +217,12 @@ void DxamlCoreTestHooks::SetDCompDeviceLeakDetectionEnabled(bool enableLeakDetec
 {
     CCoreServices* core = DXamlCore::GetCurrent()->GetHandle();
     core->SetDCompDeviceLeakDetectionEnabled(enableLeakDetection);
+}
+
+void DxamlCoreTestHooks::SetMaxTextureSizeOverride(int maxTextureSize)
+{
+    CCoreServices* core = DXamlCore::GetCurrent()->GetHandle();
+    core->GetMaxTextureSizeProvider().SetMaxTextureSizeOverride(maxTextureSize);
 }
 
 // Determine whether there is a drag/drop in progress
@@ -1586,10 +1593,12 @@ IFACEMETHODIMP_(void) DxamlCoreTestHooks::GetAllXamlRoots(_Outptr_ wfc::IVectorV
         if (!skipDummyVisualTree || visualTree != dummyVisualTree)
         {
             IInspectable* xamlRootII = visualTree->GetOrCreateXamlRootNoRef();
-
-            ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
-            IFCFAILFAST(xamlRootII->QueryInterface(IID_PPV_ARGS(xamlRoot.ReleaseAndGetAddressOf())));
-            xamlRootCollection->Append(xamlRoot.Get());
+            if (xamlRootII)
+            {
+                ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
+                IFCFAILFAST(xamlRootII->QueryInterface(IID_PPV_ARGS(xamlRoot.ReleaseAndGetAddressOf())));
+                xamlRootCollection->Append(xamlRoot.Get());
+            }
         }
     }
 
@@ -1623,6 +1632,25 @@ IFACEMETHODIMP DxamlCoreTestHooks::SetXamlVisibilityOverride(_In_ BOOLEAN isVisi
     DXamlCore* dxamlCore = DXamlCore::GetCurrent();
     CCoreServices* coreServices = static_cast<CCoreServices*>(dxamlCore->GetHandle());
     coreServices->ForceXamlInvisible_TestHook(isVisible);
+
+    return S_OK;
+}
+
+IFACEMETHODIMP DxamlCoreTestHooks::SimulateDisplayStatusChanged(_In_ BOOLEAN isDisplayOn)
+{
+    DXamlCore* dxamlCore = DXamlCore::GetCurrent();
+    CCoreServices* coreServices = static_cast<CCoreServices*>(dxamlCore->GetHandle());
+    IFC_RETURN(coreServices->OnDisplayStatusChanged(!!isDisplayOn));
+
+    return S_OK;
+}
+
+IFACEMETHODIMP DxamlCoreTestHooks::SimulateXamlVisibilityChanged(_In_ BOOLEAN isVisible)
+{
+    DXamlCore* dxamlCore = DXamlCore::GetCurrent();
+    CCoreServices* coreServices = static_cast<CCoreServices*>(dxamlCore->GetHandle());
+    coreServices->ForceXamlInvisible_TestHook(isVisible);
+    IFC_RETURN(coreServices->OnVisibilityChanged(false /* isStartingUp */, false /* freezeDWMSnapshotIfHidden */));
 
     return S_OK;
 }

@@ -17,6 +17,7 @@ using MUXControlsTestApp.Utils;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using WEX.Logging.Interop;
+using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common.HResults;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 {
@@ -24,6 +25,57 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
     [TestClass]
     public partial class InspectingDataSourceTests : ApiTestBase
     {
+
+        // Scenario: create an ItemsSourceView from null and from an object that is not a supported collection.
+        // Expected: both fail with E_INVALIDARG.
+        // A failure means: unsupported items sources would be accepted and fail later in less obvious ways.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ItemsSourceView rejects a null source and a source that is not a supported collection with E_INVALIDARG.")]
+        public void VerifyItemsSourceViewRejectsInvalidSources()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(E_INVALIDARG, CaptureHResult(() => new ItemsSourceView(null)), "null source");
+                Verify.AreEqual(E_INVALIDARG, CaptureHResult(() => new ItemsSourceView(42)), "int source");
+                Verify.AreEqual(E_INVALIDARG, CaptureHResult(() => new ItemsSourceView(new object())), "object source");
+
+                Log.Comment("Positive control: a list is a supported source.");
+                var view = new ItemsSourceView(new List<int>() { 7, 8 });
+                Verify.AreEqual(2, view.Count);
+                Verify.AreEqual(8, view.GetAt(1));
+            });
+        }
+
+        // Scenario: call KeyFromIndex and IndexFromKey on an ItemsSourceView over a plain list without key mapping.
+        // Expected: both fail with E_NOTIMPL.
+        // A failure means: apps could get made-up keys for sources that do not provide unique ids.
+        [TestMethod]
+        [TestProperty("Description", "Verifies KeyFromIndex and IndexFromKey fail with E_NOTIMPL when the source does not implement IKeyIndexMapping.")]
+        public void VerifyKeyIndexMappingNotImplementedWithoutMappingSource()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var view = new ItemsSourceView(new ObservableCollection<int>(Enumerable.Range(0, 5)));
+                Verify.IsFalse(view.HasKeyIndexMapping);
+                Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => view.KeyFromIndex(0)), "KeyFromIndex");
+                Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => view.IndexFromKey("0")), "IndexFromKey");
+            });
+        }
+
+        private static int CaptureHResult(Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                Log.Comment($"Caught {e.GetType().Name}: HResult=0x{e.HResult:X8} '{e.Message}'");
+                return e.HResult;
+            }
+            return 0;
+        }
+
         [TestMethod]
         public void CanCreateFromIBindableIterable()
         {
@@ -242,6 +294,180 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             void ItemsSourceView_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
             {
                 invocationCount++;
+            }
+        }
+
+        // Scenario: use a read-only list (IReadOnlyList<object> + INotifyCollectionChanged, no IList) as the source of an
+        //           ItemsSourceView and of an ItemsRepeater, then add an item to it.
+        // Expected: Count, GetAt and IndexOf read through the list (IndexOf of a missing item is -1), the view raises
+        //           CollectionChanged for the add, and the repeater shows the new item.
+        // A failure means: apps exposing read-only observable collections would see wrong counts or stale items.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ItemsSourceView and ItemsRepeater over a read-only observable list (vector view) read items and follow changes.")]
+        public void VerifyReadOnlyObservableListSource()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var source = new ReadOnlyObservableList(new object[] { "A", "B", "C" });
+                var view = new ItemsSourceView(source);
+                Verify.AreEqual(3, view.Count);
+                Verify.AreEqual("B", view.GetAt(1));
+                Verify.AreEqual(2, view.IndexOf("C"));
+                Verify.AreEqual(-1, view.IndexOf("Z"));
+
+                var changes = new List<NotifyCollectionChangedAction>();
+                view.CollectionChanged += (sender, args) => changes.Add(args.Action);
+
+                var repeater = new ItemsRepeater() {
+                    ItemsSource = source,
+                    ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                        "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>")
+                };
+                Content = repeater;
+                Content.UpdateLayout();
+                Verify.AreEqual(3, repeater.ItemsSourceView.Count);
+
+                source.Add("D");
+                Content.UpdateLayout();
+
+                Verify.AreEqual(4, view.Count);
+                Verify.AreEqual("D", view.GetAt(3));
+                Verify.AreEqual(1, changes.Count, "The view raises one CollectionChanged for the add.");
+                Verify.AreEqual(NotifyCollectionChangedAction.Add, changes[0]);
+                var element = repeater.TryGetElement(3) as TextBlock;
+                Verify.IsNotNull(element, "The repeater realizes the added item.");
+                Verify.AreEqual("D", element.Text);
+                Content = null;
+            });
+        }
+
+        // Scenario: create an ItemsSourceView over an app list that implements IBindableObservableVector (and IList) but
+        //           not INotifyCollectionChanged, then release the view.
+        // Expected: the view reads Count, GetAt and IndexOf through the list, has no key index mapping, subscribes to the
+        //           list's VectorChanged exactly once, and unsubscribes when it is released and collected.
+        // A failure means: bindable observable collections would not be followed, or the view would keep a handler on
+        //                  the app's collection after it is gone.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ItemsSourceView over an IBindableObservableVector reads items through it, subscribes to VectorChanged once and unsubscribes when collected.")]
+        public void VerifyBindableObservableVectorSourceSubscriptionLifetime()
+        {
+            BindableObservableList source = null;
+            WeakReference viewReference = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = new BindableObservableList(new object[] { "A", "B", "C" });
+                Verify.AreEqual(0, source.SubscriberCount);
+
+                var view = new ItemsSourceView(source);
+                viewReference = new WeakReference(view);
+                Verify.AreEqual(1, source.AddCount, "The view subscribes to VectorChanged once.");
+                Verify.AreEqual(0, source.RemoveCount);
+                Verify.AreEqual(3, view.Count);
+                Verify.AreEqual("A", view.GetAt(0));
+                Verify.AreEqual("C", view.GetAt(2));
+                Verify.AreEqual(1, view.IndexOf("B"));
+                Verify.AreEqual(-1, view.IndexOf("Z"));
+                Verify.IsFalse(view.HasKeyIndexMapping);
+                Verify.AreEqual(1, source.SubscriberCount);
+            });
+
+            IdleSynchronizer.Wait();
+
+            for (int i = 0; i < 10 && (viewReference.IsAlive || source.SubscriberCount != 0); i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                IdleSynchronizer.Wait();
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                Log.Comment($"VectorChanged add calls: {source.AddCount}, remove calls: {source.RemoveCount}, view alive: {viewReference.IsAlive}");
+                Verify.IsFalse(viewReference.IsAlive, "The ItemsSourceView was collected.");
+                Verify.AreEqual(1, source.AddCount);
+                Verify.AreEqual(1, source.RemoveCount, "The released view unsubscribed from VectorChanged.");
+                Verify.AreEqual(0, source.SubscriberCount);
+            });
+        }
+
+        // A read-only list exposed to WinRT as IBindableVector + IBindableObservableVector (no INotifyCollectionChanged)
+        // that counts VectorChanged subscriptions. It never raises VectorChanged.
+        private sealed partial class BindableObservableList : Microsoft.UI.Xaml.Interop.IBindableObservableVector
+        {
+            private readonly List<object> _items;
+            private readonly object _lock = new object();
+            private Microsoft.UI.Xaml.Interop.BindableVectorChangedEventHandler _vectorChanged;
+            private int _addCount;
+            private int _removeCount;
+
+            public BindableObservableList(IEnumerable<object> items)
+            {
+                _items = new List<object>(items);
+            }
+
+            public int AddCount { get { lock (_lock) { return _addCount; } } }
+            public int RemoveCount { get { lock (_lock) { return _removeCount; } } }
+            public int SubscriberCount { get { lock (_lock) { return _vectorChanged == null ? 0 : _vectorChanged.GetInvocationList().Length; } } }
+
+            public event Microsoft.UI.Xaml.Interop.BindableVectorChangedEventHandler VectorChanged
+            {
+                add { lock (_lock) { _addCount++; _vectorChanged += value; } }
+                remove { lock (_lock) { _removeCount++; _vectorChanged -= value; } }
+            }
+
+            public object this[int index]
+            {
+                get { return _items[index]; }
+                set { throw new NotSupportedException(); }
+            }
+
+            public bool IsFixedSize { get { return true; } }
+            public bool IsReadOnly { get { return true; } }
+            public int Count { get { return _items.Count; } }
+            public bool IsSynchronized { get { return false; } }
+            public object SyncRoot { get { return _lock; } }
+
+            public int Add(object value) { throw new NotSupportedException(); }
+            public void Clear() { throw new NotSupportedException(); }
+            public bool Contains(object value) { return _items.Contains(value); }
+            public int IndexOf(object value) { return _items.IndexOf(value); }
+            public void Insert(int index, object value) { throw new NotSupportedException(); }
+            public void Remove(object value) { throw new NotSupportedException(); }
+            public void RemoveAt(int index) { throw new NotSupportedException(); }
+            public void CopyTo(Array array, int index) { ((ICollection)_items).CopyTo(array, index); }
+            public IEnumerator GetEnumerator() { return _items.GetEnumerator(); }
+        }
+
+        private partial class ReadOnlyObservableList : IReadOnlyList<object>, INotifyCollectionChanged
+        {
+            private readonly List<object> _items;
+
+            public ReadOnlyObservableList(IEnumerable<object> items)
+            {
+                _items = new List<object>(items);
+            }
+
+            public event NotifyCollectionChangedEventHandler CollectionChanged;
+
+            public object this[int index] => _items[index];
+
+            public int Count => _items.Count;
+
+            public void Add(object item)
+            {
+                _items.Add(item);
+                CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, item, _items.Count - 1));
+            }
+
+            public IEnumerator<object> GetEnumerator()
+            {
+                return _items.GetEnumerator();
+            }
+
+            IEnumerator IEnumerable.GetEnumerator()
+            {
+                return _items.GetEnumerator();
             }
         }
 

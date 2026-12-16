@@ -25,5 +25,7 @@ public:
 
 private:
     winrt::hstring GetValueString(winrt::Color color, int value);
+    winrt::hstring GetFormatString();
+    static winrt::hstring GetValueString(winrt::Color color, int value, winrt::hstring const& formatString);
 };
 

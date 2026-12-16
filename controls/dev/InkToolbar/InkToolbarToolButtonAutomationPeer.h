@@ -8,7 +8,9 @@
 #include "common.h"
 
 #include "InkToolbarToolButton.h"
+#include "InkToolbarTrace.h"
 #include "ResourceAccessor.h"
+#include "Utils.h"
 #include "InkToolbarToolButtonAutomationPeer.g.h"
 
 class InkToolbarToolButtonAutomationPeer :
@@ -16,8 +18,32 @@ class InkToolbarToolButtonAutomationPeer :
 {
 public:
     InkToolbarToolButtonAutomationPeer(winrt::InkToolbarToolButton const& owner)
-        : ReferenceTracker(owner)
+        : ReferenceTracker(owner),
+          m_isBuiltInPen(owner.ToolKind() == winrt::InkToolbarTool::BallpointPen ||
+              owner.ToolKind() == winrt::InkToolbarTool::Pencil ||
+              owner.ToolKind() == winrt::InkToolbarTool::Highlighter)
     {
+        // Cache every string here (UI thread); a resource lookup from a UIA callback can fail-fast.
+        if (m_isBuiltInPen)
+        {
+            try
+            {
+                m_colorPaletteHint = ResourceAccessor::GetLocalizedStringResource(SR_InkToolbarColorPaletteHelpText);
+            }
+            catch (winrt::hresult_error const& e)
+            {
+                InkToolbarLogHResult(e.code(), L"pen button accessibility resource lookup");
+            }
+        }
+
+        try { m_toolButtonControlType = ResourceAccessor::GetLocalizedStringResource(SR_InkToolbarToolButtonControlTypeName); }
+        catch (...) {}
+        try { m_selectedStateName = ResourceAccessor::GetLocalizedStringResource(SR_InkToolbarToolButtonSelectedStateName); }
+        catch (...) { m_selectedStateName = L"selected"; }
+        try { m_selectedNameFormat = ResourceAccessor::GetLocalizedStringResource(SR_InkToolbarToolButtonSelectedNameFormat); }
+        catch (...) { m_selectedNameFormat = L"%1!s!, %2!s!"; }
+        try { m_helpTextFormat = ResourceAccessor::GetLocalizedStringResource(SR_InkToolbarToolButtonHelpTextFormat); }
+        catch (...) { m_helpTextFormat = L"%1!s!, %2!s!"; }
     }
 
     // IAutomationPeerOverrides
@@ -25,49 +51,87 @@ public:
     {
         if (patternInterface == winrt::PatternInterface::ExpandCollapse)
         {
-            return *this;
+            if (auto owner = GetImpl(); owner && HasDropDown(*owner))
+            {
+                return *this;
+            }
+            return nullptr;
         }
         return __super::GetPatternCore(patternInterface);
     }
 
     winrt::AutomationControlType GetAutomationControlTypeCore()
     {
-        // UWP returns Custom so Narrator understands the button's primary
-        // (select tool) and secondary (expand flyout) actions.
+        // A tool that opens a dropdown (built-in pens, eraser, custom tools/pens with configuration
+        // content) uses the standard Button role so Narrator announces its expand/collapse state. A tool
+        // without one keeps UWP's Custom role, since a Button needs Invoke, Toggle or ExpandCollapse.
+        if (auto owner = GetImpl(); owner && HasDropDown(*owner))
+        {
+            return winrt::AutomationControlType::Button;
+        }
         return winrt::AutomationControlType::Custom;
     }
 
     hstring GetLocalizedControlTypeCore()
     {
-        // UWP overrides this because the Custom control type would make Narrator read out "custom";
-        // the actual value of IDS_INKTOOLBAR_TOOL_BUTTON_CONTROLTYPE_NAME is "button" (per the UWP source).
-        try
-        {
-            return ResourceAccessor::GetLocalizedStringResource(SR_InkToolbarToolButtonControlTypeName);
-        }
-        catch (winrt::hresult_error const&)
+        if (auto owner = GetImpl(); owner && HasDropDown(*owner))
         {
             return __super::GetLocalizedControlTypeCore();
         }
+
+        // UWP overrides this because the Custom control type would make Narrator read out "custom";
+        // the actual value of IDS_INKTOOLBAR_TOOL_BUTTON_CONTROLTYPE_NAME is "button" (per the UWP source).
+        return m_toolButtonControlType.empty() ? __super::GetLocalizedControlTypeCore() : m_toolButtonControlType;
+    }
+
+    hstring GetHelpTextCore()
+    {
+        auto helpText = __super::GetHelpTextCore();
+        if (m_isBuiltInPen && !m_colorPaletteHint.empty())
+        {
+            return helpText.empty() ? m_colorPaletteHint
+                : StringUtil::FormatString(m_helpTextFormat, helpText.c_str(), m_colorPaletteHint.c_str());
+        }
+        return helpText;
+    }
+
+    hstring GetNameCore()
+    {
+        auto name = __super::GetNameCore();
+
+        // Neither the Button nor the Custom role makes Narrator announce the checked tool, so fold
+        // "selected" into the active tool's name to guarantee the current tool is announced.
+        if (auto toggle = Owner().try_as<winrt::Microsoft::UI::Xaml::Controls::Primitives::ToggleButton>())
+        {
+            if (auto checked = toggle.IsChecked(); checked && checked.Value() && !m_selectedStateName.empty())
+            {
+                name = name.empty() ? m_selectedStateName
+                                    : StringUtil::FormatString(m_selectedNameFormat, name.c_str(), m_selectedStateName.c_str());
+            }
+        }
+        return name;
     }
 
     // IExpandCollapseProvider
     winrt::ExpandCollapseState ExpandCollapseState()
     {
-        auto state = winrt::ExpandCollapseState::Collapsed;
         if (auto owner = GetImpl())
         {
-            if (owner->HasL3() && owner->IsL3Open())
+            if (owner->IsL3Open())
             {
-                state = winrt::ExpandCollapseState::Expanded;
+                return winrt::ExpandCollapseState::Expanded;
+            }
+            if (owner->HasL3())
+            {
+                return winrt::ExpandCollapseState::Collapsed;
             }
         }
-        return state;
+        return winrt::ExpandCollapseState::LeafNode;
     }
 
     void Expand()
     {
-        if (auto owner = GetImpl())
+        if (auto owner = GetImpl(); owner && owner->HasL3())
         {
             owner->OpenL3();
         }
@@ -82,6 +146,19 @@ public:
     }
 
 private:
+    // A dropdown that is open keeps its ExpandCollapse provider until it closes, even if its content went away.
+    static bool HasDropDown(InkToolbarToolButton& owner)
+    {
+        return owner.HasL3() || owner.IsL3Open();
+    }
+
+    bool m_isBuiltInPen;
+    winrt::hstring m_colorPaletteHint;
+    winrt::hstring m_toolButtonControlType;
+    winrt::hstring m_selectedStateName;
+    winrt::hstring m_selectedNameFormat;
+    winrt::hstring m_helpTextFormat;
+
     com_ptr<InkToolbarToolButton> GetImpl()
     {
         com_ptr<InkToolbarToolButton> impl;
@@ -92,4 +169,3 @@ private:
         return impl;
     }
 };
-

@@ -2,6 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <RenderingResourceDiagnostics.h>
+#include <XamlProfilerTracing.h>
 #include <GraphicsUtility.h>
 #include <DCompTreeHost.h>
 #include <MUX-ETWEvents.h>
@@ -171,6 +173,10 @@ DCompSurface::InitializeSurface(
             m_fIsOpaque ? DXGI_ALPHA_MODE_IGNORE : DXGI_ALPHA_MODE_PREMULTIPLIED,
             &m_pVirtualCompositionSurface
             ));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::VirtualCompositionSurface);
+        }
 
         SetInterface(m_pCompositionSurface, m_pVirtualCompositionSurface);
     }
@@ -184,9 +190,18 @@ DCompSurface::InitializeSurface(
             !m_requestAtlas,
             &m_pCompositionSurface
             ));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::CompositionSurface);
+        }
 
         //NOTE: If this is a shared surface this may inflate reported memory footprint.
         UpdateMemoryFootprint(TRUE);
+    }
+
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        TraceSurfaceInit(compositionSurfaceFormat);
     }
 
     if (m_spWinRTSurface == nullptr)
@@ -240,8 +255,17 @@ DCompSurface::InitializeSurface(
             m_fIsOpaque ? DXGI_ALPHA_MODE_IGNORE : DXGI_ALPHA_MODE_PREMULTIPLIED,
             &m_pVirtualCompositionSurface
             ));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::VirtualCompositionSurface);
+        }
 
         SetInterface(m_pCompositionSurface, m_pVirtualCompositionSurface);
+
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            TraceSurfaceInit(DXGI_FORMAT_B8G8R8A8_UNORM);
+        }
 
         // Wrap with an ICompositionSurface
         auto hr = pDCompTreeHost->GetCompositionHelper()->CreateCompositionSurfaceForDCompositionSurface(
@@ -266,8 +290,17 @@ DCompSurface::InitializeSurface(
             !m_requestAtlas,
             &m_pCompositionSurface
             ));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::CompositionSurface);
+        }
 
         UpdateMemoryFootprint(TRUE);
+
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            TraceSurfaceInit(DXGI_FORMAT_B8G8R8A8_UNORM);
+        }
 
         // Wrap with an ICompositionSurface
         IFC_RETURN(pDCompTreeHost->GetCompositionHelper()->CreateCompositionSurfaceForDCompositionSurface(
@@ -304,6 +337,10 @@ DCompSurface::DCompSurface(
     , m_isHDR(isHDR)
     , m_requestAtlas(requestAtlas)
 {
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        m_graphicsResourceTracked = RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::DCompSurfaceWrapper);
+    }
     if (!s_traceDCompSurfacesInitialized)
     {
         static auto runtimeEnabledFeatureDetector = RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector();
@@ -318,6 +355,10 @@ DCompSurface::~DCompSurface()
     ReleaseLegacyDCompResources(false /* resetWucSurface */);
 
     DCompSurfaceMonitor::RemoveSurface(this);
+    if (m_graphicsResourceTracked)
+    {
+        RenderingResourceDiagnostics::LogResourceDestroyed(RenderingResourceDiagnostics::ResourceKind::DCompSurfaceWrapper);
+    }
 }
 
 // Release all D3D device-dependent resources.  This includes all "legacy" DComp resource references, but does not
@@ -763,6 +804,8 @@ DCompSurface::CopySubresource(
         sourceBoxWithGutters.bottom = pSource->GetHeight();
     }
 
+    TraceSurfaceTextureObserved(pDestD3DResource, dstOffsetNoGutters);
+
     // Nobody should be staging from heap memory
     ASSERT(pSource->IsDriverVisible());
 
@@ -917,6 +960,8 @@ DCompSurface::BeginDraw(
     pOffsetIntoSurface->x = offset.x;
     pOffsetIntoSurface->y = offset.y;
 
+    TraceSurfaceTextureObserved(*ppSurface, offset);
+
     if (s_traceDCompSurfaceUpdates)
     {
         m_updateRects.push_back(rect);
@@ -968,6 +1013,8 @@ DCompSurface::BeginDrawWithGutters(
     // before drawing to the 'real' offset into the texture, not into the gutter region.
     pOffsetIntoSurface->x = offset.x;
     pOffsetIntoSurface->y = offset.y;
+
+    TraceSurfaceTextureObserved(*ppSurface, offset);
 
     if (s_traceDCompSurfaceUpdates)
     {
@@ -1327,6 +1374,78 @@ std::uint32_t
 DCompSurface::GetTextureSizeInBytes() const
 {
     return GetWidthWithGutters() * GetHeightWithGutters() * GetPixelStride();
+}
+
+void DCompSurface::TraceSurfaceInit(DXGI_FORMAT format)
+{
+    if (!XamlProfilerTracing::IsProfilerEnabled())
+    {
+        return;
+    }
+
+    XamlProfilerTracing::DCompSurfaceInit(
+        reinterpret_cast<uint64_t>(this),
+        reinterpret_cast<uint64_t>(m_pCompositionSurface),
+        GetWidthWithoutGutters(),
+        GetHeightWithoutGutters(),
+        static_cast<uint32_t>(format),
+        static_cast<uint32_t>(m_fIsOpaque ? DXGI_ALPHA_MODE_IGNORE : DXGI_ALPHA_MODE_PREMULTIPLIED),
+        m_pVirtualCompositionSurface != nullptr,
+        static_cast<bool>(m_includesGutters),
+        static_cast<bool>(m_requestAtlas),
+        static_cast<bool>(m_fAlphaMask));
+}
+
+void DCompSurface::TraceSurfaceTextureObserved(_In_ IUnknown* updateObject, const POINT& offset) noexcept
+{
+    if (!XamlProfilerTracing::IsProfilerEnabled() ||
+        !XamlProfilerLogging::IsEnabled(WINEVENT_LEVEL_VERBOSE))
+    {
+        return;
+    }
+
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+    if (FAILED(updateObject->QueryInterface(IID_PPV_ARGS(&texture))))
+    {
+        Microsoft::WRL::ComPtr<ID2D1DeviceContext> deviceContext;
+        Microsoft::WRL::ComPtr<ID2D1Image> target;
+        Microsoft::WRL::ComPtr<ID2D1Bitmap1> targetBitmap;
+        Microsoft::WRL::ComPtr<IDXGISurface> targetSurface;
+
+        if (FAILED(updateObject->QueryInterface(IID_PPV_ARGS(&deviceContext))))
+        {
+            return;
+        }
+
+        deviceContext->GetTarget(&target);
+        if (target == nullptr ||
+            FAILED(target.As(&targetBitmap)) ||
+            FAILED(targetBitmap->GetSurface(&targetSurface)) ||
+            FAILED(targetSurface.As(&texture)))
+        {
+            return;
+        }
+    }
+
+    Microsoft::WRL::ComPtr<ID3D11Resource> resource;
+    if (FAILED(texture.As(&resource)))
+    {
+        return;
+    }
+
+    D3D11_TEXTURE2D_DESC desc = {};
+    texture->GetDesc(&desc);
+    XamlProfilerTracing::DCompSurfaceTextureObserved(
+        reinterpret_cast<uint64_t>(this),
+        reinterpret_cast<uint64_t>(resource.Get()),
+        desc.Width,
+        desc.Height,
+        desc.MipLevels,
+        desc.ArraySize,
+        static_cast<uint32_t>(desc.Format),
+        desc.SampleDesc.Count,
+        offset.x,
+        offset.y);
 }
 
 //-------------------------------------------------------------------------

@@ -1,0 +1,354 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "Microsoft.Data.Sqlite": {
+        "type": "Direct",
+        "requested": "[10.0.13, 10.0.13]",
+        "resolved": "10.0.13",
+        "contentHash": "w37nz3WFmDtRfXxWEwIXX2OgqDRiwhD1JGbFwfpFCF8GkCrV/yO6Y2JF5058J2RGoI2sCcdn02wrk0yEcekWcw==",
+        "dependencies": {
+          "Microsoft.Data.Sqlite.Core": "10.0.13",
+          "SQLitePCLRaw.bundle_e_sqlite3": "2.1.13",
+          "SQLitePCLRaw.core": "2.1.13"
+        }
+      },
+      "Microsoft.Diagnostics.Tracing.TraceEvent": {
+        "type": "Direct",
+        "requested": "[3.2.8, 3.2.8]",
+        "resolved": "3.2.8",
+        "contentHash": "QDtQEOaAB/btecYg/RS0sFscAFttqfbqqzt5+R0M3x2ePYff5qcK3meIyGsxT64cWcaDlK4i54EoTF745ehkRA==",
+        "dependencies": {
+          "Microsoft.Diagnostics.NETCore.Client": "0.2.510501",
+          "System.Reflection.TypeExtensions": "4.7.0"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Processing.All": {
+        "type": "Direct",
+        "requested": "[1.12.10, 1.12.10]",
+        "resolved": "1.12.10",
+        "contentHash": "agwGyKvZbCkCpYdWRj/GycuJLyvUwgpMNuUQv/ZsN/F+Vd31b+t4nxS0q7SHUBbbDfQ4/Py+yHeq/gVDQJqRcA==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.BootPrefetch": "1.12.10",
+          "Microsoft.Windows.EventTracing.Cpu": "1.12.10",
+          "Microsoft.Windows.EventTracing.Disk": "1.12.10",
+          "Microsoft.Windows.EventTracing.Events": "1.12.10",
+          "Microsoft.Windows.EventTracing.File": "1.12.10",
+          "Microsoft.Windows.EventTracing.Graphics": "1.12.10",
+          "Microsoft.Windows.EventTracing.HyperV": "1.12.10",
+          "Microsoft.Windows.EventTracing.Memory": "1.12.10",
+          "Microsoft.Windows.EventTracing.Metadata": "1.12.10",
+          "Microsoft.Windows.EventTracing.Network": "1.12.10",
+          "Microsoft.Windows.EventTracing.Power": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing.Community": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing.OutputRedirection": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing.Toolkit": "1.11.0",
+          "Microsoft.Windows.EventTracing.Regions": "1.12.10",
+          "Microsoft.Windows.EventTracing.Registry": "1.12.10",
+          "Microsoft.Windows.EventTracing.ScheduledTasks": "1.12.10",
+          "Microsoft.Windows.EventTracing.Services": "1.12.10",
+          "Microsoft.Windows.EventTracing.Syscalls": "1.12.10",
+          "Microsoft.Windows.EventTracing.Utc": "1.12.10",
+          "Microsoft.Windows.EventTracing.WindowInFocus": "1.12.10"
+        }
+      },
+      "Microsoft.Data.Sqlite.Core": {
+        "type": "Transitive",
+        "resolved": "10.0.13",
+        "contentHash": "Gge8XsSCOwcbkbdmt2UDAe6kIv9Q0vA6yb3wsTStjjexaMFLTWfc/1gH4kbhJ+zWiXRTRA4lG2sOQNVfir204w==",
+        "dependencies": {
+          "SQLitePCLRaw.core": "2.1.13"
+        }
+      },
+      "Microsoft.Diagnostics.NETCore.Client": {
+        "type": "Transitive",
+        "resolved": "0.2.510501",
+        "contentHash": "juoqJYMDs+lRrrZyOkXXMImJHneCF23cuvO4waFRd2Ds7j+ZuGIPbJm0Y/zz34BdeaGiiwGWraMUlln05W1PCQ==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging": "6.0.0"
+        }
+      },
+      "Microsoft.Extensions.DependencyInjection": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "k6PWQMuoBDGGHOQTtyois2u4AwyVcIwL2LaSLlTZQm2CYcJ1pxbt6jfAnpWmzENA/wfrYRI/X9DTLoUkE4AsLw==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "6.0.0"
+        }
+      },
+      "Microsoft.Extensions.DependencyInjection.Abstractions": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "xlzi2IYREJH3/m6+lUrQlujzX8wDitm4QGnUu6kUXTQAWPuZY8i+ticFJbzfqaetLA6KR/rO6Ew/HuYD+bxifg=="
+      },
+      "Microsoft.Extensions.Logging": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "eIbyj40QDg1NDz0HBW0S5f3wrLVnKWnDJ/JtZ+yJDFnDj90VoPuoPmFkeaXrtu+0cKm5GRAwoDf+dBWXK0TUdg==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection": "6.0.0",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "6.0.0",
+          "Microsoft.Extensions.Logging.Abstractions": "6.0.0",
+          "Microsoft.Extensions.Options": "6.0.0"
+        }
+      },
+      "Microsoft.Extensions.Logging.Abstractions": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "/HggWBbTwy8TgebGSX5DBZ24ndhzi93sHUBDvP1IxbZD7FDokYzdAr6+vbWGjw2XAfR2EJ1sfKUotpjHnFWPxA=="
+      },
+      "Microsoft.Extensions.Options": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "dzXN0+V1AyjOe2xcJ86Qbo233KHuLEY0njf/P2Kw8SfJU+d45HNS2ctJdnEnrWbM9Ye2eFgaC5Mj9otRMU6IsQ==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "6.0.0",
+          "Microsoft.Extensions.Primitives": "6.0.0"
+        }
+      },
+      "Microsoft.Extensions.Primitives": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "9+PnzmQFfEFNR9J2aDTfJGGupShHjOuGw4VUv+JB044biSHrnmCIMD+mJHmb2H7YryrfBEXDurxQ47gJZdCKNQ=="
+      },
+      "Microsoft.Windows.EventTracing.BootPrefetch": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "DKUKeSHTKN4Yy0Hzhf3dsIBrVsK7XZBkEkLl6XtXQ0V3RMxbFw5PlaJbL5XQLmaHKhXuqyaNusaNJ/sq8UCJqg==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Cpu": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "XImupM0xLKA7bgCjSzw7Qb34s/KghTcLiuQV9tEmFQNLkPZJoxIt6B0ojsuixN3LLt1PKkDNUtZQ0nlb03lYGA==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Metadata": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Disk": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "7iypI2oJ0obrETiwICM5FazmTlns26D+5KAnqcyTjLST0YOvlEBODSHiCIcIhAr0kklvctgr8cYjlRrLDI1pmA==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Cpu": "1.12.10",
+          "Microsoft.Windows.EventTracing.Metadata": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Events": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "0jIj9cLuMJdY44zxVDUJT3qRo0Ghu/Gm5sYROoRFX2vbVQpscKxL2zDbEXyXwyJKFWL4EeCgDv0v6d0U0D/S4w==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.File": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "Rl8GRCpnf13YwO5uSozDsPwqa2wRgVfHM2xi/jn79U0YBP6hCTSKyDsyTcEX3Q+yWAKSD6dzRJYcIfkwRXMBJg==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Graphics": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "3r7R5HfenADaDm+eEXKFNsqyy5ILCgFMmBi/nHQjzwqKfb3wNPpEz6cMJCjtUX+4AwiQ593t6qoSad4S+BuUYw==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.HyperV": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "U3SDFL95HZknvZef2xTyvVJ5S2/47xo8eQjKlrEAdPVYWLDpc+CX78kvxg+Zm13kYvTG6qEFeasoPo+lA1wVWw==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Memory": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "dww1Ix4AtHnm+vpmzJ7fIBnJCP7dfDbxVN7OKeofn3uW6Jd6PHBNoPzCDlwM/KwX5IpH0OuH1+WKIYeZXCmFgQ==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Metadata": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Metadata": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "xSWE1HxljjlI4sdC09k2NOXNX6pdwcNx76rDEHuXyfTTrKuTIxpHia7k8lRcenPy8dRz2/eY+ZLK6gcYLwEiIQ==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Network": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "YY1x20EeTknTU1UEF4hac1A01n+dpvvkF1dGOdHOfi5rkF79c07nHm/lSVBTMGEbWXdbEszV7X3Fl8Z5GfYHbw==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Power": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "fDeBCUljhgEYZuiSh8Pf68pOoRUcSbzWQZWOp0KL6s38I5b5ytaQ/27Zw5niJ9h1gv+KGuCz0A8lx33BEUGlUw==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Metadata": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Processes": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "p2vZBrcZSoXDHAuwbx6f18wTrBxfB4sQ1dbov+DadrdM3Me0hGfVgrXtIiJLU6eyhQh9B5nuMLmTwddLSPi0CA==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Processing": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "wXEVCFySPKQLFPJiJWY09lBVNmM+PUTqTCZWLi34FPVrHV61XI1pw91TJzUib25vj7QbagqTAqZsovtRAwNjCg=="
+      },
+      "Microsoft.Windows.EventTracing.Processing.Community": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "0J3YH2hDDxfPnR8Q4ULodl8yHvk76fQWHzHHipTZQjSMnSB7+KPV/i+qqzjtINeedxXK595RVsVFuwWikGAujQ==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Processing.OutputRedirection": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "nqzw+jVhY5ezI5099WD4jCqDTqMGmIViePBABqqZOX4P65jquRWkz2CZ4xOnGeA2vprrSYCpxC2LZPJ5PCGhog==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Processing.Toolkit": {
+        "type": "Transitive",
+        "resolved": "1.11.0",
+        "contentHash": "I3AdOlbTG1E1/VlYPVlaxsuFstln6v3AM7miVXqjKLfl1vPbFnTqyGADD8mGRKIH/0VUYGtvrqeX33dn74P6Ww=="
+      },
+      "Microsoft.Windows.EventTracing.Regions": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "dJXOT9xH3kbBf+Vye08ouEuljBLC9kXZUDVVk2eCGQLfiHKcMtjqWy6QDEH20iYfzQ25UnZfH1VMQxPCErqoNg==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Events": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Registry": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "ZQG7ITJeC+/ue+YWg2/0Jxzhb5tVa3ah7rN9/zTbsiC1n9qHdn9hYJu0WYhEcB6dJRMtH+D7GIb6V9BVtzVBJQ==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.ScheduledTasks": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "8DbP+QawBrT6tsVvrnoRafAN62lDj3wwBEQsTTRY0agDhHwRc1GsPsHZhSxIHnDzz+haO9mOlNMDxm+M6Wug0w==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Services": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "ySNK8Sj/HSqybL5dXOBdGYv7ZOvZIlS8CuaDhmd56WwAm7ZDPDZlmYYsauZeSQERshVjSHAM9rCpjgF39oZLSw==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Metadata": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Syscalls": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "ZUWFUAvqiX/CQtCT+PGcg5pQIjiwfypfF6OlBRI438tBigqSK/i0laRa0tz1PUlZh/eirrpkwPiAZrbnfcIunQ==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Cpu": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.Utc": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "k3NnhQD1XSS483n55Iz8szwiE+yqWq/CvI8OQY4MPDS+Iaxcs5iA18lZhfgYPOn5MdwzFmiXK+avAsXV8UY+3A==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "Microsoft.Windows.EventTracing.WindowInFocus": {
+        "type": "Transitive",
+        "resolved": "1.12.10",
+        "contentHash": "ORnao3ZPcchTcvlOsRAKzfRE+g6hzSKWO2yHfHOhJ4/yZBiAF9Q6S1pQhKY7D2AuVmgm2H7rBvSacFgQQBXkSQ==",
+        "dependencies": {
+          "Microsoft.Windows.EventTracing.Processes": "1.12.10",
+          "Microsoft.Windows.EventTracing.Processing": "1.12.10"
+        }
+      },
+      "SQLitePCLRaw.bundle_e_sqlite3": {
+        "type": "Transitive",
+        "resolved": "2.1.13",
+        "contentHash": "NlDixlC7uHmo+ojXRgkNvN0tQtVGpLDZ3x2OpgNj+G07VHh5cXSszFDrAiC4BpUiPwkcaeuQkMV9WQ123xVtmQ==",
+        "dependencies": {
+          "SQLitePCLRaw.lib.e_sqlite3": "2.1.13",
+          "SQLitePCLRaw.provider.e_sqlite3": "2.1.13"
+        }
+      },
+      "SQLitePCLRaw.core": {
+        "type": "Transitive",
+        "resolved": "2.1.13",
+        "contentHash": "2joofoinuHBFs0nMX3nKuXgxpXryRkCOdM2Ua6HBqQLLy6IW+5f28ZI+HAvMyF8vG7XfNz/lwfBfE6V4juru8Q=="
+      },
+      "SQLitePCLRaw.lib.e_sqlite3": {
+        "type": "Transitive",
+        "resolved": "2.1.13",
+        "contentHash": "D2UAuiGxFYBqeRXjjjGgvJ5UQifzn6wefmSqeKU7XcNGKLbJRP6X7kcPZ6opOBJGdCIlgbSxTvDpBbLvsN594A=="
+      },
+      "SQLitePCLRaw.provider.e_sqlite3": {
+        "type": "Transitive",
+        "resolved": "2.1.13",
+        "contentHash": "ZU60dSqoSNRe49KcQDUmOVgdRtjITOssVXFtiISs+zJXDI4D2Sndwpn2NOtzDQNPu0ZAvpoLPQ+GLKv6iEZn8Q==",
+        "dependencies": {
+          "SQLitePCLRaw.core": "2.1.13"
+        }
+      },
+      "System.Reflection.TypeExtensions": {
+        "type": "Transitive",
+        "resolved": "4.7.0",
+        "contentHash": "VybpaOQQhqE6siHppMktjfGBw1GCwvCqiufqmP8F1nj7fTUNtW35LOEt3UZTEsECfo+ELAl/9o9nJx3U91i7vA=="
+      }
+    }
+  }
+}

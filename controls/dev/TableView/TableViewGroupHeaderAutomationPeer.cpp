@@ -7,6 +7,7 @@
 #include "TableViewGroupHeader.h"
 #include "TableViewGroupInfo.h"
 #include "TableView.h"
+#include "TableViewAutomationHelpers.h"
 
 #include "ResourceAccessor.h"
 
@@ -49,6 +50,28 @@ winrt::hstring TableViewGroupHeaderAutomationPeer::GetClassNameCore()
     return winrt::hstring{ L"TableViewGroupHeader" };
 }
 
+winrt::IVector<winrt::AutomationPeer> TableViewGroupHeaderAutomationPeer::GetChildrenCore()
+{
+    auto const children = __super::GetChildrenCore();
+    auto const header = GetHeader();
+    if (!children || !header)
+    {
+        return children;
+    }
+    // The chevron belongs to the container, not the group; ExpandCollapse already reports its state.
+    auto* const headerImpl = winrt::get_self<TableViewGroupHeader>(header);
+    auto filtered = winrt::single_threaded_vector<winrt::AutomationPeer>();
+    for (auto const& child : children)
+    {
+        auto const peer = child.try_as<winrt::FrameworkElementAutomationPeer>();
+        if (!peer || !headerImpl->IsExpanderPartInternal(peer.Owner()))
+        {
+            filtered.Append(child);
+        }
+    }
+    return filtered;
+}
+
 winrt::hstring TableViewGroupHeaderAutomationPeer::GetNameCore()
 {
     // Read from the live projection rather than the visual tree, so the name reflects current
@@ -60,22 +83,100 @@ winrt::hstring TableViewGroupHeaderAutomationPeer::GetNameCore()
     // being assembled here.
     if (auto const header = GetHeader())
     {
+        if (auto const name = winrt::AutomationProperties::GetName(header); !name.empty())
+        {
+            return name;
+        }
+        if (auto const label = GetLabeledBy())
+        {
+            if (auto const name = label.GetName(); !name.empty())
+            {
+                return name;
+            }
+        }
         if (auto const info = header.Content().try_as<winrt::TableViewGroupInfo>())
         {
-            auto const keyText = info.KeyText();
-            auto const countText = info.ItemCountText();
-            if (!keyText.empty() && !countText.empty())
+            if (auto const name = GroupInfoToName(info); !name.empty())
             {
-                return winrt::hstring{ std::wstring{ keyText } + L" " + std::wstring{ countText } };
-            }
-            if (!keyText.empty())
-            {
-                return keyText;
+                return name;
             }
         }
     }
 
     return __super::GetNameCore();
+}
+
+void TableViewGroupHeaderAutomationPeer::SetFocusCore()
+{
+    // Base peer focuses as Programmatic, which FocusManager coerces (e.g. to Pointer: no focus
+    // visual, and group-expansion focus restore skips it), hence explicit Keyboard.
+    if (auto const header = GetHeader())
+    {
+        if (header.Focus(winrt::FocusState::Keyboard))
+        {
+            return;
+        }
+    }
+
+    __super::SetFocusCore();
+}
+
+void TableViewGroupHeaderAutomationPeer::ShowContextMenuCore()
+{
+    Row(); // Reject a pooled header before the native owner-menu path can run.
+
+    __super::ShowContextMenuCore();
+}
+
+int32_t TableViewGroupHeaderAutomationPeer::GetLevelCore()
+{
+    // An app-set AutomationProperties.Level wins, as in the dxaml peers that compute this.
+    if (const auto provided = __super::GetLevelCore(); provided > 0)
+    {
+        return provided;
+    }
+
+    if (auto const owner = GetOwningTableView())
+    {
+        return winrt::get_self<TableView>(owner)->GetGroupedRowAutomationLevelInternal(TryGetRowIndex());
+    }
+    return 0;
+}
+
+int32_t TableViewGroupHeaderAutomationPeer::GetPositionInSetCore()
+{
+    const auto provided = __super::GetPositionInSetCore();
+    if (provided > 0)
+    {
+        return provided;
+    }
+
+    int32_t position = 0;
+    int32_t size = 0;
+    if (auto const owner = GetOwningTableView();
+        owner && winrt::get_self<TableView>(owner)->TryGetGroupHeaderSetInternal(TryGetRowIndex(), position, size))
+    {
+        return position;
+    }
+    return provided;
+}
+
+int32_t TableViewGroupHeaderAutomationPeer::GetSizeOfSetCore()
+{
+    const auto provided = __super::GetSizeOfSetCore();
+    if (provided > 0)
+    {
+        return provided;
+    }
+
+    int32_t position = 0;
+    int32_t size = 0;
+    if (auto const owner = GetOwningTableView();
+        owner && winrt::get_self<TableView>(owner)->TryGetGroupHeaderSetInternal(TryGetRowIndex(), position, size))
+    {
+        return size;
+    }
+    return provided;
 }
 
 void TableViewGroupHeaderAutomationPeer::RaiseExpandCollapseAutomationEvent(
@@ -94,6 +195,7 @@ void TableViewGroupHeaderAutomationPeer::RaiseExpandCollapseAutomationEvent(
 
     try
     {
+        // Raised on this peer so the framework finds the window, then routes it to the EventsSource.
         RaisePropertyChangedEvent(
             winrt::ExpandCollapsePatternIdentifiers::ExpandCollapseStateProperty(),
             box_value(oldState),
@@ -134,10 +236,7 @@ void TableViewGroupHeaderAutomationPeer::SetExpansion(bool expand)
     // and silently no-ops.
     if (auto const owner = winrt::get_self<TableViewGroupHeader>(header)->GetOwningTableView())
     {
-        // CARVE-OUT: TableView::SetGroupExpansion lives in TableView_Grouping.cpp, which this
-        // review branch does not carry. Restore this line when the grouping stack lands.
-        // winrt::get_self<TableView>(owner)->SetGroupExpansion(header, expand);
-        owner;
+        winrt::get_self<TableView>(owner)->SetGroupExpansion(header, expand);
     }
 }
 
@@ -165,24 +264,31 @@ winrt::TableView TableViewGroupHeaderAutomationPeer::GetOwningTableView() const
     return nullptr;
 }
 
-// The band occupies one grid row and spans every visible column -- the merged-cell shape that
-// TableViewAutomationPeer::GetItem reports for a header row.
-int32_t TableViewGroupHeaderAutomationPeer::Row()
+int32_t TableViewGroupHeaderAutomationPeer::TryGetRowIndex() const
 {
     if (auto const header = GetHeader())
     {
         if (auto const owner = GetOwningTableView())
         {
-            // CARVE-OUT: TableView::GetRowsRepeaterForPeer lives on the feature branch. Restore
-            // this block when the grouping stack lands; until then the row index is unknown.
-            // if (auto const repeater = winrt::get_self<TableView>(owner)->GetRowsRepeaterForPeer())
-            // {
-            //     return repeater.GetElementIndex(header);
-            // }
-            owner;
+            if (auto const repeater = winrt::get_self<TableView>(owner)->GetRowsRepeaterForPeer())
+            {
+                return repeater.GetElementIndex(header);
+            }
         }
     }
     return -1;
+}
+
+// The band occupies one grid row and spans every visible column -- the merged-cell shape that
+// TableViewAutomationPeer::GetItem reports for a header row.
+int32_t TableViewGroupHeaderAutomationPeer::Row()
+{
+    if (const auto index = TryGetRowIndex(); index >= 0)
+    {
+        return index;
+    }
+    // A recycled header has no row; -1 would read as a real coordinate.
+    ThrowElementNotAvailable();
 }
 
 int32_t TableViewGroupHeaderAutomationPeer::Column()

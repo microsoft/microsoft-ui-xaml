@@ -223,9 +223,10 @@ void LoadedImageSurfaceTests::CreateFromUriWithSizeAndAtlasHint()
     RunOnUIThread([&]()
     {
         LOG_OUTPUT(L"Setting atlas hint");
-        xaml::Window^ xamlWindow = xaml::Window::Current;
-        xaml::IWindowPrivate^ windowPrivate = dynamic_cast<xaml::IWindowPrivate^>(xamlWindow);
-        windowPrivate->SetAtlasSizeHint(256, 256);
+        // Window::Current is null in WPF hosting, and atlas size hints are not supported for islands.
+        //xaml::Window^ xamlWindow = xaml::Window::Current;
+        //xaml::IWindowPrivate^ windowPrivate = dynamic_cast<xaml::IWindowPrivate^>(xamlWindow);
+        //windowPrivate->SetAtlasSizeHint(256, 256);
     });
 
     auto exitGuard = wil::scope_exit([&]
@@ -679,6 +680,38 @@ void LoadedImageSurfaceTests::NonExistingUri()
     });
 
     verifier->WaitLoaded();
+
+    // Nothing was decoded, so the surface reports an empty decoded size. (The initial values are a non-empty sentinel.)
+    ::Windows::Foundation::Size decodedPhysicalSize(7, 7);
+    ::Windows::Foundation::Size decodedSize(7, 7);
+    HRESULT physicalHr = E_PENDING;
+    HRESULT logicalHr = E_PENDING;
+    RunOnUIThread([&]()
+    {
+        try
+        {
+            decodedPhysicalSize = verifier->GetSurface()->DecodedPhysicalSize;
+            physicalHr = S_OK;
+        }
+        catch (Platform::Exception^ e)
+        {
+            physicalHr = e->HResult;
+        }
+        try
+        {
+            decodedSize = verifier->GetSurface()->DecodedSize;
+            logicalHr = S_OK;
+        }
+        catch (Platform::Exception^ e)
+        {
+            logicalHr = e->HResult;
+        }
+    });
+    LOG_OUTPUT(L"DecodedPhysicalSize 0x%08x %.1fx%.1f, DecodedSize 0x%08x %.1fx%.1f", physicalHr, decodedPhysicalSize.Width, decodedPhysicalSize.Height, logicalHr, decodedSize.Width, decodedSize.Height);
+    VERIFY_ARE_EQUAL(S_OK, physicalHr);
+    VERIFY_ARE_EQUAL(S_OK, logicalHr);
+    VERIFY_ARE_EQUAL(::Windows::Foundation::Size(0, 0), decodedPhysicalSize);
+    VERIFY_ARE_EQUAL(::Windows::Foundation::Size(0, 0), decodedSize);
 }
 
 void LoadedImageSurfaceTests::InvalidFormatFromUri()
@@ -1446,7 +1479,12 @@ void LoadedImageSurfaceTests::LoadAfterDeviceLostOnStartup()
     const auto& wh = TestServices::WindowHelper;
     const auto& u = TestServices::Utilities;
 
-    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+    WUCRenderingScopeGuard guard(
+        DCompRendering::WUCCompleteSynchronousCompTree,
+        true /* resizeWindow */,
+        true /* injectMockDComp */,
+        false /* resetDevice */,
+        false /* resetWindowContent */);
     wh->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 2.0f);
 
     std::shared_ptr<LoadedImageSurfaceVerifier> verifier;
@@ -1488,6 +1526,9 @@ void LoadedImageSurfaceTests::LoadAfterDeviceLostOnStartup()
         wh->ResumeNewDispatchForTest();
     });
 
+    LOG_OUTPUT(L"> Processing device lost.");
+    wh->SynchronouslyTickUIThread(1);
+
     LOG_OUTPUT(L"> Adding LoadedImageSurface to tree.");
     verifier->PutToXamlTree();
 
@@ -1497,4 +1538,3 @@ void LoadedImageSurfaceTests::LoadAfterDeviceLostOnStartup()
     wh->WaitForIdle();
     u->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);
 }
-

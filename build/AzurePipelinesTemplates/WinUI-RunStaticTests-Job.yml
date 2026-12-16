@@ -31,26 +31,76 @@ jobs:
       gci env:* | sort-object name
     displayName: Display build machine environment variable
 
-  # Authenticate to NuGet feeds used by this pipeline (WinUI.Dependencies has nuget.org as an upstream source,
-  # so public releases are available through it without direct nuget.org access)
+  # Fork PRs must not authenticate to private package feeds.
   - task: NuGetAuthenticate@1
-    displayName: 'NuGet Authenticate'
+    displayName: 'Authenticate to WinUI.Dependencies'
+    condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
+
+  # Write a temporary nuget.config pointing at the authenticated WinUI.Dependencies feed
+  # (which proxies nuget.org upstream). Writing it via config rather than passing -Source
+  # directly on the command line avoids exposing the secret URI on the CLI and trims any
+  # stray whitespace/control characters that nuget.exe rejects on -Source.
+  - powershell: |
+      $ErrorActionPreference = 'Stop'
+      $feedUri = $env:WinUILKGDependenciesFeedUri
+      if ($null -ne $feedUri) {
+        $feedUri = $feedUri.Trim().Trim([char]0xFEFF)
+      }
+      [Uri]$parsedUri = $null
+      if ([string]::IsNullOrWhiteSpace($feedUri) -or
+          -not [Uri]::TryCreate($feedUri, [UriKind]::Absolute, [ref]$parsedUri) -or
+          $parsedUri.Scheme -ne 'https') {
+        throw "WinUILKGDependenciesFeedUri is missing or not a valid HTTPS URI."
+      }
+      $configDir = "$(Agent.TempDirectory)\WinUI-RunStaticTests-Job"
+      New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+      $configPath = Join-Path $configDir "nuget.config"
+      $escapedUri = [System.Security.SecurityElement]::Escape($feedUri)
+      $xml = @"
+      <?xml version="1.0" encoding="utf-8"?>
+      <configuration>
+        <fallbackPackageFolders>
+          <clear />
+        </fallbackPackageFolders>
+        <disabledPackageSources>
+          <clear />
+        </disabledPackageSources>
+        <packageSources>
+          <clear />
+          <add key="WinUI.Dependencies" value="$escapedUri" />
+        </packageSources>
+      </configuration>
+      "@
+      [System.IO.File]::WriteAllText($configPath, $xml, [System.Text.UTF8Encoding]::new($false))
+    displayName: 'Prepare authenticated NuGet config'
+    condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
+    env:
+      WinUILKGDependenciesFeedUri: $(WinUILKGDependenciesFeedUri)
 
   # In this pipeline configuration, 'NuGetCommand' is ambiguous so the specific task guid must be used instead
   # See known NuGet task issue notes.
-  # The latest public release is resolved via the WinUI.Dependencies feed (which has nuget.org as an upstream)
-  # The package is installed into a temp directory to ensure it doesn't get used elsewhere for a build
+  # Install the latest public release from the authenticated WinUI.Dependencies feed
+  # (which proxies nuget.org upstream). Using the unauthenticated public feed in nuget.config
+  # fails with HTTP 401 when a newly published upstream package has not yet been ingested there.
   - task: NuGetCommand@2
     displayName: 'NuGet install Microsoft.WindowsAppSDK'
+    condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
+    retryCountOnTaskFailure: 3
     inputs:
       command: 'custom'
-      arguments: 'install Microsoft.WindowsAppSDK -OutputDirectory $(packagesDir) -ConfigFile $(Build.SourcesDirectory)\nuget.config'
+      arguments: 'install Microsoft.WindowsAppSDK -OutputDirectory $(packagesDir) -ConfigFile $(Agent.TempDirectory)\WinUI-RunStaticTests-Job\nuget.config -NoCache -NonInteractive'
 
-  - task: NuGetCommand@2
-    displayName: 'NuGet install WinMDVersionVerifyLcr'
+  - task: DownloadPackage@1
+    displayName: 'Download latest WinMDVersionVerifyLcr'
+    condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
+    retryCountOnTaskFailure: 2
     inputs:
-      command: 'custom'
-      arguments: 'install WinMDVersionVerifyLcr -OutputDirectory $(packagesDir) -ConfigFile $(Build.SourcesDirectory)\nuget.config'
+      packageType: 'nuget'
+      feed: 'WinUI.Dependencies'
+      definition: 'WinMDVersionVerifyLcr'
+      version: 'latest'
+      extract: true
+      downloadPath: '$(packagesDir)\WinMDVersionVerifyLcr'
 
   - template: WinUI-DownloadPipelineArtifacts-Steps.yml
     parameters:
@@ -61,8 +111,14 @@ jobs:
 
   - task: powershell@2
     displayName: 'Run WinMD Compat Test'
+    condition: and(succeeded(), ne(variables['System.PullRequest.IsFork'], 'True'))
     inputs:
       targetType: filePath
       filePath: $(Build.SourcesDirectory)\build\PipelineScripts\VerifyWinMDCompat.ps1
       arguments: -WinMDPath '$(artifactsDir)\packaging\Release\lib\uap10.0' -PackagesDirectory '$(packagesDir)' -isRelease:$${{ parameters.MUXFinalRelease }}
       pwsh: true
+
+  - powershell: |
+      Write-Host "WinMD compatibility validation is not available for fork PRs."
+    displayName: 'Skip WinMD compatibility validation'
+    condition: and(succeeded(), eq(variables['System.PullRequest.IsFork'], 'True'))

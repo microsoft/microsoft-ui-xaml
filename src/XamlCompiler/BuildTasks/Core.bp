@@ -19,7 +19,6 @@ namespace XAMLCompiler.BuildTasks.Core {
         f`Microsoft/Xaml/XamlCompiler/BoundEventAssignment.cs`,
         f`Microsoft/Xaml/XamlCompiler/BoundPropertyAssignment.cs`,
         f`Microsoft/Xaml/XamlCompiler/BoundLoadAssignment.cs`,
-        f`Microsoft/Xaml/XamlCompiler/ContractVersion.cs`,
         f`Microsoft/Xaml/XamlCompiler/CreateFromStringMethod.cs`,
         f`Microsoft/Xaml/XamlCompiler/DataTypeAssignment.cs`,
         f`Microsoft/Xaml/XamlCompiler/DeferLoadStrategy.cs`,
@@ -148,7 +147,6 @@ namespace XAMLCompiler.BuildTasks.Core {
         f`Microsoft/Lmr/ReflectionAdds/AssemblyProxy.cs`,
         f`Microsoft/Lmr/ReflectionAdds/ConstructorInfoProxy.cs`,
         f`Microsoft/Lmr/ReflectionAdds/CorElementType.cs`,
-        f`Microsoft/Lmr/ReflectionAdds/DebugHelpers.cs`,
         f`Microsoft/Lmr/ReflectionAdds/ExtraAPIs.cs`,
         f`Microsoft/Lmr/ReflectionAdds/IMutableTypeUniverse.cs`,
         f`Microsoft/Lmr/ReflectionAdds/ITypeProxy.cs`,
@@ -207,6 +205,7 @@ namespace XAMLCompiler.BuildTasks.Core {
         f`Microsoft/Xaml/XamlCompiler/ForwardDeclaringNamespace.cs`,
         f`Microsoft/Xaml/XamlCompiler/TypeGenInfo.cs`,
         f`Microsoft/Xaml/XamlCompiler/XamlProjectInfo.cs`,
+        f`Microsoft/Xaml/XamlCompiler/UnionTypeSupport.cs`,
         f`Microsoft/Xaml/XamlCompiler/XamlAppInfo.cs`,
         f`Microsoft/Xaml/XamlCompiler/XamlFileCodeInfo.cs`,
         f`Microsoft/Xaml/XamlCompiler/TypeForCodeGen.cs`,
@@ -242,6 +241,7 @@ namespace XAMLCompiler.BuildTasks.Core {
         f`Utilities/CodeMarkerEvent.cs`,
         f`Utilities/StringExtensions.cs`,
         f`Utilities/XamlTypeExtensions.cs`,
+        f`Utilities/WellKnownPublicKeyTokens.cs`,
         f`XamlCompilerReflectionHelper.cs`,
     ];
 }

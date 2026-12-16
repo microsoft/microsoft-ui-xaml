@@ -13,6 +13,7 @@
 #include "InkToolbarMenuButtonAutomationPeer.h"
 #include "InkToolbar.h"
 #include "InkToolbarTrace.h"
+#include "InkToolbarFlyoutHelper.h"
 
 InkToolbarMenuButton::InkToolbarMenuButton()
 {
@@ -22,16 +23,9 @@ InkToolbarMenuButton::InkToolbarMenuButton()
     auto flyout = winrt::Flyout{};
     flyout.ShouldConstrainToRootBounds(false);
 
-    if (auto resources = Resources())
-    {
-        if (resources.HasKey(winrt::box_value(L"InkToolbarFlyoutStyle")))
-        {
-            if (auto style = resources.Lookup(winrt::box_value(L"InkToolbarFlyoutStyle")).try_as<winrt::Style>())
-            {
-                flyout.FlyoutPresenterStyle(style);
-            }
-        }
-    }
+    // The keyed InkToolbarFlyoutStyle in generic.xaml is not reachable from the button's resources, so
+    // apply the equivalent (zero-padding) presenter style in code to match WinUI 2 flyout padding.
+    ApplyInkToolbarFlyoutStyle(flyout);
 
     winrt::FlyoutBase::SetAttachedFlyout(*this, flyout);
 }
@@ -54,6 +48,8 @@ void InkToolbarMenuButton::OnApplyTemplate()
         if (auto flyout = winrt::FlyoutBase::GetAttachedFlyout(*this))
         {
             winrt::AutomationProperties::SetName(flyout, flyoutName);
+            // The measuring-tools list is not a dialog; as one, Narrator reads its whole content on open.
+            winrt::AutomationProperties::SetIsDialog(flyout, false);
         }
     }
 
@@ -167,19 +163,55 @@ bool InkToolbarMenuButton::HasL3()
 
 bool InkToolbarMenuButton::IsL3Open()
 {
-    // Container-side open tracking is restored when InkToolbar_Partial is ported; report closed here.
+    if (auto toolbar = GetParentInkToolbar())
+    {
+        return winrt::get_self<InkToolbar>(toolbar)->IsL3Open(*this);
+    }
     return false;
 }
 
 void InkToolbarMenuButton::OpenL3()
 {
+    // Route through the toolbar so the stencil L3 content is built and the open flyout is tracked.
+    if (auto toolbar = GetParentInkToolbar())
+    {
+        winrt::get_self<InkToolbar>(toolbar)->OpenL3(*this);
+        return;
+    }
     winrt::FlyoutBase::ShowAttachedFlyout(*this);
 }
 
 void InkToolbarMenuButton::CloseL3()
 {
+    if (auto toolbar = GetParentInkToolbar())
+    {
+        winrt::get_self<InkToolbar>(toolbar)->CloseL3(*this);
+        return;
+    }
     if (auto flyout = winrt::FlyoutBase::GetAttachedFlyout(*this))
     {
         flyout.Hide();
     }
+}
+
+// A click on an active stencil button that has two stencils opens the dropdown instead of turning the
+// stencil off (UWP pointer behavior, kept). UIA Toggle must change ToggleState, so it sets
+// InkToolbar.IsStencilButtonChecked directly, which shows the last stencil or hides all of them.
+void InkToolbarMenuButton::ToggleFromAutomation(bool turnOn)
+{
+    auto toolbar = GetParentInkToolbar();
+    if (!toolbar)
+    {
+        return;
+    }
+    if (MenuKind() != winrt::InkToolbarMenuKind::Stencil)
+    {
+        winrt::get_self<InkToolbar>(toolbar)->ExecuteMenuAction(*this, true /* isNormalActivation */);
+        return;
+    }
+    if (!turnOn)
+    {
+        CloseL3();
+    }
+    toolbar.IsStencilButtonChecked(turnOn);
 }

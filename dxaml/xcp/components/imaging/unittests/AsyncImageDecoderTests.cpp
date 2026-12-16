@@ -21,6 +21,9 @@
 // base
 #include <weakref_ptr.h>
 
+#include <chrono>
+#include <mutex>
+
 class TestImageDecodeCallback : public IImageDecodeCallback
 {
 public:
@@ -34,6 +37,41 @@ public:
     {
         return onDecode(spResponse);
     }
+};
+
+// Wraps a real IImageDecoder to override the reported per-frame delay so playing-state
+// tests exercise real timer scheduling/cancellation without racing a short GIF delay.
+class DelayOverrideImageDecoder : public IImageDecoder
+{
+public:
+    DelayOverrideImageDecoder(
+        std::unique_ptr<IImageDecoder> spInnerDecoder,
+        std::chrono::milliseconds frameDelayOverride)
+        : m_spInnerDecoder(std::move(spInnerDecoder))
+        , m_frameDelayOverride(frameDelayOverride)
+    {
+    }
+
+    _Check_return_ HRESULT DecodeFrame(
+        _In_ EncodedImageData& encodedImageData,
+        _In_ const ImageDecodeParams& decodeParams,
+        int frameIndex,
+        _Out_ wrl::ComPtr<IWICBitmapSource>& bitmapSource,
+        _Out_ std::chrono::milliseconds& frameDelay) override
+    {
+        IFC_RETURN(m_spInnerDecoder->DecodeFrame(
+            encodedImageData,
+            decodeParams,
+            frameIndex,
+            bitmapSource,
+            frameDelay));
+        frameDelay = m_frameDelayOverride;
+        return S_OK;
+    }
+
+private:
+    std::unique_ptr<IImageDecoder> m_spInnerDecoder;
+    std::chrono::milliseconds m_frameDelayOverride;
 };
 
 
@@ -106,48 +144,71 @@ void AsyncImageDecoderTests::ChangeDecodeSizeStatic()
 
 void AsyncImageDecoderTests::ChangeDecodeSizeAnimatedPlaying()
 {
-    // We need to replace decode params between the first and the second frames so that the second frame is decoded into the new size.
-    // This test is time sensitive since there is no wait to tell the decoder to wait after the first frame.
-    // We assume the delay between frames is long enough to reliably validate the first frame and then update the decode params.
+    // Replace decode params between the first and second frames so the second frame is decoded into the new size.
+    // Override the GIF frame delay to keep the animation in the playing state (with a live present timer)
+    // without racing the 400ms GIF delay under load.
 
     auto fileName = GetImageResourcesPath() + L"animatedgif\\08bS4.gif";
     auto spEncodedImageData = GetFileEncodedData(fileName);
     auto spDecodeCallback = make_xref<TestImageDecodeCallback>();
 
-    auto onDecodeEvent = std::make_shared<Microsoft::UI::Xaml::Tests::Common::Event>();
-    xref_ptr<OfferableSoftwareBitmap> decodedSurface;
-
-    spDecodeCallback->onDecode = [onDecodeEvent, &decodedSurface](const xref_ptr<IImageAvailableResponse>& spResponse)
+    struct DecodeCallbackState
     {
-        VERIFY_SUCCEEDED(spResponse->GetDecodingResult());
-        VERIFY_ARE_NOT_EQUAL(nullptr, spResponse->GetSurface());
-        decodedSurface = spResponse->GetSurface();
-        onDecodeEvent->Set();
+        std::mutex mutex;
+        Microsoft::UI::Xaml::Tests::Common::Event onDecodeEvent;
+        HRESULT decodingResult = E_PENDING;
+        xref_ptr<OfferableSoftwareBitmap> decodedSurface;
+    };
+
+    auto callbackState = std::make_shared<DecodeCallbackState>();
+
+    spDecodeCallback->onDecode = [callbackState](const xref_ptr<IImageAvailableResponse>& spResponse)
+    {
+        std::lock_guard<std::mutex> lock(callbackState->mutex);
+        callbackState->decodingResult = spResponse->GetDecodingResult();
+        callbackState->decodedSurface = spResponse->GetSurface();
+        callbackState->onDecodeEvent.Set();
         return S_OK;
     };
 
+    auto waitAndTakeDecodedSurface = [&callbackState]()
+    {
+        callbackState->onDecodeEvent.WaitForDefault();
+        HRESULT decodingResult = E_FAIL;
+        xref_ptr<OfferableSoftwareBitmap> surface;
+        {
+            std::lock_guard<std::mutex> lock(callbackState->mutex);
+            decodingResult = callbackState->decodingResult;
+            surface = callbackState->decodedSurface;
+            callbackState->onDecodeEvent.Reset();
+        }
+        VERIFY_SUCCEEDED(decodingResult);
+        VERIFY_ARE_NOT_EQUAL(nullptr, surface);
+        return surface;
+    };
+
     auto spAsyncDecoder = std::make_unique<AsyncImageDecoder>(
-        WicService::GetInstance().CreateDefaultDecoder(spEncodedImageData->GetMetadata()),
+        std::make_unique<DelayOverrideImageDecoder>(
+            WicService::GetInstance().CreateDefaultDecoder(spEncodedImageData->GetMetadata()),
+            std::chrono::minutes(10)),
         std::move(spEncodedImageData),
         true /* isAutoPlay */,
         xref::get_weakref(spDecodeCallback));
 
     VERIFY_SUCCEEDED(spAsyncDecoder->SetDecodeParams(make_xref<ImageDecodeParams>(pixelColor32bpp_A8R8G8B8, 0, 0, false, 0 /* imageId */, xstring_ptr::EmptyString()), 0));
-    onDecodeEvent->WaitForDefault();
+    auto firstFrameSurface = waitAndTakeDecodedSurface();
     VERIFY_IS_TRUE(ValidateImageCrc(
-        decodedSurface,
+        firstFrameSurface,
         L"AsyncImageDecoderTests_ChangeDecodeSizeAnimatedPlaying_natural",
         0x2e040a5c));
-
-    onDecodeEvent->Reset();
 
     // expect the new decode event after each SetDecodeParams
     VERIFY_SUCCEEDED(spAsyncDecoder->SetDecodeParams(make_xref<ImageDecodeParams>(pixelColor32bpp_A8R8G8B8, 16, 16, false, 0 /* imageId */, xstring_ptr::EmptyString()), 0));
 
     // Expect the scaled down version of the second frame
-    onDecodeEvent->WaitForDefault();
+    auto secondFrameSurface = waitAndTakeDecodedSurface();
     VERIFY_IS_TRUE(ValidateImageCrc(
-        decodedSurface,
+        secondFrameSurface,
         L"AsyncImageDecoderTests_ChangeDecodeSizeAnimatedPlaying_16x16",
         0xc1750cdd));
 }
@@ -194,6 +255,42 @@ void AsyncImageDecoderTests::ChangeDecodeSizeAnimatedStopped()
         decodedSurface,
         L"AsyncImageDecoderTests_ChangeDecodeSizeAnimatedStopped_16x16",
         0x7d7e5b0d));
+}
+
+void AsyncImageDecoderTests::CleanupDeviceRelatedResourcesBeforeDecodeStarts()
+{
+    auto fileName = GetImageResourcesPath() + L"Smiley.bmp";
+    auto spEncodedImageData = GetFileEncodedData(fileName);
+    auto spDecodeCallback = make_xref<TestImageDecodeCallback>();
+
+    auto onDecodeEvent = std::make_shared<Microsoft::UI::Xaml::Tests::Common::Event>();
+    xref_ptr<OfferableSoftwareBitmap> decodedSurface;
+
+    spDecodeCallback->onDecode = [onDecodeEvent, &decodedSurface](const xref_ptr<IImageAvailableResponse>& spResponse)
+    {
+        VERIFY_SUCCEEDED(spResponse->GetDecodingResult());
+        VERIFY_ARE_NOT_EQUAL(nullptr, spResponse->GetSurface());
+        decodedSurface = spResponse->GetSurface();
+        onDecodeEvent->Set();
+        return S_OK;
+    };
+
+    auto spAsyncDecoder = std::make_unique<AsyncImageDecoder>(
+        WicService::GetInstance().CreateDefaultDecoder(spEncodedImageData->GetMetadata()),
+        std::move(spEncodedImageData),
+        false /* isAutoPlay */,
+        xref::get_weakref(spDecodeCallback));
+
+    // Device-loss cleanup can run before the thread pool starts the queued decode; that decode must still be presented.
+    // Verify after cleanup so the logging doesn't give the decode a head start.
+    const HRESULT hr = spAsyncDecoder->SetDecodeParams(make_xref<ImageDecodeParams>(pixelColor32bpp_A8R8G8B8, 0, 0, false, 0 /* imageId */, xstring_ptr::EmptyString()), 0);
+    spAsyncDecoder->CleanupDeviceRelatedResources();
+    VERIFY_SUCCEEDED(hr);
+    onDecodeEvent->WaitForDefault();
+    VERIFY_IS_TRUE(ValidateImageCrc(
+        decodedSurface,
+        L"AsyncImageDecoderTests_CleanupDeviceRelatedResourcesBeforeDecodeStarts",
+        0x92ad67b6));
 }
 
 

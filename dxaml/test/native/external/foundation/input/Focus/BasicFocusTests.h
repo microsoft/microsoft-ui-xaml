@@ -76,7 +76,7 @@ namespace Microsoft::UI::Xaml::Tests {
             BEGIN_TEST_METHOD(TabStopWrapsFocusForListView)
                 TEST_METHOD_PROPERTY(L"Description", L"Hitting tab on the last focused element on a page should wrap focus to the first element.")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Focus state mismatch after first run
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(FireEventWhenFocusedElementLeavesTree)
@@ -87,20 +87,19 @@ namespace Microsoft::UI::Xaml::Tests {
             BEGIN_TEST_METHOD(ValidateFocusApisWithInvalidSearchRootInUAP)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates TryMoveFocus and FindNextElement with FindElementOptions with invalid SearchRoot works fine in UAP")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP") 
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(FindNextFocusableElementReturnsCorrectElement)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies that calling FindNextFocusableElement returns the appropriate element")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP") // FindNextFocusableElement is only useful in UAP hosting mode, and so is deprecated.
-                                                              // Please use FindNextElement with a search root set to XamlRoot.Content instead.
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(FindNextFocusableElementForUIElement)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies that calling FindNextFocusableElement returns the appropriate element, UIElement variant")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CannotSetRichTextBlockOverflowAsTabStop)
@@ -111,7 +110,7 @@ namespace Microsoft::UI::Xaml::Tests {
             BEGIN_TEST_METHOD(FindNextElementReturnsDependencyObject)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies that calling FindNextElement will return a DependencyObject element")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(FireEventWhenFocusedElementChangesState)
@@ -128,12 +127,12 @@ namespace Microsoft::UI::Xaml::Tests {
             BEGIN_TEST_METHOD(VerifyShiftTabWhenOnceTabNavigationSet)
                 TEST_METHOD_PROPERTY(L"Description", L"When TabNavigation is set to Once, verify that pressing shift+tab functions correctly")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF") 
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyShiftTabWithNavigationOnceWithNestedButtons)
                 TEST_METHOD_PROPERTY(L"Description", L"When TabNavigation is set to Once, verify that pressing shift+tab honors the setting for nested elements")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF") 
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyCyclingWithTabIndexWhenTabNavigationSet)
@@ -157,7 +156,7 @@ namespace Microsoft::UI::Xaml::Tests {
                 TEST_CLASS_PROPERTY(L"IsolationLevel", L"Method") //We need to wait for CoreWindowActivated event
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Event timed out
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(DoNotSetFocusOnElementWithCollapsedParent)
@@ -171,7 +170,7 @@ namespace Microsoft::UI::Xaml::Tests {
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
                 TEST_METHOD_PROPERTY(L"Ignore", L"True")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Event times out
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")   // Event times out
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 
@@ -189,6 +188,56 @@ namespace Microsoft::UI::Xaml::Tests {
 
             BEGIN_TEST_METHOD(VerifyFocusMoveAfterLeavingTree)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify the correct element gets focus after the focused element leaves the tree.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(LegacyNoRootFocusApisSearchHiddenCoreWindowRoot)
+                TEST_METHOD_PROPERTY(L"Description", L"In islands, the XamlRoot-less GetFocusedElement/FindFirstFocusableElement(null)/FindLastFocusableElement(null) succeed and return null, while the XamlRoot/scope overloads return the focused, first and last elements.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TryMoveFocusAsyncWithoutOptionsFailsInIslands)
+                TEST_METHOD_PROPERTY(L"Description", L"In islands, TryMoveFocusAsync(direction) and TryMoveFocus(direction) without options fail with E_UNEXPECTED without raising GettingFocus or moving focus; TryMoveFocus with SearchRoot=XamlRoot.Content moves focus.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(FocusApisRejectDirectionForNonRootSearchRoot)
+                TEST_METHOD_PROPERTY(L"Description", L"FindNextElement/TryMoveFocus reject Next/Previous/None with E_INVALIDARG when SearchRoot is not XamlRoot.Content, and FindNextElement rejects None even with XamlRoot.Content; root and inner-scope controls return the expected elements.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollapsingFocusedElementMovesFocusToNextOrFirstElement)
+                TEST_METHOD_PROPERTY(L"Description", L"Collapsing a focused button proposes the next button; collapsing the last one proposes the control hosting the first focusable Hyperlink, and a FocusedElementRemoved redirect to that Hyperlink focuses it with the original FocusState.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TabCyclesWhenFocusedElementIsCycleScope)
+                TEST_METHOD_PROPERTY(L"Description", L"Tab on the last tab stop keeps focus on it when that element itself has TabFocusNavigation=Cycle; with Local, Tab leaves it and wraps to the first button.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ShiftTabCyclesInsideFocusableCycleContainer)
+                TEST_METHOD_PROPERTY(L"Description", L"Shift+Tab from the first child of a focusable TabFocusNavigation=Cycle container moves to its last child; with Local, it moves to the container itself.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(RedirectToNonInteractionFocusableCancelsPointerFocus)
+                TEST_METHOD_PROPERTY(L"Description", L"A GettingFocus redirect to an AllowFocusOnInteraction=False element cancels a Pointer focus change, while the same redirect with Keyboard state, or to an interaction-focusable element with Pointer state, moves focus.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(WindowRefocusWithGamepadLastInputUsesKeyboardState)
+                TEST_METHOD_PROPERTY(L"Description", L"When the window regains focus with nothing focused, the first focusable element gets initial focus with GettingFocus state Keyboard if the last input was gamepad, and Programmatic (coerced to Pointer) if it was mouse.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(OnceModeRootIsSingleTabStopThroughInnerPanel)
+                TEST_METHOD_PROPERTY(L"Description", L"With TabFocusNavigation=Once on the island content and the buttons inside a plain inner StackPanel, FindNextElement(Next) from the first button and FindNextElement(Previous) from the last button with SearchRoot=XamlRoot.Content return that same button, without moving focus; with the default navigation they return the other button.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(LosingFocusHandlerCanMoveFocusDuringWindowDeactivation)
+                TEST_METHOD_PROPERTY(L"Description", L"When the window loses focus, the focused element gets one LosingFocus with no new element and the Unfocused state; if its handler focuses another element, that Focus call succeeds, the deactivation LostFocus is raised on the newly focused element and it stays focused while the original element is unfocused; without the handler change LostFocus is raised on the original element, which stays focused.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
         private:

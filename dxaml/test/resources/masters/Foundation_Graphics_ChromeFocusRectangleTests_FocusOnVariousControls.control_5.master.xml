@@ -71,7 +71,7 @@
                             </Mask>
                           </MaskBrush>
                         </wucSpriteVisual>
-                        <wucSpriteVisual SizeX="75" SizeY="10" BorderMode="Hard" OffsetX="29" OffsetY="11" OffsetZ="0">
+                        <wucSpriteVisual SizeX="77" SizeY="12" BorderMode="Hard" OffsetX="28" OffsetY="10" OffsetZ="0">
                           <MaskBrush>
                             <Source>
                               <ColorBrush Color="#ffffffff" />
@@ -80,13 +80,6 @@
                               <SurfaceBrush Stretch="Fill" Transform="Identity" />
                             </Mask>
                           </MaskBrush>
-                        </wucSpriteVisual>
-                        <wucSpriteVisual SizeX="120" SizeY="32" BorderMode="Soft">
-                          <NineGridBrush LeftInset="4" TopInset="4" RightInset="4" BottomInset="4" isCenterHollow="True">
-                            <Source>
-                              <ColorBrush Color="Argb {0, 1, 1, 1}" />
-                            </Source>
-                          </NineGridBrush>
                         </wucSpriteVisual>
                       </Visual>
                     </Visual>

@@ -95,7 +95,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(ValidateTraverseRadioButtonGroupByKeyboard)
             TEST_METHOD_PROPERTY(L"Description", L"Validates traversing through a named group of RadioButtons with keyboard input.")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP") // WPF_HOSTING_MODE_FAILURE - up/down arrow keys don't seem to have an effect
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanInteractWithRadioButtonsOnAPage)
@@ -112,6 +112,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(SelectionPatternShouldInvokeClick)
             TEST_METHOD_PROPERTY(L"Description", L"RadioButtonAutomationPeer.Selection should invoke the Click event")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectionItemProviderContract)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that ISelectionItemProvider AddToSelection/RemoveFromSelection only succeed when they would not change the checked state (else UIA_E_INVALIDOPERATION, state unchanged), SelectionContainer is null, and Select on a disabled RadioButton fails with UIA_E_ELEMENTNOTENABLED without Click or Checked.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCheckedRadioButtonsInParsedNestedPanelAreExclusive)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that checked RadioButtons of the default group in parsed nested panels that have no framework peer yet keep exactly one checked button per parent panel after entering the live tree.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectionItemEventsFollowIsChecked)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that, with UIA selection-item listeners, checking a RadioButton raises ElementSelected on it and ElementRemovedFromSelection on the button of its group that the check unchecks, and nothing else.")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // Uses the in-proc UIA client.
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(RadioButtonInCycleTabFocusDoesNotCauseInfiniteLoop)

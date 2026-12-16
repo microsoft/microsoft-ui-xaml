@@ -7,6 +7,7 @@
 #include "ListViewBaseItem.g.h"
 #include "ItemCollection.g.h"
 #include "ItemIndexRange.g.h"
+#include <OptionalChangeState.h>
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -140,11 +141,17 @@ _Check_return_ HRESULT ListViewBase::OnSelectionChanged(
         {
             bool movedExistingSelection = (newSelectedIndex != -1) && (oldSelectedIndex == -1);
             bool selectionChanged = oldSelectedIndex != newSelectedIndex;
+            const bool unchangedItemShifted = OptionalChangeState::IsCollectionMoveNotificationsEnabled() &&
+                m_inCollectionChange && oldSelectedIndex >= 0 && newSelectedIndex >= 0 &&
+                ctl::are_equal(pOldSelectedItem, pNewSelectedItem);
 
             // Only call base to focus the item if we actually moved
             // the selection or if there was a change when SelectionMode is Single
-            if (movedExistingSelection ||
-                (selectionChanged && (mode == xaml_controls::ListViewSelectionMode_Single)))
+            // Collection index adjustments precede removal of the old container mapping.
+            // Preserve the focused child instead of focusing the container at the new index.
+            if (!unchangedItemShifted &&
+                (movedExistingSelection ||
+                    (selectionChanged && (mode == xaml_controls::ListViewSelectionMode_Single))))
             {
                 // Focus the item.
                 IFC(ListViewBaseGenerated::OnSelectionChanged(
@@ -162,6 +169,52 @@ Cleanup:
     RRETURN(hr);
 }
 
+// Keeps an index tracked by ReorderItemsTo pointing at the same item, or sets it to -1 if that item is removed or replaced.
+static void UpdateReorderTrackedIndex(
+    _In_ wfc::CollectionChange action,
+    _In_ UINT changedIndex,
+    _Inout_ INT* pTrackedIndex)
+{
+    const INT index = static_cast<INT>(changedIndex);
+
+    if (*pTrackedIndex < 0)
+    {
+        return;
+    }
+
+    switch (action)
+    {
+        case wfc::CollectionChange_ItemInserted:
+            if (index <= *pTrackedIndex)
+            {
+                ++(*pTrackedIndex);
+            }
+            break;
+
+        case wfc::CollectionChange_ItemRemoved:
+            if (index == *pTrackedIndex)
+            {
+                *pTrackedIndex = -1;
+            }
+            else if (index < *pTrackedIndex)
+            {
+                --(*pTrackedIndex);
+            }
+            break;
+
+        case wfc::CollectionChange_ItemChanged:
+            if (index == *pTrackedIndex)
+            {
+                *pTrackedIndex = -1;
+            }
+            break;
+
+        default:
+            *pTrackedIndex = -1;
+            break;
+    }
+}
+
 // Handles changes to the Items collection.  We should adjust m_pAnchorIndex if
 // any item before that index was added or removed. Additionally, we should
 // cancel a drag/drop if the item we're dragging is removed, and we should cancel
@@ -177,9 +230,25 @@ _Check_return_ HRESULT ListViewBase::OnItemsChanged(
                                                             // of reordering items after a drop.
 
     IFCPTR(pArgs);
+    m_isReorderBlockedByViewValid = false;
+    IFC(pArgs->get_CollectionChange(&action));
+
+    // Update before the base call: it can raise SelectionChanged, and changes made by its handlers must apply after this one.
+    if (!m_reorderTrackedIndexes.empty())
+    {
+        // A Reset has no index (some sources fail get_Index for it).
+        if (action != wfc::CollectionChange_Reset)
+        {
+            IFC(pArgs->get_Index(&index));
+        }
+        for (INT* pTrackedIndex : m_reorderTrackedIndexes)
+        {
+            UpdateReorderTrackedIndex(action, index, pTrackedIndex);
+        }
+    }
+
     IFC(ListViewBaseGenerated::OnItemsChanged(pArgs));
 
-    IFC(pArgs->get_CollectionChange(&action));
     switch (action)
     {
         case wfc::CollectionChange_Reset:

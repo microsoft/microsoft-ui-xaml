@@ -44,6 +44,63 @@ bool MediaPlayerElementTests::TestCleanup()
     return true;
 }
 
+void MediaPlayerElementTests::EmptyPlayerDoesNotDrawFrames()
+{
+    // A player with no source has nothing to draw, so UI ticks must not draw frames for it. CompositionTarget.Rendered
+    // is raised within a tick only when that tick submits a frame, so the check doesn't depend on timing.
+    const auto& wh = TestServices::WindowHelper;
+    ::Windows::Foundation::EventRegistrationToken renderedToken = {};
+    int renderedCount = 0;
+
+    TestCleanupWrapper cleanup([&]()
+    {
+        if (renderedToken.Value != 0)
+        {
+            RunOnUIThread([&]()
+            {
+                xaml_media::CompositionTarget::Rendered::remove(renderedToken);
+            });
+        }
+        wh->ResetWindowContentAndWaitForIdle();
+    });
+
+    RunOnUIThread([&]()
+    {
+        auto mpe = ref new xaml_controls::MediaPlayerElement();
+        mpe->Width = 200;
+        mpe->Height = 100;
+        auto root = ref new xaml_controls::Grid();
+        root->Children->Append(mpe);
+        wh->WindowContent = root;
+    });
+    wh->WaitForIdle();
+
+    // As in CompositionTargetTests::RenderedEventShouldNotRequestFrame: activation and island visibility can add a few
+    // frames after idle.
+    wh->SynchronouslyTickUIThread(5);
+
+    RunOnUIThread([&]()
+    {
+        renderedToken = xaml_media::CompositionTarget::Rendered::add(
+            ref new ::Windows::Foundation::EventHandler<xaml_media::RenderedEventArgs^>(
+                [&renderedCount](Platform::Object^, xaml_media::RenderedEventArgs^)
+                {
+                    ++renderedCount;
+                }));
+    });
+
+    wh->SynchronouslyTickUIThread(3);
+
+    RunOnUIThread([&]()
+    {
+        xaml_media::CompositionTarget::Rendered::remove(renderedToken);
+        renderedToken = {};
+    });
+
+    LOG_OUTPUT(L"Frames drawn during 3 UI ticks: %d", renderedCount);
+    VERIFY_ARE_EQUAL(renderedCount, 0);
+}
+
 void MediaPlayerElementTests::SmokeTestApi()
 {
     TestCleanupWrapper cleanup;
@@ -476,6 +533,86 @@ void MediaPlayerElementTests::ConfigureThenRemoveDefaultMediaPlayer()
     {
         // With no surviving references, the default MediaPlayer must have been released with the element rather than kept alive.
         VERIFY_IS_NULL(weakPlayer.Resolve<MediaPlayer>());
+    });
+}
+
+void MediaPlayerElementTests::PausesMediaPlayerWhenWindowCloses()
+{
+    auto playingEvent = std::make_shared<Event>();
+    auto pausedEvent = std::make_shared<Event>();
+    auto playbackStateChangedRegistration = CreateSafeEventRegistration(MediaPlaybackSession, PlaybackStateChanged);
+    Window^ window = nullptr;
+    xaml_controls::MediaPlayerElement^ mpe = nullptr;
+    MediaPlayer^ player = nullptr;
+    bool windowIsOpen = false;
+
+    TestCleanupWrapper cleanup([&]()
+    {
+        if (windowIsOpen)
+        {
+            RunOnUIThread([&]()
+            {
+                window->Close();
+                windowIsOpen = false;
+                window = nullptr;
+                mpe = nullptr;
+                player = nullptr;
+            });
+        }
+    });
+
+    RunOnUIThread([&]()
+    {
+        window = ref new Window();
+        mpe = ref new xaml_controls::MediaPlayerElement();
+        mpe->AutoPlay = true;
+        window->Content = mpe;
+        window->Activate();
+        windowIsOpen = true;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        player = mpe->MediaPlayer;
+        VERIFY_IS_NOT_NULL(player);
+        player->IsLoopingEnabled = true;
+
+        playbackStateChangedRegistration.Attach(
+            player->PlaybackSession,
+            ref new wf::TypedEventHandler<MediaPlaybackSession^, Platform::Object^>(
+                [&](MediaPlaybackSession^ session, Platform::Object^)
+                {
+                    if (session->PlaybackState == MediaPlaybackState::Playing)
+                    {
+                        playingEvent->Set();
+                    }
+                    else if (session->PlaybackState == MediaPlaybackState::Paused)
+                    {
+                        pausedEvent->Set();
+                    }
+                }));
+
+        mpe->Source = ::Windows::Media::Core::MediaSource::CreateFromUri(
+            ref new Uri(GetResourcesPath() + L"testfile.wmv"));
+    });
+
+    playingEvent->WaitForDefault();
+
+    RunOnUIThread([&]()
+    {
+        VERIFY_ARE_EQUAL(MediaPlaybackState::Playing, player->PlaybackSession->PlaybackState);
+        pausedEvent->Reset();
+        window->Close();
+        windowIsOpen = false;
+    });
+
+    pausedEvent->WaitForDefault();
+
+    RunOnUIThread([&]()
+    {
+        VERIFY_ARE_EQUAL(MediaPlaybackState::Paused, player->PlaybackSession->PlaybackState);
+        VERIFY_ARE_EQUAL(player, mpe->MediaPlayer);
     });
 }
 

@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
@@ -7,17 +7,30 @@
 #include "common.h"
 
 #include "TableViewRow.g.h"
+#include "TableViewContextMenu.h"
 #include "TableViewRow.properties.h"
+
+#include <optional>
+#include <vector>
 
 class TableViewRow :
     public ReferenceTracker<TableViewRow, winrt::implementation::TableViewRowT>,
     public TableViewRowProperties
 {
 public:
+    struct TerminalGridLineSuppressionState
+    {
+        bool suppressTrailing{ false };
+        bool suppressBottom{ false };
+    };
+
     TableViewRow();
 
     // IFrameworkElement overrides
     void OnApplyTemplate();
+    // Mark the row's layout for TableView::IsInLayoutCallback.
+    winrt::Size MeasureOverride(winrt::Size const& availableSize);
+    winrt::Size ArrangeOverride(winrt::Size const& finalSize);
     winrt::AutomationPeer OnCreateAutomationPeer();
 
     // Use the Control virtual signatures; event-handler overloads break the ABI shim.
@@ -27,18 +40,31 @@ public:
     void OnPointerReleased(winrt::PointerRoutedEventArgs const& args);
     void OnPointerCaptureLost(winrt::PointerRoutedEventArgs const& args);
     void OnPointerCanceled(winrt::PointerRoutedEventArgs const& args);
+    // Keeps the body one tab stop; see the definition.
+    void OnKeyDown(winrt::KeyRoutedEventArgs const& args);
 
-    // Updates the weak owner ref, column subscription, and realized cells.
-    void SetOwningTableViewInternal(winrt::TableView const& owner);
+    // Updates the weak owner ref, column subscription, and realized cells. Both return true when the
+    // cell rebuild also refreshed the row chrome (grid lines and row background).
+    // rebuildCells=false skips the rebuild (recycle-out keeps the realized cells for the restamp).
+    bool SetOwningTableViewInternal(winrt::TableView const& owner, bool rebuildCells = true);
+    // skipIfCellsCurrent: skip when the DataContext change that just re-bound this row rebuilt the cells.
+    bool EnsureOwningTableViewInternal(winrt::TableView const& owner, bool skipIfCellsCurrent = false);
+    void SyncItemAutomationPeer(winrt::AutomationPeer const& rowPeer, bool newBinding);
 
     // Rewire realized rows when the owner keeps the same identity but Columns changes.
     void RefreshColumnsSubscriptionInternal();
 
     // Typed accessor for the owning TableView.
     winrt::TableView GetOwningTableView();
+    bool IsContextMenuTargetCurrent(TableViewDetails::ContextMenuTarget const& target) const;
+    // Row automation peer ShowContextMenu. False when TableView left it alone, so the peer falls
+    // back to the framework (TableView.ContextFlyout and ancestors).
+    bool ShowContextMenuFromPeer();
 
     void RefreshGridLines();
+    void SetTerminalGridLineSuppression(TerminalGridLineSuppressionState state, bool refresh = true);
     void RefreshRowBackground();
+    void RefreshVisualState();
 
     // Owner-only writer for the read-only IsSelected DP. Selection is owned by the TableView, so
     // this is the main entry point that both publishes the DP and re-enters the CommonStates VSM
@@ -46,66 +72,95 @@ public:
     // which clears it without transitions.
     void SetIsSelectedInternal(bool isSelected);
 
+    // Under group headers, lines the lead cell's content up with the group key text.
+    void ApplyLeadCellOffset();
+
     // Used by automation peers to enumerate live cells after template application.
     winrt::Panel GetCellsHostPanelInternal() const { return m_cellsHost.get(); }
+    winrt::FrameworkElement GetLastVisibleCellInternal() const;
     winrt::TableViewColumn GetCellOwningColumn(const winrt::UIElement& cellElement) const;
 
-    // Keep body and header leading-frozen cells pinned to the same scroll offset.
+    // ----- Cell-level keyboard focus -----
+    //
+    // Cells are the UIA focus targets; these are the row-side helpers the control drives.
+
+    // Visible-cell coordinates match TableViewCellAutomationPeer::Column.
+    int32_t GetVisibleCellCountInternal() const;
+
+    winrt::UIElement GetVisibleCellInternal(int32_t visibleColumnIndex) const;
+
+    int32_t GetVisibleCellIndexInternal(const winrt::UIElement& cell) const;
+
+    winrt::UIElement FindOwnCellInternal(const winrt::DependencyObject& element, bool requireExact) const;
+
+    // Focuses a visible cell after drilling to cell level; falls back to the row if needed.
+    bool FocusVisibleCellInternal(int32_t visibleColumnIndex, winrt::FocusState state);
+
+    // Hosting focusable content, or carrying a tooltip. Only these take keyboard focus.
+    bool IsCellActionableInternal(const winrt::UIElement& cell) const;
+    // First actionable cell from startVisibleIndex (inclusive) in step's direction; -1 when none.
+    int32_t FindActionableCellInternal(int32_t startVisibleIndex, int32_t step) const;
+
+    // Switches the ARIA treegrid body between row level and cell level; see the definition for why
+    // this has to move IsTabStop.
+    void SetCellLevelInternal(bool isCellLevel);
+    bool IsCellLevelInternal() const noexcept { return m_isCellLevel; }
+    // Makes the row focusable before the pop-out path disarms cells.
+    void EnableRowFocusInternal();
+
     void RefreshFrozenColumnLayout(double horizontalOffset, double leadingFrozenWidth);
+    double GetContentVerticalOffset() const { return m_contentVerticalOffset; }
     void RefreshDensity();
-    // Rebuild realized cells when column content changes at runtime.
     void RefreshCells();
-    // Apply a column's current visibility to this row's matching cell (the row owns its cells,
-    // so TableView asks the row instead of reaching into the row's cell panel). The visibility is
-    // passed in (snapshotted once by the caller) so header and all rows apply the same value.
+
+    // Releases control-owned cell tooltips (recycle-out).
+    void ReleaseCellToolTips();
+    void RefreshCellToolTips();
+    // A live tooltip value change restamps the cell level when the cell's actionability flipped.
+    void OnCellToolTipChangedInternal(const winrt::UIElement& cell);
+    // Raises NameProperty changed on cell peers that already exist; creates none.
+    void RaiseCellAutomationNamesChangedInternal();
+
     void RefreshColumnVisibility(const winrt::TableViewColumn& column, winrt::Visibility visibility);
-    // Measured (unconstrained) width this row's cell reported for a column, forwarded from the row's
-    // own cell panel so TableView asks the row instead of reaching into the panel via GetCellsHostPanelInternal.
     double MeasuredWidthForColumn(const winrt::TableViewColumn& column) const;
-    // Invalidate this row's cell panel measure (the row owns its panel).
     void InvalidateCells();
 
-    // ----- Editing (the row owns its cells, so the control asks the row to swap the visual) -----
-
-    // Replaces the display visual of this row's cell for `column` with the column's editing
-    // element. Returns false if the cell or an editing element could not be produced, in which
-    // case nothing has been mutated and the edit must not proceed.
-    bool BeginCellEdit(const winrt::TableViewColumn& column, const winrt::IInspectable& dataItem);
-
-    // Restores the display visual. Safe to call when no cell edit is open.
-    void EndCellEdit(winrt::TableViewEditAction action);
-
-    // The live editing element, or null when no cell edit is open.
-    winrt::FrameworkElement GetEditingElement() const { return m_editingElement.get(); }
-
-    // The cell wrapper hosting the editor, or null when no cell edit is open. Used by the cells panel
-    // to keep an editing cell out of the Auto-width calculation.
-    winrt::UIElement GetEditingCellWrapper() const { return m_editingCellWrapper.get(); }
-
-    // Drops the edit bookkeeping and puts the display visual back, WITHOUT moving focus. Used on the
-    // recycle / rebuild paths, which run inside the measure pass where changing focus would trip
-    // XAML's re-entrancy guard (0xc0000420).
-    void AbandonCellEdit();
-
-    // Pointer entry point for editing. The row owns its cells, so it is the level that can resolve
-    // which cell a press landed on; the control keeps the edit state machine. Mirrors WPF, where
-    // DataGridCell handles the gesture and calls DataGrid.BeginEdit.
-    void OnPointerPressedForEditing(
-        const winrt::IInspectable& sender,
-        const winrt::PointerRoutedEventArgs& args);
 
 private:
+    void ResetCellAutomationNames();
+    void UpdateCellPeerItems(winrt::IInspectable const& dataItem);
+    bool HasCellAutomationPeers(winrt::IInspectable const& otherThanItem = nullptr) const;
+
+    // Restamps the current level after rebuilds because new/recycled cells arrive as tab stops.
+    void ApplyFocusLevelInternal();
+    bool SetCellsTabStopInternal(bool isTabStop);
+
+    bool IsGridLevelFocusInternal();
+
+    // Temporarily removes cell content from the tab order for one Tab walk; see the definition.
+    void SuppressCellContentTabStopsForTabWalkInternal();
+    void RestoreCellContentTabStopsInternal();
+
+    void OnRowGotFocus(winrt::DependencyObject const& focusedElement);
+
+    // True when focus is on the row itself, not cell content (which keeps its own arrow keys).
+    bool IsRowItselfFocused();
+
     // Installs a generated display element as a cell's content, wiring the ContentPresenter Content
-    // binding a template column needs. GenerateElement alone is not a complete cell.
-    void AttachCellContent(const winrt::Border& cellWrapper, const winrt::FrameworkElement& cellElement);
+    // binding a template column needs. GenerateDisplayElement alone is not a complete cell.
+    void AttachCellContent(const winrt::Grid& cellWrapper, const winrt::FrameworkElement& cellElement);
 
-    // Drops begin-edit gesture state (recycle, owner change).
-    void ResetPressState();
-
-    // Which of this row's cells a press landed on.
-    winrt::TableViewColumn ResolvePressedColumn(
-        const winrt::IInspectable& originalSource,
-        const winrt::Point& hostPoint);
+    void OnCellsHostContextRequested(winrt::ContextRequestedEventArgs const& args);
+    void OnTemplateRootContextRequested(winrt::ContextRequestedEventArgs const& args);
+    void OnRowContextRequested(winrt::ContextRequestedEventArgs const& args);
+    void ProcessContextRequest(
+        TableViewDetails::ContextMenuTarget const& target,
+        winrt::ContextRequestedEventArgs const& args);
+    std::optional<TableViewDetails::ContextMenuTarget> MakeRowContextMenuTarget();
+    std::optional<TableViewDetails::ContextMenuTarget> ResolveContextMenuTarget(
+        winrt::ContextRequestedEventArgs const& args);
+    std::optional<TableViewDetails::ContextMenuTarget> ResolveContextMenuTarget(
+        winrt::DependencyObject const& source);
 
     void OnDataContextChanged(
         const winrt::FrameworkElement& sender,
@@ -127,51 +182,81 @@ private:
         const winrt::Windows::Foundation::IInspectable& sender,
         const winrt::Microsoft::UI::Xaml::DependencyPropertyChangedEventArgs& args);
 
-    void RebuildCells();
+    // Returns true when the rebuild reached the row-chrome refresh (grid lines and row background).
+    bool RebuildCells(bool updateExistingCellPeerItems = true);
+    bool RebuildCellsCore(bool updateExistingCellPeerItems);
+    void ReleaseCellElements(const winrt::Panel& host);
+    void ClearOwnedCellToolTips(const winrt::Panel& host);
 
     // Coalesces a burst of Columns-collection changes into a single cell rebuild on the next
     // dispatcher tick (each realized row observes Columns, so N bulk edits would otherwise cost N
     // full RebuildCells per row). Recycle / owner / DataContext paths still rebuild synchronously.
     void QueueRebuildCells();
+    void InvalidateCellsCurrent();
     void UpdateVisualState(bool useTransitions);
+    void RefreshCellVisualGeometry();
+    double m_contentVerticalOffset{ 0.0 };
+    struct CellVisualGeometry
+    {
+        winrt::Thickness focusMargin;
+        winrt::Thickness padding;
+        winrt::Thickness displayPadding;
+    };
+    std::optional<CellVisualGeometry> m_cellVisualGeometry;
 
     tracker_ref<winrt::Panel> m_cellsHost{ this };
+    tracker_ref<winrt::Border> m_gridLineBorder{ this };
+    tracker_ref<winrt::FrameworkElement> m_rowChrome{ this };
+    // Transparent cell wrapper fill, created on first use and shared by this row's cells.
+    winrt::Brush m_cellWrapperBackground{ nullptr };
     // Use auto_revoke for self-event subscriptions instead of manual token cleanup.
     winrt::FrameworkElement::DataContextChanged_revoker m_dataContextChangedRevoker{};
+    winrt::UIElement::ContextRequested_revoker m_cellsHostContextRequestedRevoker{};
+    winrt::UIElement::ContextRequested_revoker m_templateRootContextRequestedRevoker{};
+    winrt::UIElement::ContextRequested_revoker m_contextRequestedRevoker{};
     winrt::Control::IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
+    winrt::UIElement::GotFocus_revoker m_gotFocusRevoker{};
+    winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker{};
     weak_ref<winrt::TableView> m_owningTableView{ nullptr };
-    // Auto-revoking subscription prevents stale delegates during row teardown.
     winrt::IObservableVector<winrt::TableViewColumn>::VectorChanged_revoker m_columnsVectorChangedRevoker{};
     weak_ref<winrt::IObservableVector<winrt::TableViewColumn>> m_observedColumns{};
 
     bool m_isPointerOver{ false };
     bool m_isPressed{ false };
+    bool m_suppressTrailingGridLine{ false };
+    bool m_suppressBottomGridLine{ false };
 
     // Selection commits on pointer-release (ListViewBaseItem parity), so a pan or a cancelled
     // press does not select the row it started on. The id pins it to the arming pointer.
     bool m_selectOnPointerRelease{ false };
     uint32_t m_selectPointerId{ 0 };
 
+    // False = row-level focus; true = cell-level focus. Recycled rows return at row level.
+    bool m_isCellLevel{ false };
+    winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
+
+    // originalLocalValue: raw local value (UnsetValue, boxed bool, or BindingExpression).
+    struct SuppressedContentTabStop
+    {
+        winrt::weak_ref<winrt::UIElement> element{ nullptr };
+        winrt::IInspectable originalLocalValue{ nullptr };
+    };
+
+    std::vector<SuppressedContentTabStop> m_suppressedContentTabStops{};
+
     // Prevent DataContextChanged re-entry while RebuildCells updates child DCs.
     bool m_isRebuildingCells{ false };
+    bool m_densityRefreshPending{ false };
 
-    // Set while a coalesced RebuildCells is pending on the dispatcher (Columns-vector-changed burst).
     bool m_rebuildCellsQueued{ false };
+    double m_cellFontSize{ 0.0 };
 
-    // Open cell edit, if any. The display child is parked here rather than regenerated on commit
-    // so the cell returns to the exact element (and bindings) it had before the edit.
-    tracker_ref<winrt::TableViewColumn> m_editingColumn{ this };
-    tracker_ref<winrt::Border> m_editingCellWrapper{ this };
-    tracker_ref<winrt::FrameworkElement> m_editingElement{ this };
-    tracker_ref<winrt::UIElement> m_editingDisplayElement{ this };
+    // One-shot: set by the DataContext rebuild, consumed by the next ElementPrepared, cleared by any other rebuild.
+    bool m_cellsRebuiltForDataContext{ false };
+    // Cells were cleared or a rebuild was dropped/queued while the DataContext rebuild ran.
+    bool m_cellsInvalidated{ false };
+    // Between ElementClearing (SetOwningTableViewInternal without rebuild) and the next prepare.
+    bool m_inRecyclePool{ false };
+    winrt::weak_ref<winrt::AutomationPeer> m_itemAutomationPeer{ nullptr };
 
-    // Begin-edit gesture state. Held per row rather than on the control: a double-click that starts
-    // on one row and finishes on another is not a double-click, and per-row state makes that fall
-    // out for free. Registered handler is kept alive so it can be removed on teardown.
-    winrt::PointerEventHandler m_editingPointerPressedHandler{ nullptr };
-    uint64_t m_lastPressTimestamp{ 0 };
-    winrt::Point m_lastPressPosition{};
-    winrt::Microsoft::UI::Input::PointerDeviceType m_lastPressDeviceType{ winrt::Microsoft::UI::Input::PointerDeviceType::Mouse };
-    tracker_ref<winrt::TableViewColumn> m_lastPressColumn{ this };
-    tracker_ref<winrt::IInspectable> m_lastPressItem{ this };
 };

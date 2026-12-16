@@ -28,6 +28,11 @@ public:
         return ResourceAccessor::GetLocalizedStringResource(SR_InkToolbarBallpointPenButtonName);
     }
 
+    winrt::hstring GetFlyoutName() override
+    {
+        return ResourceAccessor::GetLocalizedStringResource(SR_InkToolbarBallpointPenFlyoutName);
+    }
+
     // UWP InkToolbarBallpointPenButton::CreateInkDrawingAttributes: solid color, circle tip.
     winrt::InkDrawingAttributes CreateInkDrawingAttributes() override
     {
@@ -36,7 +41,7 @@ public:
         {
             attrs.Color(solid.Color());
         }
-        auto self = this->try_as<winrt::InkToolbarPenButton>();
+        auto self = get_strong().as<winrt::InkToolbarPenButton>();
         float w = InkToolbarPenButton::DetermineStrokeWidth(self);
         attrs.Size({ w, w });
         attrs.PenTip(winrt::Windows::UI::Input::Inking::PenTipShape::Circle);

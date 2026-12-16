@@ -375,7 +375,11 @@ void NavigationViewItemAutomationPeer::ChangeSelection(bool isSelected)
     }
     if (auto nvi = Owner().try_as<winrt::NavigationViewItem>())
     {
-        nvi.IsSelected(isSelected);
+        // Non-selecting items may only be selected explicitly by the app, including from its invocation handler.
+        if (!isSelected || nvi.SelectsOnInvoked())
+        {
+            nvi.IsSelected(isSelected);
+        }
     }
 }
 

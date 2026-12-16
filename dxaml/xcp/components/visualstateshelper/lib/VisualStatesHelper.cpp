@@ -11,7 +11,7 @@ _Check_return_ HRESULT VisualStatesHelper::GetValidVisualStatesListViewBaseItem(
     _Out_ std::vector<const wchar_t*>& validVisualStates)
 {
     unsigned int index = 0;
-    const unsigned int expectedVisualStatesSize = 7;
+    const unsigned int expectedVisualStatesSize = !criteria.isEnabled && criteria.isSelected ? 8 : 7;
 
     validVisualStates.clear();
 
@@ -129,19 +129,26 @@ _Check_return_ HRESULT VisualStatesHelper::GetValidVisualStatesListViewBaseItem(
     }
     else
     {
-        validVisualStates[index++] = L"Disabled";
-
         if (criteria.isSelected)
         {
-            validVisualStates[index] = L"Selected";
+            validVisualStates[index++] = L"Selected";
         }
         else
         {
-            validVisualStates[index] = L"Normal";
+            validVisualStates[index++] = L"Normal";
         }
+
+        // Disabled must win when enablement and selection share a visual-state group.
+        validVisualStates[index] = L"Disabled";
     }
 
     ++index;
+
+    if (!criteria.isEnabled && criteria.isSelected)
+    {
+        // Templates with separate groups ignore this optional combined state.
+        validVisualStates[index++] = L"SelectedDisabled";
+    }
 
     validVisualStates[index] = L"NoReorderHint";
 

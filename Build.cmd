@@ -31,6 +31,8 @@ set _verbosity=/verbosity:minimal
 set _analyze=
 set _quiet=
 set _initFlavor=
+set _exitCode=0
+set _solutionTimingCount=0
 
 :parseArgs
 if "%1"=="/c" (
@@ -66,7 +68,7 @@ if "%1"=="/c" (
 ) else if "%1" == "/normalpri" (
     set _lowpriority=0
 ) else if "%1" == "/q" (
-    rem Quiet mode: suppress informational output, show only errors and elapsed time.
+    rem Quiet mode: show errors, stage names, final result, and elapsed time.
     rem Useful for AI agents and CI/CD pipelines.
     set _quiet=1
     set _verbosity=/verbosity:quiet
@@ -136,15 +138,18 @@ if not "%_initFlavor%" == "" (
     )
     if ERRORLEVEL 1 (
         echo ERROR: init.cmd %_initFlavor% /envcheck failed
-        exit /b 1
+        set _exitCode=1
+        goto:showDurationAndExit
     )
 ) else if "%EnvironmentInitialized%" == "" (
     echo Please run init.cmd or use /i ^<flavor^> to initialize the build environment
-    exit /b 1
+    set _exitCode=1
+    goto:showDurationAndExit
 )
 
 if "%_clean%"=="1" (
     call :callScript clean.cmd /all
+    if ERRORLEVEL 1 goto:showDurationAndExit
     set _restore=1
 )
 
@@ -164,21 +169,29 @@ if "%_targetMux%" == "1" (
    call :buildSolution %reporoot%\Microsoft.UI.Xaml-Product.sln
    if ERRORLEVEL 1 goto:showDurationAndExit
    call :buildSolution %reporoot%\controls\dev\dll\Microsoft.UI.Xaml.Controls.vcxproj
+   if ERRORLEVEL 1 goto:showDurationAndExit
    if not "%_nomock%"=="1" call :buildMockPackage
 ) else if "%_targetProdTest%" == "1" (
    call :buildSolution %reporoot%\dxaml\Microsoft.UI.Xaml.sln
    if ERRORLEVEL 1 goto:showDurationAndExit
    if not "%_nomock%"=="1" call :buildMockPackage
+   if ERRORLEVEL 1 goto:showDurationAndExit
    call :buildSolution %reporoot%\controls\MUXControls.sln /restore
+   if ERRORLEVEL 1 goto:showDurationAndExit
+   call :buildSolution %reporoot%\src\XamlCompiler\XamlCompilerTests.sln /restore
 ) else if "%_targetTest%" == "1" (
    if not "%_nomock%"=="1" call :buildMockPackage
+   if ERRORLEVEL 1 goto:showDurationAndExit
    call :buildSolution %reporoot%\controls\MUXControls.sln /restore
+   if ERRORLEVEL 1 goto:showDurationAndExit
+   call :buildSolution %reporoot%\src\XamlCompiler\XamlCompilerTests.sln /restore
 )
 if ERRORLEVEL 1 goto:showDurationAndExit
 
 if "%_targetSamples%" == "1" (
     rem If not fake and not building prodtest (so already built the mock), do so
     if "%_fake%%_targetProdTest%%_nomock%"=="" call :buildMockPackage
+    if ERRORLEVEL 1 goto:showDurationAndExit
 
     rem Note that buildsamples.cmd does it's own check for "fake", so we just call it directly.
     call :callScript buildsamples.cmd %_versionOption%
@@ -189,11 +202,6 @@ if "%_targetSamples%" == "1" (
     )
     if ERRORLEVEL 1 goto :showDurationAndExit
 )
-if not "%_quiet%"=="1" (
-    echo ---
-    echo BUILD SUCCEEDED.
-)
-
 git diff --exit-code "controls/dev/dll/XamlMetadataProviderGenerated.h" > nul
 if ERRORLEVEL 1 (
     set _muxcIXMPChanged=1
@@ -212,6 +220,7 @@ if "%_muxcIXMPChanged%"=="1" (
 goto:showDurationAndExit
 
 :buildSolution
+set _solutionStartTime=%time: =0%
 set _solution=%1
 shift
 set _args=%*
@@ -263,7 +272,8 @@ set _command=call msbuild !_options!
 
 if "%_fake%"=="1" (
     echo COMMAND: %_command%
-    goto :eof
+    call :recordSolutionDuration
+    exit /b %_exitCode%
 )
 
 rem Clear the PSModulePath environment variable. This avoids issues when the caller is a version of
@@ -275,14 +285,31 @@ if NOT "%PSModulePath%" == "" (
     set PSModulePath=
 )
 
+echo Building %_title%...
 %_command%
 
 if ERRORLEVEL 1  (
+    set _exitCode=!ERRORLEVEL!
     echo ---
     echo ERROR: buildSolution for !_solution! FAILED.  Binlog is here: !_binlog!
 )
 
-goto:eof
+call :recordSolutionDuration
+exit /b %_exitCode%
+
+:recordSolutionDuration
+set _solutionEndTime=%time: =0%
+rem Convert to hundredths of a second, accounting for leading zeroes and midnight.
+set /a _solutionDuration=(1%_solutionEndTime:~0,2%-1%_solutionStartTime:~0,2%)*360000 + (1%_solutionEndTime:~3,2%-1%_solutionStartTime:~3,2%)*6000 + (1%_solutionEndTime:~6,2%-1%_solutionStartTime:~6,2%)*100 + 1%_solutionEndTime:~9,2%-1%_solutionStartTime:~9,2%
+if %_solutionDuration% lss 0 set /a _solutionDuration+=8640000
+set /a _solutionHours=_solutionDuration/360000, _solutionMinutes=_solutionDuration/6000%%60, _solutionSeconds=_solutionDuration/100%%60, _solutionHundredths=_solutionDuration%%100
+set _solutionHours=0%_solutionHours%
+set _solutionMinutes=0%_solutionMinutes%
+set _solutionSeconds=0%_solutionSeconds%
+set _solutionHundredths=0%_solutionHundredths%
+set /a _solutionTimingCount+=1
+set "_solutionTiming[%_solutionTimingCount%]=%_solution%: %_solutionHours:~-2%:%_solutionMinutes:~-2%:%_solutionSeconds:~-2%.%_solutionHundredths:~-2%"
+exit /b 0
 
 :callScript
 
@@ -291,13 +318,15 @@ if "%_fake%"=="1" (
     goto :eof
 )
 
+echo Running %*...
 call %*
 
 if ERRORLEVEL 1  (
+    set _exitCode=!ERRORLEVEL!
     echo ---
     echo ERROR: callScript FAILED.
 )
-goto :eof
+exit /b %_exitCode%
 
 
 :buildMockPackage
@@ -305,9 +334,10 @@ if "%_fake%"=="1" (
     echo COMMAND: call %RepoRoot%\pack.component.cmd /version %_version%
     goto :eof
 )
+echo Building mock package...
 call %RepoRoot%\pack.component.cmd /version %_version%
-if ERRORLEVEL 1 goto :showDurationAndExit
-goto :eof
+if ERRORLEVEL 1 set _exitCode=%ERRORLEVEL%
+exit /b %_exitCode%
 
 
 :showDurationAndExit
@@ -346,8 +376,21 @@ if not "%_quiet%"=="1" (
     echo Start time: %BUILDCMDSTARTTIME%. End time: %BUILDCMDENDTIME%
 )
 echo    Elapsed: %BUILDDURATION_HRS:~-2%:%BUILDDURATION_MIN:~-2%:%BUILDDURATION_SEC:~-2%.%BUILDDURATION_HSC:~-2%
-endlocal
-goto :eof
+if not "%_quiet%"=="1" (
+    if %_solutionTimingCount% gtr 0 (
+        echo:
+        echo    Build solution timings:
+        for /l %%i in (1,1,%_solutionTimingCount%) do echo       !_solutionTiming[%%i]!
+    )
+)
+if not "%_exitCode%"=="0" (
+    echo BUILD FAILED ^(exit code %_exitCode%^).
+) else if "%_fake%"=="1" (
+    echo DRY RUN COMPLETE.
+) else (
+    echo BUILD SUCCEEDED.
+)
+endlocal & exit /b %_exitCode%
 
 :usage
 echo Usage:
@@ -362,7 +405,7 @@ echo        samples             Builds sample apps
 echo        all                 Builds the world
 echo.
 echo    Options:
-echo        /q              Quiet mode. Minimal output, only errors are shown. Useful for AI/automation.
+echo        /q              Quiet mode. Errors, stage names, result, and elapsed time.
 echo        /i [flavor]     Initialize build environment inline (e.g. /i amd64chk, /i arm64fre).
 echo                        Runs init.cmd with /envcheck so no restore is performed. Use when
 echo                        the build environment has not been initialized in the current session.
@@ -380,7 +423,6 @@ echo        /nomock         Skip building the mock package
 echo        /lowpri         Launch MSBuild using below normal priority (default if environment variable XAMLBUILD_LOWPRIORITY = 1)
 echo        /normalpri      Launch MSBuild using normal priority (default if environment variable XAMLBUILD_LOWPRIORITY ^^!= 1)
 echo        /version [ver]  Override WinUIVersion property (default is %_version%)
-rem echo        /local          Builds without using IncrediBuild.
 echo.
 echo    There is also a build command in the controls directory, with options specific to building controls
 echo.

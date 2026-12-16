@@ -8,6 +8,8 @@
 //      go along with them).
 
 #include "precomp.h"
+#include <RenderingResourceDiagnostics.h>
+#include <XamlProfilerTracing.h>
 
 #include "D3D11DeviceInstance.h"
 #include "D3D11SharedDeviceGuard.h"
@@ -620,9 +622,22 @@ _Check_return_ HRESULT CD3D11DeviceInstance::EnsureDeviceSpecificD2DResources(_I
             &D2D1::ColorF(D2D1::ColorF::Black),
             &D2D1::BrushProperties(),
             &d2dSolidColorBrush));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::D2DSolidColorBrush);
+        }
         m_d2dSolidColorBrushes[deviceWrapper] = d2dSolidColorBrush;
     }
     return S_OK;
+}
+
+// Counterpart to EnsureDeviceSpecificD2DResources: these belong to one CD3D11Device, so they go when it does.
+void CD3D11DeviceInstance::ReleaseDeviceSpecificD2DResources(_In_ const CD3D11Device* deviceWrapper)
+{
+    wil::cs_leave_scope_exit guard = m_lock.lock();
+
+    m_d2dDeviceContexts.erase(deviceWrapper);
+    m_d2dSolidColorBrushes.erase(deviceWrapper);
 }
 
 //------------------------------------------------------------------------------

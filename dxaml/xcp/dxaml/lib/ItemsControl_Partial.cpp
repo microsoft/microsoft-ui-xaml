@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "ItemsControl.g.h"
 #include "ItemsControlAutomationPeer.g.h"
 #include "ItemCollection.g.h"
@@ -66,6 +67,8 @@ ItemsControl::~ItemsControl()
     }
 
     m_tpDisplayMemberTemplate.Clear();
+
+    DetachCollectionViewGroupingHandler();
 }
 
 // Prepares object's state.
@@ -206,6 +209,7 @@ _Check_return_
 {
     ctl::ComPtr<wfc::IIterable<IInspectable*>> spSource;
     ctl::ComPtr<IInspectable> newValue(pNewValue);
+    DetachCollectionViewGroupingHandler();
     // Give all the existing visual children a chance to clean up in ClearContainerForItemOverride().
     IFC_RETURN(ClearContainers(/*bHostIsReplaced*/ FALSE));
 
@@ -245,13 +249,86 @@ _Check_return_
 
     if (pNewValue != nullptr && !spSource)
     {
-        IFC_RETURN(E_INVALIDARG);
+        IFC_RETURN(ErrorHelper::OriginateErrorUsingFormattedResourceID(
+            E_INVALIDARG,
+            ERROR_PROPERTY_REQUIRES_INTERFACE,
+            XSTRING_PTR_EPHEMERAL(L"ItemsControl.ItemsSource"),
+            L"IBindableIterable or IIterable<IInspectable>"));
     }
 
     ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spItems;
     IFC_RETURN(get_Items(&spItems));
     IFC_RETURN(spItems.Cast<ItemCollection>()->UpdateItemsSourceList(spSource.Get()));
 
+    IFC_RETURN(AttachCollectionViewGroupingHandler(pNewValue));
+    return S_OK;
+}
+
+_Check_return_ HRESULT ItemsControl::AttachCollectionViewGroupingHandler(_In_opt_ IInspectable* pSource)
+{
+    DetachCollectionViewGroupingHandler();
+
+    if (!pSource || !ctl::is<xaml_data::ICollectionView>(pSource) || !ctl::is<xaml_data::ICollectionViewShaping>(pSource))
+    {
+        return S_OK;
+    }
+
+    auto spNotify = ctl::query_interface_cast<xaml_data::INotifyPropertyChanged>(pSource);
+    if (!spNotify)
+    {
+        return S_OK;
+    }
+
+    SetPtrValue(m_tpCollectionViewForGrouping, spNotify.Get());
+    IFC_RETURN(m_epCollectionViewPropertyChangedHandler.AttachEventHandler(spNotify.Get(),
+        [this](IInspectable*, xaml_data::IPropertyChangedEventArgs* pArgs)
+        {
+            auto pegThis = ctl::try_make_autopeg(this);
+            if (pegThis)
+            {
+                IFC_RETURN(OnCollectionViewPropertyChanged(pArgs));
+            }
+            return S_OK;
+        }));
+    return S_OK;
+}
+
+void ItemsControl::DetachCollectionViewGroupingHandler()
+{
+    if (m_epCollectionViewPropertyChangedHandler)
+    {
+        auto spNotify = m_tpCollectionViewForGrouping.GetSafeReference();
+        if (spNotify)
+        {
+            VERIFYHR(m_epCollectionViewPropertyChangedHandler.DetachEventHandler(spNotify.Get()));
+        }
+        else
+        {
+            m_epCollectionViewPropertyChangedHandler = ctl::EventPtr<PropertyChangedEventCallback>();
+        }
+    }
+    m_tpCollectionViewForGrouping.Clear();
+}
+
+_Check_return_ HRESULT ItemsControl::OnCollectionViewPropertyChanged(_In_ xaml_data::IPropertyChangedEventArgs* pArgs)
+{
+    wrl_wrappers::HString name;
+    IFC_RETURN(pArgs->get_PropertyName(name.GetAddressOf()));
+    if (wrl_wrappers::HStringReference(L"CollectionGroups") == name.Get())
+    {
+        // Measure updates IsGrouping; until then, a view that stopped grouping must not be read as grouped.
+        auto spView = m_tpCollectionViewForGrouping.AsOrNull<xaml_data::ICollectionView>();
+        if (spView)
+        {
+            ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spGroups;
+            IFC_RETURN(spView->get_CollectionGroups(&spGroups));
+            if (!spGroups)
+            {
+                IFC_RETURN(SetIsGrouping(FALSE));
+            }
+        }
+        IFC_RETURN(ClearContainers(/*bHostIsReplaced*/ FALSE));
+    }
     return S_OK;
 }
 
@@ -1812,7 +1889,8 @@ ItemsControl::PrepareItemContainer(
     _In_ xaml::IDependencyObject* pContainer,
     _In_ IInspectable* pItem)
 {
-    TracePrepareContainerBegin();
+    XamlTelemetry::PrepareContainerBegin(pContainer ? static_cast<DependencyObject*>(pContainer)->GetHandle() : nullptr, GetHandle());
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IGroupItem> spGroupItem;
 
@@ -1842,7 +1920,7 @@ ItemsControl::PrepareItemContainer(
     }
 
 Cleanup:
-    TracePrepareContainerEnd();
+    XamlTelemetry::PrepareContainerEnd(pContainer ? static_cast<DependencyObject*>(pContainer)->GetHandle() : nullptr, GetHandle());
     RRETURN(hr);
 }
 
@@ -2332,7 +2410,10 @@ _Check_return_ HRESULT ItemsControl::GetCurrentTransitionContext(
     {
         themeTransitionContext = ThemeTransitionContext::SingleDeleteList;
     }
-    // If there is Add and Delete ticks, we will consider as MultipleAppList since there is no separate Animation for Add/Delete.
+    else if (m_elementCountAddedThisLayoutTick > 0 && m_elementCountRemovedThisLayoutTick > 0)
+    {
+        themeTransitionContext = ThemeTransitionContext::MixedOperationsList;
+    }
     else if (m_elementCountAddedThisLayoutTick > 0)
     {
         // if multiple items gets added/removed
@@ -3930,10 +4011,12 @@ _Check_return_ HRESULT ItemsControl::GetGroupFromItem(
 }
 
 // Realizes, scrolls into view and prepares the item at the provided index so it can be tabbed into.
+// scrollOffset shifts where the scroll places the item, relative to the viewport edge it is aligned with.
 _Check_return_ HRESULT ItemsControl::GetScrolledIntoViewAndPreparedContainer(
     int index,
     _In_opt_ xaml::IDependencyObject* itemContainerCandidate,
-    _Outptr_result_maybenull_ xaml::IDependencyObject** itemContainer)
+    _Outptr_result_maybenull_ xaml::IDependencyObject** itemContainer,
+    _In_ DOUBLE scrollOffset)
 {
     ASSERT(index >= 0);
     ASSERT(itemContainer);
@@ -3971,7 +4054,8 @@ _Check_return_ HRESULT ItemsControl::GetScrolledIntoViewAndPreparedContainer(
             FALSE /*isFromPublicAPI*/,
             TRUE  /*ensureContainerRealized*/,
             FALSE /*animateIfBringIntoView*/,
-            xaml_controls::ScrollIntoViewAlignment::ScrollIntoViewAlignment_Default));
+            xaml_controls::ScrollIntoViewAlignment::ScrollIntoViewAlignment_Default,
+            scrollOffset));
 
         // Retrieve the item now that it was realized.
         IFC_RETURN(ContainerFromIndex(index, itemContainer));

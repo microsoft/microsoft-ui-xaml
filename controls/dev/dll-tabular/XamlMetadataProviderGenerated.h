@@ -168,15 +168,16 @@ Entry c_typeEntries[] =
                     winrt::ITableViewStatics statics = GetFactory<winrt::ITableViewStatics>(L"Microsoft.UI.Xaml.Controls.Tabular.TableView");
                     {
                         xamlType.AddDPMember(L"AlternatingRowBackground", L"Microsoft.UI.Xaml.Media.Brush", statics.AlternatingRowBackgroundProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"CanUserReorderColumns", L"Boolean", statics.CanUserReorderColumnsProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"CanUserResizeColumns", L"Boolean", statics.CanUserResizeColumnsProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"CanUserSortColumns", L"Boolean", statics.CanUserSortColumnsProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"ColumnHeaderStyle", L"Microsoft.UI.Xaml.Style", statics.ColumnHeaderStyleProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"Columns", L"Windows.Foundation.Collections.IVector`1<Microsoft.UI.Xaml.Controls.Tabular.TableViewColumn>", statics.ColumnsProperty(), true /* isContent */);
                         xamlType.AddDPMember(L"Density", L"Microsoft.UI.Xaml.Controls.Tabular.TableViewDensity", statics.DensityProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"EmptyTemplate", L"Microsoft.UI.Xaml.DataTemplate", statics.EmptyTemplateProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"GridLinesVisibility", L"Microsoft.UI.Xaml.Controls.Tabular.TableViewGridLinesVisibility", statics.GridLinesVisibilityProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"GroupHeaderTemplate", L"Microsoft.UI.Xaml.DataTemplate", statics.GroupHeaderTemplateProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"HeadersVisibility", L"Microsoft.UI.Xaml.Controls.Tabular.TableViewHeadersVisibility", statics.HeadersVisibilityProperty(), false /* isContent */);
-                        xamlType.AddDPMember(L"IsReadOnly", L"Boolean", statics.IsReadOnlyProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"ItemsSource", L"Object", statics.ItemsSourceProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"RowBackground", L"Microsoft.UI.Xaml.Media.Brush", statics.RowBackgroundProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"SelectedIndex", L"Int32", statics.SelectedIndexProperty(), false /* isContent */);
@@ -184,14 +185,6 @@ Entry c_typeEntries[] =
                         xamlType.AddDPMember(L"SelectionMode", L"Microsoft.UI.Xaml.Controls.Tabular.TableViewSelectionMode", statics.SelectionModeProperty(), false /* isContent */);
                     }
 
-                    xamlType.AddMember(
-                        L"IsEditing", /* propertyName */
-                        L"Boolean", /* propertyType */
-                        [](winrt::IInspectable instance) { return box_value(instance.as<winrt::TableView>().IsEditing()); },
-                        nullptr, /* setter */
-                        false, /* isContent */
-                        false, /* isDependencyProperty */
-                        false /* isAttachable */);
                 });
 
             return static_cast<winrt::IXamlType>(*xamlType);
@@ -236,14 +229,16 @@ Entry c_typeEntries[] =
                     winrt::ITableViewColumnStatics statics = GetFactory<winrt::ITableViewColumnStatics>(L"Microsoft.UI.Xaml.Controls.Tabular.TableViewColumn");
                     {
                         xamlType.AddDPMember(L"ActualWidth", L"Double", statics.ActualWidthProperty(), false /* isContent */);
-                        xamlType.AddDPMember(L"CanResize", L"Boolean", statics.CanResizeProperty(), false /* isContent */);
-                        xamlType.AddDPMember(L"CanSort", L"Boolean", statics.CanSortProperty(), false /* isContent */);
-                        xamlType.AddDPMember(L"CellEditingTemplate", L"Microsoft.UI.Xaml.DataTemplate", statics.CellEditingTemplateProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"CanUserResize", L"Boolean", statics.CanUserResizeProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"CanUserSort", L"Boolean", statics.CanUserSortProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"CellContextFlyout", L"Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase", statics.CellContextFlyoutProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"FrozenEdge", L"Microsoft.UI.Xaml.Controls.Tabular.TableViewFrozenEdge", statics.FrozenEdgeProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"HeaderContextFlyout", L"Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase", statics.HeaderContextFlyoutProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"Header", L"Object", statics.HeaderProperty(), true /* isContent */);
+                        xamlType.AddDPMember(L"HeaderStyle", L"Microsoft.UI.Xaml.Style", statics.HeaderStyleProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"HeaderTemplate", L"Microsoft.UI.Xaml.DataTemplate", statics.HeaderTemplateProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"HeaderTemplateSelector", L"Microsoft.UI.Xaml.Controls.DataTemplateSelector", statics.HeaderTemplateSelectorProperty(), false /* isContent */);
-                        xamlType.AddDPMember(L"IsReadOnly", L"Boolean", statics.IsReadOnlyProperty(), false /* isContent */);
+                        xamlType.AddDPMember(L"HeaderToolTip", L"Object", statics.HeaderToolTipProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"MaxWidth", L"Double", statics.MaxWidthProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"MinWidth", L"Double", statics.MinWidthProperty(), false /* isContent */);
                         xamlType.AddDPMember(L"SortCycle", L"Microsoft.UI.Xaml.Controls.Tabular.TableViewSortCycle", statics.SortCycleProperty(), false /* isContent */);
@@ -254,10 +249,55 @@ Entry c_typeEntries[] =
                     }
 
                     xamlType.AddMember(
+                        L"DisplayMemberBinding", /* propertyName */
+                        L"Microsoft.UI.Xaml.Data.Binding", /* propertyType */
+                        [](winrt::IInspectable instance) { return instance.as<winrt::TableViewColumn>().DisplayMemberBinding(); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::TableViewColumn>().DisplayMemberBinding(value ? value.as<winrt::Microsoft::UI::Xaml::Data::Binding>() : nullptr); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
                         L"CustomSortComparer", /* propertyName */
                         L"Microsoft.UI.Xaml.Controls.Tabular.ITableViewSortComparer", /* propertyType */
                         [](winrt::IInspectable instance) { return instance.as<winrt::TableViewColumn>().CustomSortComparer(); },
                         [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::TableViewColumn>().CustomSortComparer(value ? value.as<winrt::Microsoft::UI::Xaml::Controls::Tabular::ITableViewSortComparer>() : nullptr); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                    xamlType.AddMember(
+                        L"CellToolTipBinding", /* propertyName */
+                        L"Microsoft.UI.Xaml.Data.Binding", /* propertyType */
+                        [](winrt::IInspectable instance) { return instance.as<winrt::TableViewColumn>().CellToolTipBinding(); },
+                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::TableViewColumn>().CellToolTipBinding(value ? value.as<winrt::Microsoft::UI::Xaml::Data::Binding>() : nullptr); },
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
+                });
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.Tabular.TableViewColumnHeader",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Tabular.TableViewColumnHeader",
+                /* Arg 2 - BaseTypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.ContentControl",
+                /* Arg 3 - Activator func */ 
+                nullptr,
+                /* Arg 4 - Populate properties func */ 
+                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
+                {
+                    xamlType.AddMember(
+                        L"Column", /* propertyName */
+                        L"Microsoft.UI.Xaml.Controls.Tabular.TableViewColumn", /* propertyType */
+                        [](winrt::IInspectable instance) { return instance.as<winrt::TableViewColumnHeader>().Column(); },
+                        nullptr, /* setter */
                         false, /* isContent */
                         false, /* isDependencyProperty */
                         false /* isAttachable */);
@@ -278,29 +318,9 @@ Entry c_typeEntries[] =
                 /* Arg 2 - CreateFromString func */ 
                 (std::function<winrt::IInspectable(hstring)>)[](hstring fromString)
                 {
-                    if (fromString == L"Compact") return box_value(winrt::TableViewDensity::Compact);
                     if (fromString == L"Standard") return box_value(winrt::TableViewDensity::Standard);
+                    if (fromString == L"Compact") return box_value(winrt::TableViewDensity::Compact);
                     if (fromString == L"Comfortable") return box_value(winrt::TableViewDensity::Comfortable);
-                    throw winrt::hresult_invalid_argument();
-                });
-
-            return xamlType;
-        }
-    },
-    {
-        /* Arg1 TypeName */ 
-        L"Microsoft.UI.Xaml.Controls.Tabular.TableViewEditAction",
-        /* Arg2 CreateXamlTypeCallback */ 
-        []()
-        {
-            auto xamlType = winrt::make<EnumXamlType>(
-                /* Arg 1 - TypeName */ 
-                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Tabular.TableViewEditAction",
-                /* Arg 2 - CreateFromString func */ 
-                (std::function<winrt::IInspectable(hstring)>)[](hstring fromString)
-                {
-                    if (fromString == L"Commit") return box_value(winrt::TableViewEditAction::Commit);
-                    if (fromString == L"Cancel") return box_value(winrt::TableViewEditAction::Cancel);
                     throw winrt::hresult_invalid_argument();
                 });
 
@@ -321,7 +341,6 @@ Entry c_typeEntries[] =
                 {
                     if (fromString == L"None") return box_value(winrt::TableViewFrozenEdge::None);
                     if (fromString == L"Leading") return box_value(winrt::TableViewFrozenEdge::Leading);
-                    if (fromString == L"Trailing") return box_value(winrt::TableViewFrozenEdge::Trailing);
                     throw winrt::hresult_invalid_argument();
                 });
 
@@ -393,6 +412,14 @@ Entry c_typeEntries[] =
                 /* Arg 4 - Populate properties func */ 
                 (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
                 {
+                    xamlType.AddMember(
+                        L"Group", /* propertyName */
+                        L"Object", /* propertyType */
+                        [](winrt::IInspectable instance) { return instance.as<winrt::TableViewGroupInfo>().Group(); },
+                        nullptr, /* setter */
+                        false, /* isContent */
+                        false, /* isDependencyProperty */
+                        false /* isAttachable */);
                     xamlType.AddMember(
                         L"IsExpandable", /* propertyName */
                         L"Boolean", /* propertyType */
@@ -502,6 +529,26 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.Tabular.TableViewRowTemplateSelector",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []()
+        {
+            auto xamlType = winrt::make_self<XamlType>(
+                /* Arg 1 - TypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Tabular.TableViewRowTemplateSelector",
+                /* Arg 2 - BaseTypeName */ 
+                (PCWSTR)L"Microsoft.UI.Xaml.Controls.DataTemplateSelector",
+                /* Arg 3 - Activator func */ 
+                (std::function<winrt::IInspectable()>)[](){ return ActivateInstanceWithFactory<winrt::ITableViewRowTemplateSelectorFactory>(L"Microsoft.UI.Xaml.Controls.Tabular.TableViewRowTemplateSelector"); },
+                /* Arg 4 - Populate properties func */ 
+                nullptr
+            );
+
+            return static_cast<winrt::IXamlType>(*xamlType);
+        }
+    },
+    {
+        /* Arg1 TypeName */ 
         L"Microsoft.UI.Xaml.Controls.Tabular.TableViewSelectionMode",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -544,35 +591,6 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
-        L"Microsoft.UI.Xaml.Controls.Tabular.TableViewSource",
-        /* Arg2 CreateXamlTypeCallback */ 
-        []()
-        {
-            auto xamlType = winrt::make_self<XamlType>(
-                /* Arg 1 - TypeName */ 
-                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Tabular.TableViewSource",
-                /* Arg 2 - BaseTypeName */ 
-                (PCWSTR)L"Object",
-                /* Arg 3 - Activator func */ 
-                nullptr,
-                /* Arg 4 - Populate properties func */ 
-                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
-                {
-                    xamlType.AddMember(
-                        L"View", /* propertyName */
-                        L"Windows.Foundation.Collections.IObservableVector`1<Object>", /* propertyType */
-                        [](winrt::IInspectable instance) { return instance.as<winrt::TableViewSource>().View(); },
-                        nullptr, /* setter */
-                        false, /* isContent */
-                        false, /* isDependencyProperty */
-                        false /* isAttachable */);
-                });
-
-            return static_cast<winrt::IXamlType>(*xamlType);
-        }
-    },
-    {
-        /* Arg1 TypeName */ 
         L"Microsoft.UI.Xaml.Controls.Tabular.TableViewTemplateColumn",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -592,35 +610,6 @@ Entry c_typeEntries[] =
                         xamlType.AddDPMember(L"CellTemplate", L"Microsoft.UI.Xaml.DataTemplate", statics.CellTemplateProperty(), false /* isContent */);
                     }
 
-                });
-
-            return static_cast<winrt::IXamlType>(*xamlType);
-        }
-    },
-    {
-        /* Arg1 TypeName */ 
-        L"Microsoft.UI.Xaml.Controls.Tabular.TableViewTextColumn",
-        /* Arg2 CreateXamlTypeCallback */ 
-        []()
-        {
-            auto xamlType = winrt::make_self<XamlType>(
-                /* Arg 1 - TypeName */ 
-                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Tabular.TableViewTextColumn",
-                /* Arg 2 - BaseTypeName */ 
-                (PCWSTR)L"Microsoft.UI.Xaml.Controls.Tabular.TableViewColumn",
-                /* Arg 3 - Activator func */ 
-                (std::function<winrt::IInspectable()>)[](){ return ActivateInstanceWithFactory<winrt::ITableViewTextColumnFactory>(L"Microsoft.UI.Xaml.Controls.Tabular.TableViewTextColumn"); },
-                /* Arg 4 - Populate properties func */ 
-                (std::function<void(XamlTypeBase&)>)[](XamlTypeBase& xamlType)
-                {
-                    xamlType.AddMember(
-                        L"Binding", /* propertyName */
-                        L"Microsoft.UI.Xaml.Data.Binding", /* propertyType */
-                        [](winrt::IInspectable instance) { return instance.as<winrt::TableViewTextColumn>().Binding(); },
-                        [](winrt::IInspectable instance, winrt::IInspectable value) { instance.as<winrt::TableViewTextColumn>().Binding(value ? value.as<winrt::Microsoft::UI::Xaml::Data::Binding>() : nullptr); },
-                        false, /* isContent */
-                        false, /* isDependencyProperty */
-                        false /* isAttachable */);
                 });
 
             return static_cast<winrt::IXamlType>(*xamlType);
@@ -738,6 +727,12 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []() { return winrt::make<PrimitiveXamlType>((PCWSTR)L"Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase"); }
+    },
+    {
+        /* Arg1 TypeName */ 
         L"Microsoft.UI.Xaml.Data.Binding",
         /* Arg2 CreateXamlTypeCallback */ 
         []() { return winrt::make<PrimitiveXamlType>((PCWSTR)L"Microsoft.UI.Xaml.Data.Binding"); }
@@ -771,6 +766,12 @@ Entry c_typeEntries[] =
         L"Microsoft.UI.Xaml.ResourceDictionary",
         /* Arg2 CreateXamlTypeCallback */ 
         []() { return winrt::make<PrimitiveXamlType>((PCWSTR)L"Microsoft.UI.Xaml.ResourceDictionary"); }
+    },
+    {
+        /* Arg1 TypeName */ 
+        L"Microsoft.UI.Xaml.Style",
+        /* Arg2 CreateXamlTypeCallback */ 
+        []() { return winrt::make<PrimitiveXamlType>((PCWSTR)L"Microsoft.UI.Xaml.Style"); }
     },
     {
         /* Arg1 TypeName */ 
@@ -808,21 +809,6 @@ Entry c_typeEntries[] =
     },
     {
         /* Arg1 TypeName */ 
-        L"Windows.Foundation.Collections.IObservableVector`1<Object>",
-        /* Arg2 CreateXamlTypeCallback */ 
-        []()
-        {
-            auto xamlType = winrt::make_self<XamlType>((PCWSTR)L"Windows.Foundation.Collections.IObservableVector`1<Object>", (PCWSTR)L"Object" /* BaseTypeName */ , nullptr /* Activator Func */, nullptr /* PopulatePropertiesFunc */ );
-            xamlType->SetCollectionAddFunc((std::function<void(winrt::IInspectable const&, winrt::IInspectable const&)>)[](winrt::IInspectable const& collection, winrt::IInspectable const& value)
-            {
-                collection.as<winrt::Windows::Foundation::Collections::IObservableVector<winrt::IInspectable>>().Append(unbox_value<winrt::IInspectable>(value));
-            });
-
-            return static_cast<winrt::IXamlType>(*xamlType);
-        }
-    },
-    {
-        /* Arg1 TypeName */ 
         L"Windows.Foundation.Collections.IVector`1<Microsoft.UI.Xaml.Controls.Tabular.TableViewColumn>",
         /* Arg2 CreateXamlTypeCallback */ 
         []()
@@ -853,6 +839,9 @@ std::wstring_view c_knownNamespacePrefixes[] =
 #include "TableViewGroupHeader.properties.h"
 #include "TableViewRow.properties.h"
 #include "TableViewTemplateColumn.properties.h"
+#include "TableView.h"
+#include "TableViewToolTipHelpers.h"
+#include "TableViewColumn.h"
 
 namespace {
 
@@ -865,6 +854,9 @@ void ClearTypeProperties()
     TableViewGroupHeaderProperties::ClearProperties();
     TableViewRowProperties::ClearProperties();
     TableViewTemplateColumnProperties::ClearProperties();
+    TableViewDetails::ClearCellToolTipProperties();
+    TableView::ClearResourceProperties();
+    TableViewColumn::ClearDisplayMemberProperties();
 }
 
 }

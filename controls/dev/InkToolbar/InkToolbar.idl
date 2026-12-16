@@ -11,23 +11,6 @@ namespace MU_XC_NAMESPACE
     };
 
     [MUX_PREVIEW]
-    enum InkToolbarEraserFlyoutItemKind
-    {
-        StrokeEraser,
-        PrecisionSmallEraser,
-        PrecisionLargeEraser,
-        ClearAll,
-    };
-
-    [MUX_PREVIEW]
-    enum InkToolbarEraserKind
-    {
-        Stroke,
-        PrecisionSmall,
-        PrecisionLarge,
-    };
-
-    [MUX_PREVIEW]
     enum InkToolbarFlyoutItemKind
     {
         Simple,
@@ -78,15 +61,9 @@ namespace MU_XC_NAMESPACE
 
 
     [MUX_PREVIEW]
-    runtimeclass InkToolbarEraserFlyoutItemClickedEventArgs
-    {
-        Microsoft.UI.Xaml.Controls.InkToolbarEraserFlyoutItemKind EraserFlyoutItemKind{ get; };
-        Boolean Handled{ set; get; };
-    };
-
-    [MUX_PREVIEW]
     runtimeclass InkToolbarIsStencilButtonCheckedChangedEventArgs
     {
+        InkToolbarIsStencilButtonCheckedChangedEventArgs();
         Microsoft.UI.Xaml.Controls.InkToolbarStencilButton StencilButton{ get; };
         Microsoft.UI.Xaml.Controls.InkToolbarStencilKind StencilKind{ get; };
     };
@@ -119,11 +96,10 @@ namespace MU_XC_NAMESPACE
         Microsoft.UI.Xaml.Controls.InkToolbarButtonFlyoutPlacement ButtonFlyoutPlacement;
         [MUX_DEFAULT_VALUE("winrt::Orientation::Horizontal")]
         Microsoft.UI.Xaml.Controls.Orientation Orientation;
-        Object TargetInkPresenter;
+        Microsoft.UI.Xaml.Controls.InkPresenter TargetInkPresenter;
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Object> ActiveToolChanged;
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Object> InkDrawingAttributesChanged;
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Object> EraseAllClicked;
-        event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Microsoft.UI.Xaml.Controls.InkToolbarEraserFlyoutItemClickedEventArgs> EraserFlyoutItemClicked;
         event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Microsoft.UI.Xaml.Controls.InkToolbarIsStencilButtonCheckedChangedEventArgs> IsStencilButtonCheckedChanged;
         Microsoft.UI.Xaml.Controls.InkToolbarToolButton GetToolButton(Microsoft.UI.Xaml.Controls.InkToolbarTool tool);
         Microsoft.UI.Xaml.Controls.InkToolbarToggleButton GetToggleButton(Microsoft.UI.Xaml.Controls.InkToolbarToggle tool);
@@ -138,6 +114,9 @@ namespace MU_XC_NAMESPACE
         static Microsoft.UI.Xaml.DependencyProperty ButtonFlyoutPlacementProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty OrientationProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty TargetInkPresenterProperty{ get; };
+        // UWP parity for the legacy ruler toggle (InkToolbarRulerButton), which UWP deprecated in 1703 in favor of
+        // InkToolbarStencilButton / IsStencilButtonCheckedChanged. Kept for apps porting from UWP.
+        event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.InkToolbar,Object> IsRulerButtonCheckedChanged;
     };
 
     [MUX_PREVIEW]
@@ -183,8 +162,8 @@ namespace MU_XC_NAMESPACE
         : Microsoft.UI.Xaml.Controls.InkToolbarMenuButton
     {
         [method_name("CreateInstance")] InkToolbarStencilButton();
-        Windows.UI.Input.Inking.InkPresenterRuler Ruler{ get; };
-        Windows.UI.Input.Inking.InkPresenterProtractor Protractor{ get; };
+        Microsoft.UI.Xaml.Controls.InkPresenterRuler Ruler{ get; };
+        Microsoft.UI.Xaml.Controls.InkPresenterProtractor Protractor{ get; };
         Microsoft.UI.Xaml.Controls.InkToolbarStencilKind SelectedStencil;
         [MUX_DEFAULT_VALUE("true")]
         Boolean IsRulerItemVisible;
@@ -215,7 +194,6 @@ namespace MU_XC_NAMESPACE
         Microsoft.UI.Xaml.Controls.InkToolbarTool ToolKind{ get; };
         Boolean IsExtensionGlyphShown;
         static Microsoft.UI.Xaml.DependencyProperty IsExtensionGlyphShownProperty{ get; };
-        Microsoft.UI.Xaml.Controls.InkToolbarToggle ToggleKind{ get; };
     };
 
     [MUX_PREVIEW]
@@ -232,6 +210,8 @@ namespace MU_XC_NAMESPACE
         : Microsoft.UI.Xaml.Controls.InkToolbarToggleButton
     {
         [method_name("CreateInstance")] InkToolbarRulerButton();
+        Microsoft.UI.Xaml.Controls.InkPresenterRuler Ruler{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty RulerProperty{ get; };
     };
 
     [MUX_PREVIEW]
@@ -250,15 +230,9 @@ namespace MU_XC_NAMESPACE
         : Microsoft.UI.Xaml.Controls.InkToolbarToolButton
     {
         [method_name("CreateInstance")] InkToolbarEraserButton();
-        Microsoft.UI.Xaml.Controls.InkToolbarEraserKind SelectedEraser;
         [MUX_DEFAULT_VALUE("true")]
         Boolean IsClearAllVisible;
-        Boolean IsStrokeEraserVisible;
-        Boolean ArePrecisionErasersVisible;
         static Microsoft.UI.Xaml.DependencyProperty IsClearAllVisibleProperty{ get; };
-        static Microsoft.UI.Xaml.DependencyProperty SelectedEraserProperty{ get; };
-        static Microsoft.UI.Xaml.DependencyProperty IsStrokeEraserVisibleProperty{ get; };
-        static Microsoft.UI.Xaml.DependencyProperty ArePrecisionErasersVisibleProperty{ get; };
      };
 
     [MUX_PREVIEW]

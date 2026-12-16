@@ -12,6 +12,7 @@
 #include "TestCleanupWrapper.h"
 #include <WUCRenderingScopeGuard.h>
 #include <Collection.h>
+#include <ControlHelper.h>
 
 using namespace Platform;
 using namespace Microsoft::UI::Composition;
@@ -156,6 +157,28 @@ void XamlLightTests::APITest()
         wh->WindowContent = root;
     });
     wh->WaitForIdle();
+}
+
+void XamlLightTests::LightsCollectionIsCreatedOnFirstRead()
+{
+    TestCleanupWrapper cleanup;
+
+    bool firstReadIsEmpty = false;
+    bool secondReadIsSameCollection = false;
+    bool otherElementHasOwnCollection = false;
+
+    RunOnUIThread([&]()
+    {
+        auto border = ref new Border();
+        auto lights = border->Lights;
+        firstReadIsEmpty = lights != nullptr && lights->Size == 0;
+        secondReadIsSameCollection = ControlHelper::AreSameObject(border->Lights, lights);
+        otherElementHasOwnCollection = !ControlHelper::AreSameObject((ref new Border())->Lights, lights);
+    });
+
+    VERIFY_IS_TRUE(firstReadIsEmpty);
+    VERIFY_IS_TRUE(secondReadIsSameCollection);
+    VERIFY_IS_TRUE(otherElementHasOwnCollection);
 }
 
 void XamlLightTests::BasicTest()
@@ -1223,9 +1246,12 @@ void XamlLightTests::LightDisconnectedAfterTreeReset()
     testLight->VerifyElementsAndReset(root, nullptr);
     testLight2->VerifyElementsAndReset(grid, nullptr);
 
-    LOG_OUTPUT(L"> Reset the visual tree like we do during shutdown.");
-    wh->ResetVisualTree();
-    wh->WaitForTreeReset();
+    LOG_OUTPUT(L"> Replace the window content.");
+    RunOnUIThread([&]()
+    {
+        wh->WindowContent = ref new Canvas();
+    });
+    wh->WaitForIdle();
     testLight->VerifyElementsAndReset(nullptr, root);
     testLight2->VerifyElementsAndReset(nullptr, grid);
 }
@@ -1672,7 +1698,6 @@ void XamlLightTests::LightTargetsBrushShared()
 
         popup = ref new Popup();
         popup->Child = CreateCanvas(brush1);
-        popup->IsOpen = true;
 
         testLight1 = ref new TestLight(CreateSpotLight(), L"Dummy");
         testLight2 = ref new TestLight(CreateSpotLight(), L"dUMMY");
@@ -1683,6 +1708,9 @@ void XamlLightTests::LightTargetsBrushShared()
 
         root->Children->Append(grid);
         wh->WindowContent = root;
+
+        popup->XamlRoot = root->XamlRoot;
+        popup->IsOpen = true;
     });
     wh->WaitForIdle();
 
@@ -2393,9 +2421,11 @@ void XamlLightTests::RootIsGridCommon(unsigned int expectedLightTargetCount)
 
         popup = ref new Popup();
         popup->Child = CreateCanvas(brush1);
-        popup->IsOpen = true;
 
         wh->WindowContent = root;
+
+        popup->XamlRoot = root->XamlRoot;
+        popup->IsOpen = true;
     });
     wh->WaitForIdle();
 
@@ -2516,11 +2546,6 @@ void XamlLightTests::WindowedPopup_RemoveLightsFromPopupRoot()
 void XamlLightTests::MuxLightsInIslands()
 {
     MuxLightsCommon(true);
-}
-
-void XamlLightTests::MuxLightsInCoreWindow()
-{
-    MuxLightsCommon(false);
 }
 
 void XamlLightTests::MuxLightsCommon(bool isInIsland)
@@ -2683,4 +2708,3 @@ SpotLight^ XamlLightTests::CreateSpotLight()
 }
 
 }}}}}}
-

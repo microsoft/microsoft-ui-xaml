@@ -49,7 +49,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(ValidateUIETreeVertical)
             TEST_METHOD_PROPERTY(L"Description", L"Validates the UI element tree of a Vertical Slider in various visual states ")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
@@ -60,7 +60,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(ValidateThumbTooltip)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the slider's tooltip goes away when the property value is changed.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateCanMoveSliderUsingKeyboardVertical)
@@ -82,14 +82,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(ValidateDCompTreeWhenEngaged)
             TEST_METHOD_PROPERTY(L"Description", L"Validates the DComp tree when sliders are engaged.")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"Ignore", L"TRUE") // Move windowed popups to lifted input
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyToolTipShowAndHideForKeyboardAndGamePad)
             TEST_METHOD_PROPERTY(L"Description", L"ToolTip should show on focus with keyboard, but should only show on engagement with GamePad or Remote.")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifySmallRange)
@@ -107,6 +107,28 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifyIsThumbToolTipEnabledProperty)
             TEST_METHOD_PROPERTY(L"Description", L"Slider's IsThumbToolTipEnabled is ignored by the narrator")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyKeyboardSteppingEdgeCasesOfSlider)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Slider keyboard stepping edge cases: ClearValue(Maximum) restores 100; an arrow key on a pointer-focused Slider steps, switches FocusState to Keyboard and opens the thumb ToolTip; SnapsTo=Ticks steps by TickFrequency; Home jumps to Minimum; stepping back from a Maximum that is not a multiple of SmallChange lands on the last multiple; a key that is already handled or reaches a disabled Slider is ignored.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPointerInputOnReversedTickedSlider)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a mouse click on the track of a reversed Slider with SnapsTo=Ticks measures from the far end and snaps to the closest tick, and that dragging the thumb of that Slider only produces tick values.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyThumbDragSnapsToTicksOfSlider)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that dragging the thumb of a Slider with SnapsTo=Ticks raises the thumb's DragDelta and snaps Value and IntermediateValue to the closest tick.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyThumbToolTipConverterAndFormattingOfSlider)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that setting ThumbToolTipValueConverter after the template is applied replaces the default ToolTips of both thumbs and that the keyboard thumb ToolTip then shows the converter output, and that the default formatting shows as many decimals as StepFrequency (at most 4).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRetemplatedRightToLeftSlider)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that re-templating a Slider uses the new template parts, rounds the stroke thickness of its FocusVisual{White,Black}{Horizontal,Vertical} rectangles, and that a right-to-left Slider in both orientations steps in the mirrored direction for the Left/Right keys (Up still increases a vertical one), sizes its decrease rectangle from the value and docks the keyboard thumb ToolTip next to the moved thumb.")
         END_TEST_METHOD()
 
         TEST_METHOD(MinMaxValueSetThroughMarkupWork)

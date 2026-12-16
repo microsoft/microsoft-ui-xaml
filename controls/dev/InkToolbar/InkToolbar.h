@@ -10,7 +10,7 @@
 //   * Dropped: ExternalActor / RadialController (Surface Dial), ITestableInkToolbar,
 //     ICoreInkIndependentInputSource, IInkPointDrawingAttributesStatics (dynamic stroke width),
 //     IInkToolbarInternal, telemetry (TraceLogging). These are OS-internal, absent from the lift.
-//   * Stencils use InkPresenterRuler / InkPresenterProtractor directly (no InkPresenterStencil base).
+//   * Stencils are the MUXC InkPresenterRuler / InkPresenterProtractor mirrors over the OS stencils.
 // ============================================================================================
 
 #pragma once
@@ -23,6 +23,8 @@
 
 #include "ButtonManager.h"
 #include "InkToolbarMenuButton.h"   // InkToolbarMenuButtonCheckedState
+#include "InkTelemetry.h"
+#include <winrt/Windows.UI.ViewManagement.h>
 
 class InkToolbar :
     public ReferenceTracker<InkToolbar, winrt::implementation::InkToolbarT>,
@@ -30,6 +32,7 @@ class InkToolbar :
 {
 public:
     InkToolbar();
+    ~InkToolbar();
 
     // IFrameworkElementOverrides / IUIElementOverrides
     // NOTE: like UWP, the container populates its buttons in MeasureOverride (runs even when Children
@@ -85,7 +88,7 @@ public:
     void OpenL3(winrt::InkToolbarMenuButton const& menuButton);
     void CloseL3(winrt::InkToolbarMenuButton const& menuButton);
 
-    static winrt::Windows::UI::Input::Inking::InkPresenter GetInkPresenter(winrt::InkToolbar const& inkToolbar);
+    static winrt::Microsoft::UI::Xaml::Controls::InkPresenter GetInkPresenter(winrt::InkToolbar const& inkToolbar);
 
     // Current InkPresenter.HighContrastAdjustment as an int (0/1/2), or the default when there is no target.
     int32_t GetHighContrastAdjustmentValue();
@@ -117,8 +120,8 @@ private:
     void OnOrientationChanged(winrt::DependencyPropertyChangedEventArgs const& args);
     void OnTargetInkPresenterChanged(winrt::DependencyPropertyChangedEventArgs const& args);
     void OnTargetInkPresenterChanged(
-        winrt::Windows::UI::Input::Inking::InkPresenter const& oldInkPresenter,
-        winrt::Windows::UI::Input::Inking::InkPresenter const& newInkPresenter);
+        winrt::Microsoft::UI::Xaml::Controls::InkPresenter const& oldInkPresenter,
+        winrt::Microsoft::UI::Xaml::Controls::InkPresenter const& newInkPresenter);
 
     void UpdateButtonDirection();
     void UpdateInkToolbarOrientation(winrt::Orientation orientation);
@@ -146,7 +149,7 @@ private:
     void ClearAllStrokes();
     void DeactivateMenuButton(winrt::InkToolbarMenuButton const& menuButton);
 
-    winrt::Windows::UI::Input::Inking::InkPresenter GetInkPresenter();
+    winrt::Microsoft::UI::Xaml::Controls::InkPresenter GetInkPresenter();
 
     // ---- State ----
     std::unique_ptr<ButtonManager> m_buttonManager;
@@ -157,6 +160,10 @@ private:
     std::vector<winrt::UIElement> m_autoPopulatedButtons;
     bool m_autoPopulated = false;
     bool m_childrenDirty = true;
+
+    void ReportUsageTelemetry() noexcept;
+    InkTelemetry::ToolbarState m_telemetryState;
+    winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker{};
 
     // Tracks an open L3 for as long as it is open (registered for flyout Closed to prune).
     struct OpenFlyout
@@ -179,11 +186,23 @@ private:
     winrt::Visibility m_lastVisibility = winrt::Visibility::Collapsed;
     bool m_configuredStencilButtonIntoToggleMode = false;
 
-    // Lift adaptation: the stencil button's Ruler/Protractor DPs are never assigned (the OS stencils
-    // are ink-thread-affine, driven via the InkPresenter proxy), so SetStencilVisibility records the
-    // on-canvas stencil state here for the button/state read-backs.
+    // Lift adaptation: SetStencilVisibility records the stencil state it set here; used to hide a stencil on the
+    // previous target when the target changes. Read-backs use the presenter's stencil state (IsAnyStencilVisible).
     bool m_rulerVisible = false;
     bool m_protractorVisible = false;
+
+    // UWP parity (UpdateHighContrastPalette / OnHighContrastChanged): rebuild every system pen's high-contrast
+    // palette and re-select its brush when the system high-contrast theme changes. Subscribed while loaded.
+    void UpdateHighContrastPalette();
+    void SubscribeToHighContrastChanges();
+    void UnsubscribeFromHighContrastChanges() noexcept;
+    winrt::hstring GetHighContrastState() const;
+    winrt::Windows::UI::ViewManagement::AccessibilitySettings m_accessibilitySettings{ nullptr };
+    winrt::event_token m_highContrastChangedToken{};
+    winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
+    // High-contrast state when last unloaded, to refresh on the next load if it changed meanwhile.
+    winrt::hstring m_lastHighContrastState;
+    bool m_hasSeenHighContrastState = false;
 
     // Most-recently selected non-eraser tool (restored after "Clear all").
     winrt::weak_ref<winrt::InkToolbarToolButton> m_mostRecentNonEraserTool;

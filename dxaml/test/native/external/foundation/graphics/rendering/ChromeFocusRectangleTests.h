@@ -60,7 +60,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(NudgeInsideVisibleBounds)
                 TEST_METHOD_PROPERTY(L"Description", L"Focused element should be nudged inside the visible bounds of a window if it's on the edge")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Visual size mismatch
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 
@@ -84,7 +84,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(FocusOnCommandBar)
                 TEST_METHOD_PROPERTY(L"Description", L"Make sure focus rect works well with command bar")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Missing comp node
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
                 TEST_METHOD_PROPERTY(L"Ignore", L"True") // Disabled due to #36781575
             END_TEST_METHOD()
@@ -113,7 +113,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(ShowFocusRectOnNewPage)
                 TEST_METHOD_PROPERTY(L"Description", L"If the last input device was from keyboard, focus rect should be visible on new pages")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Missing comp node
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"Ignore", L"True")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
@@ -126,7 +126,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(DoNotSuppressFocusRectangleOnDesktop)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify that the same conditions that cause focus rectangles to suppress their rendering on phone do not supress them on desktop")
                 TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Leftover composition target, offset mismatch
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
                 TEST_METHOD_PROPERTY(L"Ignore", L"True")  // Investigate test instability in ChromeFocusRectangleTests
             END_TEST_METHOD()
@@ -139,7 +139,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(DoNotSuppressFocusRectangleOnDesktopBringIntoViewHandled)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify that the same conditions that cause focus rectangles to suppress their rendering on phone do not supress them on desktop when an app handles BringIntoView responsibilities")
                 TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // MockDComp crash
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
                 TEST_METHOD_PROPERTY(L"Ignore", L"TRUE") // TODO 36060166: Re-enable after fixing unreliability.
             END_TEST_METHOD()
@@ -155,7 +155,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies Focus Rect renders correctly on sticky headers / ListViewItem headers")
                 TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // TODO: remove after the associated issue is fixed
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // BuildTreeService drains endlessly in a loop
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 
@@ -163,7 +163,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Renders some controls then moves between them with keyboard focus.")
                 TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // TODO: remove after the associated issue is fixed
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // ChromeFocusRectangleTests::CheckFocusChromeVisuals fails on WPF
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 
@@ -235,6 +235,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(RevealFocusBorderlessWithShapeAsFocusTarget)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies we use the Shape.Fill property for borderless glow")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(RevealFocusTravelingSpotlight)
+                TEST_METHOD_PROPERTY(L"Description", L"Moving reveal focus down, up, right and left between 200x100 buttons animates the traveling spotlight from outside the new element (on the side focus came from) to its center, with a duration proportional to the distance traveled; the first focus has no traveling spotlight")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(RevealFocusTravelingThreshold)
+                TEST_METHOD_PROPERTY(L"Description", L"The traveling spotlight runs only when the new element is more than 70 DIPs long in the direction of travel (70 does not, 71 does, vertically and horizontally), and an exactly diagonal move travels vertically")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(RevealFocusColorChangeKeepsGlowSurface)
+                TEST_METHOD_PROPERTY(L"Description", L"Moving reveal keyboard focus from a red to a blue FocusVisualPrimaryBrush button of the same primary thickness, and then to a blue button with another primary thickness, draws each focused button's focus border in its own color (and not the previous one) with exactly one reveal glow visual; which reveal brushes are rebuilt or reused is only logged")
             END_TEST_METHOD()
 
             struct NudgeInsideArgs

@@ -93,13 +93,8 @@
         event Windows.Foundation.TypedEventHandler<InkStrokeInput, Windows.UI.Core.PointerEventArgs> StrokeCanceled;
 
         // Back-pointer to the owning presenter (parity with UWP InkStrokeInput.InkPresenter). Returns
-        // our mirror InkPresenter, not the OS one, consistent with the wrapping model. Exposed as a
-        // method, NOT a property: a property here generates a XAML metadata thunk, and because
-        // InkPresenter.StrokeInput is itself a property thunk pointing back to InkStrokeInput, the two
-        // thunks form a cycle the metadata provider walks recursively (stack overflow at first use).
-        // A method carries no metadata thunk, breaking the cycle (same reasoning as
-        // InkPresenter.GetHighContrastAdjustment below). UWP's get_InkPresenter is a method at the ABI.
-        InkPresenter GetInkPresenter();
+        // our mirror InkPresenter, not the OS one, consistent with the wrapping model.
+        InkPresenter InkPresenter{ get; };
     }
 
     // Ink-thread-marshaled mirror of Windows.UI.Input.Inking.InkUnprocessedInput. Fires the raw
@@ -117,10 +112,20 @@
         event Windows.Foundation.TypedEventHandler<InkUnprocessedInput, Windows.UI.Core.PointerEventArgs> PointerLost;
 
         // Back-pointer to the owning presenter (parity with UWP InkUnprocessedInput.InkPresenter).
-        // Returns our mirror InkPresenter, not the OS one, consistent with the wrapping model. Exposed
-        // as a method, NOT a property, to avoid the recursive XAML metadata thunk cycle with
-        // InkPresenter.UnprocessedInput (see InkStrokeInput.GetInkPresenter above).
-        InkPresenter GetInkPresenter();
+        // Returns our mirror InkPresenter, not the OS one, consistent with the wrapping model.
+        InkPresenter InkPresenter{ get; };
+    }
+
+    // Ink-thread-marshaled mirror of Windows.UI.Input.Inking.InkSynchronizer. Returned by
+    // InkPresenter.ActivateCustomDrying; lets the app take over rendering of "dry" (committed) ink.
+    // BeginDry/EndDry bracket the app's own rendering of the strokes the presenter just committed, so
+    // the presenter does not also draw them. The OS synchronizer is thread-affine to the ink thread,
+    // so both calls marshal there through the owning InkPresenter.
+    [MUX_PREVIEW]
+    runtimeclass InkSynchronizer
+    {
+        Windows.Foundation.Collections.IVectorView<Windows.UI.Input.Inking.InkStroke> BeginDry();
+        void EndDry();
     }
 
     // Ink-thread-marshaled subset of Windows.UI.Input.Inking.InkPresenter.
@@ -133,12 +138,7 @@
         Windows.UI.Input.Inking.InkDrawingAttributes CopyDefaultDrawingAttributes();
         void SetPredefinedConfiguration(Windows.UI.Input.Inking.InkPresenterPredefinedConfiguration configuration);
 
-        // High-contrast rendering adjustment. Exposed as get/set methods rather than a property:
-        // our InkPresenter runtimeclass name-collides with Windows.UI.Input.Inking.InkPresenter, so
-        // the generated XAML metadata property thunk would bind to the OS presenter (whose enum type
-        // differs). Methods carry no XAML metadata thunk, so the mirror enum flows correctly.
-        InkHighContrastAdjustment GetHighContrastAdjustment();
-        void SetHighContrastAdjustment(InkHighContrastAdjustment value);
+        InkHighContrastAdjustment HighContrastAdjustment;
 
         InkStrokeContainer StrokeContainer{ get; };
         InkInputProcessingConfiguration InputProcessingConfiguration{ get; };
@@ -146,8 +146,75 @@
         InkStrokeInput StrokeInput{ get; };
         InkUnprocessedInput UnprocessedInput{ get; };
 
+        // Switches the presenter into custom-drying mode and returns the InkSynchronizer used to
+        // bracket the app's own rendering of committed strokes (parity with UWP
+        // InkPresenter.ActivateCustomDrying). Must be called before the canvas begins receiving
+        // input, i.e. during page construction or Loaded, before the first layout pass sizes it.
+        InkSynchronizer ActivateCustomDrying();
+
         event Windows.Foundation.TypedEventHandler<InkPresenter, InkStrokesCollectedEventArgs> StrokesCollected;
         event Windows.Foundation.TypedEventHandler<InkPresenter, InkStrokesErasedEventArgs> StrokesErased;
+    }
+
+    // Mirror of Windows.UI.Input.Inking.Core.CoreWetStrokeUpdateSource for a WinUI InkPresenter (UWP:
+    // CoreWetStrokeUpdateSource.Create(InkPresenter)). The OS source only accepts handlers on the ink thread
+    // that owns the OS presenter, so this mirror subscribes there and re-raises each event synchronously on
+    // the ink thread with the OS args: handlers can change or cancel the wet stroke as in UWP.
+    [MUX_PREVIEW]
+    runtimeclass CoreWetStrokeUpdateSource
+    {
+        // Returns the presenter's wet-stroke update source; repeated calls return the same instance.
+        static CoreWetStrokeUpdateSource Create(InkPresenter inkPresenter);
+
+        InkPresenter InkPresenter{ get; };
+
+        event Windows.Foundation.TypedEventHandler<CoreWetStrokeUpdateSource, Windows.UI.Input.Inking.Core.CoreWetStrokeUpdateEventArgs> WetStrokeStarting;
+        event Windows.Foundation.TypedEventHandler<CoreWetStrokeUpdateSource, Windows.UI.Input.Inking.Core.CoreWetStrokeUpdateEventArgs> WetStrokeContinuing;
+        event Windows.Foundation.TypedEventHandler<CoreWetStrokeUpdateSource, Windows.UI.Input.Inking.Core.CoreWetStrokeUpdateEventArgs> WetStrokeStopping;
+        event Windows.Foundation.TypedEventHandler<CoreWetStrokeUpdateSource, Windows.UI.Input.Inking.Core.CoreWetStrokeUpdateEventArgs> WetStrokeCompleted;
+        event Windows.Foundation.TypedEventHandler<CoreWetStrokeUpdateSource, Windows.UI.Input.Inking.Core.CoreWetStrokeUpdateEventArgs> WetStrokeCanceled;
+    }
+
+    // Mirror of Windows.UI.Input.Inking.IInkPresenterStencil, implemented by InkPresenterRuler and
+    // InkPresenterProtractor.
+    [MUX_PREVIEW]
+    [webhosthidden]
+    interface IInkPresenterStencil
+    {
+        Windows.UI.Input.Inking.InkPresenterStencilKind Kind{ get; };
+        Boolean IsVisible;
+        Windows.UI.Color BackgroundColor;
+        Windows.UI.Color ForegroundColor;
+        Windows.Foundation.Numerics.Matrix3x2 Transform;
+    };
+
+    // Mirror of Windows.UI.Input.Inking.InkPresenterRuler for a WinUI InkPresenter (UWP:
+    // new InkPresenterRuler(inkCanvas.InkPresenter)). Fronts the presenter's OS ruler; every instance for
+    // the same presenter controls the same ruler.
+    [MUX_PREVIEW]
+    runtimeclass InkPresenterRuler : IInkPresenterStencil
+    {
+        InkPresenterRuler(InkPresenter inkPresenter);
+
+        Double Length;
+        Double Width;
+        Boolean AreTickMarksVisible;
+        Boolean IsCompassVisible;
+    }
+
+    // Mirror of Windows.UI.Input.Inking.InkPresenterProtractor for a WinUI InkPresenter.
+    [MUX_PREVIEW]
+    runtimeclass InkPresenterProtractor : IInkPresenterStencil
+    {
+        InkPresenterProtractor(InkPresenter inkPresenter);
+
+        Boolean AreTickMarksVisible;
+        Boolean AreRaysVisible;
+        Boolean IsCenterMarkerVisible;
+        Boolean IsAngleReadoutVisible;
+        Boolean IsResizable;
+        Double Radius;
+        Windows.UI.Color AccentColor;
     }
 
     [MUX_PREVIEW]

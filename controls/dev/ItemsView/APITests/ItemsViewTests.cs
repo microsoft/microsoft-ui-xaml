@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using Common;
@@ -1006,6 +1006,392 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Timeout", "0:0:30")]
+        [TestProperty("Description", "A target recycled during synchronous bring-into-view layout must not cause an endless ancestor search.")]
+        public void CanRecoverBringItemIntoViewTargetRecycledDuringLayout()
+        {
+            ItemsView itemsView = null;
+            ItemsRepeater repeater = null;
+            bool recycleTarget = false;
+            int recycledTargets = 0;
+            using (var loaded = new AutoResetEvent(false))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var layout = new RepeaterTests.Common.Mocks.MockVirtualizingLayout()
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            if (recycleTarget)
+                            {
+                                var target = repeater.TryGetElement(0);
+                                Verify.IsNotNull(target);
+                                recycleTarget = false;
+                                context.RecycleElement(target);
+                                recycledTargets++;
+                                Verify.AreEqual(-1, repeater.GetElementIndex(target));
+                            }
+                            return new Size(200, 400);
+                        }
+                    };
+                    itemsView = new ItemsView()
+                    {
+                        Layout = layout,
+                        ItemsSource = new[] { "Target" },
+                        ItemTemplate = XamlReader.Load(
+                            @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                                <ItemContainer><TextBlock Text='{Binding}'/></ItemContainer>
+                              </DataTemplate>") as DataTemplate
+                    };
+                    SetupDefaultUI(itemsView, loaded);
+                });
+
+                WaitForEvent("Waiting for Loaded event", loaded);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    repeater = ItemsViewTestHooks.GetItemsRepeaterPart(itemsView);
+                    recycleTarget = true;
+                    itemsView.StartBringItemIntoView(0, new BringIntoViewOptions() { AnimationDesired = false });
+                    Verify.AreEqual(1, recycledTargets, "The cached target must have been recycled during UpdateLayout.");
+                    Verify.IsNotNull(repeater.TryGetElement(0), "The bring request must reacquire its target.");
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Collapses the target of a pending ItemsView.StartBringItemIntoView operation and verifies that the ensuing layout pass does not throw.")]
+        public void CanCollapsePendingBringItemIntoViewTarget()
+        {
+            InvalidatePendingBringItemIntoViewTarget(detachTarget: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Detaches the target of a pending ItemsView.StartBringItemIntoView operation and verifies that the ensuing layout pass does not throw.")]
+        public void CanDetachPendingBringItemIntoViewTarget()
+        {
+            InvalidatePendingBringItemIntoViewTarget(detachTarget: true);
+        }
+
+        // Regression coverage for https://github.com/microsoft/microsoft-ui-xaml/issues/11865.
+        // ItemsView retains the StartBringItemIntoView target in m_bringIntoViewElement and hands it back to
+        // ScrollView as the scroll anchor from ItemsView::OnScrollViewAnchorRequested. When that retained element
+        // stops being a valid anchor before the next layout pass - because it got collapsed, or because it got
+        // recycled and detached from the ItemsRepeater content - ScrollingAnchorRequestedEventArgs.AnchorElement
+        // used to reject it with E_INVALIDARG, surfacing as an ArgumentException during layout.
+        private void InvalidatePendingBringItemIntoViewTarget(bool detachTarget)
+        {
+            using (PrivateLoggingHelper privateIVLoggingHelper = new PrivateLoggingHelper(
+                new List<string>() { "ItemsView", "ItemsRepeater", "ScrollView" },
+                isLoggingInfoLevel: true,
+                isLoggingVerboseLevel: true))
+            {
+                ItemsView itemsView = null;
+                ItemContainer targetItemContainer = null;
+                AutoResetEvent itemsViewLoadedEvent = new AutoResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    itemsView = new ItemsView();
+
+                    SetupDefaultUI(itemsView, itemsViewLoadedEvent);
+                });
+
+                WaitForEvent("Waiting for Loaded event", itemsViewLoadedEvent);
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment("Setting ItemsSource with a tall first item so that the second item is off-screen.");
+
+                    targetItemContainer = new ItemContainer()
+                    {
+                        Height = 100,
+                        Child = new TextBlock() { Text = "Target" }
+                    };
+
+                    itemsView.ItemsSource = new object[]
+                    {
+                        new ItemContainer()
+                        {
+                            Height = 2000,
+                            Child = new TextBlock() { Text = "First item" }
+                        },
+                        targetItemContainer
+                    };
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment("Invoking ItemsView.StartBringItemIntoView(1).");
+
+                    itemsView.StartBringItemIntoView(1, new BringIntoViewOptions() { AnimationDesired = false });
+
+                    if (detachTarget)
+                    {
+                        Log.Comment("Detaching the pending bring-into-view target by replacing the ItemsSource.");
+
+                        itemsView.ItemsSource = new object[]
+                        {
+                            new ItemContainer()
+                            {
+                                Height = 2000,
+                                Child = new TextBlock() { Text = "Replacement item" }
+                            }
+                        };
+                    }
+                    else
+                    {
+                        Log.Comment("Invalidating the pending bring-into-view target by collapsing it.");
+
+                        targetItemContainer.Visibility = Visibility.Collapsed;
+                    }
+
+                    Log.Comment("Invoking ItemsView.UpdateLayout() to force the anchor request synchronously.");
+
+                    try
+                    {
+                        itemsView.UpdateLayout();
+                    }
+                    catch (Exception exception)
+                    {
+                        Verify.Fail($"ItemsView.UpdateLayout() threw {exception.GetType().Name}: {exception.Message}");
+                    }
+                });
+
+                IdleSynchronizer.Wait();
+
+                Log.Comment("Done");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Brings the last child of a non-virtualizing ScrollView content into view right after the content was reset, before the new content was laid out, and verifies the ScrollView reaches the bottom.")]
+        public void CanBringLastElementIntoViewAfterContentReset()
+        {
+            // Regression coverage for ScrollPresenter bringing the view to the wrong place - and still reporting
+            // the scroll as completed - when the InteractionTracker position boundaries still reflect the previous
+            // content size. Reproduced here without ItemsView so that only ScrollPresenter is in the picture.
+            // The animated counterpart of this scenario is not covered on purpose: it goes through
+            // InteractionTracker.TryUpdatePositionWithAnimation, which re-evaluates the position boundaries over
+            // several frames and is therefore unaffected by momentarily stale ones. It is also unreachable through
+            // ItemsView, since ItemsRepeater forces AnimationDesired=false whenever the bring-into-view anchor is
+            // outside the realized range (ViewportManager::OnBringIntoViewRequested).
+            int[] childCounts = new int[] { 240, 180, 220 };
+
+            ScrollView scrollView = null;
+            StackPanel stackPanel = null;
+            AutoResetEvent scrollViewLoadedEvent = new AutoResetEvent(false);
+            AutoResetEvent scrollViewScrollCompletedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                stackPanel = new StackPanel() { Spacing = 4.0 };
+                scrollView = new ScrollView()
+                {
+                    Name = "scrollView",
+                    Width = c_defaultUIItemsViewWidth,
+                    Height = c_defaultUIItemsViewHeight,
+                    Content = stackPanel
+                };
+
+                scrollView.Loaded += (object sender, RoutedEventArgs e) =>
+                {
+                    Log.Comment("ScrollView.Loaded event handler");
+                    scrollViewLoadedEvent.Set();
+                };
+
+                Content = scrollView;
+                Content.UpdateLayout();
+            });
+
+            WaitForEvent("Waiting for Loaded event", scrollViewLoadedEvent);
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                scrollView.BringingIntoView += (sender, args) =>
+                {
+                    Log.Comment("ScrollView.BringingIntoView - TargetVerticalOffset=" + args.TargetVerticalOffset);
+                };
+
+                scrollView.ScrollCompleted += (sender, args) =>
+                {
+                    Log.Comment("ScrollView.ScrollCompleted raised - CorrelationId=" + args.CorrelationId + ", VerticalOffset=" + scrollView.VerticalOffset);
+
+                    scrollViewScrollCompletedEvent.Set();
+                };
+            });
+
+            for (int iteration = 1; iteration <= childCounts.Length; iteration++)
+            {
+                int childCount = childCounts[iteration - 1];
+
+                RunOnUIThread.Execute(() =>
+                {
+                    stackPanel.Children.Clear();
+                    stackPanel.Children.Add(new Border() { Height = 167.0 });
+                });
+
+                WaitForIdle("Iteration " + iteration + ": waiting for the UI thread to settle after the placeholder child.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment("Iteration " + iteration + ": resetting the content with " + childCount + " children without waiting for a layout pass.");
+
+                    stackPanel.Children.Clear();
+
+                    for (int index = 0; index < childCount; index++)
+                    {
+                        stackPanel.Children.Add(new Border() { Height = 167.0 });
+                    }
+
+                    Verify.IsTrue(scrollView.DispatcherQueue.TryEnqueue(
+                        Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal,
+                        () =>
+                        {
+                            Log.Comment("Iteration " + iteration + ": invoking StartBringIntoView on the last child.");
+
+                            // ItemsView realizes and synchronously lays out the target before calling
+                            // StartBringIntoView. Mirror that here, so that the ScrollPresenter's extent is
+                            // up to date and only the InteractionTracker's boundaries can be stale.
+                            stackPanel.UpdateLayout();
+
+                            stackPanel.Children[childCount - 1].StartBringIntoView(new BringIntoViewOptions()
+                            {
+                                AnimationDesired = false,
+                                VerticalAlignmentRatio = 1.0
+                            });
+                        }));
+                });
+
+                WaitForEvent("Waiting for ScrollView.ScrollCompleted event", scrollViewScrollCompletedEvent);
+
+                WaitForIdle("Iteration " + iteration + ": waiting for the UI thread to settle after the scroll.");
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment("Iteration " + iteration + ": ScrollView.ExtentHeight=" + scrollView.ExtentHeight + ", ViewportHeight=" + scrollView.ViewportHeight + ", ScrollableHeight=" + scrollView.ScrollableHeight + ", VerticalOffset=" + scrollView.VerticalOffset);
+
+                    Verify.IsGreaterThan(scrollView.ScrollableHeight, 0.0, "The content must be taller than the viewport.");
+
+                    Verify.IsLessThanOrEqual(
+                        Math.Abs(scrollView.VerticalOffset - scrollView.ScrollableHeight),
+                        1.0,
+                        "Iteration " + iteration + ": ScrollView.VerticalOffset must have reached ScrollView.ScrollableHeight.");
+                });
+            }
+
+            Log.Comment("Done");
+        }
+
+        [TestMethod]
+        [TestProperty("Timeout", "0:1:0")]
+        [TestProperty("Description", "Collapses the target of a pending ItemsView.StartBringItemIntoView operation and verifies that a subsequent StartBringItemIntoView still reaches its item.")]
+        public void CanBringItemIntoViewAfterCollapsingPendingTarget()
+        {
+            // Companion coverage for https://github.com/microsoft/microsoft-ui-xaml/issues/11865. The existing
+            // tests only prove that invalidating the retained target stops throwing; this one proves the ItemsView
+            // is still usable afterwards. Collapsing is the invalidation that discriminates, because the resulting
+            // zero-height container corrupts StackLayout's average element size and therefore the estimated extent.
+            using (PrivateLoggingHelper privateIVLoggingHelper = new PrivateLoggingHelper(
+                new List<string>() { "ItemsView", "ItemsRepeater", "ScrollView" },
+                isLoggingInfoLevel: true,
+                isLoggingVerboseLevel: true))
+            {
+                ItemsView itemsView = null;
+                ScrollView scrollView = null;
+                ObservableCollection<string> itemsSource = null;
+                AutoResetEvent itemsViewLoadedEvent = new AutoResetEvent(false);
+                AutoResetEvent scrollViewBringingIntoViewEvent = new AutoResetEvent(false);
+                AutoResetEvent scrollViewScrollCompletedEvent = new AutoResetEvent(false);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    itemsView = new ItemsView();
+
+                    SetupDefaultUI(itemsView, itemsViewLoadedEvent);
+                });
+
+                WaitForEvent("Waiting for Loaded event", itemsViewLoadedEvent);
+
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    scrollView = itemsView.GetValue(ItemsView.ScrollViewProperty) as ScrollView;
+
+                    scrollView.BringingIntoView += (sender, args) =>
+                    {
+                        Log.Comment("ScrollView.BringingIntoView raised - CorrelationId=" + args.CorrelationId + ", TargetVerticalOffset=" + args.TargetVerticalOffset);
+
+                        scrollViewBringingIntoViewEvent.Set();
+                    };
+
+                    scrollView.ScrollCompleted += (sender, args) =>
+                    {
+                        Log.Comment("ScrollView.ScrollCompleted raised - CorrelationId=" + args.CorrelationId + ", VerticalOffset=" + scrollView.VerticalOffset);
+
+                        scrollViewScrollCompletedEvent.Set();
+                    };
+
+                    Log.Comment("Setting ItemsSource with 200 items.");
+
+                    itemsSource = new ObservableCollection<string>(Enumerable.Range(0, 200).Select(k => "Item " + k));
+
+                    itemsView.ItemsSource = itemsSource;
+
+                    // A template rather than ItemContainer instances in the ItemsSource, so that the
+                    // ItemsRepeater owns and recycles the containers the way an app would.
+                    itemsView.ItemTemplate = XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <ItemContainer Height='100'>
+                              <TextBlock Text='{Binding}'/>
+                            </ItemContainer>
+                          </DataTemplate>") as DataTemplate;
+                });
+
+                IdleSynchronizer.Wait();
+
+                // Scroll the future target into view first, so that its container is realized. The invalidation
+                // below has to act on the very element ItemsView retains.
+                BringItemIntoView(150, itemsView, scrollViewBringingIntoViewEvent, scrollViewScrollCompletedEvent);
+
+                IdleSynchronizer.Wait();
+
+                // Start a fresh bring-into-view and invalidate its target in the same tick. The retained element
+                // is only released a few rendering frames after the operation completes, so yielding here would
+                // let it expire and the invalidation would never reach OnScrollViewAnchorRequested.
+                RunOnUIThread.Execute(() =>
+                {
+                    ItemsRepeater itemsRepeater = ItemsViewTestHooks.GetItemsRepeaterPart(itemsView);
+                    ItemContainer pendingTarget = itemsRepeater.TryGetElement(150) as ItemContainer;
+
+                    Verify.IsNotNull(pendingTarget, "Expecting the bring-into-view target to be realized.");
+
+                    Log.Comment("Invoking ItemsView.StartBringItemIntoView(150) and collapsing its target.");
+
+                    itemsView.StartBringItemIntoView(150, new BringIntoViewOptions() { AnimationDesired = false });
+
+                    pendingTarget.Visibility = Visibility.Collapsed;
+                });
+
+                // Polled rather than IdleSynchronizer.Wait(): on a regression the layout never goes idle, and this
+                // reports the resulting offset as a failed assertion instead of hanging until the test times out.
+                WaitForScrollOffsetToSettle(scrollView);
+
+                VerifyBringItemIntoViewReachesItem(160, itemsView, scrollView, scrollViewBringingIntoViewEvent, scrollViewScrollCompletedEvent);
+
+                Log.Comment("Done");
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verify binding to the ItemsView's SelectedItem using XAML markup.")]
         public void CanBindSelectedItem()
         {
@@ -1596,6 +1982,267 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             WaitForEvent("Waiting for Unloaded event", itemsViewUnloadedEvent);
             Log.Comment("Done");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that removing selected items back-to-back after replacing ItemsSource does not dereference stale SelectionModel indices.")]
+        public void CanRemoveSelectedItemsBackToBackAfterReplacingItemsSource()
+        {
+            ItemsView itemsView = null;
+            ObservableCollection<int> itemsSource = null;
+            AutoResetEvent itemsViewLoadedEvent = new AutoResetEvent(false);
+            AutoResetEvent itemsViewUnloadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsView = new ItemsView()
+                {
+                    SelectionMode = ItemsViewSelectionMode.Multiple
+                };
+
+                SetupDefaultUI(itemsView, itemsViewLoadedEvent, itemsViewUnloadedEvent);
+            });
+
+            WaitForEvent("Waiting for Loaded event", itemsViewLoadedEvent);
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsSource = new ObservableCollection<int>(Enumerable.Range(0, 3));
+                itemsView.ItemsSource = itemsSource;
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Replace ItemsSource after Loaded so ItemsView.OnSourceListChanged subscribes before SelectionModel.
+            RunOnUIThread.Execute(() =>
+            {
+                itemsSource = new ObservableCollection<int>(Enumerable.Range(0, 2));
+                itemsView.ItemsSource = itemsSource;
+            });
+
+            IdleSynchronizer.Wait();
+
+            // Case 1: Multiple selection mode with synchronous back-to-back removals of selected items.
+            RunOnUIThread.Execute(() =>
+            {
+                itemsView.Select(0);
+                itemsView.Select(1);
+                Verify.AreEqual(2, itemsView.SelectedItems.Count);
+
+                itemsSource.RemoveAt(1);
+                itemsSource.RemoveAt(0);
+                Verify.AreEqual(0, itemsSource.Count);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(itemsView.SelectedItem);
+                Verify.AreEqual(0, itemsView.SelectedItems.Count);
+
+                // Case 2: Single selection mode where a new selection and removal occur in the same UI turn
+                // before any deferred selection callback runs.
+                itemsView.SelectionMode = ItemsViewSelectionMode.Single;
+                itemsSource = new ObservableCollection<int>(Enumerable.Range(0, 2));
+                itemsView.ItemsSource = itemsSource;
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsView.Select(1);
+                itemsSource.RemoveAt(1);
+                itemsView.Select(0);
+                itemsSource.RemoveAt(0);
+                Verify.AreEqual(0, itemsSource.Count);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(itemsView.SelectedItem);
+                Verify.AreEqual(0, itemsView.SelectedItems.Count);
+                Content = null;
+                itemsView = null;
+            });
+
+            WaitForEvent("Waiting for Unloaded event", itemsViewUnloadedEvent);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that selecting a newly inserted item from a CollectionChanged handler registered after ItemsSource is set but before templating clears IsSelected on the shifted old container.")]
+        public void VerifySelectionInCollectionChangedBeforeTemplatingClearsOldContainerAfterShift()
+        {
+            ItemsView itemsView = null;
+            ObservableCollection<string> itemsSource = null;
+            ItemContainer oldContainer = null;
+            bool selectNewItemOnInsert = false;
+            AutoResetEvent itemsViewLoadedEvent = new AutoResetEvent(false);
+            AutoResetEvent itemsViewUnloadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsSource = new ObservableCollection<string> { "A", "B" };
+
+                // Set ItemsSource before templating so SelectionModel subscribes first.
+                itemsView = new ItemsView()
+                {
+                    SelectionMode = ItemsViewSelectionMode.Single,
+                    ItemsSource = itemsSource
+                };
+
+                // Register app CollectionChanged handler after ItemsSource is set, before templating,
+                // so it runs after SelectionModel and before ItemsRepeater/ItemsView.OnSourceListChanged.
+                itemsSource.CollectionChanged += (sender, args) =>
+                {
+                    if (selectNewItemOnInsert)
+                    {
+                        selectNewItemOnInsert = false;
+                        itemsView.Select(0);
+                    }
+                };
+
+                SetupDefaultUI(itemsView, itemsViewLoadedEvent, itemsViewUnloadedEvent);
+            });
+
+            WaitForEvent("Waiting for Loaded event", itemsViewLoadedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsView.Select(0);
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                ItemsRepeater itemsRepeater = ItemsViewTestHooks.GetItemsRepeaterPart(itemsView);
+                oldContainer = itemsRepeater.TryGetElement(0) as ItemContainer;
+                Verify.IsNotNull(oldContainer, "Expected realized ItemContainer at index 0 before insert.");
+                Verify.IsTrue(oldContainer.IsSelected, "Expected index 0 container to be selected before insert.");
+
+                selectNewItemOnInsert = true;
+                itemsSource.Insert(0, "New");
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual("New", itemsView.SelectedItem);
+                Verify.AreEqual(1, itemsView.SelectedItems.Count);
+
+                ItemsRepeater itemsRepeater = ItemsViewTestHooks.GetItemsRepeaterPart(itemsView);
+                var newContainer = itemsRepeater.TryGetElement(0) as ItemContainer;
+                var shiftedOldContainer = itemsRepeater.TryGetElement(1) as ItemContainer;
+                Verify.IsNotNull(newContainer, "Expected realized ItemContainer for newly inserted item at index 0.");
+                Verify.IsNotNull(shiftedOldContainer, "Expected realized ItemContainer for shifted old item at index 1.");
+                Verify.IsTrue(newContainer.IsSelected, "Expected newly inserted index 0 container to be selected.");
+                Verify.IsFalse(shiftedOldContainer.IsSelected, "Expected shifted old container at index 1 to be deselected.");
+                Verify.IsFalse(oldContainer.IsSelected, "Expected original container reference to be deselected after index shift.");
+
+                Content = null;
+                itemsView = null;
+            });
+
+            WaitForEvent("Waiting for Unloaded event", itemsViewUnloadedEvent);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that GC finalization of LinedFlowLayout (fast path and regular timer path), UniformGridLayout, and C#-derived VirtualizingLayout instances marshals cleanup to the UI thread without leaking TrackerPtrs or outer CCWs.")]
+        public void VerifyLayoutFinalizationMarshalsCleanupToUIThread()
+        {
+            // Keep each managed RCW alive past ItemsView unload so the CLR finalizer thread
+            // releases the final reference to the layout.
+            var linedFlowFastPathRef = CreateDetachAndReturnWeakLayout(() =>
+            {
+                var linedFlowLayout = new LinedFlowLayout() { LineHeight = 50.0 };
+                linedFlowLayout.ItemsInfoRequested += (sender, args) =>
+                {
+                    double[] aspectRatios = new double[20];
+                    for (int i = 0; i < aspectRatios.Length; i++)
+                    {
+                        aspectRatios[i] = 1.0;
+                    }
+                    args.ItemsRangeStartIndex = 0;
+                    args.SetDesiredAspectRatios(aspectRatios);
+                };
+                return linedFlowLayout;
+            });
+
+            // Regular path (no ItemsInfoRequested handler) starts LinedFlowLayout's m_invalidateMeasureTimer.
+            var linedFlowRegularPathRef = CreateDetachAndReturnWeakLayout(() => new LinedFlowLayout() { LineHeight = 50.0 });
+            var uniformGridLayoutRef = CreateDetachAndReturnWeakLayout(() => new UniformGridLayout());
+            var customDerivedLayoutRef = CreateDetachAndReturnWeakLayout(() => new FinalizationDerivedVirtualizingLayout());
+
+            for (int gcPass = 0; gcPass < 4; gcPass++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                // Pump the UI thread so queued final releases and PerFrameCallback tracker validation execute.
+                RunOnUIThread.Execute(() => { });
+                IdleSynchronizer.Wait();
+            }
+
+            Verify.IsFalse(linedFlowFastPathRef.IsAlive, "Expected fast-path LinedFlowLayout instance to be collected.");
+            Verify.IsFalse(linedFlowRegularPathRef.IsAlive, "Expected regular-path LinedFlowLayout instance to be collected.");
+            Verify.IsFalse(uniformGridLayoutRef.IsAlive, "Expected UniformGridLayout instance to be collected.");
+            Verify.IsFalse(customDerivedLayoutRef.IsAlive, "Expected C#-derived VirtualizingLayout instance to be collected.");
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private WeakReference CreateDetachAndReturnWeakLayout(Func<Layout> createLayout)
+        {
+            Layout layout = null;
+            AutoResetEvent itemsViewLoadedEvent = new AutoResetEvent(false);
+            AutoResetEvent itemsViewUnloadedEvent = new AutoResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                layout = createLayout();
+
+                var itemsView = new ItemsView()
+                {
+                    Layout = layout,
+                    ItemsSource = new ObservableCollection<string>(Enumerable.Range(0, 20).Select(k => "Item " + k))
+                };
+
+                SetupDefaultUI(itemsView, itemsViewLoadedEvent, itemsViewUnloadedEvent);
+            });
+
+            WaitForEvent("Waiting for Loaded event", itemsViewLoadedEvent);
+            IdleSynchronizer.Wait();
+
+            // Detach layout while managed code still holds 'layout' so ItemsView/ItemsRepeater release
+            // their references first, leaving the managed RCW as the last strong reference.
+            RunOnUIThread.Execute(() =>
+            {
+                if (Content is ItemsView iv)
+                {
+                    iv.Layout = null;
+                }
+                Content = null;
+            });
+
+            WaitForEvent("Waiting for Unloaded event", itemsViewUnloadedEvent);
+            IdleSynchronizer.Wait();
+
+            // Force ItemsView/ItemsRepeater collection while 'layout' is still rooted on this stack frame.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            RunOnUIThread.Execute(() => { });
+            IdleSynchronizer.Wait();
+
+            var weakRef = new WeakReference(layout);
+            GC.KeepAlive(layout);
+            return weakRef;
         }
 
         // Snaps the provided value to a power of valuePower.
@@ -2224,6 +2871,70 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Bounded alternative to IdleSynchronizer.Wait(): waits for the vertical offset to stop changing rather
+        // than for the UI thread to report idle, which it never does while a layout regression keeps it busy.
+        private void WaitForScrollOffsetToSettle(ScrollView scrollView)
+        {
+            double previousOffset = double.NaN;
+            double currentOffset = double.NaN;
+            int stableSamples = 0;
+
+            for (int attempt = 0; attempt < 60 && stableSamples < 3; attempt++)
+            {
+                Thread.Sleep(50);
+
+                RunOnUIThread.Execute(() =>
+                {
+                    currentOffset = scrollView.VerticalOffset;
+                });
+
+                stableSamples = currentOffset == previousOffset ? stableSamples + 1 : 0;
+                previousOffset = currentOffset;
+            }
+
+            Log.Comment("Vertical offset settled at " + currentOffset + ".");
+        }
+
+        // Equivalent of BringItemIntoView, but settles by polling rather than by waiting for idle.
+        private void VerifyBringItemIntoViewReachesItem(
+            int index,
+            ItemsView itemsView,
+            ScrollView scrollView,
+            AutoResetEvent scrollViewBringingIntoViewEvent,
+            AutoResetEvent scrollViewScrollCompletedEvent)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                scrollViewBringingIntoViewEvent.Reset();
+                scrollViewScrollCompletedEvent.Reset();
+
+                Log.Comment("Invoking ItemsView.StartBringItemIntoView(" + index + ")");
+
+                itemsView.StartBringItemIntoView(index, new BringIntoViewOptions() { AnimationDesired = false });
+            });
+
+            WaitForEvent("Waiting for BringingIntoView event", scrollViewBringingIntoViewEvent);
+
+            WaitForEvent("Waiting for ScrollCompleted event", scrollViewScrollCompletedEvent);
+
+            WaitForScrollOffsetToSettle(scrollView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                int topLeftElementIndex;
+                int bottomRightElementIndex;
+
+                itemsView.TryGetItemIndex(horizontalViewportRatio: 0.0, verticalViewportRatio: 0.0, out topLeftElementIndex);
+                itemsView.TryGetItemIndex(horizontalViewportRatio: 1.0, verticalViewportRatio: 1.0, out bottomRightElementIndex);
+
+                Log.Comment("Top left element index=" + topLeftElementIndex);
+                Log.Comment("Bottom right element index=" + bottomRightElementIndex);
+
+                Verify.IsGreaterThanOrEqual(index, topLeftElementIndex, "Expecting item " + index + " at or after the top of the viewport.");
+                Verify.IsLessThanOrEqual(index, bottomRightElementIndex, "Expecting item " + index + " at or before the bottom of the viewport.");
+            });
+        }
+
         private void BringItemIntoView(
             int index,
             ItemsView itemsView,
@@ -2349,6 +3060,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 throw new Exception("Timeout expiration in WaitForEvent.");
             }
+        }
+
+        private void WaitForIdle(string logComment)
+        {
+            Log.Comment(logComment);
+
+            IdleSynchronizer.Wait();
+        }
+    }
+
+    internal partial class FinalizationDerivedVirtualizingLayout : VirtualizingLayout
+    {
+        protected override global::Windows.Foundation.Size MeasureOverride(VirtualizingLayoutContext context, global::Windows.Foundation.Size availableSize)
+        {
+            if (context.ItemCount > 0)
+            {
+                var element = context.GetOrCreateElementAt(0);
+                element.Measure(availableSize);
+            }
+            return new global::Windows.Foundation.Size(100, 100);
+        }
+
+        protected override global::Windows.Foundation.Size ArrangeOverride(VirtualizingLayoutContext context, global::Windows.Foundation.Size finalSize)
+        {
+            if (context.ItemCount > 0)
+            {
+                var element = context.GetOrCreateElementAt(0);
+                element.Arrange(new global::Windows.Foundation.Rect(0, 0, finalSize.Width, 50));
+            }
+            return finalSize;
         }
     }
 }
