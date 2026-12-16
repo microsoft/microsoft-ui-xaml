@@ -126,6 +126,8 @@ void PipsPager::OnApplyTemplate()
         }
     }(GetTemplateChildT<winrt::FxScrollViewer>(c_pipsPagerScrollViewerName, *this));
 
+    // A template callback can request a viewport size before the orientation state is applied.
+    m_pipSizesDirty = true;
     OnNavigationButtonVisibilityChanged(PreviousButtonVisibility(), c_previousPageButtonCollapsedVisualState, c_previousPageButtonDisabledVisualState);
     OnNavigationButtonVisibilityChanged(NextButtonVisibility(), c_nextPageButtonCollapsedVisualState, c_nextPageButtonDisabledVisualState);
     UpdatePipsItems(NumberOfPages(), MaxVisiblePips());
@@ -288,6 +290,12 @@ double PipsPager::CalculateScrollViewerSize(const double defaultPipSize, const d
 }
 
 void PipsPager::SetScrollViewerMaxSize() {
+    if (std::exchange(m_pipSizesDirty, false))
+    {
+        m_defaultPipSize = GetDesiredPipSize(NormalPipStyle());
+        m_selectedPipSize = GetDesiredPipSize(SelectedPipStyle());
+    }
+
     if (const auto scrollViewer = m_pipsPagerScrollViewer.get())
     {
         if (Orientation() == winrt::Orientation::Horizontal)
@@ -474,8 +482,7 @@ void PipsPager::OnOrientationChanged()
             }
         }
     }
-    m_defaultPipSize = GetDesiredPipSize(NormalPipStyle());
-    m_selectedPipSize = GetDesiredPipSize(SelectedPipStyle());
+    m_pipSizesDirty = true;
     SetScrollViewerMaxSize();
     if (const auto selectedPip = GetSelectedItem())
     {

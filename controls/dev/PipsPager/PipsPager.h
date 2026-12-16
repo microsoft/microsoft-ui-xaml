@@ -115,6 +115,7 @@ private:
     int m_lastSelectedPageIndex{ -1 };
     bool m_isPointerOver{ false };
     bool m_isFocused{ false };
+    bool m_pipSizesDirty{ false };
     winrt::weak_ref<winrt::StackLayout> m_itemsRepeaterStackLayout{ nullptr };
     bool m_cachedIsVirtualizationEnabledFlag{ true };
 };

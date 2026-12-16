@@ -37,7 +37,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     NumberOfPages = 0,
                     NormalPipStyle = smallStyle,
                     SelectedPipStyle = largeStyle,
-                    Template = CreateTemplate(0)
+                    Template = CreatePipTemplate(0)
                 };
                 Content = pager;
                 pager.ApplyTemplate();
@@ -57,7 +57,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 VerifyCounts(3, 3);
                 Verify.AreEqual(23.0, viewer.MaxWidth);
 
-                pager.Template = CreateTemplate(2);
+                pager.Template = CreatePipTemplate(2);
                 pager.ApplyTemplate();
                 viewer = (ScrollViewer)VisualTreeHelper.GetChild(pager, 0);
                 VerifyCounts(4, 4);
@@ -68,19 +68,72 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual((smallCount, largeCount), (small.MeasureCount, large.MeasureCount), "Small and large pip measurements");
                 }
             });
+        }
 
-            ControlTemplate CreateTemplate(int margin) => (ControlTemplate)XamlReader.Load($@"
-                <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
-                                 xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-                                 xmlns:controls='using:Microsoft.UI.Xaml.Controls' TargetType='controls:PipsPager'>
-                    <ScrollViewer x:Name='PipsPagerScrollViewer'>
-                        <controls:ItemsRepeater x:Name='PipsPagerItemsRepeater'>
-                            <controls:ItemsRepeater.ItemTemplate>
-                                <DataTemplate><controls:ItemsRepeater Margin='{margin}'/></DataTemplate>
-                            </controls:ItemsRepeater.ItemTemplate>
-                        </controls:ItemsRepeater>
-                    </ScrollViewer>
-                </ControlTemplate>");
+        [TestMethod]
+        public void VerifyViewportSizeRequestedDuringTemplateApplication()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var states = new SizingStateManager();
+                var pager = new PipsPager
+                {
+                    NumberOfPages = 0,
+                    NormalPipStyle = new CountingPipLayout(new Size(11, 13)).CreateStyle(),
+                    SelectedPipStyle = new CountingPipLayout(new Size(23, 29)).CreateStyle(),
+                    Tag = states,
+                    Template = CreatePipTemplate(0)
+                };
+                Content = pager;
+                pager.ApplyTemplate();
+
+                Verify.AreEqual(29.0, states.HeightDuringSetup, "A sizing request before the orientation state uses the current item template.");
+                Verify.AreEqual(37.0, ((ScrollViewer)VisualTreeHelper.GetChild(pager, 0)).MaxHeight, "The horizontal state selects a different item template.");
+
+                pager.MaxVisiblePips = 5;
+                pager.Template = CreatePipTemplate(2);
+                pager.ApplyTemplate();
+                Verify.AreEqual(33.0, states.HeightDuringSetup, "Retemplating must not publish the previous template's pip size.");
+                Verify.AreEqual(37.0, ((ScrollViewer)VisualTreeHelper.GetChild(pager, 0)).MaxHeight);
+            });
+        }
+
+        private static ControlTemplate CreatePipTemplate(int margin) => (ControlTemplate)XamlReader.Load($@"
+            <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                             xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                             xmlns:controls='using:Microsoft.UI.Xaml.Controls' TargetType='controls:PipsPager'>
+                <ScrollViewer x:Name='PipsPagerScrollViewer'
+                              VisualStateManager.CustomVisualStateManager='{{Binding Tag, RelativeSource={{RelativeSource TemplatedParent}}}}'>
+                    <controls:ItemsRepeater x:Name='PipsPagerItemsRepeater'>
+                        <controls:ItemsRepeater.ItemTemplate>
+                            <DataTemplate><controls:ItemsRepeater Margin='{margin}'/></DataTemplate>
+                        </controls:ItemsRepeater.ItemTemplate>
+                    </controls:ItemsRepeater>
+                </ScrollViewer>
+            </ControlTemplate>");
+
+        private sealed partial class SizingStateManager : VisualStateManager
+        {
+            public double HeightDuringSetup { get; private set; } = -1;
+
+            protected override bool GoToStateCore(Control control, FrameworkElement templateRoot, string stateName, VisualStateGroup group, VisualState state, bool useTransitions)
+            {
+                var viewer = (ScrollViewer)templateRoot;
+                if (stateName == "PreviousPageButtonCollapsed")
+                {
+                    ((PipsPager)control).MaxVisiblePips = 3;
+                    HeightDuringSetup = viewer.MaxHeight;
+                }
+                else if (stateName == "HorizontalOrientationView")
+                {
+                    ((ItemsRepeater)viewer.Content).ItemTemplate = (DataTemplate)XamlReader.Load(@"
+                        <DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                      xmlns:controls='using:Microsoft.UI.Xaml.Controls'>
+                            <controls:ItemsRepeater Margin='4'/>
+                        </DataTemplate>");
+                }
+                return base.GoToStateCore(control, templateRoot, stateName, group, state, useTransitions);
+            }
         }
 
         private sealed partial class CountingPipLayout : VirtualizingLayout
