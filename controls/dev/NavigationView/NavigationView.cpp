@@ -4387,12 +4387,19 @@ void NavigationView::PromoteOverflowItemToPrimary(
 
     if (!needInvalidMeasure)
     {
+        auto const expectedSelectedItem = SelectedItem();
         const auto desiredWidth = MeasureTopNavigationViewDesiredWidth(LayoutUtils::c_infSize);
         // This assert triggers on the InfoBadge page, however it seems to recover fine, disabling the assert for now.
         // Github issue: https://github.com/microsoft/microsoft-ui-xaml/issues/5771
         // MUX_ASSERT(desiredWidth <= actualWidth);
 
-        // Measure can run app callbacks (ElementPrepared/x:Bind) that mutate MenuItems; re-validate the index and width.
+        // Measure can run app callbacks (ElementPrepared/x:Bind) that mutate SelectedItem or MenuItems;
+        // abort promotion before moving items or queuing the selection indicator if ownership changed.
+        if (SelectedItem() != expectedSelectedItem)
+        {
+            return;
+        }
+
         selectedOverflowItemIndex = m_topDataProvider.IndexOf(itemBeingMoved);
         if (selectedOverflowItemIndex == s_itemNotFound || m_topDataProvider.IsItemInPrimaryList(selectedOverflowItemIndex))
         {
@@ -4498,7 +4505,13 @@ void NavigationView::SelectOverflowItem(winrt::IInspectable const& item, winrt::
         return;
     }
 
-    PromoteOverflowItemToPrimary(itemBeingMoved, selectedOverflowItemIndex, SelectedItem());
+    auto const previousSelectedItem = SelectedItem();
+    PromoteOverflowItemToPrimary(itemBeingMoved, selectedOverflowItemIndex, previousSelectedItem);
+    if (SelectedItem() != previousSelectedItem)
+    {
+        InvalidateTopNavPrimaryLayout();
+        return;
+    }
     SetSelectedItemAndExpectItemInvokeWhenSelectionChangedIfNotInvokedFromAPI(item);
     InvalidateTopNavPrimaryLayout();
 }

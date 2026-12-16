@@ -2559,6 +2559,139 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        private sealed class MeasureCallbackPanel : Panel
+        {
+            public Action OnMeasure { get; set; }
+
+            protected override global::Windows.Foundation.Size MeasureOverride(global::Windows.Foundation.Size availableSize)
+            {
+                OnMeasure?.Invoke();
+                double width = 0;
+                double height = 0;
+                foreach (var child in Children)
+                {
+                    child.Measure(availableSize);
+                    width = Math.Max(width, child.DesiredSize.Width);
+                    height = Math.Max(height, child.DesiredSize.Height);
+                }
+                return new global::Windows.Foundation.Size(width, height);
+            }
+
+            protected override global::Windows.Foundation.Size ArrangeOverride(global::Windows.Foundation.Size finalSize)
+            {
+                foreach (var child in Children)
+                {
+                    child.Arrange(new global::Windows.Foundation.Rect(0, 0, finalSize.Width, finalSize.Height));
+                }
+                return finalSize;
+            }
+        }
+
+        [TestMethod]
+        public void VerifySelectedItemChangedDuringOverflowPromotionMeasureDoesNotPromotePreviousItem()
+        {
+            NavigationView navView = null;
+            ItemsRepeater primaryRepeater = null;
+            MeasureCallbackPanel measureHook = null;
+            NavigationViewItem primaryItem0 = null;
+            NavigationViewItem primaryItem1 = null;
+            NavigationViewItem overflowItem = null;
+            bool mutatedDuringMeasure = false;
+
+            var loadedEvent = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsSettingsVisible = false,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    Width = 500,
+                    Height = 200
+                };
+
+                measureHook = new MeasureCallbackPanel();
+                measureHook.Children.Add(new TextBlock { Text = "Measure Item 0" });
+                primaryItem0 = new NavigationViewItem { Content = measureHook };
+                primaryItem1 = new NavigationViewItem { Content = "Measure Item 1" };
+                navView.MenuItems.Add(primaryItem0);
+                navView.MenuItems.Add(primaryItem1);
+                for (int i = 2; i < 9; i++)
+                {
+                    var item = new NavigationViewItem { Content = $"Measure Item {i}" };
+                    navView.MenuItems.Add(item);
+                    if (i == 8)
+                    {
+                        overflowItem = item;
+                    }
+                }
+
+                navView.Loaded += (_, _) => loadedEvent.Set();
+                Content = navView;
+                Content.UpdateLayout();
+
+                primaryRepeater = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                Verify.IsNotNull(primaryRepeater);
+                Verify.AreSame(primaryRepeater, VisualTreeHelper.GetParent(primaryItem1), "Precondition: primaryItem1 starts in primary.");
+                Verify.IsNull(VisualTreeHelper.GetParent(overflowItem), "Precondition: target item starts unrealized in overflow.");
+            });
+            Verify.IsTrue(loadedEvent.WaitOne(TimeSpan.FromSeconds(5)), "NavigationView should finish initial load before testing promotion.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Prime known widths by selecting item 0 first, then mutate SelectedItem during the
+                // MeasureTopNavigationViewDesiredWidth pass inside PromoteOverflowItemToPrimary.
+                navView.SelectedItem = primaryItem0;
+                Content.UpdateLayout();
+
+                measureHook.OnMeasure = () =>
+                {
+                    if (!mutatedDuringMeasure && object.ReferenceEquals(navView.SelectedItem, overflowItem))
+                    {
+                        mutatedDuringMeasure = true;
+                        navView.SelectedItem = primaryItem1;
+                    }
+                };
+
+                measureHook.InvalidateMeasure();
+                navView.SelectedItem = overflowItem;
+                Content.UpdateLayout();
+            });
+
+            var lowDrained = new ManualResetEvent(false);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(
+                    Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().TryEnqueue(
+                        Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                        () => lowDrained.Set()),
+                    "Failed to enqueue low-priority dispatcher drain.");
+            });
+            Verify.IsTrue(lowDrained.WaitOne(TimeSpan.FromSeconds(5)), "Low-priority dispatcher work should drain.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                Verify.IsTrue(mutatedDuringMeasure, "Precondition: MeasureOverride callback must have mutated SelectedItem during promotion measure.");
+                Verify.AreSame(primaryItem1, navView.SelectedItem, "New SelectedItem set during measure must win.");
+                Verify.IsTrue(primaryItem1.IsSelected);
+                Verify.IsFalse(overflowItem.IsSelected);
+                Verify.IsNull(VisualTreeHelper.GetParent(overflowItem),
+                    "Superseded overflow item must not be promoted into primary when SelectedItem changed during measure.");
+
+                var activeIndicator = VisualTreeUtils.FindVisualChildByName(primaryItem1, "SelectionIndicator") as UIElement;
+                Verify.IsNotNull(activeIndicator);
+                Verify.AreEqual(1.0, activeIndicator.Opacity, "Active SelectedItem must show the selection indicator.");
+
+                var staleIndicator = VisualTreeUtils.FindVisualChildByName(overflowItem, "SelectionIndicator") as UIElement;
+                if (staleIndicator != null)
+                {
+                    Verify.AreEqual(0.0, staleIndicator.Opacity, "Superseded overflow item must not show the selection indicator.");
+                }
+            });
+        }
+
         [TestMethod]
         public void VerifySelectionChangedOnClearUnderUnselectPrevItemHonorsIsSelected()
         {
