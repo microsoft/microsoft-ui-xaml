@@ -18,7 +18,7 @@ using WEX.Logging.Interop;
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     [TestClass]
-    public class SystemBackdropElementTests : ApiTestBase
+    public partial class SystemBackdropElementTests : ApiTestBase
     {
         [TestMethod]
         public void CanInstantiateSystemBackdropElement()
