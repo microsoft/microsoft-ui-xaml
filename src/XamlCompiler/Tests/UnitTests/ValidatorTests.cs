@@ -652,6 +652,22 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void WMC1512_NotReportedForInheritedMetadataProviderWithoutApplicationDefinition()
+        {
+            string xaml = @"
+<dll:ApplicationWithMetadataProvider x:Class='Foo.App'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+</dll:ApplicationWithMetadataProvider>";
+            // A custom Main supplies the entry point, and the base class already supplies the
+            // metadata provider. This empty Application needs no generated user-type metadata.
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
         public void WMC1512_NotReportedInPass1()
         {
             var validator = _testHelper.ValidateXAML(AppXamlWithApplicationRoot, isPass1: true);

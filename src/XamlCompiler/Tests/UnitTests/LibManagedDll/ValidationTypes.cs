@@ -173,4 +173,11 @@ namespace LibManagedDll
 
     public class CustomApplicationBase : Microsoft.UI.Xaml.Application
     {}
+
+    public class ApplicationWithMetadataProvider : Microsoft.UI.Xaml.Application, IXamlMetadataProvider
+    {
+        public IXamlType GetXamlType(Type type) { return null; }
+        public IXamlType GetXamlType(string fullName) { return null; }
+        public XmlnsDefinition[] GetXmlnsDefinitions() { return new XmlnsDefinition[0]; }
+    }
 }
