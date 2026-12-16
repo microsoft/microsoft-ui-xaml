@@ -14,7 +14,7 @@ Order matters: the App (1) and Azure (2) come first because most later steps nee
 | 7 | WI-12 | CLA bot owners | Allowlist the Gatekeeper App bot for `license/cla`. |
 | 8 | WI-14, WI-15 | Repo admin, after step 1 | Apply the staging and LKG-tag rulesets below, then delete the interim staging ruleset. With an App, the bypass actor and the review checks' integration id are the App; with a PAT, the bypass actor is a team containing the bot account and the review checks are statuses (no integration id). |
 | 9 | WI-16 | Repo admin, owner-approved | Create the main-only ruleset, then remove `refs/heads/main` from the current main/release ruleset (order keeps main protected). |
-| 10 | WI-36 | WinDevPool-Arm64 pool admins | Add a Win11-25H2 arm64 image with capacity for hourly runs. Until then run Validation with `arm64TestsEnabled: false`. |
+| 10 | WI-36 | WinDevPool-Arm64 pool admins | Add a Win11-25H2 arm64 image with capacity for hourly runs. Until then `arm64TestsEnabled` defaults to `false` in Validation and ShadowBvt; flip the default to `true` when the image exists. |
 | 11 | WI-55b | Step 2 owner | Deploy the Control Center: `pwsh build/AgentStaging/dashboard/Package-Dashboard.ps1 -OutputPath out/dashboard`, see `build/AgentStaging/dashboard/README.md`. Set the App webhook URL to `https://<host>/api/github-webhook`. |
 
 ## Pipelines (step 4)
