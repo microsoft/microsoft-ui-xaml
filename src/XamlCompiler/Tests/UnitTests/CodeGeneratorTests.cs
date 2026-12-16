@@ -503,8 +503,8 @@ namespace UnitTests
                 @"XamlBindingSetters\.Set_\w*StateTrigger_IsActive\(Me\.\k<obj>, Me\.\k<obj>IsActiveDeferredValue\)"),
                 "The state trigger binding is not kept and null-checked:" + Environment.NewLine + code);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"If Me\.initialized Then\s*If Me\.(?<obj>obj\d+) IsNot Nothing Then\s*" +
-                @"XamlBindingSetters\.Set_\w*StateTrigger_IsActive\(Me\.\k<obj>, Me\.\k<obj>IsActiveDeferredValue\)\s*End If\s*End If"),
+                @"If Me\.initialized Then\s*(If isobj\d+IsActiveDisabled = False Then\s*)?If Me\.(?<obj>obj\d+) IsNot Nothing Then\s*" +
+                @"XamlBindingSetters\.Set_\w*StateTrigger_IsActive\(Me\.\k<obj>, Me\.\k<obj>IsActiveDeferredValue\)\s*End If\s*(End If\s*)?End If"),
                 "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
         }
 
@@ -517,8 +517,8 @@ namespace UnitTests
                 @"Set_\w*StateTrigger_IsActive\((this->)?\k<obj>, this->\k<obj>IsActiveDeferredValue\);"),
                 "The state trigger binding is not kept and null-checked:" + Environment.NewLine + code);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"if \(this->IsInitialized\(\)\)\s*\{\s*//[^\r\n]*\s*if \(this->(?<obj>obj\d+) != nullptr\)\s*\{\s*" +
-                @"Set_\w*StateTrigger_IsActive\((this->)?\k<obj>, this->\k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
+                @"if \(this->IsInitialized\(\)\)\s*\{\s*//[^\r\n]*\s*(if \(!isobj\d+IsActiveDisabled\)\s*\{\s*)?if \(this->(?<obj>obj\d+) != nullptr\)\s*\{\s*" +
+                @"Set_\w*StateTrigger_IsActive\((this->)?\k<obj>, this->\k<obj>IsActiveDeferredValue\);\s*\}\s*(\}\s*)?\}"),
                 "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
         }
 
