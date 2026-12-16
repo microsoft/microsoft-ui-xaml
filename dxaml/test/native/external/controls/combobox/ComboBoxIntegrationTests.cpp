@@ -2142,6 +2142,72 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void ComboBoxIntegrationTests::ValidateSelectionMadeBySelectedValuePathIsNotStolenByInsertedMatch()
+    {
+        TestCleanupWrapper cleanup;
+
+        // replaceItemsSource = true is the maintainer's sequence: SelectedValue, ItemsSource, SelectedValuePath,
+        // a new ItemsSource, then a matching item is inserted. false inserts the matching item without replacing.
+        auto runSequence = [](bool replaceItemsSource)
+        {
+            LOG_OUTPUT(L"replaceItemsSource=%d", replaceItemsSource);
+            xaml_controls::ComboBox^ comboBox = nullptr;
+            PersonObject^ james = nullptr;
+            Platform::Collections::Vector<PersonObject^>^ list = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                comboBox = ref new xaml_controls::ComboBox();
+                comboBox->DisplayMemberPath = L"FirstName";
+                TestServices::WindowHelper->WindowContent = comboBox;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                james = ref new PersonObject(L"LeBron", L"James");
+                comboBox->SelectedValue = L"James";
+
+                list = ref new Platform::Collections::Vector<PersonObject^>();
+                list->Append(ref new PersonObject(L"Roger", L"Federer"));
+                list->Append(ref new PersonObject(L"Cristiano", L"Ronaldo"));
+                list->Append(james);
+                comboBox->ItemsSource = list;
+                VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex);
+
+                comboBox->SelectedValuePath = L"LastName";
+                VERIFY_ARE_EQUAL(2, comboBox->SelectedIndex);
+
+                int expectedIndex = 2;
+                Platform::Object^ expectedItem = james;
+                if (replaceItemsSource)
+                {
+                    // A new ItemsSource clears the selection, as it does for any other selection.
+                    auto newList = ref new Platform::Collections::Vector<PersonObject^>();
+                    newList->Append(ref new PersonObject(L"Roger", L"Federer"));
+                    newList->Append(ref new PersonObject(L"Cristiano", L"Ronaldo"));
+                    newList->Append(james);
+                    comboBox->ItemsSource = newList;
+                    list = newList;
+                    LOG_OUTPUT(L"After new ItemsSource: SelectedIndex=%d", comboBox->SelectedIndex);
+                    VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex);
+                    expectedIndex = -1;
+                    expectedItem = nullptr;
+                }
+
+                // Another item with the same SelectedValuePath value must not take the selection.
+                list->Append(ref new PersonObject(L"Kobe", L"James"));
+
+                LOG_OUTPUT(L"After inserting a match: SelectedIndex=%d", comboBox->SelectedIndex);
+                VERIFY_ARE_EQUAL(expectedIndex, comboBox->SelectedIndex);
+                VERIFY_ARE_EQUAL(expectedItem, comboBox->SelectedItem);
+            });
+        };
+
+        runSequence(true);
+        runSequence(false);
+    }
+
     void ComboBoxIntegrationTests::ValidateCustomizedPaddingWithTouch()
     {
         TestCleanupWrapper cleanup;

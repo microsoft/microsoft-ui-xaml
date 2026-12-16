@@ -131,6 +131,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyListViewSelectedValueSetBeforeItemsSourceSelectsItem)
             TEST_METHOD_PROPERTY(L"Description", L"A ListView SelectedValue set before ItemsSource (the x:Bind order) selects the matching item once ItemsSource is set.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectionInfoPathSelectionClearsPendingSelectedValue)
+            TEST_METHOD_PROPERTY(L"Description", L"With an ISelectionInfo ItemsSource, a SelectedValue set before the items and resolved by a later SelectedValuePath change no longer moves the selection when another item with that value is added to the source.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
