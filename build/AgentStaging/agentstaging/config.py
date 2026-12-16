@@ -13,7 +13,7 @@ BVT_MANIFEST_PATH = "test/bvt/bvt-manifest.json"
 
 
 def _read_json(rel, root=None):
-    return json.loads(((root or REPO_ROOT) / rel).read_text(encoding="utf-8"))
+    return json.loads(((root or REPO_ROOT) / rel).read_text(encoding="utf-8-sig"))
 
 
 def load_policy(root=None) -> dict:
@@ -49,7 +49,10 @@ def load_bvt_manifest(root=None) -> dict:
 
 def load_area_owners(root=None) -> dict:
     """Parse .github/area-owners.yml (read-only; the file is owned by the area-reviewers tooling)."""
-    import yaml  # PyYAML, pinned in build/AgentStaging/requirements.txt
+    try:
+        import yaml  # PyYAML, pinned in build/AgentStaging/requirements.txt
+    except ImportError:  # OneBranch network isolation can block pip; the file uses a simple subset
+        from . import miniyaml as yaml
 
     text = ((root or REPO_ROOT) / AREA_OWNERS_PATH).read_text(encoding="utf-8")
     return yaml.safe_load(text)

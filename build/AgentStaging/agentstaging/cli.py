@@ -35,8 +35,9 @@ def now_utc():
 
 
 def _git(*args, cwd=None):
+    # Explicit UTF-8: with the Windows console code page a non-ASCII commit message fails to decode and stdout is None.
     return subprocess.run(["git", *args], cwd=cwd or os.environ.get("AGENT_STAGING_GIT_DIR") or config.REPO_ROOT, check=True,
-                          capture_output=True, text=True).stdout
+                          capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
 
 
 def _write_json(path, value):
@@ -45,7 +46,8 @@ def _write_json(path, value):
 
 
 def _read_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    # utf-8-sig: files written by Windows PowerShell (Set-Content -Encoding UTF8) start with a BOM.
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
 def _summary(text):
@@ -94,6 +96,16 @@ def parse_commit(sha: str, cwd=None) -> StagingCommit:
         owner=owner.group(1) if owner else "", agent=agent.group(1).strip() if agent else "",
         model=model.group(1).strip() if model else "", files=files, dependsOn=depends, tests=tests,
         mergedAt=when.strip(), kind=kind)
+
+
+def fork_base(head: str, cwd=None) -> str:
+    """Where staging forked from main: the window start before the first LKG (never the whole history)."""
+    for ref in (f"origin/{MAIN_BRANCH}", MAIN_BRANCH):
+        try:
+            return _git("merge-base", ref, head, cwd=cwd).strip()
+        except subprocess.CalledProcessError:
+            continue
+    raise RuntimeError(f"no LKG yet and {MAIN_BRANCH} is not available to bound the validation window")
 
 
 def window(base: str, head: str, cwd=None) -> list:
@@ -234,7 +246,7 @@ def cmd_validation_plan(args):
         locked, why = acquire_validation_lock(store, args.run_id, now_utc())
         if not locked:
             run, reason = False, why
-    commits = window(state.lkgSha, args.head) if run else []
+    commits = window(state.lkgSha or fork_base(args.head), args.head) if run else []
     selectors = set()
     if commits:
         area_owners = config.load_area_owners()
