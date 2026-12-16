@@ -63,6 +63,28 @@ namespace LibManagedDll
     {
     }
 
+    public class VirtualBaseWithGeneric
+    {
+        public virtual string DescribeVirtual(object value) { return "base"; }
+        public string DescribeVirtual<T>(T value) { return "generic"; }
+    }
+
+    public class OverrideOfBaseWithGeneric : VirtualBaseWithGeneric
+    {
+        public override string DescribeVirtual(object value) { return "override"; }
+    }
+
+    public class VirtualBaseWithoutGeneric
+    {
+        public virtual string DescribeOverride(object value) { return "base"; }
+    }
+
+    public class OverrideNextToGeneric : VirtualBaseWithoutGeneric
+    {
+        public override string DescribeOverride(object value) { return "override"; }
+        public string DescribeOverride<T>(T value) { return "generic"; }
+    }
+
     public class ConversionTarget
     {
         public string Value { get; set; }
@@ -214,6 +236,10 @@ namespace LibManagedDll
         public DerivedWithGenericOverload Inherited { get; }
 
         public LeafOfGenericAncestor InheritedFromGenericAncestor { get; }
+
+        public OverrideOfBaseWithGeneric OverrideOfBase { get; }
+
+        public OverrideNextToGeneric OverrideNextToGenericOverload { get; }
 
         public static explicit operator Thickness(BindPathParserClass instance)
         {

@@ -355,6 +355,32 @@ namespace UnitTests
             AssertGenerated(code, @"instance\.DescribeAncestor\(CType\(p0, Global\.System\.Object\)\)");
         }
 
+        /// <summary>
+        /// C# treats an override as a member of the class that introduced the virtual method. A
+        /// generic overload on that class therefore competes with the override as if they were
+        /// declared side by side, and a generic overload next to the override hides it.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_PinsOverrideCallAgainstGenericOnBaseClass()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind OverrideOfBase.DescribeVirtual(StringProperty)}'/>", CodeGenLanguage.CSharp);
+
+            AssertGenerated(code,
+                @"global::System\.String result = instance\.DescribeVirtual\(\(global::System\.Object\)p0\);");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_PinsOverrideCallAgainstGenericNextToIt()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind OverrideNextToGenericOverload.DescribeOverride(StringProperty)}'/>", CodeGenLanguage.CSharp);
+
+            AssertGenerated(code,
+                @"global::System\.String result = \(\(global::LibManagedDll\.VirtualBaseWithoutGeneric\)instance\)" +
+                @"\.DescribeOverride\(p0\);");
+        }
+
         [TestMethod]
         public void FunctionBinding_PinsCallToInheritedOverload_VisualBasic()
         {
