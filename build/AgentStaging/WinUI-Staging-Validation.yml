@@ -135,6 +135,10 @@ extends:
         displayName: Plan the validation run
         pool:
           type: windows
+          # Python steps need a VM with internet (UsePythonVersion, pip): the OneBranch build container has neither.
+          isCustom: true
+          name: Azure Pipelines
+          vmImage: 'windows-2022'
         variables:
         - group: AgentStaging-Secrets
         - ${{ if eq(parameters.mode, 'scheduled') }}:
@@ -228,6 +232,10 @@ extends:
         displayName: Record the run result
         pool:
           type: windows
+          # Python steps need a VM with internet (UsePythonVersion, pip): the OneBranch build container has neither.
+          isCustom: true
+          name: Azure Pipelines
+          vmImage: 'windows-2022'
         variables:
         - group: AgentStaging-Secrets
         - name: ob_outputDirectory
@@ -268,7 +276,7 @@ extends:
             script: |
               $testArchs = '$(stagingTestArchs)'
               $expectChangeTests = '${{ parameters.mode }}' -eq 'scheduled' -and '$(planChangeTests)' -eq 'true'
-              & build\AgentStaging\scripts\Write-LegResult.ps1 -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs 'x64fre,arm64fre' -TestArchs $testArchs -ExpectChangeTests:$expectChangeTests
+              & "$(Build.SourcesDirectory)\build\AgentStaging\scripts\Write-LegResult.ps1" -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs 'x64fre,arm64fre' -TestArchs $testArchs -ExpectChangeTests:$expectChangeTests
               Write-Host "##vso[artifact.upload containerfolder=staging-results;artifactname=staging-results]$(stagingResultsDir)"
 
         - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml@self

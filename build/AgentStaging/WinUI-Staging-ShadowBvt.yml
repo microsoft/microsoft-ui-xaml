@@ -124,6 +124,10 @@ extends:
         displayName: Publish leg results (dry run)
         pool:
           type: windows
+          # Python steps need a VM with internet (UsePythonVersion, pip): the OneBranch build container has neither.
+          isCustom: true
+          name: Azure Pipelines
+          vmImage: 'windows-2022'
         variables:
         - name: ob_outputDirectory
           value: '$(Build.SourcesDirectory)\out'
@@ -156,7 +160,7 @@ extends:
             targetType: inline
             pwsh: false
             script: |
-              & build\AgentStaging\scripts\Write-LegResult.ps1 -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs 'x64fre,arm64fre' -TestArchs '$(stagingTestArchs)'
+              & "$(Build.SourcesDirectory)\build\AgentStaging\scripts\Write-LegResult.ps1" -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs 'x64fre,arm64fre' -TestArchs '$(stagingTestArchs)'
               $plan = [ordered]@{ run = $true; shadow = $true; reason = 'shadow BVT on main'; head = '$(Build.SourceVersion)'; lkgSha = ''; selectors = @(); window = @() }
               ConvertTo-Json $plan | Set-Content -Path "$(stagingResultsDir)\plan.json" -Encoding UTF8
               Write-Host "##vso[artifact.upload containerfolder=shadow-results;artifactname=shadow-results]$(stagingResultsDir)"
