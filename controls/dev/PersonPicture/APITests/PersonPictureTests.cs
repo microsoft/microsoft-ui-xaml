@@ -303,6 +303,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility,
                         "InitialsTextBlock should remain visible after switching to a failed ProfilePicture URI.");
                     Verify.AreEqual("TT", initialsTextBlock.Text);
+
+                    // Updating text properties after ImageFailed must not misclassify the failed source as loaded.
+                    personPicture.Initials = "AB";
+                    Content.UpdateLayout();
+                    Verify.AreEqual(Visibility.Visible, initialsTextBlock.Visibility,
+                        "InitialsTextBlock should remain visible when Initials changes after ProfilePicture fails.");
+                    Verify.AreEqual("AB", initialsTextBlock.Text);
+                });
+
+                // Verify a custom template that keeps InitialsTextBlock collapsed is not forced visible.
+                RunOnUIThread.Execute(() =>
+                {
+                    var customTemplate = (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                        @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                           xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                           TargetType='PersonPicture'>
+                            <Grid>
+                              <TextBlock x:Name='InitialsTextBlock' Visibility='Collapsed' Text='CT' />
+                            </Grid>
+                          </ControlTemplate>");
+                    var customPersonPicture = new PersonPicture
+                    {
+                        Initials = "CT",
+                        Template = customTemplate
+                    };
+                    Content = customPersonPicture;
+                    Content.UpdateLayout();
+                    var customInitials = (TextBlock)VisualTreeUtils.FindVisualChildByName(customPersonPicture, "InitialsTextBlock");
+                    Verify.IsNotNull(customInitials);
+                    Verify.AreEqual(Visibility.Collapsed, customInitials.Visibility,
+                        "Custom template keeping InitialsTextBlock collapsed must not be forced visible.");
                 });
             }
             finally

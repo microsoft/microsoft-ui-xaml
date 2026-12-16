@@ -161,15 +161,8 @@ bool PersonPicture::IsImageSourceLoaded(winrt::ImageSource const& imageSource)
 
 void PersonPicture::UpdateInitialsVisibility()
 {
-    if (auto initialsTextBlock = m_initialsTextBlock.get())
-    {
-        const bool hideInitials = !IsGroup() && GetImageSource() != nullptr && m_isImageLoaded;
-        const auto targetVisibility = hideInitials ? winrt::Visibility::Collapsed : winrt::Visibility::Visible;
-        if (initialsTextBlock.Visibility() != targetVisibility)
-        {
-            initialsTextBlock.Visibility(targetVisibility);
-        }
-    }
+    const bool hideInitials = !IsGroup() && GetImageSource() != nullptr && m_isImageLoaded;
+    winrt::VisualStateManager::GoToState(*this, hideInitials ? L"PhotoLoaded" : L"PhotoNotLoaded", false);
 }
 
 void PersonPicture::RevokeImageSourceEventHandlers()
@@ -185,6 +178,7 @@ void PersonPicture::OnImageOpened(const winrt::IInspectable& sender, const winrt
     if (sender == GetImageSource())
     {
         m_isImageLoaded = true;
+        m_hasImageFailed = false;
         UpdateInitialsVisibility();
     }
 }
@@ -194,6 +188,7 @@ void PersonPicture::OnImageFailed(const winrt::IInspectable& sender, const winrt
     if (sender == GetImageSource())
     {
         m_isImageLoaded = false;
+        m_hasImageFailed = true;
         UpdateInitialsVisibility();
     }
 }
@@ -203,6 +198,7 @@ void PersonPicture::OnSvgImageOpened(const winrt::SvgImageSource& sender, const 
     if (sender == GetImageSource())
     {
         m_isImageLoaded = true;
+        m_hasImageFailed = false;
         UpdateInitialsVisibility();
     }
 }
@@ -212,6 +208,7 @@ void PersonPicture::OnSvgImageOpenFailed(const winrt::SvgImageSource& sender, co
     if (sender == GetImageSource())
     {
         m_isImageLoaded = false;
+        m_hasImageFailed = true;
         UpdateInitialsVisibility();
     }
 }
@@ -238,6 +235,7 @@ void PersonPicture::UpdateIfReady()
         {
             RevokeImageSourceEventHandlers();
             m_isImageLoaded = IsImageSourceLoaded(imageSrc);
+            m_hasImageFailed = false;
             if (const auto bitmapImage = imageSrc.try_as<winrt::BitmapImage>())
             {
                 m_bitmapImageOpenedRevoker = bitmapImage.ImageOpened(winrt::auto_revoke, { this, &PersonPicture::OnImageOpened });
@@ -250,7 +248,7 @@ void PersonPicture::UpdateIfReady()
             }
             imageBrush.ImageSource(imageSrc);
         }
-        else if (!m_isImageLoaded && IsImageSourceLoaded(imageSrc))
+        else if (!m_isImageLoaded && !m_hasImageFailed && IsImageSourceLoaded(imageSrc))
         {
             m_isImageLoaded = true;
         }
@@ -259,6 +257,7 @@ void PersonPicture::UpdateIfReady()
     {
         RevokeImageSourceEventHandlers();
         m_isImageLoaded = false;
+        m_hasImageFailed = false;
         templateSettings->ActualImageBrush(nullptr);
     }
 

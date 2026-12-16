@@ -146,5 +146,6 @@ private:
     winrt::SvgImageSource::Opened_revoker m_svgImageOpenedRevoker{};
     winrt::SvgImageSource::OpenFailed_revoker m_svgImageOpenFailedRevoker{};
     bool m_isImageLoaded{ false };
+    bool m_hasImageFailed{ false };
 
 };
