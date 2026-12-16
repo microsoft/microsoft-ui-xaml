@@ -148,6 +148,20 @@ namespace UnitTests
             AssertGenerated(code, @"private void Invoke_M_ArityTest2_\d+\(int phase\)");
         }
 
+        [TestMethod]
+        public void FunctionBinding_PreservesImplicitConversionForDifferentArityGenericOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribeConversion(ConversionValue)}'/>", CodeGenLanguage.CSharp);
+
+            // The two-argument generic overload cannot apply. A cast to ConversionTarget would use
+            // the explicit operator instead of the implicit operator to DerivedConversionTarget.
+            AssertGenerated(code,
+                @"global::LibManagedDll\.ConversionSource p0;\s*" +
+                @"if \(!TryGet_ConversionValue\(out p0\)\) \{ return; \}\s*" +
+                @"global::System\.String result = this\.dataRoot\.DescribeConversion\(p0\);");
+        }
+
         /// <summary>
         /// The binding from issue #9030, with the generic overloads declared first in the same order:
         /// a named CheckBox's IsChecked passed to the non generic bool overload.

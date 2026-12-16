@@ -63,6 +63,28 @@ namespace LibManagedDll
     {
     }
 
+    public class ConversionTarget
+    {
+        public string Value { get; set; }
+    }
+
+    public class DerivedConversionTarget : ConversionTarget
+    {
+    }
+
+    public class ConversionSource
+    {
+        public static implicit operator DerivedConversionTarget(ConversionSource value)
+        {
+            return new DerivedConversionTarget { Value = "implicit" };
+        }
+
+        public static explicit operator ConversionTarget(ConversionSource value)
+        {
+            return new ConversionTarget { Value = "explicit" };
+        }
+    }
+
     public class BindPathParserClass
     {
         public static BindPathParserClass Instance { get; } = new BindPathParserClass();
@@ -165,6 +187,11 @@ namespace LibManagedDll
         public string DescribeWithGenericOverload(object value) { return "object"; }
 
         public int IntValue;
+
+        public ConversionSource ConversionValue { get; }
+
+        public string DescribeConversion(ConversionTarget value) { return value.Value; }
+        public string DescribeConversion<T>(T value, int unused) { return "generic"; }
 
         // Excluding the generic overload must not rename the last one to collide with Collide1.
         public string Collide() { return "Collide()"; }
