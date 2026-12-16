@@ -1,7 +1,7 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
-# WinUI-Staging-ShadowBvt (WI-39): Phase-0 shadow run of the BVT on x64fre and arm64fre (Win11-25H2), 3 times a day,
+# WinUI-Staging-ShadowBvt (WI-39): Phase-0 shadow run of the BVT on x64fre (Win11-25H2; arm64 is built, not tested), 3 times a day,
 # scheduled on staging/agentic_signoff (identical to main until agent PRs land; ADO reads schedules from the scheduled branch), to build per-architecture history. No state writes: validation-finish runs with --dry-run.
 # The leg.json results are published as artifact shadow-results for measurement.
 
@@ -20,9 +20,9 @@ name: WinUI-Staging-ShadowBvt_$(Date:yyyyMMdd)$(Rev:.r)
 
 parameters:
 - name: arm64TestsEnabled
-  displayName: 'Run arm64 tests (false until the Win11-25H2 arm64 image exists, WI-36)'
+  displayName: 'Also run arm64 tests (off: arm64 is build-only, as in main; LKG never needs arm64 tests)'
   type: boolean
-  default: false  # Set to true once the Win11-25H2 arm64 image exists (WI-36); scheduled runs use this default.
+  default: false
 - name: arm64Win11_25H2Image
   displayName: 'WinDevPool-Arm64 ImageOverride for Win11-25H2'
   type: string

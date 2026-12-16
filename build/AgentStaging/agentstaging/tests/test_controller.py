@@ -94,7 +94,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_pass_that_does_not_qualify_keeps_lkg(self):
         run = green()
-        run.legs["arm64fre"]["bvt"] = "skipped"
+        run.legs["x64fre"]["bvt"] = "skipped"
         state, actions = controller.on_run_finished(PipelineState(lkgSha="old"), run, OWNERS)
         self.assertEqual(state.lkgSha, "old")
         self.assertEqual(actions[0]["stage"], "lkg-not-qualified")

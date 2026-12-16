@@ -3,8 +3,7 @@
   "maxTests": 50,
   "os": "Win11-25H2",
   "architectures": [
-    "x64fre",
-    "arm64fre"
+    "x64fre"
   ],
   "selection": "0 failures and 0 retries across 80 Win11 runs of WinUI-GitHub-PR",
   "tests": [

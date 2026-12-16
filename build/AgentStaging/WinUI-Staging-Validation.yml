@@ -3,7 +3,7 @@
 
 # WinUI-Staging-Validation (WI-34): scheduled validation of staging/agentic_signoff over LKG..head.
 # Plan -> Build (x64fre, arm64fre, PGO off; regen check and non-TAEF tests on x64) -> BVT and change-specific tests
-# on Win11-25H2 for both architectures -> Finish (records the binary result). See docs\agent-staging\pipelines.md.
+# on Win11-25H2 x64fre (arm64 is build-only, as in main) -> Finish (records the binary result). See docs\agent-staging\pipelines.md.
 # mode verify-branch (queued on a revert branch): build + BVT only, --dry-run state writes, no LKG, and a GitHub commit
 # status 'staging-verify-branch' with the result.
 
@@ -43,9 +43,9 @@ parameters:
   default: 1
   values: [1, 2, 3, 4]
 - name: arm64TestsEnabled
-  displayName: 'Run arm64 tests (false until the Win11-25H2 arm64 image exists, WI-36)'
+  displayName: 'Also run arm64 tests (off: arm64 is build-only, as in main; LKG never needs arm64 tests)'
   type: boolean
-  default: false  # Set to true once the Win11-25H2 arm64 image exists (WI-36); scheduled runs use this default.
+  default: false
 - name: arm64Win11_25H2Image
   displayName: 'WinDevPool-Arm64 ImageOverride for Win11-25H2'
   type: string

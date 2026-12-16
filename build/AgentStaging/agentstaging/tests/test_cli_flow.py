@@ -116,6 +116,20 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual(state.consecutiveFailures, 0)
         self.assertEqual(len(self.store.list("lkg")), 1)
 
+    def test_arm64_build_only_run_creates_lkg(self):
+        head = commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Fix NumberBox (#111)")
+        plan_path, _ = self.plan(head)
+        code, _ = self.finish(plan_path, 3, arm64={"bvt": "skipped"})
+        self.assertEqual(code, 0)
+        self.assertEqual(self.state().lkgSha, head)
+
+    def test_arm64_build_failure_fails_the_run(self):
+        head = commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Break arm64 (#112)")
+        plan_path, _ = self.plan(head)
+        code, _ = self.finish(plan_path, 4, arm64={"build": "fail", "bvt": "skipped"})
+        self.assertEqual(code, 1)
+        self.assertNotEqual(self.state().lkgSha, head)
+
     def test_failure_ladder_freezes_then_reverts_then_stalls(self):
         head = commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Break NumberBox (#201)")
         failing = {"x64": {"bvt": "fail", "failures": [

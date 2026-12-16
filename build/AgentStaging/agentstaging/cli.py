@@ -272,15 +272,16 @@ def _load_legs(results_dir):
 
 
 def build_validation_run(plan, results_dir, run_id, url, now):
-    from . import ARCHITECTURES
+    from . import ARCHITECTURES, TEST_ARCHITECTURES
 
     legs, failures, build_errors, infra = _load_legs(results_dir)
     missing = [a for a in ARCHITECTURES if a not in legs]
     if missing and not infra:
         infra = "missing leg results for " + ", ".join(missing)
     passed = (not missing and not failures and not build_errors and not infra
-              and all(legs[a].get("build") == "pass" and legs[a].get("bvt") == "pass"
-                      and legs[a].get("changeTests") in ("pass", "none") for a in ARCHITECTURES))
+              and all(legs[a].get("build") == "pass" for a in ARCHITECTURES)
+              and all(legs[a].get("bvt") == "pass" and legs[a].get("changeTests") in ("pass", "none")
+                      for a in TEST_ARCHITECTURES))
     return ValidationRun(
         runId=str(run_id), sha=plan["headSha"], lkgSha=plan.get("lkgSha", ""),
         result=RESULT_PASS if passed else RESULT_FAIL, window=plan.get("window", []), legs=legs,

@@ -35,9 +35,9 @@ class QualifiesTests(unittest.TestCase):
             green_run(result="fail"),
             green_run(legs={"x64fre": dict(GREEN)}),
             green_run(legs={"x64fre": dict(GREEN, build="fail"), "arm64fre": dict(GREEN)}),
-            green_run(legs={"x64fre": dict(GREEN), "arm64fre": dict(GREEN, bvt="skipped")}),
+            green_run(legs={"x64fre": dict(GREEN), "arm64fre": dict(GREEN, build="fail")}),
+            green_run(legs={"x64fre": dict(GREEN, bvt="skipped"), "arm64fre": dict(GREEN)}),
             green_run(legs={"x64fre": dict(GREEN, changeTests="deferred"), "arm64fre": dict(GREEN)}),
-            green_run(legs={"x64fre": dict(GREEN), "arm64fre": dict(GREEN, changeTests="")}),
         ]
         for case in cases:
             ok, reasons = lkg.qualifies(case)
@@ -45,6 +45,11 @@ class QualifiesTests(unittest.TestCase):
             self.assertTrue(reasons)
         _, reasons = lkg.qualifies(cases[1])
         self.assertIn("arm64fre: leg missing", reasons)
+
+    def test_arm64_is_build_only(self):
+        ok, reasons = lkg.qualifies(green_run(legs={"x64fre": dict(GREEN),
+                                                    "arm64fre": {"build": "pass", "bvt": "skipped", "changeTests": "none"}}))
+        self.assertTrue(ok, reasons)
 
 
 class RecordTests(unittest.TestCase):
