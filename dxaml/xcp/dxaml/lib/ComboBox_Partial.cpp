@@ -3845,6 +3845,31 @@ _Check_return_ HRESULT ComboBox::NotifyOfSourceChanged(
     _In_ wfc::IObservableVector<IInspectable*>* pSender,
     _In_ wfc::IVectorChangedEventArgs* e) noexcept
 {
+    // Keep an already recorded cancel-restore index on the same item when items are inserted or removed before it.
+    if (m_restoreIndexSet && m_indexToRestoreOnCancel >= 0)
+    {
+        wfc::CollectionChange action = wfc::CollectionChange_Reset;
+        UINT index = 0;
+        IFC_RETURN(e->get_CollectionChange(&action));
+        IFC_RETURN(e->get_Index(&index));
+        const int itemIndex = static_cast<int>(index);
+
+        if (action == wfc::CollectionChange_ItemInserted && itemIndex <= m_indexToRestoreOnCancel)
+        {
+            ++m_indexToRestoreOnCancel;
+        }
+        else if (action == wfc::CollectionChange_ItemRemoved && itemIndex < m_indexToRestoreOnCancel)
+        {
+            --m_indexToRestoreOnCancel;
+        }
+        else if (action == wfc::CollectionChange_ItemRemoved && itemIndex == m_indexToRestoreOnCancel)
+        {
+            // The item to restore is gone, so cancelling keeps the current selection.
+            m_restoreIndexSet = false;
+            m_indexToRestoreOnCancel = -1;
+        }
+    }
+
     m_isProcessingItemsChanged = true;
     const HRESULT hr = ComboBoxGenerated::NotifyOfSourceChanged(pSender, e);
     m_isProcessingItemsChanged = false;

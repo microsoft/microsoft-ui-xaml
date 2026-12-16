@@ -433,6 +433,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validate that it's possible to disable the shadow on ComboBox.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsSelectedItemAfterInsertWhileOpen)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Escape preserves the selected item when an item is inserted before it while the editable ComboBox drop-down is open.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateCancelKeepsSelectedItemAfterInsertWhileOpen)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Escape preserves the selected item when an item is inserted before it while the non-editable ComboBox drop-down is open.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateRestoreOnCancelIndexResetOnClose)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that opening a ComboBox, picking an item, opening it again, and then closing without selecting anything doesn't revert the selection back to the first index.")
         END_TEST_METHOD()
@@ -467,6 +475,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             std::function<void(Platform::Collections::Vector<Platform::String^>^)> changeItems,
             int expectedIndex,
             ComboBoxHelper::CloseMethod closeMethod);
+        void ValidateCancelKeepsSelectedItemAfterInsertWhileOpenHelper(bool isEditable);
         xaml_controls::ComboBox^ SetupAscendingComboBoxTest(UINT numberOfItems = 50);
 
         void EventsContinuallyHandledOnPressAndHold(Platform::String^ keyDownSequence, Platform::String^ keyUpSequence);

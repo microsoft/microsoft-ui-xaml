@@ -4746,6 +4746,66 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ComboBoxHelper::CloseComboBox(comboBox);
     }
 
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterInsertWhileOpen()
+    {
+        TestCleanupWrapper cleanup;
+        ValidateCancelKeepsSelectedItemAfterInsertWhileOpenHelper(true /*isEditable*/);
+    }
+
+    void ComboBoxIntegrationTests::ValidateCancelKeepsSelectedItemAfterInsertWhileOpen()
+    {
+        TestCleanupWrapper cleanup;
+        ValidateCancelKeepsSelectedItemAfterInsertWhileOpenHelper(false /*isEditable*/);
+    }
+
+    // The drop-down is opened (which records index 2 as the cancel-restore index) before an item is inserted before the
+    // selected item; Escape must restore "Customer 3" at its new index 3, not the pre-insert index 2 ("Customer 2").
+    void ComboBoxIntegrationTests::ValidateCancelKeepsSelectedItemAfterInsertWhileOpenHelper(bool isEditable)
+    {
+        auto comboBox = SetupBasicComboBoxTest(0, true, isEditable);
+        Platform::Collections::Vector<Platform::String^>^ items = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            items = ref new Platform::Collections::Vector<Platform::String^>();
+            items->Append(L"Customer 1");
+            items->Append(L"Customer 2");
+            items->Append(L"Customer 3");
+            items->Append(L"Customer 4");
+            comboBox->ItemsSource = items;
+            comboBox->SelectedIndex = 2;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifySelection = [&](int expectedIndex, bool expectedOpen)
+        {
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"SelectedIndex=%d SelectedItem=%s IsDropDownOpen=%d",
+                    comboBox->SelectedIndex,
+                    comboBox->SelectedItem ? comboBox->SelectedItem->ToString()->Data() : L"<null>",
+                    comboBox->IsDropDownOpen);
+                VERIFY_ARE_EQUAL(expectedOpen, comboBox->IsDropDownOpen);
+                VERIFY_ARE_EQUAL(expectedIndex, comboBox->SelectedIndex);
+                VERIFY_IS_NOT_NULL(comboBox->SelectedItem);
+                VERIFY_ARE_EQUAL(safe_cast<Platform::String^>(comboBox->SelectedItem), ref new Platform::String(L"Customer 3"));
+            });
+        };
+
+        verifySelection(2, false);
+        ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
+        verifySelection(2, true);
+
+        LOG_OUTPUT(L"Insert before the selected item while the drop-down remains open.");
+        RunOnUIThread([&]() { items->InsertAt(0, L"Customer 0"); });
+        TestServices::WindowHelper->WaitForIdle();
+        verifySelection(3, true);
+
+        LOG_OUTPUT(L"Escape must restore Customer 3 at its new index, not the pre-insert index.");
+        ComboBoxHelper::CloseComboBox(comboBox, ComboBoxHelper::CloseMethod::Keyboard);
+        verifySelection(3, false);
+    }
+
     void ComboBoxIntegrationTests::ValidateRestoreOnCancelIndexResetOnClose()
     {
         TestCleanupWrapper cleanup;
