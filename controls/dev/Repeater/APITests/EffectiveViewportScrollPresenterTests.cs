@@ -1131,6 +1131,41 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 int collapseMeasures = measureCount;
                 Verify.IsGreaterThanOrEqual(collapseMeasures, 2,
                     $"Opposite shift in a separate settled layout must still receive its follow-up measure pass (observed {collapseMeasures}).");
+
+                // Also verify a repeater placed below a header (nonzero visible-window origin) clears history on settle.
+                targetOriginY = 0;
+                var nestedRepeater = new ItemsRepeater
+                {
+                    HorizontalCacheLength = 0,
+                    VerticalCacheLength = 0,
+                    Layout = layout,
+                };
+                var container = new StackPanel();
+                container.Children.Add(new Border { Height = 52 });
+                container.Children.Add(nestedRepeater);
+                Content = new ScrollPresenter
+                {
+                    Width = 200,
+                    Height = 300,
+                    Content = container,
+                };
+                Content.UpdateLayout();
+
+                measureCount = 0;
+                targetOriginY = -40;
+                nestedRepeater.InvalidateMeasure();
+                Content.UpdateLayout();
+                int nestedExpandMeasures = measureCount;
+                Verify.IsGreaterThanOrEqual(nestedExpandMeasures, 2,
+                    $"Header-offset repeater expand must trigger its follow-up measure pass (observed {nestedExpandMeasures}).");
+
+                measureCount = 0;
+                targetOriginY = 0;
+                nestedRepeater.InvalidateMeasure();
+                Content.UpdateLayout();
+                int nestedCollapseMeasures = measureCount;
+                Verify.IsGreaterThanOrEqual(nestedCollapseMeasures, 2,
+                    $"Header-offset repeater opposite collapse after settling must still receive its follow-up measure pass (observed {nestedCollapseMeasures}).");
             });
         }
 

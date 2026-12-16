@@ -575,18 +575,7 @@ void ViewportManager::OnOwnerArranged()
 
     ResetExpectedViewportShift();
 
-    // Once an arrange pass completes with no pending shift and no unshiftable shift on an axis,
-    // that axis's layout sequence has settled; clear history so a later unrelated layout change
-    // at the same scroll offset still receives its follow-up measure pass.
-    if (std::abs(m_pendingViewportShift.X) <= PendingViewportShiftTolerance && m_unshiftableShift.X == 0.0f)
-    {
-        m_lastUnfulfilledViewportShift.X = 0.0f;
-    }
-    if (std::abs(m_pendingViewportShift.Y) <= PendingViewportShiftTolerance && m_unshiftableShift.Y == 0.0f)
-    {
-        m_lastUnfulfilledViewportShift.Y = 0.0f;
-    }
-
+    bool resetUnshiftable = false;
     if (m_unshiftableShift.X != 0.0f || m_unshiftableShift.Y != 0.0f)
     {
         double horizontalOffset{};
@@ -608,8 +597,25 @@ void ViewportManager::OnOwnerArranged()
         {
             // Reset m_unshiftableShift & trigger measure path. This situation arises for example when the first item
             // in a collection is removed and the layout origin is increased.
+            resetUnshiftable = true;
             ResetUnshiftableShift();
             TryInvalidateMeasure();
+        }
+    }
+
+    // Once an arrange pass completes with no pending shift and no corrective pass scheduled,
+    // that axis's layout sequence has settled (even when a header-offset repeater retains
+    // m_unshiftableShift); clear history so a later unrelated layout change at the same
+    // scroll offset still receives its follow-up measure pass.
+    if (!resetUnshiftable)
+    {
+        if (std::abs(m_pendingViewportShift.X) <= PendingViewportShiftTolerance)
+        {
+            m_lastUnfulfilledViewportShift.X = 0.0f;
+        }
+        if (std::abs(m_pendingViewportShift.Y) <= PendingViewportShiftTolerance)
+        {
+            m_lastUnfulfilledViewportShift.Y = 0.0f;
         }
     }
 
@@ -1325,6 +1331,8 @@ void ViewportManager::TraceFieldsDbg()
         GetLayoutId().data(), L"m_pendingViewportShift:", m_pendingViewportShift.X, m_pendingViewportShift.Y);
     ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
         GetLayoutId().data(), L"m_unshiftableShift:", m_unshiftableShift.X, m_unshiftableShift.Y);
+    ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
+        GetLayoutId().data(), L"m_lastUnfulfilledViewportShift:", m_lastUnfulfilledViewportShift.X, m_lastUnfulfilledViewportShift.Y);
     ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT_FLT_FLT, METH_NAME, this,
         GetLayoutId().data(), L"m_visibleWindow:", m_visibleWindow.X, m_visibleWindow.Y, m_visibleWindow.Width, m_visibleWindow.Height);
     ITEMSREPEATER_TRACE_INFO(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT_FLT_FLT, METH_NAME, this,
