@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Xaml;
+using Microsoft.UI.Xaml.Markup.Compiler.Lmr;
 
 namespace Microsoft.UI.Xaml.Markup.Compiler
 {
@@ -81,16 +82,17 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             MethodInfo[] competingGenericOverloads = memberInfos.OfType<MethodInfo>()
                 .Where(m => m.IsGenericMethodDefinition && CanTakeArgumentCount(m, argumentCount))
                 .ToArray();
-            Type selectedType = selectedMethod.DeclaringType;
-            CastsArgumentsInCSharp = competingGenericOverloads.Any(m => m.DeclaringType.Equals(selectedType));
-            CastsArgumentsInVisualBasic = competingGenericOverloads.Any(m => m.DeclaringType.Equals(selectedType) || selectedType.IsSubclassOf(m.DeclaringType));
+            Type selectedType = CSharpDeclaringType(selectedMethod);
+            CastsArgumentsInCSharp = competingGenericOverloads.Any(m => CSharpDeclaringType(m).Equals(selectedType));
+            CastsArgumentsInVisualBasic = competingGenericOverloads.Any(m =>
+                CSharpDeclaringType(m).Equals(selectedType) || selectedType.IsSubclassOf(CSharpDeclaringType(m)));
 
             // C# and VB only consider base class methods when no method of a more derived class
             // applies, so a generic overload declared on a class derived from the selected overload's
             // class can hide it even when the arguments are cast to its parameter types.
-            if (competingGenericOverloads.Any(m => m.DeclaringType.IsSubclassOf(selectedType)))
+            if (competingGenericOverloads.Any(m => CSharpDeclaringType(m).IsSubclassOf(selectedType)))
             {
-                CallReceiverType = selectedMethod.DeclaringType;
+                CallReceiverType = selectedType;
             }
             IsStatic = selectedMethod.IsStatic;
             OwnerType = ownerType;
@@ -105,6 +107,29 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         /// when the receiver can be used as is.
         /// </summary>
         public Type CallReceiverType { get; }
+
+        // Overload resolution treats an override as a member of the class that introduced the virtual
+        // method, so that is the class that counts when comparing where overloads are declared.
+        // Calls made through that class still reach the override.
+        private static Type CSharpDeclaringType(MethodInfo method)
+        {
+            MethodInfo current = method;
+            while (current.IsVirtual && !current.IsStatic &&
+                   (current.Attributes & MethodAttributes.NewSlot) == 0 &&
+                   current.DeclaringType?.BaseType != null)
+            {
+                Type[] parameterTypes = current.GetParameters().Select(p => p.ParameterType).ToArray();
+                MethodInfo baseMethod = current.DeclaringType.BaseType.GetMethodLmr(current.Name,
+                    BindingFlags.FlattenHierarchy | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    null, current.CallingConvention, parameterTypes, null);
+                if (baseMethod == null)
+                {
+                    break;
+                }
+                current = baseMethod;
+            }
+            return current.DeclaringType;
+        }
 
         // Errs towards true: optional parameters and a trailing array, which could be a params
         // array, let a method take a different number of arguments than it declares.
