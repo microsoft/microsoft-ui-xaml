@@ -230,14 +230,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(3.0, numberBox.Value, "Value below the current Minimum is coerced up to Minimum.");
                 numberBox.Minimum = 1;
                 Verify.AreEqual(1.0, numberBox.Value, "Lowering Minimum must restore the Value that was requested before it.");
+            });
+        }
 
-                numberBox = new NumberBox() { Maximum = 3, Value = 3 };
+        [TestMethod]
+        public void VerifyValueIsRecoercedWhenMaximumRisesAfterValue()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBox = new NumberBox() { Maximum = 3, Value = 3 };
                 numberBox.Value = 5;
                 Verify.AreEqual(3.0, numberBox.Value, "Value above the current Maximum is coerced down to Maximum.");
                 numberBox.Maximum = 10;
                 Verify.AreEqual(5.0, numberBox.Value, "Raising Maximum must restore the Value that was requested before it.");
+            });
+        }
 
-                numberBox = new NumberBox() { Minimum = 0, Maximum = 10, Value = 5 };
+        [TestMethod]
+        public void VerifyValueStaysCoercedWhenRangeStillExcludesIt()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBox = new NumberBox() { Minimum = 0, Maximum = 10, Value = 5 };
                 numberBox.Value = 20;
                 Verify.AreEqual(10.0, numberBox.Value, "Value above Maximum stays coerced while the range does not change.");
                 numberBox.Minimum = 2;
