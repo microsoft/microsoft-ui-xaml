@@ -47,10 +47,12 @@ pipelines (process-requests queues them) and on `WinUI-GitHub-PR` for the promot
 
 Staging (replaces the interim ruleset): target `refs/heads/staging/agentic_signoff`; rules: deletion, non_fast_forward,
 pull_request (0 approvals, dismiss stale reviews, squash only), required_status_checks (strict) `license/cla`,
-`Validate area owners`, `staging-intake-policy`, `winui-agent-review/primary` and `winui-agent-review/verifier`
-(integration id = App id); bypass: the Gatekeeper App (always), so it can push the daily sync merge.
+`Validate area owners`, `staging-intake-policy`, `winui-agent-review/primary`, `winui-agent-review/verifier` and
+`staging-human-signoff` (GitHub Actions only, from the `Staging Merge Gate` workflow); bypass: the repository Admin
+role (always), so the pipeline identity can push the daily sync merge and reverts. The pipeline identity must stay a
+repository Admin.
 
-LKG tags: target `refs/tags/staging-lkg/*`; rules: creation, update, deletion; bypass: the Gatekeeper App.
+LKG tags: target `refs/tags/staging-lkg/*`; rules: creation, update, deletion; bypass: the repository Admin role.
 
 Main (WI-16): step 1 create "Main branch protection (agentic promotion)" for `refs/heads/main` with the same rules
 and bypass actors as the current main/release ruleset except `allowed_merge_methods: ["squash", "merge"]`; step 2 remove

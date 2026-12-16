@@ -180,6 +180,10 @@ class GitHub:
     def compare(self, base, head):
         return self.http.request("GET", f"{self.base}/compare/{quote(base, safe='')}...{quote(head, safe='')}")
 
+    def list_reviews(self, number):
+        """Review objects of a PR, oldest first."""
+        return self._paged(f"{self.base}/pulls/{number}/reviews")
+
     def list_approvals(self, number):
         """Logins whose latest review on the PR is APPROVED."""
         latest = {}
