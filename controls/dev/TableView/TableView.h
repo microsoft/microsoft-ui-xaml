@@ -1116,8 +1116,8 @@ private:
     // Presents the view's items as rows (flat or grouped). Never sorts, filters or groups.
     // Reassigned only by AdoptItemsSource.
     std::shared_ptr<TableViewRowFlattener> m_rowFlattener{};
-    // The flattener AdoptItemsSource is starting (not published yet) while its Start runs app code, so a bulk request
-    // made then reaches it. Restored when that Start returns, so a nested adoption does not keep it.
+    // The flattener AdoptItemsSource is building (not published yet) while it runs app code, so a bulk request made then
+    // reaches its rows. Restored when that adoption publishes it or returns, so a nested adoption does not keep it.
     std::shared_ptr<TableViewRowFlattener> m_adoptingRowFlattener{};
 
     // SetInitialGroupExpansionByKey's keys, one per key identity. Key is the object the identity's address is taken

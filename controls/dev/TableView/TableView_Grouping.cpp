@@ -878,10 +878,19 @@ void TableView::SetBulkExpansion(bool expand)
     {
         flattener->SuppressInitialGroupExpansion();
     }
-    // Also the rows of an ItemsSource being adopted (app code run while its first rows are built).
-    if (auto const adopting = m_adoptingRowFlattener)
+    // The rows of an ItemsSource being adopted (app code run while its first rows are built) are not this table's rows
+    // yet, so the request below does not reach them: they take the bulk state now, silently, before they are shown. Also
+    // before they are grouped (app code in the view's CollectionGroups getter) when the current rows are grouped.
+    if (auto const adopting = m_adoptingRowFlattener; adopting && adopting != m_rowFlattener)
     {
-        adopting->SuppressInitialGroupExpansion();
+        if (adopting->IsGrouped() || (m_tableViewSourceRowMetadata && IsGroupedRowSource()))
+        {
+            expand ? adopting->ExpandAllGroups() : adopting->CollapseAllGroups();
+        }
+        else
+        {
+            adopting->SuppressInitialGroupExpansion();
+        }
     }
 
     // A documented no-op when the rows are not grouped.
@@ -1068,10 +1077,14 @@ void TableView::SetGroupExpansionByKey(winrt::IInspectable const& groupKey, bool
     if (IsInLayoutCallback() || m_deferredBulkExpansions > 0)
     {
         // An explicit request for the live group it names now: initial expansion no longer applies to it, also when
-        // its header is first shown before the posted request runs. Changes no row and raises nothing.
-        if (auto const requested = ResolveGroupArgument(*flattener, groupKey))
+        // its header is first shown before the posted request runs. Changes no row and raises nothing. Resolving a key
+        // can read its Key property (app code), so it is skipped while no entry is set.
+        if (!m_initialGroupExpansion->empty())
         {
-            flattener->RecordExplicitGroupRequest(*requested);
+            if (auto const requested = ResolveGroupArgument(*flattener, groupKey))
+            {
+                flattener->RecordExplicitGroupRequest(*requested);
+            }
         }
 
         if (auto const queue = DispatcherQueue())
@@ -1152,16 +1165,21 @@ void TableView::CollapseGroup(winrt::IInspectable const& groupKey)
 // Startup-only: stored in the entries the flattener shares, which it applies to a group the first time it shows its
 // header while it builds rows. Posts nothing, raises nothing and changes no header already shown, so it is safe from
 // layout callbacks, group event handlers and app code run while an ItemsSource is adopted.
+// A key's final release is app code that can call back in, so a replaced key is released last, once both containers
+// agree, while strongThis keeps the table alive.
 void TableView::SetInitialGroupExpansionByKey(winrt::IInspectable const& groupKey, bool isExpanded)
 {
+    auto const strongThis = get_strong();
     // Keeps the object the identity's address is taken from (a Key property's value, not only the key), so another
     // object allocated at that address later cannot match the entry.
     winrt::IInspectable identityObject{ nullptr };
     auto const keyIdentity = TableViewRowFlattener::IdentityForKey(groupKey, identityObject);
+    winrt::IInspectable replacedKey{ nullptr };
     auto const existing = std::find_if(m_initialGroupExpansionKeys.begin(), m_initialGroupExpansionKeys.end(),
         [&keyIdentity](auto const& entry) { return entry.KeyIdentity == keyIdentity; });
     if (existing != m_initialGroupExpansionKeys.end())
     {
+        replacedKey = existing->Key.get();
         existing->Key.set(identityObject);
     }
     else
@@ -1173,8 +1191,10 @@ void TableView::SetInitialGroupExpansionByKey(winrt::IInspectable const& groupKe
 
 void TableView::ClearInitialGroupExpansion()
 {
+    auto const strongThis = get_strong();
     m_initialGroupExpansion->clear();
-    m_initialGroupExpansionKeys.clear();
+    // Moved out first and released last (when this local goes): a key's final release can call back in.
+    auto const keys = std::exchange(m_initialGroupExpansionKeys, {});
 }
 
 // Keyed with the metadata generation: the same identity in a source swapped in by the handler is

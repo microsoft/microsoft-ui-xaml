@@ -3154,7 +3154,461 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a group that replaces one of several (shown) subgroups sharing a key in place (ItemChanged) does not take its history: when it becomes the only subgroup with the key and is first shown, its initial expansion entry applies.")]
+        public void VerifyInitialGroupExpansionIgnoresHistoryOfDuplicateReplacedInPlace()
+        {
+            TableView tableView = null;
+            AppViewGroup platform = null;
+            AppViewGroup firstSenior = null;
+            object owen = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople(); // Asha, Diego, Mei, Rafa, Ines, Owen
+                owen = people[5];
+                platform = new AppViewGroup { Group = "Platform" };
+                firstSenior = AppViewGroup.WithItems("Senior", new object[] { people[1] });
+                platform.GroupItems.Add(firstSenior);
+                platform.GroupItems.Add(AppViewGroup.WithItems("Senior", new object[] { people[3] }));
+                var groups = new AppObservableVector<object>();
+                groups.Add(platform);
+                tableView = CreateGroupedTable();
+                tableView.SetInitialGroupExpansionByKey("Senior", false);
+                tableView.ItemsSource = new AppCollectionView(people.Cast<object>(), groups);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, GetProjectedLabels(tableView, includeCount: false).Count(label => label == "#Senior"),
+                    "Precondition: both Senior subgroups are shown (the key is ambiguous, so the entry does not apply).");
+                tableView.CollapseGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            // While hidden, the second (shown) Senior is replaced in place by a new one; then the first leaves.
+            RunOnUIThread.Execute(() => platform.GroupItems[1] = AppViewGroup.WithItems("Senior", new object[] { owen }));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => platform.GroupItems.Remove(firstSenior));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Platform" }, GetProjectedLabels(tableView, includeCount: false), "precondition: Platform is collapsed");
+                tableView.ExpandGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Platform", "#Senior" }, GetProjectedLabels(tableView, includeCount: false),
+                    "the replacement, never shown, takes its initial state, not the history of the group it replaced");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a group that replaces the first of several (shown) subgroups sharing a key in place does not take its history, and neither does a group that takes that key's slot after all of them left at once.")]
+        public void VerifyInitialGroupExpansionIgnoresHistoryOfFirstDuplicate()
+        {
+            TableView tableView = null;
+            AppViewGroup platform = null;
+            object[] people = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                people = MakeShapedPeople().Cast<object>().ToArray(); // Asha, Diego, Mei, Rafa, Ines, Owen
+                platform = new AppViewGroup { Group = "Platform" };
+                platform.GroupItems.Add(AppViewGroup.WithItems("Senior", new[] { people[1] }));
+                platform.GroupItems.Add(AppViewGroup.WithItems("Senior", new[] { people[3] }));
+                var groups = new AppObservableVector<object>();
+                groups.Add(platform);
+                tableView = CreateGroupedTable();
+                tableView.SetInitialGroupExpansionByKey("Senior", false);
+                tableView.ItemsSource = new AppCollectionView(people, groups);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, GetProjectedLabels(tableView, includeCount: false).Count(label => label == "#Senior"),
+                    "Precondition: both Senior subgroups are shown (the key is ambiguous, so the entry does not apply).");
+                tableView.CollapseGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            // While hidden, the first (shown) Senior is replaced in place by a new one; then the second leaves.
+            RunOnUIThread.Execute(() => platform.GroupItems[0] = AppViewGroup.WithItems("Senior", new[] { people[5] }));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => platform.GroupItems.RemoveAt(1));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => tableView.ExpandGroup("Platform"));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Platform", "#Senior" }, GetProjectedLabels(tableView, includeCount: false),
+                    "the replacement of the first Senior, never shown, takes its initial state");
+
+                // Two shown Seniors again, which leave at once while hidden; then a new one takes the first slot.
+                tableView.ExpandGroup("Senior");
+                platform.GroupItems.Add(AppViewGroup.WithItems("Senior", new[] { people[3] }));
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, GetProjectedLabels(tableView, includeCount: false).Count(label => label == "#Senior"),
+                    "Precondition: both Senior subgroups are shown.");
+                tableView.CollapseGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => platform.GroupItems.Clear());
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => platform.GroupItems.Add(AppViewGroup.WithItems("Senior", new[] { people[1] })));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => tableView.ExpandGroup("Platform"));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Platform", "#Senior" }, GetProjectedLabels(tableView, includeCount: false),
+                    "a new Senior in the slot that shared groups left takes its initial state");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a subgroup inserted between two (shown) subgroups sharing a key, which takes the slot the second one moves from, does not take that group's history: when it becomes the only subgroup with the key and is first shown, its initial expansion entry applies.")]
+        public void VerifyInitialGroupExpansionIgnoresHistoryOfSlotADuplicateMovedFrom()
+        {
+            TableView tableView = null;
+            AppViewGroup platform = null;
+            AppViewGroup firstSenior = null;
+            AppViewGroup secondSenior = null;
+            object owen = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople(); // Asha, Diego, Mei, Rafa, Ines, Owen
+                owen = people[5];
+                platform = new AppViewGroup { Group = "Platform" };
+                firstSenior = AppViewGroup.WithItems("Senior", new object[] { people[1] });
+                secondSenior = AppViewGroup.WithItems("Senior", new object[] { people[3] });
+                platform.GroupItems.Add(firstSenior);
+                platform.GroupItems.Add(secondSenior);
+                var groups = new AppObservableVector<object>();
+                groups.Add(platform);
+                tableView = CreateGroupedTable();
+                tableView.SetInitialGroupExpansionByKey("Senior", false);
+                tableView.ItemsSource = new AppCollectionView(people.Cast<object>(), groups);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, GetProjectedLabels(tableView, includeCount: false).Count(label => label == "#Senior"),
+                    "Precondition: both Senior subgroups are shown (the key is ambiguous, so the entry does not apply).");
+                tableView.CollapseGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            // While hidden, a new Senior is inserted between the two (the second moves to the next slot); then both leave.
+            RunOnUIThread.Execute(() => platform.GroupItems.Insert(1, AppViewGroup.WithItems("Senior", new object[] { owen })));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                platform.GroupItems.Remove(firstSenior);
+                platform.GroupItems.Remove(secondSenior);
+            });
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Platform" }, GetProjectedLabels(tableView, includeCount: false), "precondition: Platform is collapsed");
+                tableView.ExpandGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Platform", "#Senior" }, GetProjectedLabels(tableView, includeCount: false),
+                    "the inserted Senior, never shown, takes its initial state, not the history of the group that moved from its slot");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies the subgroups below a duplicate-key slot keep no history once it is left: a new subtree that takes the slot while hidden, then moves to the first slot, shows its leaf with the leaf's initial expansion entry.")]
+        public void VerifyInitialGroupExpansionIgnoresHistoryBelowReusedDuplicateSlot()
+        {
+            TableView tableView = null;
+            AppViewGroup platform = null;
+            AppViewGroup firstBranch = null;
+            AppViewGroup secondBranch = null;
+            object owen = null;
+
+            AppViewGroup MakeBranch(object leafItem)
+            {
+                var branch = new AppViewGroup { Group = "Branch" };
+                branch.GroupItems.Add(AppViewGroup.WithItems("Leaf", new[] { leafItem }));
+                return branch;
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople(); // Asha, Diego, Mei, Rafa, Ines, Owen
+                owen = people[5];
+                platform = new AppViewGroup { Group = "Platform" };
+                firstBranch = MakeBranch(people[1]);
+                secondBranch = MakeBranch(people[3]);
+                platform.GroupItems.Add(firstBranch);
+                platform.GroupItems.Add(secondBranch);
+                var groups = new AppObservableVector<object>();
+                groups.Add(platform);
+                tableView = CreateGroupedTable();
+                tableView.SetInitialGroupExpansionByKey("Leaf", false);
+                tableView.ItemsSource = new AppCollectionView(people.Cast<object>(), groups);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, GetProjectedLabels(tableView, includeCount: false).Count(label => label == "#Leaf"),
+                    "Precondition: both Branch/Leaf subtrees are shown (the Leaf key is ambiguous, so the entry does not apply).");
+                tableView.CollapseGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            // While hidden, the second subtree leaves; a new one takes its slot; then the first leaves.
+            RunOnUIThread.Execute(() => platform.GroupItems.Remove(secondBranch));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => platform.GroupItems.Add(MakeBranch(owen)));
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => platform.GroupItems.Remove(firstBranch));
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Platform" }, GetProjectedLabels(tableView, includeCount: false), "precondition: Platform is collapsed");
+                tableView.ExpandGroup("Platform");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Platform", "#Branch", "#Leaf" }, GetProjectedLabels(tableView, includeCount: false),
+                    "the new leaf, never shown, takes its initial state, not the history of the leaf below the slot its branch took");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a group keyed by an object (matched by identity) that was shown and leaves the rows takes its initial expansion entry again when it comes back: its history is not kept once it leaves, since another key object could have its address by then.")]
+        public void VerifyInitialGroupExpansionAppliesAgainToReturningObjectKeyGroup()
+        {
+            TableView tableView = null;
+            AppObservableVector<object> groups = null;
+            AppViewGroup lab = null;
+            object asha = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople(); // Asha, Diego, Mei, Rafa, Ines, Owen
+                asha = people[0];
+                var labKey = new InitialExpansionObjectKey("Lab");
+                lab = AppViewGroup.WithItems(labKey, new[] { asha });
+                groups = new AppObservableVector<object>();
+                groups.Add(lab);
+                groups.Add(AppViewGroup.WithItems("Studio", new object[] { people[4] }));
+                tableView = CreateGroupedTable();
+                tableView.SetInitialGroupExpansionByKey(labKey, false);
+                tableView.ItemsSource = new AppCollectionView(people.Cast<object>(), groups);
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Lab", "#Studio", "Ines" }, GetProjectedLabels(tableView, includeCount: false),
+                    "precondition: the Lab group starts collapsed from its entry");
+                tableView.ExpandGroup(lab);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetProjectedLabels(tableView, includeCount: false).Contains("Asha"), "Precondition: ExpandGroup expands Lab.");
+                groups.Remove(lab);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => groups.Insert(0, lab));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Lab", "#Studio", "Ines" }, GetProjectedLabels(tableView, includeCount: false),
+                    "the returning Lab group takes its entry again");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies CollapseAllGroups made by app code while a new ItemsSource is adopted (a group getter), with the previous source grouped, collapses the new rows before they are first shown and wins over an initial expansion entry.")]
+        public void VerifyBulkRequestDuringAdoptionAppliesToAdoptedRows()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(GetProjectedLabels(tableView, includeCount: false).Contains("Diego"), "Precondition: the first source is grouped and expanded.");
+
+                var people = MakeShapedPeople().Cast<object>().ToList();
+                var roles = new AppObservableVector<object>();
+                var reads = 0;
+                foreach (var role in people.GroupBy(person => ((ShapedPerson)person).Role))
+                {
+                    var group = new HookedAppViewGroup(role.Key, role);
+                    if (role.Key == "Designer")
+                    {
+                        group.OnGroupItemsRead = () =>
+                        {
+                            if (reads++ == 0)
+                            {
+                                tableView.CollapseAllGroups();
+                            }
+                        };
+                    }
+                    roles.Add(group);
+                }
+
+                tableView.SetInitialGroupExpansionByKey("Engineer", true);
+                tableView.ItemsSource = new AppCollectionView(people, roles);
+
+                Verify.IsTrue(reads > 0, "Precondition: the group getter ran while the ItemsSource was adopted.");
+                Verify.AreEqual(-1, tableView.IndexOf(people.First(p => ((ShapedPerson)p).Name == "Asha")),
+                    "The new rows take the bulk state requested while they were adopted.");
+                Verify.AreEqual(-1, tableView.IndexOf(people.First(p => ((ShapedPerson)p).Name == "Diego")),
+                    "The bulk request wins over Engineer's entry.");
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+                VerifySequence(new[] { "#Designer", "#Engineer", "#Architect" }, GetProjectedLabels(tableView, includeCount: false),
+                    "every group of the new source starts collapsed"));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an entry changed by app code while the ItemsSource is adopted, after a first build that a replacement of the view's groups superseded, applies to the rows the adoption shows.")]
+        public void VerifyInitialGroupExpansionChangedAfterGroupsReplacedDuringAdoptionApplies()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var people = MakeShapedPeople().Cast<object>().ToList();
+                AppCollectionView view = null;
+                var replaced = false;
+                var changed = false;
+
+                // The groups the adoption reads last: reading Designer's items changes Engineer's entry.
+                var replacement = new AppObservableVector<object>();
+                foreach (var role in people.GroupBy(person => ((ShapedPerson)person).Role))
+                {
+                    var group = new HookedAppViewGroup(role.Key, role);
+                    if (role.Key == "Designer")
+                    {
+                        group.OnGroupItemsRead = () =>
+                        {
+                            if (!changed)
+                            {
+                                changed = true;
+                                tableView.SetInitialGroupExpansionByKey("Engineer", true);
+                            }
+                        };
+                    }
+                    replacement.Add(group);
+                }
+
+                // The first groups: while the first build subscribes to Designer's items, the view replaces its groups.
+                var first = new AppObservableVector<object>();
+                foreach (var role in people.GroupBy(person => ((ShapedPerson)person).Role))
+                {
+                    var group = AppViewGroup.WithItems(role.Key, role);
+                    if (role.Key == "Designer")
+                    {
+                        ((AppObservableVector<object>)group.GroupItems).VectorChangedAdded = () =>
+                        {
+                            if (!replaced)
+                            {
+                                replaced = true;
+                                view.ReplaceGroups(replacement);
+                            }
+                        };
+                    }
+                    first.Add(group);
+                }
+
+                view = new AppCollectionView(people, first);
+                tableView = CreateGroupedTable();
+                tableView.SetInitialGroupExpansionByKey("Engineer", false);
+                tableView.ItemsSource = view;
+
+                Verify.IsTrue(replaced, "Precondition: the view replaced its groups during the first build.");
+                Verify.IsTrue(changed, "Precondition: the entry changed while the replacement groups were read.");
+                Verify.IsTrue(tableView.IndexOf(people.First(p => ((ShapedPerson)p).Name == "Diego")) >= 0,
+                    "The entry current when the adoption built its last rows applies: Engineer is expanded.");
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Designer", "Asha", "Ines", "#Engineer", "Diego", "Rafa", "Owen", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "Engineer starts expanded");
+            });
+        }
+
         #endregion
+    }
+
+    // A group key matched by object identity: neither a scalar value nor a Key property.
+    internal sealed partial class InitialExpansionObjectKey
+    {
+        public InitialExpansionObjectKey(string name) { Name = name; }
+
+        public string Name { get; }
+
+        public override string ToString() => Name;
     }
 
     // A column whose cells run app code (OnNextMeasure) from inside their measure.

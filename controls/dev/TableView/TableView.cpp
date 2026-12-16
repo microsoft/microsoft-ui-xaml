@@ -2163,6 +2163,10 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
     }
 
     std::shared_ptr<TableViewRowFlattener> flattener;
+    // Until this adoption publishes its flattener (or a nested one replaces it), a bulk request made by app code reaches
+    // its rows too. Restored on every return, so a nested adoption does not keep it.
+    auto const previousAdopting = m_adoptingRowFlattener;
+    auto restoreAdopting = wil::scope_exit([this, previousAdopting]() noexcept { m_adoptingRowFlattener = previousAdopting; });
     if (view)
     {
         flattener = std::make_shared<TableViewRowFlattener>(this,
@@ -2175,12 +2179,8 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
         // Before the first rows are built, so the first projection honors them. Shared, not copied: entries changed by
         // app code during Start reach this build.
         flattener->SetInitialGroupExpansion(m_initialGroupExpansion);
-        {
-            // A bulk request made by app code while Start runs (after this flattener was created) reaches it too.
-            auto const previousAdopting = std::exchange(m_adoptingRowFlattener, flattener);
-            auto const restoreAdopting = wil::scope_exit([this, &previousAdopting]() noexcept { m_adoptingRowFlattener = previousAdopting; });
-            flattener->Start();
-        }
+        m_adoptingRowFlattener = flattener;
+        flattener->Start();
     }
 
     // App code above (the collection, the view's getters) set ItemsSource again: that adoption is complete and current.
@@ -2204,6 +2204,12 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
     {
         previous->SetRowsChangedHandler(nullptr);
         previous->SetGroupsReassignedHandler(nullptr);
+    }
+    restoreAdopting.reset();
+    if (flattener)
+    {
+        // The rows Start built (the last of its builds) are this table's rows now: their initial states are kept.
+        flattener->PublishRows();
     }
     m_internalViewSource.set(internalViewSource);
     m_telemetrySourceKinds = sourceKinds;

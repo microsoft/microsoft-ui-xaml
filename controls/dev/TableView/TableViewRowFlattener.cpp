@@ -42,6 +42,73 @@ namespace
         return reinterpret_cast<uintptr_t>(winrt::get_abi(value.as<winrt::Windows::Foundation::IUnknown>()));
     }
 
+    // A key identity (IdentityForKey) taken from an object's address rather than from a scalar value or null: it names
+    // that object only while it is alive.
+    bool IsObjectKeyIdentity(std::wstring_view keyIdentity)
+    {
+        constexpr std::wstring_view prefix{ L"cvgroup:" };
+        return keyIdentity.starts_with(prefix) && keyIdentity != L"cvgroup:null" && !keyIdentity.substr(prefix.size()).starts_with(L'v');
+    }
+
+    // Where a group of a depth-first group list (slices, or the live groups built from them) sits.
+    struct GroupPath
+    {
+        // The parent's identity; empty at the top level.
+        winrt::hstring Parent;
+        // The group, or a group above it, shares its key with a sibling (one of them has a "#n" suffix).
+        bool IsDuplicate{ false };
+        // A key path of scalar and null keys only, none shared by a sibling: it names the same group whenever it appears.
+        bool IsStable{ false };
+    };
+
+    template <typename Group>
+    std::vector<GroupPath> GroupPaths(std::vector<Group> const& groups)
+    {
+        constexpr size_t c_noParent = (std::numeric_limits<size_t>::max)();
+        std::vector<GroupPath> paths(groups.size());
+        std::vector<size_t> parents(groups.size(), c_noParent);
+        std::vector<bool> hasSuffix(groups.size());
+        // The identities of the first group of each set of siblings that share a key: the others are "<identity>#n".
+        std::unordered_set<std::wstring_view> sharedFirst;
+        // The index of the group at each level above the current one.
+        std::vector<size_t> ancestors;
+        for (size_t i = 0; i < groups.size(); ++i)
+        {
+            auto const& group = groups[i];
+            ancestors.resize((std::min)(ancestors.size(), static_cast<size_t>((std::max)(group.Level, 0))));
+            std::wstring_view const identity{ group.Identity };
+            std::wstring_view const keyIdentity{ group.KeyIdentity };
+            if (ancestors.empty())
+            {
+                hasSuffix[i] = identity != keyIdentity;
+            }
+            else
+            {
+                parents[i] = ancestors.back();
+                paths[i].Parent = groups[parents[i]].Identity;
+                std::wstring_view const parent{ paths[i].Parent };
+                hasSuffix[i] = identity.size() != parent.size() + 1 + keyIdentity.size() || !identity.starts_with(parent) ||
+                    identity[parent.size()] != L'/' || !identity.ends_with(keyIdentity);
+            }
+            if (hasSuffix[i])
+            {
+                // A key identity is length-prefixed or an address, so the last '#' starts the suffix.
+                sharedFirst.insert(identity.substr(0, identity.rfind(L'#')));
+            }
+            ancestors.push_back(i);
+        }
+        // Parents come before their children.
+        for (size_t i = 0; i < groups.size(); ++i)
+        {
+            auto const* const parentPath = parents[i] != c_noParent ? &paths[parents[i]] : nullptr;
+            const bool isDuplicate = hasSuffix[i] || sharedFirst.contains(std::wstring_view{ groups[i].Identity }) ||
+                (parentPath && parentPath->IsDuplicate);
+            paths[i].IsDuplicate = isDuplicate;
+            paths[i].IsStable = !isDuplicate && !IsObjectKeyIdentity(groups[i].KeyIdentity) && (!parentPath || parentPath->IsStable);
+        }
+        return paths;
+    }
+
     // The group's key value when its Group object exposes one as a "Key" property (the IGrouping<K,T>
     // idiom, and CollectionViewSource's computed groups), else the Group object itself (null when Group is null).
     winrt::IInspectable GroupKey(winrt::IInspectable const& groupObject)
@@ -1196,47 +1263,14 @@ void TableViewRowFlattener::RebuildGroupRows()
             }
         }
 
-        // Initial expansion applies to a header shown for the first time. A group object that moves to another identity
-        // takes its own history (shown or explicitly requested, or not) to it, not that of the group which had the
-        // identity before. A duplicate-key slot (an identity with a "#n" suffix) that its group left keeps no history: a
-        // group that takes the slot later did not have it. All are read before any is changed. Part of this build: no
-        // event, no extra Reset.
-        {
-            std::vector<std::pair<winrt::hstring, bool>> carriedHistory;
-            for (size_t i = 0; i + 1 < reassigned.size(); i += 2)
-            {
-                carriedHistory.emplace_back(reassigned[i], m_seenGroupIdentities.find(reassigned[i + 1]) != m_seenGroupIdentities.end());
-            }
-            std::unordered_set<winrt::hstring> sliceIdentities;
-            sliceIdentities.reserve(slices.size());
-            for (auto const& slice : slices)
-            {
-                sliceIdentities.insert(slice.Identity);
-            }
-            for (auto const& live : m_liveGroups)
-            {
-                std::wstring_view const identity{ live.Identity };
-                std::wstring_view const keyIdentity{ live.KeyIdentity };
-                const bool isDuplicateSlot = identity.size() > keyIdentity.size() &&
-                    identity.substr(identity.size() - keyIdentity.size()) != keyIdentity;
-                if (isDuplicateSlot && sliceIdentities.find(live.Identity) == sliceIdentities.end())
-                {
-                    m_seenGroupIdentities.erase(live.Identity);
-                }
-            }
-            for (auto const& [identity, wasSeen] : carriedHistory)
-            {
-                if (wasSeen)
-                {
-                    m_seenGroupIdentities.insert(identity);
-                }
-                else
-                {
-                    m_seenGroupIdentities.erase(identity);
-                }
-            }
-        }
+        // Initial expansion applies to a header shown for the first time. Part of this build: no event, no extra Reset.
+        UpdateGroupHistory(slices);
         auto const initialStates = InitialGroupExpansionFor(slices);
+        if (!m_rowsPublished)
+        {
+            m_privateInitialStates.clear();
+            m_privateShownGroups.clear();
+        }
 
         // One Reset for the whole set: per-item Adds during a known full rebuild cost one layout pass each.
         std::vector<winrt::IInspectable> built;
@@ -1257,12 +1291,27 @@ void TableViewRowFlattener::RebuildGroupRows()
             if (slice.Level <= collapsedLevel)
             {
                 // The header is shown: the first time, it takes its initial expansion. A subgroup hidden under a
-                // collapsed group waits until its header is shown.
-                if (m_seenGroupIdentities.insert(slice.Identity).second && sliceIndex < initialStates.size() && initialStates[sliceIndex])
+                // collapsed group waits until its header is shown. A private build (before PublishRows) only shows the
+                // state: the next build applies the entries current then, and PublishRows keeps the last build's.
+                auto const initialState = sliceIndex < initialStates.size() ? initialStates[sliceIndex] : std::nullopt;
+                bool isExpanded = false;
+                if (m_rowsPublished)
                 {
-                    m_groupExpansion.SetExpandedSilently(intentKey, *initialStates[sliceIndex]);
+                    if (m_seenGroupIdentities.insert(slice.Identity).second && initialState)
+                    {
+                        m_groupExpansion.SetExpandedSilently(intentKey, *initialState);
+                    }
+                    isExpanded = m_groupExpansion.IsExpanded(intentKey);
                 }
-                const bool isExpanded = m_groupExpansion.IsExpanded(intentKey);
+                else
+                {
+                    m_privateShownGroups.push_back(slice.Identity);
+                    if (initialState)
+                    {
+                        m_privateInitialStates.emplace_back(slice.Identity, *initialState);
+                    }
+                    isExpanded = initialState.value_or(m_groupExpansion.IsExpanded(intentKey));
+                }
                 collapsedLevel = isExpanded ? (std::numeric_limits<int32_t>::max)() : slice.Level;
 
                 // An empty group keeps its header: it stays targetable.
@@ -1293,6 +1342,95 @@ void TableViewRowFlattener::RebuildGroupRows()
     } while (runPending);
 
     RunPendingAttachViewGroups();
+}
+
+// The history of the groups this build shows, from the groups of the previous build (m_liveGroups, not replaced yet):
+// - The same group object, at its identity or moved to another one, keeps its own history.
+// - A new group object at an identity another group had is the same group (a view that re-creates its group objects),
+//   unless that group is still in the rows (it moved: the new one took its identity), the new one is below a group that
+//   is new, or it is one of several siblings with a key and another of its siblings stayed (it replaced one of them).
+// - A group that was not in the rows has history only if it was kept when it left: for a stable key path (GroupPath).
+// Everything is read before anything changes.
+void TableViewRowFlattener::UpdateGroupHistory(std::vector<GroupSlice> const& slices)
+{
+    auto const previousPaths = GroupPaths(m_liveGroups);
+    std::unordered_map<uintptr_t, winrt::hstring> previousIdentityOfObject;
+    std::unordered_map<winrt::hstring, uintptr_t> previousObjectAt;
+    for (auto const& live : m_liveGroups)
+    {
+        if (auto const address = CanonicalAddress(live.Group.get()))
+        {
+            previousIdentityOfObject.emplace(address, live.Identity);
+            previousObjectAt.emplace(live.Identity, address);
+        }
+    }
+    std::unordered_set<uintptr_t> objects;
+    objects.reserve(slices.size());
+    for (auto const& slice : slices)
+    {
+        if (auto const address = CanonicalAddress(slice.Group))
+        {
+            objects.insert(address);
+        }
+    }
+    // The parents (empty for the top level) one of whose previous groups is still in the rows.
+    std::unordered_set<winrt::hstring> parentsKeepingAGroup;
+    for (size_t i = 0; i < m_liveGroups.size(); ++i)
+    {
+        if (auto const address = CanonicalAddress(m_liveGroups[i].Group.get()); address && objects.contains(address))
+        {
+            parentsKeepingAGroup.insert(previousPaths[i].Parent);
+        }
+    }
+
+    auto const paths = GroupPaths(slices);
+    std::vector<bool> seen(slices.size());
+    std::vector<bool> isNew(slices.size());
+    std::vector<size_t> ancestors;
+    for (size_t i = 0; i < slices.size(); ++i)
+    {
+        auto const& slice = slices[i];
+        ancestors.resize((std::min)(ancestors.size(), static_cast<size_t>((std::max)(slice.Level, 0))));
+        const bool belowNewGroup = !ancestors.empty() && isNew[ancestors.back()];
+        ancestors.push_back(i);
+
+        auto const address = CanonicalAddress(slice.Group);
+        auto const previousIdentity = address ? previousIdentityOfObject.find(address) : previousIdentityOfObject.end();
+        if (previousIdentity != previousIdentityOfObject.end())
+        {
+            seen[i] = m_seenGroupIdentities.contains(previousIdentity->second);
+        }
+        else if (auto const occupant = previousObjectAt.find(slice.Identity); occupant != previousObjectAt.end())
+        {
+            isNew[i] = belowNewGroup || objects.contains(occupant->second) ||
+                (paths[i].IsDuplicate && parentsKeepingAGroup.contains(paths[i].Parent));
+            seen[i] = !isNew[i] && m_seenGroupIdentities.contains(slice.Identity);
+        }
+        else
+        {
+            isNew[i] = belowNewGroup;
+            seen[i] = !belowNewGroup && m_seenGroupIdentities.contains(slice.Identity);
+        }
+    }
+
+    for (size_t i = 0; i < m_liveGroups.size(); ++i)
+    {
+        if (!previousPaths[i].IsStable)
+        {
+            m_seenGroupIdentities.erase(m_liveGroups[i].Identity);
+        }
+    }
+    for (size_t i = 0; i < slices.size(); ++i)
+    {
+        if (seen[i])
+        {
+            m_seenGroupIdentities.insert(slices[i].Identity);
+        }
+        else
+        {
+            m_seenGroupIdentities.erase(slices[i].Identity);
+        }
+    }
 }
 
 // A key names the first top-level group with it, else the only subgroup with it (as TryResolveGroupForKey). Reads only
@@ -1388,7 +1526,17 @@ void TableViewRowFlattener::UnsubscribeFromGroupItems()
 
 void TableViewRowFlattener::ReleaseGroupRows()
 {
-    // Expansion intent is kept: the groups can come back.
+    // Expansion intent is kept: the groups can come back. Their history is kept only for a stable key path.
+    auto const paths = GroupPaths(m_liveGroups);
+    for (size_t i = 0; i < m_liveGroups.size(); ++i)
+    {
+        if (!paths[i].IsStable)
+        {
+            m_seenGroupIdentities.erase(m_liveGroups[i].Identity);
+        }
+    }
+    m_privateInitialStates.clear();
+    m_privateShownGroups.clear();
     m_liveGroups.clear();
     m_hasSubgroupRows = false;
     if (auto const rows = m_groupRows.get(); rows.Size() > 0)
@@ -1421,14 +1569,40 @@ void TableViewRowFlattener::SetGroupExpanded(winrt::hstring const& groupIdentity
 
 void TableViewRowFlattener::ExpandAllGroups()
 {
-    m_bulkExpansionRequested = true;
-    m_groupExpansion.SetAllExpanded(true);
+    SetAllGroupsExpanded(true);
 }
 
 void TableViewRowFlattener::CollapseAllGroups()
 {
+    SetAllGroupsExpanded(false);
+}
+
+void TableViewRowFlattener::SetAllGroupsExpanded(bool isExpanded)
+{
     m_bulkExpansionRequested = true;
-    m_groupExpansion.SetAllExpanded(false);
+    m_groupExpansion.SetAllExpanded(isExpanded);
+    // Private rows can show initial states the model does not hold, so a bulk state that moved nothing there (no
+    // rebuild) still changes them.
+    if (!m_rowsPublished && !m_privateInitialStates.empty())
+    {
+        RebuildGroupRows();
+    }
+}
+
+void TableViewRowFlattener::PublishRows()
+{
+    if (std::exchange(m_rowsPublished, true))
+    {
+        return;
+    }
+    for (auto const& [identity, isExpanded] : std::exchange(m_privateInitialStates, {}))
+    {
+        m_groupExpansion.SetExpandedSilently(GroupIntentKey(identity), isExpanded);
+    }
+    for (auto const& identity : std::exchange(m_privateShownGroups, {}))
+    {
+        m_seenGroupIdentities.insert(identity);
+    }
 }
 
 std::optional<TableViewRowFlattener::GroupInfo> TableViewRowFlattener::TryGetLiveGroup(winrt::hstring const& groupIdentity) const

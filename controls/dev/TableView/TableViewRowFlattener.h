@@ -93,13 +93,17 @@ public:
     // Startup-only initial expansion, keyed by IdentityForKey. Shared with the owner, which edits it in place, so every
     // build reads the current entries (also a build in progress while app code runs). Applied silently (no Changed, no
     // extra Reset) while the grouped rows are built, to a group the first time its header is shown in this flattener's
-    // rows, unless a bulk expansion was requested. Headers already shown are not changed. Triggers no rebuild.
+    // published rows, unless a bulk expansion was requested. Headers already shown are not changed. Triggers no rebuild.
     void SetInitialGroupExpansion(std::shared_ptr<std::unordered_map<winrt::hstring, bool> const> entries) { m_initialGroupExpansion = std::move(entries); }
     // A bulk expansion was accepted for these rows (even one still deferred): initial expansion no longer applies.
     void SuppressInitialGroupExpansion() { m_bulkExpansionRequested = true; }
     // An explicit request named this live group (even one that changes nothing, e.g. for a subgroup hidden under a
     // collapsed group): initial expansion never applies to it afterwards.
     void RecordExplicitGroupRequest(winrt::hstring const& groupIdentity) { m_seenGroupIdentities.insert(groupIdentity); }
+    // The owner shows these rows from now on. Until then each build is private (Start can build more than once, when
+    // app code replaces the view's groups): it applies the current entries again and shows no header yet. The last
+    // private build's initial states and headers are committed here, without a rebuild.
+    void PublishRows();
 
     // --- Group headers (grouped rows) ---
 
@@ -213,9 +217,13 @@ private:
     std::vector<GroupSlice> ReadGroupSlices(ObserveGroupVector const& observe = {}) const;
     std::vector<winrt::IInspectable> ReadGroupItems(winrt::hstring const& groupIdentity) const;
     void RebuildGroupRows();
+    // Recomputes m_seenGroupIdentities for the groups of this build (slices) from those of the previous one
+    // (m_liveGroups, not replaced yet). Runs no app code.
+    void UpdateGroupHistory(std::vector<GroupSlice> const& slices);
     // The initial expansion of each slice whose header was never shown, matching keys over all the slices as
     // TryResolveGroupForKey does; empty when none applies.
     std::vector<std::optional<bool>> InitialGroupExpansionFor(std::vector<GroupSlice> const& slices);
+    void SetAllGroupsExpanded(bool isExpanded);
     void OnGroupExpansionChanged(ShapingHelpers::RowExpansionModel::Change const& change);
     // Splices one group's rows in or out; false when the rows are not shaped as expected (Rebuild then).
     bool TryApplyGroupExpansionSplice(winrt::hstring const& intentKey, bool expand);
@@ -299,12 +307,19 @@ private:
 
     // Initial expansion by key identity (strings only: the owner keeps the keys), shared with the owner.
     std::shared_ptr<std::unordered_map<winrt::hstring, bool> const> m_initialGroupExpansion;
-    // Every group identity whose header this flattener has shown, or that was requested explicitly or carried its state
-    // from another identity. A group that left and comes back is not appearing for the first time, except in a
-    // duplicate-key slot ("#n"): that history belongs to the group that left the slot, so it is dropped then. A
-    // subgroup hidden under a collapsed group is not in it until its header is shown.
+    // The groups whose header the published rows have shown, or that were requested explicitly. A group keeps its own
+    // history while it stays in the rows, also when it moves to another identity (one of several groups with a key,
+    // after an earlier one left) or the view re-creates its group object; a group that takes an identity from another
+    // group does not. A group that left keeps it only when its key path has no object key and no key shared by a
+    // sibling, so it is not appearing for the first time when it comes back: an object key's address, or a shared key's
+    // slot, can name another group by then. A subgroup hidden under a collapsed group is not in it until its header is
+    // shown.
     std::unordered_set<winrt::hstring> m_seenGroupIdentities;
     // ExpandAllGroups/CollapseAllGroups was requested: initial expansion no longer applies.
     bool m_bulkExpansionRequested{ false };
+    // PublishRows was called. Before it, the last build's initial states (not in m_groupExpansion) and shown headers.
+    bool m_rowsPublished{ false };
+    std::vector<std::pair<winrt::hstring, bool>> m_privateInitialStates;
+    std::vector<winrt::hstring> m_privateShownGroups;
 
 };
