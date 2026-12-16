@@ -149,12 +149,9 @@ namespace UnitTests
             StringAssert.Contains(scrollPresenter.Groups["body"].Value, "userType.SetIsReturnTypeStub();");
         }
 
-        [TestMethod]
-        public void CodeGenerator_CSharpDecimalCreateFromString()
-        {
-            // GH #10776: DecimalProp='10.5' is created at runtime through the generated XamlUserType for
-            // System.Decimal, so that type needs a CreateFromString that returns a System.Decimal.
-            string xaml = @"
+        // GH #10776: DecimalProp='10.5' is created at runtime through the generated XamlUserType for
+        // System.Decimal, so that type needs a CreateFromString that returns a System.Decimal.
+        private const string DecimalHolderXaml = @"
 <Page
     xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
     xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
@@ -162,20 +159,53 @@ namespace UnitTests
     <dll:DecimalHolder DecimalProp='10.5' NullableDecimalProp='-1e2' />
 </Page>";
 
+        private string GenerateDecimalHolderTypeInfo(CodeGenLanguage language)
+        {
             DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.LoadUserDll);
-            TypeInfoCollector collector = _testHelper.CollectTypes(xaml, schema);
+            TypeInfoCollector collector = _testHelper.CollectTypes(DecimalHolderXaml, schema);
             CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
                 new Version(KnownVersions.Latest),
-                "CSharpDecimalCreateFromString");
+                "DecimalCreateFromString");
 
             List<FileNameAndContentPair> pairs = _testHelper.GenerateTypeInfo(
                 false,
                 collector.SchemaInfo,
                 context.ProjectInfo,
                 new ClassName("MyNamespace.App"),
-                CodeGenLanguage.CSharp);
+                language);
+            return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+        }
 
-            string code = string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+        // Runs a generated System.Decimal CreateFromStringMethod in a culture where ',' is the decimal separator:
+        // XAML text is culture invariant, so "10.5" must still be ten and a half.
+        private static void AssertDecimalCreateFromString(Delegate method)
+        {
+            CultureInfo savedCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+                Action<string, decimal> assertDecimal = (input, expected) =>
+                {
+                    object value = method.DynamicInvoke(input);
+                    Assert.IsInstanceOfType(value, typeof(decimal), $"CreateFromString(\"{input}\")");
+                    Assert.AreEqual(expected, (decimal)value, $"CreateFromString(\"{input}\")");
+                };
+                assertDecimal("10", 10m);
+                assertDecimal("10.5", 10.5m);
+                assertDecimal(" -1e2 ", -100m);
+                assertDecimal("0.1", 0.1m);
+                assertDecimal("79228162514264337593543950335", decimal.MaxValue);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = savedCulture;
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpDecimalCreateFromString()
+        {
+            string code = GenerateDecimalHolderTypeInfo(CodeGenLanguage.CSharp);
             Match decimalCase = Regex.Match(code, @"case \d+:\s*//\s*System\.Decimal[ \t]*\r?\n(?<body>[\s\S]*?)break;");
             Assert.IsTrue(decimalCase.Success, "No System.Decimal type entry:" + Environment.NewLine + code);
             Match nullableCase = Regex.Match(code, @"case \d+:\s*//[^\r\n]*`1<[^\r\n]*Decimal>[ \t]*\r?\n(?<body>[\s\S]*?)break;");
@@ -207,30 +237,59 @@ namespace Harness
                 assembly = System.Reflection.Assembly.Load(stream.ToArray());
             }
 
-            Delegate method = (Delegate)assembly.GetType("Harness.DecimalType").GetField("CreateFromStringMethod").GetValue(null);
-            CultureInfo savedCulture = CultureInfo.CurrentCulture;
-            try
-            {
-                // XAML text is culture invariant: "10.5" is ten and a half even where ',' is the decimal separator.
-                CultureInfo.CurrentCulture = new CultureInfo("de-DE");
-                Action<string, decimal> assertDecimal = (input, expected) =>
-                {
-                    object value = method.DynamicInvoke(input);
-                    Assert.IsInstanceOfType(value, typeof(decimal), $"CreateFromString(\"{input}\")");
-                    Assert.AreEqual(expected, (decimal)value, $"CreateFromString(\"{input}\")");
-                };
-                assertDecimal("10", 10m);
-                assertDecimal("10.5", 10.5m);
-                assertDecimal(" -1e2 ", -100m);
-                assertDecimal("0.1", 0.1m);
-                assertDecimal("79228162514264337593543950335", decimal.MaxValue);
-            }
-            finally
-            {
-                CultureInfo.CurrentCulture = savedCulture;
-            }
+            AssertDecimalCreateFromString((Delegate)assembly.GetType("Harness.DecimalType").GetField("CreateFromStringMethod").GetValue(null));
         }
 
+        [TestMethod]
+        public void CodeGenerator_VisualBasicDecimalCreateFromString()
+        {
+            string code = GenerateDecimalHolderTypeInfo(CodeGenLanguage.VisualBasic);
+            Match decimalCase = Regex.Match(code, @"Case \d+\s*'\s*System\.Decimal[ \t]*\r?\n(?<body>[\s\S]*?)xamlType = userType");
+            Assert.IsTrue(decimalCase.Success, "No System.Decimal type entry:" + Environment.NewLine + code);
+            Match nullableCase = Regex.Match(code, @"Case \d+\s*'[^\r\n]*`1<[^\r\n]*Decimal>[ \t]*\r?\n(?<body>[\s\S]*?)xamlType = userType");
+            Assert.IsTrue(nullableCase.Success, "No Nullable<System.Decimal> type entry:" + Environment.NewLine + code);
+            StringAssert.Contains(nullableCase.Groups["body"].Value, @"userType.SetBoxedType(GetXamlTypeByName(""System.Decimal""))");
+
+            Match createFromString = Regex.Match(decimalCase.Groups["body"].Value, @"userType\.CreateFromStringMethod = (?<method>[^\r\n]+)");
+            Assert.IsTrue(createFromString.Success, "System.Decimal has no CreateFromStringMethod:" + Environment.NewLine + decimalCase.Value);
+
+            // Compile the generated VB lambda with the .NET Framework VB compiler and run it.
+            string harness = @"
+Namespace Harness
+    Public Delegate Function CreateFromStringMethod(input As String) As Object
+    Public Class DecimalType
+        Public Shared Function Create() As CreateFromStringMethod
+            Dim method As CreateFromStringMethod = " + createFromString.Groups["method"].Value.Trim() + @"
+            Return method
+        End Function
+    End Class
+End Namespace
+";
+            System.CodeDom.Compiler.CompilerResults results;
+            using (var provider = new Microsoft.VisualBasic.VBCodeProvider())
+            {
+                var parameters = new System.CodeDom.Compiler.CompilerParameters(new[] { "System.dll" }) { GenerateInMemory = true };
+                results = provider.CompileAssemblyFromSource(parameters, harness);
+            }
+            Assert.AreEqual(0, results.Errors.Count,
+                string.Join(Environment.NewLine, results.Errors.Cast<System.CodeDom.Compiler.CompilerError>()) + Environment.NewLine + harness);
+
+            AssertDecimalCreateFromString((Delegate)results.CompiledAssembly.GetType("Harness.DecimalType").GetMethod("Create").Invoke(null, null));
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CppDecimalTypeInfoIsUnchanged()
+        {
+            // System.Decimal is not a WinRT type, so it cannot appear in the WinRT metadata that C++/WinRT and C++/CX
+            // projects reference. Their type-info generators do not read IsDecimal; this runs both on the same markup
+            // to show they still generate and do not emit a decimal conversion.
+            foreach (CodeGenLanguage language in new[] { CodeGenLanguage.CppWinRT, CodeGenLanguage.Cpp })
+            {
+                string code = GenerateDecimalHolderTypeInfo(language);
+                StringAssert.Contains(code, "System.Decimal", language + ": no System.Decimal type entry" + Environment.NewLine + code);
+                Assert.IsFalse(Regex.IsMatch(code, @"Decimal[^\r\n]*Parse"), language + ": unexpected decimal conversion" + Environment.NewLine + code);
+            }
+        }
         [TestMethod]
         public void CodeGenerator_NormalUsage()
         {
