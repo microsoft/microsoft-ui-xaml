@@ -1758,6 +1758,67 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Node mode A(A0,A1),B, Multiple selection; Invoke pattern on A0's peer (what Voice Access "click A0" does).
+        // Expected: ItemInvoked is raised once for A0, the selection does not change, and A0 has Keyboard focus so its
+        //   focus rectangle is drawn. A following Space then toggles A0's selection on the visible item (ADO 62851374).
+        // Failure means: TreeViewItemAutomationPeer's Invoke pattern leaves the invoked item with Pointer focus (no focus
+        //   rectangle), or no longer forwards to the ListView invoke (ItemInvoked/selection behavior changed).
+        [TestMethod]
+        public void TreeViewItemPeerInvokeGivesKeyboardFocus()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = CreateLaidOutTreeView(out var nodeA, out var nodeA0, out var nodeA1, out var nodeB);
+                treeView.SelectionMode = TreeViewSelectionMode.Multiple;
+                treeView.Expand(nodeA);
+                Content.UpdateLayout();
+
+                var invoked = new List<object>();
+                treeView.ItemInvoked += (sender, args) => invoked.Add(args.InvokedItem);
+
+                var invokeProvider = GetItemPeer(treeView, nodeA0).GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                Verify.IsNotNull(invokeProvider, "TreeViewItem peer should expose the Invoke pattern");
+                invokeProvider.Invoke();
+
+                var container = treeView.ContainerFromNode(nodeA0) as TreeViewItem;
+                Verify.AreEqual(1, invoked.Count, "ItemInvoked should be raised once");
+                Verify.AreEqual(nodeA0, invoked[0]);
+                Verify.AreEqual(0, treeView.SelectedNodes.Count, "Invoke should not change the selection");
+                Verify.AreEqual(FocusState.Keyboard, container.FocusState, "The invoked item should have Keyboard focus");
+            });
+        }
+
+        // Scenario: Node mode A(A0,A1),B, Multiple selection, with an ItemInvoked handler that moves focus to a Button
+        //   outside the TreeView; Invoke pattern on B's peer.
+        // Expected: the Button keeps focus; B is not focused.
+        // Failure means: the TreeViewItem Invoke pattern takes focus back after the app's ItemInvoked handler moved it.
+        [TestMethod]
+        public void TreeViewItemPeerInvokeKeepsFocusMovedByItemInvoked()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var treeView = new TreeView() { Width = 400, Height = 300, SelectionMode = TreeViewSelectionMode.Multiple };
+                var nodeA = new TreeViewNode() { Content = "A" };
+                var nodeB = new TreeViewNode() { Content = "B" };
+                treeView.RootNodes.Add(nodeA);
+                treeView.RootNodes.Add(nodeB);
+                var otherButton = new Button() { Content = "Other" };
+                var panel = new StackPanel();
+                panel.Children.Add(otherButton);
+                panel.Children.Add(treeView);
+                Content = panel;
+                Content.UpdateLayout();
+
+                treeView.ItemInvoked += (sender, args) => otherButton.Focus(FocusState.Programmatic);
+
+                var invokeProvider = GetItemPeer(treeView, nodeB).GetPattern(PatternInterface.Invoke) as IInvokeProvider;
+                invokeProvider.Invoke();
+
+                Verify.AreNotEqual(FocusState.Unfocused, otherButton.FocusState, "The Button focused by ItemInvoked should keep focus");
+                Verify.AreEqual(FocusState.Unfocused, (treeView.ContainerFromNode(nodeB) as TreeViewItem).FocusState);
+            });
+        }
+
         // Scenario: Node mode A(A0,A1),B, Multiple selection; AddToSelection on A and B, RemoveFromSelection on A.
         // Expected: SelectedNodes contains A and B, both IsSelected; after removal only B remains selected.
         // Failure means: TreeViewItemAutomationPeer::AddToSelection/RemoveFromSelection (UpdateSelection) no
@@ -3243,6 +3304,59 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsFalse((treeView.ContainerFromItem(data[0]) as TreeViewItem).IsExpanded);
                 Verify.IsFalse(data[0].IsExpanded);
                 Verify.AreEqual(3, listControl.Items.Count);
+            });
+        }
+
+        // Scenario: Content mode (item template TreeViewItem with ItemsSource and Content bindings, no IsExpanded
+        //   binding), items 0(0.0,0.1,0.2) and 1; the app expands RootNodes[0] in TreeView.Loaded, after the rows'
+        //   templates were applied.
+        // Expected: after the dispatcher runs, RootNodes[0] is still expanded and the list shows 5 rows.
+        // Failure means: TreeViewItem::OnApplyTemplate again queues a copy of the row's IsExpanded (false, equal to the
+        //   node's at that time) to the node; it runs after Loaded and collapses the node that the app expanded.
+        [TestMethod]
+        public void TreeViewContentModeNodeExpandedInLoadedStaysExpanded()
+        {
+            TreeView treeView = null;
+            bool expandedInLoaded = false;
+            bool rowExistedInLoaded = false;
+            RunOnUIThread.Execute(() =>
+            {
+                var item0 = new TreeViewItemSource() { Content = "0" };
+                item0.Children.Add(new TreeViewItemSource() { Content = "0.0" });
+                item0.Children.Add(new TreeViewItemSource() { Content = "0.1" });
+                item0.Children.Add(new TreeViewItemSource() { Content = "0.2" });
+                var data = new ObservableCollection<TreeViewItemSource>() { item0, new TreeViewItemSource() { Content = "1" } };
+
+                treeView = XamlReader.Load(@"
+                    <TreeView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                              Width='400' Height='400' ItemsSource='{Binding}'>
+                        <TreeView.ItemTemplate>
+                            <DataTemplate>
+                                <TreeViewItem ItemsSource='{Binding Children}' Content='{Binding Content}'/>
+                            </DataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>") as TreeView;
+                treeView.DataContext = data;
+                treeView.Loaded += (sender, args) =>
+                {
+                    rowExistedInLoaded = treeView.ContainerFromNode(treeView.RootNodes[0]) != null;
+                    treeView.RootNodes[0].IsExpanded = true;
+                    expandedInLoaded = true;
+                };
+                // No UpdateLayout here: as in an app, the rows' templates are applied and TreeView.Loaded is raised
+                // in the same frame, before the dispatcher runs work that was queued during that layout.
+                Content = treeView;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(expandedInLoaded, "Loaded was raised");
+                Verify.IsTrue(rowExistedInLoaded, "Precondition: the first row exists when Loaded is raised");
+                var listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+                Verify.IsTrue(treeView.RootNodes[0].IsExpanded, "The node expanded in Loaded stays expanded");
+                Verify.IsFalse(treeView.RootNodes[1].IsExpanded);
+                Verify.AreEqual(5, listControl.Items.Count);
             });
         }
 

@@ -1,0 +1,558 @@
+﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+using System;
+using System.Threading;
+using Common;
+using Microsoft.UI.Private.Controls;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using MUXControlsTestApp.Utilities;
+
+using WEX.TestExecution;
+using WEX.TestExecution.Markup;
+using WEX.Logging.Interop;
+
+namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
+{
+    // API tests for SelectorBar selection paths that the original SelectorBarTests do not exercise: focusing a SelectorBar that
+    // has no selection, assigning SelectedItem before the template is applied, the throw for a SelectedItem outside Items, and the
+    // SelectorBarItem automation name fallbacks.
+    [TestClass]
+    public partial class SelectorBarCoverageTests : ApiTestBase
+    {
+        private const int c_MaxWaitDurationInMs = 5000;
+
+        // Scenario: a focusable SelectorBar (IsTabStop=true) with no selection and items that are, in order, disabled,
+        //   collapsed, not a tab stop, disabled but AllowFocusWhenDisabled, and plain (with text and an icon), receives keyboard
+        //   focus. Diagnostic SelectorBar logging is on for the run, like the ItemsView/ScrollView logging in SelectorBarTests.
+        // Expected: the SelectorBar selects the first focusable item (the AllowFocusWhenDisabled one), raises SelectionChanged
+        //   once, and the inner ItemsView selects the same item; focusing again keeps that selection; the plain item's icon is
+        //   shown in its template.
+        // A failure means: a SelectorBar entered with the keyboard stays without selection or selects an item that cannot take focus.
+        [TestMethod]
+        [TestProperty("Description", "Verifies focusing a SelectorBar without selection selects its first focusable item.")]
+        public void VerifyFocusWithoutSelectionSelectsFirstFocusableItem()
+        {
+            using (PrivateLoggingHelper privateSelectorBarLoggingHelper = new PrivateLoggingHelper("SelectorBar"))
+            {
+                SelectorBar selectorBar = null;
+                SelectorBarEventTracker tracker = null;
+                Button otherButton = null;
+                SelectorBarItem disabledItem = null;
+                SelectorBarItem collapsedItem = null;
+                SelectorBarItem notTabStopItem = null;
+                SelectorBarItem focusableWhenDisabledItem = null;
+                SelectorBarItem plainItem = null;
+
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        disabledItem = new SelectorBarItem() { Text = "Disabled", IsEnabled = false };
+                        collapsedItem = new SelectorBarItem() { Text = "Collapsed", Visibility = Visibility.Collapsed };
+                        notTabStopItem = new SelectorBarItem() { Text = "NotTabStop", IsTabStop = false };
+                        focusableWhenDisabledItem = new SelectorBarItem() { Text = "FocusableWhenDisabled", IsEnabled = false, AllowFocusWhenDisabled = true };
+                        plainItem = new SelectorBarItem() { Text = "Plain", Icon = new SymbolIcon(Symbol.Home) };
+
+                        selectorBar = CreateSelectorBar(disabledItem, collapsedItem, notTabStopItem, focusableWhenDisabledItem, plainItem);
+                        selectorBar.IsTabStop = true;
+                        tracker = new SelectorBarEventTracker(selectorBar);
+
+                        otherButton = new Button() { Content = "Other" };
+                        var panel = new StackPanel();
+                        panel.Children.Add(otherButton);
+                        panel.Children.Add(selectorBar);
+                        Content = panel;
+                    });
+                    WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        ItemsView itemsView = SelectorBarTestHooks.GetItemsViewPart(selectorBar);
+                        Verify.IsNotNull(itemsView);
+                        Verify.IsNull(selectorBar.SelectedItem, "No item is selected initially.");
+                        Verify.AreEqual(-1, itemsView.CurrentItemIndex, "The inner ItemsView has no current item before focus.");
+                        Verify.AreEqual(0, itemsView.SelectedItems.Count);
+                        Verify.AreEqual(0, tracker.SelectionChangedCount);
+
+                        Log.Comment("Focusing the SelectorBar itself.");
+                        Verify.IsTrue(selectorBar.Focus(FocusState.Keyboard), "A SelectorBar with IsTabStop=true can take focus.");
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        ItemsView itemsView = SelectorBarTestHooks.GetItemsViewPart(selectorBar);
+                        Verify.AreSame(focusableWhenDisabledItem, selectorBar.SelectedItem,
+                            "The first item that is visible, a tab stop and enabled or focusable when disabled gets selected.");
+                        Verify.IsTrue(focusableWhenDisabledItem.IsSelected);
+                        Verify.IsFalse(disabledItem.IsSelected, "A disabled item is skipped.");
+                        Verify.IsFalse(collapsedItem.IsSelected, "A collapsed item is skipped.");
+                        Verify.IsFalse(notTabStopItem.IsSelected, "An item that is not a tab stop is skipped.");
+                        Verify.IsFalse(plainItem.IsSelected, "Only the first focusable item is selected.");
+                        Verify.AreEqual(1, tracker.SelectionChangedCount, "Selecting on focus raises SelectionChanged once.");
+                        Verify.AreSame(focusableWhenDisabledItem, itemsView.SelectedItem, "The inner ItemsView selects the same item.");
+                        Verify.AreEqual(1, itemsView.SelectedItems.Count);
+
+                        Log.Comment("Moving focus away and back to the SelectorBar.");
+                        Verify.IsTrue(otherButton.Focus(FocusState.Keyboard));
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(selectorBar.Focus(FocusState.Keyboard));
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreSame(focusableWhenDisabledItem, selectorBar.SelectedItem, "Focusing again keeps the existing selection.");
+                        Verify.AreEqual(1, tracker.SelectionChangedCount, "Focusing again does not raise SelectionChanged.");
+                        Verify.IsNotNull(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(plainItem.Icon), "The plain item's icon is shown in its template.");
+                    });
+                }
+                finally
+                {
+                    CleanUp(tracker);
+                }
+            }
+        }
+
+        // Scenario: a focusable SelectorBar (IsTabStop=true) with no selection whose first item is a plain, focusable item
+        //   (followed by another plain item) receives keyboard focus.
+        // Expected: the first item is selected (the search starts at index 0), SelectionChanged is raised once and the inner
+        //   ItemsView selects the same item; the second item stays unselected.
+        // A failure means: a SelectorBar entered with the keyboard skips its first item.
+        [TestMethod]
+        [TestProperty("Description", "Verifies focusing a SelectorBar without selection selects its first item when that item is focusable.")]
+        public void VerifyFocusWithoutSelectionSelectsItemZeroWhenFocusable()
+        {
+            SelectorBar selectorBar = null;
+            SelectorBarEventTracker tracker = null;
+            SelectorBarItem[] items = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    items = new SelectorBarItem[]
+                    {
+                        new SelectorBarItem() { Text = "First" },
+                        new SelectorBarItem() { Text = "Second" }
+                    };
+                    selectorBar = CreateSelectorBar(items);
+                    selectorBar.IsTabStop = true;
+                    tracker = new SelectorBarEventTracker(selectorBar);
+                    Content = selectorBar;
+                });
+                WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNull(selectorBar.SelectedItem, "No item is selected initially.");
+                    Verify.AreEqual(0, tracker.SelectionChangedCount);
+                    Verify.IsTrue(selectorBar.Focus(FocusState.Keyboard), "A SelectorBar with IsTabStop=true can take focus.");
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    ItemsView itemsView = SelectorBarTestHooks.GetItemsViewPart(selectorBar);
+                    Verify.AreSame(items[0], selectorBar.SelectedItem, "The focusable first item is selected.");
+                    Verify.IsTrue(items[0].IsSelected);
+                    Verify.IsFalse(items[1].IsSelected, "Only the first item is selected.");
+                    Verify.AreEqual(1, tracker.SelectionChangedCount, "Selecting on focus raises SelectionChanged once.");
+                    Verify.AreSame(items[0], itemsView.SelectedItem, "The inner ItemsView selects the first item.");
+                    Verify.AreEqual(1, itemsView.SelectedItems.Count);
+                });
+            }
+            finally
+            {
+                CleanUp(tracker);
+            }
+        }
+
+        // Scenario: a focusable SelectorBar whose items are all unable to take focus (disabled, collapsed, not a tab stop)
+        //   receives keyboard focus without a selection.
+        // Expected: no item gets selected, SelectionChanged is not raised and the inner ItemsView keeps an empty selection.
+        // A failure means: a SelectorBar selects an item that cannot take focus.
+        [TestMethod]
+        [TestProperty("Description", "Verifies focusing a SelectorBar whose items cannot take focus leaves the selection empty.")]
+        public void VerifyFocusWithoutFocusableItemsLeavesNoSelection()
+        {
+            SelectorBar selectorBar = null;
+            SelectorBarEventTracker tracker = null;
+            SelectorBarItem[] items = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    items = new SelectorBarItem[]
+                    {
+                        new SelectorBarItem() { Text = "Disabled", IsEnabled = false },
+                        new SelectorBarItem() { Text = "Collapsed", Visibility = Visibility.Collapsed },
+                        new SelectorBarItem() { Text = "NotTabStop", IsTabStop = false }
+                    };
+                    selectorBar = CreateSelectorBar(items);
+                    selectorBar.IsTabStop = true;
+                    tracker = new SelectorBarEventTracker(selectorBar);
+                    Content = selectorBar;
+                });
+                WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNull(selectorBar.SelectedItem);
+                    Verify.IsTrue(selectorBar.Focus(FocusState.Keyboard), "A SelectorBar with IsTabStop=true can take focus.");
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    ItemsView itemsView = SelectorBarTestHooks.GetItemsViewPart(selectorBar);
+                    Verify.AreSame(selectorBar, FocusManager.GetFocusedElement(selectorBar.XamlRoot), "The SelectorBar keeps the focus.");
+                    Verify.IsNull(selectorBar.SelectedItem, "No focusable item, so nothing is selected.");
+                    foreach (SelectorBarItem item in items)
+                    {
+                        Verify.IsFalse(item.IsSelected, item.Text + " stays unselected.");
+                    }
+                    Verify.AreEqual(0, tracker.SelectionChangedCount, "SelectionChanged is not raised.");
+                    Verify.AreEqual(0, itemsView.SelectedItems.Count, "The inner ItemsView keeps an empty selection.");
+                });
+            }
+            finally
+            {
+                CleanUp(tracker);
+            }
+        }
+
+        // Scenario: SelectorBar.SelectedItem is assigned to its third item before the SelectorBar is added to the tree.
+        // Expected: SelectionChanged is raised once by the assignment; after the template is applied the third item is the only
+        //   selected item and the inner ItemsView selects it, without another SelectionChanged.
+        // A failure means: a SelectedItem set in code or markup before loading is not shown by the SelectorBar.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a SelectedItem assigned before template application is applied to the inner ItemsView.")]
+        public void VerifySelectedItemSetBeforeTemplateSelectsItemsViewItem()
+        {
+            SelectorBar selectorBar = null;
+            SelectorBarEventTracker tracker = null;
+            SelectorBarItem[] items = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    items = new SelectorBarItem[]
+                    {
+                        new SelectorBarItem() { Text = "First" },
+                        new SelectorBarItem() { Text = "Second" },
+                        new SelectorBarItem() { Text = "Third" }
+                    };
+                    selectorBar = CreateSelectorBar(items);
+                    tracker = new SelectorBarEventTracker(selectorBar);
+
+                    AssignValidSelectedItem(selectorBar, items[2]);
+                    Verify.AreSame(items[2], selectorBar.SelectedItem);
+                    Verify.AreEqual(1, tracker.SelectionChangedCount, "Assigning SelectedItem raises SelectionChanged.");
+                    Verify.IsNull(SelectorBarTestHooks.GetItemsViewPart(selectorBar), "The template is not applied yet.");
+
+                    Content = selectorBar;
+                });
+                WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    ItemsView itemsView = SelectorBarTestHooks.GetItemsViewPart(selectorBar);
+                    Verify.IsNotNull(itemsView);
+                    Verify.AreSame(items[2], selectorBar.SelectedItem, "SelectedItem is kept through template application.");
+                    Verify.IsFalse(items[0].IsSelected);
+                    Verify.IsFalse(items[1].IsSelected);
+                    Verify.IsTrue(items[2].IsSelected, "The pre-assigned item is shown as selected.");
+                    Verify.AreSame(items[2], itemsView.SelectedItem, "The inner ItemsView selects the pre-assigned item.");
+                    Verify.AreEqual(1, itemsView.SelectedItems.Count);
+                    Verify.AreEqual(1, tracker.SelectionChangedCount, "Applying the template does not raise another SelectionChanged.");
+                });
+            }
+            finally
+            {
+                CleanUp(tracker);
+            }
+        }
+
+        // Scenario: a loaded SelectorBar with its first item selected gets a SelectedItem that is not in Items, then null, then
+        //   its second item.
+        // Expected: assigning the foreign item throws an ArgumentException, raises no SelectionChanged, and leaves the first item
+        //   and the inner ItemsView selection unaffected (the test does not check what SelectedItem reads back after the throw);
+        //   assigning null then raises SelectionChanged and clears the inner ItemsView selection, and the second item selects
+        //   normally.
+        // A failure means: SelectorBar no longer throws for a SelectedItem outside Items, or the throw disturbs the shown selection.
+        [TestMethod]
+        [TestProperty("Description", "Verifies assigning a SelectedItem that is not in Items throws ArgumentException and leaves the shown selection unaffected.")]
+        public void VerifySettingSelectedItemNotInItemsThrows()
+        {
+            SelectorBar selectorBar = null;
+            SelectorBarEventTracker tracker = null;
+            SelectorBarItem[] items = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    items = new SelectorBarItem[]
+                    {
+                        new SelectorBarItem() { Text = "First" },
+                        new SelectorBarItem() { Text = "Second" }
+                    };
+                    selectorBar = CreateSelectorBar(items);
+                    tracker = new SelectorBarEventTracker(selectorBar);
+                    Content = selectorBar;
+                });
+                WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(0, tracker.SelectionChangedCount, "Loading without a selection raises no SelectionChanged.");
+                    AssignValidSelectedItem(selectorBar, items[0]);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    ItemsView itemsView = SelectorBarTestHooks.GetItemsViewPart(selectorBar);
+                    Verify.AreEqual(1, tracker.SelectionChangedCount);
+                    Verify.AreSame(items[0], itemsView.SelectedItem);
+
+                    var foreignItem = new SelectorBarItem() { Text = "Foreign" };
+                    Log.Comment("Assigning a SelectorBarItem that is not an element of Items.");
+                    // Any exception is caught here so that a wrong exception type fails this assertion instead of escaping the UI callback.
+                    Exception thrown = null;
+                    try
+                    {
+                        selectorBar.SelectedItem = foreignItem;
+                    }
+                    catch (Exception e)
+                    {
+                        thrown = e;
+                    }
+                    Verify.IsNotNull(thrown, "Assigning a SelectedItem that is not in Items throws.");
+                    Verify.IsTrue(thrown is ArgumentException,
+                        "Assigning a SelectedItem that is not in Items throws ArgumentException (E_INVALIDARG), actual: " + (thrown == null ? "no exception" : thrown.GetType().FullName + " 0x" + thrown.HResult.ToString("X8") + " " + thrown.Message));
+                    Verify.AreEqual(unchecked((int)0x80070057), thrown == null ? 0 : thrown.HResult, "The exception carries E_INVALIDARG.");
+
+                    Verify.AreEqual(1, tracker.SelectionChangedCount, "The throwing assignment does not raise SelectionChanged.");
+                    Verify.IsTrue(items[0].IsSelected, "The first item stays selected.");
+                    Verify.IsFalse(items[1].IsSelected);
+                    Verify.IsFalse(foreignItem.IsSelected, "The foreign item is not selected.");
+                    Verify.AreSame(items[0], itemsView.SelectedItem, "The inner ItemsView still selects the first item.");
+                    Verify.AreEqual(1, itemsView.SelectedItems.Count);
+
+                    Log.Comment("Assigning null to SelectedItem.");
+                    AssignValidSelectedItem(selectorBar, null);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    ItemsView itemsView = SelectorBarTestHooks.GetItemsViewPart(selectorBar);
+                    Verify.IsNull(selectorBar.SelectedItem);
+                    Verify.AreEqual(2, tracker.SelectionChangedCount, "Assigning null raises SelectionChanged.");
+                    Verify.IsFalse(items[0].IsSelected);
+                    Verify.AreEqual(0, itemsView.SelectedItems.Count, "Assigning null clears the inner ItemsView selection.");
+
+                    AssignValidSelectedItem(selectorBar, items[1]);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    ItemsView itemsView = SelectorBarTestHooks.GetItemsViewPart(selectorBar);
+                    Verify.AreSame(items[1], selectorBar.SelectedItem);
+                    Verify.AreEqual(3, tracker.SelectionChangedCount);
+                    Verify.IsTrue(items[1].IsSelected);
+                    Verify.IsFalse(items[0].IsSelected);
+                    Verify.AreSame(items[1], itemsView.SelectedItem);
+                });
+            }
+            finally
+            {
+                CleanUp(tracker);
+            }
+        }
+
+        // Scenario: automation peers of SelectorBarItems that have, respectively, AutomationProperties.Name and Text, only Text,
+        //   only a Child whose string representation is known, a Child without one, and nothing.
+        // Expected: the name falls back from AutomationProperties.Name to Text to the Child's string representation to the
+        //   localized SelectorBarItem control name; the localized control type is that same default name for every item and
+        //   differs from a plain ItemContainer's.
+        // A failure means: screen readers announce a SelectorBarItem with the wrong or an empty name or control type.
+        [TestMethod]
+        [TestProperty("Description", "Verifies SelectorBarItemAutomationPeer name fallbacks and its localized control type.")]
+        public void VerifySelectorBarItemAutomationPeerNameFallbacksAndControlType()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var namedItem = new SelectorBarItem() { Text = "TextValue" };
+                AutomationProperties.SetName(namedItem, "NameValue");
+                var textItem = new SelectorBarItem() { Text = "TextValue" };
+                var stringableChildItem = new SelectorBarItem() { Child = new StringRepresentableGrid("ChildValue") };
+                var plainChildItem = new SelectorBarItem() { Child = new TextBlock() { Text = "Not a name source" } };
+                var bareItem = new SelectorBarItem();
+                var itemContainer = new ItemContainer();
+
+                var panel = new StackPanel();
+                foreach (UIElement element in new UIElement[] { namedItem, textItem, stringableChildItem, plainChildItem, bareItem, itemContainer })
+                {
+                    panel.Children.Add(element);
+                }
+                Content = panel;
+                Content.UpdateLayout();
+
+                AutomationPeer namedPeer = GetPeer(namedItem);
+                AutomationPeer textPeer = GetPeer(textItem);
+                AutomationPeer stringableChildPeer = GetPeer(stringableChildItem);
+                AutomationPeer plainChildPeer = GetPeer(plainChildItem);
+                AutomationPeer barePeer = GetPeer(bareItem);
+
+                string defaultName = barePeer.GetName();
+                Log.Comment("Default SelectorBarItem name: " + defaultName);
+                Verify.IsFalse(string.IsNullOrEmpty(defaultName), "A bare item still has a name (the localized default SelectorBarItem name).");
+
+                Verify.AreEqual("NameValue", namedPeer.GetName(), "AutomationProperties.Name wins over Text.");
+                Verify.AreEqual("TextValue", textPeer.GetName(), "Text is used without AutomationProperties.Name.");
+                Verify.AreEqual("ChildValue", stringableChildPeer.GetName(), "The Child's string representation is used without Name and Text.");
+                Verify.AreEqual(defaultName, plainChildPeer.GetName(), "A Child without a string representation falls back to the default name.");
+
+                foreach (AutomationPeer peer in new AutomationPeer[] { namedPeer, textPeer, stringableChildPeer, plainChildPeer, barePeer })
+                {
+                    Verify.AreEqual(defaultName, peer.GetLocalizedControlType(), "Every SelectorBarItem uses the default name as localized control type.");
+                    Verify.AreEqual("Microsoft.UI.Xaml.Controls.SelectorBarItem", peer.GetClassName(), "The class name is the full runtime class name.");
+                }
+
+                string itemContainerControlType = GetPeer(itemContainer).GetLocalizedControlType();
+                Log.Comment("ItemContainer localized control type: " + itemContainerControlType);
+                Verify.AreNotEqual(itemContainerControlType, barePeer.GetLocalizedControlType(), "SelectorBarItem overrides the ItemContainer control type.");
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        // Assigns an item of Items (or null) as SelectedItem; that assignment must not throw. An unexpected exception becomes a
+        // test failure here instead of escaping the UI callback.
+        private static void AssignValidSelectedItem(SelectorBar selectorBar, SelectorBarItem item)
+        {
+            try
+            {
+                selectorBar.SelectedItem = item;
+            }
+            catch (Exception e)
+            {
+                Verify.Fail("Assigning " + (item == null ? "null" : "the Items element '" + item.Text + "'") + " as SelectedItem threw " +
+                    e.GetType().FullName + " 0x" + e.HResult.ToString("X8") + ": " + e.Message);
+            }
+        }
+
+        // Detaches the tracker's handlers and clears the test content on the UI thread, then releases the wait handle.
+        private void CleanUp(SelectorBarEventTracker tracker)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                tracker?.Detach();
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+            tracker?.Dispose();
+        }
+
+        // Counts SelectionChanged events and signals Loaded for one SelectorBar; Detach (UI thread) removes both handlers.
+        private sealed class SelectorBarEventTracker : IDisposable
+        {
+            private readonly SelectorBar _selectorBar;
+            private readonly global::Windows.Foundation.TypedEventHandler<SelectorBar, SelectorBarSelectionChangedEventArgs> _selectionChangedHandler;
+            private readonly RoutedEventHandler _loadedHandler;
+            private bool _isAttached;
+
+            public SelectorBarEventTracker(SelectorBar selectorBar)
+            {
+                _selectorBar = selectorBar;
+                _selectionChangedHandler = (SelectorBar sender, SelectorBarSelectionChangedEventArgs args) => SelectionChangedCount++;
+                _loadedHandler = (object sender, RoutedEventArgs args) => LoadedEvent.Set();
+                _selectorBar.SelectionChanged += _selectionChangedHandler;
+                _selectorBar.Loaded += _loadedHandler;
+                _isAttached = true;
+            }
+
+            public int SelectionChangedCount { get; private set; }
+
+            public AutoResetEvent LoadedEvent { get; } = new AutoResetEvent(false);
+
+            public void Detach()
+            {
+                if (_isAttached)
+                {
+                    _selectorBar.SelectionChanged -= _selectionChangedHandler;
+                    _selectorBar.Loaded -= _loadedHandler;
+                    _isAttached = false;
+                }
+            }
+
+            public void Dispose()
+            {
+                LoadedEvent.Dispose();
+            }
+        }
+        private static SelectorBar CreateSelectorBar(params SelectorBarItem[] items)
+        {
+            var selectorBar = new SelectorBar();
+            foreach (SelectorBarItem item in items)
+            {
+                selectorBar.Items.Add(item);
+            }
+            Verify.AreEqual(items.Length, selectorBar.Items.Count);
+            return selectorBar;
+        }
+
+        private static AutomationPeer GetPeer(UIElement element)
+        {
+            AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(element);
+            Verify.IsNotNull(peer);
+            if (element is SelectorBarItem)
+            {
+                Verify.IsTrue(peer is SelectorBarItemAutomationPeer, "A SelectorBarItem creates a SelectorBarItemAutomationPeer.");
+            }
+            return peer;
+        }
+
+        private static void WaitForEvent(string logComment, EventWaitHandle eventWaitHandle)
+        {
+            Log.Comment(logComment);
+            Verify.IsTrue(eventWaitHandle.WaitOne(TimeSpan.FromMilliseconds(c_MaxWaitDurationInMs)), logComment + " timed out.");
+        }
+
+        // A Child element whose string representation (ToString) is a fixed value.
+        private sealed partial class StringRepresentableGrid : Grid
+        {
+            private readonly string _representation;
+
+            public StringRepresentableGrid(string representation)
+            {
+                _representation = representation;
+            }
+
+            public override string ToString()
+            {
+                return _representation;
+            }
+        }
+    }
+}

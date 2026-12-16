@@ -57,7 +57,11 @@ public:
 
     void OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
 
-    // Internal: raise ToggleRequested for the band gesture. Note the ExpandCollapse peer does
+    // Internal: the only writer of the read-only IsExpandable/IsExpanded DPs. Requests nothing.
+    void SetExpansionStateInternal(bool isExpandable, bool isExpanded, bool syncContent = true, bool useTransitions = true);
+    void SyncExpansionToContentInternal() { SyncExpansionToContent(); }
+
+    // Internal: the band gesture, forwarded to the owning TableView. The ExpandCollapse peer does
     // NOT come through here -- it calls TableView::SetGroupExpansion directly, because the
     // pattern is directional and this is not.
     void RequestToggle();
@@ -80,11 +84,6 @@ public:
     void RefreshGridLines();
     void SetTerminalBottomGridLineSuppression(bool suppress);
 
-    // Internal: single-subscription guard for the ToggleRequested handler.
-    // PrepareGroupHeaderElement sets this once so repeated prepares are no-ops.
-    bool IsToggleHooked() const { return m_toggleHooked; }
-    void SetToggleHooked() { m_toggleHooked = true; }
-
     void ResetPointerStateInternal();
 
     // Consumed once by RequestGroupExpansion so the focus restore uses the gesture's state.
@@ -100,6 +99,8 @@ public:
     winrt::IInspectable GroupEntryInternal() const { return m_groupEntry.get(); }
     void SetGroupEntryInternal(winrt::IInspectable const& entry) { m_groupEntry.set(entry); }
     void SyncGroupAutomationPeerInternal(winrt::AutomationPeer const& headerPeer, bool newBinding, winrt::hstring const& groupIdentity);
+    // A group's element (from SyncGroupAutomationPeerInternal) stops acting on any group: it is not available from now on.
+    static void RetireGroupAutomationElementInternal(winrt::AutomationPeer const& element);
     bool HasContentAutomationPeersInternal();
     bool IsExpanderPartInternal(winrt::DependencyObject element);
 
@@ -145,8 +146,7 @@ private:
     bool m_styleSetsPadding{ false };
     bool m_styleSetsFontSize{ false };
 
-    // Set to true by PrepareGroupHeaderElement the first time ToggleRequested is subscribed.
-    // Guards against double-hooking when the same container is prepared many times after pool
-    // recycling: one subscription per container lifetime, not per prepare.
-    bool m_toggleHooked{ false };
+    bool m_isSettingExpansionInternal{ false };
+    bool m_internalIsExpandable{ false };
+    bool m_internalIsExpanded{ false };
 };

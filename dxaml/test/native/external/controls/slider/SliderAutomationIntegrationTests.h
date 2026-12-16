@@ -40,6 +40,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyValuePropertyChangedEventReportsEverySeekOnMTC)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that the seek slider of a MediaPlayerElement's transport controls reports every Value change of a quick burst of seeks through its RangeValue Value PropertyChangedEvent (the transport controls only throttle their own playback position updates).")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
     private:
         void SetupAutomateSlider(xaml_controls::Slider^* slider);
     };

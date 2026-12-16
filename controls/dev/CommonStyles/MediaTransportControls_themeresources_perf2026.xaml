@@ -149,11 +149,9 @@
                   <VisualState.Setters>
                     <Setter Target="BufferingProgressBar.Visibility" Value="Visible" />
                     <Setter Target="BufferingProgressBar.ShowPaused" Value="False" />
+                    <Setter Target="ProgressSlider.Opacity" Value="0" />
+                    <Setter Target="MediaControlsCommandBar.Opacity" Value="0" />
                   </VisualState.Setters>
-                  <Storyboard>
-                    <DoubleAnimation Storyboard.TargetName="ProgressSlider" Storyboard.TargetProperty="Opacity" To="0" Duration="0" />
-                    <DoubleAnimation Storyboard.TargetName="MediaControlsCommandBar" Storyboard.TargetProperty="Opacity" To="0" Duration="0" />
-                  </Storyboard>
                 </VisualState>
                 <VisualState x:Name="Error">
                   <VisualState.Setters>

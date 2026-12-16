@@ -14,10 +14,12 @@ name: $(versionFinal)
 #
 # Both Microsoft.ui.xaml.dll (MUX) and Microsoft.UI.Xaml.Controls.dll (MUXC) are instrumented,
 # each with its own independent session id/collector/.coverage file - there is no shared
-# listener between the two, so one module's data can never mix into the other's. The merge job
-# publishes to the Code Coverage tab with each DLL under its own top-level folder (MUX / MUXC;
-# see CoverageTabLayout), and writes a coverage-report.html with a Combined/MUX/MUXC drop-down
-# plus one standalone folder-tree HTML page per view into the MergeCodeCoverage artifact.
+# listener between the two, so one module's data can never mix into the other's. Only source
+# files tracked in git count (build output, NuGet packages and files outside the repo are left
+# out). The merge job publishes line coverage to the Code Coverage tab with each DLL under its own
+# top-level folder (MUX / MUXC; see CoverageTabLayout), and writes a coverage-report.html with a
+# Combined/MUX/MUXC drop-down, one standalone folder-tree HTML page per view and a function
+# coverage HTML page into the MergeCodeCoverage artifact.
 #
 # EXPERIMENTAL QUALITY.
 

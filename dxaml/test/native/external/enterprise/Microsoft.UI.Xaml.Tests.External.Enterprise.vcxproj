@@ -37,6 +37,8 @@
         <ClInclude Include="CalendarDatePicker\CalendarDatePickerCoverageIntegrationTests.h" />
         <ClInclude Include="CalendarDatePicker\CalendarDatePickerIntegrationTests.h" />
         <ClInclude Include="CalendarView\CalendarViewAutomationPeerIntegrationTests.h" />
+        <ClInclude Include="CalendarView\CalendarViewChromeCoverageIntegrationTests.h" />
+        <ClInclude Include="CalendarView\CalendarViewGenerationCoverageIntegrationTests.h" />
         <ClInclude Include="CalendarView\CalendarViewIntegrationTests.h" />
         <ClInclude Include="CalendarView\CalendarViewItemsCoverageIntegrationTests.h" />
         <ClInclude Include="datavirtualization\IItemsRangeInfoIntegrationTests.h" />
@@ -59,6 +61,8 @@
         <ClCompile Include="CalendarDatePicker\CalendarDatePickerCoverageIntegrationTests.cpp" />
         <ClCompile Include="CalendarDatePicker\CalendarDatePickerIntegrationTests.cpp" />
         <ClCompile Include="CalendarView\CalendarViewIntegrationTests.cpp" />
+        <ClCompile Include="CalendarView\CalendarViewChromeCoverageIntegrationTests.cpp" />
+        <ClCompile Include="CalendarView\CalendarViewGenerationCoverageIntegrationTests.cpp" />
         <ClCompile Include="CalendarView\CalendarViewAutomationPeerIntegrationTests.cpp" />
         <ClCompile Include="CalendarView\CalendarViewItemsCoverageIntegrationTests.cpp" />
         <ClCompile Include="datavirtualization\ItemIndexRangeIntegrationTests.cpp" />

@@ -28,6 +28,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
         }
 
+        virtual ~AutomationEventHandlerBase() = default;
+
         virtual void RemoveEventHandler()
         {
         }
