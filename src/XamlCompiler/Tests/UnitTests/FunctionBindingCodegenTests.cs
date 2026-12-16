@@ -192,7 +192,7 @@ namespace UnitTests
 
             AssertGenerated(code,
                 @"global::System\.String result = global::LibManagedDll\.BaseWithNonGenericOverload" +
-                @"\.StaticDescribeInherited\(\(global::System\.Object\)p0\);");
+                @"\.StaticDescribeInherited\(p0\);");
         }
 
         /// <summary>
@@ -223,7 +223,7 @@ namespace UnitTests
 
             AssertGenerated(code,
                 @"Global\.LibManagedDll\.BaseWithNonGenericOverload" +
-                @"\.StaticDescribeInherited\(CType\(p0, Global\.System\.Object\)\)");
+                @"\.StaticDescribeInherited\(p0\)");
         }
 
         [TestMethod]
@@ -315,7 +315,8 @@ namespace UnitTests
 
         /// <summary>
         /// C# only considers base class methods when no method of the derived class applies, so the
-        /// argument casts alone would still call the generic overload declared on the derived class.
+        /// call goes through the class of the selected overload. The generic overload on the derived
+        /// class is then out of reach, so the arguments need no casts.
         /// </summary>
         [TestMethod]
         public void FunctionBinding_PinsCallToInheritedOverload()
@@ -325,13 +326,15 @@ namespace UnitTests
 
             AssertGenerated(code,
                 @"global::System\.String result = \(\(global::LibManagedDll\.BaseWithNonGenericOverload\)instance\)" +
-                @"\.DescribeInherited\(\(global::System\.Object\)p0\);");
+                @"\.DescribeInherited\(p0\);");
         }
 
         /// <summary>
         /// A generic overload declared on an ancestor of the selected overload's class cannot hide
         /// it, so the receiver keeps its own type. Casting it to the class of the selected overload
-        /// would also lose access to that overload when it is protected.
+        /// would also lose access to that overload when it is protected. C# also drops the ancestor's
+        /// overloads once the selected overload's class has an applicable one, so the C# call needs
+        /// no casts at all, while VB keeps them as candidates and needs the argument casts.
         /// </summary>
         [TestMethod]
         public void FunctionBinding_DoesNotCastReceiverForGenericAncestorOverload()
@@ -340,7 +343,16 @@ namespace UnitTests
                 "<TextBlock Text='{x:Bind InheritedFromGenericAncestor.DescribeAncestor(StringProperty)}'/>", CodeGenLanguage.CSharp);
 
             AssertGenerated(code,
-                @"global::System\.String result = instance\.DescribeAncestor\(\(global::System\.Object\)p0\);");
+                @"global::System\.String result = instance\.DescribeAncestor\(p0\);");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_PinsCallAgainstGenericAncestorOverload_VisualBasic()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind InheritedFromGenericAncestor.DescribeAncestor(StringProperty)}'/>", CodeGenLanguage.VisualBasic);
+
+            AssertGenerated(code, @"instance\.DescribeAncestor\(CType\(p0, Global\.System\.Object\)\)");
         }
 
         [TestMethod]
@@ -351,7 +363,7 @@ namespace UnitTests
 
             AssertGenerated(code,
                 @"CType\(instance, Global\.LibManagedDll\.BaseWithNonGenericOverload\)" +
-                @"\.DescribeInherited\(CType\(p0, Global\.System\.Object\)\)");
+                @"\.DescribeInherited\(p0\)");
         }
 
         [TestMethod]
