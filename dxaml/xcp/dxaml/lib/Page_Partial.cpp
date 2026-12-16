@@ -39,8 +39,8 @@ Page::Page()
 
 Page::~Page()
 {
-    // Page::~Page can run off-thread during or after core shutdown (via OnFinalReleaseOffThread),
-    // when TLS has no DXamlCore and UI-thread-affine teardown must be skipped.
+    // Skip UI-thread-affine teardown when Page::~Page runs during or after core shutdown
+    // and TLS no longer has a DXamlCore.
     if (auto dxamlCore = DXamlCore::GetCurrent())
     {
         RemoveLayoutBoundsChangedCallback();
