@@ -98,6 +98,14 @@ class ValidationFlowTests(unittest.TestCase):
     def state(self):
         return PipelineState.from_dict(self.store.get("state", "pipeline").value)
 
+    def test_first_run_without_lkg_starts_at_fork_from_main_and_reads_utf8(self):
+        git(self.repo, "branch", "main", self.lkg)
+        self.store.update("state", "pipeline", lambda v: dict(v, lkgSha=""))
+        head = commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Fix NumberBox — rounding ✓ (#121)")
+        _, plan = self.plan(head)
+        self.assertEqual([c["pr"] for c in plan["window"]], [121], "window is bounded by the fork from main")
+        self.assertIn("—", plan["window"][0]["title"])
+
     def test_green_run_creates_lkg_with_window_and_selectors(self):
         commit(self.repo, "controls/dev/NumberBox/NumberBox.cpp", "Fix NumberBox rounding (#101)",
                "PR-Owner: @alice\nTests: *.NumberBoxTests.ValidateRounding")
