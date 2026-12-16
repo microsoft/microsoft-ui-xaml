@@ -104,6 +104,9 @@ function(_winui_configure_native_target target)
         "$<$<COMPILE_LANG_AND_ID:CXX,Clang>:/clang:-Wno-nonportable-include-path>"
         "$<$<AND:$<COMPILE_LANG_AND_ID:CXX,Clang>,$<STREQUAL:${CMAKE_GENERATOR},FASTBuild>>:/clang:-frewrite-includes>"
     )
+    target_link_options("${target}" PRIVATE
+        "$<$<AND:$<LINK_LANG_AND_ID:CXX,Clang>,$<CONFIG:fre>>:/mllvm:-disable-auto-upgrade-debug-info>"
+    )
 
     set_target_properties("${target}" PROPERTIES
         COMPILE_WARNING_AS_ERROR TRUE

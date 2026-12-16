@@ -103,6 +103,9 @@ For Visual Studio generators, also pass `-T ClangCL`.
   exception is also passed explicitly as Clang `-Wno-unused-parameter`.
 * Clang `fre` omits `-mspeculative-load-hardening`: x64 startup hang,
   ARM64 SEH link failures.  MSVC keeps `/Qspectre`.
+* Clang `fre` skips redundant ThinLTO debug-info verification (LLVM D143229 bug
+  of link time sink). Bitcode inputs and `lld-link` must use the same LLVM
+  revision; optimization and debug-info generation are unchanged.
 * `lld-link` supports CFG, but not CFG export suppression or delay-IAT protection.
 * Sign bit of quiet NaNs in seven XBF payloads differ
 
