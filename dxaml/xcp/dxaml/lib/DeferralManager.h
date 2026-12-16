@@ -191,7 +191,9 @@ namespace DirectUI
         }
 
         // Per instance so that completing a deferral on one manager (e.g. one ContentDialog)
-        // doesn't invalidate deferrals that are outstanding on another.
+        // doesn't invalidate deferrals that are outstanding on another. Callers that need a
+        // stale deferral to stay inert across uses (e.g. ContentDialog, which creates a new
+        // manager for each close) retire the manager rather than relying on the generation.
         ULONG m_deferralGeneration;
 
         DeferralCompletionHandler m_callback;

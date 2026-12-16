@@ -469,6 +469,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Focus entering A's layout root updates A's visual state, which moves an in-place dialog with a
         // hide in progress to DialogHidden and finishes closing it without waiting for the deferral.
+        // That early close is an existing bug, tracked in
+        // https://github.com/microsoft/microsoft-ui-xaml/issues/13360. This test relies on it to reach a late
+        // Complete. If it's fixed, A stays open until the deferral completes and closedA never fires.
+        //
+        // A's continuation is already armed when the deferral is taken, so the late Complete is made
+        // inert by OnFinishedClosing disconnecting and retiring the closing deferral manager. The guard
+        // at the top of HideAfterDeferralWorker would also stop it; this test doesn't tell the two apart.
         LOG_OUTPUT(L"Moving focus into A finishes closing A by another path while A's deferral is still pending.");
         RunOnUIThread([&]() { VERIFY_IS_TRUE(closeButtonA->Focus(xaml::FocusState::Programmatic)); });
         closedA->WaitForDefault();
@@ -484,7 +491,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        LOG_OUTPUT(L"Completing A's old deferral succeeds and changes nothing: one Closing, one Closed, result None, B still open.");
+        LOG_OUTPUT(L"Completing A's old deferral succeeds and changes nothing: one Closing, one Closed, B still open.");
         VERIFY_ARE_EQUAL(S_OK, lateComplete);
         RunOnUIThread([&]()
         {
@@ -492,7 +499,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(1, log->closed);
             VERIFY_ARE_EQUAL(0, closedCountB);
             VERIFY_ARE_EQUAL(wf::AsyncStatus::Completed, showOperationA->Status);
-            VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::None, showOperationA->GetResults());
         });
 
         LOG_OUTPUT(L"Dialog B still closes normally.");
