@@ -126,8 +126,6 @@ void PipsPager::OnApplyTemplate()
         }
     }(GetTemplateChildT<winrt::FxScrollViewer>(c_pipsPagerScrollViewerName, *this));
 
-    m_defaultPipSize = GetDesiredPipSize(NormalPipStyle());
-    m_selectedPipSize = GetDesiredPipSize(SelectedPipStyle());
     OnNavigationButtonVisibilityChanged(PreviousButtonVisibility(), c_previousPageButtonCollapsedVisualState, c_previousPageButtonDisabledVisualState);
     OnNavigationButtonVisibilityChanged(NextButtonVisibility(), c_nextPageButtonCollapsedVisualState, c_nextPageButtonDisabledVisualState);
     UpdatePipsItems(NumberOfPages(), MaxVisiblePips());
