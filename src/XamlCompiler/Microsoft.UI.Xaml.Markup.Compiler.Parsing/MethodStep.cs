@@ -19,11 +19,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public bool IsOverloaded { get; }
 
         /// <summary>
-        /// True when generic method definitions share this name. They are never selected, but the
-        /// generated call goes through the language's own overload resolution, which could still pick
-        /// one of them, so the call has to be pinned to the selected overload.
+        /// True when a generic method definition with this name could also take the call's arguments.
+        /// Generic overloads are never selected, but the generated call goes through the language's
+        /// own overload resolution, which could still pick one of them, so the call has to be pinned
+        /// to the selected overload.
         /// </summary>
-        public bool HasGenericOverloads { get; }
+        public bool HasCompetingGenericOverloads { get; }
         public bool IsStatic { get; }
         public string MethodName { get; }
         public XamlType OwnerType { get; }
@@ -68,12 +69,20 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             methodInfos = memberInfos;
             MethodName = selectedMethod.Name;
             IsOverloaded = memberInfos.Count(IsSelectableOverload) > 1;
-            HasGenericOverloads = memberInfos.OfType<MethodInfo>().Any(m => m.IsGenericMethodDefinition);
+
+            // Only generic overloads that can take as many arguments as the call passes compete with
+            // the selected one. Pinning the call when none can would change how C# converts the
+            // arguments, for example to a user defined explicit operator instead of an implicit one.
+            int argumentCount = selectedMethod.GetParameters().Length;
+            MethodInfo[] competingGenericOverloads = memberInfos.OfType<MethodInfo>()
+                .Where(m => m.IsGenericMethodDefinition && CanTakeArgumentCount(m, argumentCount))
+                .ToArray();
+            HasCompetingGenericOverloads = competingGenericOverloads.Length > 0;
 
             // C# and VB only consider base class methods when no method of a more derived class
             // applies, so a generic overload declared on a class derived from the selected overload's
             // class can hide it even when the arguments are cast to its parameter types.
-            if (memberInfos.OfType<MethodInfo>().Any(m => m.IsGenericMethodDefinition && m.DeclaringType.IsSubclassOf(selectedMethod.DeclaringType)))
+            if (competingGenericOverloads.Any(m => m.DeclaringType.IsSubclassOf(selectedMethod.DeclaringType)))
             {
                 CallReceiverType = selectedMethod.DeclaringType;
             }
@@ -90,6 +99,24 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         /// when the receiver can be used as is.
         /// </summary>
         public Type CallReceiverType { get; }
+
+        // Errs towards true: optional parameters and a trailing array, which could be a params
+        // array, let a method take a different number of arguments than it declares.
+        private static bool CanTakeArgumentCount(MethodInfo method, int argumentCount)
+        {
+            ParameterInfo[] methodParameters = method.GetParameters();
+            if (methodParameters.Length == argumentCount)
+            {
+                return true;
+            }
+
+            bool endsWithArray = methodParameters.Length > 0 && methodParameters[methodParameters.Length - 1].ParameterType.IsArray;
+            if (methodParameters.Length > argumentCount)
+            {
+                return methodParameters.Skip(argumentCount).All(p => p.IsOptional || (endsWithArray && p.Position == methodParameters.Length - 1));
+            }
+            return endsWithArray;
+        }
 
         public IReadOnlyList<Parameter> Parameters => parameters as IReadOnlyList<Parameter>;
 
