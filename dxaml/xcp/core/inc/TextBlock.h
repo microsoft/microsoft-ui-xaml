@@ -231,7 +231,8 @@ public:
 
     _Check_return_ HRESULT OnPointerCaptureLost(_In_ CEventArgs* pEventArgs) final;
 
-    _Check_return_ HRESULT GetDWriteTextLayout(_Out_ IDWriteTextLayout** textLayout) const;
+    // Rebuilds the layout if it was released after arrange, so this is not const.
+    _Check_return_ HRESULT GetDWriteTextLayout(_Out_ IDWriteTextLayout** textLayout);
     TextMode GetTextMode() const { return m_textMode; }
     const xstring_ptr GetText() const { return m_strText; }
     _Check_return_ HRESULT GetFlowDirection(_Out_ DirectUI::FlowDirection* flowDirection);
@@ -348,14 +349,19 @@ private:
 
     _Check_return_ HRESULT RedrawText();
 
-    // WINUI_ELEMENT_LAZY_TEXTLAYOUT: release the retained IDWriteTextLayout after arrange and rebuild on demand.
-public:
-    static bool IsLazyTextLayoutEnabled();
-private:
+    // XamlChangeId::TextBlockReleaseTextLayout: after arrange, the IDWriteTextLayout is released and
+    // only the metrics needed by layout queries are kept. The layout is rebuilt on demand.
+    struct ReleasedTextLayoutInfo;
+
+    static bool IsReleaseTextLayoutEnabled();
+    bool CanReleaseTextLayout() const;
+    bool HasTextLayout() const { return m_pTextLayout != nullptr || m_releasedTextLayout != nullptr; }
+    _Check_return_ HRESULT GetTextLayoutMetrics(_Out_ struct DWRITE_TEXT_METRICS* metrics) const;
+    _Check_return_ HRESULT EnsureTextLayout();
+    _Check_return_ HRESULT ArrangeSetsMaxWidth(_Out_ bool* setsMaxWidth);
+    bool CanArrangeWithReleasedTextLayout(XSIZEF finalSize);
     _Check_return_ HRESULT TryReleaseTextLayoutAfterArrange();
-    _Check_return_ HRESULT MaterializeLazyTextLayout();
-    static HRESULT MaterializeLazyTextLayoutCallback(void* owner);
-    void ResetTextLayout();
+    void DiscardTextLayout();
 
     _Check_return_ XUINT32 GetLinkAPChildrenCount() override;
 
@@ -474,6 +480,8 @@ private:
     BlockNode*                                  m_pPageNode;
     TextBlockView*                              m_pTextView;
     wrl::ComPtr<IDWriteTextLayout>              m_pTextLayout;
+    // Set only while m_pTextLayout has been released after arrange (XamlChangeId::TextBlockReleaseTextLayout).
+    std::unique_ptr<ReleasedTextLayoutInfo>     m_releasedTextLayout;
     xref_ptr<D2DTextDrawingContext>             m_pTextDrawingContext;
     AlphaMask                                   m_alphaMask;
     CFontContext*                               m_pFontContext;
@@ -522,10 +530,6 @@ private:
     // Determines if the control has to override the foreground to the hyperlink foreground brush when HighContrastAdjustment is enabled.
     // unique to TextBlock
     uint32_t                                    m_useHyperlinkForegroundOnBackPlate                 : 1;
-
-    // True when m_pTextLayout is a LazyDWriteTextLayout stand-in (WINUI_ELEMENT_LAZY_TEXTLAYOUT).
-    // unique to TextBlock
-    uint32_t                                    m_textLayoutIsLazy                                  : 1;
 
 // ApplicationHighContrastAdjustment is an enum with 2 values: 0 and 0xffffffff
 // We store this enum as 1 bits in CTextBlock. In order to do that we map ApplicationHighContrastAdjustment to ApplicationHighContrastAdjustmentConsecutive

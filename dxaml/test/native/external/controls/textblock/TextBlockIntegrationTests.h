@@ -24,6 +24,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that selecting text with touch shows the selection flyout.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyMetricsAreStableWhenTextLayoutIsReleased)
+            TEST_METHOD_PROPERTY(L"Description", L"With TextBlockReleaseTextLayout, ActualWidth/Height, BaselineOffset and DesiredSize match across re-arranges and width changes.")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{TextBlockReleaseTextLayout:true}")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyIsTextTrimmedWhenTextLayoutIsReleased)
+            TEST_METHOD_PROPERTY(L"Description", L"With TextBlockReleaseTextLayout, IsTextTrimmed follows width changes after the layout was released.")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{TextBlockReleaseTextLayout:true}")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRightToLeftCharacterRectWhenTextLayoutIsReleased)
+            TEST_METHOD_PROPERTY(L"Description", L"With TextBlockReleaseTextLayout, hit testing an RTL TextBlock after release matches the result before a width round trip.")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{TextBlockReleaseTextLayout:true}")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectionWhenTextLayoutIsReleased)
+            TEST_METHOD_PROPERTY(L"Description", L"With TextBlockReleaseTextLayout, enabling selection after the layout was released selects the full text.")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{TextBlockReleaseTextLayout:true}")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyHighlighterWhenTextLayoutIsReleased)
+            TEST_METHOD_PROPERTY(L"Description", L"With TextBlockReleaseTextLayout, adding and removing a TextHighlighter after the layout was released keeps metrics unchanged.")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{TextBlockReleaseTextLayout:true}")
+        END_TEST_METHOD()
     };
 
 } } } } } }
