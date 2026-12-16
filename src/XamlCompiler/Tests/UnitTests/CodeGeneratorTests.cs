@@ -522,6 +522,25 @@ namespace UnitTests
                 "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
         }
 
+        // Review case: an AdaptiveTrigger on a control root connects while the page loads, before the
+        // bindings are initialized; writing the kept default (0) there would activate its state early.
+        [TestMethod]
+        public void CodeGenerator_AdaptiveTriggerBinding_AppliesKeptValueOnlyAfterInitialize_CSharp()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth='{x:Bind Double3dot0}'/></VisualState.StateTriggers>",
+                CodeGenLanguage.CSharp);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \(this\.initialized\)\s*\{\s*//[^\r\n]*\s*if \(this\.(?<obj>obj\d+) != null\)\s*\{\s*" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_AdaptiveTrigger_MinWindowWidth\(this\.\k<obj>, this\.\k<obj>MinWindowWidthDeferredValue\);\s*\}\s*\}"),
+                "Connect applies the kept MinWindowWidth before the bindings are initialized:" + Environment.NewLine + code);
+            // The initial update still sets the bound value on the trigger once it exists.
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"this\.(?<obj>obj\d+)MinWindowWidthDeferredValue = [^;\r\n]+;\s*if \(this\.\k<obj> != null\)\s*\{\s*" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_AdaptiveTrigger_MinWindowWidth\(this\.\k<obj>, this\.\k<obj>MinWindowWidthDeferredValue\);"),
+                "The initial update does not set the bound MinWindowWidth:" + Environment.NewLine + code);
+        }
+
         private void AssertCppWinRTDeferredNamedStrings(string directive, string projectName)
         {
             // Cover resource, nonempty inline, and empty inline fields under one deferred ancestor.
