@@ -252,10 +252,12 @@ Cleanup:
     RRETURN(hr);
 }
 
-// Transform a rect.  Returns a bounding box if the rect is transformed
-_Check_return_ HRESULT
-CGeneralTransform::TransformRect(_In_ const XRECTF& source, _Out_ XRECTF* pTransformedRect)
+// Use the same corners and bounding rules for boxed transforms and unboxed 2D matrices.
+static _Check_return_ HRESULT TransformRectImpl(
+    const XRECTF& source, _Out_ XRECTF* result, bool inverse,
+    _In_opt_ CGeneralTransform* transform, _In_opt_ const CMILMatrix* matrix)
 {
+    ASSERT(transform || matrix);
     const int pointCount = 4;
     XPOINTF points[pointCount] = {
         {source.X, source.Y},
@@ -264,29 +266,47 @@ CGeneralTransform::TransformRect(_In_ const XRECTF& source, _Out_ XRECTF* pTrans
         {source.X, source.Y+source.Height}};
     XPOINTF resultPoints[pointCount];
 
-    IFC_RETURN(TransformPoints(points, resultPoints, pointCount, false /* inverse */));
+    if (transform)
+    {
+        IFC_RETURN(transform->TransformPoints(points, resultPoints, pointCount, inverse));
+    }
+    else if (inverse)
+    {
+        CMILMatrix inverseMatrix = *matrix;
+        if (!inverseMatrix.Invert())
+        {
+            IFC_RETURN(E_FAIL);
+        }
+        inverseMatrix.Transform(points, resultPoints, pointCount);
+    }
+    else
+    {
+        matrix->Transform(points, resultPoints, pointCount);
+    }
 
-    BoundPoints(resultPoints, pointCount, pTransformedRect);
+    BoundPoints(resultPoints, pointCount, result);
 
+    return S_OK;
+}
+
+// Transform a rect. Returns a bounding box if the rect is transformed.
+_Check_return_ HRESULT
+CGeneralTransform::TransformRect(_In_ const XRECTF& source, _Out_ XRECTF* pTransformedRect)
+{
+    IFC_RETURN(TransformRectImpl(source, pTransformedRect, false /* inverse */, this, nullptr));
     return S_OK;
 }
 
 _Check_return_ HRESULT
 CGeneralTransform::TransformRectInverse(_In_ const XRECTF& source, _Out_ XRECTF* pTransformedRect)
 {
-    const int pointCount = 4;
-    XPOINTF points[pointCount] = {
-        {source.X, source.Y},
-        {source.X+source.Width, source.Y},
-        {source.X+source.Width, source.Y+source.Height},
-        {source.X, source.Y+source.Height}};
-    XPOINTF resultPoints[pointCount];
+    IFC_RETURN(TransformRectImpl(source, pTransformedRect, true /* inverse */, this, nullptr));
+    return S_OK;
+}
 
-    // Use the inverse transform
-    IFC_RETURN(TransformPoints(points, resultPoints, pointCount, true /* inverse */));
-
-    BoundPoints(resultPoints, pointCount, pTransformedRect);
-
+_Check_return_ HRESULT VisualTransform::TransformRect(const XRECTF& source, _Out_ XRECTF* result, bool inverse) const
+{
+    IFC_RETURN(TransformRectImpl(source, result, inverse, m_generalTransform.get(), &m_matrix));
     return S_OK;
 }
 

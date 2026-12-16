@@ -311,12 +311,12 @@ CFocusRectManager::DetermineRenderOptions(
 
     if (!previousFocusTarget.IsNull())
     {
-        xref_ptr<CGeneralTransform> previousToCurrent;
-        IFCFAILFAST(previousFocusTarget.GetElementResponsibleForDrawingThisElement()->TransformToVisual(
+        VisualTransform previousToCurrent;
+        IFCFAILFAST(previousFocusTarget.GetElementResponsibleForDrawingThisElement()->GetVisualTransform(
             focusTarget.GetElementResponsibleForDrawingThisElement(),
-            &previousToCurrent));
+            previousToCurrent));
 
-        if(FAILED (previousToCurrent->TransformRect(focusRectBoundsWithNudging, &options.previousBounds)))
+        if (FAILED(previousToCurrent.TransformRect(focusRectBoundsWithNudging, &options.previousBounds)))
         {
             return;
         }
@@ -898,10 +898,10 @@ void CFocusRectManager::UpdateFocusRect(
         auto scpClipRect = do_pointer_cast<CRectangleGeometry>(scp->GetClip());
         if (scpClipRect)
         {
-            xref_ptr<CGeneralTransform> transform;
-            IFCFAILFAST(scp->TransformToVisual(focusRectHost.Element, &transform));
+            VisualTransform transform;
+            IFCFAILFAST(scp->GetVisualTransform(focusRectHost.Element, transform));
             XRECTF clipInScrollViewerSpace = {};
-            if (FAILED(transform->TransformRect(scpClipRect->m_rc, &clipInScrollViewerSpace)))
+            if (FAILED(transform.TransformRect(scpClipRect->m_rc, &clipInScrollViewerSpace)))
             {
                 return;
             }

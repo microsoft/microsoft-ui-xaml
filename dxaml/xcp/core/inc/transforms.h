@@ -5,6 +5,18 @@
 
 #include <gsl/span>
 
+// Internal callers that only need bounds need not materialize a MatrixTransform and its Matrix.
+class VisualTransform
+{
+public:
+    _Check_return_ HRESULT TransformRect(const XRECTF& source, _Out_ XRECTF* result, bool inverse = false) const;
+
+private:
+    friend class CUIElement;
+    CMILMatrix m_matrix{ true };
+    xref_ptr<CGeneralTransform> m_generalTransform;
+};
+
 //------------------------------------------------------------------------
 //
 //  Interface:  ITransformer
