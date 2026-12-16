@@ -162,8 +162,9 @@ Cleanup:
     RRETURN(hr);
 }
 
-// Returns false for a Single or Double value that is NaN, infinite or outside the range of an integer type T, so a
-// conversion to an integer Nullable<T> fails instead of casting it (undefined behavior). True for anything else.
+// Returns false for a number that is NaN, infinite or outside the range of an integer type T, so a conversion to an
+// integer Nullable<T> fails instead of casting it (undefined behavior). NumberTypeValueConverter converts through
+// double, so the check uses the value as a double. True for a value of exactly T and for anything else.
 bool
 DynamicValueConverter::IsRepresentableAsNullableValue(
     _In_ IInspectable *pValue,
@@ -171,15 +172,16 @@ DynamicValueConverter::IsRepresentableAsNullableValue(
 {
     double minValue = 0;
     double maxExclusive = 0;
+    wf::PropertyType boxedPropertyType = wf::PropertyType_Empty;
     switch (pBoxedType->GetIndex())
     {
-        case KnownTypeIndex::Int16:  minValue = -32768.0; maxExclusive = 32768.0; break;
-        case KnownTypeIndex::UInt16:
-        case KnownTypeIndex::Char16: minValue = 0.0; maxExclusive = 65536.0; break;
-        case KnownTypeIndex::Int32:  minValue = -2147483648.0; maxExclusive = 2147483648.0; break;
-        case KnownTypeIndex::UInt32: minValue = 0.0; maxExclusive = 4294967296.0; break;
-        case KnownTypeIndex::Int64:  minValue = -9223372036854775808.0; maxExclusive = 9223372036854775808.0; break;
-        case KnownTypeIndex::UInt64: minValue = 0.0; maxExclusive = 18446744073709551616.0; break;
+        case KnownTypeIndex::Int16:  boxedPropertyType = wf::PropertyType_Int16;  minValue = -32768.0; maxExclusive = 32768.0; break;
+        case KnownTypeIndex::UInt16: boxedPropertyType = wf::PropertyType_UInt16; minValue = 0.0; maxExclusive = 65536.0; break;
+        case KnownTypeIndex::Char16: boxedPropertyType = wf::PropertyType_Char16; minValue = 0.0; maxExclusive = 65536.0; break;
+        case KnownTypeIndex::Int32:  boxedPropertyType = wf::PropertyType_Int32;  minValue = -2147483648.0; maxExclusive = 2147483648.0; break;
+        case KnownTypeIndex::UInt32: boxedPropertyType = wf::PropertyType_UInt32; minValue = 0.0; maxExclusive = 4294967296.0; break;
+        case KnownTypeIndex::Int64:  boxedPropertyType = wf::PropertyType_Int64;  minValue = -9223372036854775808.0; maxExclusive = 9223372036854775808.0; break;
+        case KnownTypeIndex::UInt64: boxedPropertyType = wf::PropertyType_UInt64; minValue = 0.0; maxExclusive = 18446744073709551616.0; break;
         default:
             return true;
     }
@@ -187,25 +189,26 @@ DynamicValueConverter::IsRepresentableAsNullableValue(
     ctl::ComPtr<wf::IPropertyValue> spValue;
     spValue.Attach(ctl::get_property_value(pValue));
     wf::PropertyType valueType = wf::PropertyType_Empty;
-    if (!spValue || FAILED(spValue->get_Type(&valueType)))
+    if (!spValue || FAILED(spValue->get_Type(&valueType)) || valueType == boxedPropertyType)
     {
         return true;
     }
 
     double value = 0;
-    if (valueType == wf::PropertyType_Double)
+    switch (valueType)
     {
-        if (FAILED(spValue->GetDouble(&value))) return true;
-    }
-    else if (valueType == wf::PropertyType_Single)
-    {
-        float singleValue = 0;
-        if (FAILED(spValue->GetSingle(&singleValue))) return true;
-        value = singleValue;
-    }
-    else
-    {
-        return true;
+        case wf::PropertyType_Double: { DOUBLE v = 0; if (FAILED(spValue->GetDouble(&v))) return true; value = v; break; }
+        case wf::PropertyType_Single: { FLOAT v = 0; if (FAILED(spValue->GetSingle(&v))) return true; value = v; break; }
+        case wf::PropertyType_Int64:  { INT64 v = 0; if (FAILED(spValue->GetInt64(&v))) return true; value = static_cast<double>(v); break; }
+        case wf::PropertyType_UInt64: { UINT64 v = 0; if (FAILED(spValue->GetUInt64(&v))) return true; value = static_cast<double>(v); break; }
+        case wf::PropertyType_Int32:  { INT32 v = 0; if (FAILED(spValue->GetInt32(&v))) return true; value = v; break; }
+        case wf::PropertyType_UInt32: { UINT32 v = 0; if (FAILED(spValue->GetUInt32(&v))) return true; value = v; break; }
+        case wf::PropertyType_Int16:  { INT16 v = 0; if (FAILED(spValue->GetInt16(&v))) return true; value = v; break; }
+        case wf::PropertyType_UInt16: { UINT16 v = 0; if (FAILED(spValue->GetUInt16(&v))) return true; value = v; break; }
+        case wf::PropertyType_Char16: { WCHAR v = 0; if (FAILED(spValue->GetChar16(&v))) return true; value = v; break; }
+        case wf::PropertyType_UInt8:  { BYTE v = 0; if (FAILED(spValue->GetUInt8(&v))) return true; value = v; break; }
+        default:
+            return true;
     }
 
     // The cast truncates toward zero, so (min - 1, max + 1) exclusive is representable; NaN fails every comparison.
