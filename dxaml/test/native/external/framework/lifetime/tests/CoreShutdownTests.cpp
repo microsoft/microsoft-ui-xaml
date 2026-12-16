@@ -333,18 +333,15 @@ void CoreShutdownTests::PageOffThreadReleaseAfterCoreShutdown()
     {
         uiThreadId = GetCurrentThreadId();
         preservedPage = ref new xaml_controls::Page();
+        preservedPage->Content = ref new xaml_controls::Grid();
         TestServices::WindowHelper->WindowContent = preservedPage;
-    });
-    TestServices::WindowHelper->WaitForIdle();
-
-    RunOnUIThread([&]
-    {
-        TestServices::WindowHelper->WindowContent = nullptr;
     });
     TestServices::WindowHelper->WaitForIdle();
 
     VERIFY_ARE_NOT_EQUAL(uiThreadId, GetCurrentThreadId());
 
+    // Leave preservedPage in the live tree across core shutdown so Page::ArrangeOverride registers
+    // its layout-bounds callback and the test thread drops the final Page reference after teardown.
     shutdownGuard.reset();
 
     // Release the last Page reference off-thread after DXamlCore teardown.

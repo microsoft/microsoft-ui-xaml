@@ -39,18 +39,21 @@ Page::Page()
 
 Page::~Page()
 {
-    // Skip UI-thread-affine teardown when Page::~Page runs during or after core shutdown
-    // and TLS no longer has a DXamlCore.
-    if (auto dxamlCore = DXamlCore::GetCurrent())
+    // Skip UI-thread-affine teardown when Page::~Page runs off-thread or during/after
+    // core shutdown without a matching thread-affine DXamlCore.
+    if (SUCCEEDED(CheckThread()))
     {
-        RemoveLayoutBoundsChangedCallback();
-
-        // Line service's LsTextFormatter may have created lots of memory blocks to format text, and will not release those
-        // blocks until we release the cached text formatter. Here an entire Page is being deleted, so presumably all the
-        // text on that Page is gone too and we don't need the formatter anymore.
-        if (auto core = dxamlCore->GetHandle())
+        if (auto dxamlCore = DXamlCore::GetCurrent())
         {
-            core->ReleaseCachedTextFormatters();
+            RemoveLayoutBoundsChangedCallback();
+
+            // Line service's LsTextFormatter may have created lots of memory blocks to format text, and will not release those
+            // blocks until we release the cached text formatter. Here an entire Page is being deleted, so presumably all the
+            // text on that Page is gone too and we don't need the formatter anymore.
+            if (auto core = dxamlCore->GetHandle())
+            {
+                core->ReleaseCachedTextFormatters();
+            }
         }
     }
 }
