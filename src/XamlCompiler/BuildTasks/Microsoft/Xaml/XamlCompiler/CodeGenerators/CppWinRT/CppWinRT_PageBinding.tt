@@ -533,12 +533,16 @@
 <#+     if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))#>
 <#+     {#>
 <#+         // In Connect() we update non-load assignments first, #>
+<#+         // Visual state content can connect before the initial update; its kept value is applied only after it. #>
+<#+         bool replayAfterInitialize = !element.IsLoadDeferred; #>
+<#+         if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("            if (IsInitialized())\r\n            {\r\n"); PushIndent(); } #>
 <#+         foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) #>
 <#+         { #>
 <#+             PushIndent(Indent.TwoTabs); #>
 <#+             Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false); #>
 <#+             PopIndent(); #>
 <#+         } #>
+<#+         if (replayAfterInitialize) { PopIndent(); Write("            }\r\n"); PopIndent(); } #>
 <#+     }#>
 <#+     foreach (var ba in element.BindAssignments.Where(bindAssignment => bindAssignment.IsTrackingTarget)) { #>
 <#+         PushIndent();#>
