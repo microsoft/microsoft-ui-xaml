@@ -272,6 +272,7 @@ extends:
             itemPattern: |
               plan/**
               leg_*/**
+              drop_*/staging-leg/**
             downloadPath: $(stagingArtifactsDir)
 
         - task: PowerShell@2

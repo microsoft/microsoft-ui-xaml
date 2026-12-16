@@ -284,6 +284,15 @@ function Invoke-JobMode
     {
         $name = if ($ArtifactName) { $ArtifactName } else { "leg_$($Kind)_$($Arch)_$($leg['_meta'].jobId)_$($leg['_meta'].attempt)" }
         Write-Host "##vso[artifact.upload containerfolder=$name;artifactname=$name]$OutFile"
+        # OneBranch container jobs reject ##vso[artifact.upload]; they publish $(ob_outputDirectory) as a drop_*
+        # artifact instead, which the Finish/Record jobs also download (drop_*/staging-leg/**).
+        if ($env:OB_OUTPUTDIRECTORY)
+        {
+            $dropDir = Join-Path $env:OB_OUTPUTDIRECTORY "staging-leg\$name"
+            New-Item -ItemType Directory -Path $dropDir -Force | Out-Null
+            Copy-Item -LiteralPath $OutFile -Destination (Join-Path $dropDir 'leg.json') -Force
+            Write-Host "Copied to $dropDir for the OneBranch drop"
+        }
     }
 }
 
