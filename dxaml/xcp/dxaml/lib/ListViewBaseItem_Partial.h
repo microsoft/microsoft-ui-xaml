@@ -25,20 +25,6 @@ namespace DirectUI
             // Latest position the user first made contact with the screen.
             wf::Point m_lastTouchDownPosition;
 
-            // The Timeline within the NoSelectionHint VisualState. We register a listener on
-            // Completed in order to call UpdateTopmost as needed.
-            TrackerPtr<xaml_animation::ITimeline> m_tpNoSelectionHintTimeline;
-
-            // Event for Completed on m_tpNoSelectionHintTimeline.
-            ctl::EventPtr<TimelineCompletedEventCallback> m_epNoSelectionHintTimelineCompletedHandler;
-
-            // The Timeline within the NoReorderHint VisualState. We register a listener on
-            // Completed in order to call UpdateTopmost as needed.
-            TrackerPtr<xaml_animation::ITimeline> m_tpNoReorderHintTimeline;
-
-            // Event for Completed on m_tpNoReorderHintTimeline.
-            ctl::EventPtr<TimelineCompletedEventCallback> m_epNoReorderHintTimelineCompletedHandler;
-
             // The ContentContainer template part.
             TrackerPtr<IUIElement> m_tpContentContainer;
 
@@ -94,16 +80,6 @@ namespace DirectUI
 
             // UIAutomation Property: whether or not this element is currently grabbed (i.e. being dragged).
             BOOLEAN m_fDragIsGrabbed;
-
-            // If this is TRUE, this ListViewBaseItem is in a selection hint visual state.
-            BOOLEAN m_inSelectionHintState;
-
-            // If this is TRUE, this ListViewBaseItem is in a reorder hint visual state.
-            BOOLEAN m_inReorderHintState;
-
-            // TRUE if this ListViewBaseItem is above its siblings in ListViewBase.
-            // Manipulated by MakeTopmost/ClearTopmost.
-            BOOLEAN m_isTopmost;
 
             // If this is true, start a drag when the mouse moves far enough away from
             // m_lastMouseLeftButtonDownPosition (while the left button is held down).
@@ -214,16 +190,6 @@ namespace DirectUI
             IFACEMETHOD(OnLostFocus)(
                 _In_ xaml::IRoutedEventArgs* pArgs)
                 override;
-
-            // Called when the NoSelectionHint VisualState's Storyboard completes.
-            _Check_return_ HRESULT OnNoSelectionHintStoryboardCompleted(
-                _In_ IInspectable* pSender,
-                _In_ IInspectable* pArgs);
-
-            // Called when the NoReorderHint VisualState's Storyboard completes.
-            _Check_return_ HRESULT OnNoReorderHintStoryboardCompleted(
-                _In_ IInspectable* pSender,
-                _In_ IInspectable* pArgs);
 
             _Check_return_ HRESULT GetLogicalParentForAPProtected(
                 _Outptr_result_maybenull_ DependencyObject** ppLogicalParentForAP) override;
@@ -409,32 +375,6 @@ namespace DirectUI
             _Check_return_ HRESULT IsOverCheckbox(
                 _In_ xaml_input::IPointerRoutedEventArgs* pArgs,
                 _Out_ BOOLEAN* pIsInCheckboxContainer) const;
-
-            // Registers event handlers on the Storyboard within the NoSelectionHint
-            // and NoReorderHint VisualStates.
-            _Check_return_ HRESULT RegisterNoHintVisualStateHandlers();
-
-            // Unregisters all event handlers on the Storyboard within the NoSelectionHint
-            // and NoReorderHint VisualStates.
-            _Check_return_ HRESULT UnregisterNoHintVisualStateHandlers();
-
-            // Raises this ListViewBaseItem above its siblings.
-            _Check_return_ HRESULT MakeTopmost();
-
-            // Restores this ListViewBaseItem to its default Z-Order.
-            _Check_return_ HRESULT ClearTopmost();
-
-            // Sets this ListViewBaseItem to the appropriate Z-Order,
-            // based on whether it is in a Hint state.
-            _Check_return_ HRESULT UpdateTopmost();
-
-            // Registers a handler to be called when the ListViewBaseItem completes a transition to the named VisualState.
-            _Check_return_ HRESULT AttachTransitionCompleted(
-                _In_reads_(nStateNameLength + 1) _Null_terminated_ const WCHAR* pszStateName,
-                _In_ XUINT32 nStateNameLength,
-                _In_ std::function<HRESULT(IInspectable*, IInspectable*)> callableHandler,
-                _Outptr_result_maybenull_ xaml_animation::ITimeline** ppAttachedTo,
-                _Out_ ctl::EventPtr<TimelineCompletedEventCallback>* pCompletedEvent);
 
             // Clear flags relating to the visual state.  Called when IsEnabled is set to FALSE
             // or when Visibility is set to Hidden or Collapsed.
