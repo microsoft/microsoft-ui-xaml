@@ -468,6 +468,60 @@ namespace UnitTests
                 "The converter is not called exactly once:" + Environment.NewLine + code);
         }
 
+        private const string StateTriggerOnly =
+            "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty}'/></VisualState.StateTriggers>";
+
+        // Visual state content can be connected before the bindings' initial update (the visual state
+        // manager creates a control root's triggers while the page loads), so the kept value, which is
+        // still the default then, must only be applied once the bindings are initialized.
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_AppliesKeptValueOnlyAfterInitialize_CSharp()
+        {
+            string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.CSharp);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \(this\.initialized\)\s*\{\s*//[^\r\n]*\s*if \(this\.(?<obj>obj\d+) != null\)\s*\{\s*" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, this\.\k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
+                "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_AppliesKeptValueOnlyAfterInitialize_CppWinRT()
+        {
+            string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.CppWinRT);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \(IsInitialized\(\)\)\s*\{\s*//[^\r\n]*\s*if \((?<obj>obj\d+)\)\s*\{\s*" +
+                @"Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(\k<obj>, \k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
+                "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_WaitsForTrigger_VisualBasic()
+        {
+            string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.VisualBasic);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"Me\.(?<obj>obj\d+)IsActiveDeferredValue = [^\r\n]+\s*If Me\.\k<obj> IsNot Nothing Then\s*" +
+                @"XamlBindingSetters\.Set_\w*StateTrigger_IsActive\(Me\.\k<obj>, Me\.\k<obj>IsActiveDeferredValue\)"),
+                "The state trigger binding is not kept and null-checked:" + Environment.NewLine + code);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"If Me\.initialized Then\s*If Me\.(?<obj>obj\d+) IsNot Nothing Then\s*" +
+                @"XamlBindingSetters\.Set_\w*StateTrigger_IsActive\(Me\.\k<obj>, Me\.\k<obj>IsActiveDeferredValue\)\s*End If\s*End If"),
+                "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_WaitsForTrigger_CppCX()
+        {
+            string code = GenerateVisualStatePage(StateTriggerOnly, CodeGenLanguage.Cpp);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"this->(?<obj>obj\d+)IsActiveDeferredValue = [^;\r\n]+;\s*if \(this->\k<obj> != nullptr\)\s*\{\s*" +
+                @"Set_\w*StateTrigger_IsActive\((this->)?\k<obj>, this->\k<obj>IsActiveDeferredValue\);"),
+                "The state trigger binding is not kept and null-checked:" + Environment.NewLine + code);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"if \(this->IsInitialized\(\)\)\s*\{\s*//[^\r\n]*\s*if \(this->(?<obj>obj\d+) != nullptr\)\s*\{\s*" +
+                @"Set_\w*StateTrigger_IsActive\((this->)?\k<obj>, this->\k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
+                "Connect applies the kept value before the bindings are initialized:" + Environment.NewLine + code);
+        }
+
         private void AssertCppWinRTDeferredNamedStrings(string directive, string projectName)
         {
             // Cover resource, nonempty inline, and empty inline fields under one deferred ancestor.
