@@ -234,8 +234,19 @@ bool TreeViewList::IsTemplateRootContainerTemplate(winrt::DataTemplate const& da
         }
     }
 
-    // Loaded once per template. When the root is a TreeViewItem the caller can use it as the container.
-    loadedRoot = dataTemplate.LoadContent().try_as<winrt::TreeViewItem>();
+    // Loaded once per template. When the root is a TreeViewItem that the list accepts as its own container (the same
+    // IsItemItsOwnContainer check the items panel makes, so a derived list can opt out), the caller can use it as the
+    // container.
+    auto const root = dataTemplate.LoadContent();
+    loadedRoot = root.try_as<winrt::TreeViewItem>();
+    if (loadedRoot)
+    {
+        auto const overrides = get_strong().try_as<winrt::Microsoft::UI::Xaml::Controls::IItemsControlOverrides>();
+        if (!overrides || !overrides.IsItemItsOwnContainerOverride(root))
+        {
+            loadedRoot = nullptr;
+        }
+    }
     const bool isTemplateRoot = static_cast<bool>(loadedRoot);
 
     // Matching containers by template only works when the selector returns a few shared templates. A selector that
