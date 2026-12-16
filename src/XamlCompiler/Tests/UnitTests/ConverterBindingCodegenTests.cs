@@ -59,6 +59,12 @@ namespace UnitTests
         private const string VisibilityBinding =
             "<TextBlock Visibility='{x:Bind StringProperty, Converter={StaticResource HideConverter}}'/>";
 
+        private const string FallbackBinding =
+            "<TextBlock Visibility='{x:Bind StringProperty, Converter={StaticResource HideConverter}, FallbackValue=Collapsed}'/>";
+
+        private const string TwoWayText =
+            "<TextBox Text='{x:Bind StringProperty, Mode=TwoWay, Converter={StaticResource TextConverter}}'/>";
+
         private const string UnsetValueCast =
             "The converter result is cast to the target type without a check for DependencyProperty.UnsetValue.";
 
@@ -154,6 +160,109 @@ namespace UnitTests
 
             AssertGenerated(code, @"object obj\d+_ColumnSpan_Microsoft_UI_Xaml_Controls_Grid_ConverterResult = ");
             AssertGenerated(code, @"object obj\d+_ColumnSpan_Microsoft_UI_Xaml_Controls_VariableSizedWrapGrid_ConverterResult = ");
+        }
+
+        [TestMethod]
+        public void Converter_UnsetValueUsesFallbackValue_VisualBasic()
+        {
+            string code = GenerateBindings(FallbackBinding, CodeGenLanguage.VisualBasic);
+
+            AssertNotGenerated(code, @"DirectCast\(Me\.LookupConverter\(", UnsetValueCast);
+            AssertGenerated(code,
+                @"If (obj\d+_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult) IsNot Global\.Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue Then\s*" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_UIElement_Visibility\(Me\.obj\d+, DirectCast\(\1,Global\.Microsoft\.UI\.Xaml\.Visibility\)\)\s*" +
+                @"Else\s*" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_UIElement_Visibility\(Me\.obj\d+, [^\r\n]*Collapsed[^\r\n]*\)\s*" +
+                @"End If");
+        }
+
+        [TestMethod]
+        public void Converter_UnsetValueUsesFallbackValue_CppCX()
+        {
+            string code = GenerateBindings(FallbackBinding, CodeGenLanguage.Cpp);
+
+            AssertNotGenerated(code, @"safe_cast<[^>]*>\(this->LookupConverter\(", UnsetValueCast);
+            AssertGenerated(code,
+                @"if \((obj\d+_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult) != ::Microsoft::UI::Xaml::DependencyProperty::UnsetValue\)\s*\{\s*" +
+                @"Set_Microsoft_UI_Xaml_UIElement_Visibility\(this->obj\d+, safe_cast<::Microsoft::UI::Xaml::Visibility>\(\1\)\);\s*" +
+                @"\}\s*else\s*\{\s*" +
+                @"Set_Microsoft_UI_Xaml_UIElement_Visibility\(this->obj\d+, [^;]*Collapsed[^;]*\);\s*" +
+                @"\}");
+        }
+
+        [TestMethod]
+        public void Converter_UnsetValueUsesFallbackValue_CppWinRT()
+        {
+            string code = GenerateBindings(FallbackBinding, CodeGenLanguage.CppWinRT);
+
+            AssertNotGenerated(code, @"::winrt::unbox_value<[^>]*>\(LookupConverter\(", UnsetValueCast);
+            AssertGenerated(code,
+                @"if \((obj\d+_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult) != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue\(\)\)\s*\{\s*" +
+                @"Set_Microsoft_UI_Xaml_UIElement_Visibility\(obj\d+, ::winrt::unbox_value<::winrt::Microsoft::UI::Xaml::Visibility>\(\1\)\);\s*" +
+                @"\}\s*else\s*\{\s*" +
+                @"Set_Microsoft_UI_Xaml_UIElement_Visibility\(obj\d+, [^;]*Collapsed[^;]*\);\s*" +
+                @"\}");
+        }
+
+        [TestMethod]
+        public void Converter_UnsetValueDoesNotChangeXLoad()
+        {
+            string code = GenerateBindings(
+                "<TextBlock x:Name='Loadable' x:Load='{x:Bind StringProperty, Converter={StaticResource LoadConverter}}'/>",
+                CodeGenLanguage.CSharp);
+
+            // x:Load is a bool target: UnsetValue must neither load nor unload the element.
+            AssertNotGenerated(code, @"\(global::System\.Boolean\)this\.LookupConverter\(", UnsetValueCast);
+            AssertGenerated(code,
+                @"object (obj\d+_\w+_ConverterResult) = this\.LookupConverter\(""LoadConverter""\)\.Convert\(obj, typeof\(global::System\.Boolean\), null, null\);\s*" +
+                @"if \(\1 != global::Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue\)\s*\{[^}]*" +
+                @"if \(\(global::System\.Boolean\)\1\)\s*\{\s*[^}]*FindName\(""Loadable""\);");
+        }
+
+        [TestMethod]
+        public void Converter_UnsetValueDoesNotOverwriteDeferredValue()
+        {
+            string code = GenerateBindings(
+                "<StackPanel x:Name='Panel' x:Load='False'>" +
+                "<TextBlock Visibility='{x:Bind StringProperty, Converter={StaticResource HideConverter}}'/></StackPanel>",
+                CodeGenLanguage.CSharp);
+
+            // While the element is not loaded the converted value is stored and applied when it loads;
+            // UnsetValue must not be stored either.
+            AssertNotGenerated(code, @"\(global::Microsoft\.UI\.Xaml\.Visibility\)this\.LookupConverter\(", UnsetValueCast);
+            AssertGenerated(code,
+                @"if \((obj\d+_Visibility_Microsoft_UI_Xaml_UIElement_ConverterResult) != global::Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue\)\s*\{\s*" +
+                @"if \(this\.obj\d+ != null\)\s*\{\s*" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_UIElement_Visibility\(this\.obj\d+, \(global::Microsoft\.UI\.Xaml\.Visibility\)\1\);\s*" +
+                @"\}\s*else\s*\{\s*" +
+                @"this\.obj\d+VisibilityDeferredValue = \(global::Microsoft\.UI\.Xaml\.Visibility\)\1;\s*" +
+                @"\}\s*\}");
+        }
+
+        [TestMethod]
+        public void ConvertBack_UnsetValueIsNotWrittenToSource_VisualBasic()
+        {
+            string code = GenerateBindings(TwoWayText, CodeGenLanguage.VisualBasic);
+
+            AssertNotGenerated(code, @"DirectCast\(Me\.LookupConverter\(""TextConverter""\)\.ConvertBack\(", UnsetValueCast);
+            AssertGenerated(code,
+                @"Dim (obj\d+_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult) As Object = Me\.LookupConverter\(""TextConverter""\)\.ConvertBack\(Me\.obj\d+\.Text, GetType\(Global\.System\.String\), Nothing, Nothing\)\s*" +
+                @"If \1 IsNot Global\.Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue Then\s*" +
+                @"[^\r\n]*StringProperty = DirectCast\(\1,Global\.System\.String\)\s*" +
+                @"End If");
+        }
+
+        [TestMethod]
+        public void ConvertBack_UnsetValueIsNotWrittenToSource_CppCX()
+        {
+            string code = GenerateBindings(TwoWayText, CodeGenLanguage.Cpp);
+
+            AssertNotGenerated(code, @"safe_cast<::Platform::String\^>\(this->LookupConverter\(""TextConverter""\)->ConvertBack\(", UnsetValueCast);
+            AssertGenerated(code,
+                @"::Platform::Object\^ (obj\d+_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult) = this->LookupConverter\(""TextConverter""\)->ConvertBack\([^;]*::Platform::String::typeid, nullptr, nullptr\);\s*" +
+                @"if \(\1 != ::Microsoft::UI::Xaml::DependencyProperty::UnsetValue\)\s*\{\s*" +
+                @"[^;{}]*StringProperty = safe_cast<::Platform::String\^>\(\1\);\s*" +
+                @"\}");
         }
 
         [TestMethod]
