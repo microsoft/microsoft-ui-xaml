@@ -620,8 +620,8 @@ namespace UnitTests
             Assert.IsTrue(validator.Warnings[0].ErrorCode == "WMC1501"); // XamlValidationWarningExperimental
         }
 
-        // An Application XAML file that is a Page item instead of the ApplicationDefinition (for example App.xaml moved
-        // into a subfolder, where the default items make it a Page) gets no entry point or XAML type information, and
+        // In an app project with no ApplicationDefinition, an Application XAML file that is a Page item (for example App.xaml
+        // moved into a subfolder, where the default items make it a Page) gets no entry point or XAML type information, and
         // the app fails at startup without an error (#11949). Pass 2 reports it.
         private const string AppXamlWithApplicationRoot = @"
 <Application x:Class='Foo.App'
@@ -664,7 +664,7 @@ namespace UnitTests
         {
             var validator = new XamlDomValidator();
             validator.IsPass1 = false;
-            validator.IsApplicationDefinition = true;
+            validator.ProjectHasApplicationDefinition = true;
             validator.Validate(_testHelper.LoadXamlDom(AppXamlWithApplicationRoot, SchemaMode.ManagedRuntime));
             string result = _testHelper.MatchErrors(validator, null, null);
             Assert.IsNull(result, result);
@@ -679,6 +679,39 @@ namespace UnitTests
             validator.Validate(_testHelper.LoadXamlDom(AppXamlWithApplicationRoot, SchemaMode.ManagedRuntime));
             string result = _testHelper.MatchErrors(validator, null, null);
             Assert.IsNull(result, result);
+        }
+
+        // #13354 review: BaseApp.xaml is a Page whose root is <Application>, and App.xaml (App : BaseApp) is the project's
+        // ApplicationDefinition. The real App gets its entry point, so neither file is reported.
+        [TestMethod]
+        public void WMC1512_NotReportedForApplicationBaseClassPageWithApplicationDefinition()
+        {
+            string baseAppXaml = @"
+<Application x:Class='Foo.BaseApp'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+</Application>";
+            // CustomApplicationBase stands in for BaseApp, which this test schema can't resolve.
+            string appXaml = @"
+<dll:CustomApplicationBase x:Class='Foo.App'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+</dll:CustomApplicationBase>";
+
+            var baseAppValidator = new XamlDomValidator();
+            baseAppValidator.IsPass1 = false;
+            baseAppValidator.ProjectHasApplicationDefinition = true;
+            baseAppValidator.Validate(_testHelper.LoadXamlDom(baseAppXaml, SchemaMode.ManagedRuntime));
+            string result = _testHelper.MatchErrors(baseAppValidator, null, null);
+            Assert.IsNull(result, "BaseApp.xaml (Page): " + result);
+
+            var appValidator = new XamlDomValidator();
+            appValidator.IsPass1 = false;
+            appValidator.ProjectHasApplicationDefinition = true;
+            appValidator.Validate(_testHelper.LoadXamlDom(appXaml, SchemaMode.LoadUserDll));
+            result = _testHelper.MatchErrors(appValidator, null, null);
+            Assert.IsNull(result, "App.xaml (ApplicationDefinition): " + result);
         }
 
         [TestMethod]

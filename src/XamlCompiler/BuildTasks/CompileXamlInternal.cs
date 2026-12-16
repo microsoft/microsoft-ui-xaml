@@ -2054,7 +2054,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         private bool ProcessXamlFile_XamlTypeInfo(TaskItemFilename tif, ref XamlDomObject xamlDomRoot)
         {
-            if (!LoadAndValidateXamlDom(tif.SourceXamlFullPath, tif.ApparentRelativePath, tif.IsApplication, out xamlDomRoot))
+            if (!LoadAndValidateXamlDom(tif.SourceXamlFullPath, tif.ApparentRelativePath, out xamlDomRoot))
             {
                 return false;
             }
@@ -2122,7 +2122,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
             if (xamlDomRoot == null)
             {
-                if (!LoadAndValidateXamlDom(tif.SourceXamlFullPath, tif.ApparentRelativePath, tif.IsApplication, out xamlDomRoot))
+                if (!LoadAndValidateXamlDom(tif.SourceXamlFullPath, tif.ApparentRelativePath, out xamlDomRoot))
                 {
                     return false;
                 }
@@ -2697,7 +2697,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         // Load the Xaml into a XamlDom and Validate before doing any analysis.
         // The Harvester and TypeCollector expect the XAML to be (mostly) correct.
-        private bool LoadAndValidateXamlDom(string xamlFileName, string xamlApparentRelativeName, bool isApplication, out XamlDomObject xamlDomRoot)
+        private bool LoadAndValidateXamlDom(string xamlFileName, string xamlApparentRelativeName, out XamlDomObject xamlDomRoot)
         {
             xamlDomRoot = LoadXamlDom(xamlFileName);
             if (xamlDomRoot == null)
@@ -2710,7 +2710,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 return false;
             }
 
-            return ValidateXaml(xamlDomRoot, xamlFileName, isApplication);
+            return ValidateXaml(xamlDomRoot, xamlFileName);
         }
 
         private XamlDomObject LoadXamlDom(string xamlPath)
@@ -2759,14 +2759,14 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             return xamlDomRoot;
         }
 
-        private bool ValidateXaml(XamlDomObject domRoot, string xamlRelativePath, bool isApplication)
+        private bool ValidateXaml(XamlDomObject domRoot, string xamlRelativePath)
         {
             PerformanceUtility.FireCodeMarker(CodeMarkerEvent.perfXC_PageValidateStart, xamlRelativePath);
 
             var validator = new XamlDomValidator();
 
             validator.IsPass1 = IsPass1;
-            validator.IsApplicationDefinition = isApplication;
+            validator.ProjectHasApplicationDefinition = ProjectHasApplicationDefinition;
             validator.IsLibrary = _projectInfo.IsLibrary;
             validator.TargetPlatformMinVersion = _projectInfo.TargetPlatformMinVersion;
             validator.XamlPlatform = this.XamlPlatform;
@@ -2811,6 +2811,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 LogWarning(warning);
             }
             return !validator.Errors.Any();
+        }
+
+        private bool ProjectHasApplicationDefinition
+        {
+            get { return XamlApplications != null && XamlApplications.Any(); }
         }
 
         private bool IsOutputTypeLibrary
