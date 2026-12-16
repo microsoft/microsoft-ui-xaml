@@ -40,8 +40,9 @@ variables:
 - template: AzurePipelinesTemplates\WindowsAppSDK-Versions.yml@WindowsAppSDKVersionConfig
 - template: AzurePipelinesTemplates\WinUI-BuildVariables.yml
 - group: WinUI-Variable-Library
+# Pinned with WinUI-BuildVariables.yml: newer vse2026 images reject the LKG20 19.50 compiler (STL1001).
 - name: WindowsContainerImage
-  value: 'onebranch.azurecr.io/windows/ltsc2025/vse2026:latest'
+  value: 'onebranch.azurecr.io/windows/ltsc2025/vse2026@sha256:a3e60af55f4429316018ef70c1cda94ac94a99b6e9223bcdf70bd5bfa8c8aa7e'
 # Run the LifetimeStressTestSuite native scenarios in their aggressive repro variant on the PR gate.
 # An unfixed native lifetime bug can fault the test host and fail this shared gate.
 - name: WINUI_LIFETIME_STRESS_NATIVE

@@ -16,6 +16,16 @@
 #include "D3D11SharedDeviceGuard.h"
 #include "D3D11Device.h"
 
+HWTexture::HWTexture(DCompSurface* deviceSurface, HWTextureManager* textureManager)
+    : m_pTextureMgrNoRef(textureManager)
+    , m_pDeviceSurface(deviceSurface)
+{
+    ASSERT(deviceSurface == nullptr);
+}
+
+HWTexture::~HWTexture()
+{
+}
 
 _Check_return_ HRESULT DCompSurface::Create(
     _In_ CD3D11Device *pDevice,
