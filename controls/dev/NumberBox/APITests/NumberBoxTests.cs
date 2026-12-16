@@ -352,6 +352,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyWhitespacePaddedTextCommitsClampedValue()
+        {
+            var numberBox = SetupNumberBox();
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                numberBox.Maximum = 10;
+                numberBox.Value = 20;
+                Verify.AreEqual(10.0, numberBox.Value, "The requested Value is initially clamped to Maximum.");
+
+                numberBox.Text = " 10 ";
+                Verify.AreEqual("10", numberBox.Text, "Explicit whitespace-padded input is validated and reformatted.");
+
+                numberBox.Maximum = 30;
+                Verify.AreEqual(10.0, numberBox.Value,
+                    "Explicit text input must commit the clamped value even when trimming produces the last formatted text.");
+            });
+        }
+
+        [TestMethod]
         public void VerifyEqualValueWriteAfterClampIsNotReplayed()
         {
             NumberBox numberBox = null;
