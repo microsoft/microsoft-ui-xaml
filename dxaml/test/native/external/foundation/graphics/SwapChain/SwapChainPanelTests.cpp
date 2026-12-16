@@ -1841,11 +1841,20 @@ void SwapChainPanelTests::CreateCoreIndependentInputSourceThreadingContract()
 SwapChainPanelTests::IndependentInputSourceThreadingObservation SwapChainPanelTests::ObserveIndependentInputSourceThreading()
 {
     SwapChainPanel^ scp;
+    SwapChainPanel^ workItemPanel;
+    ::Windows::System::Threading::WorkItemHandler^ workItemHandler;
     IndependentInputSourceThreadingObservation observation = { S_OK, E_PENDING, false };
 
     TestCleanupWrapper cleanup([&]()
     {
-        scp = nullptr;
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            workItemHandler = nullptr;
+            workItemPanel = nullptr;
+            scp = nullptr;
+        });
+        TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
     });
 
     RunOnUIThread([&]()
@@ -1880,8 +1889,8 @@ SwapChainPanelTests::IndependentInputSourceThreadingObservation SwapChainPanelTe
     };
     auto offThreadResult = std::make_shared<OffThreadResult>();
     auto workItemCompletedEvent = std::make_shared<Event>();
-    SwapChainPanel^ workItemPanel = scp;
-    auto workItemHandler = ref new ::Windows::System::Threading::WorkItemHandler([workItemPanel, offThreadResult, workItemCompletedEvent] (IAsyncAction ^)
+    workItemPanel = scp;
+    workItemHandler = ref new ::Windows::System::Threading::WorkItemHandler([workItemPanel, offThreadResult, workItemCompletedEvent] (IAsyncAction ^)
     {
         try
         {
@@ -1928,7 +1937,9 @@ SwapChainPanelTests::CompositionScaleObservation SwapChainPanelTests::ObserveCom
 
     TestCleanupWrapper cleanup([&]()
     {
-        scp = nullptr;
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { scp = nullptr; });
+        TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
     });
 
     ::Windows::Foundation::Size size(400, 400);
