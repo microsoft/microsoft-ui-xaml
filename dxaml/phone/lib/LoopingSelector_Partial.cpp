@@ -1769,6 +1769,12 @@ _Check_return_ HRESULT LoopingSelector::ClearAllItems()
         _realizedBottomIdx--;
     }
     _realizedItems.clear();
+    // Automation-only containers are also children of the panel. Keep them in
+    // the recycling pool when the items source is refreshed.
+    for (const auto& entry : _realizedItemsForAP)
+    {
+        IFC_RETURN(RecycleItem(entry.second.Get()));
+    }
     _realizedItemsForAP.clear();
 
     IFC_RETURN(get_Items(spItems.GetAddressOf()));

@@ -149,6 +149,11 @@ Cleanup:
     RRETURN(hr);
 }
 
+bool DatePickerFlyout::CanReuseForPicker() const
+{
+    return _tpPresenter && static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->HasCurrentMetrics();
+}
+
 _Check_return_ HRESULT DatePickerFlyout::OnPropertyChanged(
     _In_ xaml::IDependencyPropertyChangedEventArgs* pArgs)
 {
@@ -164,8 +169,13 @@ DatePickerFlyout::ShowAtAsyncImpl(
 {
     HRESULT hr = S_OK;
 
+    std::function<bool()> validate;
+    if (_refreshGlobalization)
+    {
+        validate = [this] { return CanReuseForPicker(); };
+    }
     IFC(SetPtrValue(_tpTarget, pTarget));
-    IFC(_asyncOperationManager.Start(pTarget, ppOperation));
+    IFC(_asyncOperationManager.Start(pTarget, ppOperation, std::move(validate)));
 
 Cleanup:
     RRETURN(hr);
@@ -235,6 +245,10 @@ DatePickerFlyout::OnOpened(
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControl));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControlProtected));
+    if (_isForPicker)
+    {
+        IFC(static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->UpdateDefaultShadow(false));
+    }
 
     if (_tpTarget)
     {
@@ -328,6 +342,13 @@ _Check_return_ HRESULT DatePickerFlyout::OnClosed(
     if (spFlyoutPresenterAsUIE)
     {
         IFC(spFlyoutPresenterAsUIE->remove_KeyDown(_keyDownToken));
+    }
+    if (_isForPicker)
+    {
+        wrl::ComPtr<xaml::IFrameworkElement> presenter;
+        IFC(_tpPresenter.As(&presenter));
+        IFC(presenter->put_DataContext(nullptr));
+        _tpTarget.Clear();
     }
 
 Cleanup:

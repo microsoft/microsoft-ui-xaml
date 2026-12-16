@@ -248,33 +248,169 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             TimePicker picker = null;
             ResourceDictionary styles = null;
-            Style MakeStyle(string tag)
+            Style MakeStyle(string tag, bool shadow)
             {
-                var style = new Style { TargetType = typeof(TimePickerFlyoutPresenter) };
-                style.Setters.Add(new Setter(FrameworkElement.TagProperty, tag));
-                return style;
+                return (Style)XamlReader.Load(
+                    "<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='TimePickerFlyoutPresenter'>" +
+                    $"<Setter Property='Tag' Value='{tag}'/><Setter Property='IsDefaultShadowEnabled' Value='{shadow}'/></Style>");
             }
+            bool HasShadow(Control presenter) =>
+                presenter.Shadow != null || presenter.FindVisualChildByName("Background")?.Shadow != null;
             try
             {
                 RunOnUIThread.Execute(() =>
                 {
                     styles = new ResourceDictionary();
-                    styles[typeof(TimePickerFlyoutPresenter)] = MakeStyle("First");
+                    styles[typeof(TimePickerFlyoutPresenter)] = MakeStyle("First", true);
+                    styles["TimePickerFlyoutPresenterItemHeight"] = 40.0;
                     Application.Current.Resources.MergedDictionaries.Add(styles);
                     Content = picker = new TimePicker();
                 });
                 IdleSynchronizer.Wait();
                 var first = Open<TimePickerFlyoutPresenter>(picker);
-                RunOnUIThread.Execute(() => Verify.AreEqual("First", first.Tag as string));
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual("First", first.Tag as string);
+                    Verify.IsTrue(HasShadow(first));
+                    Verify.AreEqual(40, Selector(first, "MinuteLoopingSelector").ItemHeight);
+                });
                 Close(first);
-                RunOnUIThread.Execute(() => styles[typeof(TimePickerFlyoutPresenter)] = MakeStyle("Second"));
+                RunOnUIThread.Execute(() => styles[typeof(TimePickerFlyoutPresenter)] = MakeStyle("Second", false));
                 var next = Open<TimePickerFlyoutPresenter>(picker);
-                RunOnUIThread.Execute(() => Verify.AreEqual("Second", next.Tag as string));
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual("Second", next.Tag as string);
+                    Verify.IsFalse(HasShadow(next), "Disabling the default shadow must remove the previous elevation.");
+                });
                 Close(next);
+                RunOnUIThread.Execute(() =>
+                {
+                    // This open is queued against the old template metrics.
+                    Invoke(picker.FindVisualChildByName("FlyoutButton"));
+                    styles["TimePickerFlyoutPresenterItemHeight"] = 32.0;
+                    styles["TimePickerFlyoutPresenterItemPadding"] = new Thickness(7, 0, 3, 0);
+                });
+                IdleSynchronizer.Wait();
+                TimePickerFlyoutPresenter resized = null;
+                RunOnUIThread.Execute(() => resized = VisualTreeHelper.GetOpenPopupsForXamlRoot(picker.XamlRoot)
+                    .Select(p => p.Child.FindVisualChildByType<TimePickerFlyoutPresenter>()).SingleOrDefault(p => p != null));
+                resized ??= Open<TimePickerFlyoutPresenter>(picker);
+                RunOnUIThread.Execute(() =>
+                {
+                    var selector = Selector(resized, "MinuteLoopingSelector");
+                    Verify.AreEqual(32, selector.ItemHeight);
+                    var item = selector.FindVisualChildByType<LoopingSelectorItem>();
+                    Verify.AreEqual(32.0, item.Height);
+                    Verify.AreEqual(new Thickness(7, 0, 3, 0), item.Padding);
+                });
+                Close(resized);
             }
             finally
             {
                 RunOnUIThread.Execute(() => Application.Current.Resources.MergedDictionaries.Remove(styles));
+            }
+        }
+
+        [TestMethod]
+        public void ClosedPickerDoesNotKeepPreviousDataContext()
+        {
+            DatePicker picker = null;
+            WeakReference model = null;
+            RunOnUIThread.Execute(() =>
+            {
+                Content = picker = new DatePicker();
+                picker.DataContext = new object();
+                model = new WeakReference(picker.DataContext);
+            });
+            IdleSynchronizer.Wait();
+            var presenter = Open<DatePickerFlyoutPresenter>(picker);
+            RunOnUIThread.Execute(() => Verify.AreSame(model.Target, presenter.DataContext));
+            Close(presenter);
+            RunOnUIThread.Execute(() => picker.DataContext = new object());
+            for (int i = 0; i < 5 && model.IsAlive; i++)
+            {
+                IdleSynchronizer.Wait();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            Verify.IsFalse(model.IsAlive, "The closed presenter must not keep the previous view model alive.");
+            GC.KeepAlive(picker);
+        }
+
+        [TestMethod]
+        public void MovingTargetDuringQueuedReopenDoesNotStrandSelection()
+        {
+            var initial = new TimeSpan(9, 15, 0);
+            TimePicker picker = null;
+            Border source = null, destination = null;
+            Window otherWindow = null;
+            int changes = 0;
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    picker = new TimePicker { Time = initial };
+                    picker.TimeChanged += (_, __) => ++changes;
+                    Content = source = new Border { Child = picker };
+                    otherWindow = new Window { Content = destination = new Border() };
+                    otherWindow.Activate();
+                });
+                IdleSynchronizer.Wait();
+                Close(Open<TimePickerFlyoutPresenter>(picker));
+                RunOnUIThread.Execute(() =>
+                {
+                    Invoke(picker.FindVisualChildByName("FlyoutButton"));
+                    source.Child = null;
+                    destination.Child = picker;
+                    destination.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+                TimePickerFlyoutPresenter moved = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(initial, picker.Time);
+                    Verify.AreEqual(0, changes);
+                    moved = VisualTreeHelper.GetOpenPopupsForXamlRoot(picker.XamlRoot)
+                        .Select(p => p.Child.FindVisualChildByType<TimePickerFlyoutPresenter>()).SingleOrDefault(p => p != null);
+                });
+                if (moved != null) Close(moved);
+                Close(Open<TimePickerFlyoutPresenter>(picker));
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => otherWindow?.Close());
+            }
+        }
+
+        [TestMethod]
+        public void OffscreenYearsRealizedForAutomationAreRecycledOnReopen()
+        {
+            DatePicker picker = null;
+            RunOnUIThread.Execute(() => Content = picker = new DatePicker
+            {
+                CalendarIdentifier = CalendarIdentifiers.Gregorian,
+                MinYear = Date(1, 1920), MaxYear = Date(1, 2120), SelectedDate = Date(12)
+            });
+            IdleSynchronizer.Wait();
+            int warmCount = 0;
+            for (int i = 0; i < 5; i++)
+            {
+                var presenter = Open<DatePickerFlyoutPresenter>(picker);
+                RunOnUIThread.Execute(() =>
+                {
+                    var years = Selector(presenter, "YearLoopingSelector");
+                    var peers = FrameworkElementAutomationPeer.CreatePeerForElement(years).GetChildren();
+                    Verify.IsTrue(peers.Count >= 8);
+                    foreach (var item in peers.Take(8))
+                    {
+                        ((IVirtualizedItemProvider)item.GetPattern(PatternInterface.VirtualizedItem)).Realize();
+                    }
+                    var container = years.FindVisualChildByType<LoopingSelectorItem>();
+                    var count = VisualTreeHelper.GetChildrenCount(VisualTreeHelper.GetParent(container));
+                    if (i == 1) warmCount = count;
+                    else if (i > 1) Verify.AreEqual(warmCount, count, "Offscreen UIA realization must not grow the panel each time.");
+                });
+                Close(presenter);
             }
         }
 
@@ -300,8 +436,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Close(rethemed);
             RunOnUIThread.Execute(() =>
             {
-                var button = picker.FindVisualChildByName("FlyoutButton");
-                button.Language = button.Language == "fr-FR" ? "de-DE" : "fr-FR";
+                parent.Language = parent.Language == "fr-FR" ? "de-DE" : "fr-FR";
             });
             var relocalized = Open<T>(picker);
             RunOnUIThread.Execute(() => Verify.AreNotSame(rethemed, relocalized));

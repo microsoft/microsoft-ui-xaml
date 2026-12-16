@@ -151,6 +151,11 @@ Cleanup:
 // TimePickerFlyout Impl
 // -----
 
+bool TimePickerFlyout::CanReuseForPicker() const
+{
+    return _tpPresenter && static_cast<TimePickerFlyoutPresenter*>(_tpPresenter.Get())->HasCurrentMetrics();
+}
+
 _Check_return_ HRESULT
 TimePickerFlyout::ShowAtAsyncImpl(
     _In_ xaml::IFrameworkElement* pTarget,
@@ -158,8 +163,13 @@ TimePickerFlyout::ShowAtAsyncImpl(
 {
     HRESULT hr = S_OK;
 
+    std::function<bool()> validate;
+    if (_refreshGlobalization)
+    {
+        validate = [this] { return CanReuseForPicker(); };
+    }
     IFC(SetPtrValue(_tpTarget, pTarget));
-    IFC(_asyncOperationManager.Start(pTarget, ppAction));
+    IFC(_asyncOperationManager.Start(pTarget, ppAction, std::move(validate)));
 
 Cleanup:
     RRETURN(hr);
@@ -229,6 +239,10 @@ TimePickerFlyout::OnOpened(
     IFC(_tpPresenter.As(&spFlyoutPresenterAsUIE));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControl));
     IFC(_tpPresenter.As(&spFlyoutPresenterAsControlProtected));
+    if (_isForPicker)
+    {
+        IFC(static_cast<TimePickerFlyoutPresenter*>(_tpPresenter.Get())->UpdateDefaultShadow(false));
+    }
 
     if (_tpTarget)
     {
@@ -320,6 +334,13 @@ _Check_return_ HRESULT TimePickerFlyout::OnClosed(
     if (spFlyoutPresenterAsUIE)
     {
         IFC(spFlyoutPresenterAsUIE->remove_KeyDown(_keyDownToken));
+    }
+    if (_isForPicker)
+    {
+        wrl::ComPtr<xaml::IFrameworkElement> presenter;
+        IFC(_tpPresenter.As(&presenter));
+        IFC(presenter->put_DataContext(nullptr));
+        _tpTarget.Clear();
     }
 
 

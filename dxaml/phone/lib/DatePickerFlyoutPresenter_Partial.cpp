@@ -3,7 +3,6 @@
 
 #include "precomp.h"
 
-#include "ElevationHelper.h"
 
 XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { namespace Controls
 {
@@ -93,8 +92,6 @@ DatePickerFlyoutPresenter::OnApplyTemplateImpl()
     wrl::ComPtr<IUIElement> spAcceptDismissHostGrid;
     wrl::ComPtr<IUIElement> spAcceptButton;
     wrl::ComPtr<IUIElement> spDismissButton;
-    xaml::Thickness itemPadding;
-    xaml::Thickness monthPadding;
 
     if (_tpDayPicker)
     {
@@ -245,33 +242,7 @@ DatePickerFlyoutPresenter::OnApplyTemplateImpl()
         ASSERT(spPickerHostGridChildren);
     }
 
-    INT32 itemHeight;
-    double itemHeightFromMarkup;
-    if (SUCCEEDED(Private::ApplicationResourceHelpers::GetApplicationResource(
-        wrl_wrappers::HStringReference(L"DatePickerFlyoutPresenterItemHeight").Get(),
-        &itemHeightFromMarkup)))
-    {
-        itemHeight = static_cast<INT32>(itemHeightFromMarkup);
-    }
-    else
-    {
-        // Value for RS4. Used if resource values not found
-        itemHeight = 44;
-    }
-
-    if (FAILED(Private::ApplicationResourceHelpers::GetApplicationResource(
-        wrl_wrappers::HStringReference(L"DatePickerFlyoutPresenterItemPadding").Get(),
-        &itemPadding)))
-    {
-        itemPadding = { 0, 3, 0, 5 };
-    }
-
-    if (FAILED(Private::ApplicationResourceHelpers::GetApplicationResource(
-        wrl_wrappers::HStringReference(L"DatePickerFlyoutPresenterMonthPadding").Get(),
-        &monthPadding)))
-    {
-        monthPadding = { 9, 3, 0, 5 };
-    }
+    _metrics = PickerFlyoutMetrics::Get(PickerFlyoutMetrics::Kind::Date);
 
     //The Template uses a single host Grid for the 3 LoopingSelectors.
     if (_tpFirstPickerHost || _tpPickerHostGrid)
@@ -289,9 +260,9 @@ DatePickerFlyoutPresenter::OnApplyTemplateImpl()
         IFC(spMonthPicker.As(&spLSAsControl));
 
         //Don't set ItemWidth. We want the item to size to the width of its parent.
-        IFC(spMonthPicker->put_ItemHeight(itemHeight));
+        IFC(spMonthPicker->put_ItemHeight(_metrics.itemHeight));
         IFC(spLSAsControl->put_HorizontalContentAlignment(xaml::HorizontalAlignment_Left));
-        IFC(spLSAsControl->put_Padding(monthPadding));
+        IFC(spLSAsControl->put_Padding(_metrics.monthPadding));
         IFC(spLSAsFE->put_Name(wrl_wrappers::HStringReference(L"MonthLoopingSelector").Get()));
 
         if (_tpFirstPickerHost)
@@ -319,9 +290,9 @@ DatePickerFlyoutPresenter::OnApplyTemplateImpl()
         IFC(spDayPicker.As(&spLSAsControl));
 
         //Don't set ItemWidth. We want the item to size to the width of its parent.
-        IFC(spDayPicker->put_ItemHeight(itemHeight));
+        IFC(spDayPicker->put_ItemHeight(_metrics.itemHeight));
         IFC(spLSAsControl->put_HorizontalContentAlignment(xaml::HorizontalAlignment_Center));
-        IFC(spLSAsControl->put_Padding(itemPadding));
+        IFC(spLSAsControl->put_Padding(_metrics.itemPadding));
         IFC(spLSAsFE->put_Name(wrl_wrappers::HStringReference(L"DayLoopingSelector").Get()));
 
         if (_tpSecondPickerHost)
@@ -351,9 +322,9 @@ DatePickerFlyoutPresenter::OnApplyTemplateImpl()
         IFC(spYearPicker->put_ShouldLoop(false));
 
         //Don't set ItemWidth. We want the item to size to the width of its parent.
-        IFC(spYearPicker->put_ItemHeight(itemHeight));
+        IFC(spYearPicker->put_ItemHeight(_metrics.itemHeight));
         IFC(spLSAsControl->put_HorizontalContentAlignment(xaml::HorizontalAlignment_Center));
-        IFC(spLSAsControl->put_Padding(itemPadding));
+        IFC(spLSAsControl->put_Padding(_metrics.itemPadding));
         IFC(spLSAsFE->put_Name(wrl_wrappers::HStringReference(L"YearLoopingSelector").Get()));
 
         if (_tpSecondPickerHost)
@@ -458,33 +429,21 @@ DatePickerFlyoutPresenter::OnApplyTemplateImpl()
     IFC(RefreshSetup());
     IFC(SetAcceptDismissButtonsVisibility(_acceptDismissButtonsVisible));
 
-    // Apply a shadow
-    BOOLEAN isDefaultShadowEnabled;
-    IFC(get_IsDefaultShadowEnabled(&isDefaultShadowEnabled));
-    if (isDefaultShadowEnabled)
-    {
-        wrl::ComPtr<Microsoft::UI::Xaml::Media::IThemeShadowStaticsPrivate> themeShadowStatics;
-        IFC(wf::GetActivationFactory(wrl_wrappers::HStringReference(
-            RuntimeClass_Microsoft_UI_Xaml_Media_ThemeShadow).Get(),
-            &themeShadowStatics));
-        BOOLEAN isDropShadowMode;
-        IFC(themeShadowStatics->get_IsDropShadowMode(&isDropShadowMode));
-        wrl::ComPtr<xaml::IUIElement> spShadowTarget;
-        if (isDropShadowMode)
-        {
-            IFC(QueryInterface(__uuidof(xaml::IUIElement), &spShadowTarget));
-        }
-        else
-        {
-            IFC(_tpBackgroundBorder.As(&spShadowTarget));
-        }
-
-        IFC(ApplyElevationEffect(spShadowTarget.Get()));
-    }
+    IFC(UpdateDefaultShadow(true));
 
 Cleanup:
     _isInitializing = FALSE;
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT DatePickerFlyoutPresenter::UpdateDefaultShadow(bool reapply)
+{
+    BOOLEAN enabled;
+    wrl::ComPtr<xaml::IUIElement> self;
+    IFC_RETURN(get_IsDefaultShadowEnabled(&enabled));
+    IFC_RETURN(QueryInterface(IID_PPV_ARGS(&self)));
+    IFC_RETURN(DateTimePickerFlyoutHelper::UpdateDefaultShadow(self.Get(), _tpBackgroundBorder.Get(), !!enabled, reapply, _defaultShadowApplied));
+    return S_OK;
 }
 
 _Check_return_ HRESULT

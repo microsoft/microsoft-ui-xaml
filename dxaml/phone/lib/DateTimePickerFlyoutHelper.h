@@ -5,10 +5,24 @@
 
 XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { namespace Controls
 {
+    struct PickerFlyoutMetrics
+    {
+        enum class Kind { Date, Time };
+        static PickerFlyoutMetrics Get(Kind kind);
+        bool operator==(const PickerFlyoutMetrics& other) const;
+
+        INT32 itemHeight = 44;
+        xaml::Thickness itemPadding{ 0, 3, 0, 5 };
+        xaml::Thickness monthPadding{ 9, 3, 0, 5 };
+    };
+
     // A helper class for use by DatePickerFlyout and TimePickerFlyout
     class DateTimePickerFlyoutHelper
     {
     public:
+        static _Check_return_ HRESULT UpdateDefaultShadow(
+            _In_ IUIElement* presenter, _In_opt_ IBorder* background, bool enabled, bool reapply, bool& applied);
+
         // Calculates the point at which to place the opened Flyout.
         static _Check_return_ HRESULT CalculatePlacementPosition(_In_ IFrameworkElement* pTargetElement, _In_ IControl* pFlyoutPresenter, _Out_ wf::Point* pPoint);
 

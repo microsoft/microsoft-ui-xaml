@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
+#include "DateTimePickerFlyoutHelper.h"
 
 #include <fwd/windows.globalization.h>
 
@@ -29,6 +30,8 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         static _Check_return_ HRESULT GetDefaultIsDefaultShadowEnabled(_Outptr_ IInspectable** ppIsDefaultShadowEnabledValue);
 
         _Check_return_ HRESULT PullPropertiesFromOwner(_In_ xaml_controls::ITimePickerFlyout* pOwner, bool refreshGlobalization);
+        bool HasCurrentMetrics() const { return _metrics == PickerFlyoutMetrics::Get(PickerFlyoutMetrics::Kind::Time); }
+        _Check_return_ HRESULT UpdateDefaultShadow(bool reapply);
 
         _Check_return_ HRESULT SetAcceptDismissButtonsVisibility(_In_ bool isVisible);
 
@@ -281,6 +284,8 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         EventRegistrationToken _hourSelectionChangedToken{};
         EventRegistrationToken _minuteSelectionChangedToken{};
         EventRegistrationToken _periodSelectionChangedToken{};
+        PickerFlyoutMetrics _metrics{};
+        bool _defaultShadowApplied{};
     };
 
     ActivatableClass(TimePickerFlyoutPresenter);

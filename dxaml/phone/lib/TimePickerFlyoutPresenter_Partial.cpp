@@ -3,7 +3,6 @@
 
 #include "precomp.h"
 
-#include "ElevationHelper.h"
 #include <windows.globalization.datetimeformatting.h>
 
 XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { namespace Controls
@@ -109,7 +108,6 @@ TimePickerFlyoutPresenter::OnApplyTemplateImpl()
     wrl::ComPtr<IUIElement> spAcceptDismissHostGrid;
     wrl::ComPtr<IUIElement> spAcceptButton;
     wrl::ComPtr<IUIElement> spDismissButton;
-    xaml::Thickness itemPadding;
 
     if (_tpMinutePicker)
     {
@@ -234,26 +232,7 @@ TimePickerFlyoutPresenter::OnApplyTemplateImpl()
         &spDismissButton));
     IFC(SetPtrValue(_tpDismissButton, spDismissButton.Get()));
 
-    INT32 itemHeight;
-    double itemHeightFromMarkup;
-    if (SUCCEEDED(Private::ApplicationResourceHelpers::GetApplicationResource(
-        wrl_wrappers::HStringReference(L"TimePickerFlyoutPresenterItemHeight").Get(),
-        &itemHeightFromMarkup)))
-    {
-        itemHeight = static_cast<INT32>(itemHeightFromMarkup);
-    }
-    else
-    {
-        // Value for RS4. Used if resource values not found
-        itemHeight = 44;
-    }
-
-    if (FAILED(Private::ApplicationResourceHelpers::GetApplicationResource(
-        wrl_wrappers::HStringReference(L"TimePickerFlyoutPresenterItemPadding").Get(),
-        &itemPadding)))
-    {
-        itemPadding = { 0, 3, 0, 5 };
-    }
+    _metrics = PickerFlyoutMetrics::Get(PickerFlyoutMetrics::Kind::Time);
 
     if (_tpFirstPickerHost)
     {
@@ -268,8 +247,8 @@ TimePickerFlyoutPresenter::OnApplyTemplateImpl()
         IFC(spHourPicker.As(&spLSAsControl));
 
         //Don't set ItemWidth. We want the item to size to the width of its parent.
-        IFC(spHourPicker->put_ItemHeight(itemHeight));
-        IFC(spLSAsControl->put_Padding(itemPadding));
+        IFC(spHourPicker->put_ItemHeight(_metrics.itemHeight));
+        IFC(spLSAsControl->put_Padding(_metrics.itemPadding));
         IFC(spLSAsControl->put_HorizontalContentAlignment(xaml::HorizontalAlignment_Center));
 
         IFC(_tpFirstPickerHost->put_Child(spLSAsUI.Get()));
@@ -288,8 +267,8 @@ TimePickerFlyoutPresenter::OnApplyTemplateImpl()
         IFC(spMinutePicker.As(&spLSAsControl));
 
         //Don't set ItemWidth. We want the item to size to the width of its parent.
-        IFC(spMinutePicker->put_ItemHeight(itemHeight));
-        IFC(spLSAsControl->put_Padding(itemPadding));
+        IFC(spMinutePicker->put_ItemHeight(_metrics.itemHeight));
+        IFC(spLSAsControl->put_Padding(_metrics.itemPadding));
         IFC(spLSAsControl->put_HorizontalContentAlignment(xaml::HorizontalAlignment_Center));
 
         IFC(_tpSecondPickerHost->put_Child(spLSAsUI.Get()));
@@ -309,8 +288,8 @@ TimePickerFlyoutPresenter::OnApplyTemplateImpl()
 
         IFC(spPeriodPicker->put_ShouldLoop(false));
 
-        IFC(spPeriodPicker->put_ItemHeight(itemHeight));
-        IFC(spLSAsControl->put_Padding(itemPadding));
+        IFC(spPeriodPicker->put_ItemHeight(_metrics.itemHeight));
+        IFC(spLSAsControl->put_Padding(_metrics.itemPadding));
         IFC(spLSAsControl->put_HorizontalContentAlignment(xaml::HorizontalAlignment_Center));
 
         IFC(_tpThirdPickerHost->put_Child(spLSAsUI.Get()));
@@ -390,31 +369,21 @@ TimePickerFlyoutPresenter::OnApplyTemplateImpl()
     IFC(RefreshSetup());
     IFC(SetAcceptDismissButtonsVisibility(_acceptDismissButtonsVisible));
 
-    // Apply a shadow
-    BOOLEAN isDefaultShadowEnabled;
-    IFC(get_IsDefaultShadowEnabled(&isDefaultShadowEnabled));
-    if (isDefaultShadowEnabled)
-    {
-        wrl::ComPtr<Microsoft::UI::Xaml::Media::IThemeShadowStaticsPrivate> themeShadowStatics;
-        IFC(wf::GetActivationFactory(wrl_wrappers::HStringReference(
-            RuntimeClass_Microsoft_UI_Xaml_Media_ThemeShadow).Get(),
-            &themeShadowStatics));
-        BOOLEAN isDropShadowMode;
-        IFC(themeShadowStatics->get_IsDropShadowMode(&isDropShadowMode));
-        wrl::ComPtr<xaml::IUIElement> spShadowTarget;
-        if (isDropShadowMode)
-        {
-            IFC(QueryInterface(__uuidof(xaml::IUIElement), &spShadowTarget));
-        }
-        else
-        {
-            IFC(_tpBackgroundBorder.As(&spShadowTarget));
-        }
-        IFC(ApplyElevationEffect(spShadowTarget.Get()));
-    }
+    IFC(UpdateDefaultShadow(true));
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT
+TimePickerFlyoutPresenter::UpdateDefaultShadow(bool reapply)
+{
+    BOOLEAN enabled;
+    wrl::ComPtr<xaml::IUIElement> self;
+    IFC_RETURN(get_IsDefaultShadowEnabled(&enabled));
+    IFC_RETURN(QueryInterface(IID_PPV_ARGS(&self)));
+    IFC_RETURN(DateTimePickerFlyoutHelper::UpdateDefaultShadow(self.Get(), _tpBackgroundBorder.Get(), !!enabled, reapply, _defaultShadowApplied));
+    return S_OK;
 }
 
 _Check_return_ HRESULT

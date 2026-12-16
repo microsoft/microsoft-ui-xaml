@@ -2,9 +2,89 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "ElevationHelper.h"
 
 XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { namespace Controls
 {
+
+PickerFlyoutMetrics PickerFlyoutMetrics::Get(Kind kind)
+{
+    PickerFlyoutMetrics metrics;
+    const bool date = kind == Kind::Date;
+    double height;
+    if (SUCCEEDED(Private::ApplicationResourceHelpers::GetApplicationResource(
+        date ? wrl_wrappers::HStringReference(L"DatePickerFlyoutPresenterItemHeight").Get() :
+               wrl_wrappers::HStringReference(L"TimePickerFlyoutPresenterItemHeight").Get(), &height)))
+    {
+        metrics.itemHeight = static_cast<INT32>(height);
+    }
+
+    xaml::Thickness padding;
+    if (SUCCEEDED(Private::ApplicationResourceHelpers::GetApplicationResource(
+        date ? wrl_wrappers::HStringReference(L"DatePickerFlyoutPresenterItemPadding").Get() :
+               wrl_wrappers::HStringReference(L"TimePickerFlyoutPresenterItemPadding").Get(), &padding)))
+    {
+        metrics.itemPadding = padding;
+    }
+    if (date && SUCCEEDED(Private::ApplicationResourceHelpers::GetApplicationResource(
+        wrl_wrappers::HStringReference(L"DatePickerFlyoutPresenterMonthPadding").Get(), &padding)))
+    {
+        metrics.monthPadding = padding;
+    }
+    return metrics;
+}
+
+bool PickerFlyoutMetrics::operator==(const PickerFlyoutMetrics& other) const
+{
+    const auto samePadding = [](const xaml::Thickness& a, const xaml::Thickness& b)
+    {
+        return a.Left == b.Left && a.Top == b.Top && a.Right == b.Right && a.Bottom == b.Bottom;
+    };
+    return itemHeight == other.itemHeight && samePadding(itemPadding, other.itemPadding) && samePadding(monthPadding, other.monthPadding);
+}
+
+_Check_return_ HRESULT DateTimePickerFlyoutHelper::UpdateDefaultShadow(
+    _In_ IUIElement* presenter, _In_opt_ IBorder* background, bool enabled, bool reapply, bool& applied)
+{
+    if (enabled == applied && !(enabled && reapply))
+    {
+        return S_OK;
+    }
+    wrl::ComPtr<xaml::Media::IThemeShadowStaticsPrivate> statics;
+    IFC_RETURN(wf::GetActivationFactory(wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Media_ThemeShadow).Get(), &statics));
+    BOOLEAN dropShadow;
+    IFC_RETURN(statics->get_IsDropShadowMode(&dropShadow));
+    wrl::ComPtr<IUIElement> target;
+    if (dropShadow)
+    {
+        target = presenter;
+    }
+    else if (background)
+    {
+        IFC_RETURN(background->QueryInterface(IID_PPV_ARGS(&target)));
+    }
+    if (target)
+    {
+        if (enabled)
+        {
+            IFC_RETURN(ApplyElevationEffect(target.Get()));
+        }
+        else
+        {
+            // Restore the styled Shadow value instead of installing a local null.
+            wrl::ComPtr<IUIElementStatics> elementStatics;
+            wrl::ComPtr<IDependencyProperty> property;
+            wrl::ComPtr<IDependencyObject> object;
+            IFC_RETURN(wf::GetActivationFactory(wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_UIElement).Get(), &elementStatics));
+            IFC_RETURN(elementStatics->get_ShadowProperty(&property));
+            IFC_RETURN(target.As(&object));
+            IFC_RETURN(object->ClearValue(property.Get()));
+            IFC_RETURN(target->put_Translation({}));
+        }
+    }
+    applied = enabled;
+    return S_OK;
+}
 
 _Check_return_ HRESULT
 DateTimePickerFlyoutHelper::CalculatePlacementPosition(

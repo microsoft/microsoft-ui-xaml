@@ -16,6 +16,7 @@ XamlControlsPrepareDatePickerFlyout(
 
     *ppFlyout = nullptr;
     wrl::ComPtr<xaml_controls::IDatePicker> spDatePicker;
+    bool reused = false;
 
     wrl::ComPtr<xaml_controls::IDatePickerFlyout> spDatePickerFlyout;
     wrl::ComPtr<xaml::IDependencyObject> spDatePickerFlyoutAsDO;
@@ -49,12 +50,17 @@ XamlControlsPrepareDatePickerFlyout(
     if (pExistingFlyout)
     {
         IFC(pExistingFlyout->QueryInterface(IID_PPV_ARGS(&spDatePickerFlyout)));
-        static_cast<xaml_controls::DatePickerFlyout*>(spDatePickerFlyout.Get())->RefreshGlobalizationOnNextOpen();
+        if (!static_cast<xaml_controls::DatePickerFlyout*>(spDatePickerFlyout.Get())->CanReuseForPicker())
+        {
+            spDatePickerFlyout.Reset();
+        }
     }
-    else
+    reused = spDatePickerFlyout != nullptr;
+    if (!reused)
     {
         IFC(wrl::MakeAndInitialize<xaml_controls::DatePickerFlyout>(&spDatePickerFlyout));
     }
+    static_cast<xaml_controls::DatePickerFlyout*>(spDatePickerFlyout.Get())->PrepareForPicker(reused);
     IFC(spDatePickerFlyout.As(&spDatePickerFlyoutAsDO));
     IFC(spDatePickerFlyout.As(&spFlyoutBase));
 
@@ -119,6 +125,7 @@ XamlControlsPrepareTimePickerFlyout(
 
     *ppFlyout = nullptr;
     wrl::ComPtr<xaml_controls::ITimePicker> spTimePicker;
+    bool reused = false;
 
     wrl::ComPtr<xaml_controls::ITimePickerFlyout> spTimePickerFlyout;
     wrl::ComPtr<xaml::IDependencyObject> spTimePickerFlyoutAsDO;
@@ -145,12 +152,17 @@ XamlControlsPrepareTimePickerFlyout(
     if (pExistingFlyout)
     {
         IFC(pExistingFlyout->QueryInterface(IID_PPV_ARGS(&spTimePickerFlyout)));
-        static_cast<xaml_controls::TimePickerFlyout*>(spTimePickerFlyout.Get())->RefreshGlobalizationOnNextOpen();
+        if (!static_cast<xaml_controls::TimePickerFlyout*>(spTimePickerFlyout.Get())->CanReuseForPicker())
+        {
+            spTimePickerFlyout.Reset();
+        }
     }
-    else
+    reused = spTimePickerFlyout != nullptr;
+    if (!reused)
     {
         IFC(wrl::MakeAndInitialize<xaml_controls::TimePickerFlyout>(&spTimePickerFlyout));
     }
+    static_cast<xaml_controls::TimePickerFlyout*>(spTimePickerFlyout.Get())->PrepareForPicker(reused);
     IFC(spTimePickerFlyout.As(&spTimePickerFlyoutAsDO));
     IFC(spTimePickerFlyout.As(&spFlyoutBase));
 
