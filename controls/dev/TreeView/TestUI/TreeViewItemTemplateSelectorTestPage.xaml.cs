@@ -29,6 +29,18 @@ namespace MUXControlsTestApp
         public System.Collections.ObjectModel.ObservableCollection<object> Children { get; } = new System.Collections.ObjectModel.ObservableCollection<object>();
     }
 
+    // Item types for the x:Bind templates XBindGroupTemplate and XBindMemberTemplate.
+    public partial class XBindGroup
+    {
+        public string GroupName { get; set; }
+        public System.Collections.ObjectModel.ObservableCollection<object> Children { get; } = new System.Collections.ObjectModel.ObservableCollection<object>();
+    }
+
+    public partial class XBindMember
+    {
+        public string MemberName { get; set; }
+    }
+
     // Picks XBindNodeATemplate or XBindNodeBTemplate from the item's type.
     public partial class XBindNodeTemplateSelector : DataTemplateSelector
     {

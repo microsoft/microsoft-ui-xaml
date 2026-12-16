@@ -65,6 +65,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
         protected override DataTemplate SelectTemplateCore(object item)
         {
+            if (item is XBindGroup) return GroupTemplate;
+            if (item is XBindMember) return MemberTemplate;
             var source = item as TreeViewItemSource;
             if (source == null) return null;
             return source.Content.StartsWith("Group") ? GroupTemplate : MemberTemplate;
@@ -4901,27 +4903,55 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void TreeViewTemplateSelectorWithTreeViewItemRootsSurvivesRapidScrolling()
         {
+            VerifyGroupMemberTemplatesSurviveRapidScrolling(useXBind: false);
+        }
+
+        // Scenario: Same as above with the issue's compiled x:Bind templates (x:DataType XBindGroup / XBindMember,
+        //   TreeViewItem roots binding ItemsSource/Content with x:Bind, member Height 40).
+        // Expected: no exception from the templates' compiled bindings, and every realized container matches its item.
+        // Failure means: a Group template's root was reused for a member (or the reverse) and its compiled bindings ran
+        //   against the wrong item type: the x:Bind SetDataRoot crash of GitHub #10248.
+        [TestMethod]
+        public void TreeViewTemplateSelectorWithXBindTreeViewItemRootsSurvivesRapidScrolling()
+        {
+            VerifyGroupMemberTemplatesSurviveRapidScrolling(useXBind: true);
+        }
+
+        private void VerifyGroupMemberTemplatesSurviveRapidScrolling(bool useXBind)
+        {
             const int groupCount = 7;
             const int membersPerGroup = 20;
             TreeViewList listControl = null;
+            Func<object, string> contentOf = (item) =>
+                item is XBindGroup g ? g.GroupName : item is XBindMember m ? m.MemberName : ((TreeViewItemSource)item).Content;
+            var unhandled = new List<string>();
+            Microsoft.UI.Xaml.UnhandledExceptionEventHandler onUnhandled = (s, e) => { lock (unhandled) { unhandled.Add(e.Exception.ToString()); } e.Handled = true; };
 
             RunOnUIThread.Execute(() =>
             {
+                Application.Current.UnhandledException += onUnhandled;
                 Func<string, string, DataTemplate> makeTemplate = (tag, extra) => (DataTemplate)XamlReader.Load(
                     $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
                            <TreeViewItem Tag='{tag}' Content='{{Binding Content}}' {extra}/>
                        </DataTemplate>");
 
-                var groups = new ObservableCollection<TreeViewItemSource>();
+                var groups = new ObservableCollection<object>();
                 for (int g = 0; g < groupCount; g++)
                 {
-                    var group = new TreeViewItemSource() { Content = $"Group {g}", Children = new ObservableCollection<TreeViewItemSource>() };
-                    for (int m = 0; m < membersPerGroup; m++)
+                    if (useXBind)
                     {
-                        group.Children.Add(new TreeViewItemSource() { Content = $"Member {g}.{m}" });
+                        var group = new XBindGroup() { GroupName = $"Group {g}" };
+                        for (int m = 0; m < membersPerGroup; m++) group.Children.Add(new XBindMember() { MemberName = $"Member {g}.{m}" });
+                        groups.Add(group);
                     }
-                    groups.Add(group);
+                    else
+                    {
+                        var group = new TreeViewItemSource() { Content = $"Group {g}", Children = new ObservableCollection<TreeViewItemSource>() };
+                        for (int m = 0; m < membersPerGroup; m++) group.Children.Add(new TreeViewItemSource() { Content = $"Member {g}.{m}" });
+                        groups.Add(group);
+                    }
                 }
+                var resources = useXBind ? new TreeViewItemTemplateSelectorTestPage().Resources : null;
 
                 var containerStyle = new Style(typeof(TreeViewItem));
                 containerStyle.Setters.Add(new Setter(TreeViewItem.IsExpandedProperty, true));
@@ -4931,8 +4961,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Height = 500,
                     ItemContainerStyle = containerStyle,
                     ItemTemplateSelector = new TreeViewGroupMemberTemplateSelector() {
-                        GroupTemplate = makeTemplate("Group", "ItemsSource='{Binding Children}'"),
-                        MemberTemplate = makeTemplate("Member", "Height='40'")
+                        GroupTemplate = useXBind ? (DataTemplate)resources["XBindGroupTemplate"] : makeTemplate("Group", "ItemsSource='{Binding Children}'"),
+                        MemberTemplate = useXBind ? (DataTemplate)resources["XBindMemberTemplate"] : makeTemplate("Member", "Height='40'")
                     },
                     ItemsSource = groups
                 };
@@ -4946,6 +4976,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 RunOnUIThread.Execute(() =>
                 {
+                    lock (unhandled)
+                    {
+                        Verify.AreEqual(0, unhandled.Count, $"{step}: no exception from the item templates' bindings: {string.Join(" | ", unhandled)}");
+                    }
                     Verify.AreEqual(groupCount * (membersPerGroup + 1), listControl.Items.Count, $"{step}: all groups are expanded");
                     int realizedCount = 0;
                     for (int i = 0; i < listControl.Items.Count; i++)
@@ -4954,11 +4988,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         if (container == null) continue;
                         realizedCount++;
 
-                        var item = (TreeViewItemSource)listControl.Items[i];
-                        var expectedTag = item.Content.StartsWith("Group") ? "Group" : "Member";
+                        var content = contentOf(listControl.Items[i]);
+                        var expectedTag = content.StartsWith("Group") ? "Group" : "Member";
                         Verify.AreEqual(expectedTag, container.Tag as string,
-                            $"{step}: the container of item '{item.Content}' (index {i}) must come from the {expectedTag} template");
-                        Verify.AreEqual(item.Content, container.Content as string, $"{step}: content of item at index {i}");
+                            $"{step}: the container of item '{content}' (index {i}) must come from the {expectedTag} template");
+                        Verify.AreEqual(content, container.Content as string, $"{step}: content of item at index {i}");
                     }
                     Verify.IsGreaterThan(realizedCount, 0, $"{step}: some containers are realized");
                 });
@@ -4984,20 +5018,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
             };
 
-            verifyRealizedContainers("initial");
-            // Like dragging the scrollbar thumb: down and up in eighths of the scrollable height, then jumps between the ends.
-            for (int pass = 1; pass <= 4; pass++)
+            try
             {
-                for (int k = 1; k <= 8; k++)
+                verifyRealizedContainers("initial");
+                // Like dragging the scrollbar thumb: down and up in eighths of the scrollable height, then jumps between the ends.
+                for (int pass = 1; pass <= 4; pass++)
                 {
-                    scrollTo((sv) => sv.ScrollableHeight * k / 8, $"pass {pass}: after dragging down to {k}/8");
+                    for (int k = 1; k <= 8; k++)
+                    {
+                        scrollTo((sv) => sv.ScrollableHeight * k / 8, $"pass {pass}: after dragging down to {k}/8");
+                    }
+                    for (int k = 7; k >= 0; k--)
+                    {
+                        scrollTo((sv) => sv.ScrollableHeight * k / 8, $"pass {pass}: after dragging up to {k}/8");
+                    }
+                    scrollTo((sv) => sv.ScrollableHeight, $"pass {pass}: after jumping to the bottom");
+                    scrollTo((sv) => 0, $"pass {pass}: after jumping to the top");
                 }
-                for (int k = 7; k >= 0; k--)
-                {
-                    scrollTo((sv) => sv.ScrollableHeight * k / 8, $"pass {pass}: after dragging up to {k}/8");
-                }
-                scrollTo((sv) => sv.ScrollableHeight, $"pass {pass}: after jumping to the bottom");
-                scrollTo((sv) => 0, $"pass {pass}: after jumping to the top");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => { Application.Current.UnhandledException -= onUnhandled; });
             }
         }
 

@@ -50,6 +50,12 @@
             <DataTemplate x:Key="XBindNodeBTemplate" x:DataType="local:XBindNodeB">
                 <muxcontrols:TreeViewItem Tag="B" ItemsSource="{x:Bind Children}" Content="{x:Bind NameB}"/>
             </DataTemplate>
+            <DataTemplate x:Key="XBindGroupTemplate" x:DataType="local:XBindGroup">
+                <muxcontrols:TreeViewItem Tag="Group" ItemsSource="{x:Bind Children}" Content="{x:Bind GroupName}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="XBindMemberTemplate" x:DataType="local:XBindMember">
+                <muxcontrols:TreeViewItem Tag="Member" Height="40" Content="{x:Bind MemberName}"/>
+            </DataTemplate>
         </ResourceDictionary>
     </Page.Resources>
 
