@@ -5,10 +5,12 @@
 
 #include "BrushParams.h"
 #include <optional>
+#include <utility>
 #include <fwd/windows.ui.composition.h>
 
 class HWTexture;
 class CBrush;
+class CCoreServices;
 class CSolidColorBrush;
 class CLinearGradientBrush;
 class CUIElement;
@@ -22,7 +24,6 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
 
 struct SolidColorBrushTransitionState
 {
-    // Allow only the default constructor. This struct will be constructed in-place in a map.
     SolidColorBrushTransitionState(
         const CSolidColorBrush* brush,
         const CUIElement* element,
@@ -37,12 +38,12 @@ struct SolidColorBrushTransitionState
         , m_toColor({0,0,0,0})
     { }
     ~SolidColorBrushTransitionState();
+    void ResetScopedBatch();
 
     // Block copy construction
     SolidColorBrushTransitionState(const SolidColorBrushTransitionState&) = delete;
     SolidColorBrushTransitionState& operator=(const SolidColorBrushTransitionState&) = delete;
 
-    // Assignment ctor
     SolidColorBrushTransitionState(SolidColorBrushTransitionState&& other) noexcept
         : m_xamlBrush(std::move(other.m_xamlBrush))
         , m_element(std::move(other.m_element))
@@ -51,15 +52,15 @@ struct SolidColorBrushTransitionState
         , m_duration(std::move(other.m_duration))
         , m_wucBrush(std::move(other.m_wucBrush))
         , m_wucScopedBatch(std::move(other.m_wucScopedBatch))
-        , m_wucCompletedEventToken(std::move(other.m_wucCompletedEventToken))
+        , m_wucCompletedEventToken(std::exchange(other.m_wucCompletedEventToken, {}))
+        , m_coreNoRef(other.m_coreNoRef)
         , m_toColor(std::move(other.m_toColor))
-    {
-        other.m_wucCompletedEventToken = {0};
-    }
+    {}
 
     // Assignment
     SolidColorBrushTransitionState& operator=(SolidColorBrushTransitionState&& other) noexcept
     {
+        ResetScopedBatch();
         m_xamlBrush = std::move(other.m_xamlBrush);
         m_element = std::move(other.m_element);
         m_brushProperty = std::move(other.m_brushProperty);
@@ -67,10 +68,9 @@ struct SolidColorBrushTransitionState
         m_duration = std::move(other.m_duration);
         m_wucBrush = std::move(other.m_wucBrush);
         m_wucScopedBatch = std::move(other.m_wucScopedBatch);
-        m_wucCompletedEventToken = std::move(other.m_wucCompletedEventToken);
+        m_wucCompletedEventToken = std::exchange(other.m_wucCompletedEventToken, {});
+        m_coreNoRef = other.m_coreNoRef;
         m_toColor = std::move(other.m_toColor);
-
-        other.m_wucCompletedEventToken = {0};
 
         return *this;
     }
@@ -86,6 +86,8 @@ struct SolidColorBrushTransitionState
     wrl::ComPtr<WUComp::ICompositionColorBrush> m_wucBrush;
     wrl::ComPtr<WUComp::ICompositionScopedBatch> m_wucScopedBatch;
     EventRegistrationToken m_wucCompletedEventToken = {0};
+    // The core whose active count belongs to this batch; do not look it up on a tearing-down element.
+    CCoreServices* m_coreNoRef{};
 
     // When the transition completes, we want to revert m_wucBrush back to a static color as opposed to an animation
     // that's holding a final value. This field is set when we generate the CompositionColorBrush with the brush
@@ -275,7 +277,7 @@ private:
     containers::vector_map<DropShadowRecipe, wrl::ComPtr<WUComp::ICompositionBrush>> m_dropShadowBrushCache;
     wrl::ComPtr<ID2D1Factory1> m_dropShadowD2DFactory;
 
-    // Used for SolidColorBrush transitions
+    // Sorted by element address; transitions for the same element retain insertion order.
     //
     // Normally a Xaml SCB corresponds to a single WUC color brush, but with SCB transitions this is no longer the
     // case. A red Xaml SCB can contain multiple WUC color brushes - one that's transitioning from blue to red,

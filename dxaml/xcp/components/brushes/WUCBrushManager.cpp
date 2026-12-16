@@ -21,14 +21,35 @@
 #include "SharedTransitionAnimations.h"
 #include "DropShadowRecipe.h"
 
+namespace
+{
+    auto TransitionsForElement(std::vector<SolidColorBrushTransitionState>& transitions, const CUIElement* element)
+    {
+        auto first = std::lower_bound(transitions.begin(), transitions.end(), element, [](const auto& transition, const auto* key)
+        {
+            return std::less<const CUIElement*>{}(transition.m_element, key);
+        });
+        auto last = std::find_if(first, transitions.end(), [element](const auto& transition) { return transition.m_element != element; });
+        return std::make_pair(first, last);
+    }
+}
+
 SolidColorBrushTransitionState::~SolidColorBrushTransitionState()
 {
-    // Unsubscribe to the completed event if we're still subscribed. This relies on this struct living only in the
-    // brush map, which is enforced by blocking the copy operation.
-    if (m_wucCompletedEventToken.value)
+    ResetScopedBatch();
+}
+
+void SolidColorBrushTransitionState::ResetScopedBatch()
+{
+    if (m_wucScopedBatch)
     {
-        ASSERT(m_wucScopedBatch != nullptr);
-        IFCFAILFAST(m_wucScopedBatch->remove_Completed(m_wucCompletedEventToken));
+        if (m_wucCompletedEventToken.value)
+        {
+            IFCFAILFAST(m_wucScopedBatch->remove_Completed(m_wucCompletedEventToken));
+            m_wucCompletedEventToken = {};
+        }
+        m_wucScopedBatch.Reset();
+        m_coreNoRef->DecrementActiveBrushTransitionCount();
     }
 }
 
@@ -418,10 +439,11 @@ wrl::ComPtr<WUComp::ICompositionBrush> WUCBrushManager::GetColorBrush(_In_ CSoli
         // Look for an entry for this element/property combination in our map. If we found one, then it was set up previously
         // as a SolidColorBrush transition. If we didn't find one, then there was no SCB transition, and we should use the
         // default WUC color brush.
-        for (auto& transition : *m_wucColorBrushTransitions)
+        const auto [first, last] = TransitionsForElement(*m_wucColorBrushTransitions, brushParams.m_element);
+        for (auto it = first; it != last; ++it)
         {
+            auto& transition = *it;
             if (transition.m_xamlBrush == xamlBrush
-                && transition.m_element == brushParams.m_element
                 && transition.m_brushProperty == brushParams.m_brushProperty)
             {
                 if (transition.m_wucBrush == nullptr)
@@ -454,8 +476,8 @@ wrl::ComPtr<WUComp::ICompositionBrush> WUCBrushManager::GetColorBrush(_In_ CSoli
                     IFCFAILFAST(brushICO->StartAnimation(wrl_wrappers::HStringReference(ExpressionHelper::sc_propertyName_Color).Get(), brushAnimation));
                     scopedBatch->End();
 
-                    CCoreServices* context = transition.m_element->GetContext();
-                    context->IncrementActiveBrushTransitionCount();
+                    transition.m_coreNoRef = transition.m_element->GetContext();
+                    transition.m_coreNoRef->IncrementActiveBrushTransitionCount();
 
                     // Make a copy of the shared pointer to the current transitions vector, and capture that by value.
                     // That will ensure the vector stays alive in the meantime.
@@ -520,9 +542,10 @@ void WUCBrushManager::SetUpBrushTransitionIfAllowed(
     ElementBrushProperty elementBrushProperty,
     const CBrushTransition& brushTransition)
 {
-    if (!element.IsInPCScene())
+    if (!element.MayHaveRenderedContent())
     {
-        // There is no rendered brush to transition from, including after leaving the scene.
+        // Both primary and secondary LTE walks initialize property render data on every visited
+        // element. A descendant drawn only by a secondary LTE need not be in the primary PC scene.
         CleanUpBrushTransition(element, elementBrushProperty);
         return;
     }
@@ -558,8 +581,10 @@ void WUCBrushManager::SetUpBrushTransitionIfAllowedHelper(
         && oldBrushIsNullOrStatic
         && !newBrush->IsEffectiveValueInSparseStorage(KnownPropertyIndex::SolidColorBrush_ColorAnimation))
     {
-        for (auto& transition : *m_wucColorBrushTransitions)
+        const auto [first, last] = TransitionsForElement(*m_wucColorBrushTransitions, &element);
+        for (auto it = first; it != last; ++it)
         {
+            auto& transition = *it;
             // Look for hand off scenarios. One example of hand off is when a green brush is changed to a yellow
             // brush, then while that animation is still in progress, it gets changed to a red brush.
             //
@@ -568,7 +593,6 @@ void WUCBrushManager::SetUpBrushTransitionIfAllowedHelper(
             // brush of the second transition (i.e. yellow). We want to reuse the WUC color brush and put a new
             // animation on it that goes to the new color (i.e. red).
             if (transition.m_xamlBrush == oldBrush
-                && transition.m_element == &element
                 && transition.m_brushProperty == elementBrushProperty)
             {
                 transition.m_xamlBrush = newBrush;
@@ -584,13 +608,7 @@ void WUCBrushManager::SetUpBrushTransitionIfAllowedHelper(
                     // Note that this doesn't stop the currently playing animation.
                     // Also note that if there's a completed event currently pending, we'll no-op when get to it because
                     // we won't be able to find the scoped batch in m_wucColorBrushTransitions anymore.
-                    ASSERT(transition.m_wucCompletedEventToken.value);
-                    IFCFAILFAST(transition.m_wucScopedBatch->remove_Completed(transition.m_wucCompletedEventToken));
-                    transition.m_wucCompletedEventToken = {0};
-                    transition.m_wucScopedBatch.Reset();
-
-                    CCoreServices* context = transition.m_element->GetContext();
-                    context->DecrementActiveBrushTransitionCount();
+                    transition.ResetScopedBatch();
 
                     // Remove the old start value. We don't want to explicitly specify the animation's value at time 0,
                     // because we want it to be the current animated value of the brush.
@@ -604,7 +622,7 @@ void WUCBrushManager::SetUpBrushTransitionIfAllowedHelper(
         // If the old brush exists, use its color. Otherwise fade in the new brush's color from transparent.
         XUINT32 oldRgb = oldBrush != nullptr ? oldBrush->m_rgb : (newBrush->m_rgb & 0x00ffffff);
 
-        m_wucColorBrushTransitions->emplace_back(newBrush, &element, elementBrushProperty, oldRgb, duration);
+        m_wucColorBrushTransitions->emplace(last, newBrush, &element, elementBrushProperty, oldRgb, duration);
     }
 }
 
@@ -612,22 +630,10 @@ void WUCBrushManager::CleanUpBrushTransition(
     const CUIElement& element,
     ElementBrushProperty elementBrushProperty)
 {
-    for (auto iterator = m_wucColorBrushTransitions->begin(); iterator != m_wucColorBrushTransitions->end(); iterator++)
-    {
-        if (iterator->m_element == &element
-            && iterator->m_brushProperty == elementBrushProperty)
-        {
-            // It's possible that the animation was set up but was never started. In those cases there won't be a scoped batch.
-            if (iterator->m_wucScopedBatch.Get())
-            {
-                CCoreServices* context = iterator->m_element->GetContext();
-                context->DecrementActiveBrushTransitionCount();
-            }
-
-            m_wucColorBrushTransitions->erase(iterator);
-            break;
-        }
-    }
+    auto& transitions = *m_wucColorBrushTransitions;
+    const auto [first, last] = TransitionsForElement(transitions, &element);
+    auto remove = std::remove_if(first, last, [elementBrushProperty](const auto& t) { return t.m_brushProperty == elementBrushProperty; });
+    transitions.erase(remove, last);
 }
 
 /* static */ void WUCBrushManager::OnBrushTransitionCompleted(std::shared_ptr<std::vector<SolidColorBrushTransitionState>> transitions, _In_ IInspectable* sender)
@@ -642,9 +648,6 @@ void WUCBrushManager::CleanUpBrushTransition(
             // Revert back to a static color. Otherwise the brush will still have an animated color that's holding its final value.
             iterator->m_wucBrush->put_Color(iterator->m_toColor);
 
-            CCoreServices* context = iterator->m_element->GetContext();
-            context->DecrementActiveBrushTransitionCount();
-
             transitions->erase(iterator);
             break;
         }
@@ -653,46 +656,19 @@ void WUCBrushManager::CleanUpBrushTransition(
 
 void WUCBrushManager::CleanUpBrushTransitions(const CUIElement& element)
 {
-    for (auto iterator = m_wucColorBrushTransitions->begin(); iterator != m_wucColorBrushTransitions->end(); /* manually advance */)
-    {
-        if (iterator->m_element == &element)
-        {
-            // It's possible that the animation was set up but was never started. In those cases there won't be a scoped batch.
-            if (iterator->m_wucScopedBatch.Get())
-            {
-                CCoreServices* context = iterator->m_element->GetContext();
-                context->DecrementActiveBrushTransitionCount();
-            }
-
-            m_wucColorBrushTransitions->erase(iterator);
-        }
-        else
-        {
-            ++iterator;
-        }
-    }
+    auto& transitions = *m_wucColorBrushTransitions;
+    const auto [first, last] = TransitionsForElement(transitions, &element);
+    transitions.erase(first, last);
 }
 
 bool WUCBrushManager::HasActiveBrushTransitions(_In_ const CUIElement* element)
 {
-    for (auto iterator = m_wucColorBrushTransitions->begin(); iterator != m_wucColorBrushTransitions->end(); ++iterator)
-    {
-        if (iterator->m_element == element)
-        {
-            return true;
-        }
-    }
-    return false;
+    const auto [first, last] = TransitionsForElement(*m_wucColorBrushTransitions, element);
+    return first != last;
 }
 
 bool WUCBrushManager::HasActiveBrushTransition(_In_ const CUIElement* element, ElementBrushProperty elementBrushProperty)
 {
-    for (auto iterator = m_wucColorBrushTransitions->begin(); iterator != m_wucColorBrushTransitions->end(); ++iterator)
-    {
-        if (iterator->m_element == element && iterator->m_brushProperty == elementBrushProperty)
-        {
-            return true;
-        }
-    }
-    return false;
+    const auto [first, last] = TransitionsForElement(*m_wucColorBrushTransitions, element);
+    return std::any_of(first, last, [elementBrushProperty](const auto& t) { return t.m_brushProperty == elementBrushProperty; });
 }
