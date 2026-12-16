@@ -178,7 +178,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         public bool HasCreateFromStringMethod { get; set; }
 
         // System.Decimal is not a WinRT type, so the framework has no converter for it; the generated
-        // C# type info parses the markup text instead.
+        // C# and VB type info parses the markup text instead.
         public bool IsDecimal { get { return _simpleTypeEntry.UnderlyingType.FullName == "System.Decimal"; } }
 
         public bool IsArray { get; set; }

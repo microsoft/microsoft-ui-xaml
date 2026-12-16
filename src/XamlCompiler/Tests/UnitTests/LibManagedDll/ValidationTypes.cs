@@ -108,6 +108,19 @@ namespace LibManagedDll
         public decimal? NullableDecimalProp { get; set; }
     }
 
+    // GH #10776 repro: a Control with a DependencyProperty registered as typeof(decimal).
+    public class DecimalControl : Control
+    {
+        public decimal DecimalValue
+        {
+            get { return (decimal)GetValue(DecimalValueProperty); }
+            set { SetValue(DecimalValueProperty, value); }
+        }
+
+        public static readonly Microsoft.UI.Xaml.DependencyProperty DecimalValueProperty =
+            Microsoft.UI.Xaml.DependencyProperty.Register(nameof(DecimalValue), typeof(decimal), typeof(DecimalControl), new Microsoft.UI.Xaml.PropertyMetadata(0m));
+    }
+
     [ContentPropertyAttribute(Name = "Something")]
     public class GoodCpaClass : Control
     {

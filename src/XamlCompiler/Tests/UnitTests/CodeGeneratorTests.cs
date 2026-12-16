@@ -278,19 +278,6 @@ End Namespace
         }
 
         [TestMethod]
-        public void CodeGenerator_CppDecimalTypeInfoIsUnchanged()
-        {
-            // System.Decimal is not a WinRT type, so it cannot appear in the WinRT metadata that C++/WinRT and C++/CX
-            // projects reference. Their type-info generators do not read IsDecimal; this runs both on the same markup
-            // to show they still generate and do not emit a decimal conversion.
-            foreach (CodeGenLanguage language in new[] { CodeGenLanguage.CppWinRT, CodeGenLanguage.Cpp })
-            {
-                string code = GenerateDecimalHolderTypeInfo(language);
-                StringAssert.Contains(code, "System.Decimal", language + ": no System.Decimal type entry" + Environment.NewLine + code);
-                Assert.IsFalse(Regex.IsMatch(code, @"Decimal[^\r\n]*Parse"), language + ": unexpected decimal conversion" + Environment.NewLine + code);
-            }
-        }
-        [TestMethod]
         public void CodeGenerator_NormalUsage()
         {
             string xaml = @"

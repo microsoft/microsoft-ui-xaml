@@ -577,6 +577,51 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CanAssignTextToDecimalDependencyProperty()
+        {
+            // GH #10776 as reported: <local:MyControl DecimalValue="10" /> on a typeof(decimal) DependencyProperty.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+    <Grid>
+        <dll:DecimalControl DecimalValue='10' />
+    </Grid>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+
+            string[] expectedErrors = { };
+            string result = _testHelper.MatchErrors(validator, expectedErrors, null);
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void CanAssignTextToDecimalSetterValue()
+        {
+            // GH #10776: a Style Setter value for a decimal DependencyProperty goes through the same text check.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+    <Page.Resources>
+        <Style TargetType='dll:DecimalControl' x:Key='maxStyle'>
+            <Setter Property='DecimalValue' Value='79228162514264337593543950335' />
+        </Style>
+    </Page.Resources>
+    <Grid>
+        <dll:DecimalControl Style='{StaticResource maxStyle}' />
+    </Grid>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+
+            string[] expectedErrors = { };
+            string result = _testHelper.MatchErrors(validator, expectedErrors, null);
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
         public void WMC0060_XamlValidationDictionaryKeyError()
         {
             string xaml = @"

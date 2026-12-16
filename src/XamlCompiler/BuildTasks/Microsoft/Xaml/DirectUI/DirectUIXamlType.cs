@@ -1337,7 +1337,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.DirectUI
             "System.Int64",
             "System.UInt32",
             "System.UInt64",
-            "System.Decimal",   // Converted by the generated C# XamlTypeInfo (CSharpTypeInfoPass2.tt), not by the framework.
+            "System.Decimal",   // Converted by the generated C# and VB XamlTypeInfo (*TypeInfoPass2.tt), not by the framework. Not a WinRT type, so C++ projects never see it.
             "System.EventHandler",
             "System.Type",
             "Windows.Foundation.Uri",
