@@ -4435,6 +4435,67 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             VerifyTemplateSelectorContainersMatchItemsWhileScrolling(rootIsTreeViewItemA: true, rootIsTreeViewItemB: false, useDerivedListControl: true);
         }
 
+        // Scenario: A derived TreeViewList returns false from IsItemItsOwnContainerOverride, opting out of using
+        //   TreeViewItem template roots as containers. Its selector returns two such templates, while
+        //   GetContainerForItemOverride supplies DerivedContainerTreeViewItem containers.
+        // Expected: both items get generated derived containers, with the selected TreeViewItem roots as content.
+        // Failure means: template-root matching bypassed IsItemItsOwnContainerOverride and supplied a template root
+        //   as the outer container even though the derived list explicitly rejected that use.
+        [TestMethod]
+        public void TreeViewTemplateSelectorTryToBreakIsItemItsOwnContainerOverride()
+        {
+            TreeViewList listControl = null;
+            RunOnUIThread.Execute(() =>
+            {
+                Func<string, DataTemplate> makeTemplate = (kind) => (DataTemplate)XamlReader.Load(
+                    $@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                           <TreeViewItem Tag='{kind}' Content='{{Binding Content}}'/>
+                       </DataTemplate>");
+                var resources = new TreeViewItemTemplateSelectorTestPage().Resources;
+                var treeView = new TreeView()
+                {
+                    Width = 400,
+                    Height = 400,
+                    Template = (ControlTemplate)resources["TreeViewWithNonContainerTemplateRootsTemplate"],
+                    ItemTemplateSelector = new TreeViewKindTemplateSelector()
+                    {
+                        TemplateA = makeTemplate("A"),
+                        TemplateB = makeTemplate("B")
+                    },
+                    ItemsSource = new ObservableCollection<TreeViewItemSource>()
+                    {
+                        new TreeViewItemSource() { Content = "A.0" },
+                        new TreeViewItemSource() { Content = "B.0" }
+                    }
+                };
+                Content = treeView;
+                Content.UpdateLayout();
+                listControl = VisualTreeUtils.FindVisualChildByName(treeView, "ListControl") as TreeViewList;
+                Verify.IsTrue(listControl is NonContainerTemplateRootTreeViewList,
+                    "the list opts out of treating template roots as containers");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(2, listControl.Items.Count);
+                for (int i = 0; i < listControl.Items.Count; i++)
+                {
+                    var item = (TreeViewItemSource)listControl.Items[i];
+                    var container = listControl.ContainerFromIndex(i) as TreeViewItem;
+                    Verify.IsNotNull(container, $"item {i} is realized");
+                    Verify.IsTrue(container is DerivedContainerTreeViewItem,
+                        $"item {i} must use GetContainerForItemOverride, not the rejected template root");
+                    Verify.IsNull(container.Tag, $"item {i}: the outer container is not the selected template root");
+                    var root = container.ContentTemplateRoot as TreeViewItem;
+                    Verify.IsNotNull(root, $"item {i}: the TreeViewItem template root is the container's content");
+                    Verify.AreEqual(item.Content.Substring(0, 1), root.Tag as string,
+                        $"item {i}: the selected template is applied inside the generated container");
+                    Verify.AreEqual(item.Content, root.Content as string, $"item {i}: the template shows its item");
+                }
+            });
+        }
+
         private void VerifyTemplateSelectorContainersMatchItemsWhileScrolling(bool rootIsTreeViewItemA, bool rootIsTreeViewItemB, bool useDerivedListControl = false)
         {
             Func<string, bool> rootIsTreeViewItem = (kind) => kind == "A" ? rootIsTreeViewItemA : rootIsTreeViewItemB;

@@ -41,6 +41,9 @@
             <ControlTemplate x:Key="TreeViewWithDerivedContainersTemplate" TargetType="muxcontrols:TreeView">
                 <local:DerivedContainerTreeViewList x:Name="ListControl" ItemTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
             </ControlTemplate>
+            <ControlTemplate x:Key="TreeViewWithNonContainerTemplateRootsTemplate" TargetType="muxcontrols:TreeView">
+                <local:NonContainerTemplateRootTreeViewList x:Name="ListControl" ItemTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
+            </ControlTemplate>
             <Style x:Key="DerivedContainerTreeViewItemStyle" TargetType="local:DerivedContainerTreeViewItem"/>
 
             <!-- Not used by this page. Compiled x:Bind templates with a TreeViewItem root for the TreeView API tests. -->

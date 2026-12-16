@@ -73,6 +73,14 @@ namespace MUXControlsTestApp
         }
     }
 
+    public partial class NonContainerTemplateRootTreeViewList : DerivedContainerTreeViewList
+    {
+        protected override bool IsItemItsOwnContainerOverride(object item)
+        {
+            return false;
+        }
+    }
+
     public partial class TreeViewItemTemplateSelector : DataTemplateSelector
     {
         public DataTemplate Template1 { get; set; }
