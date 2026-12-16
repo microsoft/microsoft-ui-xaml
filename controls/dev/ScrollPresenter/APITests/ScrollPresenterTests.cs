@@ -998,7 +998,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies the Scale animation is started on the ScrollPresenter.Content once the zoom factor can differ from 1: ZoomMode set to Enabled, MaxZoomFactor below 1 or MinZoomFactor above 1, after the ScrollPresenter loaded (GH #10974).")]
+        [TestProperty("Description", "Verifies the Scale animation is started on the ScrollPresenter.Content once the zoom factor can differ from 1: ZoomMode set to Enabled before or after loading, MaxZoomFactor below 1 or MinZoomFactor above 1 after loading (GH #10974).")]
         public void ScaleAnimationStartsWhenZoomBecomesPossible()
         {
             if (!PlatformConfiguration.IsDebugBuildConfiguration())
@@ -1007,7 +1007,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 return;
             }
 
-            foreach (string zoomChange in new string[] { "ZoomMode=Enabled", "MaxZoomFactor=0.5", "MinZoomFactor=2" })
+            foreach (string zoomChange in new string[] { "ZoomMode=Enabled before load", "ZoomMode=Enabled", "MaxZoomFactor=0.5", "MinZoomFactor=2" })
             {
                 Log.Comment("Zoom change: " + zoomChange);
 
@@ -1026,6 +1026,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         scrollPresenter = new ScrollPresenter();
 
                         SetupDefaultUI(scrollPresenter, rectangleScrollPresenterContent, scrollPresenterLoadedEvent, setAsContentRoot: false);
+                        if (zoomChange == "ZoomMode=Enabled before load")
+                        {
+                            scrollPresenter.ZoomMode = ScrollingZoomMode.Enabled;
+                        }
                         scrollPresenterTestHooksHelper.ResetExpressionAnimationStatusChanges(scrollPresenter);
                         Content = scrollPresenter;
                     });
@@ -1037,6 +1041,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     {
                         switch (zoomChange)
                         {
+                            case "ZoomMode=Enabled before load":
+                                break;
                             case "ZoomMode=Enabled":
                                 scrollPresenter.ZoomMode = ScrollingZoomMode.Enabled;
                                 break;
