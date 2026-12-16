@@ -42,6 +42,14 @@
                 <local:DerivedContainerTreeViewList x:Name="ListControl" ItemTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
             </ControlTemplate>
             <Style x:Key="DerivedContainerTreeViewItemStyle" TargetType="local:DerivedContainerTreeViewItem"/>
+
+            <!-- Not used by this page. Compiled x:Bind templates with a TreeViewItem root for the TreeView API tests. -->
+            <DataTemplate x:Key="XBindNodeATemplate" x:DataType="local:XBindNodeA">
+                <muxcontrols:TreeViewItem Tag="A" ItemsSource="{x:Bind Children}" Content="{x:Bind NameA}"/>
+            </DataTemplate>
+            <DataTemplate x:Key="XBindNodeBTemplate" x:DataType="local:XBindNodeB">
+                <muxcontrols:TreeViewItem Tag="B" ItemsSource="{x:Bind Children}" Content="{x:Bind NameB}"/>
+            </DataTemplate>
         </ResourceDictionary>
     </Page.Resources>
 

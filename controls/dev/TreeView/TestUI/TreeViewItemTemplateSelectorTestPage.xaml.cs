@@ -16,6 +16,36 @@ namespace MUXControlsTestApp
         }
     }
 
+    // Item types for the x:Bind templates XBindNodeATemplate and XBindNodeBTemplate.
+    public partial class XBindNodeA
+    {
+        public string NameA { get; set; }
+        public System.Collections.ObjectModel.ObservableCollection<object> Children { get; } = new System.Collections.ObjectModel.ObservableCollection<object>();
+    }
+
+    public partial class XBindNodeB
+    {
+        public string NameB { get; set; }
+        public System.Collections.ObjectModel.ObservableCollection<object> Children { get; } = new System.Collections.ObjectModel.ObservableCollection<object>();
+    }
+
+    // Picks XBindNodeATemplate or XBindNodeBTemplate from the item's type.
+    public partial class XBindNodeTemplateSelector : DataTemplateSelector
+    {
+        public DataTemplate TemplateA { get; set; }
+        public DataTemplate TemplateB { get; set; }
+
+        protected override DataTemplate SelectTemplateCore(object item)
+        {
+            return item is XBindNodeB ? TemplateB : TemplateA;
+        }
+
+        protected override DataTemplate SelectTemplateCore(object item, DependencyObject container)
+        {
+            return SelectTemplateCore(item);
+        }
+    }
+
     // A TreeViewItem subclass created by DerivedContainerTreeViewList, so tests can check which code created a container.
     public partial class DerivedContainerTreeViewItem : TreeViewItem
     {
