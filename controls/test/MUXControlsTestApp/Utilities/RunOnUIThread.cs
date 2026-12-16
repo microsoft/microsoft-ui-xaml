@@ -93,6 +93,7 @@ namespace MUXControlsTestApp.Utilities
             }
         }
 
+        // Call either overload off the UI thread so it can raise CompositionTarget.Rendering.
         public static void WaitForTick() => WaitForTick(Timeout.Infinite);
 
         public static bool WaitForTick(int timeoutInMilliseconds)
