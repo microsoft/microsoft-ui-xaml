@@ -115,8 +115,9 @@ private:
     // clamped value here, so it stays clamped.
     double m_uncoercedValue{ std::numeric_limits<double>::quiet_NaN() };
 
-    // The text UpdateTextToValue last put in the TextBox, used to tell a user edit from re-validating unchanged text.
-    std::wstring m_lastFormattedText{};
+    // The exact text UpdateTextToValue last put in the TextBox, used to tell a user edit (including added whitespace)
+    // from re-validating unchanged text.
+    winrt::hstring m_lastFormattedText{};
 
     winrt::SignificantDigitsNumberRounder m_displayRounder{};
 
