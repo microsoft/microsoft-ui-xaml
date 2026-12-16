@@ -36,7 +36,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
     // feature-gated ("...Feature_...") projection interfaces are excluded because they are only implemented when
     // their feature is enabled.
     [TestClass]
-    public class GeneratedApiSurfaceSweepTests : XamlTestsBase
+    public partial class GeneratedApiSurfaceSweepTests : XamlTestsBase
     {
         private const string PresentationXmlns = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         private const string XamlXmlns = "http://schemas.microsoft.com/winfx/2006/xaml";

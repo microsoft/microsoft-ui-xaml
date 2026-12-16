@@ -34,6 +34,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 L"inserts the popup's visuals under that root; closing it reports WucVisualRootCleared for the same island and "
                 L"WucVisualChildrenCleared/WucVisualChildRemoved only for visuals of the popup's tree.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ContentChildInsertAndHandOffVisualEventsAreTraced)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"With the XAML profiler provider enabled, clearing a ContentControl's content reports ContentChanged with no new "
+                L"content and peer handle 0; the Border and Grid of a control template enter the tree with peer handle 0 while the "
+                L"control reports its peer; realizing an x:Load element reports one ChildInserted at its index; and the first "
+                L"GetElementVisual of an element reports one ContainerVisual GraphicsResourceCreated, a second call none.")
+        END_TEST_METHOD()
     };
 
 } } } } } } }

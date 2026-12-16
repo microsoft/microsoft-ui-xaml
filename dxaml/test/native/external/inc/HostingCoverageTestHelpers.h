@@ -83,6 +83,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
+    // Runs one cleanup step on the UI thread. A failure is logged and does not escape, so that the following cleanup
+    // steps still run.
+    inline void RunCleanupStepOnUIThread(const std::function<void()>& step) noexcept
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                const HRESULT hr = CallAndGetHResult(step);
+                if (FAILED(hr))
+                {
+                    LOG_OUTPUT(L"A cleanup step failed on the UI thread: 0x%08X", hr);
+                }
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Running a cleanup step on the UI thread failed.");
+        }
+    }
+
     inline HWND GetWindowHandle(xaml::Window^ window)
     {
         Microsoft::WRL::ComPtr<IWindowNative> windowNative;

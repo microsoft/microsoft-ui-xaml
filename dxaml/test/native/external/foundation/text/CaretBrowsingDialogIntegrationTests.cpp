@@ -417,4 +417,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ClickDialogButtonAndWaitForClose(scene, info.dialog, L"SecondaryButton");
     }
 
+    void CaretBrowsingDialogIntegrationTests::VerifyF7WithUnlinkedRichTextBlockOverflowShowsDialog()
+    {
+        TestCleanupWrapper cleanup;
+        auto guard = MakeCaretBrowsingGuard();
+        auto scene = LoadScene(
+            L"<RichTextBlockOverflow/>"
+            L"<TextBlock x:Name='text' Text='Selectable' IsTextSelectionEnabled='True'/>");
+
+        // The search for selectable text visits the overflow, which has no RichTextBlock linked to it.
+        auto info = PressF7(scene, true);
+        if (!info.dialog) { return; }
+        VERIFY_ARE_EQUAL(3, info.contentChildren);
+        ClickDialogButtonAndWaitForClose(scene, info.dialog, L"SecondaryButton");
+    }
+
 }}}}}}

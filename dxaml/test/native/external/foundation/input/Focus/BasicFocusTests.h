@@ -190,6 +190,56 @@ namespace Microsoft::UI::Xaml::Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Verify the correct element gets focus after the focused element leaves the tree.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(LegacyNoRootFocusApisSearchHiddenCoreWindowRoot)
+                TEST_METHOD_PROPERTY(L"Description", L"In islands, the XamlRoot-less GetFocusedElement/FindFirstFocusableElement(null)/FindLastFocusableElement(null) succeed and return null, while the XamlRoot/scope overloads return the focused, first and last elements.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TryMoveFocusAsyncWithoutOptionsFailsInIslands)
+                TEST_METHOD_PROPERTY(L"Description", L"In islands, TryMoveFocusAsync(direction) and TryMoveFocus(direction) without options fail with E_UNEXPECTED without raising GettingFocus or moving focus; TryMoveFocus with SearchRoot=XamlRoot.Content moves focus.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(FocusApisRejectDirectionForNonRootSearchRoot)
+                TEST_METHOD_PROPERTY(L"Description", L"FindNextElement/TryMoveFocus reject Next/Previous/None with E_INVALIDARG when SearchRoot is not XamlRoot.Content, and FindNextElement rejects None even with XamlRoot.Content; root and inner-scope controls return the expected elements.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(CollapsingFocusedElementMovesFocusToNextOrFirstElement)
+                TEST_METHOD_PROPERTY(L"Description", L"Collapsing a focused button proposes the next button; collapsing the last one proposes the control hosting the first focusable Hyperlink, and a FocusedElementRemoved redirect to that Hyperlink focuses it with the original FocusState.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TabCyclesWhenFocusedElementIsCycleScope)
+                TEST_METHOD_PROPERTY(L"Description", L"Tab on the last tab stop keeps focus on it when that element itself has TabFocusNavigation=Cycle; with Local, Tab leaves it and wraps to the first button.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ShiftTabCyclesInsideFocusableCycleContainer)
+                TEST_METHOD_PROPERTY(L"Description", L"Shift+Tab from the first child of a focusable TabFocusNavigation=Cycle container moves to its last child; with Local, it moves to the container itself.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(RedirectToNonInteractionFocusableCancelsPointerFocus)
+                TEST_METHOD_PROPERTY(L"Description", L"A GettingFocus redirect to an AllowFocusOnInteraction=False element cancels a Pointer focus change, while the same redirect with Keyboard state, or to an interaction-focusable element with Pointer state, moves focus.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(WindowRefocusWithGamepadLastInputUsesKeyboardState)
+                TEST_METHOD_PROPERTY(L"Description", L"When the window regains focus with nothing focused, the first focusable element gets initial focus with GettingFocus state Keyboard if the last input was gamepad, and Programmatic (coerced to Pointer) if it was mouse.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(OnceModeRootIsSingleTabStopThroughInnerPanel)
+                TEST_METHOD_PROPERTY(L"Description", L"With TabFocusNavigation=Once on the island content and the buttons inside a plain inner StackPanel, FindNextElement(Next) from the first button and FindNextElement(Previous) from the last button with SearchRoot=XamlRoot.Content return that same button, without moving focus; with the default navigation they return the other button.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(LosingFocusHandlerCanMoveFocusDuringWindowDeactivation)
+                TEST_METHOD_PROPERTY(L"Description", L"When the window loses focus, the focused element gets one LosingFocus with no new element and the Unfocused state; if its handler focuses another element, that Focus call succeeds, the deactivation LostFocus is raised on the newly focused element and it stays focused while the original element is unfocused; without the handler change LostFocus is raised on the original element, which stays focused.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
         private:
             Platform::String^ GetPathToFiles() const;
             void CheckFocusStatusForAllControls(

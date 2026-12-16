@@ -65,6 +65,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(CtrlWheelOverHubZoomsOutFromClosestSectionHeader)
             TEST_METHOD_PROPERTY(L"Description", L"Ctrl+wheel over a section of a Hub used as SemanticZoom.ZoomedInView zooms out and reports that section's header as the destination item (the Hub provides no source item).")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ArrowKeysSkipSectionWithoutHeader)
+            TEST_METHOD_PROPERTY(L"Description", L"In a horizontal Hub, Right from the first section's header skips a section without a header and focuses the third section's header; Left from there skips it again back to the first.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DefaultSectionIndexOutOfRangeFailsPanelLoad)
+            TEST_METHOD_PROPERTY(L"Description", L"A Hub whose DefaultSectionIndex is not smaller than its section count loads without scrolling or moving focus to any section; only the E_INVALIDARG its panel load reports is handled and its count logged, because whether it reaches Application.UnhandledException depends on the test host; any other unhandled error fails the test.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
