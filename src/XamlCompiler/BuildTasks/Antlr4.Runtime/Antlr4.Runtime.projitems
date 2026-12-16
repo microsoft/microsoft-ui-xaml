@@ -190,7 +190,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)Vocabulary.cs" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)Antlr4Runtime.bp" />
     <None Include="$(MSBuildThisFileDirectory)Tree\Xpath\XPathLexer.g4" />
     <None Include="$(MSBuildThisFileDirectory)Tree\Xpath\XPathLexer.tokens" />
   </ItemGroup>

@@ -83,13 +83,21 @@ that writes the task inputs to the JSON file of the compiler
 XamlCompiler.exe, reads its output JSON file back and turns it into MSBuild outputs and
 diagnostics. The JSON contract is defined in `src\XamlCompiler\Contracts`, which both
 the task and the compiler compile. The task also selects the GC mode of the compiler
-(XamlCompilerEnableServerGC). There is no compiler code in this assembly.
+(`XamlCompilerEnableServerGC`). There is no compiler code in this assembly.
 
 * Microsoft.UI.Xaml.Markup.Compiler.interop.targets - the MS Build targets file, an XML
 that describes and is used to invoke our tasks. This file is the glue between
 MS Build and the XAML Compiler. If you open it, you will see that we receive
 and mangle with a variety of MS Build variables that are being collected as
 part of the project build’s setup phase, or by other previously executed tasks.
+
+### Compiler memory limits
+
+`XamlCompilerEnableServerGC=auto` uses the processor count and installed physical
+RAM, not the memory limit of a Windows container or job object. On a large host
+it can select Server GC even when the build has too little memory for its larger
+heaps. For memory-constrained builds, use `/p:XamlCompilerEnableServerGC=false`
+to force workstation GC for the compiler, even if `DOTNET_gcServer` is inherited.
 
 ### Design-time builds
 
@@ -197,6 +205,12 @@ Note that:
 * If building the compiler from VS, you **don't** need to shut down the VS instance where you build the Xaml
 Compiler.
 * You **do** need to shut down VS/MSBuild instances that use the newly built compiler.
+
+To diagnose an unexpected compiler error such as `WMC9999`, set the environment
+variable `XAMLCOMPILER_DEBUGSTACK=1` before starting the build. The compiler
+then includes the full exception text, including the stack trace when available,
+in the error instead of just the exception message. Unset the variable to restore
+the default. Check the output for local paths before sharing it.
 
 Every build leaves the inputs of the last run of the compiler next to the generated files
 (`XamlCompiler.<CompileMode>.input.json`, e.g. `XamlCompiler.RealBuildPass1.input.json`).
@@ -525,6 +539,14 @@ class for your tt file.
 Ex:
 
     internal partial class CppWinRT_PagePass2
+
+To regenerate the checked-in C# files after editing `.tt` templates, run
+Visual Studio's MSBuild from the repository root in an initialized WinUI
+build environment:
+
+```cmd
+msbuild /t:TransformAll src\XamlCompiler\Exe\Microsoft.UI.Xaml.Markup.Compiler.Executable.csproj
+```
 
 We get such classes for all tt files. They all contain a *TransformText()*
 function, which we invoke from *XamlCodeGenerator.cs*. The actual selection

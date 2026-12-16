@@ -200,7 +200,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
                     {
                         if (_throwOnError)
                         {
-                            throw new TypeLoadException(string.Format(CultureInfo.CurrentCulture, "Could not resolve nested type '{0}' in type \"{1}'.",
+                            throw new TypeLoadException(string.Format(CultureInfo.CurrentCulture, "Could not resolve nested type '{0}' in type '{1}'.",
                                 nestedTypeNames[i], (i > 0) ? nestedTypeNames[i - 1] : TypeName.Unescape(escapedTypeName)));
                         }
                         return null;

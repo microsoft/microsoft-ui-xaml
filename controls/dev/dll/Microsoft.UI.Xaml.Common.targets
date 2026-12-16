@@ -485,6 +485,7 @@
         PrecompiledHeaderFile="$(PrecompiledHeaderFile)">
       <Output Condition="'$(ManagedAssembly)'!='false' " ItemName="Compile" TaskParameter="GeneratedCodeFiles" />
       <!-- FileWrites is used in Microsoft.Common.Targets for "Clean" build -->
+      <Output ItemName="FileWrites" TaskParameter="GeneratedJsonFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedCodeFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedXamlFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedXbfFiles" />
@@ -539,6 +540,7 @@
       <Output Condition=" '$(ManagedAssembly)'!='false' " ItemName="Compile" TaskParameter="GeneratedCodeFiles" />
       <Output Condition=" '$(ManagedAssembly)'=='false' " ItemName="XamlGFiles" TaskParameter="GeneratedCodeFiles" />
       <!-- FileWrites is used in Microsoft.Common.Targets for "Clean" build -->
+      <Output ItemName="FileWrites" TaskParameter="GeneratedJsonFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedCodeFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedXamlFiles" />
       <Output ItemName="FileWrites" TaskParameter="GeneratedXbfFiles" />

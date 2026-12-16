@@ -34,7 +34,6 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Tasks
         private bool _isDesignTimeBuild;
         private string _inputJsonPath;
         private string _outputJsonPath;
-        private string _overlaysJsonPath;
         private FileStream _overlaysStream;
         private List<FileOverlay> _overlays;
         private bool _toolRan;
@@ -161,7 +160,8 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Tasks
 
         /// <summary>
         /// Empty for workstation GC (unless a DOTNET_gcServer variable is inherited), 'true'/'false' to force Server GC on or off,
-        /// or 'auto' for Server GC on machines with enough cores and memory (see <see cref="XamlCompilerGCPolicy"/>).
+        /// or 'auto' to select based on processor count and installed RAM (see <see cref="XamlCompilerGCPolicy"/>).
+        /// 'auto' ignores container and job object memory limits. Use 'false' for memory-constrained builds.
         /// </summary>
         public string EnableServerGC { get; set; }
 
@@ -186,6 +186,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Tasks
 
         [Output]
         public ITaskItem[] GeneratedXamlPagesFiles { get; private set; } = Array.Empty<ITaskItem>();
+
+        [Output]
+        public ITaskItem[] GeneratedJsonFiles { get; private set; } = Array.Empty<ITaskItem>();
 
         #endregion
 
@@ -212,14 +215,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Tasks
             string outputFolder = Path.Combine(ProjectDirectory, OutputPath ?? string.Empty);
             _inputJsonPath = Path.GetFullPath(string.IsNullOrEmpty(InputJsonFile) ? Path.Combine(outputFolder, fileNamePrefix + ".input.json") : Path.Combine(ProjectDirectory, InputJsonFile));
             _outputJsonPath = Path.GetFullPath(string.IsNullOrEmpty(OutputJsonFile) ? Path.Combine(outputFolder, fileNamePrefix + ".output.json") : Path.Combine(ProjectDirectory, OutputJsonFile));
-            _overlaysJsonPath = Path.Combine(Path.GetDirectoryName(_inputJsonPath), fileNamePrefix + ".overlays.json");
 
             bool result;
             try
             {
-                // Possibly left behind by a build that was killed
-                TryDeleteFile(_overlaysJsonPath);
-
                 result = base.Execute();
             }
             finally
@@ -227,7 +226,6 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Tasks
                 // The unsaved text of the documents open in the IDE must not stay on the disk
                 _overlaysStream?.Dispose();
                 _overlaysStream = null;
-                TryDeleteFile(_overlaysJsonPath);
             }
 
             // ToolTask only reports a failure for a nonzero exit code: a compiler that ran but didn't produce its results also failed
@@ -353,11 +351,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Tasks
             CompilerInputs inputs = CreateCompilerInputs();
             if (_overlays != null && _overlays.Count > 0)
             {
+                string overlaysPath = Path.Combine(Path.GetDirectoryName(_inputJsonPath),
+                    "XamlCompiler." + DesignTimeBuildCompileMode + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".overlays.json");
                 // Deleted when closed, also if MSBuild dies: it only exists while the compiler runs, which opens it with FileShare.Delete
-                _overlaysStream = new FileStream(_overlaysJsonPath, FileMode.Create, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete, 4096, FileOptions.DeleteOnClose);
+                _overlaysStream = new FileStream(overlaysPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete, 4096, FileOptions.DeleteOnClose);
                 CompilerJson.Write(_overlaysStream, _overlays);
                 _overlaysStream.Flush(flushToDisk: true);
-                inputs.FileOverlaysPath = _overlaysJsonPath;
+                inputs.FileOverlaysPath = overlaysPath;
             }
             CompilerJson.Write(_inputJsonPath, inputs);
 
@@ -553,6 +553,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Tasks
                 }
             }
 
+            GeneratedJsonFiles = ToTaskItems(new[] { _inputJsonPath, _outputJsonPath }, escape: true);
             GeneratedCodeFiles = ToTaskItems(outputs.GeneratedCodeFiles, escape: true);
             GeneratedXamlFiles = ToTaskItems(outputs.GeneratedXamlFiles, escape: false);
             GeneratedXbfFiles = ToTaskItems(outputs.GeneratedXbfFiles, escape: false);

@@ -196,7 +196,7 @@ Licensed under the MIT License. See LICENSE in the project root for license info
     -->
     <PropertyGroup>
         <!-- Customers used to point XamlCompilerTaskPath at the .NET Framework in-process compiler (tools\net472\Microsoft.UI.Xaml.Markup.Compiler.dll), which doesn't exist anymore. Any other path is used as is (it may be built later in the same build). -->
-        <_XamlCompilerTaskPathIgnored Condition="'$(XamlCompilerTaskPath)' != '' and ('$(XamlCompilerTaskPath.ToLowerInvariant().Contains(`\net472\`))' == 'true' or '$([System.IO.Path]::GetFileName(`$(XamlCompilerTaskPath)`))' == 'Microsoft.UI.Xaml.Markup.Compiler.dll')">$(XamlCompilerTaskPath)</_XamlCompilerTaskPathIgnored>
+        <_XamlCompilerTaskPathIgnored Condition="'$(XamlCompilerTaskPath)' != '' and ('$(XamlCompilerTaskPath.Replace(`/`, `\`).ToLowerInvariant().Contains(`\net472\`))' == 'true' or '$([System.IO.Path]::GetFileName(`$(XamlCompilerTaskPath)`))' == 'Microsoft.UI.Xaml.Markup.Compiler.dll')">$(XamlCompilerTaskPath)</_XamlCompilerTaskPathIgnored>
         <XamlCompilerTaskPath Condition="'$(_XamlCompilerTaskPathIgnored)' != ''"></XamlCompilerTaskPath>
         <XamlCompilerTaskPath Condition="'$(XamlCompilerTaskPath)' == ''">$(_MuxPackageToolsFolder)Microsoft.UI.Xaml.Markup.Compiler.Tasks.dll</XamlCompilerTaskPath>
         <!-- What the tasks are loaded from: XamlCompilerTaskPath can't be reset when it is a global property -->
@@ -208,7 +208,7 @@ Licensed under the MIT License. See LICENSE in the project root for license info
         <!-- XamlCompilerExePath used to point at the .NET Framework executable (tools\net472\XamlCompiler.exe), which doesn't exist anymore. Any other path is used as is. -->
         <_XamlCompilerDefaultExePath>$(_MuxPackageToolsFolder)$(_XamlCompilerNativeRid)\XamlCompiler.exe</_XamlCompilerDefaultExePath>
         <_XamlCompilerDefaultExePath Condition="'$(_XamlCompilerNativeRid)' == 'win-arm64' and !Exists('$(_XamlCompilerDefaultExePath)')">$(_MuxPackageToolsFolder)win-x64\XamlCompiler.exe</_XamlCompilerDefaultExePath>
-        <_XamlCompilerExePathIgnored Condition="'$(XamlCompilerExePath)' != '' and '$(XamlCompilerExePath.ToLowerInvariant().Contains(`\net472\`))' == 'true'">$(XamlCompilerExePath)</_XamlCompilerExePathIgnored>
+        <_XamlCompilerExePathIgnored Condition="'$(XamlCompilerExePath)' != '' and '$(XamlCompilerExePath.Replace(`/`, `\`).ToLowerInvariant().Contains(`\net472\`))' == 'true'">$(XamlCompilerExePath)</_XamlCompilerExePathIgnored>
         <XamlCompilerExePath Condition="'$(_XamlCompilerExePathIgnored)' != ''"></XamlCompilerExePath>
         <XamlCompilerExePath Condition="'$(XamlCompilerExePath)' == ''">$(_XamlCompilerDefaultExePath)</XamlCompilerExePath>
         <!-- What the compiler is run from: XamlCompilerExePath can't be reset when it is a global property -->
@@ -336,7 +336,7 @@ Licensed under the MIT License. See LICENSE in the project root for license info
       -->
       <PropertyGroup Condition="'$(VCToolsInstallDir)' != ''">
         <_VCInstallPathArchitecture>$(XamlCompilerNativeArchitecture)</_VCInstallPathArchitecture>
-        <_VCInstallPathArchitecture Condition="'$(_VCInstallPathArchitecture)' == '' and '$(_XamlCompilerExe.ToLowerInvariant().Contains(`\win-arm64\`))' == 'true'">arm64</_VCInstallPathArchitecture>
+        <_VCInstallPathArchitecture Condition="'$(_VCInstallPathArchitecture)' == '' and '$(_XamlCompilerExe.Replace(`/`, `\`).ToLowerInvariant().Contains(`\win-arm64\`))' == 'true'">arm64</_VCInstallPathArchitecture>
         <_VCInstallPathArchitecture Condition="'$(_VCInstallPathArchitecture)' == ''">x64</_VCInstallPathArchitecture>
         <VCInstallPath32>$(VCToolsInstallDir)bin\HostX86\x86\vcmeta.dll</VCInstallPath32>
         <VCInstallPath64>$(VCToolsInstallDir)bin\Host$(_VCInstallPathArchitecture)\$(_VCInstallPathArchitecture)\vcmeta.dll</VCInstallPath64>
@@ -463,6 +463,7 @@ Licensed under the MIT License. See LICENSE in the project root for license info
                     Add to the list of files written.
                     It is used in Microsoft.Common.Targets for a next clean build
                 -->
+                <Output ItemName="FileWrites" TaskParameter="GeneratedJsonFiles" />
                 <Output ItemName="FileWrites" TaskParameter="GeneratedCodeFiles" />
                 <Output ItemName="FileWrites" TaskParameter="GeneratedXamlFiles" />
                 <Output ItemName="_GeneratedCodeFiles" TaskParameter="GeneratedCodeFiles" />
@@ -537,6 +538,7 @@ Licensed under the MIT License. See LICENSE in the project root for license info
                 <!--
                     FileWrites is used in Microsoft.Common.Targets for "Clean" build
                 -->
+                <Output ItemName="FileWrites" TaskParameter="GeneratedJsonFiles" />
                 <Output ItemName="FileWrites" TaskParameter="GeneratedCodeFiles" />
                 <Output ItemName="FileWrites" TaskParameter="GeneratedXamlFiles" />
                 <Output ItemName="FileWrites" TaskParameter="GeneratedXbfFiles" />
@@ -664,6 +666,7 @@ Licensed under the MIT License. See LICENSE in the project root for license info
                 <!--
                     FileWrites is used in Microsoft.Common.Targets for "Clean" build
                 -->
+                <Output ItemName="FileWrites" TaskParameter="GeneratedJsonFiles" />
                 <Output ItemName="FileWrites" TaskParameter="GeneratedCodeFiles" />
                 <Output ItemName="FileWrites" TaskParameter="GeneratedXamlFiles" />
                 <Output ItemName="FileWrites" TaskParameter="GeneratedXbfFiles" />

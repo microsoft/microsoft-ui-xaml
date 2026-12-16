@@ -33,13 +33,6 @@ Global
 		XamlCompiler\BuildTasks\System.Xaml\System.Xaml.projitems*{2f9ecef0-f8c3-4f81-b6be-29217e6ce9a4}*SharedItemsImports = 13
 		XamlCompiler\BuildTasks\Core.projitems*{33e682f2-ac0a-4027-b068-df8858f34310}*SharedItemsImports = 13
 		XamlCompiler\BuildTasks\Antlr4.Runtime\Antlr4.Runtime.projitems*{408f1391-ef36-41b6-934b-513cb820169d}*SharedItemsImports = 13
-		XamlCompiler\BuildTasks\Antlr4.Runtime\Antlr4.Runtime.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 4
-		XamlCompiler\BuildTasks\BindingPath\BindingPath.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 4
-		XamlCompiler\BuildTasks\ConditionalNamespace\ConditionalNamespace.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 4
-		XamlCompiler\BuildTasks\Core.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 4
-		XamlCompiler\BuildTasks\System.Xaml\System.Xaml.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 4
-		XamlCompiler\Microsoft.UI.Xaml.Markup.Compiler.Core\Microsoft.UI.Xaml.Markup.Compiler.Core.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 4
-		XamlCompiler\Microsoft.UI.Xaml.Markup.Compiler.Parsing\Microsoft.UI.Xaml.Markup.Compiler.Parsing.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 4
 	EndGlobalSection
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU

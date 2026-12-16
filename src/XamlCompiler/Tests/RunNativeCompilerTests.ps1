@@ -313,7 +313,7 @@ if ($DesignTime) {
         if (-not (Test-Path (Join-Path $generatedDirectory 'XamlCompiler.DesignTimeBuild.output.json'))) {
             Write-Host "  The design-time build didn't run the XAML compiler."; $failed = $true
         }
-        if (Test-Path (Join-Path $generatedDirectory 'XamlCompiler.DesignTimeBuild.overlays.json')) {
+        if (Test-Path (Join-Path $generatedDirectory 'XamlCompiler.DesignTimeBuild*.overlays.json')) {
             Write-Host "  The design-time build left its IDE overlays file behind."; $failed = $true
         }
 
@@ -364,9 +364,23 @@ if ($Samples) {
     $samplesWork = Join-Path $workRoot 'samples'
     # The XAML compiler targets and tools XamlCompiler.sln built, instead of the ones in the WinUI component package
     $compilerTargets = Join-Path $packaging 'build\'
-    if (-not (Test-Path (Join-Path $compilerTargets 'Microsoft.UI.Xaml.Markup.Compiler.interop.targets'))) {
+    $interopTargets = Join-Path $compilerTargets 'Microsoft.UI.Xaml.Markup.Compiler.interop.targets'
+    if (-not (Test-Path $interopTargets)) {
         throw "The XAML compiler targets were not found in '$compilerTargets'. Build src\XamlCompiler\XamlCompiler.sln first."
     }
+
+    $legacy = & msbuild $interopTargets /nologo /p:XamlCompilerTaskPath=C:/tools/net472/custom.dll /p:XamlCompilerExePath=C:/tools/net472/XamlCompiler.exe `
+        -getProperty:_XamlCompilerTaskPathIgnored,_XamlCompilerExePathIgnored
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to evaluate legacy XAML compiler paths.' }
+    $ignored = ($legacy | Out-String | ConvertFrom-Json).Properties
+    if (-not $ignored._XamlCompilerTaskPathIgnored -or -not $ignored._XamlCompilerExePathIgnored) {
+        throw 'Forward-slash net472 paths should be ignored for both the task and the executable.'
+    }
+    $vcmeta = & msbuild $interopTargets /nologo /t:GetVCInstallPath /p:VCToolsInstallDir=C:\VC\ /p:XamlCompilerExePath=C:/tools/win-arm64/XamlCompiler.exe -getProperty:VCInstallPath64
+    if ($LASTEXITCODE -ne 0 -or $vcmeta -ne 'C:\VC\bin\Hostarm64\arm64\vcmeta.dll') {
+        throw "Expected ARM64 vcmeta.dll for a forward-slash win-arm64 path, got '$vcmeta'."
+    }
+
     foreach ($sample in $SampleProjects) {
         if (-not (Test-Path (Join-Path $samplesRoot $sample))) { throw "The sample '$sample' was not found under '$samplesRoot'." }
     }

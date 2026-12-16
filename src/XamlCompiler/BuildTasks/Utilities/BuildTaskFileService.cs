@@ -18,11 +18,6 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             this.langExtension = languageExtension;
         }
 
-        public virtual bool HasIdeHost
-        {
-            get { return false; }
-        }
-
         public virtual TextReader GetFileContents(string srcFile)
         {
             return new StreamReader(File.OpenRead(srcFile));
@@ -30,12 +25,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         public virtual DateTime GetLastChangeTime(string srcFile)
         {
-            return File.GetLastWriteTime(srcFile); ;
-        }
-
-        public bool FileExists(string srcFile)
-        {
-            return File.Exists(srcFile);
+            return File.GetLastWriteTime(srcFile);
         }
 
         public virtual void DeleteFile(string srcFile)
@@ -57,11 +47,6 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     sw.WriteLine(fileContents);
                 }
             });
-        }
-
-        public virtual bool IsRealBuild
-        {
-            get { return true; }
         }
     }
 }

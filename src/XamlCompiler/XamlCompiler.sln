@@ -1000,13 +1000,5 @@ Global
 		Microsoft.UI.Xaml.Markup.Compiler.Core\Microsoft.UI.Xaml.Markup.Compiler.Core.projitems*{5a98f9f4-bb19-428c-96b7-87fbf8fb91fe}*SharedItemsImports = 5
 		Microsoft.UI.Xaml.Markup.Compiler.Parsing\Microsoft.UI.Xaml.Markup.Compiler.Parsing.projitems*{5a98f9f4-bb19-428c-96b7-87fbf8fb91fe}*SharedItemsImports = 5
 		BuildTasks\SuccinctCollectionSyntax\SuccinctCollectionSyntax.projitems*{6b3a47ec-6204-40c1-a4ec-cef1b1b9d2ea}*SharedItemsImports = 13
-		BuildTasks\Antlr4.Runtime\Antlr4.Runtime.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 5
-		BuildTasks\BindingPath\BindingPath.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 5
-		BuildTasks\ConditionalNamespace\ConditionalNamespace.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 5
-		BuildTasks\Core.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 5
-		BuildTasks\SuccinctCollectionSyntax\SuccinctCollectionSyntax.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 5
-		BuildTasks\System.Xaml\System.Xaml.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 5
-		Microsoft.UI.Xaml.Markup.Compiler.Core\Microsoft.UI.Xaml.Markup.Compiler.Core.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 5
-		Microsoft.UI.Xaml.Markup.Compiler.Parsing\Microsoft.UI.Xaml.Markup.Compiler.Parsing.projitems*{cf0f4bda-9030-4749-9102-7739049412f5}*SharedItemsImports = 5
 	EndGlobalSection
 EndGlobal

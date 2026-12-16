@@ -375,6 +375,20 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void Task_ReportsCustomJsonPathsForClean()
+        {
+            FakeBuildEngine engine = new FakeBuildEngine();
+            CompileXaml task = CreateTask(engine, "ok");
+            task.InputJsonFile = @"obj\Custom%23.input.json";
+            task.OutputJsonFile = @"obj\Custom%23.output.json";
+
+            Assert.IsTrue(task.Execute(), engine.Summary);
+            CollectionAssert.AreEqual(
+                new[] { Path.Combine(_directory, task.InputJsonFile), Path.Combine(_directory, task.OutputJsonFile) },
+                task.GeneratedJsonFiles.Select(i => i.ItemSpec).ToArray());
+        }
+
+        [TestMethod]
         public void Task_DesignTimeBuildsUseTheirOwnFiles()
         {
             FakeBuildEngine engine = new FakeBuildEngine();
@@ -384,6 +398,8 @@ namespace UnitTests
 
             Assert.IsTrue(File.Exists(InputJsonPath("DesignTimeBuild")));
             Assert.IsTrue(File.Exists(OutputJsonPath("DesignTimeBuild")));
+            CollectionAssert.AreEqual(new[] { InputJsonPath("DesignTimeBuild"), OutputJsonPath("DesignTimeBuild") },
+                task.GeneratedJsonFiles.Select(i => i.ItemSpec).ToArray());
             JsonElement input = ReadProbe("DesignTimeBuild").GetProperty("Input");
             Assert.IsTrue(input.GetProperty("IsDesignTimeBuild").GetBoolean());
             Assert.AreEqual(JsonValueKind.Null, input.GetProperty("FileOverlaysPath").ValueKind, "No IDE host object, no overlays");
@@ -408,6 +424,9 @@ namespace UnitTests
             host.Documents[open] = ("<Page />", 1234567891L);
             task.HostObject = host;
 
+            // Another build can still have the old fixed overlay path open.
+            Directory.CreateDirectory(_outputPath);
+            using var lockedOverlay = File.Create(Path.Combine(_outputPath, "XamlCompiler.DesignTimeBuild.overlays.json"));
             Assert.IsTrue(task.Execute(), engine.Summary);
 
             JsonElement probe = ReadProbe("DesignTimeBuild");

@@ -170,7 +170,4 @@
       <ManifestResourceName>ExceptionStringTable</ManifestResourceName>
     </EmbeddedResource>
   </ItemGroup>
-  <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)SystemXaml.bp" />
-  </ItemGroup>
 </Project>
