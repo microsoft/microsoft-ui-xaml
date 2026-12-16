@@ -617,6 +617,23 @@ def cmd_culprit_input(args):
     return 0
 
 
+def cmd_merge_gate(args):
+    """Publish the agent-review placeholder and human sign-off statuses on a staging PR's head."""
+    from . import clients, merge_gate
+
+    github = clients.GitHub(os.environ.get("GITHUB_TOKEN", ""), args.repo, dry_run=args.dry_run)
+    pr = github.get_pr(args.pr)
+    if pr.get("base", {}).get("ref") != STAGING_BRANCH:
+        print(f"PR {args.pr} does not target {STAGING_BRANCH}; nothing to do")
+        return 0
+    required = [l.strip() for l in os.environ.get("STAGING_REQUIRED_SIGNOFFS", "").split(",") if l.strip()]
+    statuses = merge_gate.gate_statuses(config.load_policy(), pr, github.list_reviews(args.pr), required)
+    for context, state, description in statuses:
+        github.create_status(pr["head"]["sha"], context, state, description, args.url or None)
+    _summary("### Staging merge gate\n\n" + "\n".join(f"- {c}: {s} ({d})" for c, s, d in statuses))
+    return 0
+
+
 HEALTH_CHECKS = ("teams", "store", "github")
 
 
@@ -1114,6 +1131,9 @@ def build_parser():
     p = sub.add_parser("review-start"); p.add_argument("--head", required=True); p.set_defaults(func=cmd_review_start)
     p = sub.add_parser("culprit-input"); p.add_argument("--incident", required=True); p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_culprit_input)
+    p = sub.add_parser("merge-gate"); p.add_argument("--pr", type=int, required=True)
+    p.add_argument("--url", default="", help="workflow run URL for the statuses")
+    p.set_defaults(func=cmd_merge_gate)
     p = sub.add_parser("health-check"); p.add_argument("--checks", default=",".join(HEALTH_CHECKS))
     p.add_argument("--url", default="", help="pipeline run URL for the test card")
     p.set_defaults(func=cmd_health_check)

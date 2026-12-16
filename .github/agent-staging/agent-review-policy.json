@@ -32,7 +32,16 @@
       "discussionRounds": 3,
       "turnSeconds": 900,
       "verifierTimeoutMinutes": 90
-    }
+    },
+    "placeholderAutoApprove": true,
+    "requiredChecks": [
+      "license/cla",
+      "Validate area owners",
+      "staging-intake-policy",
+      "winui-agent-review/primary",
+      "winui-agent-review/verifier",
+      "staging-human-signoff"
+    ]
   },
   "sizeLimits": {
     "maxChangedLines": 1500,
@@ -70,5 +79,9 @@
       "\\bsecurity\\b",
       "vulnerab"
     ]
+  },
+  "humanSignoff": {
+    "enabled": true,
+    "note": "Logins come from repository variable STAGING_REQUIRED_SIGNOFFS (comma-separated). Each must approve the PR's latest commit; a required login that authored the PR counts as signed off. Empty list: the check stays pending."
   }
 }
