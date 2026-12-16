@@ -4671,6 +4671,10 @@ _Check_return_
                 IFC(get_SelectedItem(&spNewSelectedItem));
                 IFC(OnSelectionChanged(currentSelectedIndex, newSelectedIndex, spCurrentSelectedItem.Get(), spNewSelectedItem.Get()));
 
+                // Same rule as UpdatePublicSelectionProperties: an item is selected, so a SelectedValue that was
+                // waiting for items is no longer pending.
+                m_selectedValueSetBeforeItemsAvailable = false;
+
                 selectedPropertiesUpdated = true;
             }
         }
