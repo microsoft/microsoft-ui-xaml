@@ -144,13 +144,16 @@ void NumberBox::Value(double value)
 void NumberBox::SetValueFromUserInput(double value)
 {
     // OnValuePropertyChanged stores the clamped value before raising ValueChanged and clears this flag.
+    auto scopeGuard = gsl::finally([this]()
+    {
+        m_settingUserInput = false;
+    });
     m_settingUserInput = true;
     Value(value);
 
     if (m_settingUserInput)
     {
         // Value didn't change (equal or NaN), so no property change ran; the current Value is the user's choice.
-        m_settingUserInput = false;
         m_uncoercedValue = Value();
     }
 }
@@ -593,6 +596,8 @@ void NumberBox::ValidateInput()
                 if (value.Value() == Value())
                 {
                     // Even if the value hasn't changed, we still want to update the text (e.g. Value is 3, user types 1 + 2, we want to replace the text with 3)
+                    // Typing normally commits in a later UI-thread callback, after the request was already committed; this only
+                    // matters for text set in the same callback as the clamp.
                     if (text != m_lastFormattedText)
                     {
                         // The user edited the text to the current (possibly clamped) Value; keep it as the user's choice.
