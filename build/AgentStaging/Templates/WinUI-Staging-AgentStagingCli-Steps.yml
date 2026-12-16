@@ -22,7 +22,12 @@ steps:
     versionSpec: '3.12'
 
 - pwsh: |
-    python -m pip install --disable-pip-version-check -r build/AgentStaging/requirements.txt
+    # OneBranch network isolation blocks PyPI; agentstaging falls back to its built-in YAML reader without PyYAML.
+    python -m pip install --disable-pip-version-check --retries 1 --timeout 15 -r build/AgentStaging/requirements.txt
+    if ($LASTEXITCODE -ne 0) {
+      Write-Host "##vso[task.logissue type=warning]pip install failed (no package access); continuing without optional packages"
+      exit 0
+    }
   displayName: 'Install agentstaging requirements'
   condition: ${{ parameters.condition }}
   workingDirectory: $(Build.SourcesDirectory)

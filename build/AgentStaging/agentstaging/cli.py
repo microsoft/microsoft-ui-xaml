@@ -45,7 +45,8 @@ def _write_json(path, value):
 
 
 def _read_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    # utf-8-sig: files written by Windows PowerShell (Set-Content -Encoding UTF8) start with a BOM.
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
 def _summary(text):
