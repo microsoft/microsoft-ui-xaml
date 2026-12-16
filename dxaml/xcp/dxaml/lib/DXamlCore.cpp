@@ -1008,6 +1008,7 @@ _Check_return_ HRESULT DXamlCore::DeinitializeInstance()
     // which crahed on a null UIThreadScheduler in the browser host when a tick came in. Disable ticks first thing to
     // stop that from happening. The JupiterControl will be released later during cleanup. Just stopping ticks is enough,
     // since we're shutting down anyway.
+    m_coreEventListenerCountTarget_TestHook = nullptr;
     if (m_pControl)
     {
         m_pControl->SetTicksEnabled(false);
@@ -2049,6 +2050,10 @@ DXamlCore::RegisterEventSource(_In_ IUntypedEventSource* pEventSource, _In_ bool
 
         if (pObject)
         {
+            if (m_coreEventListenerCountTarget_TestHook == pObject)
+            {
+                ++m_coreEventListenerAddCount_TestHook;
+            }
             IFC_RETURN(pObject->AddEventListener(EventHandle(eventIndex), &notUsed, EVENTLISTENER_CLR, /* fHandledEventsToo */ true));
             return S_OK;
         }
@@ -2082,6 +2087,10 @@ DXamlCore::UnregisterEventSource(_In_ IUntypedEventSource* pEventSource, _In_ bo
 
         IFCEXPECT_RETURN(pObject);
 
+        if (m_coreEventListenerCountTarget_TestHook == pObject)
+        {
+            ++m_coreEventListenerRemoveCount_TestHook;
+        }
         IFC_RETURN(pObject->RemoveEventListener(EventHandle(eventIndex), &notUsed));
     }
 
