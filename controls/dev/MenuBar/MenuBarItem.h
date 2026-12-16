@@ -65,12 +65,11 @@ private:
     tracker_ref<winrt::MenuBarItemFlyout> m_flyout{ this };
     weak_ref<winrt::DependencyObject> m_passThroughElement;
     weak_ref<winrt::MenuBar> m_menuBar;
-    weak_ref<winrt::MenuFlyoutPresenter> m_currentSubPresenter;
     bool m_isFlyoutOpen{ false };
 
     // Event tokens and handlers
     winrt::UIElement::KeyDown_revoker m_presenterKeyDownRevoker{};
-    winrt::UIElement::KeyDown_revoker m_subPresenterKeyDownRevoker{};
+    std::vector<std::pair<weak_ref<winrt::MenuFlyoutPresenter>, winrt::UIElement::KeyDown_revoker>> m_subPresenterKeyDownRevokers{};
     winrt::FocusManager::GettingFocus_revoker m_gettingFocusRevoker{};
     winrt::FlyoutBase::Closed_revoker m_flyoutClosedRevoker{};
     winrt::FlyoutBase::Opening_revoker m_flyoutOpeningRevoker{};
