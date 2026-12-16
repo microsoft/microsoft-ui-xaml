@@ -63,8 +63,8 @@ type-specific fields. Modules return actions; `cli.py` executes them through `cl
   revert the culprit and dependents (`/approve-revert` until Phase 3). Failure 3: stall.
 - Infra failures notify only, never freeze or blame, but count toward the stall (spec §21).
 - BVT and change-specific tests: 3 attempts, any pass passes (flagged flaky) (spec §20).
-- LKG requires one run on exactly that SHA with build and BVT green on x64fre and arm64fre and all
-  change-specific selectors run (spec §15).
+- LKG requires one run on exactly that SHA with the build green on x64fre and arm64fre, BVT green on x64fre and all
+  change-specific selectors run on x64fre (spec §15). arm64 is build-only, as in `main`.
 - Two reviewers: confirmed P0/P1 blocks, a disputed blocker or new P2 is `action_required`, verifier
   timeout stays pending (spec §4.2).
 - Promotion: daily 08:00 IST from the newest promotable LKG; no overlapping promotion PRs; true merge.

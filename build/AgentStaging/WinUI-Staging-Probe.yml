@@ -156,7 +156,7 @@ extends:
           stagingArchs: [arm64fre]
         ${{ else }}:
           stagingArchs: [x64fre]
-        arm64TestsEnabled: true
+        arm64TestsEnabled: false  # arm64 is build-only: an arm64 probe reproduces build failures only
         arm64Win11_25H2Image: ${{ parameters.arm64Win11_25H2Image }}
         taefQueryFromPlanOutput: changeTestsQuery
         includeScenarioTests: ${{ parameters.includeScenarioTests }}

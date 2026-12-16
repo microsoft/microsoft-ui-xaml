@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from . import ARCHITECTURES, LKG_TAG_PREFIX
+from . import ARCHITECTURES, LKG_TAG_PREFIX, TEST_ARCHITECTURES
 from .models import RESULT_PASS, LkgRecord, ValidationRun, parse_iso, utc_iso
 
 CHANGE_TESTS_OK = ("pass", "none", "skipped-no-selectors")
@@ -27,7 +27,8 @@ def _as_time(value):
 
 
 def qualifies(run: ValidationRun):
-    """(ok, reasons). LKG needs a pass with build, BVT and change tests green on both arches."""
+    """(ok, reasons). LKG needs a pass with the build green on every arch and BVT and change tests green on the
+    tested arches (arm64 is build-only)."""
     run = _as_run(run)
     reasons = []
     if run.result != RESULT_PASS:
@@ -41,6 +42,8 @@ def qualifies(run: ValidationRun):
             continue
         if leg.get("build") != "pass":
             reasons.append(f"{arch}: build is {leg.get('build') or 'missing'}")
+        if arch not in TEST_ARCHITECTURES:
+            continue
         if leg.get("bvt") != "pass":
             reasons.append(f"{arch}: bvt is {leg.get('bvt') or 'missing'}")
         if leg.get("changeTests") not in CHANGE_TESTS_OK:

@@ -12,7 +12,7 @@ plus two human area experts.
    review at promotion). PRs must come from branches in this repository by members, collaborators or allowlisted
    authors. Security-sensitive PRs also need the `security-signoff` label. Merges are squash-only.
 2. **Scheduled validation (hourly, configurable 1 to 4 hours)**: x64fre and arm64fre build plus the BVT
-   (`test/bvt/bvt-manifest.json`, at most 50 tests) on Win11 25H2 over `LKG..head`. A green run advances LKG.
+   (`test/bvt/bvt-manifest.json`, at most 50 tests) on Win11 25H2 x64fre over `LKG..head`. arm64 is build-only, as in `main`. A green run advances LKG.
 3. **Failure handling**: an agent finds the culprit PR, notifies the PR owner and pipeline owners, and opens an
    ADO task. If no fix lands before the next run, the culprit and dependent PRs are reverted. BVT failures get
    3 attempts; infra failures only notify; 3 consecutive failed runs stall the pipeline until an operator
