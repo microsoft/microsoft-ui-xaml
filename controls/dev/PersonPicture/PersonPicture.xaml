@@ -22,7 +22,6 @@
                 <VisualState x:Name="Photo">
                   <VisualState.Setters>
                     <Setter Target="PersonPictureEllipse.Fill" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.ActualImageBrush}" />
-                    <Setter Target="InitialsTextBlock.Visibility" Value="Collapsed" />
                   </VisualState.Setters>
                 </VisualState>
                 <!-- Visual State when no Photo is available (but there are initials).-->
