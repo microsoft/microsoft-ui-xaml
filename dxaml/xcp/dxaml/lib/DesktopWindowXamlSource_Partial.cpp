@@ -671,9 +671,10 @@ namespace
         return true;
     }
 
-    void UnhookDialogSupportWindow(HWND hwnd, WNDPROC wndProc)
+    void UnhookDialogSupportWindow(HWND hwnd, void* owner, WNDPROC wndProc)
     {
-        if (!hwnd || !::IsWindow(hwnd))
+        // The HWND may have been destroyed and its handle reused, so only touch a window this owner hooked.
+        if (!hwnd || !::IsWindow(hwnd) || ::GetPropW(hwnd, c_bridgeOwnerProp) != owner)
         {
             return;
         }
@@ -715,6 +716,11 @@ namespace
         }
         else if (const HWND next = ::GetNextDlgTabItem(dialog, bridge, reverse))
         {
+            // Match the dialog manager's focus change: an edit control gets its text selected.
+            if (::SendMessageW(next, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL)
+            {
+                ::SendMessageW(next, EM_SETSEL, 0, -1);
+            }
             ::SetFocus(next);
         }
         ::RemovePropW(bridge, c_bridgeSkippingProp);
@@ -769,8 +775,8 @@ namespace
 // dispatching keyboard input. The bridge HWND (and the island input HWND it forwards focus to) don't
 // answer, so the dialog consumes WM_CHAR/arrow keys and treats the island as a non-tab-stop. Hook those
 // windows so the island participates in dialog keyboard navigation. See microsoft-ui-xaml#9334.
-// Known limitation: Enter/Escape still go to the dialog (default/cancel button).
-// TODO(https://github.com/microsoft/microsoft-ui-xaml/issues/9334): Remove once DesktopChildSiteBridge (IXP)
+// Known limitation: Enter/Escape still go to the dialog (default/cancel button); see microsoft-ui-xaml#13362.
+// TODO(https://github.com/microsoft/microsoft-ui-xaml/issues/13361): Remove once DesktopChildSiteBridge (IXP)
 // answers WM_GETDLGCODE itself.
 void DesktopWindowXamlSource::InstallBridgeDialogSupport()
 {
@@ -808,7 +814,7 @@ void DesktopWindowXamlSource::EnsureInputSiteDialogSupport()
 
     if (m_inputSiteHwnd)
     {
-        UnhookDialogSupportWindow(m_inputSiteHwnd, &BridgeWndProc);
+        UnhookDialogSupportWindow(m_inputSiteHwnd, this, &BridgeWndProc);
         m_inputSiteHwnd = nullptr;
     }
     if (HookDialogSupportWindow(inputHwnd, this, &BridgeWndProc))
@@ -819,7 +825,7 @@ void DesktopWindowXamlSource::EnsureInputSiteDialogSupport()
 
 void DesktopWindowXamlSource::RemoveInputSiteDialogSupport()
 {
-    UnhookDialogSupportWindow(m_inputSiteHwnd, &BridgeWndProc);
+    UnhookDialogSupportWindow(m_inputSiteHwnd, this, &BridgeWndProc);
     m_inputSiteHwnd = nullptr;
 }
 
@@ -832,18 +838,18 @@ void DesktopWindowXamlSource::RemoveBridgeDialogSupport()
         return;
     }
 
-    if (m_addedBridgeTabStop && ::GetPropW(m_childHwnd, c_bridgeOwnerProp))
+    if (m_addedBridgeTabStop && ::GetPropW(m_childHwnd, c_bridgeOwnerProp) == this)
     {
         ::SetWindowLongPtrW(m_childHwnd, GWL_STYLE, ::GetWindowLongPtrW(m_childHwnd, GWL_STYLE) & ~WS_TABSTOP);
     }
     m_addedBridgeTabStop = false;
-    UnhookDialogSupportWindow(m_childHwnd, &BridgeWndProc);
+    UnhookDialogSupportWindow(m_childHwnd, this, &BridgeWndProc);
 }
 
 LRESULT DesktopWindowXamlSource::GetBridgeDialogCode(_In_opt_ const MSG* msg)
 {
     // Characters and arrow keys belong to the focused Xaml element. Enter and Escape are left to the
-    // dialog (default/cancel buttons), matching a single-line native edit control.
+    // dialog (default/cancel buttons), matching a single-line native edit control (microsoft-ui-xaml#13362).
     LRESULT code = DLGC_WANTCHARS | DLGC_WANTARROWS;
 
     if (msg && msg->message == WM_KEYDOWN && msg->wParam == VK_TAB && !m_bClosed && m_spXamlIslandRoot)
@@ -1041,7 +1047,8 @@ HRESULT DesktopWindowXamlSource::NavigateFocusImpl(
     if (m_spFocusController)
     {
         // Focus handlers (e.g. TakeFocusRequested) can close this source, which releases the members
-        // below, while NavigateFocus is still running; hold them for the whole call.
+        // below, while NavigateFocus is still running; hold them (and this) for the whole call.
+        ctl::ComPtr<DesktopWindowXamlSource> keepAlive(this);
         ctl::ComPtr<xaml_hosting::IFocusController> focusController = m_spFocusController;
         ctl::ComPtr<XamlIslandRoot> xamlIsland = m_spXamlIslandRoot.Cast<XamlIslandRoot>();
         xref_ptr<CFocusManager> focusManager(VisualTree::GetFocusManagerForElement(xamlIsland->GetHandle()));
