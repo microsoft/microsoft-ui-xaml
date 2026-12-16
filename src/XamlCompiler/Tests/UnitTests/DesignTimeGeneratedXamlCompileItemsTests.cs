@@ -189,16 +189,43 @@ namespace UnitTests
         }
 
         [TestMethod]
-        public void DesignTime_DesignTimeMarkupCompilationBeforeCoreCompile_SkipsFallbackGlob()
+        public void DesignTime_DesignTimeMarkupCompilationBeforeCoreCompile_FullOutput_HasNoDuplicates()
         {
-            string[] compile = RunTargets(
-                new[] { "DesignTimeMarkupCompilation", "CoreCompile" },
-                new Dictionary<string, string> { { "DesignTimeBuild", "true" }, { "BuildingProject", "false" } },
-                new[] { "App.g.cs", "DeletedPage.g.cs" },
-                new[] { "App.g.cs" });
+            foreach (bool useAbsolute in new[] { false, true })
+            {
+                string[] compile = RunTargets(
+                    new[] { "DesignTimeMarkupCompilation", "CoreCompile" },
+                    new Dictionary<string, string> { { "DesignTimeBuild", "true" }, { "BuildingProject", "false" } },
+                    new[] { "App.g.cs", "App.g.i.cs", "MainPage.g.cs", "MainPage.g.i.cs", "XamlTypeInfo.g.cs" },
+                    new[] { "App.g.cs", "App.g.i.cs", "MainPage.g.cs", "MainPage.g.i.cs", "XamlTypeInfo.g.cs" },
+                    useAbsoluteIntermediatePath: useAbsolute);
 
-            Assert.AreEqual(2, compile.Length, "Expected App.cs + App.g.cs only.");
-            Assert.IsFalse(compile.Any(p => p.EndsWith("DeletedPage.g.cs", StringComparison.OrdinalIgnoreCase)));
+                Assert.AreEqual(6, compile.Length,
+                    "Expected App.cs + 5 generated files with no duplicates (absolute=" + useAbsolute + ").");
+                Assert.AreEqual(compile.Length, compile.Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                    "Duplicate source files found in Compile: " + string.Join("; ", compile));
+            }
+        }
+
+        [TestMethod]
+        public void DesignTime_DesignTimeMarkupCompilationBeforeCoreCompile_PartialOutput_PreservesRemainingFallback()
+        {
+            foreach (bool useAbsolute in new[] { false, true })
+            {
+                string[] compile = RunTargets(
+                    new[] { "DesignTimeMarkupCompilation", "CoreCompile" },
+                    new Dictionary<string, string> { { "DesignTimeBuild", "true" }, { "BuildingProject", "false" } },
+                    new[] { "App.g.cs", "App.g.i.cs", "MainPage.g.cs", "MainPage.g.i.cs", "XamlTypeInfo.g.cs" },
+                    new[] { "App.g.cs", "App.g.i.cs", "MainPage.g.cs", "MainPage.g.i.cs" },
+                    useAbsoluteIntermediatePath: useAbsolute);
+
+                Assert.AreEqual(6, compile.Length,
+                    "Expected App.cs + 4 reported files + preserved fallback XamlTypeInfo.g.cs (absolute=" + useAbsolute + ").");
+                Assert.AreEqual(compile.Length, compile.Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                    "Duplicate source files found in Compile: " + string.Join("; ", compile));
+                Assert.IsTrue(compile.Any(p => p.EndsWith("XamlTypeInfo.g.cs", StringComparison.OrdinalIgnoreCase)),
+                    "Remaining fallback XamlTypeInfo.g.cs should be preserved when DesignTimeMarkupCompilation runs before CoreCompile and omits it on failure.");
+            }
         }
 
         [TestMethod]
