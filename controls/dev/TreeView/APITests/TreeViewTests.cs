@@ -4703,7 +4703,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             if (listControl.ContainerFromIndex(i) is TreeViewItem container)
                             {
                                 var item = (TreeViewItemSource)listControl.Items[i];
-                                var shown = container.Tag as string == "Factory" ? container.Content as string : (container.ContentTemplateRoot as TextBlock)?.Text;
+                                // The root can be the container itself (TreeViewItem root used as the container), or the
+                                // content of a generated container (a TreeViewItem or a TextBlock).
+                                var templateRoot = container.Tag as string == "Factory" ? container : container.ContentTemplateRoot;
+                                var shown = templateRoot is TreeViewItem rootItem ? rootItem.Content as string : (templateRoot as TextBlock)?.Text;
                                 Verify.AreEqual(item.Content, shown, $"scroll step {k}: row at index {i} shows its item");
                             }
                         }
@@ -4801,19 +4804,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() => { Application.Current.UnhandledException -= onUnhandled; });
             }
         }
-        // Scenario: Content mode; 80 items in a TreeView one row high; the ItemTemplateSelector creates a NEW DataTemplate
+        // Scenario: Content mode; 200 items in a TreeView one row high; the ItemTemplateSelector creates a NEW DataTemplate
         //   (TreeViewItem root, same markup) on every call. The test scrolls one row at a time and forces garbage
         //   collection before each step, so only a few selected templates are alive at once (like a C++ selector, which
         //   releases them right away). The short viewport keeps the first layout under 16 templates. Scroll through the
-        //   list three times.
-        // Expected: the number of TreeViewItems in the items panel stays bounded, and every row shows its item.
+        //   list four times.
+        // Expected: the number of TreeViewItems in the items panel levels off well below the item count, as on main (the
+        //   panel reuses queued containers once 30 are waiting), and every row shows its item.
         // Failure means: TreeViewList keeps rejecting the suggested container (it was built from an older template object)
         //   and creating a new one. The panel keeps each rejected container as a child, so containers pile up while the
         //   user scrolls.
         [TestMethod]
         public void TreeViewTemplateSelectorCreatingTemplatesPerCallKeepsContainerCountBounded()
         {
-            const int itemCount = 80;
+            const int itemCount = 200;
             TreeViewList listControl = null;
 
             RunOnUIThread.Execute(() =>
@@ -4876,13 +4880,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             GC.WaitForPendingFinalizers();
             verifyAndCountContainers("initial");
             scrollThroughList();
-            int afterFirstPasses = verifyAndCountContainers("after the first pass");
             scrollThroughList();
             scrollThroughList();
-            int afterMorePasses = verifyAndCountContainers("after two more passes");
+            int afterThreePasses = verifyAndCountContainers("after three passes");
+            scrollThroughList();
+            int afterFourPasses = verifyAndCountContainers("after four passes");
 
-            Verify.IsLessThan(afterMorePasses, itemCount, "fewer containers than items");
-            Verify.IsLessThanOrEqual(afterMorePasses - afterFirstPasses, 10, "scrolling more doesn't keep adding containers");
+            // A leak adds about one container per realized row, i.e. about itemCount per pass.
+            Verify.IsLessThan(afterFourPasses, itemCount / 2, "far fewer containers than items after four passes");
+            Verify.IsLessThanOrEqual(afterFourPasses - afterThreePasses, 20, "another pass doesn't keep adding containers");
         }
 
         // Scenario: GitHub #10248. Content mode; 7 groups of 20 members, all expanded by ItemContainerStyle; the
