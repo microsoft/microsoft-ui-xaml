@@ -16,11 +16,6 @@ parameters:
   # auto-generated and auto-discovered - no session id parameter is needed here.
   coverageModules:
   - 'Microsoft.ui.xaml.dll'
-  # Module stems (coverageModules entries with the .dll extension stripped) whose raw per-slice
-  # coverage should be merged independently of one another. Must stay in sync with
-  # coverageModules. Only used when collectCodeCoverage is true.
-  coverageModuleStems:
-  - 'Microsoft.ui.xaml'
   # Code Coverage tab layout: PerModuleFolders or Combined (see WinUI-MergeCodeCoverage-Job.yml).
   coverageTabLayout: 'PerModuleFolders'
 
@@ -76,12 +71,13 @@ stages:
         testPayloadArtifactName: 'TestPayload'
         collectCodeCoverage: true
 
-  # Coverage merge: gather the coverage test job's per-slice .coverage files for every module
-  # stem, merge them, and publish combined + per-DLL reports. Only runs when coverage is on.
+  # Coverage merge: gather the coverage test job's per-slice .coverage files for every
+  # instrumented module, merge them, and publish combined + per-DLL reports. Only runs when
+  # coverage is on.
     - template: WinUI-MergeCodeCoverage-Job.yml
       parameters:
         runTestJobName: MergeCodeCoverage
         dependsOn:
           - RunTests${{ replace(replace(parameters.coverageTestOS, 'Win10-', ''), 'Win11-', '') }}
-        coverageModuleStems: ${{ parameters.coverageModuleStems }}
+        coverageModules: ${{ parameters.coverageModules }}
         coverageTabLayout: ${{ parameters.coverageTabLayout }}

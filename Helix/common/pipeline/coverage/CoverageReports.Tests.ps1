@@ -231,3 +231,54 @@ Describe 'Code coverage ETW / telemetry exclusion' {
             Should Be '3:S;4:S;5:S;6:S;7:S;8:S;10:G;11:G;12:G;13:G;18:G;19:G;20:C;21:C'
     }
 }
+
+Describe 'Code coverage path separators, large hit counts and report embedding' {
+    $coverageDir = $PSScriptRoot
+    $root = Join-Path $TestDrive 'robustness'
+    New-Item -ItemType Directory -Path $root -Force | Out-Null
+
+    $raw = Join-Path $root 'merged.raw.cobertura.xml'
+    Set-Content -Path $raw -Encoding UTF8 -Value @'
+<?xml version="1.0" encoding="utf-8"?>
+<coverage version="1.9"><packages><package name="Mod.C"><classes>
+  <class name="" filename="C:\__w\1\s\inc\shared.h">
+    <methods><method name="Hot" signature=""><lines><line number="1" hits="3000000000"/></lines></method></methods>
+    <lines><line number="1" hits="3000000000"/><line number="2" hits="0"/></lines>
+  </class>
+  <class name="" filename="C:\__w\1\s\inc/shared.h">
+    <lines><line number="2" hits="5"/><line number="3" hits="0"/></lines>
+  </class>
+</classes></package></packages></coverage>
+'@
+    $tracked = Join-Path $root 'tracked-files.txt'
+    Set-Content -Path $tracked -Encoding UTF8 -Value @('inc/shared.h')
+
+    $out = Join-Path $root 'out'
+    & (Join-Path $coverageDir 'Repair-CodeCoverage.ps1') -InputCobertura $raw -OutputDir $out -TrackedFilesList $tracked | Out-Null
+    & (Join-Path $coverageDir 'Build-FunctionCoverage.ps1') -InputCobertura $raw -OutputDir $out -TrackedFilesList $tracked `
+        -ReportName 'Function coverage (robustness test)' | Out-Null
+
+    It 'counts a file reported with both path separators once' {
+        $rows = @(Import-Csv (Join-Path $out 'Mod.C\corrected-per-file.csv'))
+        $rows.Count | Should Be 1
+        $rows[0].File | Should Be 'C:\__w\1\s\inc\shared.h'
+        $rows[0].TotalLines | Should Be 3
+        $rows[0].CoveredLines | Should Be 2
+    }
+
+    It 'keeps hit counts above Int32.MaxValue' {
+        [xml]$cobertura = Get-Content (Join-Path $out 'Mod.C\corrected.cobertura.xml') -Raw
+        ($cobertura.coverage.packages.package.classes.class.lines.line | Where-Object number -eq '1').hits | Should Be '3000000000'
+        @(Import-Csv (Join-Path $out 'function-coverage.csv'))[0].Covered | Should Be 'True'
+    }
+
+    It 'escapes the module names embedded in the tree report script block' {
+        & (Join-Path $coverageDir 'Build-CoverageTreeReport.ps1') -InputCsv (Join-Path $out 'Mod.C\corrected-per-file.csv') `
+            -InputSummaryJson (Join-Path $out 'Mod.C\corrected-summary.json') -OutputDir $out -OutputFileName 'tree.html' `
+            -Title 'Tree' -ModuleNames @('a</script>b.dll') | Out-Null
+        $html = Get-Content (Join-Path $out 'tree.html') -Raw
+        $html | Should Not Match 'a</script>b'
+        $summaryLine = @($html -split "`n" | Where-Object { $_ -match '^const SUMMARY = ' })[0]
+        ($summaryLine -replace '^const SUMMARY = ', '' -replace ';\s*$', '' | ConvertFrom-Json).InstrumentedModules | Should Be 'a</script>b.dll'
+    }
+}

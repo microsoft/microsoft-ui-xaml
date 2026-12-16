@@ -10,7 +10,8 @@
 #   2. Repair-CodeCoverage.ps1 -> dedup by (file, line), per DLL and combined, and
 #      published.cobertura.xml for the Code Coverage tab (one top-level folder per DLL). The raw
 #      Cobertura's own totals are inflated by a duplicate-line defect in the merge engine and are
-#      never reported. Only source files tracked in git under -RepoRoot count: build output
+#      never reported. Only source files tracked in git under -RepoRoot (or, with -BinariesBuildId,
+#      at the commit the binaries were built from) count: build output
 #      (BuildOutput\, obj\), restored NuGet packages and files outside the repo are excluded from
 #      every report and from the tab (listed in excluded-files.csv). ETW / telemetry code is left
 #      out too (telemetry-only files in excluded-files.csv, ETW-guarded blocks, ETW / telemetry
@@ -48,6 +49,12 @@ param(
     # its source text decides which ETW / telemetry code is left out (see -IncludeTelemetry).
     [string]$RepoRoot = $env:BUILD_SOURCESDIRECTORY,
 
+    # Id of the build that produced the instrumented binaries and PDBs (the pipeline's
+    # useBuildOutputFromBuildId). When it is another build, the file list and the ETW / telemetry
+    # source text come from that build's source commit (checked out into a worktree of -RepoRoot)
+    # rather than from -RepoRoot itself, so files renamed or deleted since that build still count.
+    [string]$BinariesBuildId = '',
+
     # Count ETW / telemetry code like any other code. By default it is left out of every number
     # (Repair-CodeCoverage.ps1 / Build-FunctionCoverage.ps1 -SourceRoot).
     [switch]$IncludeTelemetry
@@ -72,6 +79,72 @@ function Resolve-CoverageTool {
     $dc = Get-Command "dotnet-coverage" -ErrorAction SilentlyContinue
     if ($dc) { return $dc.Source }
     throw "Could not find or install a code coverage tool."
+}
+
+# Runs git in $RepoRoot without letting its stderr turn into PowerShell errors (Windows PowerShell
+# 5.1 does that under $ErrorActionPreference = 'Stop'). $Environment adds environment variables.
+function Invoke-CoverageGit {
+    param([string]$RepoRoot, [string[]]$Arguments, [hashtable]$Environment = @{})
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'git'
+    $psi.Arguments = (@('-c', 'core.quotepath=off', '-c', 'safe.directory=*', '-C', "`"$RepoRoot`"") + $Arguments) -join ' '
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
+    foreach ($name in $Environment.Keys) { $psi.EnvironmentVariables[$name] = $Environment[$name] }
+    $process = [System.Diagnostics.Process]::Start($psi)
+    $errTask = $process.StandardError.ReadToEndAsync()
+    $out = $process.StandardOutput.ReadToEnd()
+    $process.WaitForExit()
+    [pscustomobject]@{ ExitCode = $process.ExitCode; Output = $out.Trim(); Error = $errTask.Result.Trim() }
+}
+
+# Returns a checkout of the commit build $BuildId was built from: $RepoRoot itself when that is
+# its HEAD, otherwise a detached worktree of $RepoRoot at $Path (the commit is fetched if the
+# checkout does not have it). Returns $null with a warning when that is not possible.
+function Get-BuildSourceCheckout {
+    param([string]$RepoRoot, [string]$BuildId, [string]$Path)
+    try {
+        if (-not $RepoRoot -or -not (Test-Path $RepoRoot)) { throw "no repository root" }
+        if (-not $env:SYSTEM_ACCESSTOKEN) { throw "SYSTEM_ACCESSTOKEN is not set, so build $BuildId cannot be looked up" }
+        $uri = "$($env:SYSTEM_COLLECTIONURI)$($env:SYSTEM_TEAMPROJECTID)/_apis/build/builds/$($BuildId)?api-version=7.1"
+        $build = Invoke-RestMethod -Uri $uri -Headers @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" } -UseBasicParsing
+        $commit = [string]$build.sourceVersion
+        if ($commit -notmatch '^[0-9a-fA-F]{40}$') { throw "build $BuildId has no source commit ('$commit')" }
+        if ($env:BUILD_REPOSITORY_ID -and $build.repository.id -and $build.repository.id -ne $env:BUILD_REPOSITORY_ID) {
+            throw "build $BuildId was built from another repository ($($build.repository.name))"
+        }
+        Write-Host "Build $BuildId supplied the instrumented binaries; it was built from commit $commit."
+
+        $head = Invoke-CoverageGit -RepoRoot $RepoRoot -Arguments @('rev-parse', 'HEAD')
+        if ($head.ExitCode -eq 0 -and $head.Output -eq $commit) { return $RepoRoot }
+
+        if ((Invoke-CoverageGit -RepoRoot $RepoRoot -Arguments @('cat-file', '-e', "$commit^{commit}")).ExitCode -ne 0) {
+            $auth = @{}
+            if ($env:BUILD_REPOSITORY_PROVIDER -eq 'TfsGit') {
+                # Through the environment rather than the command line, so the token stays out of the process arguments.
+                $auth = @{ GIT_CONFIG_COUNT = '1'; GIT_CONFIG_KEY_0 = 'http.extraheader'; GIT_CONFIG_VALUE_0 = "AUTHORIZATION: bearer $env:SYSTEM_ACCESSTOKEN" }
+            }
+            Write-Host "Fetching commit $commit ..."
+            $fetch = Invoke-CoverageGit -RepoRoot $RepoRoot -Arguments @('fetch', '--quiet', '--no-tags', '--depth=1', 'origin', $commit) -Environment $auth
+            if ($fetch.ExitCode -ne 0) { throw "git fetch of $commit exited $($fetch.ExitCode): $($fetch.Error -replace '\s*\r?\n\s*', ' ')" }
+        }
+
+        if (Test-Path $Path) {
+            Invoke-CoverageGit -RepoRoot $RepoRoot -Arguments @('worktree', 'remove', '--force', "`"$Path`"") | Out-Null
+            if (Test-Path $Path) { Remove-Item -LiteralPath $Path -Recurse -Force }
+        }
+        Invoke-CoverageGit -RepoRoot $RepoRoot -Arguments @('worktree', 'prune') | Out-Null
+        $add = Invoke-CoverageGit -RepoRoot $RepoRoot -Arguments @('worktree', 'add', '--detach', "`"$Path`"", $commit)
+        if ($add.ExitCode -ne 0) { throw "git worktree add of $commit exited $($add.ExitCode): $($add.Error -replace '\s*\r?\n\s*', ' ')" }
+        Write-Host "Checked out commit $commit at $Path."
+        return $Path
+    }
+    catch {
+        Write-Host "##vso[task.logissue type=warning]Could not check out the sources of build $BuildId, which supplied the instrumented binaries ($($_.Exception.Message)). Using $RepoRoot instead: files renamed or deleted since that build are left out of the reports, and ETW / telemetry code is decided from this checkout's source text."
+        return $null
+    }
 }
 
 $files = @(Get-ChildItem -Path $InputDir -Recurse -Filter "*.coverage" -ErrorAction SilentlyContinue |
@@ -108,14 +181,21 @@ if ($LASTEXITCODE -ne 0) { throw "Binary merge failed (exit $LASTEXITCODE)." }
 Write-Host ""
 # Only source files tracked in git count (see the header). Without a git file list the reports
 # still exclude build output, NuGet packages and files outside the sources root.
+$builtSourceRoot = $RepoRoot
+$builtWorktree = $null
+if ($BinariesBuildId -match '^\d+$' -and $BinariesBuildId -ne $env:BUILD_BUILDID) {
+    $checkout = Get-BuildSourceCheckout -RepoRoot $RepoRoot -BuildId $BinariesBuildId -Path (Join-Path $WorkDir 'BuiltSources')
+    if ($checkout) { $builtSourceRoot = $checkout }
+    if ($checkout -and $checkout -ne $RepoRoot) { $builtWorktree = $checkout }
+}
 $trackedFilesList = ''
-$trackedFiles = Get-CoverageTrackedFile -RepoRoot $RepoRoot
+$trackedFiles = Get-CoverageTrackedFile -RepoRoot $builtSourceRoot
 if ($trackedFiles) {
     $trackedFilesList = Join-Path $WorkDir 'tracked-files.txt'
     [System.IO.File]::WriteAllLines($trackedFilesList, [string[]]$trackedFiles, (New-Object System.Text.UTF8Encoding($false)))
 }
 # ETW / telemetry code is decided from the checkout's source text, so it needs the git checkout.
-$sourceRoot = if ($trackedFiles -and -not $IncludeTelemetry) { $RepoRoot } else { '' }
+$sourceRoot = if ($trackedFiles -and -not $IncludeTelemetry) { $builtSourceRoot } else { '' }
 & (Join-Path $PSScriptRoot "Repair-CodeCoverage.ps1") -InputCobertura $rawCobertura -OutputDir $OutputDir -PublishLayout $PublishLayout -TrackedFilesList $trackedFilesList -SourceRoot $sourceRoot
 
 # Piped through ForEach-Object so Windows PowerShell 5.1 still yields one item per view.
@@ -177,6 +257,10 @@ try {
 }
 catch {
     Write-Host "##vso[task.logissue type=warning]Could not build the function coverage report: $($_.Exception.Message)"
+}
+
+if ($builtWorktree) {
+    Invoke-CoverageGit -RepoRoot $RepoRoot -Arguments @('worktree', 'remove', '--force', "`"$builtWorktree`"") | Out-Null
 }
 
 # (No ##vso[task.uploadsummary] build-summary table: OneBranch blocks that logging command in

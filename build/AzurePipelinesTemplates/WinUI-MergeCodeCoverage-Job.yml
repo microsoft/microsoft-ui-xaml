@@ -3,12 +3,11 @@ parameters:
   dependsOn: []
   buildPlatform: x86
   buildConfiguration: chk
-  # Module stems (DLL name without extension) whose per-slice .coverage files are downloaded and
-  # merged. Must match the stems Instrument-CoveragePayload.ps1/RunTestPassSliceOnBuildAgent.ps1
-  # actually produced (every entry in coverageModules on WinUI-CreateTestPayload-Job.yml, with the
-  # .dll extension stripped).
-  coverageModuleStems:
-  - 'Microsoft.ui.xaml'
+  # Product DLL(s) whose per-slice .coverage files are downloaded and merged: the same list as
+  # coverageModules on WinUI-CreateTestPayload-Job.yml (DLL file names ending in .dll). Each
+  # slice writes coverage-<machine>-slice<n>-<stem>.coverage, where <stem> is the name without .dll.
+  coverageModules:
+  - 'Microsoft.ui.xaml.dll'
   # Shape of the Code Coverage tab (see Repair-CodeCoverage.ps1):
   #   PerModuleFolders - one top-level folder per DLL (MUX / MUXC), overview = all DLLs.
   #   Combined         - real source paths, all DLLs merged into one tree.
@@ -72,13 +71,13 @@ jobs:
   # Each slice stages its coverage under CodeCoverage\Attempt<N>\ in its test-output artifact. A re-run
   # that changes a slice's status leaves one artifact per status, so download them all, then keep only
   # the latest attempt of each slice before merging.
-  - ${{ each stem in parameters.coverageModuleStems }}:
+  - ${{ each module in parameters.coverageModules }}:
     - task: DownloadPipelineArtifact@2
-      displayName: 'Download per-slice coverage files (${{ stem }})'
+      displayName: 'Download per-slice coverage files (${{ module }})'
       inputs:
         buildType: current
-        itemPattern: '**/CodeCoverage/Attempt*/coverage-*-${{ stem }}.coverage'
-        targetPath: '$(coverageDownloadDir)\${{ stem }}'
+        itemPattern: "**/CodeCoverage/Attempt*/coverage-*-${{ replace(replace(module, '.dll', ''), '.DLL', '') }}.coverage"
+        targetPath: $(coverageDownloadDir)\${{ replace(replace(module, '.dll', ''), '.DLL', '') }}
 
   - task: powershell@2
     displayName: 'Select the latest attempt of each slice'
@@ -87,12 +86,17 @@ jobs:
       filePath: Helix\common\pipeline\coverage\Select-LatestCoverageAttempt.ps1
       arguments: -DownloadDir "$(coverageDownloadDir)" -OutputDir "$(coverageInputDir)"
 
+  # _useBuildOutputFromBuildId is the build that supplied the instrumented binaries and PDBs (this
+  # build unless useBuildOutputFromBuildId was set at queue time); the merge looks up its source
+  # commit so the file list and the ETW / telemetry source text match those binaries.
   - task: powershell@2
     displayName: 'Merge and correct code coverage (combined + per DLL)'
     inputs:
       targetType: filePath
       filePath: Helix\common\pipeline\coverage\Merge-CodeCoverage.ps1
-      arguments: -InputDir "$(coverageInputDir)" -OutputDir "$(coverageOutRoot)" -PublishLayout ${{ parameters.coverageTabLayout }} -RepoRoot "$(Build.SourcesDirectory)"
+      arguments: -InputDir "$(coverageInputDir)" -OutputDir "$(coverageOutRoot)" -PublishLayout ${{ parameters.coverageTabLayout }} -RepoRoot "$(Build.SourcesDirectory)" -BinariesBuildId "$(_useBuildOutputFromBuildId)"
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
 
   - task: PublishCodeCoverageResults@2
     displayName: 'Publish to Code Coverage tab (${{ parameters.coverageTabLayout }})'

@@ -219,7 +219,7 @@ if ($summary.PSObject.Properties.Name -contains 'InstrumentedModules') {
     $summary | Add-Member -NotePropertyName 'InstrumentedModules' -NotePropertyValue @($resolvedModuleNames)
 }
 
-$summaryJson = $summary | ConvertTo-Json -Compress
+$summaryJson = ($summary | ConvertTo-Json -Compress).Replace('</', '<\/')
 
 # ---------------------------------------------------------------------------------------------
 # HTML template. Single-quoted here-string (no PowerShell variable expansion) with placeholder

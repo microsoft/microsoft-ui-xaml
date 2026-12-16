@@ -101,9 +101,10 @@ if ($fileFilter.UsesGitFileList) {
 }
 $telemetryFilter = New-CoverageTelemetryFilter -SourceRoot $SourceRoot -TrackedFiles $trackedFiles -FileFilter $fileFilter
 
+# Line hits are stored as long: the merged hit count of a hot line can exceed Int32.MaxValue.
 function New-FileMap {
     [pscustomobject]@{
-        Files = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.Dictionary[int,int]]' ([System.StringComparer]::OrdinalIgnoreCase)
+        Files = New-Object 'System.Collections.Generic.Dictionary[string,System.Collections.Generic.Dictionary[int,long]]' ([System.StringComparer]::OrdinalIgnoreCase)
         Order = New-Object 'System.Collections.Generic.List[string]'
     }
 }
@@ -112,7 +113,7 @@ function Get-LineDict {
     param($FileMap, [string]$File)
     $dict = $null
     if (-not $FileMap.Files.TryGetValue($File, [ref]$dict)) {
-        $dict = New-Object 'System.Collections.Generic.Dictionary[int,int]'
+        $dict = New-Object 'System.Collections.Generic.Dictionary[int,long]'
         $FileMap.Files[$File] = $dict
         $FileMap.Order.Add($File)
     }
@@ -140,7 +141,7 @@ foreach ($inputPath in $InputCobertura) {
     $currentModule = $null
     $currentModuleName = $null
     $currentDict = $null
-    $existing = 0
+    $existing = [long]0
     try {
         while ($reader.Read()) {
             if ($reader.NodeType -ne [System.Xml.XmlNodeType]::Element) { continue }
@@ -163,6 +164,9 @@ foreach ($inputPath in $InputCobertura) {
                     }
                     $fn = $reader.GetAttribute('filename')
                     if (-not $fn) { $fn = $reader.GetAttribute('name') }
+                    # A header #included with '/' separators can show up under both separators;
+                    # normalize so it is counted (and reported) as one file.
+                    if ($fn) { $fn = $fn.Replace('/', '\') }
                     $reason = $fileFilter.GetExclusionReason($fn)
                     if (-not $reason -and $telemetryFilter) { $reason = $telemetryFilter.GetFileReason($fn) }
                     if ($reason) {
@@ -178,7 +182,7 @@ foreach ($inputPath in $InputCobertura) {
                     $rawLineCount++
                     # Inlined (rather than calling Add-Hits) - this runs once per raw <line>.
                     $num = [int]$reader.GetAttribute('number')
-                    $hits = [int]$reader.GetAttribute('hits')
+                    $hits = [long]$reader.GetAttribute('hits')
                     if ($currentDict.TryGetValue($num, [ref]$existing)) {
                         if ($hits -gt $existing) { $currentDict[$num] = $hits }
                     } else {
@@ -226,7 +230,7 @@ foreach ($m in $moduleNames) {
     $map = $modules[$m]
     foreach ($fn in $map.Order) {
         $dst = Get-LineDict -FileMap $combined -File $fn
-        $existing = 0
+        $existing = [long]0
         foreach ($kv in $map.Files[$fn].GetEnumerator()) {
             if ($dst.TryGetValue($kv.Key, [ref]$existing)) {
                 if ($kv.Value -gt $existing) { $dst[$kv.Key] = $kv.Value }

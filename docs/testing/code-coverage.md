@@ -160,13 +160,21 @@ Generated files that are checked in (for example `controls\dev\Generated\*.prope
 count. If `git ls-files` fails, the merge logs a warning and excludes only build output, NuGet
 packages and files outside the sources root.
 
+When the run reuses another build's binaries (`useBuildOutputFromBuildId` at queue time), the
+built commit is that build's source commit: the merge job looks it up, checks it out into a git
+worktree (fetching it if needed) and takes the file list and the ETW / telemetry source text from
+there, so files renamed or deleted since that build still count. If that fails, it logs a warning
+and uses its own checkout.
+
 ## ETW and telemetry code is not counted
 
 ETW / telemetry code only runs when a trace session listens, so it measures the test machine's
 tracing setup rather than the tests. The merge job leaves it out of every number - line and
 function coverage, all views and the Code Coverage tab - deciding only from the source text at
-the built commit (the checkout `-RepoRoot` points to) and the ETW manifests tracked in git, so
-the same commit always gives the same result (`TelemetryFilter` in `CoverageTools.cs`):
+the built commit (the checkout `-RepoRoot` points to, or the commit of the build that supplied
+the binaries - see [Which source files count](#which-source-files-count)) and the ETW manifests
+tracked in git, so the same commit always gives the same result (`TelemetryFilter` in
+`CoverageTools.cs`):
 
 - **telemetry-only files**, by path: `Telemetry\` folders, `*TypeLogging.cpp`/`.h`, MUXC's
   per-control `<Name>Trace.h` and `XamlTelemetry.h`/`.cpp` - listed in `excluded-files.csv` as
@@ -222,7 +230,7 @@ behavior additively - every other pipeline that doesn't pass it sees no change a
 
 | File | What it does |
 |------|--------------|
-| `build\WinUI-CodeCoverage.yml` | Pipeline entry point; turns `collectCodeCoverage` on for the shared stages and exposes `CoverageModules`, `CoverageModuleStems` and `CoverageTabLayout` |
+| `build\WinUI-CodeCoverage.yml` | Pipeline entry point; turns `collectCodeCoverage` on for the shared stages and exposes `CoverageModules` and `CoverageTabLayout` |
 | `build\AzurePipelinesTemplates\WinUI-BuildWinUI-Stage.yml` | `collectCodeCoverage: true` collapses the build matrix to a single x86 chk leg for every `pipelineKind` |
 | `build\AzurePipelinesTemplates\WinUI-CreateTestPayload-Job.yml` | `collectCodeCoverage: true` collapses the payload matrix to a single OS leg, downloads product PDBs, and calls `CreateTestPayload.ps1 -CodeCoverage -CoverageModules ...` |
 | `test\CreateTestPayload.ps1` | `-CodeCoverage` instruments the payload after building it (calls `Instrument-CoveragePayload.ps1`) |
@@ -230,7 +238,7 @@ behavior additively - every other pipeline that doesn't pass it sees no change a
 | `build\AzurePipelinesTemplates\WinUI-RunTestPassOnPipeline-Job.yml` | `collectCodeCoverage: true` appends `-CollectCodeCoverage` to the slice runner and stages every module's raw `.coverage`/collector logs inside the job's existing artifact, under `CodeCoverage\Attempt<N>\` |
 | `Helix\common\pipeline\RunTestPassSliceOnBuildAgent.ps1` | `-CollectCodeCoverage` auto-discovers every module's session from the payload and stands up one independent collector per module around the slice's `te.exe` runs |
 | `Helix\common\pipeline\coverage\Set-CoveragePipeAcl.ps1` | Opens each collector's pipe (NULL DACL) so low-integrity `te.processhost` can connect; retries for ~15s if the pipe can't be opened yet |
-| `build\AzurePipelinesTemplates\WinUI-RunTests-Stage.yml` | `collectCodeCoverage: true` runs a single test job on `coverageTestOS` (default `Win10-RS5` -> `RunTestsRS5`) instead of the regular OS jobs and appends the merge job; threads `coverageModuleStems` |
+| `build\AzurePipelinesTemplates\WinUI-RunTests-Stage.yml` | `collectCodeCoverage: true` runs a single test job on `coverageTestOS` (default `Win10-RS5` -> `RunTestsRS5`) instead of the regular OS jobs and appends the merge job; threads `coverageModules` to it |
 | `build\AzurePipelinesTemplates\WinUI-MergeCodeCoverage-Job.yml` + `Helix\common\pipeline\coverage\Merge-CodeCoverage.ps1` | Downloads every module's slice `.coverage` files, keeps the latest attempt of each slice (`Select-LatestCoverageAttempt.ps1`), merges them in one pass, lists the files tracked in git, and publishes to the Code Coverage tab (one folder per DLL by default) |
 | `Helix\common\pipeline\coverage\Repair-CodeCoverage.ps1` | Applies the file filter and the ETW / telemetry exclusion (`-SourceRoot`) and dedups the raw merge by `(file, line)` per DLL and combined; writes `published.cobertura.xml` (layout per `-PublishLayout`), per-view CSVs/summaries, per-DLL Cobertura files, `excluded-files.csv` and `excluded-lines.csv` |
 | `Helix\common\pipeline\coverage\New-CoverageHtmlReport.ps1` | Renders `coverage-report.html` (Combined / per-DLL drop-down, folder tree) from `Repair-CodeCoverage.ps1`'s output |
@@ -241,9 +249,9 @@ behavior additively - every other pipeline that doesn't pass it sees no change a
 
 ## Known limitations / follow-ups
 
-- Adding a third module requires updating `CoverageModules` (DLL filenames, as a YAML list) AND
-  `CoverageModuleStems` (matching stems, as a YAML list) together on `WinUI-CodeCoverage.yml` -
-  these two lists must stay in sync manually.
+- Adding a third module only needs a new `CoverageModules` entry (its DLL file name, ending in
+  `.dll`) on `WinUI-CodeCoverage.yml`; the merge job derives each module's `.coverage` file stem
+  from it.
 - `CoverageModules` must be a YAML **list**, never a space-separated string. It is joined with
   commas before being passed to `CreateTestPayload.ps1 -CoverageModules`, because PowerShell only
   binds multiple values to a `[string[]]` parameter when they are comma-separated. A

@@ -38,12 +38,6 @@ parameters:
   default:
   - 'Microsoft.ui.xaml.dll'
   - 'Microsoft.UI.Xaml.Controls.dll'
-- name: CoverageModuleStems
-  displayName: "Module stems (CoverageModules entries without .dll) to merge"
-  type: object
-  default:
-  - 'Microsoft.ui.xaml'
-  - 'Microsoft.UI.Xaml.Controls'
 - name: CoverageTabLayout
   displayName: "Code Coverage tab layout"
   type: string
@@ -125,5 +119,4 @@ extends:
         collectCodeCoverage: ${{ parameters.CollectCodeCoverage }}
         coverageTestOS: 'Win10-RS5'
         coverageModules: ${{ parameters.CoverageModules }}
-        coverageModuleStems: ${{ parameters.CoverageModuleStems }}
         coverageTabLayout: ${{ parameters.CoverageTabLayout }}

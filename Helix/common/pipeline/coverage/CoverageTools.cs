@@ -80,7 +80,7 @@ namespace WinUICoverage
     public sealed class ExcludedLine
     {
         public int Line;
-        public int Hits;
+        public long Hits;
         public string Rule;
     }
 
@@ -176,14 +176,14 @@ namespace WinUICoverage
 
         // Removes the file's telemetry lines from `lines` (line number -> hits) and returns them,
         // sorted by line number.
-        public List<ExcludedLine> RemoveLines(string path, Dictionary<int, int> lines)
+        public List<ExcludedLine> RemoveLines(string path, Dictionary<int, long> lines)
         {
             var removed = new List<ExcludedLine>();
             Dictionary<int, string> telemetry = GetLines(path);
             if (telemetry.Count == 0) { return removed; }
             foreach (KeyValuePair<int, string> t in telemetry)
             {
-                int hits;
+                long hits;
                 if (lines.TryGetValue(t.Key, out hits)) { removed.Add(new ExcludedLine { Line = t.Key, Hits = hits, Rule = t.Value }); }
             }
             foreach (ExcludedLine r in removed) { lines.Remove(r.Line); }
@@ -611,8 +611,11 @@ namespace WinUICoverage
                 {
                     if (sub.NodeType != XmlNodeType.Element || sub.Name != "line") { continue; }
                     int number, hits, existing;
+                    long rawHits;
                     if (!int.TryParse(sub.GetAttribute("number"), NumberStyles.Integer, CultureInfo.InvariantCulture, out number)) { continue; }
-                    if (!int.TryParse(sub.GetAttribute("hits"), NumberStyles.Integer, CultureInfo.InvariantCulture, out hits)) { hits = 0; }
+                    // Only hit / not hit matters here, so a count beyond Int32.MaxValue is clamped rather than dropped.
+                    if (!long.TryParse(sub.GetAttribute("hits"), NumberStyles.Integer, CultureInfo.InvariantCulture, out rawHits)) { rawHits = 0; }
+                    hits = (int)Math.Min(rawHits, int.MaxValue);
                     if (!lines.TryGetValue(number, out existing) || hits > existing) { lines[number] = hits; }
                 }
             }
