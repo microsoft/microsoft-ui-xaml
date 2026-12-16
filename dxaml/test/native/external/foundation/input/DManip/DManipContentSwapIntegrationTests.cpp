@@ -71,6 +71,9 @@ namespace
     struct WheelScrollLog
     {
         bool armed = false;
+        // The content is only changed from an intermediate ViewChanged whose offset is below this limit (the offset where
+        // the notch ends without a change), which proves the wheel animation is still running.
+        double inFlightLimit = 0.0;
         int contentChanges = 0;
         HRESULT contentChangeHr = S_OK;
         double offsetAtContentChange = -1.0;
@@ -78,6 +81,32 @@ namespace
         double lastFinalOffset = -1.0;
         double lastFinalExtent = -1.0;
     };
+
+    // UI thread. Whether an intermediate ViewChanged at this offset may change the content.
+    bool ShouldChangeContent(const WheelScrollLog& log, double offset)
+    {
+        return log.armed && log.contentChanges == 0 && offset > 0.0 && offset < log.inFlightLimit;
+    }
+
+    // UI thread. Records a final ViewChanged. A notch that ends before the content was changed disarms the log: that
+    // attempt missed the in-flight window.
+    void RecordFinalViewChange(WheelScrollLog& log, xaml_controls::ScrollViewer^ viewer, Event& finalViewChangedEvent)
+    {
+        if (log.armed)
+        {
+            if (log.contentChanges > 0)
+            {
+                ++log.finalViewChanges;
+                log.lastFinalOffset = viewer->VerticalOffset;
+                log.lastFinalExtent = viewer->ExtentHeight;
+            }
+            else
+            {
+                log.armed = false;
+            }
+        }
+        finalViewChangedEvent.Set();
+    }
 
     double ReadVerticalOffset(xaml_controls::ScrollViewer^ viewer)
     {
@@ -91,6 +120,66 @@ namespace
         RunOnUIThread([&]() { viewer->ChangeView(nullptr, 0.0, nullptr, true /*disableAnimation*/); });
         TestServices::WindowHelper->WaitForIdle();
         VERIFY_ARE_EQUAL(0.0, ReadVerticalOffset(viewer));
+    }
+
+    // One mouse-wheel notch down from the top that ends without any content change. Returns where it ends.
+    double ScrollReferenceNotch(xaml_controls::ScrollViewer^ viewer, Event& finalViewChangedEvent)
+    {
+        ResetToTop(viewer);
+        finalViewChangedEvent.Reset();
+        TestServices::InputHelper->ScrollMouseWheel(viewer, -1);
+        finalViewChangedEvent.WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        return ReadVerticalOffset(viewer);
+    }
+
+    struct NotchOutcome
+    {
+        bool changed = false;
+        bool finished = false;
+    };
+
+    const int c_maxNotchAttempts = 5;
+
+    // Scrolls one mouse-wheel notch down from the top until the ViewChanged handler changed the content while the
+    // wheel animation was still running. The notch can end before XAML reports an in-flight offset (a busy machine can
+    // process the queued DManip statuses in one UI tick, and the last delta is reported as intermediate too): such an
+    // attempt is retried from the top, a bounded number of times.
+    NotchOutcome ScrollNotchChangingContentInFlight(
+        xaml_controls::ScrollViewer^ viewer,
+        const std::shared_ptr<WheelScrollLog>& log,
+        Event& finalViewChangedEvent,
+        double inFlightLimit)
+    {
+        NotchOutcome outcome;
+        for (int attempt = 1; attempt <= c_maxNotchAttempts && !outcome.changed; ++attempt)
+        {
+            ResetToTop(viewer);
+            finalViewChangedEvent.Reset();
+            RunOnUIThread([&]()
+            {
+                *log = WheelScrollLog{};
+                log->inFlightLimit = inFlightLimit;
+                log->armed = true;
+            });
+            TestServices::InputHelper->ScrollMouseWheel(viewer, -1);
+            outcome.finished = finalViewChangedEvent.WaitForNoThrow(c_swapTimeout);
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                outcome.changed = log->contentChanges > 0;
+                if (!outcome.changed)
+                {
+                    log->armed = false;
+                }
+            });
+            if (!outcome.changed)
+            {
+                LOG_OUTPUT(L"Attempt %d: the notch ended before a ViewChanged reported an offset below %.2f; retrying.", attempt, inFlightLimit);
+            }
+        }
+        outcome.finished = outcome.changed && outcome.finished;
+        return outcome;
     }
 }
 
@@ -119,7 +208,6 @@ void DManipContentSwapIntegrationTests::SwapContentDuringMouseWheelScrollApplies
     TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(500, 400), 1.0f);
 
     auto log = std::make_shared<WheelScrollLog>();
-    auto contentChangedEvent = std::make_shared<Event>();
     auto finalViewChangedEvent = std::make_shared<Event>();
     auto viewChangedRegistration = CreateSafeEventRegistration(xaml_controls::ScrollViewer, ViewChanged);
 
@@ -146,17 +234,13 @@ void DManipContentSwapIntegrationTests::SwapContentDuringMouseWheelScrollApplies
         initialExtent = viewer->ExtentHeight;
         auto replacement = newContent;
         viewChangedRegistration.Attach(viewer, ref new wf::EventHandler<xaml_controls::ScrollViewerViewChangedEventArgs^>(
-            [log, contentChangedEvent, finalViewChangedEvent, replacement](Platform::Object^ sender, xaml_controls::ScrollViewerViewChangedEventArgs^ args)
+            [log, finalViewChangedEvent, replacement](Platform::Object^ sender, xaml_controls::ScrollViewerViewChangedEventArgs^ args)
         {
             auto sv = safe_cast<xaml_controls::ScrollViewer^>(sender);
-            if (!log->armed)
-            {
-                return;
-            }
             if (args->IsIntermediate)
             {
-                // Swap from the first intermediate notification, while the wheel animation is still running.
-                if (log->contentChanges == 0)
+                // Swap while the wheel animation is still running.
+                if (ShouldChangeContent(*log, sv->VerticalOffset))
                 {
                     ++log->contentChanges;
                     log->offsetAtContentChange = sv->VerticalOffset;
@@ -168,25 +252,25 @@ void DManipContentSwapIntegrationTests::SwapContentDuringMouseWheelScrollApplies
                     {
                         log->contentChangeHr = e->HResult;
                     }
-                    contentChangedEvent->Set();
                 }
             }
-            else if (log->contentChanges > 0)
+            else
             {
-                ++log->finalViewChanges;
-                log->lastFinalOffset = sv->VerticalOffset;
-                log->lastFinalExtent = sv->ExtentHeight;
-                finalViewChangedEvent->Set();
+                RecordFinalViewChange(*log, sv, *finalViewChangedEvent);
             }
         }));
-        log->armed = true;
     });
 
-    LOG_OUTPUT(L"One mouse-wheel notch down; the content is swapped while the scroll animates.");
     VERIFY_ARE_EQUAL(c_oldItemCount * c_oldItemHeight, initialExtent);
-    TestServices::InputHelper->ScrollMouseWheel(viewer, -1);
-    const bool swapped = contentChangedEvent->WaitForNoThrow(c_swapTimeout);
-    const bool finished = swapped && finalViewChangedEvent->WaitForNoThrow(c_swapTimeout);
+    LOG_OUTPUT(L"Reference: one mouse-wheel notch down from the top with the original content.");
+    const double notchOffset = ScrollReferenceNotch(viewer, *finalViewChangedEvent);
+    LOG_OUTPUT(L"One notch scrolls to %.2f.", notchOffset);
+    VERIFY_IS_TRUE(notchOffset > 0.0);
+
+    LOG_OUTPUT(L"Same notch; the content is swapped while the scroll animates.");
+    const auto notch = ScrollNotchChangingContentInFlight(viewer, log, *finalViewChangedEvent, notchOffset - 0.01);
+    const bool swapped = notch.changed;
+    const bool finished = notch.finished;
     TestServices::WindowHelper->WaitForIdle();
 
     WheelScrollLog result;
@@ -205,7 +289,7 @@ void DManipContentSwapIntegrationTests::SwapContentDuringMouseWheelScrollApplies
 
     LOG_OUTPUT(L"Swapped at offset %.2f; %d final ViewChanged, last at %.2f; offset now %.2f, extent %.2f.",
         result.offsetAtContentChange, result.finalViewChanges, result.lastFinalOffset, offset, extent);
-    VERIFY_IS_TRUE(swapped, L"An intermediate ViewChanged is raised during the wheel animation.");
+    VERIFY_IS_TRUE(swapped, L"An intermediate ViewChanged reports an offset short of the notch's end, while the wheel animation runs.");
     VERIFY_IS_TRUE(finished, L"The wheel scroll completes after the swap.");
     VERIFY_ARE_EQUAL(1, result.contentChanges);
     VERIFY_ARE_EQUAL(S_OK, result.contentChangeHr);
@@ -227,7 +311,6 @@ void DManipContentSwapIntegrationTests::ContentRemovedAndRestoredDuringWheelScro
     TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(500, 400), 1.0f);
 
     auto log = std::make_shared<WheelScrollLog>();
-    auto contentChangedEvent = std::make_shared<Event>();
     auto finalViewChangedEvent = std::make_shared<Event>();
     auto viewChangedRegistration = CreateSafeEventRegistration(xaml_controls::ScrollViewer, ViewChanged);
 
@@ -247,13 +330,13 @@ void DManipContentSwapIntegrationTests::ContentRemovedAndRestoredDuringWheelScro
     RunOnUIThread([&]()
     {
         viewChangedRegistration.Attach(viewer, ref new wf::EventHandler<xaml_controls::ScrollViewerViewChangedEventArgs^>(
-            [log, contentChangedEvent, finalViewChangedEvent](Platform::Object^ sender, xaml_controls::ScrollViewerViewChangedEventArgs^ args)
+            [log, finalViewChangedEvent](Platform::Object^ sender, xaml_controls::ScrollViewerViewChangedEventArgs^ args)
         {
             auto sv = safe_cast<xaml_controls::ScrollViewer^>(sender);
             if (args->IsIntermediate)
             {
                 // Remove and restore the content within the same frame, while the wheel animation is running.
-                if (log->armed && log->contentChanges == 0)
+                if (ShouldChangeContent(*log, sv->VerticalOffset))
                 {
                     ++log->contentChanges;
                     log->offsetAtContentChange = sv->VerticalOffset;
@@ -267,39 +350,25 @@ void DManipContentSwapIntegrationTests::ContentRemovedAndRestoredDuringWheelScro
                     {
                         log->contentChangeHr = e->HResult;
                     }
-                    contentChangedEvent->Set();
                 }
             }
             else
             {
-                if (log->contentChanges > 0)
-                {
-                    ++log->finalViewChanges;
-                    log->lastFinalOffset = sv->VerticalOffset;
-                }
-                finalViewChangedEvent->Set();
+                RecordFinalViewChange(*log, sv, *finalViewChangedEvent);
             }
         }));
     });
 
     LOG_OUTPUT(L"Reference: one mouse-wheel notch down from the top.");
-    finalViewChangedEvent->Reset();
-    TestServices::InputHelper->ScrollMouseWheel(viewer, -1);
-    finalViewChangedEvent->WaitForDefault();
-    TestServices::WindowHelper->WaitForIdle();
-    const double notchOffset = ReadVerticalOffset(viewer);
+    const double notchOffset = ScrollReferenceNotch(viewer, *finalViewChangedEvent);
     LOG_OUTPUT(L"One notch scrolls to %.2f.", notchOffset);
     VERIFY_IS_TRUE(notchOffset > 0.0);
     VERIFY_IS_TRUE(notchOffset < extentHeight - c_viewerHeight);
 
-    ResetToTop(viewer);
-
     LOG_OUTPUT(L"Same notch; the content is removed and restored while the scroll animates.");
-    finalViewChangedEvent->Reset();
-    RunOnUIThread([&]() { log->armed = true; });
-    TestServices::InputHelper->ScrollMouseWheel(viewer, -1);
-    const bool changed = contentChangedEvent->WaitForNoThrow(c_swapTimeout);
-    const bool finished = changed && finalViewChangedEvent->WaitForNoThrow(c_swapTimeout);
+    const auto notch = ScrollNotchChangingContentInFlight(viewer, log, *finalViewChangedEvent, notchOffset - 0.01);
+    const bool changed = notch.changed;
+    const bool finished = notch.finished;
     TestServices::WindowHelper->WaitForIdle();
 
     WheelScrollLog afterChange;
@@ -316,7 +385,7 @@ void DManipContentSwapIntegrationTests::ContentRemovedAndRestoredDuringWheelScro
     });
     LOG_OUTPUT(L"Content restored at offset %.2f; %d final ViewChanged, last at %.2f; offset now %.2f.",
         afterChange.offsetAtContentChange, afterChange.finalViewChanges, afterChange.lastFinalOffset, offsetAfterRestore);
-    VERIFY_IS_TRUE(changed, L"An intermediate ViewChanged is raised during the wheel animation.");
+    VERIFY_IS_TRUE(changed, L"An intermediate ViewChanged reports an offset short of the notch's end, while the wheel animation runs.");
     VERIFY_IS_TRUE(finished, L"A final ViewChanged ends the wheel scroll after the content is restored.");
     VERIFY_ARE_EQUAL(1, afterChange.contentChanges);
     VERIFY_ARE_EQUAL(S_OK, afterChange.contentChangeHr);
