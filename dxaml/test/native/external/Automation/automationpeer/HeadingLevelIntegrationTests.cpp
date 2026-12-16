@@ -110,6 +110,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 wrl::ComPtr<IUIAutomationElement> element;
                 automationClientManager->GetCurrentUIAutomationElement(&element);
                 VERIFY_IS_NOT_NULL(element.Get());
+                if (!element) { return; }
 
                 wrl::ComPtr<IUIAutomationElement8> element8;
                 VERIFY_SUCCEEDED(element.As(&element8));
@@ -118,6 +119,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"'%s' HeadingLevel: %d", name, headingLevel);
             return headingLevel;
         };
+
+        // Log every sub-case instead of stopping at the first failure, so a fix-revert run shows each one.
+        WEX::TestExecution::DisableVerifyExceptions disableVerifyExceptions;
 
         LOG_OUTPUT(L"HeadingLevel set in markup on the ContentPresenter is reported by its default TextBlock.");
         VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel2), getHeadingLevel(L"PresenterHeadingText"));
@@ -158,6 +162,35 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
         VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel4), getHeadingLevel(L"PresenterRestoredText"));
+
+        LOG_OUTPUT(L"Switching to UIElement content and back to a string recreates the TextBlock with the heading level.");
+        RunOnUIThread([&]()
+        {
+            headingPresenter->Content = ref new xaml_controls::Border();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            headingPresenter->Content = ref new Platform::String(L"PresenterAfterElementText");
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel4), getHeadingLevel(L"PresenterAfterElementText"));
+
+        LOG_OUTPUT(L"Non-string, non-UIElement content (a boxed int) also gets the heading level.");
+        RunOnUIThread([&]()
+        {
+            headingPresenter->Content = 4242;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel4), getHeadingLevel(L"4242"));
+
+        LOG_OUTPUT(L"Clearing HeadingLevel on the ContentPresenter makes the TextBlock a non-heading again.");
+        RunOnUIThread([&]()
+        {
+            headingPresenter->ClearValue(xaml_automation::AutomationProperties::HeadingLevelProperty);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel_None), getHeadingLevel(L"4242"));
     }
 
     void HeadingLevelIntegrationTests::VerifyContentPresenterDoesNotForwardHeadingLevelToAppTemplateTextBlock()
@@ -202,6 +235,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             appTextBlock = safe_cast<xaml_controls::TextBlock^>(xaml_media::VisualTreeHelper::GetChild(presenter, 0));
         });
 
+        // Log every sub-case instead of stopping at the first failure, so a fix-revert run shows each one.
+        WEX::TestExecution::DisableVerifyExceptions disableVerifyExceptions;
+
         LOG_OUTPUT(L"HeadingLevel on the presenter is not copied to the root TextBlock of an app ContentTemplate.");
         VERIFY_ARE_EQUAL(static_cast<int>(xaml_automation_peers::AutomationHeadingLevel::None), getAppTextBlockHeadingLevel());
 
@@ -237,6 +273,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             wrl::ComPtr<IUIAutomationElement> element;
             automationClientManager->GetCurrentUIAutomationElement(&element);
             VERIFY_IS_NOT_NULL(element.Get());
+            if (!element) { return; }
 
             wrl::ComPtr<IUIAutomationElement8> element8;
             VERIFY_SUCCEEDED(element.As(&element8));

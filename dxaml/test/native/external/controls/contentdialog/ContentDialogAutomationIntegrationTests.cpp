@@ -473,6 +473,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 wrl::ComPtr<IUIAutomationElement> element;
                 LogThrow_IfFailed(dialogElement->FindFirst(TreeScope_Descendants, condition.Get(), &element));
                 VERIFY_IS_NOT_NULL(element.Get());
+                if (!element) { return static_cast<HEADINGLEVELID>(0); }
 
                 wrl::ComPtr<IUIAutomationElement8> element8;
                 VERIFY_SUCCEEDED(element.As(&element8));
@@ -481,6 +482,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_SUCCEEDED(element8->get_CurrentHeadingLevel(&headingLevel));
                 return headingLevel;
             };
+
+            // Log both checks instead of stopping at the first failure, so a fix-revert run shows each one.
+            WEX::TestExecution::DisableVerifyExceptions disableVerifyExceptions;
 
             LOG_OUTPUT(L"The title text must be exposed as a level 1 heading.");
             VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel1), findTextElement(titleText));
