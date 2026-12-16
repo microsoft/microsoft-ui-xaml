@@ -19,12 +19,16 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public bool IsOverloaded { get; }
 
         /// <summary>
-        /// True when a generic method definition with this name could also take the call's arguments.
-        /// Generic overloads are never selected, but the generated call goes through the language's
-        /// own overload resolution, which could still pick one of them, so the call has to be pinned
-        /// to the selected overload.
+        /// Whether the generated C# and VB calls have to cast their arguments to the selected
+        /// overload's parameter types. Generic overloads are never selected, but the generated call
+        /// goes through the language's own overload resolution, which could still pick one of them.
+        /// C# drops methods of base classes when a more derived class has an applicable one, so only
+        /// generic overloads declared next to the selected overload compete with it. VB keeps base
+        /// class overloads, so generic overloads declared on its base classes compete too. Generic
+        /// overloads declared on derived classes are handled by <see cref="CallReceiverType"/>.
         /// </summary>
-        public bool HasCompetingGenericOverloads { get; }
+        public bool CastsArgumentsInCSharp { get; }
+        public bool CastsArgumentsInVisualBasic { get; }
         public bool IsStatic { get; }
         public string MethodName { get; }
         public XamlType OwnerType { get; }
@@ -77,12 +81,14 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             MethodInfo[] competingGenericOverloads = memberInfos.OfType<MethodInfo>()
                 .Where(m => m.IsGenericMethodDefinition && CanTakeArgumentCount(m, argumentCount))
                 .ToArray();
-            HasCompetingGenericOverloads = competingGenericOverloads.Length > 0;
+            Type selectedType = selectedMethod.DeclaringType;
+            CastsArgumentsInCSharp = competingGenericOverloads.Any(m => m.DeclaringType.Equals(selectedType));
+            CastsArgumentsInVisualBasic = competingGenericOverloads.Any(m => m.DeclaringType.Equals(selectedType) || selectedType.IsSubclassOf(m.DeclaringType));
 
             // C# and VB only consider base class methods when no method of a more derived class
             // applies, so a generic overload declared on a class derived from the selected overload's
             // class can hide it even when the arguments are cast to its parameter types.
-            if (competingGenericOverloads.Any(m => m.DeclaringType.IsSubclassOf(selectedMethod.DeclaringType)))
+            if (competingGenericOverloads.Any(m => m.DeclaringType.IsSubclassOf(selectedType)))
             {
                 CallReceiverType = selectedMethod.DeclaringType;
             }

@@ -178,24 +178,20 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
 
         /// <summary>
         /// The arguments for a call to the overload x:Bind selected. When a generic overload with the
-        /// same name could take these arguments, each argument is cast to its parameter type, so that C# and VB overload
-        /// resolution prefers the selected non generic overload over an inferred generic one.
+        /// same name could also take these arguments (see <see cref="MethodStep.CastsArgumentsInCSharp"/>),
+        /// each argument is cast to its parameter type, so that C# and VB overload resolution prefers
+        /// the selected non generic overload over an inferred generic one.
         /// WinRT metadata has no generic methods, so C++ calls are unchanged.
         /// </summary>
         public static LanguageSpecificString CallArguments(this MethodStep method)
         {
             string arguments = method.Parameters.ForCall();
-            if (!method.HasCompetingGenericOverloads)
-            {
-                return new LanguageSpecificString(() => arguments);
-            }
-
             return new LanguageSpecificString(
                 () => arguments,
                 () => arguments,
-                () => method.Parameters.Select(p =>
+                () => !method.CastsArgumentsInCSharp ? arguments : method.Parameters.Select(p =>
                     $"({XamlSchemaCodeInfo.GetFullGenericNestedName(p.ParameterType, ProgrammingLanguage.CSharp, true)}){p.Name}").ToCommaSeparatedValues(),
-                () => method.Parameters.Select(p =>
+                () => !method.CastsArgumentsInVisualBasic ? arguments : method.Parameters.Select(p =>
                     $"CType({p.Name}, {XamlSchemaCodeInfo.GetFullGenericNestedName(p.ParameterType, ProgrammingLanguage.VB, true)})").ToCommaSeparatedValues());
         }
 
