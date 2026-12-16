@@ -114,14 +114,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private static Type CSharpDeclaringType(MethodInfo method)
         {
             MethodInfo current = method;
-            while (current.IsVirtual && !current.IsStatic &&
-                   (current.Attributes & MethodAttributes.NewSlot) == 0 &&
-                   current.DeclaringType?.BaseType != null)
+            while (current.IsVirtual && !current.IsStatic && (current.Attributes & MethodAttributes.NewSlot) == 0)
             {
-                Type[] parameterTypes = current.GetParameters().Select(p => p.ParameterType).ToArray();
-                MethodInfo baseMethod = current.DeclaringType.BaseType.GetMethodLmr(current.Name,
-                    BindingFlags.FlattenHierarchy | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-                    null, current.CallingConvention, parameterTypes, null);
+                MethodInfo baseMethod = FindOverriddenMethod(current);
                 if (baseMethod == null)
                 {
                     break;
@@ -129,6 +124,65 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 current = baseMethod;
             }
             return current.DeclaringType;
+        }
+
+        private static MethodInfo FindOverriddenMethod(MethodInfo method)
+        {
+            const BindingFlags declaredMethods = BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            for (Type baseType = method.DeclaringType?.BaseType; baseType != null; baseType = baseType.BaseType)
+            {
+                MethodInfo match = baseType.GetMethodsLmr(declaredMethods)
+                    .FirstOrDefault(m => m.IsVirtual && m.Name == method.Name && HaveSameSignature(m, method));
+                if (match != null)
+                {
+                    return match;
+                }
+            }
+            return null;
+        }
+
+        // Method generic parameters are compared by position, since an override declares its own.
+        private static bool HaveSameSignature(MethodInfo first, MethodInfo second)
+        {
+            if (first.IsGenericMethodDefinition != second.IsGenericMethodDefinition ||
+                (first.IsGenericMethodDefinition && first.GetGenericArguments().Length != second.GetGenericArguments().Length))
+            {
+                return false;
+            }
+            ParameterInfo[] firstParameters = first.GetParameters();
+            ParameterInfo[] secondParameters = second.GetParameters();
+            return firstParameters.Length == secondParameters.Length &&
+                firstParameters.Zip(secondParameters, (a, b) => IsSameType(a.ParameterType, b.ParameterType)).All(same => same);
+        }
+
+        private static bool IsSameType(Type first, Type second)
+        {
+            if (first.IsGenericParameter || second.IsGenericParameter)
+            {
+                return first.IsGenericParameter && second.IsGenericParameter &&
+                    (first.DeclaringMethod != null) == (second.DeclaringMethod != null) &&
+                    first.GenericParameterPosition == second.GenericParameterPosition;
+            }
+            if (first.HasElementType || second.HasElementType)
+            {
+                return first.HasElementType && second.HasElementType &&
+                    first.IsArray == second.IsArray && first.IsByRef == second.IsByRef && first.IsPointer == second.IsPointer &&
+                    (!first.IsArray || first.GetArrayRank() == second.GetArrayRank()) &&
+                    IsSameType(first.GetElementType(), second.GetElementType());
+            }
+            if (first.IsGenericType || second.IsGenericType)
+            {
+                if (!first.IsGenericType || !second.IsGenericType ||
+                    !first.GetGenericTypeDefinition().Equals(second.GetGenericTypeDefinition()))
+                {
+                    return false;
+                }
+                Type[] firstArguments = first.GetGenericArguments();
+                Type[] secondArguments = second.GetGenericArguments();
+                return firstArguments.Length == secondArguments.Length &&
+                    firstArguments.Zip(secondArguments, IsSameType).All(same => same);
+            }
+            return first.Equals(second);
         }
 
         // Errs towards true: optional parameters and a trailing array, which could be a params
