@@ -438,6 +438,9 @@ Licensed under the MIT License. See LICENSE in the project root for license info
                 <Output ItemName="_GeneratedCodeFiles" TaskParameter="GeneratedCodeFiles" />
                 <Output ItemName="_GeneratedXamlFiles" TaskParameter="GeneratedXamlFiles" />
             </CompileXaml>
+        <PropertyGroup Condition="'$(UseXamlCompilerExecutable)' != 'true'">
+            <_WinUIDesignTimeMarkupCompilationSucceeded Condition="'$(MSBuildLastTaskResult)' == 'true'">true</_WinUIDesignTimeMarkupCompilationSucceeded>
+        </PropertyGroup>
 
         <PropertyGroup>
             <XamlCompilerExeInputJson>$(XamlGeneratedOutputPath)\input.json</XamlCompilerExeInputJson>
@@ -480,7 +483,9 @@ Licensed under the MIT License. See LICENSE in the project root for license info
             EnabledXamlOptionalChanges="$(EnabledXamlOptionalChanges)"
             DisabledXamlOptionalChanges="$(DisabledXamlOptionalChanges)" />
 
-        <Exec Condition="'$(UseXamlCompilerExecutable)' == 'true'" IgnoreExitCode="true" Command='"$(XamlCompilerExePath)" "$(XamlCompilerExeInputJson)" "$(XamlCompilerExeOutputJson)"' />
+        <Exec Condition="'$(UseXamlCompilerExecutable)' == 'true'" IgnoreExitCode="true" Command='"$(XamlCompilerExePath)" "$(XamlCompilerExeInputJson)" "$(XamlCompilerExeOutputJson)"'>
+            <Output TaskParameter="ExitCode" PropertyName="_WinUIDesignTimeXamlCompilerExitCode" />
+        </Exec>
 
         <OutputDeserializer Condition="'$(UseXamlCompilerExecutable)' == 'true'" JsonFilePath="$(XamlCompilerExeOutputJson)">
             <Output Condition=" '$(ManagedAssembly)'!='false' " ItemName="Compile"   TaskParameter="GeneratedCodeFiles" />
@@ -494,6 +499,9 @@ Licensed under the MIT License. See LICENSE in the project root for license info
             <Output ItemName="_GeneratedCodeFiles" TaskParameter="GeneratedCodeFiles" />
             <Output ItemName="_GeneratedXamlFiles" TaskParameter="GeneratedXamlFiles" />
         </OutputDeserializer>
+        <PropertyGroup Condition="'$(UseXamlCompilerExecutable)' == 'true'">
+            <_WinUIDesignTimeMarkupCompilationSucceeded Condition="'$(_WinUIDesignTimeXamlCompilerExitCode)' == '0' And '$(MSBuildLastTaskResult)' == 'true'">true</_WinUIDesignTimeMarkupCompilationSucceeded>
+        </PropertyGroup>
 
         <ItemGroup>
             <FileWrites Include="$(XamlSavedStateFilePath)" />
