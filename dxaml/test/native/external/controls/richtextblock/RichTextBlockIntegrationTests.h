@@ -92,6 +92,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifySelectionHighlightOfVerticallyMirroredRichTextBlock)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that the selection highlight of a vertically mirrored RichTextBlock covers the mirrored bounds of the selected characters only.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyWordMovesOverNeverReadEmptyParagraph)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that UI Automation word moves and ExpandToEnclosingUnit(Word) go through an empty Paragraph whose Inlines was never read, before, between and after text, with the same words as for any empty paragraph.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyWordMovesOverNeverReadEmptyBold)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that UI Automation word moves go through an empty Bold whose Inlines was never read.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyWordMovesOverEmptyParagraphFromXaml)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that UI Automation word moves go through an empty Paragraph loaded from XAML, whose Inlines is never read.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDoubleClickSelectsWordAfterNeverReadEmptyParagraph)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that a double-click selects the clicked word in a paragraph that follows an empty Paragraph whose Inlines was never read.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyHighlightAfterNeverReadEmptyParagraph)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that a TextHighlighter after an empty Paragraph whose Inlines was never read covers its own characters.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyTextRangeChildrenAfterNeverReadEmptyParagraph)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that UI Automation GetChildren and RangeFromChild find an InlineUIContainer after an empty Paragraph whose Inlines was never read, at its own position.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyAutomationNameOfNeverReadEmptyHyperlink)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that the automation name of an empty Hyperlink whose Inlines was never read falls back to its NavigateUri.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

@@ -779,6 +779,12 @@ _Check_return_ HRESULT CHyperlink::GetContentText(_Outptr_ HSTRING *output)
 {
     *output = nullptr;
 
+    // A Hyperlink whose Inlines was never read has no collection, and no text.
+    if (m_pInlines == nullptr)
+    {
+        return S_OK;
+    }
+
     xref_ptr<CString> stringValue;
     IFC_RETURN(m_pInlines->GetText(false, stringValue.ReleaseAndGetAddressOf()));
 
