@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
@@ -103,6 +104,14 @@ namespace Microsoft.UI.Xaml.Tests.Focus
 
                 UIExecutor.Execute(() =>
                 {
+                    Canvas.SetLeft(first, 80);
+                    Canvas.SetTop(first, 60);
+                    first.RenderTransform = new RotateTransform { Angle = 30 };
+                });
+                await VerifyFocusBorder(root, first, 0, 0, 80, 40, rotated: true);
+
+                UIExecutor.Execute(() =>
+                {
                     Canvas.SetLeft(first, 54);
                     Canvas.SetTop(first, 62);
                     first.RenderTransform = new ScaleTransform { ScaleX = 1.5, ScaleY = 1.25 };
@@ -123,7 +132,20 @@ namespace Microsoft.UI.Xaml.Tests.Focus
             }
         }
 
-        private static async Task VerifyFocusBorder(Grid root, Button focused, int x, int y, int width, int height)
+        private static Rect BoundsOfCorners(GeneralTransform transform, Rect rect)
+        {
+            var points = new[]
+            {
+                transform.TransformPoint(new Point(rect.Left, rect.Top)),
+                transform.TransformPoint(new Point(rect.Right, rect.Top)),
+                transform.TransformPoint(new Point(rect.Left, rect.Bottom)),
+                transform.TransformPoint(new Point(rect.Right, rect.Bottom))
+            };
+            return new Rect(new Point(points.Min(p => p.X), points.Min(p => p.Y)),
+                new Point(points.Max(p => p.X), points.Max(p => p.Y)));
+        }
+
+        private static async Task VerifyFocusBorder(Grid root, Button focused, int x, int y, int width, int height, bool rotated = false)
         {
             TestServices.WindowHelper.WaitForIdle();
             TestServices.WindowHelper.SynchronouslyTickUIThread(2);
@@ -131,6 +153,15 @@ namespace Microsoft.UI.Xaml.Tests.Focus
             {
                 Verify.AreEqual(focused, FocusManager.GetFocusedElement(root.XamlRoot));
                 Verify.IsTrue(FrameworkElementAutomationPeer.CreatePeerForElement(focused).HasKeyboardFocus());
+                Rect expected = new Rect(x, y, width, height);
+                GeneralTransform toRoot = null;
+                if (rotated)
+                {
+                    // Bound the four points in root space, then bound that rectangle's four points in element space.
+                    toRoot = focused.TransformToVisual(root);
+                    Rect inRoot = BoundsOfCorners(toRoot, expected);
+                    expected = BoundsOfCorners(root.TransformToVisual(focused), inRoot);
+                }
                 var bitmap = new RenderTargetBitmap();
                 await bitmap.RenderAsync(root);
                 var buffer = await bitmap.GetPixelsAsync();
@@ -140,21 +171,23 @@ namespace Microsoft.UI.Xaml.Tests.Focus
                     reader.ReadBytes(pixels);
                 }
 
-                bool IsBorder(int column, int row)
+                bool IsBorder(double column, double row)
                 {
-                    int px = (int)((column + 0.5) * bitmap.PixelWidth / root.ActualWidth);
-                    int py = (int)((row + 0.5) * bitmap.PixelHeight / root.ActualHeight);
+                    var point = new Point(column + 0.5, row + 0.5);
+                    point = toRoot?.TransformPoint(point) ?? point;
+                    int px = (int)(point.X * bitmap.PixelWidth / root.ActualWidth);
+                    int py = (int)(point.Y * bitmap.PixelHeight / root.ActualHeight);
                     int i = 4 * (py * bitmap.PixelWidth + px);
                     return pixels[i] < 32 && pixels[i + 1] < 32 && pixels[i + 2] > 223;
                 }
 
                 Verify.IsTrue(bitmap.PixelWidth > 0 && bitmap.PixelHeight > 0);
-                int cx = x + width / 2, cy = y + height / 2;
+                double cx = expected.X + expected.Width / 2, cy = expected.Y + expected.Height / 2;
                 // In particular, a clipped right edge must be nudged inward, not just cut off.
-                Verify.IsTrue(IsBorder(x + 1, cy) && IsBorder(x + width - 2, cy), "Left and right focus strokes");
-                Verify.IsTrue(IsBorder(cx, y + 1) && IsBorder(cx, y + height - 2), "Top and bottom focus strokes");
-                Verify.IsFalse(IsBorder(x - 1, cy) || IsBorder(x + width, cy) ||
-                    IsBorder(cx, y - 1) || IsBorder(cx, y + height) || IsBorder(cx, cy), "Outside and inside the focus strokes");
+                Verify.IsTrue(IsBorder(expected.Left + 1, cy) && IsBorder(expected.Right - 2, cy), "Left and right focus strokes");
+                Verify.IsTrue(IsBorder(cx, expected.Top + 1) && IsBorder(cx, expected.Bottom - 2), "Top and bottom focus strokes");
+                Verify.IsFalse(IsBorder(expected.Left - 1, cy) || IsBorder(expected.Right, cy) ||
+                    IsBorder(cx, expected.Top - 1) || IsBorder(cx, expected.Bottom) || IsBorder(cx, cy), "Outside and inside the focus strokes");
             });
         }
     }
