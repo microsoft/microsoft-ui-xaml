@@ -17,6 +17,7 @@
 #include <windows.globalization.datetimeformatting.h>
 #include "ElementSoundPlayerService_Partial.h"
 #include <RuntimeEnabledFeatures.h>
+#include <CalendarDatePickerFallbackFormat.h>
 
 REFERENCE_ELEMENT_NAME_IMPL(wf::DateTime, L"Windows.Foundation.DateTime");
 
@@ -479,13 +480,20 @@ _Check_return_ HRESULT CalendarDatePicker::FormatDate()
                 const bool simulateShortDateFailure = RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector()->IsFeatureEnabled(
                     RuntimeFeatureBehavior::RuntimeEnabledFeature::SimulateShortDateFormatterFailureForTest);
 
-                if (simulateShortDateFailure || FAILED(spDateTimeFormatterStatics->get_ShortDate(&spDateFormatter)))
+                const HRESULT shortDateResult = simulateShortDateFailure
+                    ? E_FAIL
+                    : spDateTimeFormatterStatics->get_ShortDate(&spDateFormatter);
+
+                if (FAILED(shortDateResult))
                 {
+                    // Trace the failure so it's visible that the fallback is in use.
+                    TRACE_HR_NORETURN(shortDateResult);
+
                     ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatterFactory> spFormatterFactory;
 
                     IFC_RETURN(spDateTimeFormatterStatics.As(&spFormatterFactory));
                     IFC_RETURN(spFormatterFactory->CreateDateTimeFormatter(
-                        wrl_wrappers::HStringReference(L"year month day").Get(),
+                        wrl_wrappers::HStringReference(CalendarDatePickerFallbackDateFormat).Get(),
                         spDateFormatter.ReleaseAndGetAddressOf()));
                 }
                 IFC_RETURN(spDateFormatter->Format(date, dateAsString.GetAddressOf()));

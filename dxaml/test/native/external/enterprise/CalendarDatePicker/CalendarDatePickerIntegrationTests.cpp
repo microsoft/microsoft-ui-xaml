@@ -14,6 +14,7 @@
 #include <SafeEventRegistration.h>
 #include <RuntimeEnabledFeaturesEnum.h>
 #include <RuntimeEnabledFeatureOverride.h>
+#include <CalendarDatePickerFallbackFormat.h>
 #include "CalendarDatePickerHelper.h"
 #include <WUCRenderingScopeGuard.h>
 #include "FeatureFlags.h"
@@ -458,7 +459,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             RuntimeFeatureBehavior::RuntimeEnabledFeature::SimulateShortDateFormatterFailureForTest, false);
 
         auto shortDateFormatter = ::Windows::Globalization::DateTimeFormatting::DateTimeFormatter::ShortDate;
-        auto fallbackFormatter = ref new ::Windows::Globalization::DateTimeFormatting::DateTimeFormatter(L"year month day");
+        auto fallbackFormatter = ref new ::Windows::Globalization::DateTimeFormatting::DateTimeFormatter(Platform::StringReference(CalendarDatePickerFallbackDateFormat));
         const auto firstDate = ConvertToDateTime(1, 2001, 1, 1);
         const auto secondDate = ConvertToDateTime(1, 2001, 2, 3);
 
@@ -493,7 +494,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(expected, dateText->Text);
         });
 
-        simulateShortDateFailure.Initialize(
+        // Nested inside the first override, so it's undone first and the flag ends up back at its original state.
+        RuntimeEnabledFeatureOverride simulateShortDateFailureOn(
             RuntimeFeatureBehavior::RuntimeEnabledFeature::SimulateShortDateFormatterFailureForTest, true);
 
         RunOnUIThread([&]()
