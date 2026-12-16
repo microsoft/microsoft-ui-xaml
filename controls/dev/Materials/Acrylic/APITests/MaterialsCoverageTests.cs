@@ -637,16 +637,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Log.Comment(string.Format(CultureInfo.InvariantCulture, "Screen pixel ({0},{1}) before the repaint: {2}", center.X, center.Y, before));
                         Verify.AreEqual((byte)255, before.A, "Precondition: the screen pixel at the rectangle's center can be read");
                         Verify.IsFalse(ColorsMatch(before, repaintColor), "Precondition: the rectangle is not already painted with the new color");
-
-                        SetFallbackColor(brush, repaintColor);
-                        Verify.IsTrue(ReferenceEquals(settled, api.CompositionBrush), "The settled fallback brush is animated in place, not rebuilt");
                     });
 
+                    // The repaint is started inside the sampler's first frame callback, so every frame rendered after the
+                    // change is sampled: starting it in an earlier UI dispatch would leave a gap in which an (unwanted)
+                    // animation could finish unobserved. Verify is not called in the frame callback; its results are
+                    // checked once the sampling ends.
+                    bool repaintStarted = false;
+                    bool settledBrushKept = false;
+                    Exception repaintException = null;
                     Color lastPixel = default;
                     var transitionPixels = new List<Color>();
                     int unreadableFrames = 0;
                     bool repainted = WaitForFrameCondition(() =>
                         {
+                            if (!repaintStarted)
+                            {
+                                repaintStarted = true;
+                                try
+                                {
+                                    brush.FallbackColor = repaintColor;
+                                }
+                                catch (Exception e)
+                                {
+                                    repaintException = e;
+                                    return true;
+                                }
+                                settledBrushKept = ReferenceEquals(settled, api.CompositionBrush);
+                                return false;
+                            }
                             lastPixel = ReadScreenPixel(center);
                             if (!ReferenceEquals(settled, api.CompositionBrush))
                             {
@@ -667,6 +686,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                             }
                             return false;
                         });
+                    Verify.IsTrue(repaintStarted, "The sampler should have started the repaint in its first frame callback");
+                    Verify.IsNull(repaintException, repaintException == null ? "Setting FallbackColor did not throw" : string.Format(CultureInfo.InvariantCulture,
+                        "Setting FallbackColor to {0} threw {1} (0x{2:X8}): {3}", repaintColor, repaintException.GetType().Name, repaintException.HResult, repaintException.Message));
+                    Verify.IsTrue(settledBrushKept, "The settled fallback brush is animated in place, not rebuilt");
                     Verify.IsTrue(repainted, string.Format(CultureInfo.InvariantCulture,
                         "The settled fallback brush should paint the new FallbackColor (last screen pixel {0}, unreadable frames {1})", lastPixel, unreadableFrames));
                     Verify.AreEqual(0, unreadableFrames, "The screen pixel could be read in every frame of the repaint");
