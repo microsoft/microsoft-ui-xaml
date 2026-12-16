@@ -10,6 +10,26 @@ using namespace DirectUI;
 using namespace DirectUISynonyms;
 using namespace xaml_data;
 
+namespace
+{
+    // For "Windows.Foundation.IReference`1<T>" with a built-in T (as CsWinRT names a C# T? property), returns T.
+    const CClassInfo* TryGetBoxedTypeFromReferenceTypeName(_In_opt_ HSTRING name)
+    {
+        static constexpr wchar_t c_prefix[] = L"Windows.Foundation.IReference`1<";
+        constexpr size_t prefixLength = ARRAYSIZE(c_prefix) - 1;
+
+        UINT32 length = 0;
+        const wchar_t* buffer = WindowsGetStringRawBuffer(name, &length);
+        if (length <= prefixLength + 1 || buffer[length - 1] != L'>' || wcsncmp(buffer, c_prefix, prefixLength) != 0)
+        {
+            return nullptr;
+        }
+
+        return MetadataAPI::GetBuiltinClassInfoByName(
+            XSTRING_PTR_EPHEMERAL2(buffer + prefixLength, static_cast<XUINT32>(length - prefixLength - 1)));
+    }
+}
+
 void
 PropertyProviderPropertyAccess::Initialize(
     _In_ IPropertyAccessHost *pOwner,
@@ -89,6 +109,12 @@ PropertyProviderPropertyAccess::CreateInstance(
     // A Nullable<T> (IReference<T>) property of a primitive T is reported as Object like other complex types, but
     // remember T so SetValue can convert a TwoWay value to it (a double written back to a float?, for example).
     const CClassInfo* pBoxedType = pPropertyType ? MetadataAPI::TryGetBoxedType(pPropertyType) : nullptr;
+    if (!pBoxedType && typeName.Get().Kind == wxaml_interop::TypeKind_Metadata)
+    {
+        // The app's metadata provider only describes Nullable<T> for types its XAML uses, so a view model set from
+        // code can have a float? property whose type is unknown. Read T from the WinRT name IReference`1<T> instead.
+        pBoxedType = TryGetBoxedTypeFromReferenceTypeName(typeName.Get().Name);
+    }
     const CClassInfo* pPrimitiveBoxedType = nullptr;
     IFC_RETURN(MetadataAPI::GetPrimitiveClassInfo(pBoxedType, &pPrimitiveBoxedType));
 
