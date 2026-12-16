@@ -25,7 +25,7 @@ Use the build definitions REST API (`POST …/_apis/build/definitions`) of the W
 
 `WinUI-Staging-Validation`, `WinUI-Staging-AgentReview`, `WinUI-Staging-SyncMain`, `WinUI-Staging-Promotion`,
 `WinUI-Staging-PromotionMonitor`, `WinUI-Staging-Culprit`, `WinUI-Staging-Probe`, `WinUI-Staging-Revert`,
-`WinUI-Staging-ShadowBvt`.
+`WinUI-Staging-ShadowBvt`, `WinUI-Staging-HealthCheck`.
 
 ```json
 {

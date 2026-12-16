@@ -18,6 +18,7 @@ path (`/build/AzurePipelinesTemplates/...`).
 | `WinUI-Staging-Culprit` | Queued by agentstaging | `rank-suspects` (deterministic, in-repo), `probe-plan`, queues probe runs (WI-44) |
 | `WinUI-Staging-Probe` | Queued by the culprit pipeline, on the probe commit | Builds one commit on the failing architecture, runs the failing tests, `probe-record` (WI-44) |
 | `WinUI-Staging-Revert` | Queued by agentstaging | `agentstaging revert-execute` for an incident, pushing as the Gatekeeper App (WI-47) |
+| `WinUI-Staging-HealthCheck` | Manual | `agentstaging health-check`: posts a test card to the Teams webhook, writes and reads one state-store record, reads the staging branch with the GitHub token. Run after changing a secret or connection |
 
 `WinUI-Staging-AgentReview.yml` is documented with the review work items.
 

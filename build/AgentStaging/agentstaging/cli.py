@@ -616,6 +616,60 @@ def cmd_culprit_input(args):
     return 0
 
 
+HEALTH_CHECKS = ("teams", "store", "github")
+
+
+def cmd_health_check(args):
+    """Post a test card to Teams and read/write the state store and GitHub; exit 1 if any selected check fails."""
+    from . import notify
+
+    checks = [c.strip() for c in args.checks.split(",") if c.strip()]
+    unknown = [c for c in checks if c not in HEALTH_CHECKS]
+    if unknown or not checks:
+        print(f"unknown or no checks {unknown}; choose from {', '.join(HEALTH_CHECKS)}")
+        return 2
+    github, _, teams = _clients(args)
+    at = utc_iso(now_utc())
+    results = {}
+
+    def run(name, fn):
+        try:
+            results[name] = (True, fn())
+        except Exception as error:  # report every check, not just the first failure
+            results[name] = (False, f"{type(error).__name__}: {error}"[:300])
+
+    def check_teams():
+        webhook = os.environ.get("TEAMS_WEBHOOK_URL", "").strip()
+        if not webhook or webhook.startswith("<") or teams is None:
+            raise RuntimeError("TEAMS_WEBHOOK_URL is not set")
+        links = [{"title": "Pipeline run", "url": args.url}] if args.url else []
+        card = notify.teams_card(notify.Notification(
+            channel="teams", audience=[], severity="info", links=links, title="Agentic staging health check",
+            body=f"Test notification from the staging pipelines at {at}. No action needed."))
+        teams.post_card(card)
+        return "test card posted"
+
+    def check_store():
+        store = _store(args)
+        value = store.update("health", "last", lambda v: dict(v, at=at, runUrl=args.url or ""), default={})
+        back = store.get("health", "last")
+        if back is None or back.value.get("at") != value["at"]:
+            raise RuntimeError("written value not read back")
+        return "read/write ok"
+
+    def check_github():
+        if github is None:
+            raise RuntimeError("no GitHub token")
+        github.get_ref("heads/staging/agentic_signoff")
+        return "staging branch readable"
+
+    for name in checks:
+        run(name, {"teams": check_teams, "store": check_store, "github": check_github}[name])
+    lines = [f"- {name}: {'OK' if ok else 'FAILED'} ({detail})" for name, (ok, detail) in results.items()]
+    _summary("### Agentic staging health check\n\n" + "\n".join(lines))
+    return 0 if all(ok for ok, _ in results.values()) else 1
+
+
 def cmd_rank_suspects(args):
     """Rank the incident's suspects; an incomplete ranking never blocks probing (probe-plan uses window order)."""
     from . import suspect_rank
@@ -1059,6 +1113,9 @@ def build_parser():
     p = sub.add_parser("review-start"); p.add_argument("--head", required=True); p.set_defaults(func=cmd_review_start)
     p = sub.add_parser("culprit-input"); p.add_argument("--incident", required=True); p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_culprit_input)
+    p = sub.add_parser("health-check"); p.add_argument("--checks", default=",".join(HEALTH_CHECKS))
+    p.add_argument("--url", default="", help="pipeline run URL for the test card")
+    p.set_defaults(func=cmd_health_check)
     p = sub.add_parser("rank-suspects"); p.add_argument("--input", required=True); p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_rank_suspects)
     p = sub.add_parser("merge-queue"); p.set_defaults(func=cmd_merge_queue)
