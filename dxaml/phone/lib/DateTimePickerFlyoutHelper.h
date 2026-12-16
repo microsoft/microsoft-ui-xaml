@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
+#include <optional>
 
 XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { namespace Controls
 {
@@ -16,12 +17,23 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         xaml::Thickness monthPadding{ 9, 3, 0, 5 };
     };
 
+    struct PickerShadowState
+    {
+        wrl::WeakRef target;
+        // Keep the installed shadow's WinRT peer stable while its native value is on the element.
+        Private::TrackerPtr<xaml::Media::IShadow> shadow;
+        wfn::Vector3 originalTranslation{};
+        wfn::Vector3 appliedTranslation{};
+        _Check_return_ HRESULT ClearOwnedValues();
+    };
+
     // A helper class for use by DatePickerFlyout and TimePickerFlyout
     class DateTimePickerFlyoutHelper
     {
     public:
         static _Check_return_ HRESULT UpdateDefaultShadow(
-            _In_ IUIElement* presenter, _In_opt_ IBorder* background, bool enabled, bool reapply, bool& applied);
+            _In_ IUIElement* presenter, _In_opt_ IBorder* background, bool enabled, bool reapply, _In_opt_ PickerShadowState* state,
+            _Outptr_result_maybenull_ xaml::Media::IShadow** newShadow);
 
         // Calculates the point at which to place the opened Flyout.
         static _Check_return_ HRESULT CalculatePlacementPosition(_In_ IFrameworkElement* pTargetElement, _In_ IControl* pFlyoutPresenter, _Out_ wf::Point* pPoint);

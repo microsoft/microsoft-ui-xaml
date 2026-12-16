@@ -440,9 +440,15 @@ _Check_return_ HRESULT DatePickerFlyoutPresenter::UpdateDefaultShadow(bool reapp
 {
     BOOLEAN enabled;
     wrl::ComPtr<xaml::IUIElement> self;
+    wrl::ComPtr<xaml::Media::IShadow> newShadow;
     IFC_RETURN(get_IsDefaultShadowEnabled(&enabled));
     IFC_RETURN(QueryInterface(IID_PPV_ARGS(&self)));
-    IFC_RETURN(DateTimePickerFlyoutHelper::UpdateDefaultShadow(self.Get(), _tpBackgroundBorder.Get(), !!enabled, reapply, _defaultShadowApplied));
+    IFC_RETURN(DateTimePickerFlyoutHelper::UpdateDefaultShadow(
+        self.Get(), _tpBackgroundBorder.Get(), !!enabled, reapply, _pickerShadow ? &*_pickerShadow : nullptr, &newShadow));
+    if (newShadow)
+    {
+        IFC_RETURN(SetPtrValue(_pickerShadow->shadow, newShadow.Get()));
+    }
     return S_OK;
 }
 

@@ -142,6 +142,10 @@ DatePickerFlyout::CreatePresenterImpl(_Outptr_ xaml_controls::IControl** returnV
 
     wrl::ComPtr<IDatePickerFlyoutPresenter> spFlyoutPresenter;
     IFC(wrl::MakeAndInitialize<DatePickerFlyoutPresenter>(&spFlyoutPresenter));
+    if (_isForPicker)
+    {
+        static_cast<DatePickerFlyoutPresenter*>(spFlyoutPresenter.Get())->TrackPickerShadow();
+    }
     IFC(SetPtrValue(_tpPresenter, spFlyoutPresenter.Get()));
     IFC(spFlyoutPresenter.CopyTo(returnValue));
 
@@ -151,7 +155,7 @@ Cleanup:
 
 bool DatePickerFlyout::CanReuseForPicker() const
 {
-    return _tpPresenter && static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->HasCurrentMetrics();
+    return _asyncOperationManager.IsClosed() && _tpPresenter && static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->HasCurrentMetrics();
 }
 
 _Check_return_ HRESULT DatePickerFlyout::OnPropertyChanged(

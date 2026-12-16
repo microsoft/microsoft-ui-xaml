@@ -140,6 +140,10 @@ TimePickerFlyout::CreatePresenterImpl(_Outptr_ xaml_controls::IControl** returnV
     wrl::ComPtr<ITimePickerFlyoutPresenter> spFlyoutPresenter;
 
     IFC(wrl::MakeAndInitialize<TimePickerFlyoutPresenter>(&spFlyoutPresenter));
+    if (_isForPicker)
+    {
+        static_cast<TimePickerFlyoutPresenter*>(spFlyoutPresenter.Get())->TrackPickerShadow();
+    }
     IFC(SetPtrValue(_tpPresenter, spFlyoutPresenter.Get()));
     IFC(spFlyoutPresenter.CopyTo(returnValue));
 
@@ -153,7 +157,7 @@ Cleanup:
 
 bool TimePickerFlyout::CanReuseForPicker() const
 {
-    return _tpPresenter && static_cast<TimePickerFlyoutPresenter*>(_tpPresenter.Get())->HasCurrentMetrics();
+    return _asyncOperationManager.IsClosed() && _tpPresenter && static_cast<TimePickerFlyoutPresenter*>(_tpPresenter.Get())->HasCurrentMetrics();
 }
 
 _Check_return_ HRESULT

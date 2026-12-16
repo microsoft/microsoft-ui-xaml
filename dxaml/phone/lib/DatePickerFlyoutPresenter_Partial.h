@@ -33,6 +33,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         _Check_return_ HRESULT PullPropertiesFromOwner(_In_ xaml_controls::IDatePickerFlyout* pOwner, bool refreshGlobalization);
         bool HasCurrentMetrics() const { return _metrics == PickerFlyoutMetrics::Get(PickerFlyoutMetrics::Kind::Date); }
         _Check_return_ HRESULT UpdateDefaultShadow(bool reapply);
+        void TrackPickerShadow() { _pickerShadow.emplace(); }
 
         _Check_return_ HRESULT SetAcceptDismissButtonsVisibility(_In_ bool isVisible);
 
@@ -44,7 +45,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
     private:
         ~DatePickerFlyoutPresenter() {}
         PickerFlyoutMetrics _metrics{};
-        bool _defaultShadowApplied{};
+        std::optional<PickerShadowState> _pickerShadow;
 
         _Check_return_ HRESULT InitializeImpl() override;
 

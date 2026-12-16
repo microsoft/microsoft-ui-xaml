@@ -43,13 +43,57 @@ bool PickerFlyoutMetrics::operator==(const PickerFlyoutMetrics& other) const
     return itemHeight == other.itemHeight && samePadding(itemPadding, other.itemPadding) && samePadding(monthPadding, other.monthPadding);
 }
 
-_Check_return_ HRESULT DateTimePickerFlyoutHelper::UpdateDefaultShadow(
-    _In_ IUIElement* presenter, _In_opt_ IBorder* background, bool enabled, bool reapply, bool& applied)
+_Check_return_ HRESULT PickerShadowState::ClearOwnedValues()
 {
-    if (enabled == applied && !(enabled && reapply))
+    wrl::ComPtr<IUIElement> element;
+    IFC_RETURN(target.As(&element));
+    if (element)
+    {
+        wrl::ComPtr<xaml::Media::IShadow> current;
+        IFC_RETURN(element->get_Shadow(&current));
+        if (shadow && current.Get() == shadow.Get())
+        {
+            wrl::ComPtr<IUIElementStatics> elementStatics;
+            wrl::ComPtr<IDependencyProperty> property;
+            wrl::ComPtr<IDependencyObject> object;
+            IFC_RETURN(wf::GetActivationFactory(wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_UIElement).Get(), &elementStatics));
+            IFC_RETURN(elementStatics->get_ShadowProperty(&property));
+            IFC_RETURN(element.As(&object));
+            IFC_RETURN(object->ClearValue(property.Get()));
+        }
+        wfn::Vector3 translation;
+        IFC_RETURN(element->get_Translation(&translation));
+        if (translation.X == appliedTranslation.X && translation.Y == appliedTranslation.Y && translation.Z == appliedTranslation.Z)
+        {
+            IFC_RETURN(element->put_Translation(originalTranslation));
+        }
+    }
+    target.Reset();
+    shadow.Clear();
+    return S_OK;
+}
+
+_Check_return_ HRESULT DateTimePickerFlyoutHelper::UpdateDefaultShadow(
+    _In_ IUIElement* presenter, _In_opt_ IBorder* background, bool enabled, bool reapply, _In_opt_ PickerShadowState* state,
+    _Outptr_result_maybenull_ xaml::Media::IShadow** newShadow)
+{
+    *newShadow = nullptr;
+    if (state)
+    {
+        if (!reapply && enabled == (state->target.Get() != nullptr))
+        {
+            return S_OK;
+        }
+        if (state->target.Get())
+        {
+            IFC_RETURN(state->ClearOwnedValues());
+        }
+    }
+    if (!enabled)
     {
         return S_OK;
     }
+
     wrl::ComPtr<xaml::Media::IThemeShadowStaticsPrivate> statics;
     IFC_RETURN(wf::GetActivationFactory(wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Media_ThemeShadow).Get(), &statics));
     BOOLEAN dropShadow;
@@ -65,24 +109,18 @@ _Check_return_ HRESULT DateTimePickerFlyoutHelper::UpdateDefaultShadow(
     }
     if (target)
     {
-        if (enabled)
+        if (state)
         {
-            IFC_RETURN(ApplyElevationEffect(target.Get()));
+            IFC_RETURN(target->get_Translation(&state->originalTranslation));
         }
-        else
+        IFC_RETURN(ApplyElevationEffect(target.Get()));
+        if (state)
         {
-            // Restore the styled Shadow value instead of installing a local null.
-            wrl::ComPtr<IUIElementStatics> elementStatics;
-            wrl::ComPtr<IDependencyProperty> property;
-            wrl::ComPtr<IDependencyObject> object;
-            IFC_RETURN(wf::GetActivationFactory(wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_UIElement).Get(), &elementStatics));
-            IFC_RETURN(elementStatics->get_ShadowProperty(&property));
-            IFC_RETURN(target.As(&object));
-            IFC_RETURN(object->ClearValue(property.Get()));
-            IFC_RETURN(target->put_Translation({}));
+            IFC_RETURN(target->get_Translation(&state->appliedTranslation));
+            IFC_RETURN(target.AsWeak(&state->target));
+            IFC_RETURN(target->get_Shadow(newShadow));
         }
     }
-    applied = enabled;
     return S_OK;
 }
 

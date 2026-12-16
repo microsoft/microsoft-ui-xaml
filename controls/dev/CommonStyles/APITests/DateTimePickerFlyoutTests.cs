@@ -3,6 +3,7 @@
 
 using System;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 using Common;
 using Microsoft.UI.Xaml;
@@ -16,6 +17,7 @@ using Microsoft.UI.Xaml.Media;
 using MUXControlsTestApp.Utilities;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
+using Windows.Foundation;
 using Windows.Globalization;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
@@ -308,6 +310,103 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             finally
             {
                 RunOnUIThread.Execute(() => Application.Current.Resources.MergedDictionaries.Remove(styles));
+            }
+        }
+
+        [TestMethod]
+        public void SameTurnAcceptAndReopenUsesCurrentPlacementTarget()
+        {
+            Grid panel = null;
+            TimePicker picker = null;
+            RunOnUIThread.Execute(() =>
+            {
+                Content = panel = new Grid();
+                picker = new TimePicker { Width = 210, HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center };
+                panel.Children.Add(picker);
+            });
+            IdleSynchronizer.Wait();
+            Point Center(FrameworkElement element) => element.TransformToVisual(null).TransformPoint(
+                new Point(element.ActualWidth / 2, element.ActualHeight / 2));
+            Point initialOffset = default;
+            var first = Open<TimePickerFlyoutPresenter>(picker);
+            RunOnUIThread.Execute(() =>
+            {
+                var button = picker.FindVisualChildByName("FlyoutButton");
+                var anchor = Center(button);
+                var row = Center(first.FindVisualChildByName("HighlightRect"));
+                initialOffset = new Point(row.X - anchor.X, row.Y - anchor.Y);
+                Invoke(first.FindVisualChildByName("AcceptButton"));
+                picker.Width = 300;
+                panel.UpdateLayout();
+                Invoke(button);
+            });
+            IdleSynchronizer.Wait();
+            var reopened = OpenPresenter<TimePickerFlyoutPresenter>(picker);
+            RunOnUIThread.Execute(() =>
+            {
+                var button = picker.FindVisualChildByName("FlyoutButton");
+                Verify.IsTrue(Math.Abs(reopened.MinWidth - button.ActualWidth) < 1, "Use the current target width.");
+                var anchor = Center(button);
+                var row = Center(reopened.FindVisualChildByName("HighlightRect"));
+                Verify.IsTrue(Math.Abs(row.X - anchor.X - initialOffset.X) <= 2 &&
+                    Math.Abs(row.Y - anchor.Y - initialOffset.Y) <= 2, "Keep the selected row aligned with its placement target.");
+            });
+            Close(reopened);
+        }
+
+        [TestMethod]
+        public void RetemplatingDoesNotClearAppAuthoredShadowOrTranslation()
+        {
+            static void Retemplate(TimePickerFlyoutPresenter presenter)
+            {
+                var custom = new ThemeShadow();
+                var translation = new Vector3(3, 5, 11);
+                presenter.IsDefaultShadowEnabled = false;
+                presenter.Shadow = custom;
+                presenter.Translation = translation;
+                presenter.Template = (ControlTemplate)XamlReader.Load(
+                    "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                    "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='TimePickerFlyoutPresenter'>" +
+                    "<Border x:Name='Background'/></ControlTemplate>");
+                presenter.ApplyTemplate();
+                Verify.AreSame(custom, presenter.Shadow);
+                Verify.AreEqual(translation, presenter.Translation);
+            }
+
+            Button anchor = null;
+            TimePickerFlyout direct = null;
+            try
+            {
+                RunOnUIThread.Execute(() => Content = anchor = new Button());
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    direct = new TimePickerFlyout();
+                    _ = direct.ShowAtAsync(anchor);
+                });
+                IdleSynchronizer.Wait();
+                var presenter = OpenPresenter<TimePickerFlyoutPresenter>(anchor);
+                RunOnUIThread.Execute(() => Retemplate(presenter));
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => direct?.Hide());
+                IdleSynchronizer.Wait();
+            }
+
+            TimePicker picker = null;
+            RunOnUIThread.Execute(() => Content = picker = new TimePicker());
+            IdleSynchronizer.Wait();
+            var managed = Open<TimePickerFlyoutPresenter>(picker);
+            try
+            {
+                RunOnUIThread.Execute(() => Retemplate(managed));
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+                IdleSynchronizer.Wait();
             }
         }
 

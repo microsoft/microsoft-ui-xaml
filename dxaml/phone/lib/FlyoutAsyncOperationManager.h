@@ -59,6 +59,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
             std::function<bool()> validateCachedPresentation = {});
 
         _Check_return_ HRESULT Complete(_In_ TResult result);
+        bool IsClosed() const { return m_flyoutState == FlyoutState::Closed; }
 
     private:
 
