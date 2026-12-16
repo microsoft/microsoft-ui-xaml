@@ -13,6 +13,10 @@
 #include <FocusTestHelper.h>
 #include "TraceConsumerSession.h"
 #include "MUX-ETWEvents.h"
+#include "TextIntegrationTestHelpers.h"
+
+#include <functional>
+#include <vector>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -529,6 +533,154 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TestServices::WindowHelper->TriggerLowMemory();
 
             TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        }
+
+        namespace
+        {
+            // Number of pixels that differ between two captures of the same size.
+            int CountDifferentPixels(const TextIntegrationTestHelpers::Capture& actual, const TextIntegrationTestHelpers::Capture& expected)
+            {
+                VERIFY_ARE_EQUAL(expected.width, actual.width);
+                VERIFY_ARE_EQUAL(expected.height, actual.height);
+                VERIFY_ARE_EQUAL(expected.pixels.size(), actual.pixels.size());
+
+                int different = 0;
+                for (size_t i = 0; i + 3 < actual.pixels.size(); i += 4)
+                {
+                    if (actual.pixels[i] != expected.pixels[i] || actual.pixels[i + 1] != expected.pixels[i + 1] ||
+                        actual.pixels[i + 2] != expected.pixels[i + 2] || actual.pixels[i + 3] != expected.pixels[i + 3])
+                    {
+                        different++;
+                    }
+                }
+                return different;
+            }
+
+            // Shows 'element' with texts[0], then changes its text to each following entry (removing it from the tree
+            // for each change if 'leaveTreeForChange') and verifies that it draws exactly the pixels of a new element
+            // with that text. Each new element also has to differ from the previous one, so the comparison proves that
+            // the changed element really redrew.
+            template <typename TElement>
+            void VerifyTextChangesMatchNewElements(
+                const std::function<TElement^()>& create,
+                const std::function<void(TElement^, Platform::String^)>& setText,
+                const std::vector<Platform::String^>& texts,
+                bool leaveTreeForChange)
+            {
+                TestCleanupWrapper cleanup;
+                TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+
+                xaml_controls::StackPanel^ panel = nullptr;
+                TElement^ element = nullptr;
+                TElement^ reference = nullptr;
+                auto releaseElements = wil::scope_exit([&]()
+                {
+                    try { RunOnUIThread([&]() { panel = nullptr; element = nullptr; reference = nullptr; }); } catch (...) {}
+                });
+
+                RunOnUIThread([&]()
+                {
+                    panel = TextIntegrationTestHelpers::CreateTopLeftPanel();
+                    element = create();
+                    setText(element, texts[0]);
+                    panel->Children->Append(element);
+                    TestServices::WindowHelper->WindowContent = panel;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                TextIntegrationTestHelpers::Capture previous = TextIntegrationTestHelpers::CaptureElement(element);
+
+                for (size_t i = 1; i < texts.size(); i++)
+                {
+                    LOG_OUTPUT(L"Changing the text to '%s'", texts[i]->Data());
+                    if (leaveTreeForChange)
+                    {
+                        RunOnUIThread([&]()
+                        {
+                            unsigned int index = 0;
+                            VERIFY_IS_TRUE(panel->Children->IndexOf(element, &index));
+                            panel->Children->RemoveAt(index);
+                        });
+                        TestServices::WindowHelper->WaitForIdle();
+                    }
+
+                    RunOnUIThread([&]()
+                    {
+                        setText(element, texts[i]);
+                        if (leaveTreeForChange)
+                        {
+                            panel->Children->InsertAt(0, element);
+                        }
+
+                        if (reference != nullptr)
+                        {
+                            unsigned int index = 0;
+                            VERIFY_IS_TRUE(panel->Children->IndexOf(reference, &index));
+                            panel->Children->RemoveAt(index);
+                        }
+                        reference = create();
+                        setText(reference, texts[i]);
+                        panel->Children->Append(reference);
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+
+                    const TextIntegrationTestHelpers::Capture actual = TextIntegrationTestHelpers::CaptureElement(element);
+                    const TextIntegrationTestHelpers::Capture expected = TextIntegrationTestHelpers::CaptureElement(reference);
+                    const int differentFromNew = CountDifferentPixels(actual, expected);
+                    const int differentFromPrevious = CountDifferentPixels(expected, previous);
+                    LOG_OUTPUT(L"Pixels different from a new element: %d, a new element differs from the previous text in %d pixels", differentFromNew, differentFromPrevious);
+                    VERIFY_ARE_EQUAL(0, differentFromNew);
+                    VERIFY_IS_GREATER_THAN(differentFromPrevious, 0);
+                    previous = expected;
+                }
+            }
+
+            xaml_controls::TextBlock^ CreateFixedSizeTextBlock()
+            {
+                auto textBlock = ref new xaml_controls::TextBlock();
+                textBlock->Width = 320;
+                textBlock->Height = 40;
+                textBlock->FontSize = 20;
+                return textBlock;
+            }
+
+            void SetTextBlockText(xaml_controls::TextBlock^ textBlock, Platform::String^ text)
+            {
+                textBlock->Text = text;
+            }
+        }
+
+        void TextControlsRenderingTests::ValidateTextBlockRedrawsChangedTextIntoReusedSurface()
+        {
+            VerifyTextChangesMatchNewElements<xaml_controls::TextBlock>(
+                CreateFixedSizeTextBlock,
+                SetTextBlockText,
+                { L"Original text", L"A much longer replacement text", L"Short", L"Original text" },
+                false /* leaveTreeForChange */);
+        }
+
+        void TextControlsRenderingTests::ValidateTextBlockRedrawsAfterLeavingTree()
+        {
+            VerifyTextChangesMatchNewElements<xaml_controls::TextBlock>(
+                CreateFixedSizeTextBlock,
+                SetTextBlockText,
+                { L"Original text", L"A much longer replacement text", L"Short" },
+                true /* leaveTreeForChange */);
+        }
+
+        void TextControlsRenderingTests::ValidateTextBoxRedrawsChangedTextIntoReusedSurface()
+        {
+            VerifyTextChangesMatchNewElements<xaml_controls::TextBox>(
+                []()
+                {
+                    auto textBox = ref new xaml_controls::TextBox();
+                    textBox->Width = 320;
+                    // Keeps initial focus (and its caret) away so both text boxes draw the same pixels.
+                    textBox->IsTabStop = false;
+                    return textBox;
+                },
+                [](xaml_controls::TextBox^ textBox, Platform::String^ text) { textBox->Text = text; },
+                { L"a", L"abcdefghijklmnopqrstuvwxyz", L"ab", L"abcdefghijklmnopqrstuvwxyz abcdefghij" },
+                false /* leaveTreeForChange */);
         }
     } }
 } } } }

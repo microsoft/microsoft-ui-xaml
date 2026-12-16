@@ -657,8 +657,22 @@ void D2DTextDrawingContext::Clear()
 //------------------------------------------------------------------------------
 void D2DTextDrawingContext::ClearGlyphRunCaches()
 {
-    // Release cached glyph textures.
-    SaveAndClearGlyphRunRealizations(nullptr);
+    // Release cached glyph textures, keeping their surfaces for the next render to redraw into.
+    ReleaseGlyphRunRealizations(true /* retainTexturesForReuse */);
+}
+
+//------------------------------------------------------------------------------
+//
+//  Synopsis:
+//      Releases the cached glyph run realizations and any surfaces retained for
+//      reuse. Used when the element leaves the tree or device resources are
+//      cleaned up, where nothing should be kept alive.
+//
+//------------------------------------------------------------------------------
+void D2DTextDrawingContext::ReleaseGlyphRunTextures()
+{
+    ReleaseGlyphRunRealizations(false /* retainTexturesForReuse */);
+    ReleaseReusableGlyphRunTextures();
 }
 
 //------------------------------------------------------------------------------
@@ -671,13 +685,18 @@ void D2DTextDrawingContext::ClearGlyphRunCaches()
 //------------------------------------------------------------------------------
 void D2DTextDrawingContext::SaveAndClearGlyphRunRealizations(_In_opt_ const HWRenderParams* const pRenderParams)
 {
+    ASSERT(m_pGlyphRunRealizations == nullptr || pRenderParams == nullptr);
+    ReleaseGlyphRunRealizations(false /* retainTexturesForReuse */);
+}
+
+void D2DTextDrawingContext::ReleaseGlyphRunRealizations(bool retainTexturesForReuse)
+{
     if (m_pGlyphRunRealizations != nullptr)
     {
-        ASSERT(pRenderParams == nullptr);
         for (XUINT32 i = 0, collectionSize = m_pGlyphRunRealizations->GetCount(); i < collectionSize; i++)
         {
             HWTextRealization* realization = (*m_pGlyphRunRealizations)[i].TextRealization;
-            if (realization != nullptr)
+            if (retainTexturesForReuse && realization != nullptr)
             {
                 HWTexture* texture = realization->GetTextHwTexture();
                 if (texture != nullptr && !texture->IsSurfaceLost())
@@ -788,7 +807,7 @@ void D2DTextDrawingContext::CleanupRealizations()
     // We do not want to clean up the brushes as they might
     // be shared resources. They will get cleaned up when they leave or
     // through their dependency object owners..
-    SaveAndClearGlyphRunRealizations(nullptr);
+    ReleaseGlyphRunTextures();
 }
 
 bool D2DTextDrawingContext::BaseRealizationHasSubPixelOffsets() const
@@ -1368,6 +1387,9 @@ D2DTextDrawingContext::HWRender(
         m_pBaseRealization->UpdateRealizationParameters(&rasterizationMatrix, rp.isTransformAnimating, 0, 0, false /* renderCollapsedMask */);
         IFC(HWBuildGlyphRunTextures(&rp, &rasterizationMatrix));
     }
+
+    // Surfaces that the rebuilt realizations did not reuse are no longer needed.
+    ReleaseReusableGlyphRunTextures();
 
     // Render the lines
     IFC(HWRenderLines(pContentRenderer));

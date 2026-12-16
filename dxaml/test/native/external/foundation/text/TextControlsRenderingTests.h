@@ -69,6 +69,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Validates the releasing of unused textformatters in response to low memory condition.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ValidateTextBlockRedrawsChangedTextIntoReusedSurface)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates with RenderTargetBitmap that a TextBlock whose text changes to a longer, shorter and the original text draws exactly the pixels of a new TextBlock with that text, so no old glyphs or stale surface sizes remain.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ValidateTextBlockRedrawsAfterLeavingTree)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates with RenderTargetBitmap that a rendered TextBlock removed from the tree, given new text and added back draws exactly the pixels of a new TextBlock with that text.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ValidateTextBoxRedrawsChangedTextIntoReusedSurface)
+                TEST_METHOD_PROPERTY(L"Description", L"Validates with RenderTargetBitmap that a TextBox whose text grows and shrinks draws exactly the pixels of a new TextBox with that text.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
         private:
             Platform::String^ GetPathToFiles() const;
 
