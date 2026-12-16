@@ -173,6 +173,13 @@ namespace LibManagedDll
         public void SetWithGenericOverload<T>(T value) { }
         public void SetWithGenericOverload(string value) { }
 
+        // Generic overloads that declare a different number of parameters than the call passes but
+        // can still take it, through an optional parameter or a params array.
+        public string DescribeOptional<T>(T value, int extra = 0) { return "generic"; }
+        public string DescribeOptional(object value) { return "object"; }
+        public string DescribeParams<T>(params T[] values) { return "generic"; }
+        public string DescribeParams(object first, object second) { return "object"; }
+
         public T GenericFunction<T>(T value) { return value; }
 
         public bool? NullableBoolProperty { get; set; }

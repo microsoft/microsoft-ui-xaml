@@ -195,6 +195,25 @@ namespace UnitTests
                 @"\.StaticDescribeInherited\(\(global::System\.Object\)p0\);");
         }
 
+        /// <summary>
+        /// A generic overload with an optional parameter or a params array can take the call even
+        /// though it declares a different number of parameters, so the call is still pinned.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_PinsCallAgainstOptionalAndParamsGenericOverloads()
+        {
+            string code = GenerateBindings(
+                "<StackPanel>" +
+                "<TextBlock Text='{x:Bind DescribeOptional(IntValue)}'/>" +
+                "<TextBlock Text='{x:Bind DescribeParams(IntValue, IntValue)}'/>" +
+                "</StackPanel>",
+                CodeGenLanguage.CSharp);
+
+            AssertGenerated(code, @"this\.dataRoot\.DescribeOptional\(\(global::System\.Object\)p0\);");
+            AssertGenerated(code,
+                @"this\.dataRoot\.DescribeParams\(\(global::System\.Object\)p0, \(global::System\.Object\)p1\);");
+        }
+
         [TestMethod]
         public void FunctionBinding_PinsStaticCallToInheritedOverload_VisualBasic()
         {
