@@ -437,7 +437,7 @@ Cleanup:
 }
 
 _Check_return_ HRESULT TimePickerFlyoutPresenter::PullPropertiesFromOwner(
-    _In_ xaml_controls::ITimePickerFlyout* pOwner)
+    _In_ xaml_controls::ITimePickerFlyout* pOwner, bool refreshGlobalization)
 {
     HRESULT hr = S_OK;
     wrl::ComPtr<ITimePickerFlyout> spOwner(pOwner);
@@ -482,6 +482,11 @@ _Check_return_ HRESULT TimePickerFlyoutPresenter::PullPropertiesFromOwner(
     _minuteIncrement = minuteIncrement;
 
     // Perform updates
+    if (refreshGlobalization)
+    {
+        _tpTimeFormatter.Clear();
+    }
+
     if (clockIDCompareResult != 0)
     {
         IFC(OnClockIdentifierChanged(oldClockID.Get()));
@@ -490,6 +495,10 @@ _Check_return_ HRESULT TimePickerFlyoutPresenter::PullPropertiesFromOwner(
     if (oldMinuteIncrement != _minuteIncrement)
     {
         IFC(OnMinuteIncrementChanged(oldMinuteIncrement, _minuteIncrement));
+    }
+    else if (refreshGlobalization && clockIDCompareResult == 0)
+    {
+        IFC(RefreshSetup());
     }
 
     // Time has its own handler since it can be set through multiple codepaths

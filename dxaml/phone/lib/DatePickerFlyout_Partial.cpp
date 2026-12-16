@@ -187,7 +187,8 @@ DatePickerFlyout::OnOpening(
 
     IFC_RETURN(inputManagerStatics->GetLastInputDeviceType(&lastInputDeviceType));
 
-    IFC_RETURN(static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->PullPropertiesFromOwner(this));
+    IFC_RETURN(static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->PullPropertiesFromOwner(this, _refreshGlobalization));
+    _refreshGlobalization = false;
     IFC_RETURN(static_cast<DatePickerFlyoutPresenter*>(_tpPresenter.Get())->SetAcceptDismissButtonsVisibility(lastInputDeviceType != xaml_input::LastInputDeviceType_GamepadOrRemote));
 
     if (_tpTarget)

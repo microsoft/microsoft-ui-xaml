@@ -13,6 +13,7 @@
 #pragma once
 
 #include "DatePicker.g.h"
+#include "PickerFlyoutCache.h"
 
 namespace DirectUI
 {
@@ -25,6 +26,7 @@ namespace DirectUI
         protected:
             // Get DatePicker template parts and create the sources if they are not already there
             IFACEMETHOD(OnApplyTemplate)() override;
+            _Check_return_ HRESULT LeaveImpl(bool live, bool skipNameRegistration, bool coercedIsEnabled, bool visualTreeBeingReset) override;
 
             // Override OnCreateAutomationPeer()
             IFACEMETHOD(OnCreateAutomationPeer)(_Outptr_ xaml_automation_peers::IAutomationPeer** returnValue) override;
@@ -362,5 +364,6 @@ namespace DirectUI
             TrackerPtr<IAsyncInfo> m_tpAsyncSelectionInfo;
 
             bool m_isPropagatingDate{ false };
+            PickerFlyoutCache m_flyoutCache;
     };
 }

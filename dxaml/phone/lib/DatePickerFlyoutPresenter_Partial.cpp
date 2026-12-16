@@ -507,7 +507,7 @@ Cleanup:
 }
 
 _Check_return_ HRESULT DatePickerFlyoutPresenter::PullPropertiesFromOwner(
-    _In_ xaml_controls::IDatePickerFlyout* pOwner)
+    _In_ xaml_controls::IDatePickerFlyout* pOwner, bool refreshGlobalization)
 {
     wrl::ComPtr<IDatePickerFlyout> spOwner(pOwner);
     wrl::ComPtr<IDependencyObject> spOwnerAsDO;
@@ -594,26 +594,28 @@ _Check_return_ HRESULT DatePickerFlyoutPresenter::PullPropertiesFromOwner(
     {
         IFC_RETURN(OnCalendarIdentifierPropertyChanged(oldCalendarID.Get()));
     }
-    if (dayFormatChanged)
+    // The on-page picker used to get new calendars, formatters and localized items on
+    // each open, even when the app or system changed regional settings without a DP change.
+    if (dayFormatChanged || refreshGlobalization)
     {
         // The cached formatters are no longer valid. They will be regenerated via RefreshSetup
         _tpPrimaryDayFormatter.Clear();
     }
-    if (monthFormatChanged)
+    if (monthFormatChanged || refreshGlobalization)
     {
         // The cached formatters are no longer valid. They will be regenerated via RefreshSetup
         _tpPrimaryMonthFormatter.Clear();
     }
-    if (yearFormatChanged)
+    if (yearFormatChanged || refreshGlobalization)
     {
         // The cached formatters are no longer valid. They will be regenerated via RefreshSetup
         _tpPrimaryYearFormatter.Clear();
     }
-    if (haveYearLimitsChanged || dayFormatChanged || monthFormatChanged || yearFormatChanged)
+    if (haveYearLimitsChanged || dayFormatChanged || monthFormatChanged || yearFormatChanged || refreshGlobalization)
     {
         IFC_RETURN(RefreshSetup());
     }
-    if (haveFieldVisibilitiesChanged)
+    else if (haveFieldVisibilitiesChanged)
     {
         IFC_RETURN(UpdateOrderAndLayout());
     }

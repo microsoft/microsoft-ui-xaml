@@ -6,44 +6,17 @@
 
 extern "C"
 HRESULT
-XamlControlsGetDatePickerSelection(
+XamlControlsPrepareDatePickerFlyout(
     _In_ IInspectable *pSourceDatePicker,
-    _In_ IInspectable *pPlacementTarget,
-    _Outptr_ IInspectable **ppSelectionResultOperation
-    )
-{
-    return XamlControls_GetDatePickerSelectionImpl(pSourceDatePicker, pPlacementTarget, ppSelectionResultOperation);
-}
-
-extern "C"
-HRESULT
-XamlControlsGetTimePickerSelection(
-    _In_ IInspectable *pSourceTimePicker,
-    _In_ IInspectable *pPlacementTarget,
-    _Outptr_ IInspectable **ppSelectionResultOperation
-    )
-{
-    return XamlControls_GetTimePickerSelectionImpl(pSourceTimePicker, pPlacementTarget, ppSelectionResultOperation);
-}
-
-
-HRESULT
-XamlControls_GetDatePickerSelectionImpl(
-    _In_ IInspectable *pSourceDatePicker,
-    _In_ IInspectable *pPlacementTarget,
-    _Outptr_ IInspectable **ppSelectionResultOperation
+    _In_opt_ IInspectable *pExistingFlyout,
+    _Outptr_ IInspectable **ppFlyout
     )
 {
     HRESULT hr = S_OK;
 
-    // Pointer to the operation that this function will return to
-    // the caller (a on-page DatePicker)
-    wrl::ComPtr<wf::IAsyncOperation<wf::IReference<wf::DateTime>*>> spGetSelectionAsyncOperation;
-
+    *ppFlyout = nullptr;
     wrl::ComPtr<xaml_controls::IDatePicker> spDatePicker;
-    wrl::ComPtr<xaml::IFrameworkElement> spPlacementTargetAsFE;
 
-    // The DatePickerFlyout we will create and invoke
     wrl::ComPtr<xaml_controls::IDatePickerFlyout> spDatePickerFlyout;
     wrl::ComPtr<xaml::IDependencyObject> spDatePickerFlyoutAsDO;
     wrl::ComPtr<xaml_primitives::IFlyoutBase> spFlyoutBase;
@@ -73,11 +46,15 @@ XamlControls_GetDatePickerSelectionImpl(
     IFCPTR(spDatePicker.Get());
     IFC(spDatePicker.As(&spDatePickerAsDO));
 
-    IFC(pPlacementTarget->QueryInterface<xaml::IFrameworkElement>(&spPlacementTargetAsFE));
-    IFCPTR(spPlacementTargetAsFE.Get());
-
-    IFC(wrl::MakeAndInitialize<xaml_controls::DatePickerFlyout>(
-        &spDatePickerFlyout));
+    if (pExistingFlyout)
+    {
+        IFC(pExistingFlyout->QueryInterface(IID_PPV_ARGS(&spDatePickerFlyout)));
+        static_cast<xaml_controls::DatePickerFlyout*>(spDatePickerFlyout.Get())->RefreshGlobalizationOnNextOpen();
+    }
+    else
+    {
+        IFC(wrl::MakeAndInitialize<xaml_controls::DatePickerFlyout>(&spDatePickerFlyout));
+    }
     IFC(spDatePickerFlyout.As(&spDatePickerFlyoutAsDO));
     IFC(spDatePickerFlyout.As(&spFlyoutBase));
 
@@ -124,39 +101,31 @@ XamlControls_GetDatePickerSelectionImpl(
     IFC(spFlyoutBase->put_LightDismissOverlayMode(overlayMode));
     IFC(spFlyoutBase->put_ElementSoundMode(soundMode));
 
-    // Actually cause the window to popup. This is the async operation that
-    // will return with the Flyout is dismissed
-    IFC(spDatePickerFlyout->ShowAtAsync(spPlacementTargetAsFE.Get(), &spGetSelectionAsyncOperation));
-    IFC(spGetSelectionAsyncOperation.CopyTo(ppSelectionResultOperation));
+    IFC(spDatePickerFlyout.CopyTo(ppFlyout));
 
 Cleanup:
     RRETURN(hr);
 }
 
+extern "C"
 HRESULT
-XamlControls_GetTimePickerSelectionImpl(
+XamlControlsPrepareTimePickerFlyout(
     _In_ IInspectable *pSourceTimePicker,
-    _In_ IInspectable *pPlacementTarget,
-    _Outptr_ IInspectable **ppSelectionResultOperation
+    _In_opt_ IInspectable *pExistingFlyout,
+    _Outptr_ IInspectable **ppFlyout
     )
 {
     HRESULT hr = S_OK;
 
-    // Pointer to the operation that this function will return to
-    // the caller (a on-page TimePicker)
-    wrl::ComPtr<wf::IAsyncOperation<wf::IReference<wf::TimeSpan>*>> spGetSelectionAsyncOperation;
-
+    *ppFlyout = nullptr;
     wrl::ComPtr<xaml_controls::ITimePicker> spTimePicker;
-    wrl::ComPtr<xaml::IFrameworkElement> spPlacementTargetAsFE;
 
-    // The DatePickerFlyout we will create and invoke, and the
-    // IAsyncAction it will return.
     wrl::ComPtr<xaml_controls::ITimePickerFlyout> spTimePickerFlyout;
     wrl::ComPtr<xaml::IDependencyObject> spTimePickerFlyoutAsDO;
     wrl::ComPtr<xaml_primitives::IFlyoutBase> spFlyoutBase;
 
     // Collection of properties needed to be copied from
-    // the DatePicker into the DatePickerFlyout
+    // the TimePicker into the TimePickerFlyout
     wrl_wrappers::HString clockIdentifier;
     wf::TimeSpan ts = {};
     INT32 minuteInterval = 0;
@@ -173,11 +142,15 @@ XamlControls_GetTimePickerSelectionImpl(
     IFCPTR(spTimePicker.Get());
     IFC(spTimePicker.As(&spTimePickerAsDO));
 
-    IFC(pPlacementTarget->QueryInterface<xaml::IFrameworkElement>(&spPlacementTargetAsFE));
-    IFCPTR(spPlacementTargetAsFE.Get());
-
-    IFC(wrl::MakeAndInitialize<xaml_controls::TimePickerFlyout>(
-        &spTimePickerFlyout));
+    if (pExistingFlyout)
+    {
+        IFC(pExistingFlyout->QueryInterface(IID_PPV_ARGS(&spTimePickerFlyout)));
+        static_cast<xaml_controls::TimePickerFlyout*>(spTimePickerFlyout.Get())->RefreshGlobalizationOnNextOpen();
+    }
+    else
+    {
+        IFC(wrl::MakeAndInitialize<xaml_controls::TimePickerFlyout>(&spTimePickerFlyout));
+    }
     IFC(spTimePickerFlyout.As(&spTimePickerFlyoutAsDO));
     IFC(spTimePickerFlyout.As(&spFlyoutBase));
 
@@ -210,10 +183,7 @@ XamlControls_GetTimePickerSelectionImpl(
     IFC(spFlyoutBase->put_LightDismissOverlayMode(overlayMode));
     IFC(spFlyoutBase->put_ElementSoundMode(soundMode));
 
-    // Actually cause the window to popup. This is the async operation that
-    // will return with the Flyout is dismissed
-    IFC(spTimePickerFlyout->ShowAtAsync(spPlacementTargetAsFE.Get(), &spGetSelectionAsyncOperation));
-    IFC(spGetSelectionAsyncOperation.CopyTo(ppSelectionResultOperation));
+    IFC(spTimePickerFlyout.CopyTo(ppFlyout));
 
 Cleanup:
     RRETURN(hr);

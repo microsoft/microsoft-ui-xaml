@@ -8,6 +8,7 @@
 #pragma once
 
 #include "TimePicker.g.h"
+#include "PickerFlyoutCache.h"
 #include <fwd/windows.globalization.h>
 
 namespace DirectUI
@@ -22,6 +23,7 @@ namespace DirectUI
 
             // Get TimePicker template parts and create the sources if they are not already there
             IFACEMETHOD(OnApplyTemplate)() override;
+            _Check_return_ HRESULT LeaveImpl(bool live, bool skipNameRegistration, bool coercedIsEnabled, bool visualTreeBeingReset) override;
 
             // Override OnCreateAutomationPeer()
             IFACEMETHOD(OnCreateAutomationPeer)(_Outptr_ xaml_automation_peers::IAutomationPeer** returnValue);
@@ -298,5 +300,6 @@ namespace DirectUI
             TrackerPtr<IAsyncInfo> m_tpAsyncSelectionInfo;
 
             bool m_isPropagatingTime{ false };
+            PickerFlyoutCache m_flyoutCache;
     };
 }

@@ -29,7 +29,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
         static _Check_return_ HRESULT GetDefaultIsDefaultShadowEnabled(_Outptr_ IInspectable** ppIsDefaultShadowEnabledValue);
 
-        _Check_return_ HRESULT PullPropertiesFromOwner(_In_ xaml_controls::IDatePickerFlyout* pOwner);
+        _Check_return_ HRESULT PullPropertiesFromOwner(_In_ xaml_controls::IDatePickerFlyout* pOwner, bool refreshGlobalization);
 
         _Check_return_ HRESULT SetAcceptDismissButtonsVisibility(_In_ bool isVisible);
 

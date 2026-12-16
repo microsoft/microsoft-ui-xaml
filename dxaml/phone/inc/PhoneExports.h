@@ -6,18 +6,18 @@
 extern "C" {
 
 HRESULT
-XamlControlsGetDatePickerSelection(
+XamlControlsPrepareDatePickerFlyout(
     _In_ IInspectable* pSourceDatePicker,
-    _In_ IInspectable* pPlacementTarget,
-    _Outptr_ IInspectable** ppSelectionResultOperation
+    _In_opt_ IInspectable* pExistingFlyout,
+    _Outptr_ IInspectable** ppFlyout
     );
 
 
 HRESULT
-XamlControlsGetTimePickerSelection(
+XamlControlsPrepareTimePickerFlyout(
     _In_ IInspectable* pSourceTimePicker,
-    _In_ IInspectable* pPlacementTarget,
-    _Outptr_ IInspectable** ppSelectionResultOperation
+    _In_opt_ IInspectable* pExistingFlyout,
+    _Outptr_ IInspectable** ppFlyout
     );
 
 
