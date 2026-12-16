@@ -85,6 +85,29 @@ namespace LibManagedDll
         public string DescribeOverride<T>(T value) { return "generic"; }
     }
 
+    // The generic overload has the same parameter types as the virtual method it sits next to.
+    public class VirtualBaseWithSameSignatureGeneric
+    {
+        public virtual string DescribeSameSignature(object value) { return "base"; }
+        public string DescribeSameSignature<T>(object value) { return "generic"; }
+    }
+
+    public class OverrideOfSameSignatureVirtual : VirtualBaseWithSameSignatureGeneric
+    {
+        public override string DescribeSameSignature(object value) { return "override"; }
+    }
+
+    public class BaseWithGenericVirtual
+    {
+        public string DescribeGenericVirtual(object value) { return "non-generic"; }
+        public virtual string DescribeGenericVirtual<T>(T value) { return "generic"; }
+    }
+
+    public class OverrideOfGenericVirtual : BaseWithGenericVirtual
+    {
+        public override string DescribeGenericVirtual<T>(T value) { return "override-generic"; }
+    }
+
     public class ConversionTarget
     {
         public string Value { get; set; }
@@ -240,6 +263,10 @@ namespace LibManagedDll
         public OverrideOfBaseWithGeneric OverrideOfBase { get; }
 
         public OverrideNextToGeneric OverrideNextToGenericOverload { get; }
+
+        public OverrideOfSameSignatureVirtual OverrideOfSameSignature { get; }
+
+        public OverrideOfGenericVirtual GenericVirtualOverride { get; }
 
         public static explicit operator Thickness(BindPathParserClass instance)
         {

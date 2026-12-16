@@ -381,6 +381,33 @@ namespace UnitTests
                 @"\.DescribeOverride\(p0\);");
         }
 
+        /// <summary>
+        /// Finding the virtual method an override belongs to must not be confused by a generic
+        /// overload with the same parameter types next to it.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_OverrideNextToSameSignatureGeneric()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind OverrideOfSameSignature.DescribeSameSignature(StringProperty)}'/>", CodeGenLanguage.CSharp);
+
+            AssertGenerated(code, @"global::System\.String result = instance\.DescribeSameSignature\(");
+        }
+
+        /// <summary>
+        /// An override of a generic virtual method belongs to the class of that virtual method, next
+        /// to the selected non generic overload, so the arguments are cast.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_PinsCallAgainstGenericOverride()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind GenericVirtualOverride.DescribeGenericVirtual(StringProperty)}'/>", CodeGenLanguage.CSharp);
+
+            AssertGenerated(code,
+                @"global::System\.String result = instance\.DescribeGenericVirtual\(\(global::System\.Object\)p0\);");
+        }
+
         [TestMethod]
         public void FunctionBinding_PinsCallToInheritedOverload_VisualBasic()
         {
