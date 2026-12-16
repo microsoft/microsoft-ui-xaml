@@ -558,6 +558,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"NaN and 1e12 written back from a double property are not written to an int? (IReference<Int32>) source, through ICustomPropertyProvider or a dependency property; a double that fits is written as an int.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(BindingWriteBackToNullableIntRejectsOutOfRangeInt64)
+                TEST_METHOD_PROPERTY(L"Description", L"An Int64 value above Int32.MaxValue written back from an object property is not written to an int? source, through ICustomPropertyProvider or a dependency property; an Int32 value is.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(BindingWritesDoubleBackToNullableSourceWithoutMetadata)
                 TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} writes a double back to a short? (IReference<Int16>) property of an ICustomPropertyProvider source as a short when the app's metadata provider has no entry for IReference<Int16>.")
             END_TEST_METHOD()

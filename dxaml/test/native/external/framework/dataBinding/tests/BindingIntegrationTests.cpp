@@ -8011,6 +8011,34 @@ namespace Framework { namespace DataBinding {
         });
     }
 
+    void BindingIntegrationTests::BindingWriteBackToNullableIntRejectsOutOfRangeInt64()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^ dependencySource, StackPanel^ root)
+        {
+            viewModel->Count = 4;
+            dependencySource->NullableInt32 = 4;
+            auto countTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Count", viewModel);
+            auto dependencyTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"NullableInt32", dependencySource);
+            root->Children->Append(countTarget);
+            root->Children->Append(dependencyTarget);
+
+            LOG_OUTPUT(L"Positive control: a correctly typed Int32 writes back to the custom-property source.");
+            countTarget->Tag = 7;
+            VERIFY_IS_NOT_NULL(viewModel->Count);
+            VERIFY_ARE_EQUAL(7, viewModel->Count->Value);
+
+            LOG_OUTPUT(L"A boxed Int64 above Int32.MaxValue must not corrupt either nullable Int32 source.");
+            countTarget->Tag = static_cast<int64>(2147483648LL);
+            dependencyTarget->Tag = static_cast<int64>(2147483648LL);
+            VERIFY_IS_NOT_NULL(viewModel->Count);
+            VERIFY_ARE_EQUAL(7, viewModel->Count->Value);
+            VERIFY_IS_NOT_NULL(dependencySource->NullableInt32);
+            VERIFY_ARE_EQUAL(4, dependencySource->NullableInt32->Value);
+        });
+    }
+
     void BindingIntegrationTests::BindingWritesDoubleBackToNullableSourceWithoutMetadata()
     {
         TestCleanupWrapper cleanup;
