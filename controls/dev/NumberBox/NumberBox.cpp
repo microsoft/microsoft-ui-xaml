@@ -740,7 +740,8 @@ void NumberBox::UpdateTextToValue()
         }
 
         textBox.Text(newText);
-        m_lastFormattedText = newText;
+        // Read back what the TextBox kept; it can normalize formatter output (e.g. drop line breaks when single-line).
+        m_lastFormattedText = textBox.Text();
 
         auto scopeGuard = gsl::finally([this]()
         {
