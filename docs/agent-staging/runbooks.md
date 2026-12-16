@@ -86,3 +86,5 @@ agent PR per pass (all of `review.requiredChecks` in
 SHA. PRs that are behind staging get their branch updated. While intake is frozen only `staging-fix`/`revert` PRs
 merge; the kill switch stops all merges; `intake.maxMergesPerDay` caps the day. Agent and human PRs are treated
 the same: no human review at staging.
+
+
