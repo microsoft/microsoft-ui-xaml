@@ -358,20 +358,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void RetemplatingDoesNotClearAppAuthoredShadowOrTranslation()
         {
-            static void Retemplate(TimePickerFlyoutPresenter presenter)
+            static void Retemplate(TimePickerFlyoutPresenter presenter, Vector3 translation)
             {
                 var custom = new ThemeShadow();
-                var translation = new Vector3(3, 5, 11);
+                var target = ElevationTarget(presenter);
                 presenter.IsDefaultShadowEnabled = false;
-                presenter.Shadow = custom;
-                presenter.Translation = translation;
+                target.Shadow = custom;
+                target.Translation = translation;
                 presenter.Template = (ControlTemplate)XamlReader.Load(
                     "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
                     "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='TimePickerFlyoutPresenter'>" +
                     "<Border x:Name='Background'/></ControlTemplate>");
                 presenter.ApplyTemplate();
-                Verify.AreSame(custom, presenter.Shadow);
-                Verify.AreEqual(translation, presenter.Translation);
+                Verify.AreSame(custom, target.Shadow);
+                Verify.AreEqual(translation, target.Translation);
             }
 
             Button anchor = null;
@@ -387,7 +387,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
                 IdleSynchronizer.Wait();
                 var presenter = OpenPresenter<TimePickerFlyoutPresenter>(anchor);
-                RunOnUIThread.Execute(() => Retemplate(presenter));
+                RunOnUIThread.Execute(() => Retemplate(presenter, new Vector3(3, 5, 11)));
             }
             finally
             {
@@ -395,17 +395,89 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 IdleSynchronizer.Wait();
             }
 
+            foreach (var translation in new[] { new Vector3(3, 5, 11), new Vector3(0, 0, 32) })
+            {
+                TimePicker picker = null;
+                RunOnUIThread.Execute(() => Content = picker = new TimePicker());
+                IdleSynchronizer.Wait();
+                var managed = Open<TimePickerFlyoutPresenter>(picker);
+                try
+                {
+                    RunOnUIThread.Execute(() => Retemplate(managed, translation));
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => Content = null);
+                    IdleSynchronizer.Wait();
+                }
+            }
+        }
+
+        private static UIElement ElevationTarget(TimePickerFlyoutPresenter presenter) =>
+            presenter.Shadow != null ? presenter : presenter.FindVisualChildByName("Background");
+
+        [TestMethod]
+        public void ReentrantShadowChangePreservesAppElevation()
+        {
             TimePicker picker = null;
             RunOnUIThread.Execute(() => Content = picker = new TimePicker());
             IdleSynchronizer.Wait();
-            var managed = Open<TimePickerFlyoutPresenter>(picker);
+            var presenter = Open<TimePickerFlyoutPresenter>(picker);
+            UIElement target = null;
+            RunOnUIThread.Execute(() =>
+            {
+                target = ElevationTarget(presenter);
+                presenter.IsDefaultShadowEnabled = false;
+            });
+            Close(presenter);
+            presenter = Open<TimePickerFlyoutPresenter>(picker);
+            ThemeShadow custom = null;
+            var translation = new Vector3(3, 5, 11);
+            var replacements = 0;
+            long? token = null;
             try
             {
-                RunOnUIThread.Execute(() => Retemplate(managed));
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(target.Shadow == null);
+                    custom = new ThemeShadow();
+                    token = target.RegisterPropertyChangedCallback(UIElement.ShadowProperty, (_, __) =>
+                    {
+                        if (target.Shadow != null && replacements == 0)
+                        {
+                            ++replacements;
+                            target.Shadow = custom;
+                            target.Translation = translation;
+                        }
+                    });
+                    presenter.IsDefaultShadowEnabled = true;
+                });
+                Close(presenter);
+                presenter = Open<TimePickerFlyoutPresenter>(picker);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(1, replacements);
+                    Verify.AreSame(custom, target.Shadow);
+                    presenter.IsDefaultShadowEnabled = false;
+                });
+                Close(presenter);
+                presenter = Open<TimePickerFlyoutPresenter>(picker);
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(custom, target.Shadow);
+                    Verify.AreEqual(translation, target.Translation);
+                });
             }
             finally
             {
-                RunOnUIThread.Execute(() => Content = null);
+                RunOnUIThread.Execute(() =>
+                {
+                    if (token.HasValue)
+                    {
+                        target.UnregisterPropertyChangedCallback(UIElement.ShadowProperty, token.Value);
+                    }
+                    Content = null;
+                });
                 IdleSynchronizer.Wait();
             }
         }

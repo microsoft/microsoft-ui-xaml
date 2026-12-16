@@ -47,11 +47,17 @@ _Check_return_ HRESULT PickerShadowState::ClearOwnedValues()
 {
     wrl::ComPtr<IUIElement> element;
     IFC_RETURN(target.As(&element));
-    if (element)
+    wrl::ComPtr<xaml::Media::IShadow> installed(shadow.Get());
+    const auto original = originalTranslation;
+    const auto applied = appliedTranslation;
+    // Drop ownership before a property callback can establish another elevation.
+    target.Reset();
+    shadow.Clear();
+    if (element && installed)
     {
         wrl::ComPtr<xaml::Media::IShadow> current;
         IFC_RETURN(element->get_Shadow(&current));
-        if (shadow && current.Get() == shadow.Get())
+        if (current.Get() == installed.Get())
         {
             wrl::ComPtr<IUIElementStatics> elementStatics;
             wrl::ComPtr<IDependencyProperty> property;
@@ -60,16 +66,20 @@ _Check_return_ HRESULT PickerShadowState::ClearOwnedValues()
             IFC_RETURN(elementStatics->get_ShadowProperty(&property));
             IFC_RETURN(element.As(&object));
             IFC_RETURN(object->ClearValue(property.Get()));
-        }
-        wfn::Vector3 translation;
-        IFC_RETURN(element->get_Translation(&translation));
-        if (translation.X == appliedTranslation.X && translation.Y == appliedTranslation.Y && translation.Z == appliedTranslation.Z)
-        {
-            IFC_RETURN(element->put_Translation(originalTranslation));
+
+            // A custom shadow owns its depth, even when it uses the same default Z.
+            IFC_RETURN(element->get_Shadow(current.ReleaseAndGetAddressOf()));
+            if (!current)
+            {
+                wfn::Vector3 translation;
+                IFC_RETURN(element->get_Translation(&translation));
+                if (translation.X == applied.X && translation.Y == applied.Y && translation.Z == applied.Z)
+                {
+                    IFC_RETURN(element->put_Translation(original));
+                }
+            }
         }
     }
-    target.Reset();
-    shadow.Clear();
     return S_OK;
 }
 
@@ -109,16 +119,20 @@ _Check_return_ HRESULT DateTimePickerFlyoutHelper::UpdateDefaultShadow(
     }
     if (target)
     {
+        wfn::Vector3 original{};
         if (state)
         {
-            IFC_RETURN(target->get_Translation(&state->originalTranslation));
+            IFC_RETURN(target->get_Translation(&original));
         }
-        IFC_RETURN(ApplyElevationEffect(target.Get()));
+        AppliedElevation applied;
+        IFC_RETURN(ApplyElevationEffect(target.Get(), applied));
         if (state)
         {
-            IFC_RETURN(target->get_Translation(&state->appliedTranslation));
+            // Property callbacks may replace either value inside ApplyElevationEffect.
+            state->originalTranslation = original;
+            state->appliedTranslation = applied.translation;
             IFC_RETURN(target.AsWeak(&state->target));
-            IFC_RETURN(target->get_Shadow(newShadow));
+            *newShadow = applied.shadow.Detach();
         }
     }
     return S_OK;
