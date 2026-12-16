@@ -51,9 +51,13 @@ parameters:
   type: string
   default: 'Win11-25H2-pro-arm64'
 - name: runRepoChecks
-  displayName: 'Run the regen check and non-TAEF tests'
+  displayName: 'Run the regen check (and the non-TAEF tests if enabled below)'
   type: boolean
   default: true
+- name: runNonTaefTests
+  displayName: 'Also run the non-TAEF tests (off: XamlCompiler and WinUIProfiler tests need packages OneBranch blocks)'
+  type: boolean
+  default: false
 
 variables:
 - template: AzurePipelinesTemplates\WindowsAppSDK-Versions.yml@WindowsAppSDKVersionConfig
@@ -187,6 +191,8 @@ extends:
         ${{ if eq(parameters.runRepoChecks, true) }}:
           additionalJobs:
           - template: /build/AgentStaging/Templates/WinUI-Staging-RepoChecks-Jobs.yml@self
+            parameters:
+              includeNonTaefTests: ${{ parameters.runNonTaefTests }}
 
     - template: /build/AgentStaging/Templates/WinUI-Staging-RunTests-Stage.yml@self
       parameters:

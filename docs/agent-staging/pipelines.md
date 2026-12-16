@@ -53,7 +53,8 @@ Parameters:
 | `validationIntervalHours` | `1` | 1 to 4. Exported as `AGENT_STAGING_VALIDATION_INTERVAL_HOURS`. The cron is hourly; for 2-4 hours edit the cron hours field (for example `0 */2 * * *`). The controller also honors the interval stored in the state |
 | `arm64TestsEnabled` | `false` | arm64 is build-only, as in `main`. `true` also runs the BVT on arm64 (needs a Win11-25H2 arm64 image, WI-36); LKG and the run result never require arm64 tests |
 | `arm64Win11_25H2Image` | `Win11-25H2-pro-arm64` | `ImageOverride` demand for the arm64 test jobs in `WinDevPool-Arm64` (placeholder name until WI-36) |
-| `runRepoChecks` | `true` | Run RegenCheck and NonTaefTests |
+| `runRepoChecks` | `true` | Run RegenCheck (whitespace-only differences are ignored) |
+| `runNonTaefTests` | `false` | Also run NonTaefTests. Off by default: inside OneBranch network isolation the XamlCompiler unit tests lack the compiler package and the WinUIProfiler tests can't restore from their public feed. The Python tests run on every staging PR in GitHub CI. `main` runs none of these |
 
 Concurrency: `lockBehavior: runLatest` plus an **Exclusive Lock** check on variable group
 `AgentStaging-ValidationLock`, which only the Plan job references in scheduled mode. A newer run waiting for the lock
