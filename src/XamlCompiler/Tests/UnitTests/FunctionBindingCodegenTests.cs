@@ -143,6 +143,93 @@ namespace UnitTests
                 "<TextBlock Text='{x:Bind ArityTest(1, 2)}'/>", CodeGenLanguage.CSharp);
 
             AssertGenerated(code, @"this\.dataRoot\.ArityTest\(p0, p1\);");
+
+            // Overloads keep the name of their position among all members with that name, as on main.
+            AssertGenerated(code, @"private void Invoke_M_ArityTest2_\d+\(int phase\)");
+        }
+
+        /// <summary>
+        /// The binding from issue #9030, with the generic overloads declared first in the same order:
+        /// a named CheckBox's IsChecked passed to the non generic bool overload.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_IssueRepro_CallsNonGenericOverload()
+        {
+            string code = GenerateBindings(
+                String.Format(NamedElementTemplate,
+                    "<CheckBox x:Name='myCheckBox'/>" +
+                    "<Button IsEnabled='{x:Bind UnwrapNullable(myCheckBox.IsChecked, x:False), Mode=OneWay}'/>"),
+                CodeGenLanguage.CSharp);
+
+            AssertGenerated(code,
+                @"global::System\.Boolean result = instance\.UnwrapNullable\(" +
+                @"\(global::System\.Nullable<global::System\.Boolean>\)p0, \(global::System\.Boolean\)p1\);");
+        }
+
+        /// <summary>
+        /// Static calls are pinned through the class that declares the selected overload.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_PinsStaticCallToInheritedOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind dll:DerivedWithGenericOverload.StaticDescribeInherited(StringProperty)}'/>",
+                CodeGenLanguage.CSharp);
+
+            AssertGenerated(code,
+                @"global::System\.String result = global::LibManagedDll\.BaseWithNonGenericOverload" +
+                @"\.StaticDescribeInherited\(\(global::System\.Object\)p0\);");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_PinsStaticCallToInheritedOverload_VisualBasic()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind dll:DerivedWithGenericOverload.StaticDescribeInherited(StringProperty)}'/>",
+                CodeGenLanguage.VisualBasic);
+
+            AssertGenerated(code,
+                @"Global\.LibManagedDll\.BaseWithNonGenericOverload" +
+                @"\.StaticDescribeInherited\(CType\(p0, Global\.System\.Object\)\)");
+        }
+
+        [TestMethod]
+        public void BindBack_PinsCallToSelectedOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBox Text='{x:Bind Rainbow[1].ToString(), BindBack=SetWithGenericOverload, Mode=TwoWay}'/>",
+                CodeGenLanguage.CSharp);
+
+            AssertGenerated(code, @"this\.dataRoot\.SetWithGenericOverload\(\(global::System\.String\)p0\);");
+        }
+
+        /// <summary>
+        /// WinRT metadata has no generic methods, so C++ calls are emitted without casts. These run
+        /// the C++ generators on methods that do have generic overloads, through both the path and
+        /// the instance form of the call.
+        /// </summary>
+        private const string GenericOverloadBindings =
+            "<StackPanel>" +
+            "<TextBlock Text='{x:Bind DescribeWithGenericOverload(IntValue)}'/>" +
+            "<TextBlock Text='{x:Bind Inherited.DescribeInherited(StringProperty)}'/>" +
+            "</StackPanel>";
+
+        [TestMethod]
+        public void FunctionBinding_GenericOverloads_CppCX()
+        {
+            string code = GenerateBindings(GenericOverloadBindings, CodeGenLanguage.Cpp);
+
+            AssertGenerated(code, @"->DescribeWithGenericOverload\(p0\);");
+            AssertGenerated(code, @"instance->DescribeInherited\(p0\);");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_GenericOverloads_CppWinRT()
+        {
+            string code = GenerateBindings(GenericOverloadBindings, CodeGenLanguage.CppWinRT);
+
+            AssertGenerated(code, @"\.DescribeWithGenericOverload\(p0\);");
+            AssertGenerated(code, @"instance\.DescribeInherited\(p0\);");
         }
 
         [TestMethod]

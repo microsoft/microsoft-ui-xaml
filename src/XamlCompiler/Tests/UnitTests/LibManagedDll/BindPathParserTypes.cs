@@ -38,11 +38,15 @@ namespace LibManagedDll
     public class BaseWithNonGenericOverload
     {
         public string DescribeInherited(object value) { return "object"; }
+
+        public static string StaticDescribeInherited(object value) { return "object"; }
     }
 
     public class DerivedWithGenericOverload : BaseWithNonGenericOverload
     {
         public T DescribeInherited<T>(T value) { return value; }
+
+        public static T StaticDescribeInherited<T>(T value) { return value; }
     }
 
     public class AncestorWithGenericOverload
@@ -138,10 +142,14 @@ namespace LibManagedDll
         public string ArityTest(int a, int b, int c) { return "ArityTest(int, int, int)"; }
         public string ArityTest(int a, int b, string c) { return "ArityTest(int, int, string)"; }
 
-        // The generic overloads are declared first so they come before the non generic one in metadata.
-        public T UnwrapNullable<T>(T? value, T defaultValue) where T : struct { return value ?? defaultValue; }
+        // The generic overloads are declared first, in the same order as in issue #9030, so they come
+        // before the non generic one in metadata.
         public T UnwrapNullable<T>(T value, T defaultValue) where T : class { return value ?? defaultValue; }
+        public T UnwrapNullable<T>(T? value, T defaultValue) where T : struct { return value ?? defaultValue; }
         public bool UnwrapNullable(bool? value, bool defaultValue) { return value ?? defaultValue; }
+
+        public void SetWithGenericOverload<T>(T value) { }
+        public void SetWithGenericOverload(string value) { }
 
         public T GenericFunction<T>(T value) { return value; }
 
