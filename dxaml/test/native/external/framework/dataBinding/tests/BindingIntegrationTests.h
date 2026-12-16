@@ -543,7 +543,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(BindingWritesDoubleBackToNullableSingleSource)
-                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} from a double Value property writes a new value back to a float? (IReference<Single>) property of an ICustomPropertyProvider source and to an IReference<Single> dependency property as a float, as it does for a double? property; a second Value bound to the same float? property follows it; a user converter still gets the target type Object and its double is converted; null is still written back; NaN and 1e12 are not written to an int? (IReference<Int32>) source, a double that fits is.")
+                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} from a double Value property writes a new value back to a float? (IReference<Single>) property of an ICustomPropertyProvider source as a float, as it does for a double? property; a second Value bound to the same float? property follows it.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWritesDoubleBackToNullableSingleDependencyProperty)
+                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} from a double Value property writes a new value back to an IReference<Single> dependency property as a float.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWriteBackToNullableSourceKeepsConverterTargetTypeAndNull)
+                TEST_METHOD_PROPERTY(L"Description", L"For a float? property of an ICustomPropertyProvider source, a user converter's ConvertBack still gets the target type Object and its double is written back as a float; null is still written back.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWriteBackToNullableIntSkipsNaNAndOutOfRange)
+                TEST_METHOD_PROPERTY(L"Description", L"NaN and 1e12 written back from a double property are not written to an int? (IReference<Int32>) source, through ICustomPropertyProvider or a dependency property; a double that fits is written as an int.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWritesDoubleBackToNullableSourceWithoutMetadata)
+                TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} writes a double back to a short? (IReference<Int16>) property of an ICustomPropertyProvider source as a short when the app's metadata provider has no entry for IReference<Int16>.")
             END_TEST_METHOD()
 
         private:

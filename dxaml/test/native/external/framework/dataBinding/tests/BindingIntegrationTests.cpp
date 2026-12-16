@@ -24,6 +24,7 @@
 #include <Converter.h>
 #include <XamlMetadataProviderOverrider.h>
 #include <NullablePropertiesButton.h>
+#include <functional>
 #include "CustomTypes.XamlTypeInfo.g.h"
 #include "..\..\FrameworkTestHelpers.h"
 
@@ -7752,14 +7753,15 @@ namespace Framework { namespace DataBinding {
     }
 
     // A view model reached through ICustomPropertyProvider, like a C# object without [Bindable]. Rate is a float?
-    // (IReference<Single>) and Price a double? (IReference<Double>). Like a typed C# setter, each setter takes only
-    // null or a box of exactly its type.
+    // (IReference<Single>), Price a double? (IReference<Double>), Count an int? and Small a short?. Like a typed C#
+    // setter, each setter takes only null or a box of exactly its type.
     ref class NullableNumbersSource sealed : public ICustomPropertyProvider, public INotifyPropertyChanged
     {
     public:
         property IBox<float>^ Rate;
         property IBox<double>^ Price;
         property IBox<int>^ Count;
+        property IBox<int16>^ Small;
 
         virtual event PropertyChangedEventHandler^ PropertyChanged;
 
@@ -7787,6 +7789,12 @@ namespace Framework { namespace DataBinding {
                 return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Int32>"),
                     ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Count; }),
                     ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Count = safe_cast<IBox<int>^>(value); })));
+            }
+            if (name == L"Small")
+            {
+                return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Int16>"),
+                    ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Small; }),
+                    ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Small = safe_cast<IBox<int16>^>(value); })));
             }
             return nullptr;
         }
@@ -7836,24 +7844,22 @@ namespace Framework { namespace DataBinding {
         }
     };
 
-    void BindingIntegrationTests::BindingWritesDoubleBackToNullableSingleSource()
+    // Installs the test metadata provider (it describes IReference<Single>/IReference<Int32> as boxed Single/Int32, as
+    // the XAML compiler does for float?/int?), creates a NullableNumbersSource and a NullablePropertiesButton as
+    // sources, and runs body on the UI thread with them and a StackPanel in the window.
+    static void RunNullableWriteBackScenario(std::function<void(NullableNumbersSource^, NullablePropertiesButton^, StackPanel^)> body)
     {
-        TestCleanupWrapper cleanup;
-
         std::unique_ptr<XamlMetadataProviderOverrider> provider;
         NullableNumbersSource^ viewModel = nullptr;
         NullablePropertiesButton^ dependencySource = nullptr;
-        Slider^ rateSlider = nullptr;
-        Slider^ rateSlider2 = nullptr;
-        Slider^ priceSlider = nullptr;
-        Slider^ singleDPSlider = nullptr;
+        StackPanel^ root = nullptr;
         auto resetDPs = wil::scope_exit([&]()
         {
             RunOnUIThread([&]()
             {
                 viewModel = nullptr;
                 dependencySource = nullptr;
-                rateSlider = rateSlider2 = priceSlider = singleDPSlider = nullptr;
+                root = nullptr;
                 NullablePropertiesButton::ResetDPs();
                 provider.reset();
             });
@@ -7861,52 +7867,54 @@ namespace Framework { namespace DataBinding {
 
         RunOnUIThread([&]()
         {
-            // The app's metadata provider describes IReference<Single> as a boxed Single, as the XAML compiler does for float?.
             provider.reset(new XamlMetadataProviderOverrider(ref new MetadataProvider));
             NullablePropertiesButton::InitDPs();
-
             viewModel = ref new NullableNumbersSource();
-            viewModel->Rate = 3.0f;
-            viewModel->Price = 3.0;
             dependencySource = ref new NullablePropertiesButton();
-            dependencySource->NullableSingle = 3.0f;
-
-            auto makeSlider = [](String^ path, Object^ source)
-            {
-                auto slider = ref new Slider();
-                auto binding = ref new Binding();
-                binding->Path = ref new PropertyPath(path);
-                binding->Mode = BindingMode::TwoWay;
-                binding->UpdateSourceTrigger = UpdateSourceTrigger::PropertyChanged;
-                if (source)
-                {
-                    binding->Source = source;
-                }
-                slider->SetBinding(RangeBase::ValueProperty, binding);
-                return slider;
-            };
-
-            rateSlider = makeSlider(L"Rate", nullptr);
-            rateSlider2 = makeSlider(L"Rate", nullptr);
-            priceSlider = makeSlider(L"Price", nullptr);
-            singleDPSlider = makeSlider(L"NullableSingle", dependencySource);
-
-            auto root = ref new StackPanel();
-            root->DataContext = viewModel;
-            root->Children->Append(rateSlider);
-            root->Children->Append(rateSlider2);
-            root->Children->Append(priceSlider);
-            root->Children->Append(singleDPSlider);
+            root = ref new StackPanel();
             TestServices::WindowHelper->WindowContent = root;
         });
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
         {
+            body(viewModel, dependencySource, root);
+        });
+    }
+
+    // Returns a new element of type T with property bound TwoWay to path on source (UpdateSourceTrigger PropertyChanged).
+    template <typename T>
+    static T^ MakeTwoWayTarget(DependencyProperty^ property, String^ path, Object^ source, IValueConverter^ converter = nullptr)
+    {
+        auto target = ref new T();
+        auto binding = ref new Binding();
+        binding->Path = ref new PropertyPath(path);
+        binding->Mode = BindingMode::TwoWay;
+        binding->UpdateSourceTrigger = UpdateSourceTrigger::PropertyChanged;
+        binding->Source = source;
+        binding->Converter = converter;
+        target->SetBinding(property, binding);
+        return target;
+    }
+
+    void BindingIntegrationTests::BindingWritesDoubleBackToNullableSingleSource()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
+        {
+            viewModel->Rate = 3.0f;
+            viewModel->Price = 3.0;
+            auto rateSlider = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"Rate", viewModel);
+            auto rateSlider2 = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"Rate", viewModel);
+            auto priceSlider = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"Price", viewModel);
+            root->Children->Append(rateSlider);
+            root->Children->Append(rateSlider2);
+            root->Children->Append(priceSlider);
+
             LOG_OUTPUT(L"Source to target: the float? and double? values reach the double Value property.");
             VERIFY_ARE_EQUAL(3.0, rateSlider->Value);
             VERIFY_ARE_EQUAL(3.0, priceSlider->Value);
-            VERIFY_ARE_EQUAL(3.0, singleDPSlider->Value);
 
             LOG_OUTPUT(L"Target to source: a double written back to a double? source property.");
             priceSlider->Value = 6;
@@ -7921,50 +7929,64 @@ namespace Framework { namespace DataBinding {
             LOG_OUTPUT(L"The other Value bound to the same float? property follows the source.");
             viewModel->Raise(L"Rate");
             VERIFY_ARE_EQUAL(5.0, rateSlider2->Value);
+        });
+    }
+
+    void BindingIntegrationTests::BindingWritesDoubleBackToNullableSingleDependencyProperty()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^, NullablePropertiesButton^ dependencySource, StackPanel^ root)
+        {
+            dependencySource->NullableSingle = 3.0f;
+            auto slider = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"NullableSingle", dependencySource);
+            root->Children->Append(slider);
+            VERIFY_ARE_EQUAL(3.0, slider->Value);
 
             LOG_OUTPUT(L"Target to source: a double written back to an IReference<Single> dependency property is converted to float.");
-            singleDPSlider->Value = 7;
+            slider->Value = 7;
             VERIFY_IS_NOT_NULL(dependencySource->NullableSingle);
             VERIFY_ARE_EQUAL(7.0f, dependencySource->NullableSingle->Value);
+        });
+    }
 
-            LOG_OUTPUT(L"With a pass-through converter, ConvertBack still gets the target type Object and its double is converted to float.");
+    void BindingIntegrationTests::BindingWriteBackToNullableSourceKeepsConverterTargetTypeAndNull()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
+        {
+            viewModel->Rate = 3.0f;
             auto converter = ref new TargetTypeRecordingConverter();
-            auto converterBinding = ref new Binding();
-            converterBinding->Path = ref new PropertyPath(L"Rate");
-            converterBinding->Mode = BindingMode::TwoWay;
-            converterBinding->Converter = converter;
-            rateSlider2->SetBinding(RangeBase::ValueProperty, converterBinding);
-            rateSlider2->Value = 8;
+            auto slider = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"Rate", viewModel, converter);
+            root->Children->Append(slider);
+
+            LOG_OUTPUT(L"With a pass-through converter, ConvertBack gets the target type Object and its double is converted to float.");
+            slider->Value = 8;
             VERIFY_ARE_EQUAL(0, String::CompareOrdinal(L"Object", converter->LastConvertBackTargetType));
             VERIFY_IS_NOT_NULL(viewModel->Rate);
             VERIFY_ARE_EQUAL(8.0f, viewModel->Rate->Value);
 
             LOG_OUTPUT(L"Null is still written back to a float? property.");
-            auto nullBinding = ref new Binding();
-            nullBinding->Path = ref new PropertyPath(L"Rate");
-            nullBinding->Mode = BindingMode::TwoWay;
-            nullBinding->Source = viewModel;
-            auto tagHolder = ref new Button();
-            tagHolder->SetBinding(FrameworkElement::TagProperty, nullBinding);
+            auto tagHolder = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Rate", viewModel);
             tagHolder->Tag = nullptr;
             VERIFY_IS_NULL(viewModel->Rate);
+        });
+    }
 
+    void BindingIntegrationTests::BindingWriteBackToNullableIntSkipsNaNAndOutOfRange()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^ dependencySource, StackPanel^ root)
+        {
             // Width is a double that accepts NaN, like NumberBox.Value when the box is cleared.
-            auto makeWidthTarget = [](String^ path, Object^ source)
-            {
-                auto target = ref new Button();
-                auto binding = ref new Binding();
-                binding->Path = ref new PropertyPath(path);
-                binding->Mode = BindingMode::TwoWay;
-                binding->Source = source;
-                target->SetBinding(FrameworkElement::WidthProperty, binding);
-                return target;
-            };
-
             viewModel->Count = 4;
             dependencySource->NullableInt32 = 4;
-            auto countTarget = makeWidthTarget(L"Count", viewModel);
-            auto int32DPTarget = makeWidthTarget(L"NullableInt32", dependencySource);
+            auto countTarget = MakeTwoWayTarget<Button>(FrameworkElement::WidthProperty, L"Count", viewModel);
+            auto int32DPTarget = MakeTwoWayTarget<Button>(FrameworkElement::WidthProperty, L"NullableInt32", dependencySource);
+            root->Children->Append(countTarget);
+            root->Children->Append(int32DPTarget);
             VERIFY_ARE_EQUAL(4.0, countTarget->Width);
             VERIFY_ARE_EQUAL(4.0, int32DPTarget->Width);
 
@@ -7986,6 +8008,25 @@ namespace Framework { namespace DataBinding {
             VERIFY_ARE_EQUAL(9, viewModel->Count->Value);
             VERIFY_IS_NOT_NULL(dependencySource->NullableInt32);
             VERIFY_ARE_EQUAL(9, dependencySource->NullableInt32->Value);
+        });
+    }
+
+    void BindingIntegrationTests::BindingWritesDoubleBackToNullableSourceWithoutMetadata()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
+        {
+            // The metadata provider has no IReference<Int16> entry, like an app whose XAML uses no short? property.
+            viewModel->Small = static_cast<int16>(3);
+            auto slider = MakeTwoWayTarget<Slider>(RangeBase::ValueProperty, L"Small", viewModel);
+            root->Children->Append(slider);
+            VERIFY_ARE_EQUAL(3.0, slider->Value);
+
+            LOG_OUTPUT(L"Target to source: a double written back to a short? (IReference<Int16>) property unknown to the metadata provider is converted to short.");
+            slider->Value = 5;
+            VERIFY_IS_NOT_NULL(viewModel->Small);
+            VERIFY_ARE_EQUAL(static_cast<int16>(5), viewModel->Small->Value);
         });
     }
 
