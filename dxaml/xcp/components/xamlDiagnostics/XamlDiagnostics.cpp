@@ -748,6 +748,11 @@ XamlDiagnostics::TryGetExistingElementVisual(
     }
     // The handle's registration thread can differ from the object's owning thread, so check the object itself.
     ctl::ComPtr<IInspectable> backingObject(object->GetBackingObject().Get());
+    if (!backingObject)
+    {
+        // Roots are observed weakly, so the handle can outlive its backing object.
+        IFC_RETURN(E_NOTFOUND);
+    }
     const auto dependencyObject = backingObject.AsOrNull<DirectUI::DependencyObject>();
     if (!dependencyObject)
     {
