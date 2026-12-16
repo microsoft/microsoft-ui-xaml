@@ -56,6 +56,9 @@ namespace Diagnostics
         // strong reference is kept.
         bool TryMakeBackingReferenceWeak();
 
+        // Returns true only when the backing object is held weakly and has been destroyed.
+        bool HasExpiredBackingObject() const;
+
         // Temporary methods for updating the storage of properties. Ideally we can remove this and GetValue/ClearValue.
         // Can do the right thing. These are required because of how ResourceDependency and ResolveResource works.
         // Perhaps we can refactor that to hold onto the RuntimeObject
@@ -78,6 +81,7 @@ namespace Diagnostics
         // Gets and sets the XamlRoot associated with this object.  Currently only supported
         // for DesktopWindowXamlSource elements
         std::shared_ptr<RuntimeObject> GetXamlRoot() const;
+        bool TryGetXamlRoot(std::shared_ptr<RuntimeObject>& xamlRoot) const;
         void SetXamlRoot(std::shared_ptr<RuntimeObject> xamlRoot);
 
         InstanceHandle GetHandle() const;
@@ -132,6 +136,9 @@ namespace Diagnostics
 
         virtual void Initialize(_In_ IInspectable* backingObject, std::shared_ptr<RuntimeObject> parent);
     private:
+        // Removes a mirror whose weakly held backing object is gone, along with its XamlRoot mirror.
+        void EvictExpired();
+
         InstanceHandle m_handle{};
 
         mutable wil::srwlock m_backingObjectLock;

@@ -134,6 +134,12 @@ namespace Diagnostics
         return m_xamlRoot;
     }
 
+    bool RuntimeObject::TryGetXamlRoot(std::shared_ptr<RuntimeObject>& xamlRoot) const
+    {
+        xamlRoot = m_xamlRoot;
+        return xamlRoot != nullptr;
+    }
+
     void RuntimeObject::SetXamlRoot(std::shared_ptr<RuntimeObject> xamlRoot)
     {
         m_xamlRoot = xamlRoot;
@@ -204,6 +210,36 @@ namespace Diagnostics
             }
         }
         return true;
+    }
+
+    bool RuntimeObject::HasExpiredBackingObject() const
+    {
+        wrl::ComPtr<IWeakReference> weakReference;
+        {
+            auto lock = m_backingObjectLock.lock_shared();
+            if (m_backingObject || !m_backingWeak)
+            {
+                return false;
+            }
+            weakReference = m_backingWeak;
+        }
+
+        wrl::ComPtr<IInspectable> resolved;
+        IGNOREHR(weakReference->Resolve(__uuidof(IInspectable), &resolved));
+        return resolved == nullptr;
+    }
+
+    void RuntimeObject::EvictExpired()
+    {
+        // Drop the handle mapping first so the replacement can register under the same handle.
+        GetRuntimeObjectCache()->EvictFromCache(shared_from_this());
+
+        std::shared_ptr<RuntimeObject> xamlRoot;
+        if (TryGetXamlRoot(xamlRoot))
+        {
+            xamlRoot->Close();
+        }
+        Close();
     }
 
     void RuntimeObject::StoreValue(const RuntimeProperty& prop, std::shared_ptr<RuntimeObject> value)
@@ -538,6 +574,17 @@ namespace Diagnostics
         std::shared_ptr<RuntimeObject> result;
         const auto objectCache = GetRuntimeObjectCache();
         if (objectCache->TryFindInCache(MakeHandle(fixedBackingObject.Get()), result))
+        {
+            if (result->HasExpiredBackingObject())
+            {
+                // A weakly observed root was destroyed without raising Remove, and a new object now
+                // has its address. Evict the stale mirror so the new object gets its own.
+                result->EvictExpired();
+                result.reset();
+            }
+        }
+
+        if (result)
         {
             // The object was found in our cache, parent it now.
             std::shared_ptr<RuntimeShareableObject> shareable;

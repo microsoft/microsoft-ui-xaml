@@ -99,7 +99,24 @@ namespace Diagnostics
     void RuntimeObjectCache::InvalidateHandle(InstanceHandle handle)
     {
         auto lock = m_cacheLock.lock_exclusive();
-        m_weakCache.erase(handle);
+
+        // Called from ~RuntimeObject, where the destroyed object's own entry has already expired. A live
+        // entry belongs to a replacement created after EvictFromCache, so leave it in place.
+        auto iter = m_weakCache.find(handle);
+        if (iter != m_weakCache.end() && iter->second.expired())
+        {
+            m_weakCache.erase(iter);
+        }
+    }
+
+    void RuntimeObjectCache::EvictFromCache(const std::shared_ptr<RuntimeObject>& object)
+    {
+        auto lock = m_cacheLock.lock_exclusive();
+        auto iter = m_weakCache.find(object->GetHandle());
+        if (iter != m_weakCache.end() && iter->second.lock() == object)
+        {
+            m_weakCache.erase(iter);
+        }
     }
 
     std::shared_ptr<RuntimeObjectCache> GetRuntimeObjectCache(bool create)

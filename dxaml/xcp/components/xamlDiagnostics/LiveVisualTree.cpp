@@ -383,8 +383,8 @@ XamlDiagnostics::GiveRootsToCallback(
         ParentChildRelation emptyRelation = {};
         IFC_RETURN(GiveRootToCallback(rootElement, callback.Get(), emptyRelation));
 
-        // Match the Add path. Bare XamlIsland peers can rely on diagnostics for ownership.
-        if (rootElement && (rootElement->IsWindow() || rootElement->IsDesktopWindowXamlSource()))
+        // Match the Add path.
+        if (rootElement && (rootElement->IsWindow() || rootElement->IsDesktopWindowXamlSource() || rootElement->IsXamlIsland()))
         {
             rootElement->TryMakeBackingReferenceWeak();
         }
@@ -411,9 +411,10 @@ void XamlDiagnostics::SignalRootMutation(_In_opt_ IInspectable* root, _In_ Visua
             VERIFYHR(GiveRootToCallback(rootElement, m_visualTreeCallback.Get(), emptyRelation));
         }
 
-        // A strong reference prevents an abandoned source's destructor from raising Remove.
-        // Observe host-owned roots weakly, but preserve ownership of bare XamlIsland peers.
-        if (rootElement && (rootElement->IsWindow() || rootElement->IsDesktopWindowXamlSource()))
+        // A strong reference prevents an abandoned root's destructor from raising Remove, so observe
+        // Window, DesktopWindowXamlSource and XamlIsland roots weakly. A bare XamlIslandRoot peer
+        // (reported when an island has no owner) is none of these and stays strongly held.
+        if (rootElement && (rootElement->IsWindow() || rootElement->IsDesktopWindowXamlSource() || rootElement->IsXamlIsland()))
         {
             rootElement->TryMakeBackingReferenceWeak();
         }
@@ -443,9 +444,11 @@ void XamlDiagnostics::RemoveRootObjectFromLVT(_In_ IInspectable* root)
         // But here, the DesktopWindowXamlSource has already been disassociated from the visual tree,
         // so instead we'll retrieve the XamlRoot we previously associated with the DesktopWindowXamlSource.
         wrl::ComPtr<IVisualTreeServiceCallback3> xamlRootCallback;
-        if (m_visualTreeCallback && SUCCEEDED(m_visualTreeCallback.As(&xamlRootCallback)))
+        std::shared_ptr<RuntimeObject> xamlRootRuntimeObject;
+        // The XamlRoot is only recorded once GiveRootToCallback succeeds, which can fail part way.
+        if (m_visualTreeCallback && SUCCEEDED(m_visualTreeCallback.As(&xamlRootCallback)) &&
+            rootElement->TryGetXamlRoot(xamlRootRuntimeObject))
         {
-            auto xamlRootRuntimeObject = rootElement->GetXamlRoot();
             xamlRootCallback->OnXamlRootChange(xamlRootRuntimeObject->GetHandle(), VisualMutationType::Remove);
             xamlRootRuntimeObject->Close();
         }
