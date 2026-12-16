@@ -1076,6 +1076,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies opposite unfulfilled shifts in separate settled layouts at the same scroll offset each still receive their normal follow-up measure pass.")]
+        public void SeparateOppositeLayoutShiftsAfterSettlingBothReceiveFollowUpMeasure()
+        {
+            double targetOriginY = 0;
+            int measureCount = 0;
+            ItemsRepeater repeater = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var layout = new MockVirtualizingLayout
+                {
+                    MeasureLayoutFunc = (availableSize, context) =>
+                    {
+                        measureCount++;
+                        context.LayoutOrigin = new Point(0, targetOriginY);
+                        return new Size(200, 600);
+                    },
+                    ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                };
+
+                repeater = new ItemsRepeater
+                {
+                    HorizontalCacheLength = 0,
+                    VerticalCacheLength = 0,
+                    Layout = layout,
+                };
+
+                var scrollPresenter = new ScrollPresenter
+                {
+                    Width = 200,
+                    Height = 300,
+                    Content = repeater,
+                };
+
+                Content = scrollPresenter;
+                Content.UpdateLayout();
+
+                // First layout sequence: unfulfilled shift (+40) at stationary offset 0, then settle.
+                measureCount = 0;
+                targetOriginY = -40;
+                repeater.InvalidateMeasure();
+                Content.UpdateLayout();
+                int expandMeasures = measureCount;
+                Verify.IsGreaterThanOrEqual(expandMeasures, 2,
+                    $"First layout shift must trigger its normal follow-up measure pass (observed {expandMeasures}).");
+
+                // Separate second layout sequence at the same offset 0 with equal-and-opposite shift (-40):
+                // history must have cleared once the first layout settled, so this shift also gets its follow-up measure.
+                measureCount = 0;
+                targetOriginY = 0;
+                repeater.InvalidateMeasure();
+                Content.UpdateLayout();
+                int collapseMeasures = measureCount;
+                Verify.IsGreaterThanOrEqual(collapseMeasures, 2,
+                    $"Opposite shift in a separate settled layout must still receive its follow-up measure pass (observed {collapseMeasures}).");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies removing the first item at VerticalOffset 0 still triggers the follow-up measure pass to fill the viewport.")]
         public void RemovingFirstItemAtTopOfScrollPresenterStillFillsViewport()
         {

@@ -25,8 +25,8 @@ namespace
 {
     // Returns true if this axis needs a follow-up measure pass. When the scroller did not shift
     // this axis and the pending shift cancels the previous unfulfilled shift (equal and opposite
-    // within PendingViewportShiftTolerance) while the viewport axis remains stationary, keep
-    // tracking the latest shift and suppress invalidation to break the 2-cycle oscillation.
+    // within PendingViewportShiftTolerance) within consecutive passes of the same layout sequence,
+    // suppress invalidation to break the 2-cycle oscillation and clear history.
     bool ConsumeAxisPendingShift(float pending, bool shifted, float& lastUnfulfilled)
     {
         if (pending == 0.0f)
@@ -36,6 +36,7 @@ namespace
 
         if (shifted)
         {
+            lastUnfulfilled = 0.0f;
             return true;
         }
 
@@ -43,7 +44,7 @@ namespace
             lastUnfulfilled != 0.0f &&
             ((pending > 0.0f) != (lastUnfulfilled > 0.0f)) &&
             std::abs(pending + lastUnfulfilled) <= PendingViewportShiftTolerance;
-        lastUnfulfilled = pending;
+        lastUnfulfilled = reversing ? 0.0f : pending;
         return !reversing;
     }
 }
@@ -573,6 +574,18 @@ void ViewportManager::OnOwnerArranged()
     }
 
     ResetExpectedViewportShift();
+
+    // Once an arrange pass completes with no pending shift and no unshiftable shift on an axis,
+    // that axis's layout sequence has settled; clear history so a later unrelated layout change
+    // at the same scroll offset still receives its follow-up measure pass.
+    if (std::abs(m_pendingViewportShift.X) <= PendingViewportShiftTolerance && m_unshiftableShift.X == 0.0f)
+    {
+        m_lastUnfulfilledViewportShift.X = 0.0f;
+    }
+    if (std::abs(m_pendingViewportShift.Y) <= PendingViewportShiftTolerance && m_unshiftableShift.Y == 0.0f)
+    {
+        m_lastUnfulfilledViewportShift.Y = 0.0f;
+    }
 
     if (m_unshiftableShift.X != 0.0f || m_unshiftableShift.Y != 0.0f)
     {
