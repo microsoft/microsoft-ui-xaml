@@ -16,7 +16,8 @@ MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
 
 class ClientError(Exception):
     def __init__(self, status, message, url="", body=""):
-        super().__init__(f"{status} {message} ({url})")
+        detail = f": {' '.join(str(body).split())[:300]}" if body else ""
+        super().__init__(f"{status} {message} ({url}){detail}")
         self.status = status
         self.url = url
         self.body = body
@@ -30,9 +31,11 @@ class _Http:
         self.timeout = timeout
         self.calls = []
 
-    def request(self, method, url, body=None, content_type="application/json"):
+    def request(self, method, url, body=None, content_type="application/json", display_url=None):
+        """`display_url` replaces `url` in `calls` and errors when the URL itself is a secret."""
+        shown = display_url or url
         skip = self.dry_run and method in MUTATING
-        self.calls.append({"method": method, "url": url, "body": body, "sent": not skip})
+        self.calls.append({"method": method, "url": shown, "body": body, "sent": not skip})
         if skip:
             return {"dryRun": True}
         data = None if body is None else json.dumps(body).encode("utf-8")
@@ -45,9 +48,9 @@ class _Http:
                 raw = resp.read()
         except HTTPError as e:
             detail = e.read().decode("utf-8", "replace") if e.fp else ""
-            raise ClientError(e.code, e.reason, url, detail) from e
+            raise ClientError(e.code, e.reason, shown, detail) from None if display_url else e
         except URLError as e:
-            raise ClientError(0, str(e.reason), url) from e
+            raise ClientError(0, str(e.reason), shown) from None if display_url else e
         if not raw:
             return None
         try:
@@ -294,6 +297,8 @@ class Teams:
         return self.http.calls
 
     def post_card(self, card):
+        # No "contentUrl": the Teams Workflows webhook trigger validates the body and rejects null fields with 400.
         message = {"type": "message", "attachments": [
-            {"contentType": "application/vnd.microsoft.card.adaptive", "contentUrl": None, "content": card}]}
-        return self.http.request("POST", self.webhook_url, message)
+            {"contentType": "application/vnd.microsoft.card.adaptive", "content": card}]}
+        # The webhook URL carries its signature, so it never appears in calls, errors or tracebacks.
+        return self.http.request("POST", self.webhook_url, message, display_url="<teams webhook>")

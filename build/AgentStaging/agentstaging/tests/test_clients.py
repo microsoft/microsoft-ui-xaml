@@ -165,6 +165,19 @@ class TeamsTests(unittest.TestCase):
         self.assertEqual((req["method"], req["url"]), ("POST", "https://hook"))
         self.assertEqual(req["body"]["attachments"][0]["contentType"], "application/vnd.microsoft.card.adaptive")
         self.assertEqual(req["body"]["attachments"][0]["content"], {"type": "AdaptiveCard"})
+        self.assertNotIn("contentUrl", req["body"]["attachments"][0])
+
+    def test_error_hides_webhook_url_and_shows_response(self):
+        secret = "https://hook.example/invoke?sig=SECRETSIG"
+        opener = FakeOpener([HTTPError(secret, 400, "Bad Request", {}, io.BytesIO(b'{"error":"InvalidRequestContent"}'))])
+        teams = Teams(secret, opener=opener)
+        with self.assertRaises(ClientError) as ctx:
+            teams.post_card({"type": "AdaptiveCard"})
+        message = str(ctx.exception)
+        self.assertNotIn("SECRETSIG", message)
+        self.assertIn("InvalidRequestContent", message)
+        self.assertIsNone(ctx.exception.__cause__)
+        self.assertNotIn("SECRETSIG", str(teams.calls))
 
     def test_dry_run(self):
         opener = FakeOpener()
