@@ -730,6 +730,21 @@ namespace UnitTests
             Assert.IsNull(result, "App.xaml (ApplicationDefinition): " + result);
         }
 
+        // The x:Class itself implements IXamlMetadataProvider by hand (the root element is plain Application), as in
+        // `partial class App : Application, IXamlMetadataProvider` with a custom Main. The app can start, so no warning.
+        [TestMethod]
+        public void WMC1512_NotReportedForClassImplementingMetadataProviderWithoutApplicationDefinition()
+        {
+            string xaml = @"
+<Application x:Class='LibManagedDll.ApplicationWithMetadataProvider'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+</Application>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
         [TestMethod]
         public void WMC1512_NotReportedForNonApplicationRoot()
         {
