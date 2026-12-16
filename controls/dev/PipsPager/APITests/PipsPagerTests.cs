@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using Common;
+using System;
 using Microsoft.UI.Xaml.Controls;
 using MUXControlsTestApp.Utilities;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -98,6 +99,27 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        public void VerifyStyleChangedWhileMeasuringPip()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var initial = new CountingPipLayout(new Size(11, 13));
+                var pager = new PipsPager
+                {
+                    NumberOfPages = 0,
+                    NormalPipStyle = initial.CreateStyle(),
+                    SelectedPipStyle = new CountingPipLayout(new Size(23, 29)).CreateStyle(),
+                    Template = CreatePipTemplate(0)
+                };
+                initial.OnFirstMeasure = () => pager.NormalPipStyle = new CountingPipLayout(new Size(31, 41)).CreateStyle();
+                Content = pager;
+                pager.ApplyTemplate();
+                Verify.AreEqual(41.0, ((ScrollViewer)VisualTreeHelper.GetChild(pager, 0)).MaxHeight,
+                    "The initial probe must not overwrite the size measured for its replacement style.");
+            });
+        }
+
         private static ControlTemplate CreatePipTemplate(int margin) => (ControlTemplate)XamlReader.Load($@"
             <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
                              xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
@@ -140,6 +162,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             private readonly Size _size;
             public int MeasureCount { get; private set; }
+            public Action OnFirstMeasure { get; set; }
 
             public CountingPipLayout(Size size) => _size = size;
 
@@ -151,6 +174,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             protected override Size MeasureOverride(VirtualizingLayoutContext context, Size availableSize)
             {
                 MeasureCount++;
+                if (MeasureCount == 1)
+                {
+                    OnFirstMeasure?.Invoke();
+                }
                 return _size;
             }
 
