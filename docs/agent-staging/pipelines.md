@@ -165,8 +165,9 @@ Contributor on the staging storage account (WI-10).
   `WinDevPool-Arm64`; set `arm64Win11_25H2Image` to its name if arm64 tests are enabled.
 - **WI-10**: service connection `AgentStaging-Azure`, variable groups and the Gatekeeper App must exist before the
   python steps can run.
-- Not run in ADO yet (sandbox testing is epic E12). To verify there: OneBranch container support for `UsePythonVersion`,
-  `AzureCLI@2` and PowerShell 7; TAEF work-item discovery of arm64 DevTestSuite binaries with the x64 `te.exe`; the
+- The OneBranch build container has no internet, so `UsePythonVersion` and pip fail there. Jobs that run Python (Plan,
+  Finish, Record) use the hosted pool (`isCustom: true`, `Azure Pipelines`, `windows-2022`), as `main` does for CheckApiChanges.
+- Still to verify in ADO (sandbox testing is epic E12): TAEF work-item discovery of arm64 DevTestSuite binaries with the x64 `te.exe`; the
   scenario app package names kept by `Select-ScenarioBvtPayload.ps1`; `runcodegen.cmd` in the OneBranch container.
 - `@BVT='True'` needs the BVT test property; until it is set the BVT selects no tests and the run fails with an infra
   reason (by design, a BVT that runs nothing is not green).

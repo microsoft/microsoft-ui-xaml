@@ -103,6 +103,10 @@ extends:
         displayName: Validate commit and tests
         pool:
           type: windows
+          # Python steps need a VM with internet (UsePythonVersion, pip): the OneBranch build container has neither.
+          isCustom: true
+          name: Azure Pipelines
+          vmImage: 'windows-2022'
         variables:
           ob_outputDirectory: '$(Build.SourcesDirectory)\out'
         steps:
@@ -171,6 +175,10 @@ extends:
         displayName: Record probe result
         pool:
           type: windows
+          # Python steps need a VM with internet (UsePythonVersion, pip): the OneBranch build container has neither.
+          isCustom: true
+          name: Azure Pipelines
+          vmImage: 'windows-2022'
         variables:
         - group: AgentStaging-Secrets
         - name: ob_outputDirectory
@@ -200,7 +208,7 @@ extends:
             pwsh: false
             script: |
               $archs = '${{ parameters.archs }}'
-              & build\AgentStaging\scripts\Write-LegResult.ps1 -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs $archs -TestArchs $archs -ExpectChangeTests
+              & "$(Build.SourcesDirectory)\build\AgentStaging\scripts\Write-LegResult.ps1" -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs $archs -TestArchs $archs -ExpectChangeTests
               Write-Host "##vso[artifact.upload containerfolder=probe-results;artifactname=probe-results]$(stagingResultsDir)"
               $summary = Get-Content "$(stagingResultsDir)\summary.json" -Raw | ConvertFrom-Json
               $legs = @($summary.legs.PSObject.Properties | ForEach-Object { $_.Value })
