@@ -987,11 +987,7 @@ void NavigationViewItem::ShowHideChildren()
         {
             if (shouldShowChildren)
             {
-                // Verify that repeater is parented correctly
-                if (!m_isRepeaterParentedToFlyout)
-                {
-                    ReparentRepeater();
-                }
+                ReparentRepeater();
 
                 // There seems to be a race condition happening which sometimes
                 // prevents the opening of the flyout. Queue callback as a workaround.
@@ -1056,13 +1052,25 @@ void NavigationViewItem::ReparentRepeater()
     }
 
     const bool showInFlyout = ShouldRepeaterShowInFlyout();
-    if (showInFlyout != m_isRepeaterParentedToFlyout && HasChildren())
+    const auto oldParent = showInFlyout ? m_rootGrid.get() : m_flyoutContentGrid.get();
+    if (!oldParent)
     {
-        const auto oldParent = showInFlyout ? m_rootGrid.get() : m_flyoutContentGrid.get();
-        const auto newParent = showInFlyout ? m_flyoutContentGrid.get() : m_rootGrid.get();
-        oldParent.Children().RemoveAtEnd();
+        return;
+    }
+
+    // A custom template can start in either host and can place other children after the repeater.
+    const auto children = oldParent.Children();
+    uint32_t index{};
+    if (!children.IndexOf(repeater, index))
+    {
+        return;
+    }
+
+    const auto newParent = showInFlyout ? m_flyoutContentGrid.get() : m_rootGrid.get();
+    if (newParent && HasChildren())
+    {
+        children.RemoveAt(index);
         newParent.Children().Append(repeater);
-        m_isRepeaterParentedToFlyout = showInFlyout;
         PropagateDepthToChildren(showInFlyout ? 0 : 1);
     }
 }
@@ -1636,8 +1644,6 @@ void NavigationViewItem::UnhookEventsAndClearFields()
     m_navigationViewItemPresenter.set(nullptr);
     m_toolTip.set(nullptr);
     m_repeater.set(nullptr);
-    // A replacement template starts with its own repeater in the root grid.
-    m_isRepeaterParentedToFlyout = false;
     m_itemsSourceView.set(nullptr);
     m_flyoutContentGrid.set(nullptr);
 }
@@ -1647,6 +1653,7 @@ void NavigationViewItem::PrepNavigationViewItem(const winrt::SplitView& splitVie
     // All three subscriptions have the same source. Template teardown revokes them; a flyout reload does not.
     if (m_splitViewCompactPaneLengthChangedRevoker.source() != splitView)
     {
+        // XAML's weak reference is cleared when reference tracking collects the item.
         const winrt::DependencyPropertyChangedCallback callback =
             [weakThis = winrt::weak_ref<winrt::NavigationViewItem>(*this)](
                 const winrt::DependencyObject& sender, const winrt::DependencyProperty& property)
