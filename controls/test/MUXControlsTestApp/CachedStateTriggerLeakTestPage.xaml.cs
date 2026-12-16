@@ -69,6 +69,9 @@ namespace MUXControlsTestApp
         public string SpecialIndicatorText =>
             GetTemplateChild("SpecialIndicator") is TextBlock tb ? tb.Text : null;
 
+        public string BuiltInIndicatorText =>
+            GetTemplateChild("BuiltInIndicator") is TextBlock tb ? tb.Text : null;
+
         public string AdaptiveIndicatorText =>
             GetTemplateChild("AdaptiveIndicator") is TextBlock tb ? tb.Text : null;
     }

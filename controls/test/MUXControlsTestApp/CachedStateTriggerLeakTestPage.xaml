@@ -24,20 +24,33 @@
                                         </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>
-                                <VisualStateGroup x:Name="AdaptiveStates">
-                                    <VisualState x:Name="AlwaysActive">
+                                <VisualStateGroup x:Name="BuiltInStates">
+                                    <VisualState x:Name="BuiltInRegular" />
+                                    <VisualState x:Name="BuiltInSpecial">
                                         <VisualState.StateTriggers>
-                                            <AdaptiveTrigger MinWindowWidth="0" />
+                                            <StateTrigger IsActive="{Binding IsSpecial, RelativeSource={RelativeSource TemplatedParent}}" />
                                         </VisualState.StateTriggers>
                                         <VisualState.Setters>
-                                            <Setter Target="AdaptiveIndicator.Text" Value="Active" />
+                                            <Setter Target="BuiltInIndicator.Text" Value="Special" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="AdaptiveStates">
+                                    <VisualState x:Name="Narrow" />
+                                    <VisualState x:Name="Wide">
+                                        <VisualState.StateTriggers>
+                                            <AdaptiveTrigger MinWindowWidth="640" />
+                                        </VisualState.StateTriggers>
+                                        <VisualState.Setters>
+                                            <Setter Target="AdaptiveIndicator.Text" Value="Wide" />
                                         </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
 
                             <TextBlock x:Name="SpecialIndicator" Text="Regular" />
-                            <TextBlock x:Name="AdaptiveIndicator" Text="Inactive" />
+                            <TextBlock x:Name="BuiltInIndicator" Text="Regular" />
+                            <TextBlock x:Name="AdaptiveIndicator" Text="Narrow" />
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
