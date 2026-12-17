@@ -832,6 +832,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     return null;
                 }
 
+                // x:Load / x:DeferLoadStrategy content is created later, after app code may have replaced the resource.
+                if (DomHelper.HasLoadOrDeferLoadStrategyMember(current))
+                {
+                    return null;
+                }
+
                 // A use inside a merged, theme or root dictionary is first looked up in that dictionary.
                 if (resourceDictionaryType.IsAssignableFrom(currentType.UnderlyingType) &&
                     (current.Parent == null || current.Parent.Member.Name != "Resources"))
