@@ -1,0 +1,245 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+
+namespace UnitTests
+{
+    // Runs the NuGet pack hooks of Microsoft.WinUI.NET.Markup.Compiler.targets (with MSBuild.exe) for a class library and checks which
+    // XAML files end up in lib\<tfm>\ of the package (#10794). When XBF isn't embedded in the library's .pri
+    // (DisableEmbeddedXbf, the Debug default), the .pri points to loose <AssemblyName>\...\*.xbf files, so the package
+    // must contain them. Otherwise an app that references the package fails to build (MSB3030) or can't load the XAML.
+    [TestClass]
+    public class NuGetPackXbfTests
+    {
+        private const string AssemblyName = "PackLib";
+
+        private static string TargetsPath
+        {
+            get
+            {
+                string dir = Path.GetDirectoryName(typeof(NuGetPackXbfTests).Assembly.Location);
+                return Path.Combine(dir, "Targets", "Microsoft.WinUI.NET.Markup.Compiler.targets");
+            }
+        }
+
+        private class PackedFile
+        {
+            public string Source;
+            public string TargetPath;
+        }
+
+        private static string FindMSBuild()
+        {
+            string vsInstallDir = Environment.GetEnvironmentVariable("VSINSTALLDIR");
+            if (string.IsNullOrEmpty(vsInstallDir))
+            {
+                string vswhere = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft Visual Studio\Installer\vswhere.exe");
+                if (File.Exists(vswhere))
+                {
+                    var psi = new ProcessStartInfo(vswhere, "-latest -prerelease -products * -requires Microsoft.Component.MSBuild -property installationPath")
+                    {
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true,
+                        CreateNoWindow = true,
+                    };
+                    using (Process p = Process.Start(psi))
+                    {
+                        vsInstallDir = p.StandardOutput.ReadToEnd().Trim();
+                        p.WaitForExit();
+                    }
+                }
+            }
+
+            string msbuild = string.IsNullOrEmpty(vsInstallDir) ? null : Path.Combine(vsInstallDir, @"MSBuild\Current\Bin\MSBuild.exe");
+            if (msbuild == null || !File.Exists(msbuild))
+            {
+                Assert.Inconclusive("MSBuild.exe from a Visual Studio install was not found.");
+            }
+            return msbuild;
+        }
+
+        // Builds, with MSBuild.exe, the list of files NuGet's pack puts in lib\<tfm>\, the way NuGet.Build.Tasks.Pack.targets
+        // does: _GetBuildOutputFilesWithTfm runs BuiltProjectOutputGroup and $(TargetsForTfmSpecificBuildOutput), returns
+        // @(BuildOutputInPackage), and the pack task keeps only extensions in $(AllowedOutputExtensionsInPackageBuildOutputFolder).
+        // pages: "Include" or "Include|Link=Views\X.xaml" or "Include|Pack=false".
+        private static List<PackedFile> Pack(string[] properties, params string[] pages)
+        {
+            Assert.IsTrue(File.Exists(TargetsPath), "Targets file not found: " + TargetsPath);
+
+            string root = Path.Combine(Path.GetDirectoryName(TargetsPath), "NuGetPackXbfTest_" + Guid.NewGuid().ToString("N"));
+            string genDir = Path.Combine(root, "obj", "gen") + "\\";
+            string reportPath = Path.Combine(root, "report.txt");
+            string allowedPath = Path.Combine(root, "allowed.txt");
+            Directory.CreateDirectory(root);
+            try
+            {
+                string propertyXml = string.Concat(properties.Select(p =>
+                {
+                    string[] parts = p.Split(new[] { '=' }, 2);
+                    return string.Format("<{0}>{1}</{0}>", parts[0], parts[1]);
+                }));
+                string pageXml = string.Concat(pages.Select(p =>
+                {
+                    string[] parts = p.Split('|');
+                    string metadata = string.Concat(parts.Skip(1).Select(m =>
+                    {
+                        string[] kv = m.Split(new[] { '=' }, 2);
+                        return string.Format("<{0}>{1}</{0}>", kv[0], kv[1]);
+                    }));
+                    return string.Format("<Page Include='{0}'>{1}</Page>", parts[0], metadata);
+                }));
+
+                string projectXml =
+                    "<Project>" +
+                    "<PropertyGroup>" +
+                    "<OutputType>Library</OutputType>" +
+                    "<AssemblyName>" + AssemblyName + "</AssemblyName>" +
+                    "<XamlGeneratedOutputPath>" + genDir + "</XamlGeneratedOutputPath>" +
+                    propertyXml +
+                    "</PropertyGroup>" +
+                    "<ItemGroup>" + pageXml + "</ItemGroup>" +
+                    // Stand-ins for Microsoft.Common.CurrentVersion.targets and NuGet.Build.Tasks.Pack.targets.
+                    "<Target Name='BuiltProjectOutputGroup' Returns='@(BuiltProjectOutputGroupOutput)' />" +
+                    "<Target Name='_GetBuildOutputFilesWithTfm' DependsOnTargets='BuiltProjectOutputGroup;$(TargetsForTfmSpecificBuildOutput)' Returns='@(BuildOutputInPackage)'>" +
+                    "<ItemGroup><BuildOutputInPackage Include='@(BuiltProjectOutputGroupOutput)' /></ItemGroup>" +
+                    "</Target>" +
+                    "<Target Name='ReportPackedFiles' DependsOnTargets='_GetBuildOutputFilesWithTfm'>" +
+                    "<WriteLinesToFile File='" + reportPath + "' Lines=\"@(BuildOutputInPackage->'%(Identity)|%(TargetPath)|%(FinalOutputPath)')\" Overwrite='true' />" +
+                    "<WriteLinesToFile File='" + allowedPath + "' Lines='$(AllowedOutputExtensionsInPackageBuildOutputFolder)' Overwrite='true' />" +
+                    "</Target>" +
+                    "<Import Project='" + TargetsPath + "' />" +
+                    "</Project>";
+
+                string projectPath = Path.Combine(root, "PackLib.proj");
+                File.WriteAllText(projectPath, projectXml);
+
+                var psi = new ProcessStartInfo(FindMSBuild(), string.Format("\"{0}\" /t:ReportPackedFiles /nologo /noautoresponse /nr:false /v:m", projectPath))
+                {
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    CreateNoWindow = true,
+                    WorkingDirectory = root,
+                };
+                string output;
+                int exitCode;
+                using (Process p = Process.Start(psi))
+                {
+                    output = p.StandardOutput.ReadToEnd();
+                    p.WaitForExit();
+                    exitCode = p.ExitCode;
+                }
+                Assert.AreEqual(0, exitCode, "MSBuild failed:\n" + output);
+
+                string[] allowed = (File.Exists(allowedPath) ? File.ReadAllLines(allowedPath) : new string[0])
+                    .Select(e => e.Trim()).Where(e => e.Length > 0).ToArray();
+                string[] lines = File.Exists(reportPath) ? File.ReadAllLines(reportPath) : new string[0];
+
+                return lines
+                    .Select(l => l.Split('|'))
+                    .Where(parts => allowed.Contains(Path.GetExtension(parts[0]), StringComparer.OrdinalIgnoreCase))
+                    .Select(parts => new PackedFile
+                    {
+                        Source = string.IsNullOrEmpty(parts[2]) ? parts[0] : parts[2],
+                        TargetPath = parts[1],
+                    })
+                    .ToList();
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
+        }
+        private static string Describe(IEnumerable<PackedFile> files)
+        {
+            return string.Join("; ", files.Select(f => f.TargetPath + " <- " + f.Source));
+        }
+
+        private static PackedFile Find(List<PackedFile> files, string targetPath)
+        {
+            return files.FirstOrDefault(f => string.Equals(f.TargetPath, targetPath, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static void AssertPacked(List<PackedFile> files, string targetPath, string sourceEndsWith)
+        {
+            PackedFile file = Find(files, targetPath);
+            Assert.IsNotNull(file, "Package is missing " + targetPath + ". Packed: " + Describe(files));
+            StringAssert.EndsWith(file.Source, sourceEndsWith, "Wrong source for " + targetPath);
+        }
+
+        private static void AssertNotPacked(List<PackedFile> files, string targetPath)
+        {
+            Assert.IsNull(Find(files, targetPath), "Package should not contain " + targetPath + ". Packed: " + Describe(files));
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_PacksXbfNextToXaml()
+        {
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                @"Themes\Generic.xaml", @"Resources\Colors.xaml");
+
+            // Positive control: the .xaml files are packed today, so the pack hook ran for these pages.
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
+            AssertPacked(files, AssemblyName + @"\Resources\Colors.xaml", @"Resources\Colors.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+            AssertPacked(files, AssemblyName + @"\Resources\Colors.xbf", @"obj\gen\Resources\Colors.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_LinkedPage_PacksXbfAtLinkPath()
+        {
+            // The .pri names a linked page's XBF by its Link path, and the XAML compiler writes it there.
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                @"..\Shared\Shared.xaml|Link=Views\Shared.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Views\Shared.xbf", @"obj\gen\Views\Shared.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_PageWithPackFalse_IsNotPacked()
+        {
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                @"Themes\Generic.xaml", @"Hidden.xaml|Pack=false");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
+            AssertNotPacked(files, AssemblyName + @"\Hidden.xaml");
+            AssertNotPacked(files, AssemblyName + @"\Hidden.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfEmbeddedInPri_DoesNotPackXbf()
+        {
+            // Release default: XBF is embedded in the .pri, so loose .xbf files would be unused.
+            var files = Pack(new[] { "DisableEmbeddedXbf=false", "_SupportEmbedFileResources=true" },
+                @"Themes\Generic.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
+            AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfEmbeddedInPri_DisableEmbeddedXbfUnset_DoesNotPackXbf()
+        {
+            // Single-project MSIX tooling leaves DisableEmbeddedXbf unset and embeds XBF in Debug too.
+            var files = Pack(new[] { "_SupportEmbedFileResources=true" }, @"Themes\Generic.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
+            AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfGenerationDisabled_DoesNotPackXbf()
+        {
+            var files = Pack(new[] { "DisableXbfGeneration=true", "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                @"Themes\Generic.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Themes\Generic.xaml", @"Themes\Generic.xaml");
+            AssertNotPacked(files, AssemblyName + @"\Themes\Generic.xbf");
+        }
+    }
+}
