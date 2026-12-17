@@ -75,12 +75,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             MethodName = selectedMethod.Name;
             IsOverloaded = memberInfos.Count(IsSelectableOverload) > 1;
 
-            // Only generic overloads that can take as many arguments as the call passes compete with
-            // the selected one. Pinning the call when none can would change how C# converts the
-            // arguments, for example to a user defined explicit operator instead of an implicit one.
+            // Only generic overloads that can take the call's arguments compete with the selected one.
+            // Pinning the call when none can would change how C# converts the arguments, for example
+            // to a user defined explicit operator instead of an implicit one.
             int argumentCount = selectedMethod.GetParameters().Length;
             MethodInfo[] competingGenericOverloads = memberInfos.OfType<MethodInfo>()
-                .Where(m => m.IsGenericMethodDefinition && CanTakeArgumentCount(m, argumentCount))
+                .Where(m => m.IsGenericMethodDefinition && CanTakeArgumentCount(m, argumentCount) && CanInferTypeArguments(m, argumentCount))
                 .ToArray();
             Type selectedType = CSharpDeclaringType(selectedMethod);
             CastsArgumentsInCSharp = competingGenericOverloads.Any(m => CSharpDeclaringType(m).Equals(selectedType));
@@ -201,6 +201,35 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 return methodParameters.Skip(argumentCount).All(p => p.IsOptional || (endsWithArray && p.Position == methodParameters.Length - 1));
             }
             return endsWithArray;
+        }
+
+        // The generated call passes no type arguments, so a generic overload only applies when every
+        // type parameter appears in a parameter that receives one of the call's arguments. A type
+        // parameter used only in the return type, or only in omitted optional parameters, can't be
+        // inferred.
+        private static bool CanInferTypeArguments(MethodInfo method, int argumentCount)
+        {
+            ParameterInfo[] methodParameters = method.GetParameters();
+            bool endsWithArray = methodParameters.Length > 0 && methodParameters[methodParameters.Length - 1].ParameterType.IsArray;
+            Type[] receivingTypes = methodParameters
+                .Where(p => p.Position < argumentCount || (endsWithArray && p.Position == methodParameters.Length - 1))
+                .Select(p => p.ParameterType)
+                .ToArray();
+            return method.GetGenericArguments().All(typeParameter =>
+                receivingTypes.Any(type => UsesMethodTypeParameter(type, typeParameter.GenericParameterPosition)));
+        }
+
+        private static bool UsesMethodTypeParameter(Type type, int position)
+        {
+            if (type.IsGenericParameter)
+            {
+                return type.DeclaringMethod != null && type.GenericParameterPosition == position;
+            }
+            if (type.HasElementType)
+            {
+                return UsesMethodTypeParameter(type.GetElementType(), position);
+            }
+            return type.IsGenericType && type.GetGenericArguments().Any(argument => UsesMethodTypeParameter(argument, position));
         }
 
         public IReadOnlyList<Parameter> Parameters => parameters as IReadOnlyList<Parameter>;
