@@ -456,6 +456,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     foreach (var bindAssignment in bindElement.BindAssignments)#>
 <#+                     {#>
             private <#=bindAssignment.MemberType#> <#=bindAssignment.ObjectDeferredAssignmentCodeName#>;
+<#+ if (bindAssignment.HasVisualStateKeptValue) { Write("            private bool " + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName() + "Set;\r\n"); } #>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
@@ -599,9 +600,11 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                     if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("                if (this.initialized)\r\n                {\r\n"); PushIndent(); } #>
 <#+                     foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) #>
 <#+                     { #>
+<#+ if (replayAfterInitialize) { Write("                if (this." + ba.ObjectDeferredAssignmentCodeName.CSharpName() + "Set)\r\n                {\r\n"); PushIndent(); } #>
 <#+                         PushIndent(Indent.TwoTabs); #>
 <#+                         Output_Binding_SetValue_Non_Function_Call(ba, "this." + ba.ObjectDeferredAssignmentCodeName.CSharpName(), false); #>
 <#+                         PopIndent(); #>
+<#+ if (replayAfterInitialize) { PopIndent(); Write("                }\r\n"); } #>
 <#+                     } #>
 <#+                     if (replayAfterInitialize) { PopIndent(); Write("                }\r\n"); PopIndent(); } #>
 <#+                 }#>
@@ -1491,8 +1494,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             {
                 if (this.initialized)
                 {
-<#+             if (ba.KeepsTwoWayTargetValue) { #>
+<#+             if (ba.HasVisualStateKeptValue) { #>
                     this.<#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba)#>;
+<#+ Write("                    this." + ba.ObjectDeferredAssignmentCodeName.CSharpName() + "Set = true;\r\n"); #>
 <#+             } #>
 <#+             MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+             if (bindBackStep != null)#>
@@ -1784,6 +1788,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+         } else { #>
 <#+             if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
                 this.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+<#+ Write("                this." + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName() + "Set = true;\r\n"); #>
 <#+                 value = "this." + bindAssignment.ObjectDeferredAssignmentCodeName.CSharpName();#>
 <#+             }#>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>

@@ -385,6 +385,7 @@ End Namespace
 <#+                     foreach (var bindAssignment in bindElement.BindAssignments)#>
 <#+                     {#>
             Private <#=bindAssignment.ObjectDeferredAssignmentCodeName#> As <#=bindAssignment.MemberType#>
+<#+ if (bindAssignment.HasVisualStateKeptValue) { Write("            Private " + bindAssignment.ObjectDeferredAssignmentCodeName.VBName() + "Set As Boolean\r\n"); } #>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
@@ -540,9 +541,11 @@ End Namespace
 <#+                     if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("                If Me.initialized Then\r\n"); PushIndent(); } #>
 <#+                     foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) #>
 <#+                     { #>
+<#+ if (replayAfterInitialize) { Write("                If Me." + ba.ObjectDeferredAssignmentCodeName.VBName() + "Set Then\r\n"); PushIndent(); } #>
 <#+                         PushIndent(Indent.TwoTabs); #>
 <#+                         Output_Binding_SetValue_Non_Function_Call(ba, "Me." + ba.ObjectDeferredAssignmentCodeName.VBName(), false); #>
 <#+                         PopIndent(); #>
+<#+ if (replayAfterInitialize) { PopIndent(); Write("                End If\r\n"); } #>
 <#+                     } #>
 <#+                     if (replayAfterInitialize) { PopIndent(); Write("                End If\r\n"); PopIndent(); } #>
 <#+                 }#>
@@ -1286,8 +1289,9 @@ End Namespace
 <#+ {#>
             Private Sub UpdateTwoWay_<#=ba.ConnectionIdElement.ConnectionId#>_<#=ba.MemberName#>()
                 If Me.initialized Then
-<#+         if (ba.KeepsTwoWayTargetValue) { #>
+<#+         if (ba.HasVisualStateKeptValue) { #>
                     Me.<#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba)#>
+<#+ Write("                    Me." + ba.ObjectDeferredAssignmentCodeName.VBName() + "Set = True\r\n"); #>
 <#+         } #>
 <#+         MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+         if (bindBackStep != null)#>
@@ -1518,6 +1522,7 @@ End Namespace
 <#+         } else { #>
 <#+             if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
                 Me.<#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>
+<#+ Write("                Me." + bindAssignment.ObjectDeferredAssignmentCodeName.VBName() + "Set = True\r\n"); #>
 <#+                 value = "Me." + bindAssignment.ObjectDeferredAssignmentCodeName.VBName();#>
 <#+             }#>
 <#+             if (element.NeedsNullCheckBeforeSetValue) { #>

@@ -286,6 +286,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write(" ");
             this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.IsNullable ? "{nullptr}" : "{}"));
             this.Write(";\r\n");
+             if (ba.HasVisualStateKeptValue) { Write("        bool " + ba.ObjectDeferredAssignmentCodeName.CppWinRTName() + "Set{ false };\r\n"); }
           } 
       } 
   } 
@@ -649,9 +650,11 @@ this.Write(" = targetElement;\r\n");
          if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("            if (IsInitialized())\r\n            {\r\n"); PushIndent(); }
          foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) 
          { 
+             if (replayAfterInitialize) { Write("            if (" + ba.ObjectDeferredAssignmentCodeName.CppWinRTName() + "Set)\r\n            {\r\n"); PushIndent(); }
              PushIndent(Indent.TwoTabs); 
              Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false); 
              PopIndent(); 
+             if (replayAfterInitialize) { PopIndent(); Write("            }\r\n"); }
          } 
          if (replayAfterInitialize) { PopIndent(); Write("            }\r\n"); PopIndent(); }
      }
@@ -781,7 +784,7 @@ this.Write("                        if (auto strongThis{ weakThis.lock() })\r\n 
         "        {\r\n                            if (IsInitialized())\r\n                   " +
         "         {\r\n                                // Update Two Way binding\r\n");
 
-     if (ba.KeepsTwoWayTargetValue) { 
+     if (ba.HasVisualStateKeptValue) { 
 this.Write("                                ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
@@ -791,6 +794,7 @@ this.Write(" = ");
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba)));
 
 this.Write(";\r\n");
+             Write("                                " + ba.ObjectDeferredAssignmentCodeName.CppWinRTName() + "Set = true;\r\n");
 
      } 
      MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
@@ -1197,6 +1201,7 @@ this.Write(" = ");
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.NeedsBox ? $"::winrt::box_value({value})" : value));
 
 this.Write(";\r\n");
+             Write("            " + ba.ObjectDeferredAssignmentCodeName.CppWinRTName() + "Set = true;\r\n");
 
          }
          if (element.NeedsNullCheckBeforeSetValue) {

@@ -865,9 +865,11 @@ this.Write("                });\r\n");
          if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("        if (this->IsInitialized())\r\n        {\r\n"); PushIndent(); }
          foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) 
          { 
+             if (replayAfterInitialize) { Write("        if (this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName() + "Set)\r\n        {\r\n"); PushIndent(); }
              PushIndent(Indent.TwoTabs); 
              Output_Binding_SetValue_Non_Function_Call(ba, "this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName(), false); 
              PopIndent(); 
+             if (replayAfterInitialize) { PopIndent(); Write("        }\r\n"); }
          } 
          if (replayAfterInitialize) { PopIndent(); Write("        }\r\n"); PopIndent(); }
      }
@@ -1540,6 +1542,7 @@ this.Write(" ");
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
 
 this.Write(";\r\n");
+             if (bindAssignment.HasVisualStateKeptValue) { Write("    bool " + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = false;\r\n"); }
 
                      }
                  }
@@ -2235,7 +2238,7 @@ this.Write("::DependencyProperty^ prop)\r\n                    {\r\n");
 this.Write("                        if (this->IsInitialized())\r\n                        {\r\n  " +
         "                          // Update Two Way binding\r\n");
 
-                     if (ba.KeepsTwoWayTargetValue) { 
+                     if (ba.HasVisualStateKeptValue) { 
 this.Write("                            this->");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
@@ -2245,6 +2248,7 @@ this.Write(" = ");
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba)));
 
 this.Write(";\r\n");
+             Write("                            this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = true;\r\n");
 
                      } 
                      MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
@@ -2624,6 +2628,7 @@ this.Write(" = ");
 this.Write(this.ToStringHelper.ToStringWithCulture(value));
 
 this.Write(";\r\n");
+             Write("        this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = true;\r\n");
 
              value = "this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName();
          }

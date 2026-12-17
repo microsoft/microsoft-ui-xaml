@@ -782,6 +782,7 @@ this.Write(" As ");
 this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.MemberType));
 
 this.Write("\r\n");
+             if (bindAssignment.HasVisualStateKeptValue) { Write("            Private " + bindAssignment.ObjectDeferredAssignmentCodeName.VBName() + "Set As Boolean\r\n"); }
 
                      }
                  }
@@ -1147,9 +1148,11 @@ this.Write("\r\n");
                      if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("                If Me.initialized Then\r\n"); PushIndent(); }
                      foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) 
                      { 
+             if (replayAfterInitialize) { Write("                If Me." + ba.ObjectDeferredAssignmentCodeName.VBName() + "Set Then\r\n"); PushIndent(); }
                          PushIndent(Indent.TwoTabs); 
                          Output_Binding_SetValue_Non_Function_Call(ba, "Me." + ba.ObjectDeferredAssignmentCodeName.VBName(), false); 
                          PopIndent(); 
+             if (replayAfterInitialize) { PopIndent(); Write("                End If\r\n"); }
                      } 
                      if (replayAfterInitialize) { PopIndent(); Write("                End If\r\n"); PopIndent(); }
                  }
@@ -2610,7 +2613,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
 
 this.Write("()\r\n                If Me.initialized Then\r\n");
 
-         if (ba.KeepsTwoWayTargetValue) { 
+         if (ba.HasVisualStateKeptValue) { 
 this.Write("                    Me.");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
@@ -2620,6 +2623,7 @@ this.Write(" = ");
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba)));
 
 this.Write("\r\n");
+             Write("                    Me." + ba.ObjectDeferredAssignmentCodeName.VBName() + "Set = True\r\n");
 
          } 
          MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
@@ -3078,6 +3082,7 @@ this.Write(" = ");
 this.Write(this.ToStringHelper.ToStringWithCulture(value));
 
 this.Write("\r\n");
+             Write("                Me." + bindAssignment.ObjectDeferredAssignmentCodeName.VBName() + "Set = True\r\n");
 
                  value = "Me." + bindAssignment.ObjectDeferredAssignmentCodeName.VBName();
              }

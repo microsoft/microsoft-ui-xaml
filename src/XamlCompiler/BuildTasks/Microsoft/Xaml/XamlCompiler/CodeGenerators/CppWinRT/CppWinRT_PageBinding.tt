@@ -229,6 +229,7 @@
 <#      if (bindElement.CanBeInstantiatedLater) { #>
 <#          foreach (var ba in bindElement.BindAssignments) { #>
         <#=ba.MemberType#> <#=ba.ObjectDeferredAssignmentCodeName#> <#=ba.MemberType.IsNullable ? "{nullptr}" : "{}"#>;
+<# if (ba.HasVisualStateKeptValue) { Write("        bool " + ba.ObjectDeferredAssignmentCodeName.CppWinRTName() + "Set{ false };\r\n"); } #>
 <#          } #>
 <#      } #>
 <#  } #>
@@ -538,9 +539,11 @@
 <#+         if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("            if (IsInitialized())\r\n            {\r\n"); PushIndent(); } #>
 <#+         foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) #>
 <#+         { #>
+<#+ if (replayAfterInitialize) { Write("            if (" + ba.ObjectDeferredAssignmentCodeName.CppWinRTName() + "Set)\r\n            {\r\n"); PushIndent(); } #>
 <#+             PushIndent(Indent.TwoTabs); #>
 <#+             Output_Binding_SetValue_Non_Function_Call(ba, ba.ObjectDeferredAssignmentCodeName.CppWinRTName(), false); #>
 <#+             PopIndent(); #>
+<#+ if (replayAfterInitialize) { PopIndent(); Write("            }\r\n"); } #>
 <#+         } #>
 <#+         if (replayAfterInitialize) { PopIndent(); Write("            }\r\n"); PopIndent(); } #>
 <#+     }#>
@@ -616,8 +619,9 @@
                             if (IsInitialized())
                             {
                                 // Update Two Way binding
-<#+     if (ba.KeepsTwoWayTargetValue) { #>
+<#+     if (ba.HasVisualStateKeptValue) { #>
                                 <#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba)#>;
+<#+ Write("                                " + ba.ObjectDeferredAssignmentCodeName.CppWinRTName() + "Set = true;\r\n"); #>
 <#+     } #>
 <#+     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+     if (bindBackStep != null) { #>
@@ -795,6 +799,7 @@
 <#+     } else { #>
 <#+         if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
             <#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.NeedsBox ? $"::winrt::box_value({value})" : value#>;
+<#+ Write("            " + ba.ObjectDeferredAssignmentCodeName.CppWinRTName() + "Set = true;\r\n"); #>
 <#+         }#>
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
             if (<#=element.ObjectCodeName#>)

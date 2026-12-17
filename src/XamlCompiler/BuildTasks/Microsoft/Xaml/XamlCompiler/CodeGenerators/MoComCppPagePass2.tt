@@ -484,9 +484,11 @@ public:
 <#+         if (replayAfterInitialize) { PushIndent(Indent.TwoTabs); Write("        if (this->IsInitialized())\r\n        {\r\n"); PushIndent(); } #>
 <#+         foreach (var ba in element.BindAssignments.Where(ba => !(ba is BoundLoadAssignment))) #>
 <#+         { #>
+<#+ if (replayAfterInitialize) { Write("        if (this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName() + "Set)\r\n        {\r\n"); PushIndent(); } #>
 <#+             PushIndent(Indent.TwoTabs); #>
 <#+             Output_Binding_SetValue_Non_Function_Call(ba, "this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName(), false); #>
 <#+             PopIndent(); #>
+<#+ if (replayAfterInitialize) { PopIndent(); Write("        }\r\n"); } #>
 <#+         } #>
 <#+         if (replayAfterInitialize) { PopIndent(); Write("        }\r\n"); PopIndent(); } #>
 <#+     }#>
@@ -921,6 +923,7 @@ private:
 <#+                     foreach (var bindAssignment in bindElement.BindAssignments)#>
 <#+                     {#>
     <#=bindAssignment.MemberType#> <#=bindAssignment.ObjectDeferredAssignmentCodeName#>;
+<#+ if (bindAssignment.HasVisualStateKeptValue) { Write("    bool " + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = false;\r\n"); } #>
 <#+                     }#>
 <#+                 }#>
 <#+             }#>
@@ -1384,8 +1387,9 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
                         if (this->IsInitialized())
                         {
                             // Update Two Way binding
-<#+                     if (ba.KeepsTwoWayTargetValue) { #>
+<#+                     if (ba.HasVisualStateKeptValue) { #>
                             this-><#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba)#>;
+<#+ Write("                            this->" + ba.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = true;\r\n"); #>
 <#+                     } #>
 <#+                     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+                     if (bindBackStep != null)#>
@@ -1555,6 +1559,7 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+     } else { #>
 <#+         if (includeDeferredSet && element.CanBeInstantiatedLater && !element.IsLoadDeferred) { #>
         this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
+<#+ Write("        this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName() + "Set = true;\r\n"); #>
 <#+             value = "this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName();#>
 <#+         }#>
 <#+         if (element.NeedsNullCheckBeforeSetValue) {#>
