@@ -56,6 +56,7 @@ namespace Conditionals
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         private partial class BindTests_obj14_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateDataContextObserver,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IComponentConnector,
             IBindTests_Bindings
@@ -121,12 +122,20 @@ namespace Conditionals
                             return null;
                         }
 
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            // IDataTemplateDataContextObserver
+
+            public void OnDataContextChanged(global::System.Object newDataContext)
             {
-                 if (this.SetDataRoot(args.NewValue))
-                 {
+                // Once a host drives the bindings through ProcessBindings (ListView, ItemsRepeater), data context
+                // changes no longer update them.
+                if (removedDataContextHandler)
+                {
+                    return;
+                }
+                if (this.SetDataRoot(newDataContext))
+                {
                     this.Update();
-                 }
+                }
             }
 
             // IDataTemplateExtension
@@ -158,15 +167,7 @@ namespace Conditionals
                     case 0:
                         nextPhase = 2;
                         this.SetDataRoot(item);
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj14.Target as global::Microsoft.UI.Xaml.Controls.StackPanel);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
+                        removedDataContextHandler = true;
                         this.initialized = true;
                         break;
                     case 2:
@@ -2139,7 +2140,6 @@ namespace Conditionals
                     BindTests_obj14_Bindings bindings = new BindTests_obj14_Bindings();
                     returnValue = bindings;
                     bindings.SetDataRoot(element14.DataContext);
-                    element14.DataContextChanged += bindings.DataContextChangedHandler;
                     global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element14, bindings);
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element14, bindings);
                 }

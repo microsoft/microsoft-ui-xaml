@@ -2278,6 +2278,13 @@ namespace Microsoft.UI.Xaml.Markup
         void ProcessBindings(Object item, Int32 itemIndex, Int32 phase, out Int32 nextPhase);
     };
 
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [webhosthidden]
+    interface IDataTemplateDataContextObserver 
+    {
+        void OnDataContextChanged(Object newDataContext);
+    };
+
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     interface IProvideValueTarget 

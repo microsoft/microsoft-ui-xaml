@@ -587,10 +587,6 @@ this.Write(".Loading += bindings.Loading;\r\n");
                          {
 this.Write("                    ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ElementCodeName));
-
-this.Write(".DataContextChanged += bindings.DataContextChangedHandler;\r\n                    ");
-
 this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.DataTemplate)));
 
 this.Write(".SetExtensionInstance(");
@@ -697,6 +693,10 @@ this.Write(" :\r\n");
 this.Write("            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IDataTemplateExtension)));
+
+this.Write(",\r\n            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.IDataTemplateDataContextObserver)));
 
 this.Write(",\r\n");
 
@@ -1449,20 +1449,21 @@ this.Write(" GetBindingConnector(int connectionId, object target) \r\n          
                 }
              if (bindUniverse.NeedsIDataTemplateExtension) 
              {
-this.Write("\r\n            public void DataContextChangedHandler(");
+this.Write(@"
+            // IDataTemplateDataContextObserver
 
-this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.FrameworkElement)));
-
-this.Write(" sender, ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownTypes.DataContextChangedEventArgs)));
-
-this.Write(@" args)
+            public void OnDataContextChanged(global::System.Object newDataContext)
             {
-                 if (this.SetDataRoot(args.NewValue))
-                 {
+                // Once a host drives the bindings through ProcessBindings (ListView, ItemsRepeater), data context
+                // changes no longer update them.
+                if (removedDataContextHandler)
+                {
+                    return;
+                }
+                if (this.SetDataRoot(newDataContext))
+                {
                     this.Update();
-                 }
+                }
             }
 
             // IDataTemplateExtension
@@ -1500,22 +1501,9 @@ this.Write(@" args)
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.GetNextPhase(0)));
 
-this.Write(";\r\n                        this.SetDataRoot(item);\r\n                        if (!" +
-        "removedDataContextHandler)\r\n                        {\r\n                         " +
-        "   removedDataContextHandler = true;\r\n                            var rootElemen" +
-        "t = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.RootElement.ReferenceExpression));
-
-this.Write(@";
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
-                        this.initialized = true;
-                        break;
-");
+this.Write(";\r\n                        this.SetDataRoot(item);\r\n                        remov" +
+        "edDataContextHandler = true;\r\n                        this.initialized = true;\r\n" +
+        "                        break;\r\n");
 
                      foreach(KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) 
                      { 

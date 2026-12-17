@@ -310,6 +310,17 @@ namespace Microsoft.UI.Xaml.Markup
         Windows.Foundation.Boolean Evaluate(Windows.Foundation.String argument);
     }
 
+    // Implemented by x:Bind data template components that want the framework to pass them the template
+    // root's data context, instead of subscribing to FrameworkElement.DataContextChanged themselves.
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [TypeTable(IsExcludedFromNewTypeTable = true)]
+    [DXamlIdlGroup("coretypes2")]
+    public interface IDataTemplateDataContextObserver
+    {
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        void OnDataContextChanged(Windows.Foundation.Object newDataContext);
+    }
+
     [DXamlIdlGroup("coretypes2")]
     internal interface IXamlPredicate
     {

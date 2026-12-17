@@ -682,10 +682,54 @@ _Check_return_ HRESULT FrameworkElement::OnPropertyChanged2(_In_ const PropertyC
             // explicitly set this to TRUE after setting the ItemContainerStyle on a container.
             SetIsStyleSetFromItemsControl(FALSE);
             break;
+        case KnownPropertyIndex::XamlBindingHelper_DataTemplateComponent:
+            IFC(OnDataTemplateComponentChanged());
+            break;
     }
 
 Cleanup:
     RRETURN(hr);
+}
+
+// An x:Bind data template component that implements IDataTemplateDataContextObserver relies on the framework to pass
+// it the template root's data context, instead of subscribing to DataContextChanged from managed code for every item.
+// The handler is added when the component is attached, which is where x:Bind used to add its own handler, so its
+// place among the root's DataContextChanged handlers doesn't change.
+_Check_return_ HRESULT FrameworkElement::OnDataTemplateComponentChanged()
+{
+    if (m_hasDataContextObserverHandler)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<xaml_markup::IDataTemplateComponent> component;
+    IFC_RETURN(DependencyObject::GetAttachedValueByKnownIndex(this, KnownPropertyIndex::XamlBindingHelper_DataTemplateComponent, component.ReleaseAndGetAddressOf()));
+    if (!component.AsOrNull<xaml_markup::IDataTemplateDataContextObserver>())
+    {
+        return S_OK;
+    }
+
+    // The handler reads the component from the element on each call instead of holding it, so the element doesn't
+    // keep the managed component alive outside reference tracking.
+    auto handler = Microsoft::WRL::Callback<wf::ITypedEventHandler<xaml::FrameworkElement*, xaml::DataContextChangedEventArgs*>>(
+        [](xaml::IFrameworkElement* sender, xaml::IDataContextChangedEventArgs* args) -> HRESULT
+        {
+            ctl::ComPtr<xaml_markup::IDataTemplateComponent> component;
+            IFC_RETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<FrameworkElement*>(sender), KnownPropertyIndex::XamlBindingHelper_DataTemplateComponent, component.ReleaseAndGetAddressOf()));
+            if (auto observer = component.AsOrNull<xaml_markup::IDataTemplateDataContextObserver>())
+            {
+                ctl::ComPtr<IInspectable> newDataContext;
+                IFC_RETURN(args->get_NewValue(&newDataContext));
+                IFC_RETURN(observer->OnDataContextChanged(newDataContext.Get()));
+            }
+            return S_OK;
+        });
+    IFCOOMFAILFAST(handler);
+
+    EventRegistrationToken token;
+    IFC_RETURN(add_DataContextChanged(handler.Get(), &token));
+    m_hasDataContextObserverHandler = TRUE;
+    return S_OK;
 }
 
 IFACEMETHODIMP FrameworkElement::get_Parent(

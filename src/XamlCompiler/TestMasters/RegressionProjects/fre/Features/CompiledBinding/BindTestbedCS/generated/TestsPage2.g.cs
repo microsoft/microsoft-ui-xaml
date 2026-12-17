@@ -80,6 +80,7 @@ namespace BindTestbed
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         private partial class TestsPage2_obj4_Bindings :
             global::Microsoft.UI.Xaml.IDataTemplateExtension,
+            global::Microsoft.UI.Xaml.Markup.IDataTemplateDataContextObserver,
             global::Microsoft.UI.Xaml.Markup.IDataTemplateComponent,
             global::Microsoft.UI.Xaml.Markup.IComponentConnector,
             ITestsPage2_Bindings
@@ -121,12 +122,20 @@ namespace BindTestbed
                             return null;
                         }
 
-            public void DataContextChangedHandler(global::Microsoft.UI.Xaml.FrameworkElement sender, global::Microsoft.UI.Xaml.DataContextChangedEventArgs args)
+            // IDataTemplateDataContextObserver
+
+            public void OnDataContextChanged(global::System.Object newDataContext)
             {
-                 if (this.SetDataRoot(args.NewValue))
-                 {
+                // Once a host drives the bindings through ProcessBindings (ListView, ItemsRepeater), data context
+                // changes no longer update them.
+                if (removedDataContextHandler)
+                {
+                    return;
+                }
+                if (this.SetDataRoot(newDataContext))
+                {
                     this.Update();
-                 }
+                }
             }
 
             // IDataTemplateExtension
@@ -158,15 +167,7 @@ namespace BindTestbed
                     case 0:
                         nextPhase = -1;
                         this.SetDataRoot(item);
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = (this.obj4.Target as global::Microsoft.UI.Xaml.Controls.Border);
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
+                        removedDataContextHandler = true;
                         this.initialized = true;
                         break;
                 }
@@ -1850,7 +1851,6 @@ namespace BindTestbed
                     TestsPage2_obj4_Bindings bindings = new TestsPage2_obj4_Bindings();
                     returnValue = bindings;
                     bindings.SetDataRoot(element4.DataContext);
-                    element4.DataContextChanged += bindings.DataContextChangedHandler;
                     global::Microsoft.UI.Xaml.DataTemplate.SetExtensionInstance(element4, bindings);
                     global::Microsoft.UI.Xaml.Markup.XamlBindingHelper.SetDataTemplateComponent(element4, bindings);
                 }

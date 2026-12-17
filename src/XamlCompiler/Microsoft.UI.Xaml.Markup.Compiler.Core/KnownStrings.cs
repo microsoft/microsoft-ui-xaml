@@ -144,6 +144,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public const string ContentPropertyAttribute = KnownNamespaces.XamlMarkup + ".ContentPropertyAttribute";
         public const string IComponentConnector = KnownNamespaces.XamlMarkup + ".IComponentConnector";
         public const string IDataTemplateComponent = KnownNamespaces.XamlMarkup + ".IDataTemplateComponent";
+        public const string IDataTemplateDataContextObserver = KnownNamespaces.XamlMarkup + ".IDataTemplateDataContextObserver";
         public const string IXamlBindScopeDiagnostics = KnownNamespaces.XamlMarkup + ".IXamlBindScopeDiagnostics";
         public const string IXamlMember = KnownNamespaces.XamlMarkup + ".IXamlMember";
         public const string IXamlMetadataProvider = KnownNamespaces.XamlMarkup + ".IXamlMetadataProvider";

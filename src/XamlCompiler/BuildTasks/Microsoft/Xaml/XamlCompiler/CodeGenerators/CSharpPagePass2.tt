@@ -326,7 +326,6 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+                         }#>
 <#+                         else#>
 <#+                         {#>
-                    <#=element.ElementCodeName#>.DataContextChanged += bindings.DataContextChangedHandler;
                     <#=Globalize(KnownTypes.DataTemplate)#>.SetExtensionInstance(<#=element.ElementCodeName#>, bindings);
 <#+                         }#>
 <#+                         if (!element.Type.IsDerivedFromWindow() && (ProjectInfo.ShouldGenerateDisableXBind || !element.IsBindingFileRoot)) #>
@@ -395,6 +394,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             if (bindUniverse.NeedsIDataTemplateExtension) #>
 <#+             {#>
             <#=Globalize(KnownTypes.IDataTemplateExtension)#>,
+            <#=Globalize(KnownTypes.IDataTemplateDataContextObserver)#>,
 <#+             }#>
 <#+             if (bindUniverse.NeedsIDataTemplateComponent || ProjectInfo.ShouldGenerateDisableXBind) #>
 <#+             {#>
@@ -780,12 +780,20 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
 <#+             if (bindUniverse.NeedsIDataTemplateExtension) #>
 <#+             {#>
 
-            public void DataContextChangedHandler(<#=Globalize(KnownTypes.FrameworkElement)#> sender, <#=Globalize(KnownTypes.DataContextChangedEventArgs)#> args)
+            // IDataTemplateDataContextObserver
+
+            public void OnDataContextChanged(global::System.Object newDataContext)
             {
-                 if (this.SetDataRoot(args.NewValue))
-                 {
+                // Once a host drives the bindings through ProcessBindings (ListView, ItemsRepeater), data context
+                // changes no longer update them.
+                if (removedDataContextHandler)
+                {
+                    return;
+                }
+                if (this.SetDataRoot(newDataContext))
+                {
                     this.Update();
-                 }
+                }
             }
 
             // IDataTemplateExtension
@@ -817,15 +825,7 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
                     case 0:
                         nextPhase = <#=bindUniverse.GetNextPhase(0)#>;
                         this.SetDataRoot(item);
-                        if (!removedDataContextHandler)
-                        {
-                            removedDataContextHandler = true;
-                            var rootElement = <#=bindUniverse.RootElement.ReferenceExpression#>;
-                            if (rootElement != null)
-                            {
-                                rootElement.DataContextChanged -= this.DataContextChangedHandler;
-                            }
-                        }
+                        removedDataContextHandler = true;
                         this.initialized = true;
                         break;
 <#+                     foreach(KeyValuePair<int, List<PhaseAssignment>> kvp in bindUniverse.PhaseAssignments.Where(kvp => kvp.Key != 0).OrderBy(kvp => kvp.Key)) #>

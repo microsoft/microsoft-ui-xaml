@@ -37,6 +37,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(VerifyStaticOnlyFactoriesAreNotActivatable)
                 TEST_METHOD_PROPERTY(L"Description", L"Default activation through IActivationFactory::ActivateInstance fails without returning an instance for classes that only expose static members, and the same factories still serve those statics.")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifyDataContextObserverReceivesDataContext)
+                TEST_METHOD_PROPERTY(L"Description", L"A DataTemplateComponent that implements IDataTemplateDataContextObserver gets every new data context of its element (entering the tree, a local value, clearing it, an inherited null) before the app's DataContextChanged handlers that were added after it.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifyDataContextObserverFollowsTheAttachedComponent)
+                TEST_METHOD_PROPERTY(L"Description", L"Data context changes go only to the component currently attached to the element, once per change, and not to components that were replaced or cleared or that don't implement IDataTemplateDataContextObserver.")
+            END_TEST_METHOD()
         };
 
     }
