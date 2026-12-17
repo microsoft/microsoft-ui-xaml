@@ -25,6 +25,13 @@ namespace LibManagedDll
         public string Format(string value) { return String.Format("Format: {0}", value); }
     }
 
+    public class ClassWithMoreSpecificOverload
+    {
+        public string DescribeSpecific(object value) { return "object"; }
+        public string DescribeSpecific(string value) { return "string"; }
+        public string DescribeSpecific<T>(T value) { return "generic"; }
+    }
+
     public class ClassWithHiddenProperty
     {
         public string Hidden { get; }
@@ -281,6 +288,11 @@ namespace LibManagedDll
 
         public string DescribeEnumerableConversion(ConversionTarget value) { return value.Value; }
         public string DescribeEnumerableConversion<T>(IEnumerable<T> value) { return "generic"; }
+
+        public string DescribeLiteralConversion(ConversionTarget value, double number) { return value.Value; }
+        public string DescribeLiteralConversion<T>(T value, string text) { return "generic"; }
+
+        public ClassWithMoreSpecificOverload MoreSpecificOverloads { get; }
 
         // Excluding the generic overload must not rename the last one to collide with Collide1.
         public string Collide() { return "Collide()"; }

@@ -202,6 +202,35 @@ namespace UnitTests
                 @"global::System\.String result = this\.dataRoot\.DescribeEnumerableConversion\(p0\);");
         }
 
+        [TestMethod]
+        public void FunctionBinding_NumericLiteralPreservesImplicitConversion()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribeLiteralConversion(ConversionValue, 1)}'/>", CodeGenLanguage.CSharp);
+
+            // The literal is stored as double, which cannot satisfy the generic overload's string
+            // parameter. Main's uncast call displays "implicit"; casting p0 would display "explicit".
+            AssertGenerated(code, @"global::System\.Double p1 = 1;");
+            AssertGenerated(code,
+                @"global::System\.String result = this\.dataRoot\.DescribeLiteralConversion\(p0, p1\);");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_InstanceCallPreservesMoreSpecificNonGenericOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind MoreSpecificOverloads.DescribeSpecific(StringProperty)}'/>", CodeGenLanguage.CSharp);
+
+            // StringProperty is outside the receiver's path, so this uses InstanceCallExpression.
+            // Main calls DescribeSpecific(string), preferring it to DescribeSpecific<string>.
+            // Casting p0 to object instead changes the displayed value from "string" to "object".
+            AssertGenerated(code,
+                @"global::System\.String p0;\s*" +
+                @"if \(!TryGet_StringProperty\(out p0\)\) \{ return; \}");
+            AssertGenerated(code,
+                @"global::System\.String result = instance\.DescribeSpecific\(p0\);");
+        }
+
         /// <summary>
         /// The binding from issue #9030, with the generic overloads declared first in the same order:
         /// a named CheckBox's IsChecked passed to the non generic bool overload.
