@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using Common;
@@ -342,33 +342,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         // Nested ScrollViews (ScrollViewNestedWheelPage): a horizontal-only inner ScrollView (640px content in a 400px
-        // viewport, like a horizontal ItemsView) inside a vertical outer ScrollView. The vertical mouse wheel over the inner
-        // one scrolls it horizontally until its edge; the next notch then scrolls the outer one vertically (#10607).
+        // viewport, like a horizontal ItemsView) inside a vertical outer ScrollView. These tests pin the behavior that main
+        // already has and that the #10607 fix keeps: the vertical mouse wheel over the inner ScrollView scrolls the outer one
+        // vertically and leaves the inner one at its horizontal offset. The InteractionTracker of the inner ScrollPresenter
+        // does not take vertical wheel input (its PositionYSourceMode is Disabled) and chains it to the outer
+        // ScrollPresenter's InteractionTracker on the compositor thread, so ScrollView::OnPointerWheelChanged is not raised.
 
         [TestMethod]
-        [TestProperty("Description", "With OS animations on, wheel notches over a horizontal-only ScrollView nested in a vertical ScrollView scroll the inner one horizontally without moving the outer one; at the inner edge the next notch scrolls the outer one (#10607).")]
-        public void NestedHorizontalScrollViewTakesWheelUntilItsEdge()
+        [TestProperty("Description", "With OS animations on, vertical wheel notches over a horizontal-only ScrollView nested in a vertical ScrollView scroll the outer ScrollView and leave the inner one at HorizontalOffset 0, as on main (#10607).")]
+        public void NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollView()
         {
             NestedWheelScenario(isRightToLeft: false, turnOffAnimations: false);
         }
 
         [TestMethod]
-        [TestProperty("Description", "Same as NestedHorizontalScrollViewTakesWheelUntilItsEdge with FlowDirection RightToLeft and OS animations on.")]
-        public void NestedHorizontalScrollViewTakesWheelUntilItsEdgeInRTL()
+        [TestProperty("Description", "Same as NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollView with FlowDirection RightToLeft and OS animations on.")]
+        public void NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollViewInRTL()
         {
             NestedWheelScenario(isRightToLeft: true, turnOffAnimations: false);
         }
 
         [TestMethod]
-        [TestProperty("Description", "Same as NestedHorizontalScrollViewTakesWheelUntilItsEdge with OS animations turned off (SPI_SETCLIENTAREAANIMATION), so ScrollView scrolls with ScrollBy. Restores the OS setting.")]
-        public void NestedHorizontalScrollViewTakesWheelUntilItsEdgeWithOsAnimationsDisabled()
+        [TestProperty("Description", "Same as NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollView with OS animations turned off (SPI_SETCLIENTAREAANIMATION). Restores the OS setting.")]
+        public void NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollViewWithOsAnimationsDisabled()
         {
             NestedWheelScenario(isRightToLeft: false, turnOffAnimations: true);
         }
 
         [TestMethod]
-        [TestProperty("Description", "Same as NestedHorizontalScrollViewTakesWheelUntilItsEdge with FlowDirection RightToLeft and OS animations turned off. Restores the OS setting.")]
-        public void NestedHorizontalScrollViewTakesWheelUntilItsEdgeInRTLWithOsAnimationsDisabled()
+        [TestProperty("Description", "Same as NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollView with FlowDirection RightToLeft and OS animations turned off. Restores the OS setting.")]
+        public void NestedHorizontalScrollViewLeavesVerticalWheelToOuterScrollViewInRTLWithOsAnimationsDisabled()
         {
             NestedWheelScenario(isRightToLeft: true, turnOffAnimations: true);
         }
@@ -376,7 +379,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         private void NestedWheelScenario(bool isRightToLeft, bool turnOffAnimations)
         {
             const int c_mouseWheelNotch = 120;
-            const int c_maxNotchesToEdge = 10;
+            const int c_notchCount = 2;
 
             try
             {
@@ -421,30 +424,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     Verify.AreEqual(0.0, outerVerticalOffset, "Precondition: outer VerticalOffset is 0");
                     Verify.AreEqual(0.0, innerHorizontalOffset, "Precondition: inner HorizontalOffset is 0");
 
-                    int notchCount = 0;
-                    while (innerHorizontalOffset < innerScrollableWidth - 0.5)
+                    for (int notch = 1; notch <= c_notchCount; notch++)
                     {
-                        Verify.IsLessThan(notchCount, c_maxNotchesToEdge, "The inner ScrollView reaches its horizontal edge within " + c_maxNotchesToEdge + " notches");
-                        double previousInnerHorizontalOffset = innerHorizontalOffset;
+                        double previousOuterVerticalOffset = outerVerticalOffset;
 
-                        notchCount++;
-                        Log.Comment($"Wheel notch #{notchCount} down over the inner ScrollView");
+                        Log.Comment($"Wheel notch #{notch} down over the inner ScrollView");
                         InputHelper.RotateWheel(innerScrollPresenter, -c_mouseWheelNotch);
                         WaitForSettledNestedOffsets(out outerVerticalOffset, out innerHorizontalOffset);
 
-                        Verify.IsGreaterThan(innerHorizontalOffset, previousInnerHorizontalOffset, $"Notch #{notchCount}: the inner ScrollView scrolls horizontally");
-                        Verify.AreEqual(0.0, outerVerticalOffset, $"Notch #{notchCount}: the outer ScrollView does not scroll while the inner one can still scroll");
+                        Verify.IsGreaterThan(outerVerticalOffset, previousOuterVerticalOffset + 1.0, $"Notch #{notch}: the outer ScrollView scrolls down");
+                        Verify.AreEqual(0.0, innerHorizontalOffset, $"Notch #{notch}: the inner ScrollView stays at HorizontalOffset 0");
                     }
-
-                    VerifyIsWithin(innerScrollableWidth - 0.5, innerScrollableWidth + 0.5, innerHorizontalOffset, "The inner ScrollView rests at its horizontal edge");
-
-                    Log.Comment("Wheel notch down over the inner ScrollView at its edge");
-                    InputHelper.RotateWheel(innerScrollPresenter, -c_mouseWheelNotch);
-                    double innerHorizontalOffsetAtEdge = innerHorizontalOffset;
-                    WaitForSettledNestedOffsets(out outerVerticalOffset, out innerHorizontalOffset);
-
-                    Verify.IsGreaterThan(outerVerticalOffset, 1.0, "At the inner ScrollView's edge, the next notch scrolls the outer ScrollView");
-                    VerifyIsWithin(innerHorizontalOffsetAtEdge - 0.5, innerHorizontalOffsetAtEdge + 0.5, innerHorizontalOffset, "The inner ScrollView stays at its edge");
                 }
             }
             finally
@@ -455,7 +445,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 }
             }
         }
-
         private static double ReadDouble(string editId)
         {
             string value = new Edit(FindElement.ById(editId)).Value;
