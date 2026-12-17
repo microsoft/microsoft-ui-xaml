@@ -219,7 +219,15 @@ _Check_return_ HRESULT CContentPresenter::OnPropertyChanged(_In_ const PropertyC
             xref_ptr<CTextBlock> textBlock = GetTextBlockChildOfDefaultTemplate(m_content.IsNull() && !m_cachedContent.IsNull() /* fAllowNullContent */);
             if (textBlock)
             {
-                IFC_RETURN(textBlock->SetValueByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel, *args.m_pNewValue));
+                // A cleared value must not leave a local None on the TextBlock, which would hide its own style.
+                if (IsPropertyDefaultByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel))
+                {
+                    IFC_RETURN(textBlock->ClearValueByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel));
+                }
+                else
+                {
+                    IFC_RETURN(textBlock->SetValueByIndex(KnownPropertyIndex::AutomationProperties_HeadingLevel, *args.m_pNewValue));
+                }
             }
         }
         break;
