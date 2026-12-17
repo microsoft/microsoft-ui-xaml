@@ -108,45 +108,94 @@ namespace Microsoft.UI.Xaml
 
 # Appendix
 
-## API versioning and compatibility
+## API versioning and ABI compatibility
 
-The public method is introduced on `IFrameworkElement2` in `WinUIContract` version 12
-(`WinUIContract.Experimental` in the current XamlOM model). The existing public, protected,
-override, factory, and feature-specific interfaces are retained. The new versioned interface
-is not guarded by `Feature_ExperimentalApi` in the current implementation; final API
-approval and release assignment are pending.
+The public instance method is introduced through `IFrameworkElement2` in `WinUIContract`
+version 12 (`WinUIContract.Experimental` in XamlOM). The existing public, protected,
+override, factory, and feature-specific interfaces are retained. The current implementation
+uses a separate class version rather than the `Feature_ExperimentalApi` feature gate.
 
-The existing protected ABI entry point remains `IFrameworkElementProtected::InvalidateViewport`.
-The public ABI entry point is `IFrameworkElement2::InvalidateViewportPublic`. Both use the
-existing viewport invalidation implementation, including scroll-port validation and shutdown
-handling.
+| Interface | ABI member | Projected member |
+|---|---|---|
+| `IFrameworkElement` | Existing members unchanged | Existing public members |
+| `IFrameworkElementProtected` | `InvalidateViewport()` | `InvalidateViewportProtected()` |
+| `IFrameworkElement2` | `InvalidateViewportPublic()` | `InvalidateViewport()` |
 
-To avoid a same-signature conflict in C#/WinRT, the protected member's projected name changes
-to `InvalidateViewportProtected`. Its ABI name, signature, and slot are intended to remain
-unchanged. Existing binary callers can continue using the protected ABI if the product
-retains its original IID and interface layout. Source callers that explicitly consume the
-protected projected member may need to use the new alias when recompiling. A derived class
-calling `InvalidateViewport()` against the new projection instead uses the new public API.
-Thus this design does not preserve the old protected source surface in its entirety.
+The existing `DXamlName` and `DXamlOverloadName` annotations distinguish ABI names from
+projected names. No changes to the XamlOM generator or T4 templates are required.
+
+Both ABI entry points share the existing implementation:
+
+```text
+IFrameworkElementProtected::InvalidateViewport()
+    -> FrameworkElement::InvalidateViewportImpl()
+
+IFrameworkElement2::InvalidateViewportPublic()
+    -> FrameworkElement::InvalidateViewportPublicImpl()
+    -> FrameworkElement::InvalidateViewportImpl()
+```
+
+The new implementation is only a forwarding call. Existing scroll-port validation,
+shutdown handling, and viewport invalidation behavior are reused.
+
+The protected projection alias resolves the same-signature collision while retaining the
+original protected ABI name and slot. Code that explicitly consumes the old protected
+projected member may need to use `InvalidateViewportProtected()` when recompiling.
+An ordinary derived-class call to `InvalidateViewport()` binds to the new public member
+when built against the updated projection. Consequently, the projected source surface is
+not entirely unchanged even though the design preserves the old binary entry point.
 
 ## Alternative designs
 
-* Changing the existing protected method directly to public removes the shipped protected
-  interface and adds a member to the existing public interface, risking ABI compatibility.
-* Keeping both projected names identical on separate interfaces produced a C#/WinRT projection
-  compilation failure in the focused experiment.
-* A static `UIElement.InvalidateViewport(UIElement element)` method, as proposed in
-  [#12250](https://github.com/microsoft/microsoft-ui-xaml/pull/12250), would preserve the original
-  protected projection name. This spec evaluates the public instance-method alternative.
+Directly promoting the original protected member to public, as in the initial implementation
+of [#12056](https://github.com/microsoft/microsoft-ui-xaml/pull/12056), removes the shipped
+protected interface and changes the existing public interface. Introducing a separate
+versioned interface addresses that ABI problem without changing the public API shape.
+
+An earlier version of the separate-interface design kept both projected methods named
+`InvalidateViewport()`. MIDL emitted MIDL4066 and qualified the new runtimeclass member
+with its interface name. C++/WinRT and C++/CX public calls compiled, but C#/WinRT 2.1.1
+generated an explicit interface implementation that failed with CS0540.
+The [earlier CI run](https://github.com/hoshiizumiya/microsoft-ui-xaml/actions/runs/38526140079)
+records this failure. Renaming only the protected projection resolves that conflict.
+
+A static `UIElement.InvalidateViewport(UIElement element)`, proposed in
+[#12250](https://github.com/microsoft/microsoft-ui-xaml/pull/12250) and
+[#13188](https://github.com/microsoft/microsoft-ui-xaml/pull/13188), avoids the protected
+projection rename and pairs with `RegisterAsScrollPort`. The instance method instead
+retains the API shape proposed in #12052 and follows the instance-based invalidation
+pattern of `UIElement.InvalidateMeasure()` and `UIElement.InvalidateArrange()`.
 
 ## Validation
 
-A [focused generation and projection check](https://github.com/hoshiizumiya/microsoft-ui-xaml/actions/runs/38526509159)
-passed for the protected-alias design, including MIDL interface GUID and vtable comparisons
-for the probe and public-call compilation in C++/WinRT, C++/CX, and C#/WinRT 2.1.1.
-The native integration test covers both the original protected and new public entry points
-for registered and unregistered scroll ports.
+The final protected-alias implementation **passed CI** on October 14, 2026:
+[run 38526509159](https://github.com/hoshiizumiya/microsoft-ui-xaml/actions/runs/38526509159).
+The generated output from that run is included in the implementation branch.
 
-Full product compilation, native integration test execution, and testing an unrecompiled
-caller against the updated product remain outstanding. The focused probe does not establish
-full product ABI or source compatibility.
+| Check | Result |
+|---|---|
+| Core and phone XamlOM/T4 generation | Passed |
+| Shipped version-1 IDL comparison, normalizing only the protected projection alias | Passed |
+| Existing interface declarations and `QueryInterface` branches retained; `IFrameworkElement2` added | Passed |
+| Generated stubs route to the original and forwarding implementations | Passed |
+| Before/after MIDL probe: original public, protected, and factory IIDs and ABI vtables unchanged | Passed |
+| C++/WinRT public instance-call compilation | Passed |
+| C++/CX public instance-call compilation | Passed |
+| C#/WinRT 2.1.1 projection and public instance-call compilation | Passed (0 errors) |
+
+The MIDL probe compiles the exact public and protected method declarations from the
+generated IDL in an isolated runtimeclass, then compares the original interface GUID
+definitions and ABI vtables. It verifies the naming and interface-versioning mechanism.
+The CI job log records the successful T4, shipped IDL, QI, MIDL, projection, and
+IID/vtable checks; the C# build also completed successfully.
+
+The existing native layout integration test now exercises both entry points on registered
+and unregistered scroll ports.
+
+These are completed generation, ABI-probe, and language-compilation checks, not results
+from a full Microsoft.UI.Xaml product build or an unrecompiled-app runtime-swap test.
+
+See the [implementation discussion](https://github.com/microsoft/microsoft-ui-xaml/pull/12250#issuecomment-6163229527)
+for the original validation report and the
+[implementation branch](https://github.com/hoshiizumiya/microsoft-ui-xaml/tree/feat/pub-InvalidateViewport)
+for the current code.
