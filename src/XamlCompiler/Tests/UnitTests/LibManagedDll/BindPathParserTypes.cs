@@ -44,6 +44,12 @@ namespace LibManagedDll
         public string DescribeProtectedSelection<T>(T value) { return typeof(T).Name; }
     }
 
+    public class GenericOwnerWithOptionalOverload<T>
+    {
+        public string DescribeOwner(T value, int flag = 0) { return "non-generic"; }
+        public string DescribeOwner<U, V>(U value, V flag) { return "generic"; }
+    }
+
     public class ClassWithHiddenProperty
     {
         public string Hidden { get; }
@@ -324,6 +330,8 @@ namespace LibManagedDll
 
         public int IntValue;
 
+        public DayOfWeek DayValue;
+
         public ConversionSource ConversionValue { get; }
 
         public string DescribeConversion(ConversionTarget value) { return value.Value; }
@@ -348,6 +356,8 @@ namespace LibManagedDll
         public ClassWithPrivateGenericOverload PrivateGenericOverloads { get; }
 
         public ClassWithProtectedSelectedOverload ProtectedSelectedOverload { get; }
+
+        public GenericOwnerWithOptionalOverload<object> OptionalOwner { get; }
 
         public ProtectedArityOverride ProtectedArity { get; }
 

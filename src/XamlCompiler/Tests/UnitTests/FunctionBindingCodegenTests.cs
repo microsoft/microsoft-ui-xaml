@@ -259,6 +259,33 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void FunctionBinding_PinsSelectedOptionalOverloadOnClosedGenericOwner()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind OptionalOwner.DescribeOwner(IntValue, 1)}'/>", CodeGenLanguage.CSharp);
+
+            // The owner's T must be substituted with Object in the argument cast. Both arguments
+            // are supplied, including the optional one; the resulting identity conversions make
+            // the non-generic overload win the tie against DescribeOwner<Object, Int32>.
+            AssertGenerated(code,
+                @"global::System\.String result = instance\.DescribeOwner\(" +
+                @"\(global::System\.Object\)p0, \(global::System\.Int32\)p1\);");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_BoxesEnumForSelectedOverload_VisualBasic()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribeWithGenericOverload(DayValue)}'/>", CodeGenLanguage.VisualBasic);
+
+            // Keep the enum's type when retrieving it, then box it for the selected Object
+            // overload rather than inferring the generic overload's type argument as DayOfWeek.
+            AssertGenerated(code, @"Dim p0 As Global\.System\.DayOfWeek = Nothing");
+            AssertGenerated(code,
+                @"Me\.dataRoot\.DescribeWithGenericOverload\(CType\(p0, Global\.System\.Object\)\)");
+        }
+
+        [TestMethod]
         public void FunctionBinding_NullLiteralRemainsNullWhenPinningOptionalGenericOverload()
         {
             string code = GenerateBindings(
