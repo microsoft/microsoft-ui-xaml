@@ -2,90 +2,95 @@
 
 # Background
 
-A custom scrolling surface can register an element as a scroll port by calling
+XAML calculates the effective viewport of elements during layout and reports changes through
+[`FrameworkElement.EffectiveViewportChanged`](https://learn.microsoft.com/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.frameworkelement.effectiveviewportchanged).
+Controls such as `ItemsRepeater` use this information to determine which items to realize.
+
+Custom scrolling surfaces can register an element as a scroll port by calling
 [`UIElement.RegisterAsScrollPort`](https://learn.microsoft.com/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.uielement.registerasscrollport).
-Elements inside the scroll port can listen for
-[`FrameworkElement.EffectiveViewportChanged`](https://learn.microsoft.com/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.frameworkelement.effectiveviewportchanged)
-to respond to changes in the portion of the content that is visible. For example,
-`ItemsRepeater` uses effective viewport information to determine which items to realize.
+When content moves without a layout pass, for example through an `InteractionTracker` driving
+a composition animation, the effective viewport may remain out of date.
 
-When you move content without triggering a layout pass, such as by updating a composition
-visual's offset, the effective viewport may not be re-evaluated automatically.
-`FrameworkElement.InvalidateViewport()` already supports requesting this update, but its
-protected accessibility requires you to derive from a framework element to call it.
+Today [`FrameworkElement.InvalidateViewport()`](https://learn.microsoft.com/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.frameworkelement.invalidateviewport)
+is a protected method. A custom control can call it from a derived class, but application
+code and reusable behaviors cannot call it directly on an existing scroll port.
 
-This spec exposes `InvalidateViewport()` as a public instance method on `FrameworkElement`.
-You can invalidate the viewport of an existing scroll port without subclassing it.
-The new method has the same behavior as the existing protected method.
-
-Related proposal: [#12052](https://github.com/microsoft/microsoft-ui-xaml/issues/12052).
+This spec exposes `InvalidateViewport()` as a public instance method on `FrameworkElement`,
+reusing the existing viewport invalidation mechanism. It follows the precedent of
+`InvalidateMeasure()` and `InvalidateArrange()`, which operate on the element whose layout
+state needs to be invalidated.
 
 # API Pages
 
 ## FrameworkElement.InvalidateViewport method
 
-Invalidates the effective viewport of this element so that the viewport of its content can
-be re-evaluated.
+Invalidates the viewport of this element so that the effective viewports of affected
+descendants are recalculated.
 
 ```cs
-public void InvalidateViewport();
+public void InvalidateViewport()
 ```
 
 ### Exceptions
 
-| Condition | HRESULT |
+| Exception | Condition |
 |---|---|
-| The element is connected to the XAML core but has not been registered as a scroll port. | `E_FAIL` |
-| The method is called from a thread other than the element's owning UI thread. | `RPC_E_WRONG_THREAD` |
+| `COMException` (`E_FAIL`) | The element is connected to the XAML core but has not been registered as a scroll port. |
+| `COMException` (`RPC_E_WRONG_THREAD`) | The calling thread does not own the element. |
 
 ### Remarks
 
-Call this method on a `FrameworkElement` that has been registered as a scroll port with
-`UIElement.RegisterAsScrollPort`. Call it on the element's owning UI thread after moving
-content in a way that does not otherwise cause the effective viewport to be updated.
+Call this method on an element that has been registered as a scroll port with
+`UIElement.RegisterAsScrollPort`, after moving content in a way that does not otherwise
+trigger effective viewport recalculation. Call it on the element's owning UI thread.
 
-The method marks the viewport for re-evaluation during a subsequent viewport pass. It does
-not synchronously raise `EffectiveViewportChanged`, force a measure or arrange pass, or
-change the scroll position. Listeners receive `EffectiveViewportChanged` when their
-effective viewport changes. Repeated invalidations before a viewport pass can be coalesced.
+The method marks the viewport as dirty for subsequent viewport processing. It does not
+perform layout synchronously or change the scroll position. Multiple calls while the
+viewport is dirty are coalesced. `EffectiveViewportChanged` is raised only for elements
+whose effective viewport values have changed.
+
+You do not need to call this method for scrolling performed by `ScrollViewer`, `ScrollView`,
+or `ScrollPresenter`, which already handle viewport invalidation.
 
 # Examples
 
-## Example: Invalidate a custom scroll port from code
+## Example: Invalidating a custom scroll port
 
-Given a custom scroll port and its content, register the scroll port when setting up the
-scrolling surface. After moving the content's composition visual, invalidate the viewport
-so viewport-dependent content can be updated.
+Register a `Grid` as a scroll port when setting up a custom scrolling surface. After
+moving its content using a render transform, request effective viewport recalculation:
 
 ```cs
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Hosting;
-using System.Numerics;
+UIElement.RegisterAsScrollPort(scrollPort);
 
-void InitializeScrollPort(FrameworkElement scrollPort)
+var transform = new TranslateTransform();
+content.RenderTransform = transform;
+
+// ...later, when the custom scroll offset changes:
+transform.Y = -verticalOffset;
+scrollPort.InvalidateViewport();
+```
+
+Here `scrollPort` is the `Grid` containing the scrolling content, and `verticalOffset`
+is the offset managed by the custom scrolling surface.
+
+## Example: Invalidating the viewport when an InteractionTracker changes
+
+When an expression animation moves content in response to an `InteractionTracker`,
+invalidate the registered scroll port from the tracker's `ValuesChanged` callback:
+
+```cs
+// IInteractionTrackerOwner.ValuesChanged
+public void ValuesChanged(InteractionTracker sender, InteractionTrackerValuesChangedArgs args)
 {
-    UIElement.RegisterAsScrollPort(scrollPort);
-}
-
-void UpdateScrollOffset(FrameworkElement scrollPort, UIElement content, float offset)
-{
-    var visual = ElementCompositionPreview.GetElementVisual(content);
-    var position = visual.Offset;
-    visual.Offset = new Vector3(position.X, -offset, position.Z);
-
     scrollPort.InvalidateViewport();
 }
 ```
-
-Here `content` is part of the custom scroll port's visual tree. The application is
-responsible for managing its scroll offset and the scroll port's layout.
 
 # API Details
 
 ```cs (but really MIDL3)
 namespace Microsoft.UI.Xaml
 {
-    [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     unsealed runtimeclass FrameworkElement : Microsoft.UI.Xaml.UIElement
     {
@@ -96,106 +101,39 @@ namespace Microsoft.UI.Xaml
 
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
         {
-            /// Invalidates the effective viewport of this registered scroll port.
+            /// Invalidates the viewport of this registered scroll port.
             [method_name("InvalidateViewportPublic")]
             void InvalidateViewport();
         }
-
-        // ...other existing versioned members...
     }
 }
 ```
 
 # Appendix
 
-## API versioning and ABI compatibility
+## Relationship to the existing protected method
 
-The public instance method is introduced through `IFrameworkElement2` in `WinUIContract`
-version 12 (`WinUIContract.Experimental` in XamlOM). The existing public, protected,
-override, factory, and feature-specific interfaces are retained. The current implementation
-uses a separate class version rather than the `Feature_ExperimentalApi` feature gate.
+The public method reuses `FrameworkElement::InvalidateViewportImpl()`, including its
+scroll-port validation and shutdown handling.
 
-| Interface | ABI member | Projected member |
-|---|---|---|
-| `IFrameworkElement` | Existing members unchanged | Existing public members |
-| `IFrameworkElementProtected` | `InvalidateViewport()` | `InvalidateViewportProtected()` |
-| `IFrameworkElement2` | `InvalidateViewportPublic()` | `InvalidateViewport()` |
+The new public method is introduced on `IFrameworkElement2` to preserve the existing
+`IFrameworkElement` and `IFrameworkElementProtected` ABI interfaces. The protected member
+retains its original ABI method name and signature but is projected as
+`InvalidateViewportProtected()` to avoid a naming conflict with the new public method.
+This is expressed using the existing `DXamlName` and `DXamlOverloadName` annotations.
 
-The existing `DXamlName` and `DXamlOverloadName` annotations distinguish ABI names from
-projected names. No changes to the XamlOM generator or T4 templates are required.
+Existing binary callers retain their original protected entry point. Derived controls
+that are recompiled against the new projection can call the public `InvalidateViewport()`
+method or explicitly use the protected alias.
 
-Both ABI entry points share the existing implementation:
+## Behavior summary
 
-```text
-IFrameworkElementProtected::InvalidateViewport()
-    -> FrameworkElement::InvalidateViewportImpl()
-
-IFrameworkElement2::InvalidateViewportPublic()
-    -> FrameworkElement::InvalidateViewportPublicImpl()
-    -> FrameworkElement::InvalidateViewportImpl()
-```
-
-The new implementation is only a forwarding call. Existing scroll-port validation,
-shutdown handling, and viewport invalidation behavior are reused.
-
-The protected projection alias resolves the same-signature collision while retaining the
-original protected ABI name and slot. Code that explicitly consumes the old protected
-projected member may need to use `InvalidateViewportProtected()` when recompiling.
-An ordinary derived-class call to `InvalidateViewport()` binds to the new public member
-when built against the updated projection. Consequently, the projected source surface is
-not entirely unchanged even though the design preserves the old binary entry point.
-
-## Alternative designs
-
-Directly promoting the original protected member to public, as in the initial implementation
-of [#12056](https://github.com/microsoft/microsoft-ui-xaml/pull/12056), removes the shipped
-protected interface and changes the existing public interface. Introducing a separate
-versioned interface addresses that ABI problem without changing the public API shape.
-
-An earlier version of the separate-interface design kept both projected methods named
-`InvalidateViewport()`. MIDL emitted MIDL4066 and qualified the new runtimeclass member
-with its interface name. C++/WinRT and C++/CX public calls compiled, but C#/WinRT 2.1.1
-generated an explicit interface implementation that failed with CS0540.
-The [earlier CI run](https://github.com/hoshiizumiya/microsoft-ui-xaml/actions/runs/38526140079)
-records this failure. Renaming only the protected projection resolves that conflict.
-
-A static `UIElement.InvalidateViewport(UIElement element)`, proposed in
-[#12250](https://github.com/microsoft/microsoft-ui-xaml/pull/12250) and
-[#13188](https://github.com/microsoft/microsoft-ui-xaml/pull/13188), avoids the protected
-projection rename and pairs with `RegisterAsScrollPort`. The instance method instead
-retains the API shape proposed in #12052 and follows the instance-based invalidation
-pattern of `UIElement.InvalidateMeasure()` and `UIElement.InvalidateArrange()`.
-
-## Validation
-
-The final protected-alias implementation **passed CI** on October 14, 2026:
-[run 38526509159](https://github.com/hoshiizumiya/microsoft-ui-xaml/actions/runs/38526509159).
-The generated output from that run is included in the implementation branch.
-
-| Check | Result |
+| Aspect | Behavior |
 |---|---|
-| Core and phone XamlOM/T4 generation | Passed |
-| Shipped version-1 IDL comparison, normalizing only the protected projection alias | Passed |
-| Existing interface declarations and `QueryInterface` branches retained; `IFrameworkElement2` added | Passed |
-| Generated stubs route to the original and forwarding implementations | Passed |
-| Before/after MIDL probe: original public, protected, and factory IIDs and ABI vtables unchanged | Passed |
-| C++/WinRT public instance-call compilation | Passed |
-| C++/CX public instance-call compilation | Passed |
-| C#/WinRT 2.1.1 projection and public instance-call compilation | Passed (0 errors) |
-
-The MIDL probe compiles the exact public and protected method declarations from the
-generated IDL in an isolated runtimeclass, then compares the original interface GUID
-definitions and ABI vtables. It verifies the naming and interface-versioning mechanism.
-The CI job log records the successful T4, shipped IDL, QI, MIDL, projection, and
-IID/vtable checks; the C# build also completed successfully.
-
-The existing native layout integration test now exercises both entry points on registered
-and unregistered scroll ports.
-
-These are completed generation, ABI-probe, and language-compilation checks, not results
-from a full Microsoft.UI.Xaml product build or an unrecompiled-app runtime-swap test.
-
-See the [implementation discussion](https://github.com/microsoft/microsoft-ui-xaml/pull/12250#issuecomment-6163229527)
-for the original validation report and the
-[implementation branch](https://github.com/hoshiizumiya/microsoft-ui-xaml/tree/feat/pub-InvalidateViewport)
-for the current code.
+| Target element | A `FrameworkElement` registered as a scroll port. |
+| Timing | Deferred until subsequent viewport processing. |
+| Repeated calls | Coalesced while the viewport is dirty. |
+| Notifications | `EffectiveViewportChanged` is raised when an element's effective viewport changes. |
+| Threading | Must be called on the target element's owning UI thread. |
+| Unregistered scroll port | Throws `E_FAIL` when the element is connected to the XAML core. |
+| Shutdown | No operation if the element has already been disconnected from the XAML core. |
