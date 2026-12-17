@@ -183,25 +183,38 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         /// the selected non generic overload over an inferred generic one.
         /// WinRT metadata has no generic methods, so C++ calls are unchanged.
         /// </summary>
-        public static LanguageSpecificString CallArguments(this MethodStep method)
+        public static LanguageSpecificString CallArguments(this MethodStep method, IReadOnlyList<Type> argumentTypes)
         {
             string arguments = method.Parameters.ForCall();
+            bool pinsCall = method.PinsCall(argumentTypes);
             return new LanguageSpecificString(
                 () => arguments,
                 () => arguments,
-                () => !method.CastsArgumentsInCSharp ? arguments : method.Parameters.Select(p =>
+                () => !(pinsCall && method.CastsArgumentsInCSharp) ? arguments : method.Parameters.Select(p =>
                     $"({XamlSchemaCodeInfo.GetFullGenericNestedName(p.ParameterType, ProgrammingLanguage.CSharp, true)}){p.Name}").ToCommaSeparatedValues(),
-                () => !method.CastsArgumentsInVisualBasic ? arguments : method.Parameters.Select(p =>
+                () => !(pinsCall && method.CastsArgumentsInVisualBasic) ? arguments : method.Parameters.Select(p =>
                     $"CType({p.Name}, {XamlSchemaCodeInfo.GetFullGenericNestedName(p.ParameterType, ProgrammingLanguage.VB, true)})").ToCommaSeparatedValues());
+        }
+
+        // The call is only pinned to the selected overload when each argument already is of its
+        // parameter type, or converts to it by reference or boxing. The casts then can't change the
+        // argument values. Otherwise the selected overload may not even apply, and main's call to a
+        // generic overload is kept.
+        private static bool PinsCall(this MethodStep method, IReadOnlyList<Type> argumentTypes)
+        {
+            return method.MayPinCall &&
+                argumentTypes != null &&
+                argumentTypes.Count == method.Parameters.Count &&
+                method.Parameters.Select((p, i) => argumentTypes[i] != null && argumentTypes[i].CanAssignDirectlyWithNoImplicitCast(p.ParameterType)).All(b => b);
         }
 
         /// <summary>
         /// The receiver for a call to the overload x:Bind selected. See <see cref="MethodStep.CallReceiverType"/>.
         /// </summary>
-        public static LanguageSpecificString CallReceiver(this MethodStep method, ICodeGenOutput receiver)
+        public static LanguageSpecificString CallReceiver(this MethodStep method, ICodeGenOutput receiver, IReadOnlyList<Type> argumentTypes)
         {
             Type receiverType = method.CallReceiverType;
-            if (receiverType == null)
+            if (receiverType == null || !method.PinsCall(argumentTypes))
             {
                 return new LanguageSpecificString(receiver.CppCXName, receiver.CppWinRTName, receiver.CSharpName, receiver.VBName);
             }

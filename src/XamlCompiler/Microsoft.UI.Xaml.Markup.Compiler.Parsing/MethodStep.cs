@@ -13,6 +13,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
     public class MethodStep : BindPathStep
     {
         private MemberInfo[] methodInfos;
+        private readonly uint selectedOverload;
         private readonly IList<Parameter> parameters;
         public override bool IsIncludedInUpdate => false;
         public override string UniqueName { get; }
@@ -72,6 +73,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
             MethodInfo selectedMethod = memberInfos[selectedOverload] as MethodInfo;
             methodInfos = memberInfos;
+            this.selectedOverload = selectedOverload;
             MethodName = selectedMethod.Name;
             IsOverloaded = memberInfos.Count(IsSelectableOverload) > 1;
 
@@ -85,7 +87,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             bool isOnlyNonGenericCandidate = memberInfos.OfType<MethodInfo>()
                 .Count(m => IsSelectableOverload(m) && CanTakeArgumentCount(m, argumentCount)) == 1;
             MethodInfo[] competingGenericOverloads = isOnlyNonGenericCandidate
-                ? memberInfos.OfType<MethodInfo>().Where(m => m.IsGenericMethodDefinition && m.IsPublic && AppliesToAnyArguments(m, argumentCount)).ToArray()
+                ? memberInfos.OfType<MethodInfo>().Where(m => m.IsGenericMethodDefinition && m.IsPublic && AppliesToAnyArguments(m, selectedMethod)).ToArray()
                 : new MethodInfo[0];
             Type selectedType = CSharpDeclaringType(selectedMethod);
 
@@ -113,6 +115,32 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             bool isFirstSelectableOverload = selectedOverload == FirstSelectableOverload(memberInfos);
             UniqueName = string.Format("M_{0}{1}", MethodName, isFirstSelectableOverload ? "" : selectedOverload.ToString());
             parameters = selectedMethod.GetParameters().Select(p => new Parameter(p)).ToList();
+            ArgumentTypes = parameters.Select(p => p.ParameterType).ToList();
+        }
+
+        /// <summary>
+        /// The types of the arguments the generated call passes when the method is called without
+        /// function arguments, as an event handler or a BindBack method. By default these are the
+        /// parameter types, as event arguments are validated to be of those types or derived from them.
+        /// </summary>
+        public IReadOnlyList<Type> ArgumentTypes { get; private set; }
+
+        /// <summary>
+        /// Whether the generated call may be redirected from a generic overload to the selected one,
+        /// by casting the receiver or the arguments.
+        /// </summary>
+        public bool MayPinCall => CastsArgumentsInCSharp || CastsArgumentsInVisualBasic || CallReceiverType != null;
+
+        /// <summary>
+        /// A copy of this step whose generated call passes arguments of the given types. Steps are
+        /// shared between bindings, so the copy is not added to the bind universe.
+        /// </summary>
+        public MethodStep WithArgumentTypes(IEnumerable<Type> argumentTypes)
+        {
+            return new MethodStep(methodInfos, selectedOverload, OwnerType, Parent, ApiInformation)
+            {
+                ArgumentTypes = argumentTypes.ToList()
+            };
         }
 
         /// <summary>
@@ -217,8 +245,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         // argument is then inferred as its argument's type. Anything else, such as a type parameter
         // only used in the return type or inside another generic type, may not apply, so it doesn't
         // count.
-        private static bool AppliesToAnyArguments(MethodInfo method, int argumentCount)
+        private static bool AppliesToAnyArguments(MethodInfo method, MethodInfo selectedMethod)
         {
+            ParameterInfo[] selectedParameters = selectedMethod.GetParameters();
+            int argumentCount = selectedParameters.Length;
             ParameterInfo[] methodParameters = method.GetParameters();
             if (methodParameters.Length < argumentCount || methodParameters.Skip(argumentCount).Any(p => !p.IsOptional))
             {
@@ -243,8 +273,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 }
             }
 
-            // Every other parameter has to take any argument too.
-            return receiving.All(p => IsTypeParameterUse(p, methodParameters.Length) || p.ParameterType.FullName == "System.Object");
+            // Every other parameter has to be object in both overloads. Where only the generic
+            // overload takes object, the selected overload's parameter is the better conversion, so
+            // main may have called the selected overload through a conversion a cast would change.
+            return receiving.All(p => IsTypeParameterUse(p, methodParameters.Length) ||
+                (p.ParameterType.FullName == "System.Object" && selectedParameters[p.Position].ParameterType.FullName == "System.Object"));
         }
 
         private static bool IsTypeParameterUse(ParameterInfo parameter, int parameterCount)
