@@ -89,11 +89,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 : new MethodInfo[0];
             Type selectedType = CSharpDeclaringType(selectedMethod);
 
-            // A generic overload on a derived class can only be avoided by calling through the base
-            // class, which can't reach a protected method from the generated bindings class. The
-            // call is then left as on main, where it reaches the accessible generic overload.
-            bool isProtected = selectedMethod.IsFamily || selectedMethod.IsFamilyAndAssembly || selectedMethod.IsFamilyOrAssembly;
-            if (isProtected && competingGenericOverloads.Any(m => CSharpDeclaringType(m).IsSubclassOf(selectedType)))
+            // The generated bindings class may not be able to reach a non public selected overload, and
+            // then the call can't be pinned to it: casting the arguments would only change the type
+            // arguments of the generic overload C# calls instead. The call is left as on main.
+            if (!selectedMethod.IsPublic)
             {
                 competingGenericOverloads = new MethodInfo[0];
             }
