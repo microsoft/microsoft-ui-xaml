@@ -8072,22 +8072,18 @@ namespace Framework { namespace DataBinding {
     {
         TestCleanupWrapper cleanup;
 
-        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^ dependencySource, StackPanel^ root)
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
         {
+            // ICustomPropertyProvider path only; the dependency property path is covered by
+            // BindingWriteBackUInt64ToNullableInt64IsExact (see BindingWriteBackToNullableIntRejectsOutOfRangeInt64).
             viewModel->Id = 1LL;
-            dependencySource->NullableInt64 = 1LL;
             auto idTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Id", viewModel);
-            auto int64DPTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"NullableInt64", dependencySource);
             root->Children->Append(idTarget);
-            root->Children->Append(int64DPTarget);
 
             LOG_OUTPUT(L"An Int64 of 2^53 + 1 is written back to a long? property exactly.");
             idTarget->Tag = c_twoPow53PlusOne;
-            int64DPTarget->Tag = c_twoPow53PlusOne;
             VERIFY_IS_NOT_NULL(viewModel->Id);
             VERIFY_ARE_EQUAL(c_twoPow53PlusOne, viewModel->Id->Value);
-            VERIFY_IS_NOT_NULL(dependencySource->NullableInt64);
-            VERIFY_ARE_EQUAL(c_twoPow53PlusOne, dependencySource->NullableInt64->Value);
         });
     }
 

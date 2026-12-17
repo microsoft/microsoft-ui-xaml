@@ -567,7 +567,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(BindingWriteBackInt64ToNullableInt64IsExact)
-                TEST_METHOD_PROPERTY(L"Description", L"An Int64 of 2^53 + 1 written back from Tag to a long? property (ICustomPropertyProvider and IReference<Int64> dependency property) is stored exactly.")
+                TEST_METHOD_PROPERTY(L"Description", L"An Int64 of 2^53 + 1 written back from Tag to a long? property of an ICustomPropertyProvider source is stored exactly.")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(BindingWriteBackUInt64AboveInt64MaxToNullableInt64KeepsValue)
