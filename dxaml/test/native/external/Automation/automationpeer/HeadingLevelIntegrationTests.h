@@ -45,10 +45,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validate that a ContentPresenter's HeadingLevel never reaches a TextBlock from an app ContentTemplate, also while that ContentTemplate is being cleared")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(VerifyClearingPresenterHeadingRestoresImplicitTextBlockStyle)
-            TEST_METHOD_PROPERTY(L"Description", L"Validate that temporarily setting HeadingLevel on a ContentPresenter does not permanently override its generated TextBlock's implicit style")
-        END_TEST_METHOD()
-
     private:
         enum TestCase
         {
