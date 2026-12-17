@@ -215,8 +215,10 @@ namespace UnitTests
             AssertNotGenerated(code, @"\(global::System\.Boolean\)this\.LookupConverter\(", UnsetValueCast);
             AssertGenerated(code,
                 @"object (obj\d+_\w+_ConverterResult) = this\.LookupConverter\(""LoadConverter""\)\.Convert\(obj, typeof\(global::System\.Boolean\), null, null\);\s*" +
-                @"if \(\1 != global::Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue\)\s*\{[^}]*" +
-                @"if \(\(global::System\.Boolean\)\1\)\s*\{\s*[^}]*FindName\(""Loadable""\);");
+                @"if \(\1 != global::Microsoft\.UI\.Xaml\.DependencyProperty\.UnsetValue\)\s*\{\s*this\.\w+DeferredValue = \(global::System\.Boolean\)\1;\s*" +
+                @"if \(\(global::System\.Boolean\)\1\)\s*\{\s*dataRoot\.FindName\(""Loadable""\);\s*\}\s*" +
+                @"else\s*\{\s*dataRoot\.UnloadObject\(this\.obj\d+\);\s*\}\s*" +
+                @"\}");
         }
 
         [TestMethod]
