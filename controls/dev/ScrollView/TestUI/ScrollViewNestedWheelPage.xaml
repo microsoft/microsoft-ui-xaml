@@ -9,7 +9,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Margin="4" RowDefinitions="Auto, Auto, *">
+    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Margin="4" RowDefinitions="Auto, Auto, Auto, *">
         <StackPanel Orientation="Horizontal" Spacing="4">
             <CheckBox x:Name="chkRightToLeft" AutomationProperties.AutomationId="chkRightToLeft" Content="RightToLeft" IsTabStop="False"
                 Checked="ChkRightToLeft_IsCheckedChanged" Unchecked="ChkRightToLeft_IsCheckedChanged"/>
@@ -26,9 +26,18 @@
             <TextBox x:Name="txtInnerScrollableWidth" AutomationProperties.AutomationId="txtInnerScrollableWidth" IsReadOnly="True" IsTabStop="False" Width="80"/>
         </StackPanel>
 
+        <StackPanel Orientation="Horizontal" Spacing="4" Grid.Row="2">
+            <TextBlock Text="Outer ScrollViewer VerticalOffset:" VerticalAlignment="Center"/>
+            <TextBox x:Name="txtOuterScrollViewerVerticalOffset" AutomationProperties.AutomationId="txtOuterScrollViewerVerticalOffset" IsReadOnly="True" IsTabStop="False" Width="80"/>
+            <TextBlock Text="Inner HorizontalOffset (in ScrollViewer):" VerticalAlignment="Center"/>
+            <TextBox x:Name="txtInnerInScrollViewerHorizontalOffset" AutomationProperties.AutomationId="txtInnerInScrollViewerHorizontalOffset" IsReadOnly="True" IsTabStop="False" Width="80"/>
+            <TextBlock Text="ScrollableWidth:" VerticalAlignment="Center"/>
+            <TextBox x:Name="txtInnerInScrollViewerScrollableWidth" AutomationProperties.AutomationId="txtInnerInScrollViewerScrollableWidth" IsReadOnly="True" IsTabStop="False" Width="80"/>
+        </StackPanel>
+
         <!-- A vertical ScrollView whose content holds a ScrollView that can only scroll horizontally, like a horizontal ItemsView in a vertical page. -->
         <controls:ScrollView x:Name="outerScrollView" AutomationProperties.AutomationId="outerScrollView" AutomationProperties.Name="outerScrollView"
-            Grid.Row="2" Width="400" Height="300" HorizontalAlignment="Left" VerticalAlignment="Top" Background="LightGray">
+            Grid.Row="3" Width="400" Height="300" HorizontalAlignment="Left" VerticalAlignment="Top" Background="LightGray">
             <StackPanel>
                 <Rectangle Height="50" Fill="SteelBlue"/>
                 <controls:ScrollView x:Name="innerScrollView" AutomationProperties.AutomationId="innerScrollView" AutomationProperties.Name="innerScrollView"
@@ -43,5 +52,22 @@
                 <Rectangle Height="1000" Fill="DarkSeaGreen"/>
             </StackPanel>
         </controls:ScrollView>
+
+        <!-- The same inner ScrollView inside a vertical ScrollViewer, like a horizontal ItemsView in a page that uses a ScrollViewer. -->
+        <ScrollViewer x:Name="outerScrollViewer" AutomationProperties.AutomationId="outerScrollViewer" AutomationProperties.Name="outerScrollViewer"
+            Grid.Row="3" Width="400" Height="300" Margin="420,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Background="LightGray">
+            <StackPanel>
+                <Rectangle Height="50" Fill="SteelBlue"/>
+                <controls:ScrollView x:Name="innerScrollViewInScrollViewer" ContentOrientation="Horizontal" Height="150" Background="Bisque">
+                    <StackPanel Orientation="Horizontal" Width="640">
+                        <Rectangle Width="160" Fill="Red"/>
+                        <Rectangle Width="160" Fill="Orange"/>
+                        <Rectangle Width="160" Fill="Green"/>
+                        <Rectangle Width="160" Fill="Blue"/>
+                    </StackPanel>
+                </controls:ScrollView>
+                <Rectangle Height="1000" Fill="DarkSeaGreen"/>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </local:TestPage>
