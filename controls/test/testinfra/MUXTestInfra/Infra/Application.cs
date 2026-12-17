@@ -165,10 +165,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
                 // A prior failed launch can leave behind an orphaned app window whose UIA tree
                 // never connected. Open and validate the process handle before probing so the
-                // same handle is retained across polling, diagnostics, and termination.
+                // same handle is retained across polling, diagnostics, and termination. When a
+                // UWP frame exists without a CoreWindow, resolve the app process by identity
+                // (never ApplicationFrameHost) so teardown can terminate the surviving app.
                 if (doLaunch)
                 {
-                    using (TrackedWindowProcess existingProcess = TrackedWindowProcess.TryOpen(CoreWindow))
+                    TrackedWindowProcess existingProcess =
+                        TrackedWindowProcess.TryOpen(CoreWindow) ??
+                        (CoreWindow == null ? TryFindMatchingProcess(GetExpectedPackageFamilyName(), GetExpectedProcessName()) : null);
+
+                    using (existingProcess)
                     {
                         if (CoreWindow == null || !TryWaitForAutomationHelpers(CoreWindow, maxRetries: 3, existingProcess, out _, out _))
                         {
@@ -418,7 +424,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             UnhandledExceptionReportingTextBoxAutomationId,
         };
 
-        private sealed class TrackedWindowProcess : IDisposable
+        internal sealed class TrackedWindowProcess : IDisposable
         {
             private readonly SafeProcessHandle _handle;
 
@@ -822,9 +828,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             return string.IsNullOrEmpty(normalized) ? null : normalized;
         }
 
-        private static HashSet<uint> CaptureExistingProcessIds(string expectedProcessName)
+        private static readonly TimeSpan SlowLaunchGraceTimeout = TimeSpan.FromSeconds(45);
+        private static readonly TimeSpan SlowLaunchPollInterval = TimeSpan.FromMilliseconds(500);
+
+        internal static HashSet<uint> CaptureExistingProcessIds(string expectedProcessName, string expectedPackageFamilyName = null)
         {
-            if (string.IsNullOrEmpty(expectedProcessName))
+            if (string.IsNullOrEmpty(expectedProcessName) && string.IsNullOrEmpty(expectedPackageFamilyName))
             {
                 return null;
             }
@@ -832,7 +841,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             Process[] existing = null;
             try
             {
-                existing = Process.GetProcessesByName(expectedProcessName);
+                // Directory-installed packaged apps leave _appProcessName empty; snapshot all PIDs so
+                // newly activated processes can still be distinguished while MatchesIdentity verifies package family.
+                existing = !string.IsNullOrEmpty(expectedProcessName)
+                    ? Process.GetProcessesByName(expectedProcessName)
+                    : Process.GetProcesses();
                 var pids = new HashSet<uint>();
                 foreach (var proc in existing)
                 {
@@ -854,7 +867,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)
             {
-                Log.Comment("CaptureExistingProcessIds('{0}') failed: {1}", expectedProcessName, ex.Message);
+                Log.Comment("CaptureExistingProcessIds('{0}', '{1}') failed: {2}", expectedProcessName ?? string.Empty, expectedPackageFamilyName ?? string.Empty, ex.Message);
                 return null;
             }
             finally
@@ -865,6 +878,113 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                     {
                         proc?.Dispose();
                     }
+                }
+            }
+        }
+
+        internal static TrackedWindowProcess TryFindMatchingProcess(
+            string expectedPackageFamilyName,
+            string expectedProcessName,
+            HashSet<uint> excludedProcessIds = null)
+        {
+            if (string.IsNullOrEmpty(expectedPackageFamilyName) && string.IsNullOrEmpty(expectedProcessName))
+            {
+                return null;
+            }
+
+            Process[] candidates = null;
+            try
+            {
+                candidates = !string.IsNullOrEmpty(expectedProcessName)
+                    ? Process.GetProcessesByName(expectedProcessName)
+                    : Process.GetProcesses();
+
+                foreach (var proc in candidates)
+                {
+                    if (proc == null)
+                    {
+                        continue;
+                    }
+
+                    uint pid;
+                    try
+                    {
+                        pid = (uint)proc.Id;
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        continue;
+                    }
+
+                    if (excludedProcessIds != null && excludedProcessIds.Contains(pid))
+                    {
+                        continue;
+                    }
+
+                    TrackedWindowProcess tracked = TrackedWindowProcess.TryOpenByPid(pid);
+                    if (tracked == null)
+                    {
+                        continue;
+                    }
+
+                    if (!tracked.HasExited && tracked.MatchesIdentity(expectedPackageFamilyName, expectedProcessName))
+                    {
+                        return tracked;
+                    }
+
+                    tracked.Dispose();
+                }
+
+                return null;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)
+            {
+                Log.Comment("TryFindMatchingProcess('{0}', '{1}') failed: {2}", expectedPackageFamilyName ?? string.Empty, expectedProcessName ?? string.Empty, ex.Message);
+                return null;
+            }
+            finally
+            {
+                if (candidates != null)
+                {
+                    foreach (var proc in candidates)
+                    {
+                        proc?.Dispose();
+                    }
+                }
+            }
+        }
+
+        internal static T WaitForWindowOrProcessExit<T>(
+            Func<T> tryFindWindow,
+            Func<bool> hasProcessExited,
+            TimeSpan timeout,
+            TimeSpan pollInterval)
+            where T : class
+        {
+            Stopwatch sw = Stopwatch.StartNew();
+            while (true)
+            {
+                T window = tryFindWindow();
+                if (window != null)
+                {
+                    return window;
+                }
+
+                if (hasProcessExited != null && hasProcessExited())
+                {
+                    return null;
+                }
+
+                TimeSpan remaining = timeout - sw.Elapsed;
+                if (remaining <= TimeSpan.Zero)
+                {
+                    return null;
+                }
+
+                TimeSpan sleep = remaining < pollInterval ? remaining : pollInterval;
+                if (sleep > TimeSpan.Zero)
+                {
+                    Thread.Sleep(sleep);
                 }
             }
         }
@@ -895,12 +1015,43 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
         private bool TryTerminateWindow(TrackedWindowProcess trackedProcess)
         {
+            return TryTerminateUnhealthyWindow(
+                trackedProcess,
+                () => WaitForWindowToClose(_windowCondition.OrWith(_appFrameWindowCondition)));
+        }
+
+        internal bool TryTerminateUnhealthyWindow(TrackedWindowProcess trackedProcess, Func<bool> waitForWindowClose)
+        {
             string expectedPackageFamilyName = GetExpectedPackageFamilyName();
             string expectedProcessName = GetExpectedProcessName();
 
-            bool processTerminated = trackedProcess == null || trackedProcess.TryTerminate(expectedPackageFamilyName, expectedProcessName);
-            bool windowClosed = WaitForWindowToClose(_windowCondition.OrWith(_appFrameWindowCondition));
-            return processTerminated && windowClosed;
+            bool processTerminated;
+            if (trackedProcess != null)
+            {
+                processTerminated = trackedProcess.TryTerminate(expectedPackageFamilyName, expectedProcessName);
+            }
+            else if (string.IsNullOrEmpty(expectedPackageFamilyName) && string.IsNullOrEmpty(expectedProcessName))
+            {
+                Log.Warning("TryTerminateUnhealthyWindow: Cannot confirm process exit without a tracked process handle or configured app identity.");
+                processTerminated = false;
+            }
+            else
+            {
+                // When TryOpen could not acquire a handle (for example, a UWP frame whose CoreWindow is
+                // absent from UIA, or a process that already exited), check whether any verified app
+                // process is still running and terminate it before confirming window closure.
+                using (TrackedWindowProcess fallbackProcess = TryFindMatchingProcess(expectedPackageFamilyName, expectedProcessName))
+                {
+                    processTerminated = fallbackProcess == null || fallbackProcess.TryTerminate(expectedPackageFamilyName, expectedProcessName);
+                }
+            }
+
+            if (!processTerminated)
+            {
+                return false;
+            }
+
+            return waitForWindowClose();
         }
 
         private static void LogDumpWindowTree(UIObject window)
@@ -935,26 +1086,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                     }
                     else
                     {
-                        using (AppLaunchWaiter launchWaiter = new AppLaunchWaiter(_windowCondition))
-                        {
-                            string unpackagedExeFullPath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "UnpackagedApps", _unpackagedExePath);
-
-                            if (!File.Exists(unpackagedExeFullPath))
-                            {
-                                Verify.Fail($"Executable not found at {unpackagedExeFullPath}!");
-                                return null;
-                            }
-
-                            //Instead of launching the process directly it is invoked through explorer.exe, resulting in the process starting unelevated. 
-                            ProcessStartInfo unelevatedProcessStartInfo = new ProcessStartInfo();
-                            unelevatedProcessStartInfo.FileName = "C:\\Windows\\explorer.exe";
-                            unelevatedProcessStartInfo.Arguments = unpackagedExeFullPath;
-
-                            Process.Start(unelevatedProcessStartInfo);
-
-                            launchWaiter.Wait();
-                            coreWindow = launchWaiter.Source;
-                        }
+                        coreWindow = LaunchUnpackagedApp(out launchedProcess);
                     }
                     Log.Comment("Launch successful!");
                     break;
@@ -983,6 +1115,128 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             return coreWindow;
         }
 
+        private UIObject LaunchUnpackagedApp(out TrackedWindowProcess launchedProcess)
+        {
+            launchedProcess = null;
+            string unpackagedExeFullPath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "UnpackagedApps", _unpackagedExePath);
+
+            if (!File.Exists(unpackagedExeFullPath))
+            {
+                Verify.Fail($"Executable not found at {unpackagedExeFullPath}!");
+                return null;
+            }
+
+            string expectedProcessName = GetExpectedProcessName();
+            HashSet<uint> preExistingPids = CaptureExistingProcessIds(expectedProcessName, expectedPackageFamilyName: null);
+
+            TrackedWindowProcess newAppProcess = null;
+            bool succeeded = false;
+
+            try
+            {
+                UIObject window = null;
+
+                using (AppLaunchWaiter launchWaiter = new AppLaunchWaiter(_windowCondition))
+                {
+                    // Instead of launching the process directly it is invoked through explorer.exe, resulting in the process starting unelevated.
+                    ProcessStartInfo unelevatedProcessStartInfo = new ProcessStartInfo();
+                    unelevatedProcessStartInfo.FileName = "C:\\Windows\\explorer.exe";
+                    unelevatedProcessStartInfo.Arguments = unpackagedExeFullPath;
+
+                    using (Process.Start(unelevatedProcessStartInfo))
+                    {
+                    }
+
+                    try
+                    {
+                        launchWaiter.Wait();
+                        window = launchWaiter.Source;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Comment("Initial unpackaged launch waiter did not observe window yet ({0}); checking for newly started '{1}' process.", ex.GetType().Name, expectedProcessName ?? string.Empty);
+                    }
+                }
+
+                if (window == null)
+                {
+                    window = WaitForWindowOrProcessExit(
+                        () =>
+                        {
+                            if (newAppProcess == null && preExistingPids != null)
+                            {
+                                newAppProcess = TryFindMatchingProcess(null, expectedProcessName, preExistingPids);
+                            }
+
+                            UICondition condition = newAppProcess != null
+                                ? _windowCondition.AndWith(UICondition.Create(UIProperty.Get("ProcessId"), (int)newAppProcess.ProcessId))
+                                : _windowCondition;
+                            return UIObject.Root.Children.TryFind(condition, out UIObject found) ? found : null;
+                        },
+                        () => newAppProcess != null && newAppProcess.HasExited,
+                        SlowLaunchGraceTimeout,
+                        SlowLaunchPollInterval);
+                }
+
+                if (window == null)
+                {
+                    throw new UIObjectNotFoundException($"Unpackaged application '{expectedProcessName}' did not produce a matching window before timing out.");
+                }
+
+                TrackedWindowProcess windowProcess = TrackedWindowProcess.TryOpen(window);
+                if (windowProcess != null)
+                {
+                    newAppProcess?.Dispose();
+                    newAppProcess = null;
+                    launchedProcess = windowProcess;
+                }
+                else
+                {
+                    launchedProcess = newAppProcess;
+                    newAppProcess = null;
+                }
+
+                succeeded = true;
+                return window;
+            }
+            finally
+            {
+                if (!succeeded)
+                {
+                    try
+                    {
+                        if (newAppProcess == null && preExistingPids != null)
+                        {
+                            newAppProcess = TryFindMatchingProcess(null, expectedProcessName, preExistingPids);
+                        }
+
+                        if (newAppProcess != null && !newAppProcess.HasExited)
+                        {
+                            Log.Warning(
+                                "Unpackaged launch failed or timed out while newly started process {0} ({1}) was still running; terminating it before retrying.",
+                                newAppProcess.ProcessId,
+                                newAppProcess.ProcessName);
+                            if (!newAppProcess.TryTerminate(null, expectedProcessName))
+                            {
+                                Log.Warning(
+                                    "Failed to terminate newly started unpackaged process {0} ({1}) after launch failure.",
+                                    newAppProcess.ProcessId,
+                                    newAppProcess.ProcessName);
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        newAppProcess?.Dispose();
+                    }
+                }
+                else
+                {
+                    newAppProcess?.Dispose();
+                }
+            }
+        }
+
         private UIObject LaunchUWPApp()
         {
             Debug.Assert(_isUWPApp);
@@ -1000,7 +1254,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             string expectedPackageFamilyName = GetExpectedPackageFamilyName();
             string expectedProcessName = GetExpectedProcessName();
-            HashSet<uint> preExistingPids = CaptureExistingProcessIds(expectedProcessName);
+            HashSet<uint> preExistingPids = CaptureExistingProcessIds(expectedProcessName, expectedPackageFamilyName);
 
             TrackedWindowProcess activatedProcess = null;
             bool isConfirmedNewLaunch = false;
@@ -1008,7 +1262,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
             try
             {
-                UIObject window;
+                UIObject window = null;
 
                 using (AppLaunchWaiter waiter = new AppLaunchWaiter(topLevelWindowCondition))
                 {
@@ -1028,19 +1282,36 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                             activatedProcess.MatchesIdentity(expectedPackageFamilyName, expectedProcessName);
                     }
 
-                    waiter.Wait();
-                    window = waiter.Source;
+                    try
+                    {
+                        waiter.Wait();
+                        window = waiter.Source;
+                    }
+                    catch (Exception ex) when (activatedProcess != null && !activatedProcess.HasExited)
+                    {
+                        Log.Comment(
+                            "Initial packaged desktop launch waiter did not observe window yet ({0}); polling for activated process {1} ({2}) before terminating.",
+                            ex.GetType().Name,
+                            activatedProcess.ProcessId,
+                            activatedProcess.ProcessName);
+                    }
                 }
 
-                if (activatedProcess != null && !WindowBelongsToProcess(window, activatedProcess.ProcessId))
+                if (activatedProcess != null && (window == null || !WindowBelongsToProcess(window, activatedProcess.ProcessId)))
                 {
                     var activatedWindowCondition = topLevelWindowCondition.AndWith(
                         UICondition.Create(UIProperty.Get("ProcessId"), (int)activatedProcess.ProcessId));
-                    if (UIObject.Root.Children.TryFind(activatedWindowCondition, out UIObject matchedWindow))
+                    UIObject matchedWindow = WaitForWindowOrProcessExit(
+                        () => UIObject.Root.Children.TryFind(activatedWindowCondition, out UIObject found) ? found : null,
+                        () => activatedProcess.HasExited,
+                        SlowLaunchGraceTimeout,
+                        SlowLaunchPollInterval);
+
+                    if (matchedWindow != null)
                     {
                         window = matchedWindow;
                     }
-                    else if (isConfirmedNewLaunch && !activatedProcess.HasExited)
+                    else if (isConfirmedNewLaunch || window == null)
                     {
                         throw new UIObjectNotFoundException(
                             $"Activated process {activatedProcess.ProcessId} ({activatedProcess.ProcessName}) did not produce a matching window.");
@@ -1050,6 +1321,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
                         activatedProcess.Dispose();
                         activatedProcess = null;
                     }
+                }
+
+                if (window == null)
+                {
+                    throw new UIObjectNotFoundException($"Could not find top-level window matching '{topLevelWindowCondition}'.");
                 }
 
                 NativeMethods.SetForegroundWindow(window.NativeWindowHandle);
