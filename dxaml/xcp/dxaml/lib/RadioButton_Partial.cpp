@@ -407,21 +407,29 @@ RadioButton::UpdateRadioButtonGroup()
         return S_OK;
     }
     
-    // We need to make sure the DXaml peer exists for our parent because this can propagate a new
+    // We need to make sure the DXaml peer exists for our parent because creating it can propagate a new
     // DataContext and cause an app FrameworkElement.DataContextChanged event handler to affect
     // the results of GetGroupName, GetParentForGroup and GetRadioButtonGroupsByName.
-    // So the GetGroupName & GetParentForGroup methods are called a second time if we need to
-    // create a peer to make sure the resulting groupName, spParent, groupsByName
-    // and groupElements variables are valid.
+    // TryGetOrCreatePeer creates the peer when it has never existed (or is stateless/resurrectable),
+    // and returns S_OK with a null peer when a detached parent's managed peer was already
+    // garbage-collected; in that case no managed handler can observe DataContextChanged, so
+    // re-querying is skipped. When a peer is created, re-query and bail out if the handler detached us.
     {
         ctl::ComPtr<DependencyObject> dxamlPeer;
 
         IFC_RETURN(DXamlCore::GetCurrent()->TryGetPeer(spParent, dxamlPeer.ReleaseAndGetAddressOf()));
         if (!dxamlPeer)
         {
-            IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(spParent, dxamlPeer.ReleaseAndGetAddressOf()));
-            IFC_RETURN(GetGroupName(&groupNameExists, &groupName));
-            IFC_RETURN(GetParentForGroup(groupNameExists, this, spParent.ReleaseAndGetAddressOf()));
+            IFC_RETURN(DXamlCore::GetCurrent()->TryGetOrCreatePeer(spParent, dxamlPeer.ReleaseAndGetAddressOf()));
+            if (dxamlPeer)
+            {
+                IFC_RETURN(GetGroupName(&groupNameExists, &groupName));
+                IFC_RETURN(GetParentForGroup(groupNameExists, this, spParent.ReleaseAndGetAddressOf()));
+                if (!spParent)
+                {
+                    return S_OK;
+                }
+            }
         }
     }
 
