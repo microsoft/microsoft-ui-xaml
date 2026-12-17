@@ -84,8 +84,9 @@ class MonitorTests(unittest.TestCase):
     def test_merge_when_all_green_and_approved(self):
         ok = pr(approvals=["a", "B"], checks={"WinUI-GitHub-PR": "success", "area-expert-signoff": "success"})
         actions = monitor_step(ok, [{"id": 77, "result": "succeeded", "attempt": 1, "jobs": []}], {}, OPENED)
-        merge = next(a for a in actions if a["type"] == "merge")
-        self.assertEqual((merge["method"], merge["expectedHeadSha"]), ("merge", "h1"))
+        merge = next(a for a in actions if a["type"] == "push-merge")
+        self.assertEqual(merge["expectedHeadSha"], "h1")
+        self.assertNotIn("merge", types(actions), "the PR merge button (squash-only on main) is never used")
 
     def test_no_merge_without_two_distinct_approvals_or_green_checks(self):
         one = pr(approvals=["a", "A"], checks={"c": "success"})

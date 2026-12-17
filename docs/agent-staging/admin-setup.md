@@ -13,7 +13,7 @@ Order matters: the App (1) and Azure (2) come first because most later steps nee
 | 6 | WI-11 | Copilot/model admin | A service identity with model entitlement for the review pipeline; set `AgentReviewPool` to a pool running as it. |
 | 7 | WI-12 | CLA bot owners | Allowlist the Gatekeeper App bot for `license/cla`. |
 | 8 | WI-14, WI-15 | Repo admin, after step 1 | Apply the staging and LKG-tag rulesets below, then delete the interim staging ruleset. With an App, the bypass actor and the review checks' integration id are the App; with a PAT, the bypass actor is a team containing the bot account and the review checks are statuses (no integration id). |
-| 9 | WI-16 | Repo admin, owner-approved | Create the main-only ruleset, then remove `refs/heads/main` from the current main/release ruleset (order keeps main protected). |
+| 9 | WI-16 | Repo admin, owner-approved | Add the promotion-only bypass team to the rulesets that apply to `main` (no other change to `main`). |
 | 10 | WI-36 | Optional | arm64 is build-only, as in `main`, so no arm64 test image is needed. To add arm64 tests later, get a Win11-25H2 arm64 image in `WinDevPool-Arm64` with capacity for hourly runs, then run with `arm64TestsEnabled: true` (LKG still does not require them). |
 | 11 | WI-55b | Step 2 owner | Deploy the Control Center: `pwsh build/AgentStaging/dashboard/Package-Dashboard.ps1 -OutputPath out/dashboard`, see `build/AgentStaging/dashboard/README.md`. Set the App webhook URL to `https://<host>/api/github-webhook`. |
 
@@ -56,10 +56,12 @@ repository Admin.
 
 LKG tags: target `refs/tags/staging-lkg/*`; rules: creation, update, deletion; bypass: the repository Admin role.
 
-Main (WI-16): step 1 create "Main branch protection (agentic promotion)" for `refs/heads/main` with the same rules
-and bypass actors as the current main/release ruleset except `allowed_merge_methods: ["squash", "merge"]`; step 2 remove
-`refs/heads/main` from that ruleset's include list. The merge-method audit (#13189) flags any non-promotion PR merged
-with a merge commit.
+Main (WI-16): every PR into `main` keeps its current policy (squash only; "Allow merge commits" stays off). The promotion
+is the only true merge: once the promotion PR is approved and green, PromotionMonitor merges its exact head SHA into
+`main` with the merge-branch API as the pipeline identity, and GitHub marks the PR merged. That push needs a bypass on
+the rulesets that apply to `main`, granted only to a dedicated team whose single member is the pipeline identity
+(`bypass_mode: always`). The merge-method audit (#13189) flags any merge-commit merge into `main` that is not a
+`promote/*` PR opened and merged by a promotion identity.
 
 ## After setup
 
