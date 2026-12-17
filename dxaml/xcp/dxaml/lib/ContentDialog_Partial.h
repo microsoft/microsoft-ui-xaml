@@ -316,7 +316,9 @@ namespace DirectUI
         // True when m_tpSmokeLayer is a control template part (a FrameworkElement). False when it is a Rectangle created in code-behind.
         bool m_isSmokeLayerATemplatePart{ false };
 
-        // True when ForwardThemeToSmokeLayerPopup set RequestedTheme on the SmokeLayerBackground part (the app didn't set it).
+        // True when ForwardThemeToSmokeLayerPopup set RequestedTheme on the SmokeLayerBackground part (the app didn't set it),
+        // and the value it set. If the part's RequestedTheme later differs from that value, the app changed it and owns it.
         bool m_isSmokeLayerRequestedThemeOverridden{ false };
+        xaml::ElementTheme m_smokeLayerForwardedTheme{ xaml::ElementTheme_Default };
     };
 }

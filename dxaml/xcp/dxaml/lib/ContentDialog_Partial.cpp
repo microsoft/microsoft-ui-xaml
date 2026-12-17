@@ -1201,19 +1201,27 @@ _Check_return_ HRESULT ContentDialog::ForwardThemeToSmokeLayerPopup()
         IFC_RETURN(smokeLayerPopupAsFE->put_RequestedTheme(actualTheme));
     }
 
-    // Only override the part's RequestedTheme if the app didn't set it.
-    if (m_tpSmokeLayer &&
-        (m_isSmokeLayerRequestedThemeOverridden ||
-         m_tpSmokeLayer.Cast<FrameworkElement>()->GetHandle()->IsPropertyDefaultByIndex(KnownPropertyIndex::FrameworkElement_RequestedTheme)))
+    // Only override the part's RequestedTheme if the app didn't set it, in the template or later.
+    if (m_tpSmokeLayer)
     {
         IFC_RETURN(m_tpSmokeLayer->get_RequestedTheme(&currentTheme));
 
-        if (currentTheme != actualTheme)
-        {
-            IFC_RETURN(m_tpSmokeLayer->put_RequestedTheme(actualTheme));
-        }
+        const bool isDefault = m_tpSmokeLayer.Cast<FrameworkElement>()->GetHandle()->IsPropertyDefaultByIndex(KnownPropertyIndex::FrameworkElement_RequestedTheme);
 
-        m_isSmokeLayerRequestedThemeOverridden = true;
+        if (isDefault || (m_isSmokeLayerRequestedThemeOverridden && currentTheme == m_smokeLayerForwardedTheme))
+        {
+            if (currentTheme != actualTheme)
+            {
+                IFC_RETURN(m_tpSmokeLayer->put_RequestedTheme(actualTheme));
+            }
+
+            m_isSmokeLayerRequestedThemeOverridden = true;
+            m_smokeLayerForwardedTheme = actualTheme;
+        }
+        else
+        {
+            m_isSmokeLayerRequestedThemeOverridden = false;
+        }
     }
 
     return S_OK;
