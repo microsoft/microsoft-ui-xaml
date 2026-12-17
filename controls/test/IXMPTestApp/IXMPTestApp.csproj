@@ -14,8 +14,9 @@
   </PropertyGroup>
   <PropertyGroup>
     <ProjectGuid>{74F24BC4-794D-4CB2-8420-80FF7FDACFE9}</ProjectGuid>
-    <!-- Don't warn about using experimental, deprecated APIs (TODO: Task#60478355) -->
-    <NoWarn>$(NoWarn);8305;0618;NU1605</NoWarn>
+    <!-- Don't warn about using experimental, deprecated APIs (TODO: Task#60478355).
+         NU3018: non-Official mono-build component packages in local packagestore are test-signed (CP-230072). -->
+    <NoWarn>$(NoWarn);8305;0618;NU1605;NU3018</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(MUXProjectRoot)\Samples\AppTestAutomationHelpers\AppTestAutomationHelpers.vcxproj">

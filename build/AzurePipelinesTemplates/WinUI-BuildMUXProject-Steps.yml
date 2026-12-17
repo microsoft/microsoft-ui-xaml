@@ -53,6 +53,9 @@ parameters:
   # product (the mono-build publishes Release x86/x64/arm64 only), but every job restores the
   # mono-build's component packages.
   consumeProductFromBuildId: ''
+  # Build containing coherent upstream Component-*-Final packages. Defaults to the product build;
+  # differs only when a component-only rebuild reuses upstream artifacts from an earlier run.
+  consumeUpstreamFromBuildId: ''
   consumeProductFromPipeline: ''
   pgoBuildModeMSBuildArg: '/p:PGOBuildMode=$(pgoBuildMode)'
   IsMonobuild: false
@@ -161,7 +164,7 @@ steps:
         runVersion: specific
         project: $(System.TeamProjectId)
         pipeline: ${{ parameters.consumeProductFromPipeline }}
-        pipelineId: ${{ parameters.consumeProductFromBuildId }}
+        pipelineId: ${{ coalesce(parameters.consumeUpstreamFromBuildId, parameters.consumeProductFromBuildId) }}
         patterns: |
           Component-Base-Final/**/*.nupkg
           Component-Foundation-Final/**/*.nupkg
