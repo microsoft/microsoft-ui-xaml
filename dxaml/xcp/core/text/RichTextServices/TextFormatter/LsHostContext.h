@@ -16,6 +16,7 @@ namespace RichTextServices
     namespace Internal
     {
         class TextStore;
+        class LsTextLine;
 
         //---------------------------------------------------------------------------
         //
@@ -59,6 +60,12 @@ namespace RichTextServices
 
             // Start index of current line to be formatted.
             XUINT32 lineStartIndex;
+
+            // Line being displayed, set only while one whose collapsing symbol stands inside it is displayed.
+            const LsTextLine *pDisplayedLine;
+
+            // Origin x passed to LS to display pDisplayedLine (LS units).
+            XINT32 displayedLineOriginX;
         };
     }
 }
