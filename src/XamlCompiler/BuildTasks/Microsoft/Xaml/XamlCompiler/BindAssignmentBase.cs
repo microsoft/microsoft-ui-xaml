@@ -79,6 +79,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         public virtual bool HasDeferredValueProxy => true;
 
+        // Visual state content can be recreated (control re-entry) without a disconnect that saves the
+        // target value, so TwoWay target edits must refresh the kept value replayed on the next Connect.
+        public bool KeepsTwoWayTargetValue =>
+            HasDeferredValueProxy && ConnectionIdElement.CanBeInstantiatedLater && !ConnectionIdElement.IsLoadDeferred;
+
         public virtual int LineNumber => bindMember.StartLineNumber;
 
         public virtual int ColumnNumber => bindMember.StartLinePosition;

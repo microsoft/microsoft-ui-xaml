@@ -616,6 +616,9 @@
                             if (IsInitialized())
                             {
                                 // Update Two Way binding
+<#+     if (ba.KeepsTwoWayTargetValue) { #>
+                                <#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba)#>;
+<#+     } #>
 <#+     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+     if (bindBackStep != null) { #>
 <#+         var param = bindBackStep.Parameters[0]; #>

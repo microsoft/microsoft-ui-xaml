@@ -1491,6 +1491,9 @@ namespace <#=Model.CodeInfo.ClassName.Namespace#>
             {
                 if (this.initialized)
                 {
+<#+             if (ba.KeepsTwoWayTargetValue) { #>
+                    this.<#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba)#>;
+<#+             } #>
 <#+             MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+             if (bindBackStep != null)#>
 <#+             {#>

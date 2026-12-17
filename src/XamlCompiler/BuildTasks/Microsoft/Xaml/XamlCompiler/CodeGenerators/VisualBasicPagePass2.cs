@@ -2610,6 +2610,18 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
 
 this.Write("()\r\n                If Me.initialized Then\r\n");
 
+         if (ba.KeepsTwoWayTargetValue) { 
+this.Write("                    Me.");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba)));
+
+this.Write("\r\n");
+
+         } 
          MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
          if (bindBackStep != null)
          {

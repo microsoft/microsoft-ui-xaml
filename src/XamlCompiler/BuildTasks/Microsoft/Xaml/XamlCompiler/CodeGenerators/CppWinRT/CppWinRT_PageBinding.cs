@@ -781,6 +781,18 @@ this.Write("                        if (auto strongThis{ weakThis.lock() })\r\n 
         "        {\r\n                            if (IsInitialized())\r\n                   " +
         "         {\r\n                                // Update Two Way binding\r\n");
 
+     if (ba.KeepsTwoWayTargetValue) { 
+this.Write("                                ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba)));
+
+this.Write(";\r\n");
+
+     } 
      MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
      if (bindBackStep != null) { 
          var param = bindBackStep.Parameters[0]; 

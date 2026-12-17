@@ -1384,6 +1384,9 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
                         if (this->IsInitialized())
                         {
                             // Update Two Way binding
+<#+                     if (ba.KeepsTwoWayTargetValue) { #>
+                            this-><#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba)#>;
+<#+                     } #>
 <#+                     MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+                     if (bindBackStep != null)#>
 <#+                     {#>

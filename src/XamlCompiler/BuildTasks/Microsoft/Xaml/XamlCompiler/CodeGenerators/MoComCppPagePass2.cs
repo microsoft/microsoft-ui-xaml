@@ -2235,6 +2235,18 @@ this.Write("::DependencyProperty^ prop)\r\n                    {\r\n");
 this.Write("                        if (this->IsInitialized())\r\n                        {\r\n  " +
         "                          // Update Two Way binding\r\n");
 
+                     if (ba.KeepsTwoWayTargetValue) { 
+this.Write("                            this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba)));
+
+this.Write(";\r\n");
+
+                     } 
                      MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
                      if (bindBackStep != null)
                      {

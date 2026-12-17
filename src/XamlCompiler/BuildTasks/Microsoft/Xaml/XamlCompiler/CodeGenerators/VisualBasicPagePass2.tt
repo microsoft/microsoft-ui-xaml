@@ -1286,6 +1286,9 @@ End Namespace
 <#+ {#>
             Private Sub UpdateTwoWay_<#=ba.ConnectionIdElement.ConnectionId#>_<#=ba.MemberName#>()
                 If Me.initialized Then
+<#+         if (ba.KeepsTwoWayTargetValue) { #>
+                    Me.<#=ba.ObjectDeferredAssignmentCodeName#> = <#=ba.ConnectionIdElement.GetMemberGetExpression(ba)#>
+<#+         } #>
 <#+         MethodStep bindBackStep = ba.BindBackStep as MethodStep; #>
 <#+         if (bindBackStep != null)#>
 <#+         {#>
