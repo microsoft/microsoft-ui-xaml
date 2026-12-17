@@ -260,6 +260,85 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void FeatureControlFlagsChange_LegacySavedStateUpgrade_DoesNotRebuildUnchangedPasses()
+        {
+            Assembly compiler = Assembly.LoadFrom(ProxyHelper.XamlCompilerPath);
+            Type compileXamlType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.CompileXamlInternal", true);
+            Type savedStateType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.SavedStateManager", true);
+            Type flagsType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.FeatureCtrlFlags", true);
+            const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            MethodInfo loadState = savedStateType.GetMethod("Load", BindingFlags.Static | BindingFlags.Public);
+            MethodInfo saveState = savedStateType.GetMethod("Save", Instance);
+            MethodInfo didFlagsChange = compileXamlType.GetMethod("DidFeatureControlFlagsChange", Instance);
+            PropertyInfo savedFlags = savedStateType.GetProperty("XamlFeatureControlFlags", Instance);
+            PropertyInfo pass1Flags = savedStateType.GetProperty("XamlFeatureControlFlagsPass1", Instance);
+            string statePath = Path.Combine(Directory.GetCurrentDirectory(),
+                "LegacyFeatureControlFlags_" + Guid.NewGuid().ToString("N") + ".xml");
+
+            try
+            {
+                foreach (string pass1Entry in new[] { "", "<XamlFeatureControlFlagsPass1 />" })
+                {
+                    foreach (bool initiallyWin32 in new[] { false, true })
+                    {
+                        object original = Enum.Parse(flagsType,
+                            initiallyWin32 ? "UsingCSWinRT, EnableWin32Codegen" : "UsingCSWinRT");
+                        object changed = Enum.Parse(flagsType,
+                            initiallyWin32 ? "UsingCSWinRT" : "UsingCSWinRT, EnableWin32Codegen");
+
+                        // The shipped compiler wrote only the shared flags. An empty pass-1 entry
+                        // must behave identically, including after this compiler rewrites the file.
+                        File.WriteAllText(statePath,
+                            "<XamlCompilerSaveState><XamlFeatureControlFlags>" + original +
+                            "</XamlFeatureControlFlags>" + pass1Entry +
+                            "<XamlTypeInfoHasMetadataProvider>true</XamlTypeInfoHasMetadataProvider>" +
+                            "<ReferenceAssemblyList /><XamlSourceFileDataList /></XamlCompilerSaveState>");
+
+                        Action<bool, object, bool, string> run = (isPass1, flags, expectedChange, stage) =>
+                        {
+                            object state = loadState.Invoke(null, new object[] { statePath });
+                            object core = Activator.CreateInstance(compileXamlType, true);
+                            compileXamlType.GetProperty("SaveState", Instance).SetValue(core, state);
+                            compileXamlType.GetProperty("IsPass1", Instance).SetValue(core, isPass1);
+                            compileXamlType.GetProperty("FeatureControlFlags", Instance).SetValue(core, flags);
+                            Assert.AreEqual(expectedChange, (bool)didFlagsChange.Invoke(core, null),
+                                $"{stage}; pass1={isPass1}, initiallyWin32={initiallyWin32}, legacyEntry='{pass1Entry}'");
+                            Assert.AreEqual(true,
+                                savedStateType.GetProperty("XamlTypeInfoHasMetadataProvider", Instance).GetValue(state),
+                                "Loading the old format must not discard the existing incremental state.");
+                            saveState.Invoke(state, null);
+                        };
+
+                        // Upgrading alone must not trigger either pass, or introduce a rebuild loop.
+                        run(true, original, false, "First upgraded pass 1");
+                        run(false, original, false, "First upgraded pass 2");
+                        run(true, original, false, "Second unchanged pass 1");
+                        run(false, original, false, "Second unchanged pass 2");
+
+                        run(true, changed, true, "First actual flag change after upgrade");
+                        run(true, changed, false, "Repeated pass 1 with pass 2 skipped");
+                        object pending = loadState.Invoke(null, new object[] { statePath });
+                        Assert.AreEqual(changed.ToString(), pass1Flags.GetValue(pending));
+                        Assert.AreEqual(original.ToString(), savedFlags.GetValue(pending),
+                            "Migrating legacy state must not let pass 1 consume pass 2's invalidation.");
+                        run(false, changed, true, "Pass 2 consumes its pending change");
+                        run(true, changed, false, "Settled changed pass 1");
+                        run(false, changed, false, "Settled changed pass 2");
+
+                        run(true, original, true, "Restore original flags in pass 1");
+                        run(false, original, true, "Restore original flags in pass 2");
+                        run(true, original, false, "Settled restored pass 1");
+                        run(false, original, false, "Settled restored pass 2");
+                    }
+                }
+            }
+            finally
+            {
+                File.Delete(statePath);
+            }
+        }
+
+        [TestMethod]
         public void FeatureControlFlagsChange_SavedStateRoundTrip_StaysPendingUntilRealPass2()
         {
             Assembly compiler = Assembly.LoadFrom(Win8Xaml.CompilerProxies.ProxyHelper.XamlCompilerPath);
