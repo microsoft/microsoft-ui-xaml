@@ -28,7 +28,7 @@ class XamlProfilerLogging : public wil::TraceLoggingProvider
     #pragma warning (suppress : 6387)
     IMPLEMENT_TRACELOGGING_CLASS_WITH_MICROSOFT_TELEMETRY_AND_CALLBACK(
         XamlProfilerLogging, "Microsoft-Windows-XAML-Profiler",
-        (0xa1b2c3d4, 0xe5f6, 0x4a5b, 0x9c, 0x8d, 0x7e, 0x6f, 0x5a, 0x4b, 0x3c, 0x2d));
+        (0xb3f4d2db, 0x9f31, 0x4f20, 0xa0, 0x4a, 0xb9, 0xb1, 0x6d, 0x59, 0x61, 0xa1));
 
 public:
     ~XamlProfilerLogging() override;

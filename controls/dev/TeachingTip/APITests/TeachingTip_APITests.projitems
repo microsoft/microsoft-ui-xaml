@@ -10,5 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)TeachingTipTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TeachingTipCoverageTests.cs" />
   </ItemGroup>
 </Project>

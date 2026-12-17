@@ -305,6 +305,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return autoSuggestBox;
         }
 
+        // An AutoSuggestBox with the default template far down in a root ScrollViewer that cannot scroll: there is more
+        // room above it than below it, so its list opens above it.
+        Asb^ LoadAutoSuggestBoxAbove(Platform::Object^ itemsSource)
+        {
+            return LoadAutoSuggestBox(LR"(<AutoSuggestBox x:Name="autoSuggestBox" Width="200" Canvas.Top="12000" />)", itemsSource, true /*inRootScrollViewer*/);
+        }
+
+        // The string items joined with ','.
+        std::wstring JoinItems(wfc::IVector<Platform::Object^>^ items)
+        {
+            std::wstring joined;
+            for (unsigned int i = 0; i < items->Size; ++i)
+            {
+                auto text = AsString(items->GetAt(i));
+                joined += std::wstring(i ? L"," : L"") + (text ? text->Data() : L"?");
+            }
+            return joined;
+        }
+
         // A TextBox style based on basedOn with one extra setter.
         xaml::Style^ CreateTextBoxStyle(xaml::Style^ basedOn, xaml::DependencyProperty^ property, Platform::Object^ value)
         {
@@ -1605,6 +1624,347 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(-1.0, autoSuggestBox->MaxSuggestionListHeight);
         });
         h.SetListOpen(autoSuggestBox, false);
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::ReversedSuggestionListMirrorsSourceChanges()
+    {
+        TestCleanupWrapper cleanup;
+        const int E_NOTIMPL_HR = static_cast<int>(E_NOTIMPL);
+
+        Asb^ autoSuggestBox = nullptr;
+        xaml_primitives::Popup^ popup = nullptr;
+        xaml_controls::ListView^ suggestionsList = nullptr;
+        Platform::Collections::Vector<Platform::Object^>^ suggestions = nullptr;
+        wfc::IVector<Platform::Object^>^ heldView = nullptr;
+        // A suggestion change handler registered before the list subscribes to the reversed view; once armed, it makes the
+        // list show another collection while the suggestion change is still being delivered.
+        struct DetachState
+        {
+            bool armed = false;
+            bool detached = false;
+            Platform::WeakReference list;
+        };
+        auto detachState = std::make_shared<DetachState>();
+        ::Windows::Foundation::EventRegistrationToken itemsChangedToken{};
+        AsbHarness h;
+        auto releaseLists = RunOnUIThreadOnExit([&]()
+        {
+            if (autoSuggestBox && itemsChangedToken.Value != 0)
+            {
+                autoSuggestBox->Items->VectorChanged -= itemsChangedToken;
+            }
+            heldView = nullptr; suggestionsList = nullptr; suggestions = nullptr; popup = nullptr; autoSuggestBox = nullptr;
+        });
+
+        RunOnUIThread([&]()
+        {
+            suggestions = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (auto text : { L"a", L"b", L"c" })
+            {
+                suggestions->Append(ref new Platform::String(text));
+            }
+            autoSuggestBox = LoadAutoSuggestBoxAbove(suggestions);
+            h.Attach(autoSuggestBox);
+            itemsChangedToken = autoSuggestBox->Items->VectorChanged += ref new wfc::VectorChangedEventHandler<Platform::Object^>(
+                [detachState](wfc::IObservableVector<Platform::Object^>^, wfc::IVectorChangedEventArgs^)
+                {
+                    if (detachState->armed)
+                    {
+                        detachState->armed = false;
+                        auto list = detachState->list.Resolve<xaml_controls::ListView>();
+                        if (list)
+                        {
+                            try
+                            {
+                                list->ItemsSource = ref new Platform::Collections::Vector<Platform::Object^>();
+                                detachState->detached = true;
+                            }
+                            catch (Platform::Exception^)
+                            {
+                            }
+                        }
+                    }
+                });
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        auto closeSuggestionList = CloseSuggestionListOnExit(autoSuggestBox);
+        RunOnUIThread([&]() { popup = GetSuggestionsPopup(autoSuggestBox); });
+        VERIFY_IS_NOT_NULL(popup);
+        RunOnUIThread([&]() { h.AttachPopup(popup); });
+        h.SetListOpen(autoSuggestBox, true);
+
+        bool reversedView = false;
+        std::wstring viewItems;
+        auto changes = std::make_shared<std::wstring>();
+        std::wstring viewItemsAfterReplace;
+        struct ReadResult { std::wstring name; int hr; std::wstring items; std::wstring suggestionsAfter; };
+        std::vector<ReadResult> readResults;
+        std::vector<std::pair<std::wstring, int>> memberResults;
+        std::wstring suggestionsAfter;
+        RunOnUIThread([&]()
+        {
+            suggestionsList = GetSuggestionsList(popup);
+            auto view = suggestionsList ? dynamic_cast<wfc::IObservableVector<Platform::Object^>^>(suggestionsList->ItemsSource) : nullptr;
+            reversedView = view && GetIdentity(view) != GetIdentity(suggestions);
+            if (!reversedView)
+            {
+                return;
+            }
+            auto vector = safe_cast<wfc::IVector<Platform::Object^>^>(view);
+            heldView = vector;
+            viewItems = JoinItems(vector);
+
+            auto token = view->VectorChanged += ref new wfc::VectorChangedEventHandler<Platform::Object^>(
+                [changes](wfc::IObservableVector<Platform::Object^>^, wfc::IVectorChangedEventArgs^ args)
+                {
+                    *changes += (args->CollectionChange == wfc::CollectionChange::ItemChanged ? L"C" : L"?") + std::to_wstring(args->Index) + L" ";
+                });
+            {
+                auto removeHandler = wil::scope_exit([&]() { try { view->VectorChanged -= token; } catch (...) {} });
+                suggestions->SetAt(0, ref new Platform::String(L"z"));
+            }
+            viewItemsAfterReplace = JoinItems(vector);
+
+            // Reading members may be supported or not; when one succeeds it must enumerate the mirrored items.
+            const std::pair<const wchar_t*, std::function<std::wstring()>> readers[] =
+            {
+                { L"First", [vector]()
+                    {
+                        std::wstring joined;
+                        for (auto it = vector->First(); it->HasCurrent; it->MoveNext())
+                        {
+                            auto text = AsString(it->Current);
+                            joined += std::wstring(joined.empty() ? L"" : L",") + (text ? text->Data() : L"?");
+                        }
+                        return joined;
+                    } },
+                { L"GetView", [vector]()
+                    {
+                        auto readOnlyView = vector->GetView();
+                        std::wstring joined;
+                        for (unsigned int i = 0; i < readOnlyView->Size; ++i)
+                        {
+                            auto text = AsString(readOnlyView->GetAt(i));
+                            joined += std::wstring(i ? L"," : L"") + (text ? text->Data() : L"?");
+                        }
+                        return joined;
+                    } },
+            };
+            for (const auto& reader : readers)
+            {
+                ReadResult result{ reader.first, 0, L"" };
+                try
+                {
+                    result.items = reader.second();
+                }
+                catch (Platform::Exception^ e)
+                {
+                    result.hr = e->HResult;
+                }
+                result.suggestionsAfter = JoinItems(suggestions);
+                readResults.push_back(result);
+            }
+
+            const std::pair<const wchar_t*, std::function<void()>> members[] =
+            {
+                { L"SetAt", [vector]() { vector->SetAt(0, ref new Platform::String(L"x")); } },
+                { L"InsertAt", [vector]() { vector->InsertAt(0, ref new Platform::String(L"x")); } },
+                { L"RemoveAt", [vector]() { vector->RemoveAt(0); } },
+                { L"Append", [vector]() { vector->Append(ref new Platform::String(L"x")); } },
+                { L"RemoveAtEnd", [vector]() { vector->RemoveAtEnd(); } },
+                { L"Clear", [vector]() { vector->Clear(); } },
+            };
+            for (const auto& member : members)
+            {
+                int hr = 0;
+                try
+                {
+                    member.second();
+                }
+                catch (Platform::Exception^ e)
+                {
+                    hr = e->HResult;
+                }
+                memberResults.emplace_back(member.first, hr);
+            }
+            suggestionsAfter = JoinItems(suggestions);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        Platform::String^ lastContainerText = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto container = suggestionsList ? dynamic_cast<xaml_controls::ContentControl^>(suggestionsList->ContainerFromIndex(2)) : nullptr;
+            lastContainerText = container ? AsString(container->Content) : nullptr;
+        });
+
+        LOG_OUTPUT(L"The list opened above the TextBox shows the suggestions through a reversed view.");
+        VERIFY_IS_TRUE(reversedView);
+        VERIFY_IS_TRUE(viewItems == L"c,b,a");
+
+        LOG_OUTPUT(L"Replacing the first suggestion changes the last item of the view, with one notification.");
+        LOG_OUTPUT(L"Notifications: '%s', view after: '%s'", changes->c_str(), viewItemsAfterReplace.c_str());
+        VERIFY_IS_TRUE(*changes == L"C2 ");
+        VERIFY_IS_TRUE(viewItemsAfterReplace == L"c,b,z");
+        VerifyText(L"z", lastContainerText);
+
+        LOG_OUTPUT(L"Reading the view through First/GetView either enumerates the mirrored items or fails, and never changes the suggestions.");
+        VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(readResults.size()));
+        for (const auto& result : readResults)
+        {
+            LOG_OUTPUT(L"%s -> 0x%08x items='%s' suggestions='%s'", result.name.c_str(), result.hr, result.items.c_str(), result.suggestionsAfter.c_str());
+            if (result.hr == 0)
+            {
+                VERIFY_IS_TRUE(result.items == L"c,b,z");
+            }
+            VERIFY_IS_TRUE(result.suggestionsAfter == L"z,b,c");
+        }
+
+        LOG_OUTPUT(L"The view is read-only: every modifying member fails with E_NOTIMPL and the suggestions stay unchanged.");
+        VERIFY_ARE_EQUAL(6u, static_cast<unsigned int>(memberResults.size()));
+        for (const auto& result : memberResults)
+        {
+            LOG_OUTPUT(L"%s -> 0x%08x", result.first.c_str(), result.second);
+            VERIFY_ARE_EQUAL(E_NOTIMPL_HR, result.second);
+        }
+        VERIFY_IS_TRUE(suggestionsAfter == L"z,b,c");
+
+        LOG_OUTPUT(L"A list that stops showing the view while a suggestion change is delivered leaves a view that still mirrors the suggestions.");
+        std::wstring detachedViewItems;
+        RunOnUIThread([&]()
+        {
+            if (suggestionsList && heldView)
+            {
+                detachState->list = Platform::WeakReference(suggestionsList);
+                detachState->armed = true;
+                suggestions->Append(ref new Platform::String(L"w"));
+                detachedViewItems = JoinItems(heldView);
+            }
+        });
+        LOG_OUTPUT(L"Detached during the change: %d, view: '%s'", detachState->detached, detachedViewItems.c_str());
+        VERIFY_IS_TRUE(detachState->detached);
+        VERIFY_IS_TRUE(detachedViewItems == L"w,c,b,z");
+
+        h.SetListOpen(autoSuggestBox, false);
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::ReversedSuggestionListReleasesSourceSubscription()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        xaml_primitives::Popup^ popup = nullptr;
+        Platform::Collections::Vector<Platform::Object^>^ suggestions = nullptr;
+        auto notifications = std::make_shared<int>(0);
+        Platform::WeakReference weakView;
+        AsbHarness h;
+        auto releaseSuggestions = RunOnUIThreadOnExit([&]() { suggestions = nullptr; popup = nullptr; autoSuggestBox = nullptr; });
+
+        RunOnUIThread([&]()
+        {
+            suggestions = ref new Platform::Collections::Vector<Platform::Object^>();
+            for (auto text : { L"a", L"b", L"c" })
+            {
+                suggestions->Append(ref new Platform::String(text));
+            }
+            autoSuggestBox = LoadAutoSuggestBoxAbove(suggestions);
+            h.Attach(autoSuggestBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        auto closeSuggestionList = CloseSuggestionListOnExit(autoSuggestBox);
+        RunOnUIThread([&]() { popup = GetSuggestionsPopup(autoSuggestBox); });
+        VERIFY_IS_NOT_NULL(popup);
+        RunOnUIThread([&]() { h.AttachPopup(popup); });
+        h.SetListOpen(autoSuggestBox, true);
+
+        bool reversedView = false;
+        int notificationsWhileAbove = -1;
+        RunOnUIThread([&]()
+        {
+            auto list = GetSuggestionsList(popup);
+            auto view = list ? dynamic_cast<wfc::IObservableVector<Platform::Object^>^>(list->ItemsSource) : nullptr;
+            reversedView = view && GetIdentity(view) != GetIdentity(suggestions);
+            if (!reversedView)
+            {
+                return;
+            }
+            weakView = Platform::WeakReference(view);
+            // Deliberately never removed: the view must still release its subscription to the suggestions when it goes away.
+            view->VectorChanged += ref new wfc::VectorChangedEventHandler<Platform::Object^>(
+                [notifications](wfc::IObservableVector<Platform::Object^>^, wfc::IVectorChangedEventArgs^) { ++*notifications; });
+            suggestions->Append(ref new Platform::String(L"d"));
+            notificationsWhileAbove = *notifications;
+        });
+        h.SetListOpen(autoSuggestBox, false);
+
+        LOG_OUTPUT(L"Reopening the list below the TextBox shows the suggestions directly and drops the reversed view.");
+        RunOnUIThread([&]() { xaml_controls::Canvas::SetTop(autoSuggestBox, -2000); });
+        // The list position is chosen from the box's laid-out position when the list opens, so wait until layout has
+        // moved the box above the window before reopening.
+        float boxTop = 0;
+        for (int attempt = 0; attempt < 20; ++attempt)
+        {
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { boxTop = autoSuggestBox->TransformToVisual(nullptr)->TransformPoint(wf::Point(0, 0)).Y; });
+            if (boxTop < 0)
+            {
+                break;
+            }
+            TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+        }
+        LOG_OUTPUT(L"Box top before reopening: %f", boxTop);
+        VERIFY_IS_TRUE(boxTop < 0);
+
+        // The list switches to the suggestions and the view is released asynchronously after the popup opens: poll for
+        // both. The list is placed from the popup's asynchronous Opened handler (AutoSuggestBox::OnPopupOpened); in rare
+        // runs that placement did not happen and the list kept its previous (above) placement, so the list is reopened
+        // a bounded number of times until it shows the suggestions.
+        bool showsSuggestions = false;
+        bool released = false;
+        double listOffset = 0;
+        int opens = 0;
+        int attempts = 0;
+        for (; opens < 3 && !showsSuggestions; ++opens)
+        {
+            if (opens > 0)
+            {
+                LOG_OUTPUT(L"The reopened list was not placed below the TextBox (list offset %f); reopening it.", listOffset);
+                h.SetListOpen(autoSuggestBox, false);
+            }
+            h.SetListOpen(autoSuggestBox, true);
+            for (attempts = 0; attempts < 20 && !(showsSuggestions && released); ++attempts)
+            {
+                if (attempts > 0)
+                {
+                    TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+                }
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    auto list = GetSuggestionsList(popup);
+                    showsSuggestions = list && GetIdentity(list->ItemsSource) == GetIdentity(suggestions);
+                    released = weakView.Resolve<Platform::Object>() == nullptr;
+                    listOffset = popup->VerticalOffset;
+                });
+            }
+        }
+        LOG_OUTPUT(L"Opens and polls until the list showed the suggestions and the view was released: %d, %d (list offset %f)", opens, attempts, listOffset);
+
+        int notificationsAfterRelease = -1;
+        RunOnUIThread([&]()
+        {
+            suggestions->Append(ref new Platform::String(L"e"));
+            notificationsAfterRelease = *notifications;
+        });
+        h.SetListOpen(autoSuggestBox, false);
+
+        LOG_OUTPUT(L"reversed=%d, notifications above=%d, below shows suggestions=%d, released=%d, notifications after=%d",
+            reversedView, notificationsWhileAbove, showsSuggestions, released, notificationsAfterRelease);
+        VERIFY_IS_TRUE(reversedView);
+        VERIFY_ARE_EQUAL(1, notificationsWhileAbove);
+        VERIFY_IS_TRUE(showsSuggestions);
+        VERIFY_IS_TRUE(released);
+        VERIFY_ARE_EQUAL(1, notificationsAfterRelease);
     }
 
 } } } } } }

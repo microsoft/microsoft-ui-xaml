@@ -21,6 +21,7 @@
 #include "NullablePropertiesButton.h"
 #include "CustomInterfaceObject.h"
 #include "CustomTypes.XamlTypeInfo.g.h"
+#include "..\..\FrameworkTestHelpers.h"
 
 #undef GetCurrentTime
 #include <Microsoft.UI.Xaml.h>
@@ -2376,6 +2377,935 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 }
                 VERIFY_ARE_EQUAL(-25, textBlock->CharacterSpacing);
             });
+        }
+
+        namespace
+        {
+            using Helpers::AreSameObject;
+        }
+
+        void PropertySystemIntegrationTests::SetPropertyFromSingleAndInt32ConvertToTypedPropertyStorage()
+        {
+            TestCleanupWrapper cleanup;
+
+            RunOnUIThread([]()
+            {
+                auto border = ref new Border();
+                auto textBlock = ref new TextBlock();
+                auto rectangleGeometry = ref new RectangleGeometry();
+
+                LOG_OUTPUT(L"Single onto a Boolean property: zero is false, any other value is true.");
+                XamlBindingHelper::SetPropertyFromSingle(border, UIElement::IsHitTestVisibleProperty, 0.0f);
+                VERIFY_IS_FALSE(border->IsHitTestVisible);
+                XamlBindingHelper::SetPropertyFromSingle(border, UIElement::IsHitTestVisibleProperty, 2.5f);
+                VERIFY_IS_TRUE(border->IsHitTestVisible);
+
+                LOG_OUTPUT(L"Single onto enum properties selects the member with that numeric value.");
+                XamlBindingHelper::SetPropertyFromSingle(textBlock, TextBlock::FontWeightProperty, 700.0f);
+                VERIFY_ARE_EQUAL(700, textBlock->FontWeight.Weight);
+                XamlBindingHelper::SetPropertyFromSingle(border, UIElement::VisibilityProperty, 1.0f);
+                VERIFY_ARE_EQUAL(Visibility::Collapsed, border->Visibility);
+
+                LOG_OUTPUT(L"Single onto an Int32 property is truncated toward zero.");
+                XamlBindingHelper::SetPropertyFromSingle(textBlock, TextBlock::CharacterSpacingProperty, 40.0f);
+                VERIFY_ARE_EQUAL(40, textBlock->CharacterSpacing);
+                XamlBindingHelper::SetPropertyFromSingle(textBlock, TextBlock::CharacterSpacingProperty, -12.75f);
+                VERIFY_ARE_EQUAL(-12, textBlock->CharacterSpacing);
+
+                LOG_OUTPUT(L"Single onto Rect and CornerRadius properties sets every field to the value.");
+                XamlBindingHelper::SetPropertyFromSingle(rectangleGeometry, RectangleGeometry::RectProperty, 5.0f);
+                Rect rect = rectangleGeometry->Rect;
+                VERIFY_ARE_EQUAL(5.0f, rect.X);
+                VERIFY_ARE_EQUAL(5.0f, rect.Y);
+                VERIFY_ARE_EQUAL(5.0f, rect.Width);
+                VERIFY_ARE_EQUAL(5.0f, rect.Height);
+                XamlBindingHelper::SetPropertyFromSingle(border, Border::CornerRadiusProperty, 4.0f);
+                CornerRadius cornerRadius = border->CornerRadius;
+                VERIFY_ARE_EQUAL(4.0, cornerRadius.TopLeft);
+                VERIFY_ARE_EQUAL(4.0, cornerRadius.TopRight);
+                VERIFY_ARE_EQUAL(4.0, cornerRadius.BottomRight);
+                VERIFY_ARE_EQUAL(4.0, cornerRadius.BottomLeft);
+
+                LOG_OUTPUT(L"Int32 onto enum properties selects the member with that numeric value.");
+                XamlBindingHelper::SetPropertyFromInt32(textBlock, TextBlock::FontWeightProperty, 300);
+                VERIFY_ARE_EQUAL(300, textBlock->FontWeight.Weight);
+                XamlBindingHelper::SetPropertyFromInt32(border, UIElement::VisibilityProperty, 0);
+                VERIFY_ARE_EQUAL(Visibility::Visible, border->Visibility);
+                XamlBindingHelper::SetPropertyFromInt32(border, UIElement::VisibilityProperty, 1);
+                VERIFY_ARE_EQUAL(Visibility::Collapsed, border->Visibility);
+
+                LOG_OUTPUT(L"UInt32 onto a Color property is read as an ARGB value.");
+                auto brush = ref new SolidColorBrush(Colors::White);
+                XamlBindingHelper::SetPropertyFromUInt32(brush, SolidColorBrush::ColorProperty, 0x80112233u);
+                ::Windows::UI::Color color = brush->Color;
+                VERIFY_ARE_EQUAL(0x80, color.A);
+                VERIFY_ARE_EQUAL(0x11, color.R);
+                VERIFY_ARE_EQUAL(0x22, color.G);
+                VERIFY_ARE_EQUAL(0x33, color.B);
+
+                LOG_OUTPUT(L"Int32 onto a Double property keeps the integer value, including negative values.");
+                XamlBindingHelper::SetPropertyFromInt32(border, Canvas::LeftProperty, 7);
+                VERIFY_ARE_EQUAL(7.0, Canvas::GetLeft(border));
+                XamlBindingHelper::SetPropertyFromInt32(border, Canvas::LeftProperty, -3);
+                VERIFY_ARE_EQUAL(-3.0, Canvas::GetLeft(border));
+            });
+        }
+
+        void PropertySystemIntegrationTests::SetPropertyFromDoubleAndTimeSpanConvertToTypedPropertyStorage()
+        {
+            TestCleanupWrapper cleanup;
+
+            RunOnUIThread([]()
+            {
+                auto animation = ref new DoubleAnimation();
+                auto keyFrame = ref new DiscreteDoubleKeyFrame();
+                auto border = ref new Border();
+                auto textBlock = ref new TextBlock();
+                auto column = ref new ColumnDefinition();
+
+                LOG_OUTPUT(L"Double onto time-typed properties is a number of seconds.");
+                XamlBindingHelper::SetPropertyFromDouble(animation, Timeline::BeginTimeProperty, 1.5);
+                VERIFY_IS_NOT_NULL(animation->BeginTime);
+                VERIFY_ARE_EQUAL(15000000LL, animation->BeginTime->Value.Duration);
+                XamlBindingHelper::SetPropertyFromDouble(animation, Timeline::DurationProperty, 2.0);
+                VERIFY_ARE_EQUAL(DurationType::TimeSpan, animation->Duration.Type);
+                VERIFY_ARE_EQUAL(20000000LL, animation->Duration.TimeSpan.Duration);
+                XamlBindingHelper::SetPropertyFromDouble(animation, Timeline::RepeatBehaviorProperty, 3.0);
+                VERIFY_ARE_EQUAL(RepeatBehaviorType::Duration, animation->RepeatBehavior.Type);
+                VERIFY_ARE_EQUAL(30000000LL, animation->RepeatBehavior.Duration.Duration);
+                XamlBindingHelper::SetPropertyFromDouble(keyFrame, DoubleKeyFrame::KeyTimeProperty, 0.5);
+                VERIFY_ARE_EQUAL(5000000LL, keyFrame->KeyTime.TimeSpan.Duration);
+
+                LOG_OUTPUT(L"Double onto enum properties selects the member with that numeric value.");
+                XamlBindingHelper::SetPropertyFromDouble(textBlock, TextBlock::FontWeightProperty, 600.0);
+                VERIFY_ARE_EQUAL(600, textBlock->FontWeight.Weight);
+                XamlBindingHelper::SetPropertyFromDouble(border, UIElement::VisibilityProperty, 1.0);
+                VERIFY_ARE_EQUAL(Visibility::Collapsed, border->Visibility);
+
+                LOG_OUTPUT(L"Double onto a GridLength property is a pixel length.");
+                XamlBindingHelper::SetPropertyFromDouble(column, ColumnDefinition::WidthProperty, 120.0);
+                VERIFY_ARE_EQUAL(GridUnitType::Pixel, column->Width.GridUnitType);
+                VERIFY_ARE_EQUAL(120.0, column->Width.Value);
+
+                LOG_OUTPUT(L"TimeSpan onto numeric, enum and GridLength properties uses its tick count.");
+                TimeSpan ticks150 = { 150 };
+                XamlBindingHelper::SetPropertyFromTimeSpan(border, FrameworkElement::WidthProperty, ticks150);
+                VERIFY_ARE_EQUAL(150.0, border->Width);
+                TimeSpan ticks25 = { 25 };
+                XamlBindingHelper::SetPropertyFromTimeSpan(textBlock, TextBlock::CharacterSpacingProperty, ticks25);
+                VERIFY_ARE_EQUAL(25, textBlock->CharacterSpacing);
+                TimeSpan ticks200 = { 200 };
+                XamlBindingHelper::SetPropertyFromTimeSpan(textBlock, TextBlock::FontWeightProperty, ticks200);
+                VERIFY_ARE_EQUAL(200, textBlock->FontWeight.Weight);
+                TimeSpan ticks0 = { 0 };
+                XamlBindingHelper::SetPropertyFromTimeSpan(border, UIElement::VisibilityProperty, ticks0);
+                VERIFY_ARE_EQUAL(Visibility::Visible, border->Visibility);
+                TimeSpan ticks80 = { 80 };
+                XamlBindingHelper::SetPropertyFromTimeSpan(column, ColumnDefinition::WidthProperty, ticks80);
+                VERIFY_ARE_EQUAL(GridUnitType::Pixel, column->Width.GridUnitType);
+                VERIFY_ARE_EQUAL(80.0, column->Width.Value);
+            });
+        }
+
+        void PropertySystemIntegrationTests::SetPropertyFromBooleanConvertsToEnumAndInt32Properties()
+        {
+            TestCleanupWrapper cleanup;
+
+            RunOnUIThread([]()
+            {
+                auto border = ref new Border();
+                auto textBlock = ref new TextBlock();
+
+                LOG_OUTPUT(L"true is the enum member with value 1 and false the member with value 0.");
+                XamlBindingHelper::SetPropertyFromBoolean(textBlock, TextBlock::FontWeightProperty, true);
+                VERIFY_ARE_EQUAL(1, textBlock->FontWeight.Weight);
+                XamlBindingHelper::SetPropertyFromBoolean(textBlock, TextBlock::FontWeightProperty, false);
+                VERIFY_ARE_EQUAL(0, textBlock->FontWeight.Weight);
+                XamlBindingHelper::SetPropertyFromBoolean(border, UIElement::VisibilityProperty, true);
+                VERIFY_ARE_EQUAL(Visibility::Collapsed, border->Visibility);
+                XamlBindingHelper::SetPropertyFromBoolean(border, UIElement::VisibilityProperty, false);
+                VERIFY_ARE_EQUAL(Visibility::Visible, border->Visibility);
+
+                LOG_OUTPUT(L"true is 1 and false is 0 on an Int32 property.");
+                XamlBindingHelper::SetPropertyFromBoolean(textBlock, TextBlock::CharacterSpacingProperty, true);
+                VERIFY_ARE_EQUAL(1, textBlock->CharacterSpacing);
+                XamlBindingHelper::SetPropertyFromBoolean(textBlock, TextBlock::CharacterSpacingProperty, false);
+                VERIFY_ARE_EQUAL(0, textBlock->CharacterSpacing);
+            });
+        }
+
+        void PropertySystemIntegrationTests::SetPropertyWithMismatchedValueOrOwnerTypeFailsAndKeepsValue()
+        {
+            TestCleanupWrapper cleanup;
+            DisableErrorReportingScopeGuard disableErrorReporting;
+
+            RunOnUIThread([]()
+            {
+                auto brush = ref new SolidColorBrush(Colors::Blue);
+                auto matrixTransform = ref new MatrixTransform();
+                Matrix matrix = matrixTransform->Matrix;
+                matrix.M11 = 2.0;
+                matrix.M22 = 3.0;
+                matrix.OffsetX = 4.0;
+                matrix.OffsetY = 5.0;
+                matrixTransform->Matrix = matrix;
+                auto border = ref new Border();
+                border->Margin = Thickness{ 1, 2, 3, 4 };
+                border->Opacity = 0.5;
+                border->IsHitTestVisible = false;
+                auto textBlock = ref new TextBlock();
+                textBlock->CharacterSpacing = 15;
+
+                auto verifyUnchanged = [&]()
+                {
+                    VERIFY_ARE_EQUAL(Colors::Blue, brush->Color);
+                    Matrix actualMatrix = matrixTransform->Matrix;
+                    VERIFY_ARE_EQUAL(2.0, actualMatrix.M11);
+                    VERIFY_ARE_EQUAL(0.0, actualMatrix.M12);
+                    VERIFY_ARE_EQUAL(0.0, actualMatrix.M21);
+                    VERIFY_ARE_EQUAL(3.0, actualMatrix.M22);
+                    VERIFY_ARE_EQUAL(4.0, actualMatrix.OffsetX);
+                    VERIFY_ARE_EQUAL(5.0, actualMatrix.OffsetY);
+                    VERIFY_ARE_EQUAL((Thickness{ 1, 2, 3, 4 }), border->Margin);
+                    VERIFY_ARE_EQUAL(0.5, border->Opacity);
+                    VERIFY_IS_FALSE(border->IsHitTestVisible);
+                    VERIFY_ARE_EQUAL(15, textBlock->CharacterSpacing);
+                };
+
+                LOG_OUTPUT(L"Values that cannot be converted to the property type fail with E_INVALIDARG.");
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromSingle(brush, SolidColorBrush::ColorProperty, 1.0f); }));
+                TimeSpan oneTick = { 1 };
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromTimeSpan(brush, SolidColorBrush::ColorProperty, oneTick); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromInt32(border, FrameworkElement::MarginProperty, 3); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromBoolean(border, UIElement::OpacityProperty, true); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromSize(border, UIElement::OpacityProperty, Size(1.0f, 2.0f)); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromPoint(border, UIElement::OpacityProperty, Point(1.0f, 2.0f)); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromColor(border, UIElement::OpacityProperty, Colors::Red); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromRect(border, UIElement::OpacityProperty, Rect(1.0f, 2.0f, 3.0f, 4.0f)); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromDouble(border, UIElement::IsHitTestVisibleProperty, 1.0); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromInt64(textBlock, TextBlock::CharacterSpacingProperty, 3LL); }));
+                verifyUnchanged();
+
+                LOG_OUTPUT(L"A Single or Size boxed as an object is not a Matrix, so setting it on MatrixTransform.Matrix fails with E_FAIL.");
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromSingle(matrixTransform, MatrixTransform::MatrixProperty, 1.0f); }));
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromSize(matrixTransform, MatrixTransform::MatrixProperty, Size(1.0f, 2.0f)); }));
+                verifyUnchanged();
+
+                LOG_OUTPUT(L"A property of an unrelated owner type can neither be read nor written (E_UNEXPECTED).");
+                VERIFY_ARE_EQUAL(E_UNEXPECTED, Helpers::CaptureHResult([&]() { border->GetValue(TextBox::TextProperty); }));
+                VERIFY_ARE_EQUAL(E_UNEXPECTED, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromString(border, TextBox::TextProperty, L"x"); }));
+                verifyUnchanged();
+
+                LOG_OUTPUT(L"The same property works on an instance of its owner type.");
+                auto textBox = ref new TextBox();
+                XamlBindingHelper::SetPropertyFromString(textBox, TextBox::TextProperty, L"x");
+                VERIFY_ARE_STRINGS_EQUAL(L"x", safe_cast<Platform::String^>(textBox->GetValue(TextBox::TextProperty))->Data());
+            });
+        }
+
+        void PropertySystemIntegrationTests::StyleSetterValuesOfOtherTypesConvertToTargetProperty()
+        {
+            TestCleanupWrapper cleanup;
+            DisableErrorReportingScopeGuard disableErrorReporting;
+
+            RunOnUIThread([]()
+            {
+                LOG_OUTPUT(L"Enum setter values are converted to Int32 and Boolean target properties.");
+                auto textBlockStyle = ref new Style(TextBlock::typeid);
+                textBlockStyle->Setters->Append(ref new Setter(TextBlock::CharacterSpacingProperty, Visibility::Collapsed));
+                textBlockStyle->Setters->Append(ref new Setter(UIElement::IsHitTestVisibleProperty, Visibility::Visible));
+                auto textBlock = ref new TextBlock();
+                textBlock->Style = textBlockStyle;
+                VERIFY_ARE_EQUAL(1, textBlock->CharacterSpacing);
+                VERIFY_IS_FALSE(textBlock->IsHitTestVisible);
+
+                LOG_OUTPUT(L"Enum and TextRange setter values cannot be converted to a Double property, so the property keeps its default.");
+                auto enumOpacityStyle = ref new Style(Border::typeid);
+                enumOpacityStyle->Setters->Append(ref new Setter(UIElement::OpacityProperty, Visibility::Collapsed));
+                auto enumOpacityBorder = ref new Border();
+                enumOpacityBorder->Style = enumOpacityStyle;
+                VERIFY_ARE_EQUAL(1.0, enumOpacityBorder->Opacity);
+
+                Documents::TextRange textRange = { 1, 2 };
+                auto textRangeOpacityStyle = ref new Style(Border::typeid);
+                textRangeOpacityStyle->Setters->Append(ref new Setter(UIElement::OpacityProperty, textRange));
+                auto textRangeOpacityBorder = ref new Border();
+                textRangeOpacityBorder->Style = textRangeOpacityStyle;
+                VERIFY_ARE_EQUAL(1.0, textRangeOpacityBorder->Opacity);
+
+                LOG_OUTPUT(L"A setter whose value was read for Visibility and that is then retargeted to ManipulationMode applies the same numeric value.");
+                auto retargetedSetter = ref new Setter(UIElement::VisibilityProperty, 1);
+                VERIFY_IS_NOT_NULL(retargetedSetter->Value);
+                retargetedSetter->Property = UIElement::ManipulationModeProperty;
+                auto retargetedStyle = ref new Style(Border::typeid);
+                retargetedStyle->Setters->Append(retargetedSetter);
+                auto retargetedBorder = ref new Border();
+                retargetedBorder->Style = retargetedStyle;
+                VERIFY_ARE_EQUAL(Input::ManipulationModes::TranslateX, retargetedBorder->ManipulationMode);
+                VERIFY_ARE_EQUAL(Visibility::Visible, retargetedBorder->Visibility);
+            });
+        }
+
+        void PropertySystemIntegrationTests::SetValueNullOnValueTypePropertiesKeepsPreviousValue()
+        {
+            TestCleanupWrapper cleanup;
+
+            RunOnUIThread([]()
+            {
+                LOG_OUTPUT(L"A null Point value is ignored.");
+                auto brush = ref new LinearGradientBrush();
+                brush->StartPoint = Point(0.25f, 0.5f);
+                brush->SetValue(LinearGradientBrush::StartPointProperty, nullptr);
+                VERIFY_ARE_EQUAL(0.25f, brush->StartPoint.X);
+                VERIFY_ARE_EQUAL(0.5f, brush->StartPoint.Y);
+
+                LOG_OUTPUT(L"A null Size value is ignored.");
+                auto arc = ref new ArcSegment();
+                arc->Size = Size(10.0f, 20.0f);
+                arc->SetValue(ArcSegment::SizeProperty, nullptr);
+                VERIFY_ARE_EQUAL(10.0f, arc->Size.Width);
+                VERIFY_ARE_EQUAL(20.0f, arc->Size.Height);
+
+                LOG_OUTPUT(L"A null CornerRadius value is ignored.");
+                auto calendarView = ref new CalendarView();
+                calendarView->CalendarItemCornerRadius = CornerRadius{ 3, 4, 5, 6 };
+                calendarView->SetValue(CalendarView::CalendarItemCornerRadiusProperty, nullptr);
+                CornerRadius cornerRadius = calendarView->CalendarItemCornerRadius;
+                VERIFY_ARE_EQUAL(3.0, cornerRadius.TopLeft);
+                VERIFY_ARE_EQUAL(4.0, cornerRadius.TopRight);
+                VERIFY_ARE_EQUAL(5.0, cornerRadius.BottomRight);
+                VERIFY_ARE_EQUAL(6.0, cornerRadius.BottomLeft);
+
+                LOG_OUTPUT(L"A null Duration value reads back as Automatic.");
+                auto animation = ref new DoubleAnimation();
+                TimeSpan twoSeconds = { 20000000 };
+                animation->Duration = DurationHelper::FromTimeSpan(twoSeconds);
+                animation->SetValue(Timeline::DurationProperty, nullptr);
+                VERIFY_ARE_EQUAL(DurationType::Automatic, animation->Duration.Type);
+
+                LOG_OUTPUT(L"Setting a null Duration again is not a change, so no change notification is raised.");
+                auto durationChanges = std::make_shared<int>(0);
+                auto durationToken = animation->RegisterPropertyChangedCallback(
+                    Timeline::DurationProperty,
+                    ref new DependencyPropertyChangedCallback([durationChanges](DependencyObject^, DependencyProperty^)
+                    {
+                        ++(*durationChanges);
+                    }));
+                animation->SetValue(Timeline::DurationProperty, nullptr);
+                animation->UnregisterPropertyChangedCallback(Timeline::DurationProperty, durationToken);
+                VERIFY_ARE_EQUAL(0, *durationChanges);
+                VERIFY_ARE_EQUAL(DurationType::Automatic, animation->Duration.Type);
+
+                LOG_OUTPUT(L"A Setter for a Duration property with a null value reports a null Value.");
+                auto durationSetter = ref new Setter();
+                durationSetter->Property = Timeline::DurationProperty;
+                durationSetter->Value = nullptr;
+                VERIFY_IS_NULL(durationSetter->Value);
+
+                LOG_OUTPUT(L"Setting ControlTemplate.TargetType to a TypeName without a name clears the target type.");
+                auto controlTemplate = ref new ControlTemplate();
+                controlTemplate->TargetType = Button::typeid;
+                VERIFY_ARE_STRINGS_EQUAL(Button::typeid->FullName->Data(), controlTemplate->TargetType.Name->Data());
+                ::Windows::UI::Xaml::Interop::TypeName unnamedType = {};
+                controlTemplate->TargetType = unnamedType;
+                auto clearedTargetTypeName = controlTemplate->TargetType.Name;
+                LOG_OUTPUT(L"Cleared TargetType name: '%s'", clearedTargetTypeName ? clearedTargetTypeName->Data() : L"<null>");
+                VERIFY_IS_TRUE(clearedTargetTypeName == nullptr || clearedTargetTypeName->Length() == 0);
+            });
+        }
+
+        void PropertySystemIntegrationTests::XamlStructValueObjectsUnboxThroughResourcesAndTypedProperties()
+        {
+            TestCleanupWrapper cleanup;
+
+            RunOnUIThread([]()
+            {
+                LOG_OUTPUT(L"An ArcSegment.Size attribute reads back as the parsed Size.");
+                auto path = safe_cast<Shapes::Path^>(XamlReader::Load(
+                    L"<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>"
+                    L"  <Path.Data>"
+                    L"    <PathGeometry>"
+                    L"      <PathFigure StartPoint='0,0'>"
+                    L"        <ArcSegment Point='20,20' Size='10,20' />"
+                    L"      </PathFigure>"
+                    L"    </PathGeometry>"
+                    L"  </Path.Data>"
+                    L"</Path>"));
+                auto geometry = safe_cast<PathGeometry^>(path->Data);
+                VERIFY_ARE_EQUAL(1u, geometry->Figures->Size);
+                VERIFY_ARE_EQUAL(1u, geometry->Figures->GetAt(0)->Segments->Size);
+                auto arc = safe_cast<ArcSegment^>(geometry->Figures->GetAt(0)->Segments->GetAt(0));
+                VERIFY_ARE_EQUAL(10.0f, arc->Size.Width);
+                VERIFY_ARE_EQUAL(20.0f, arc->Size.Height);
+                VERIFY_ARE_EQUAL(20.0f, arc->Point.X);
+                VERIFY_ARE_EQUAL(20.0f, arc->Point.Y);
+
+                LOG_OUTPUT(L"A Matrix resource looked up from a ResourceDictionary unboxes to the parsed Matrix.");
+                auto dictionary = safe_cast<ResourceDictionary^>(XamlReader::Load(
+                    L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <Matrix x:Key='m'>1,2,3,4,5,6</Matrix>"
+                    L"  <Rect x:Key='r'>1,2,3,4</Rect>"
+                    L"  <Size x:Key='s'>10,20</Size>"
+                    L"</ResourceDictionary>"));
+                Matrix matrix = safe_cast<Matrix>(dictionary->Lookup(ref new Platform::String(L"m")));
+                VERIFY_ARE_EQUAL(1.0, matrix.M11);
+                VERIFY_ARE_EQUAL(2.0, matrix.M12);
+                VERIFY_ARE_EQUAL(3.0, matrix.M21);
+                VERIFY_ARE_EQUAL(4.0, matrix.M22);
+                VERIFY_ARE_EQUAL(5.0, matrix.OffsetX);
+                VERIFY_ARE_EQUAL(6.0, matrix.OffsetY);
+
+                LOG_OUTPUT(L"Rect and Size resources unbox to the parsed values.");
+                Rect rect = safe_cast<Rect>(dictionary->Lookup(ref new Platform::String(L"r")));
+                VERIFY_ARE_EQUAL(1.0f, rect.X);
+                VERIFY_ARE_EQUAL(2.0f, rect.Y);
+                VERIFY_ARE_EQUAL(3.0f, rect.Width);
+                VERIFY_ARE_EQUAL(4.0f, rect.Height);
+                Size size = safe_cast<Size>(dictionary->Lookup(ref new Platform::String(L"s")));
+                VERIFY_ARE_EQUAL(10.0f, size.Width);
+                VERIFY_ARE_EQUAL(20.0f, size.Height);
+
+                LOG_OUTPUT(L"A Rect element assigned to an Object property unboxes to the parsed Rect.");
+                auto border = safe_cast<Border^>(XamlReader::Load(
+                    L"<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border.Tag><Rect>5,6,7,8</Rect></Border.Tag></Border>"));
+                Rect tagRect = safe_cast<Rect>(border->Tag);
+                VERIFY_ARE_EQUAL(5.0f, tagRect.X);
+                VERIFY_ARE_EQUAL(6.0f, tagRect.Y);
+                VERIFY_ARE_EQUAL(7.0f, tagRect.Width);
+                VERIFY_ARE_EQUAL(8.0f, tagRect.Height);
+            });
+        }
+
+        void PropertySystemIntegrationTests::XamlThemeResourceOfOtherTypeIsConvertedOrRejected()
+        {
+            TestCleanupWrapper cleanup;
+            DisableErrorReportingScopeGuard disableErrorReporting;
+
+            RunOnUIThread([]()
+            {
+                // XamlReader.Load reports a resource value that cannot be converted to the target property as E_XAMLPARSEFAILED.
+                auto loadGridChild = [](const wchar_t* childMarkup) -> UIElement^
+                {
+                    Platform::String^ markup =
+                        ref new Platform::String(
+                            L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                            L"  <Grid.Resources><x:Double x:Key='d'>5</x:Double><x:String x:Key='s'>abc</x:String><SolidColorBrush x:Key='b' Color='Red' /></Grid.Resources>")
+                        + ref new Platform::String(childMarkup)
+                        + ref new Platform::String(L"</Grid>");
+                    auto grid = safe_cast<Grid^>(XamlReader::Load(markup));
+                    return grid->Children->GetAt(0);
+                };
+
+                LOG_OUTPUT(L"Control: a String ThemeResource on a String property is applied.");
+                auto textBlock = safe_cast<TextBlock^>(loadGridChild(L"<TextBlock Text='{ThemeResource s}' />"));
+                VERIFY_ARE_STRINGS_EQUAL(L"abc", textBlock->Text->Data());
+
+                LOG_OUTPUT(L"A Double ThemeResource on a Thickness property is applied to every side.");
+                auto border = safe_cast<Border^>(loadGridChild(L"<Border Margin='{ThemeResource d}' />"));
+                VERIFY_ARE_EQUAL((Thickness{ 5, 5, 5, 5 }), border->Margin);
+
+                LOG_OUTPUT(L"A Double ThemeResource on a String property and a String ThemeResource on a DateTime property fail to load.");
+                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<TextBlock Text='{ThemeResource d}' />"); }));
+                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<CalendarDatePicker Date='{ThemeResource s}' />"); }));
+
+                LOG_OUTPUT(L"A Brush ThemeResource on a Thickness, CornerRadius or String property fails to load.");
+                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<Border Margin='{ThemeResource b}' />"); }));
+                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<Border CornerRadius='{ThemeResource b}' />"); }));
+                VERIFY_ARE_EQUAL(Helpers::c_xamlParseFailed, Helpers::CaptureHResult([&]() { loadGridChild(L"<TextBlock Text='{ThemeResource b}' />"); }));
+            });
+        }
+
+        void PropertySystemIntegrationTests::SetValueWithUnsetValueClearsAndAssociatedBindingExpressionIsRejected()
+        {
+            TestCleanupWrapper cleanup;
+            DisableErrorReportingScopeGuard disableErrorReporting;
+
+            RunOnUIThread([]()
+            {
+                LOG_OUTPUT(L"SetValue(UnsetValue) on a core property removes the local value.");
+                auto border = ref new Border();
+                border->Width = 100.0;
+                VERIFY_IS_FALSE(border->ReadLocalValue(FrameworkElement::WidthProperty) == DependencyProperty::UnsetValue);
+                border->SetValue(FrameworkElement::WidthProperty, DependencyProperty::UnsetValue);
+                VERIFY_IS_TRUE(border->ReadLocalValue(FrameworkElement::WidthProperty) == DependencyProperty::UnsetValue);
+                VERIFY_IS_TRUE(std::isnan(border->Width));
+
+                LOG_OUTPUT(L"SetValue(UnsetValue) on a custom property reverts to the default value and notifies the change.");
+                auto newValues = std::make_shared<std::vector<double>>();
+                auto dp = DependencyProperty::RegisterAttached(
+                    L"SetValueWithUnsetValueClearsAndAssociatedBindingExpressionIsRejected_DP",
+                    double::typeid,
+                    Border::typeid,
+                    PropertyMetadata::Create(
+                        5.0,
+                        ref new PropertyChangedCallback([newValues](DependencyObject^, DependencyPropertyChangedEventArgs^ e)
+                        {
+                            newValues->push_back(safe_cast<double>(e->NewValue));
+                        })));
+                border->SetValue(dp, 9.0);
+                border->SetValue(dp, DependencyProperty::UnsetValue);
+                VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(newValues->size()));
+                VERIFY_ARE_EQUAL(9.0, (*newValues)[0]);
+                VERIFY_ARE_EQUAL(5.0, (*newValues)[1]);
+                VERIFY_ARE_EQUAL(5.0, safe_cast<double>(border->GetValue(dp)));
+                VERIFY_IS_TRUE(border->ReadLocalValue(dp) == DependencyProperty::UnsetValue);
+
+                LOG_OUTPUT(L"A binding expression that is attached to a property cannot be set as another property's value (E_INVALIDARG).");
+                auto source = ref new TextBlock();
+                auto binding = ref new Binding();
+                binding->Source = L"hello";
+                source->SetBinding(TextBlock::TextProperty, binding);
+                VERIFY_ARE_STRINGS_EQUAL(L"hello", source->Text->Data());
+                auto expression = source->GetBindingExpression(TextBlock::TextProperty);
+                VERIFY_IS_NOT_NULL(expression);
+
+                auto other = ref new TextBlock();
+                other->Text = L"other";
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { other->SetValue(TextBlock::TextProperty, expression); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { source->SetValue(FrameworkElement::TagProperty, expression); }));
+                VERIFY_ARE_STRINGS_EQUAL(L"other", other->Text->Data());
+                VERIFY_IS_NULL(other->GetBindingExpression(TextBlock::TextProperty));
+                VERIFY_IS_NULL(source->Tag);
+                VERIFY_ARE_STRINGS_EQUAL(L"hello", source->Text->Data());
+                VERIFY_IS_TRUE(AreSameObject(expression, source->GetBindingExpression(TextBlock::TextProperty)));
+            });
+        }
+
+        void PropertySystemIntegrationTests::CustomObjectPropertyComparesInt64AndUInt64BoxesByValue()
+        {
+            TestCleanupWrapper cleanup;
+
+            RunOnUIThread([]()
+            {
+                auto changeCount = std::make_shared<int>(0);
+                auto dp = DependencyProperty::RegisterAttached(
+                    L"CustomObjectPropertyComparesInt64AndUInt64BoxesByValue_DP",
+                    Platform::Object::typeid,
+                    Border::typeid,
+                    PropertyMetadata::Create(
+                        (Platform::Object^)nullptr,
+                        ref new PropertyChangedCallback([changeCount](DependencyObject^, DependencyPropertyChangedEventArgs^)
+                        {
+                            ++(*changeCount);
+                        })));
+
+                auto border = ref new Border();
+
+                LOG_OUTPUT(L"A new Int64 box with the same value is not a change; a different value is.");
+                border->SetValue(dp, PropertyValue::CreateInt64(5000000000LL));
+                VERIFY_ARE_EQUAL(1, *changeCount);
+                border->SetValue(dp, PropertyValue::CreateInt64(5000000000LL));
+                VERIFY_ARE_EQUAL(1, *changeCount);
+                border->SetValue(dp, PropertyValue::CreateInt64(-6LL));
+                VERIFY_ARE_EQUAL(2, *changeCount);
+                VERIFY_ARE_EQUAL(-6LL, safe_cast<IPropertyValue^>(border->GetValue(dp))->GetInt64());
+
+                LOG_OUTPUT(L"The same holds for UInt64 boxes.");
+                border->SetValue(dp, PropertyValue::CreateUInt64(7000000000ULL));
+                VERIFY_ARE_EQUAL(3, *changeCount);
+                border->SetValue(dp, PropertyValue::CreateUInt64(7000000000ULL));
+                VERIFY_ARE_EQUAL(3, *changeCount);
+                border->SetValue(dp, PropertyValue::CreateUInt64(8ULL));
+                VERIFY_ARE_EQUAL(4, *changeCount);
+                VERIFY_ARE_EQUAL(8ULL, safe_cast<IPropertyValue^>(border->GetValue(dp))->GetUInt64());
+            });
+        }
+
+        void PropertySystemIntegrationTests::LayoutPropertySettersRejectOutOfRangeValues()
+        {
+            TestCleanupWrapper cleanup;
+            DisableErrorReportingScopeGuard disableErrorReporting;
+
+            RunOnUIThread([]()
+            {
+                const double infinity = std::numeric_limits<double>::infinity();
+                const double nan = std::numeric_limits<double>::quiet_NaN();
+                auto border = ref new Border();
+                auto textBlock = ref new TextBlock();
+                auto contentControl = ref new ContentControl();
+
+                LOG_OUTPUT(L"Width/Height reject infinite and negative values; 0 and NaN (Auto) are accepted.");
+                border->Width = 100.0;
+                border->Height = 50.0;
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->Width = infinity; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->Width = -1.0; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->Height = -1.0; }));
+                VERIFY_ARE_EQUAL(100.0, border->Width);
+                VERIFY_ARE_EQUAL(50.0, border->Height);
+                border->Width = 0.0;
+                VERIFY_ARE_EQUAL(0.0, border->Width);
+                border->Width = nan;
+                VERIFY_IS_TRUE(std::isnan(border->Width));
+
+                LOG_OUTPUT(L"Min/Max sizes reject negative values and NaN; 0 is accepted.");
+                border->MinWidth = 10.0;
+                border->MaxHeight = 200.0;
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->MinWidth = -1.0; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->MaxHeight = nan; }));
+                VERIFY_ARE_EQUAL(10.0, border->MinWidth);
+                VERIFY_ARE_EQUAL(200.0, border->MaxHeight);
+                border->MinWidth = 0.0;
+                VERIFY_ARE_EQUAL(0.0, border->MinWidth);
+
+                LOG_OUTPUT(L"FontSize rejects infinite, zero and NaN values; small positive values are accepted.");
+                textBlock->FontSize = 20.0;
+                contentControl->FontSize = 18.0;
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { textBlock->FontSize = infinity; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { textBlock->FontSize = 0.0; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { contentControl->FontSize = nan; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { contentControl->FontSize = -2.0; }));
+                VERIFY_ARE_EQUAL(20.0, textBlock->FontSize);
+                VERIFY_ARE_EQUAL(18.0, contentControl->FontSize);
+                textBlock->FontSize = 0.5;
+                VERIFY_ARE_EQUAL(0.5, textBlock->FontSize);
+
+                LOG_OUTPUT(L"Grid.Row and Grid.Column reject negative values; 0 is accepted.");
+                Grid::SetRow(border, 2);
+                Grid::SetColumn(border, 3);
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { Grid::SetRow(border, -1); }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { Grid::SetColumn(border, -1); }));
+                VERIFY_ARE_EQUAL(2, Grid::GetRow(border));
+                VERIFY_ARE_EQUAL(3, Grid::GetColumn(border));
+                Grid::SetRow(border, 0);
+                VERIFY_ARE_EQUAL(0, Grid::GetRow(border));
+
+                LOG_OUTPUT(L"Border.BorderThickness and Border.Padding reject a negative side; zero is accepted.");
+                border->BorderThickness = Thickness{ 1, 1, 1, 1 };
+                border->Padding = Thickness{ 2, 2, 2, 2 };
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->BorderThickness = Thickness{ -1, 0, 0, 0 }; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->Padding = Thickness{ 0, -2, 0, 0 }; }));
+                VERIFY_ARE_EQUAL((Thickness{ 1, 1, 1, 1 }), border->BorderThickness);
+                VERIFY_ARE_EQUAL((Thickness{ 2, 2, 2, 2 }), border->Padding);
+                border->BorderThickness = Thickness{ 0, 0, 0, 0 };
+                VERIFY_ARE_EQUAL((Thickness{ 0, 0, 0, 0 }), border->BorderThickness);
+
+                LOG_OUTPUT(L"Border.CornerRadius rejects negative and infinite radii; zero is accepted.");
+                border->CornerRadius = CornerRadius{ 3, 3, 3, 3 };
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->CornerRadius = CornerRadius{ -1, 0, 0, 0 }; }));
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { border->CornerRadius = CornerRadius{ 0, 0, infinity, 0 }; }));
+                VERIFY_ARE_EQUAL(3.0, border->CornerRadius.TopLeft);
+                VERIFY_ARE_EQUAL(3.0, border->CornerRadius.BottomRight);
+                border->CornerRadius = CornerRadius{ 0, 0, 0, 0 };
+                VERIFY_ARE_EQUAL(0.0, border->CornerRadius.TopLeft);
+            });
+        }
+
+        void PropertySystemIntegrationTests::DefaultTextForegroundBrushRejectsModification()
+        {
+            TestCleanupWrapper cleanup;
+            DisableErrorReportingScopeGuard disableErrorReporting;
+
+            RunOnUIThread([]()
+            {
+                auto textBlock = ref new TextBlock();
+                auto defaultBrush = dynamic_cast<SolidColorBrush^>(textBlock->Foreground);
+                VERIFY_IS_NOT_NULL(defaultBrush);
+                ::Windows::UI::Color originalColor = defaultBrush->Color;
+                double originalOpacity = defaultBrush->Opacity;
+                VERIFY_ARE_NOT_EQUAL(Colors::Red, originalColor);
+
+                LOG_OUTPUT(L"The shared default foreground brush rejects changes with E_ACCESSDENIED and keeps its values.");
+                VERIFY_ARE_EQUAL(E_ACCESSDENIED, Helpers::CaptureHResult([&]() { defaultBrush->Color = Colors::Red; }));
+                VERIFY_ARE_EQUAL(E_ACCESSDENIED, Helpers::CaptureHResult([&]() { defaultBrush->Opacity = 0.5; }));
+                VERIFY_ARE_EQUAL(originalColor, defaultBrush->Color);
+                VERIFY_ARE_EQUAL(originalOpacity, defaultBrush->Opacity);
+
+                LOG_OUTPUT(L"Another TextBlock still gets the unmodified default brush.");
+                auto otherTextBlock = ref new TextBlock();
+                auto otherBrush = dynamic_cast<SolidColorBrush^>(otherTextBlock->Foreground);
+                VERIFY_IS_NOT_NULL(otherBrush);
+                VERIFY_ARE_EQUAL(originalColor, otherBrush->Color);
+
+                LOG_OUTPUT(L"Assigning a new Foreground brush works and does not affect other TextBlocks.");
+                textBlock->Foreground = ref new SolidColorBrush(Colors::Red);
+                VERIFY_ARE_EQUAL(Colors::Red, safe_cast<SolidColorBrush^>(textBlock->Foreground)->Color);
+                VERIFY_ARE_EQUAL(originalColor, safe_cast<SolidColorBrush^>(otherTextBlock->Foreground)->Color);
+            });
+        }
+
+        void PropertySystemIntegrationTests::ReadLocalValueOnTemplateBoundTemplatePartIsNotUnset()
+        {
+            TestCleanupWrapper cleanup;
+            ContentControl^ contentControl = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                contentControl = safe_cast<ContentControl^>(XamlReader::Load(
+                    L"<ContentControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Background='Red' Width='50' Height='50'>"
+                    L"  <ContentControl.Template>"
+                    L"    <ControlTemplate TargetType='ContentControl'>"
+                    L"      <Border Background='{TemplateBinding Background}' BorderBrush='Blue' />"
+                    L"    </ControlTemplate>"
+                    L"  </ContentControl.Template>"
+                    L"</ContentControl>"));
+                TestServices::WindowHelper->WindowContent = contentControl;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(1, VisualTreeHelper::GetChildrenCount(contentControl));
+                auto part = safe_cast<Border^>(VisualTreeHelper::GetChild(contentControl, 0));
+                VERIFY_IS_TRUE(AreSameObject(contentControl->Background, part->Background));
+
+                LOG_OUTPUT(L"The TemplateBinding-bound Background is reported as a local value.");
+                VERIFY_IS_FALSE(part->ReadLocalValue(Border::BackgroundProperty) == DependencyProperty::UnsetValue);
+
+                LOG_OUTPUT(L"The literal BorderBrush is returned as the local value, and the never-set Padding is UnsetValue.");
+                auto localBorderBrush = part->ReadLocalValue(Border::BorderBrushProperty);
+                VERIFY_IS_TRUE(AreSameObject(part->BorderBrush, localBorderBrush));
+                VERIFY_ARE_EQUAL(Colors::Blue, safe_cast<SolidColorBrush^>(localBorderBrush)->Color);
+                VERIFY_IS_TRUE(part->ReadLocalValue(Border::PaddingProperty) == DependencyProperty::UnsetValue);
+
+                contentControl = nullptr;
+            });
+        }
+
+        void PropertySystemIntegrationTests::TypographyInheritanceFollowsAncestorChangesAndRemoval()
+        {
+            TestCleanupWrapper cleanup;
+
+            RunOnUIThread([]()
+            {
+                auto grandParent = ref new StackPanel();
+                auto parent = ref new StackPanel();
+                auto child = ref new TextBlock();
+                grandParent->Children->Append(parent);
+                parent->Children->Append(child);
+
+                LOG_OUTPUT(L"The child inherits the value set on its grandparent.");
+                Documents::Typography::SetCapitals(grandParent, FontCapitals::SmallCaps);
+                VERIFY_ARE_EQUAL(FontCapitals::SmallCaps, Documents::Typography::GetCapitals(child));
+
+                LOG_OUTPUT(L"After the parent sets its own value, the grandparent keeps its values and the child inherits from the closer parent.");
+                Documents::Typography::SetCapitals(parent, FontCapitals::AllPetiteCaps);
+                VERIFY_ARE_EQUAL(FontCapitals::SmallCaps, Documents::Typography::GetCapitals(grandParent));
+                VERIFY_IS_TRUE(Documents::Typography::GetKerning(grandParent));
+                VERIFY_ARE_EQUAL(FontCapitals::AllPetiteCaps, Documents::Typography::GetCapitals(child));
+                VERIFY_ARE_EQUAL(FontCapitals::AllPetiteCaps, Documents::Typography::GetCapitals(parent));
+
+                LOG_OUTPUT(L"After removal from the parent, the child reports the default value again.");
+                unsigned int index = 0;
+                VERIFY_IS_TRUE(parent->Children->IndexOf(child, &index));
+                parent->Children->RemoveAt(index);
+                VERIFY_ARE_EQUAL(FontCapitals::Normal, Documents::Typography::GetCapitals(child));
+                VERIFY_IS_TRUE(Documents::Typography::GetKerning(child));
+
+                LOG_OUTPUT(L"After re-adding the child, it inherits the parent's value again.");
+                parent->Children->Append(child);
+                VERIFY_ARE_EQUAL(FontCapitals::AllPetiteCaps, Documents::Typography::GetCapitals(child));
+
+                LOG_OUTPUT(L"An element held only by a ResourceDictionary reads default inherited values and can be measured.");
+                auto resources = ref new ResourceDictionary();
+                auto held = ref new Border();
+                held->Width = 30.0;
+                held->Height = 40.0;
+                resources->Insert(ref new Platform::String(L"held"), held);
+                VERIFY_ARE_EQUAL(FontCapitals::Normal, Documents::Typography::GetCapitals(held));
+                VERIFY_ARE_EQUAL(FlowDirection::LeftToRight, held->FlowDirection);
+                held->Measure(Size(100.0f, 100.0f));
+                VERIFY_ARE_EQUAL(30.0f, held->DesiredSize.Width);
+                VERIFY_ARE_EQUAL(40.0f, held->DesiredSize.Height);
+            });
+        }
+
+        void PropertySystemIntegrationTests::FieldPropertiesHandleNullClearAndMismatchedObjects()
+        {
+            TestCleanupWrapper cleanup;
+            DisableErrorReportingScopeGuard disableErrorReporting;
+
+            RunOnUIThread([]()
+            {
+                LOG_OUTPUT(L"SetValue(null) and ClearValue on a String property leave it empty.");
+                auto icon = ref new FontIcon();
+                icon->Glyph = L"A";
+                icon->SetValue(FontIcon::GlyphProperty, nullptr);
+                VERIFY_IS_TRUE(icon->Glyph == nullptr || icon->Glyph->Length() == 0);
+                icon->Glyph = L"B";
+                VERIFY_ARE_STRINGS_EQUAL(L"B", icon->Glyph->Data());
+                icon->ClearValue(FontIcon::GlyphProperty);
+                VERIFY_IS_TRUE(icon->Glyph == nullptr || icon->Glyph->Length() == 0);
+
+                LOG_OUTPUT(L"ClearValue on never-set Duration, RepeatBehavior and KeyTime properties keeps their defaults.");
+                auto animation = ref new DoubleAnimation();
+                animation->ClearValue(Timeline::DurationProperty);
+                animation->ClearValue(Timeline::RepeatBehaviorProperty);
+                VERIFY_ARE_EQUAL(DurationType::Automatic, animation->Duration.Type);
+                VERIFY_ARE_EQUAL(RepeatBehaviorType::Count, animation->RepeatBehavior.Type);
+                VERIFY_ARE_EQUAL(1.0, animation->RepeatBehavior.Count);
+                auto keyFrame = ref new DiscreteObjectKeyFrame();
+                keyFrame->ClearValue(ObjectKeyFrame::KeyTimeProperty);
+                VERIFY_ARE_EQUAL(0LL, keyFrame->KeyTime.TimeSpan.Duration);
+
+                LOG_OUTPUT(L"An object of an unrelated type is rejected with E_FAIL by object and collection properties, which keep their values.");
+                auto background = ref new SolidColorBrush(Colors::Red);
+                auto border = ref new Border();
+                border->Background = background;
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { border->SetValue(Border::BackgroundProperty, ref new RotateTransform()); }));
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromObject(border, Border::BackgroundProperty, ref new RotateTransform()); }));
+                VERIFY_IS_TRUE(AreSameObject(background, border->Background));
+
+                auto scale = ref new ScaleTransform();
+                auto group = ref new TransformGroup();
+                group->Children->Append(scale);
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { group->SetValue(TransformGroup::ChildrenProperty, ref new RotateTransform()); }));
+                VERIFY_ARE_EQUAL(E_FAIL, Helpers::CaptureHResult([&]() { XamlBindingHelper::SetPropertyFromObject(group, TransformGroup::ChildrenProperty, ref new RotateTransform()); }));
+                VERIFY_ARE_EQUAL(1u, group->Children->Size);
+                VERIFY_IS_TRUE(AreSameObject(scale, group->Children->GetAt(0)));
+
+                LOG_OUTPUT(L"An element that already has a parent cannot become the child of another Border (E_INVALIDARG).");
+                auto firstParent = ref new Border();
+                auto secondParent = ref new Border();
+                auto child = ref new TextBlock();
+                firstParent->Child = child;
+                VERIFY_ARE_EQUAL(E_INVALIDARG, Helpers::CaptureHResult([&]() { secondParent->Child = child; }));
+                VERIFY_IS_TRUE(AreSameObject(child, firstParent->Child));
+                VERIFY_IS_NULL(secondParent->Child);
+            });
+        }
+
+        void PropertySystemIntegrationTests::LocalThemeResourceNewerThanAnimatedValueSurvivesAnimationStop()
+        {
+            TestCleanupWrapper cleanup;
+            Grid^ root = nullptr;
+            Border^ target = nullptr;
+            Storyboard^ storyboard = nullptr;
+            SolidColorBrush^ themeBrush = nullptr;
+            SolidColorBrush^ animatedBrush = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                root = safe_cast<Grid^>(XamlReader::Load(
+                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <Grid.Resources>"
+                    L"    <SolidColorBrush x:Key='themeBrush' Color='Green' />"
+                    L"    <SolidColorBrush x:Key='animatedBrush' Color='Red' />"
+                    L"    <Storyboard x:Key='storyboard'>"
+                    L"      <ObjectAnimationUsingKeyFrames Storyboard.TargetName='target' Storyboard.TargetProperty='Background'>"
+                    L"        <DiscreteObjectKeyFrame KeyTime='0' Value='{StaticResource animatedBrush}' />"
+                    L"      </ObjectAnimationUsingKeyFrames>"
+                    L"    </Storyboard>"
+                    L"  </Grid.Resources>"
+                    L"  <Border x:Name='target' Width='50' Height='50' Background='{ThemeResource themeBrush}' />"
+                    L"</Grid>"));
+                target = safe_cast<Border^>(root->FindName(L"target"));
+                storyboard = safe_cast<Storyboard^>(root->Resources->Lookup(L"storyboard"));
+                themeBrush = safe_cast<SolidColorBrush^>(root->Resources->Lookup(L"themeBrush"));
+                animatedBrush = safe_cast<SolidColorBrush^>(root->Resources->Lookup(L"animatedBrush"));
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            bool themeBrushInitially = false;
+            HRESULT beginResult = E_FAIL;
+            RunOnUIThread([&]()
+            {
+                themeBrushInitially = AreSameObject(themeBrush, target->Background);
+                beginResult = Helpers::CaptureHResult([&]() { storyboard->Begin(); });
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_IS_TRUE(themeBrushInitially);
+            VERIFY_ARE_EQUAL(S_OK, beginResult);
+
+            bool animatedApplied = false;
+            bool localWinsAfterStyle = false;
+            RunOnUIThread([&]()
+            {
+                animatedApplied = AreSameObject(animatedBrush, target->Background);
+
+                // Applying a Style that sets Background re-evaluates the property while the animation holds. Which value
+                // wins at this point depends on how the re-evaluation records the local value, so it is only logged.
+                auto style = ref new Style(Border::typeid);
+                style->Setters->Append(ref new Setter(Border::BackgroundProperty, ref new SolidColorBrush(Colors::Blue)));
+                target->Style = style;
+                localWinsAfterStyle = AreSameObject(themeBrush, target->Background);
+
+                storyboard->Stop();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            bool themeBrushAfterStop = false;
+            bool hasLocalValueAfterStop = false;
+            RunOnUIThread([&]()
+            {
+                themeBrushAfterStop = AreSameObject(themeBrush, target->Background);
+                hasLocalValueAfterStop = target->ReadLocalValue(Border::BackgroundProperty) != DependencyProperty::UnsetValue;
+                TestServices::WindowHelper->WindowContent = nullptr;
+                root = nullptr;
+                target = nullptr;
+                storyboard = nullptr;
+            });
+
+            LOG_OUTPUT(L"Animated: %d, local value after Style: %d, theme brush after Stop: %d, local value after Stop: %d",
+                animatedApplied, localWinsAfterStyle, themeBrushAfterStop, hasLocalValueAfterStop);
+            VERIFY_IS_TRUE(animatedApplied);
+            VERIFY_IS_TRUE(themeBrushAfterStop);
+            VERIFY_IS_TRUE(hasLocalValueAfterStop);
+        }
+
+        void PropertySystemIntegrationTests::ReadLocalValueOfAnimatedTimeSpanPropertyReturnsLocalThemeResourceValue()
+        {
+            TestCleanupWrapper cleanup;
+            Grid^ root = nullptr;
+            TimePicker^ picker = nullptr;
+            Storyboard^ storyboard = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                root = safe_cast<Grid^>(XamlReader::Load(
+                    L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <Grid.Resources>"
+                    L"    <x:String x:Key='localTime'>01:02:00</x:String>"
+                    L"    <Storyboard x:Key='storyboard'>"
+                    L"      <ObjectAnimationUsingKeyFrames Storyboard.TargetName='picker' Storyboard.TargetProperty='Time'>"
+                    L"        <DiscreteObjectKeyFrame KeyTime='0' Value='05:06:00' />"
+                    L"      </ObjectAnimationUsingKeyFrames>"
+                    L"    </Storyboard>"
+                    L"  </Grid.Resources>"
+                    L"  <TimePicker x:Name='picker' Time='{ThemeResource localTime}' />"
+                    L"</Grid>"));
+                picker = safe_cast<TimePicker^>(root->FindName(L"picker"));
+                storyboard = safe_cast<Storyboard^>(root->Resources->Lookup(L"storyboard"));
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            const long long oneHourTwoMinutes = 37200000000LL;
+            const long long fiveHoursSixMinutes = 183600000000LL;
+            long long initialTime = 0;
+            HRESULT beginResult = E_FAIL;
+            RunOnUIThread([&]()
+            {
+                initialTime = picker->Time.Duration;
+                beginResult = Helpers::CaptureHResult([&]() { storyboard->Begin(); });
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            long long animatedTime = 0;
+            HRESULT readLocalResult = E_FAIL;
+            long long localTime = 0;
+            RunOnUIThread([&]()
+            {
+                animatedTime = picker->Time.Duration;
+                readLocalResult = Helpers::CaptureHResult([&]()
+                {
+                    localTime = safe_cast<TimeSpan>(picker->ReadLocalValue(TimePicker::TimeProperty)).Duration;
+                });
+
+                storyboard->Stop();
+                TestServices::WindowHelper->WindowContent = nullptr;
+                root = nullptr;
+                picker = nullptr;
+                storyboard = nullptr;
+            });
+
+            LOG_OUTPUT(L"Initial %lld, animated %lld, ReadLocalValue 0x%08X %lld", initialTime, animatedTime, readLocalResult, localTime);
+            LOG_OUTPUT(L"The ThemeResource string sets the time, the animation overrides it, and ReadLocalValue still returns the local value.");
+            VERIFY_ARE_EQUAL(oneHourTwoMinutes, initialTime);
+            VERIFY_ARE_EQUAL(S_OK, beginResult);
+            VERIFY_ARE_EQUAL(fiveHoursSixMinutes, animatedTime);
+            VERIFY_ARE_EQUAL(S_OK, readLocalResult);
+            VERIFY_ARE_EQUAL(oneHourTwoMinutes, localTime);
         }
 
 } } } } } }

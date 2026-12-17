@@ -2037,6 +2037,18 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             projectInfo.ClassToHeaderFileMap = GetClassToHeaderFileMap(); // Populated only for C++ pass 2, otherwise empty.
             projectInfo.AdditionalXamlTypeInfoIncludes = GetAdditionalXamlTypeInfoIncludes();
             projectInfo.IsInputValidationEnabled = TypeExists(KnownTypes.IInputValidationControl, _loadedAssemblies);
+
+            // Union types are only supported by C#, and the code that uses them is only generated in pass 2.
+            if (!IsPass1 && Language.Name == ProgrammingLanguage.CSharp)
+            {
+                projectInfo.UnionTypes = UnionTypeSupport.Create(
+                    _loadedAssemblies,
+                    _localAssembly,
+                    () => LoadAssemblyFromSystemExtraReferences("System.Runtime.dll"),
+                    _loadedNonSystemAssemblies,
+                    projectInfo.IsLibrary);
+            }
+
             return projectInfo;
         }
 

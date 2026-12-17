@@ -2003,11 +2003,71 @@ namespace MUXControlsTestApp
 
                     case TestList.ScaledTouchTest:
                         {
-                            MyWebView2.RenderTransformOrigin = new Windows.Foundation.Point(0, 0);
-                            var scaleTransform = new ScaleTransform { ScaleX = 1.2, ScaleY = 1.2 };
-                            TransformGroup transformGroup = new TransformGroup();
-                            transformGroup.Children.Add(scaleTransform);
-                            MyWebView2.RenderTransform = transformGroup;
+                            // Wait for XAML to commit the RenderTransform and for Chromium to paint and present
+                            // a post-load compositor frame before the test injects its single scaled touch tap.
+                            // Bound all awaits to a single deadline shorter than MITA's 10s waiter and catch
+                            // exceptions so ResultsLogger records any failure instead of emitting "Passed []".
+                            EventHandler<RenderedEventArgs> renderedHandler = null;
+                            using (var readyCts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(6)))
+                            {
+                                try
+                                {
+                                    var renderedTcs = new TaskCompletionSource<bool>();
+                                    renderedHandler = (s, e) =>
+                                    {
+                                        CompositionTarget.Rendered -= renderedHandler;
+                                        renderedTcs.TrySetResult(true);
+                                    };
+                                    CompositionTarget.Rendered += renderedHandler;
+
+                                    MyWebView2.RenderTransformOrigin = new Windows.Foundation.Point(0, 0);
+                                    var scaleTransform = new ScaleTransform { ScaleX = 1.2, ScaleY = 1.2 };
+                                    TransformGroup transformGroup = new TransformGroup();
+                                    transformGroup.Children.Add(scaleTransform);
+                                    MyWebView2.RenderTransform = transformGroup;
+                                    MyWebView2.UpdateLayout();
+
+                                    using (readyCts.Token.Register(() => renderedTcs.TrySetCanceled(readyCts.Token)))
+                                    {
+                                        await renderedTcs.Task;
+                                    }
+
+                                    var coreWebView2 = MyWebView2.CoreWebView2;
+                                    logger.Verify(coreWebView2 != null, $"Test {selectedTest}: CoreWebView2 was null.");
+                                    if (coreWebView2 != null)
+                                    {
+                                        string evalResult = await coreWebView2.CallDevToolsProtocolMethodAsync(
+                                            "Runtime.evaluate",
+                                            "{\"expression\":\"new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))\",\"awaitPromise\":true,\"returnByValue\":true}")
+                                            .AsTask(readyCts.Token);
+                                        logger.Verify(
+                                            !evalResult.Contains("exceptionDetails"),
+                                            $"Test {selectedTest}: Runtime.evaluate failed: {evalResult}");
+
+                                        using (var previewStream = new Windows.Storage.Streams.InMemoryRandomAccessStream())
+                                        {
+                                            await coreWebView2.CapturePreviewAsync(
+                                                CoreWebView2CapturePreviewImageFormat.Png,
+                                                previewStream).AsTask(readyCts.Token);
+                                        }
+                                    }
+                                }
+                                catch (OperationCanceledException)
+                                {
+                                    logger.LogError($"Test {selectedTest}: Timed out waiting for scaled WebView2 render readiness.");
+                                }
+                                catch (Exception ex)
+                                {
+                                    logger.LogError($"Test {selectedTest}: Unexpected exception while preparing scaled WebView2: {ex}");
+                                }
+                                finally
+                                {
+                                    if (renderedHandler != null)
+                                    {
+                                        CompositionTarget.Rendered -= renderedHandler;
+                                    }
+                                }
+                            }
                         }
                         break;
 

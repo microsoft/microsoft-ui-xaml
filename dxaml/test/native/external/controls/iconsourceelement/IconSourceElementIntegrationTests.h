@@ -40,6 +40,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that assigning a SymbolIconSource to an IconSourceElement causes a SymbolIcon to be put into the visual tree.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateIconSourceSetToNullAndBack)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that IconSource can be set to null and then to a new IconSource, which replaces the icon in the visual tree.")
+        END_TEST_METHOD()
+
         //
         // Platform:Desktop
         //

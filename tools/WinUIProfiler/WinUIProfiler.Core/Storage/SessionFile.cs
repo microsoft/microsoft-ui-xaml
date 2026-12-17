@@ -89,6 +89,24 @@ public static partial class SessionFile
         return ReadSession(connection, null).Info;
     }
 
+    internal static (string Id, SessionFileInfo Info) ReadComparisonInfo(string path)
+    {
+        using var connection = Open(path);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var (info, _, _) = ReadSession(connection, transaction);
+        if (info.EndedUtc is null)
+            throw new InvalidDataException($"'{path}' has no recorded end. Stop and save the recording before comparing it.");
+        using var command = Command(connection, transaction,
+            "SELECT SessionId, QpcFrequency, StartQpc FROM SessionInfo");
+        using var reader = command.ExecuteReader();
+        if (!reader.Read() || string.IsNullOrWhiteSpace(reader.GetString(0)))
+            throw new InvalidDataException($"'{path}' has no saved session identity.");
+        if (info.StoredEvents != 0 && (reader.IsDBNull(1) || reader.GetInt64(1) <= 0 || reader.IsDBNull(2)))
+            throw new InvalidDataException($"'{path}' has no recorded clock for measuring elapsed time.");
+        SessionQueries.Report(command, 1);
+        return (reader.GetString(0), info);
+    }
+
     // The recorded process's name, without the counts ReadInfo computes, which scan a large file.
     public static string? ReadProcessName(string path)
     {

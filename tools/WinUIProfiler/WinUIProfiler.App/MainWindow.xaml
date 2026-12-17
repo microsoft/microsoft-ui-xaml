@@ -167,6 +167,13 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="12" Padding="0,8,8,0">
                         <TextBlock x:Name="TraceMetricsNote" x:Uid="TraceMetricsNote" TextWrapping="Wrap" Visibility="Collapsed" />
+                        <StackPanel x:Name="MetricNavigation" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                            <Button x:Name="PreviousMetrics" x:Uid="PreviousMetrics" Click="PreviousMetrics_Click" />
+                            <Button x:Name="NextMetrics" x:Uid="NextMetrics" Click="NextMetrics_Click" />
+                            <Button x:Name="LatestMetrics" x:Uid="LatestMetrics" Click="LatestMetrics_Click" />
+                        </StackPanel>
+                        <TextBlock x:Name="MetricHistoryStatus" x:Uid="MetricHistoryStatus" TextWrapping="Wrap" />
+                        <InfoBar x:Name="MetricReadError" x:Uid="MetricReadError" Severity="Error" IsClosable="False" />
                         <views:MetricChart x:Name="UtilizationChart" />
                         <views:MetricChart x:Name="MemoryChart" />
                         <TextBlock x:Uid="MetricLimitations" TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}" />

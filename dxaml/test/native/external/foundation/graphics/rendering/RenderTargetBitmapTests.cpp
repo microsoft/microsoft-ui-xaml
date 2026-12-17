@@ -2632,4 +2632,82 @@ void RenderTargetBitmapTests::ScrollViewerContentOnPixelGridInternal(float scale
     VERIFY_ARE_EQUAL(0u, mismatchedPixels);
 }
 
+//------------------------------------------------------------------------
+//
+// A red 100x50 Border whose blue child rectangle overflows it to x = 150. Rendered on its own, the bitmap covers the
+// overflow (150x50). Under a parent with a 3D rotation (Transform3D with depth) the bitmap has the Border's layout
+// size, 100x50.
+//
+//------------------------------------------------------------------------
+void RenderTargetBitmapTests::RenderElementInTransform3DSubtreeUsesLayoutSize()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+    Grid^ depthParent = nullptr;
+    Border^ target = nullptr;
+    auto releaseElements = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]()
+            {
+                target = nullptr;
+                depthParent = nullptr;
+            });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Releasing the test objects on the UI thread failed.");
+        }
+    });
+
+    RunOnUIThread([&]()
+    {
+        auto overflow = ref new xaml_shapes::Rectangle();
+        overflow->Width = 50;
+        overflow->Height = 20;
+        overflow->Fill = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+        Canvas::SetLeft(overflow, 100);
+        auto canvas = ref new Canvas();
+        canvas->Children->Append(overflow);
+
+        target = ref new Border();
+        target->Width = 100;
+        target->Height = 50;
+        target->HorizontalAlignment = HorizontalAlignment::Left;
+        target->VerticalAlignment = VerticalAlignment::Top;
+        target->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+        target->Child = canvas;
+
+        depthParent = ref new Grid();
+        depthParent->Width = 300;
+        depthParent->Height = 200;
+        depthParent->Children->Append(target);
+        TestServices::WindowHelper->WindowContent = depthParent;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    LOG_OUTPUT(L"> Without 3D, the bitmap includes the overflowing child.");
+    const uint32_t bluePixel = 0xFF0000FF;
+    CapturedPixels captured = CaptureElementPixels(target, 150.0);
+    VERIFY_ARE_EQUAL(150, captured.pixelWidth);
+    VERIFY_ARE_EQUAL(50, captured.pixelHeight);
+    VERIFY_ARE_EQUAL(c_redPixel, captured.At(50, 40));
+    VERIFY_ARE_EQUAL(bluePixel, captured.At(125, 10));
+
+    LOG_OUTPUT(L"> In a subtree with 3D depth, the bitmap has the layout size.");
+    RunOnUIThread([&]()
+    {
+        auto rotation = ref new Media3D::CompositeTransform3D();
+        rotation->RotationY = 20;
+        depthParent->Transform3D = rotation;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    captured = CaptureElementPixels(target, 100.0);
+    VERIFY_ARE_EQUAL(100, captured.pixelWidth);
+    VERIFY_ARE_EQUAL(50, captured.pixelHeight);
+    VERIFY_ARE_EQUAL(c_redPixel, captured.At(50, 40));
+}
+
 } } } } } }

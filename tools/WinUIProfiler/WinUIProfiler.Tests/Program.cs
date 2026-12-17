@@ -21,6 +21,44 @@ if (args is ["--animation-tests"])
     return;
 }
 
+if (args is ["--run-comparison-tests"])
+{
+    RunComparisonTests.Run();
+    return;
+}
+
+if (args is ["--attribution-tests"])
+{
+    IntervalAttributionTests.Run();
+    return;
+}
+
+if (args is ["--attribution-trace-tests", var attributionEtl, var attributionPid])
+{
+    IntervalAttributionTests.RunTrace(Path.GetFullPath(attributionEtl),
+        int.Parse(attributionPid, System.Globalization.CultureInfo.InvariantCulture));
+    return;
+}
+
+if (args is ["--metric-integration", var metricTarget, var metricPayloads, var metricArtifacts])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Metric integration requires Windows.");
+    await MetricCaptureIntegration.RunAsync(Path.GetFullPath(metricTarget), Path.GetFullPath(metricPayloads), Path.GetFullPath(metricArtifacts));
+    return;
+}
+
+if (args is ["--metric-tests"])
+{
+    await MetricHistoryTests.RunAsync();
+    return;
+}
+
+if (args is ["--capture-limitation-tests"])
+{
+    await CaptureLimitationTests.RunAsync();
+    return;
+}
+
 if (args is ["--latency-tests"])
 {
     LatencyTests.Run();
@@ -135,8 +173,12 @@ if (args is ["--surface-texture-integration", var enabledTrace, var enabledPid, 
 
 LatencyTests.Run();
 AnimationTests.Run();
+await MetricHistoryTests.RunAsync();
+await CaptureLimitationTests.RunAsync();
 
 const long element = 0x1234;
+RunComparisonTests.Run();
+IntervalAttributionTests.Run();
 GpuViewTests.Run();
 DllRecordingTests.Run();
 var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-EventCompatibility-{Guid.NewGuid():N}.sqlite");
