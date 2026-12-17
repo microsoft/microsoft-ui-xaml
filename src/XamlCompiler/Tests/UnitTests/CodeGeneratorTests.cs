@@ -840,6 +840,106 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CodeGenerator_CSharpEnumOptInPreservesMainTextWhenUnsetOrReset()
+        {
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.LoadUserDll);
+            TypeInfoCollector collector = _testHelper.CollectTypes(CommandParameterEnumXaml, schema);
+            var context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest), "CSharpEnumCompatibility");
+            Func<string> generate = () => string.Join(Environment.NewLine,
+                _testHelper.GenerateTypeInfo(false, collector.SchemaInfo, context.ProjectInfo,
+                    new ClassName("MyNamespace.App"), CodeGenLanguage.CSharp)
+                    .Select(pair => pair.Contents));
+
+            // Copied verbatim from 60b11bf5e3's Basic/CSharp/Simple/generated/XamlTypeInfo.g.cs.
+            // Pin CRLF explicitly, including the two trailing spaces inside the method.
+            string expectedMethod = (@"        override public object CreateFromString(string input)
+        {
+            if (BoxedType != null)
+            {
+                return BoxInstance(BoxedType.CreateFromString(input));
+            }
+
+            if (CreateFromStringMethod != null)
+            {
+                return this.CreateFromStringMethod(input);
+            }
+            else if (_enumValues != null)
+            {
+                long value = 0;
+
+                string[] valueParts = input.Split(',');
+
+                foreach (string valuePart in valueParts) " + @"
+                {
+                    object partValue;
+                    long enumFieldValue = 0;
+                    try
+                    {
+                        if (_enumValues.TryGetValue(valuePart.Trim(), out partValue))
+                        {
+                            enumFieldValue = global::System.Convert.ToInt64(partValue);
+                        }
+                        else
+                        {
+                            try
+                            {
+                                enumFieldValue = global::System.Convert.ToInt64(valuePart.Trim());
+                            }
+                            catch( global::System.FormatException )
+                            {
+                                foreach( string key in _enumValues.Keys )
+                                {
+                                    if( string.Compare(valuePart.Trim(), key, global::System.StringComparison.OrdinalIgnoreCase) == 0 )
+                                    {
+                                        if( _enumValues.TryGetValue(key.Trim(), out partValue) )
+                                        {
+                                            enumFieldValue = global::System.Convert.ToInt64(partValue);
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        value |= enumFieldValue; " + @"
+                    }
+                    catch( global::System.FormatException )
+                    {
+                        throw new global::System.ArgumentException(input, FullName);
+                    }
+                }
+
+                return global::System.Convert.ChangeType(value, global::System.Enum.GetUnderlyingType(this.UnderlyingType));
+            }
+            throw new global::System.ArgumentException(input, FullName);
+        }
+").Replace("\r\n", "\n").Replace("\n", "\r\n");
+
+            // Do not set the new property: this is an unchanged project's first generation.
+            string defaultCode = generate();
+            MethodDeclarationSyntax method = CSharpSyntaxTree.ParseText(defaultCode).GetRoot()
+                .DescendantNodes().OfType<ClassDeclarationSyntax>()
+                .Single(type => type.Identifier.ValueText == "XamlUserType")
+                .Members.OfType<MethodDeclarationSyntax>()
+                .Single(member => member.Identifier.ValueText == "CreateFromString");
+            int lineStart = defaultCode.LastIndexOf('\n', method.SpanStart) + 1;
+            int lineEnd = defaultCode.IndexOf('\n', method.Span.End) + 1;
+            Assert.IsTrue(lineEnd > method.Span.End, "The generated method must end with a newline.");
+            Assert.AreEqual(expectedMethod, defaultCode.Substring(lineStart, lineEnd - lineStart),
+                "An unset opt-in must preserve main's exact method text, not just its syntax or behavior.");
+
+            const string legacyReturn = "return global::System.Convert.ChangeType(value, global::System.Enum.GetUnderlyingType(this.UnderlyingType));";
+            const string typedReturn = "return global::System.Enum.ToObject(this.UnderlyingType, global::System.Convert.ChangeType(value, global::System.Enum.GetUnderlyingType(this.UnderlyingType)));";
+            context.ProjectInfo.EnableTypedEnumCreateFromString = true;
+            Assert.AreEqual(defaultCode.Replace(legacyReturn, typedReturn), generate(),
+                "Opting in must change only the enum return expression, without whitespace changes.");
+
+            context.ProjectInfo.EnableTypedEnumCreateFromString = false;
+            Assert.AreEqual(defaultCode, generate(),
+                "Disabling the opt-in after generation must restore every character of the default output.");
+        }
+
+        [TestMethod]
         public void CodeGenerator_CSharpNullableEnumCreateFromStringReturnsEnumValue()
         {
             // A Nullable<MyEnum> user type creates its value through BoxedType.CreateFromString and BoxType<MyEnum>,
@@ -873,6 +973,61 @@ namespace UnitTests
                 catch (System.Reflection.TargetInvocationException e)
                 {
                     Assert.IsInstanceOfType(e.InnerException, typeof(OverflowException), $"typedEnums={typedEnums}");
+                }
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpEnumCreateFromStringPreservesSmallTypeBoundariesAndFlags()
+        {
+            var enumCases = new[]
+            {
+                new { Name = "ByteEnum", UnderlyingType = typeof(byte), Minimum = 0L, Maximum = 255L, BelowMinimum = "-1", AboveMaximum = "300" },
+                new { Name = "ShortEnum", UnderlyingType = typeof(short), Minimum = -32768L, Maximum = 32767L, BelowMinimum = "-32769", AboveMaximum = "32768" },
+                new { Name = "UShortEnum", UnderlyingType = typeof(ushort), Minimum = 0L, Maximum = 65535L, BelowMinimum = "-1", AboveMaximum = "65536" },
+                new { Name = "UIntEnum", UnderlyingType = typeof(uint), Minimum = 0L, Maximum = 4294967295L, BelowMinimum = "-1", AboveMaximum = "4294967296" }
+            };
+
+            foreach (bool typedEnums in new[] { false, true })
+            {
+                string code = GenerateEnumTypeInfo(CommandParameterEnumXaml, "CSharpEnumSmallTypeBoundariesAndFlags", typedEnums);
+                Func<string, string, object> create = CompileGeneratedEnumCreateFromString(code);
+                foreach (var enumCase in enumCases)
+                {
+                    var values = new[]
+                    {
+                        new { Input = enumCase.Minimum.ToString(global::System.Globalization.CultureInfo.InvariantCulture), Expected = enumCase.Minimum },
+                        new { Input = enumCase.Maximum.ToString(global::System.Globalization.CultureInfo.InvariantCulture), Expected = enumCase.Maximum },
+                        new { Input = " \tOne\r\n ", Expected = 1L },
+                        new { Input = "One, Four", Expected = 5L },
+                        new { Input = "One, 8", Expected = 9L },
+                        // Main accepts empty input as zero even without a named zero member.
+                        new { Input = "", Expected = 0L },
+                        new { Input = " \t ", Expected = 0L }
+                    };
+                    foreach (var testCase in values)
+                    {
+                        string message = $"{enumCase.Name}, input=\"{testCase.Input}\", typedEnums={typedEnums}";
+                        object value = create(enumCase.Name, testCase.Input);
+                        Assert.AreEqual(typedEnums ? "Harness." + enumCase.Name : enumCase.UnderlyingType.FullName,
+                            value?.GetType().FullName, message);
+                        Assert.AreEqual(testCase.Expected, Convert.ToInt64(value), message);
+                    }
+
+                    // Range checking precedes enum boxing in both modes; do not silently wrap or truncate.
+                    foreach (string input in new[] { enumCase.BelowMinimum, enumCase.AboveMaximum })
+                    {
+                        string message = $"{enumCase.Name}, input=\"{input}\", typedEnums={typedEnums}";
+                        try
+                        {
+                            object value = create(enumCase.Name, input);
+                            Assert.Fail($"CreateFromString returned {value?.GetType().FullName} {value}: {message}");
+                        }
+                        catch (System.Reflection.TargetInvocationException e)
+                        {
+                            Assert.IsInstanceOfType(e.InnerException, typeof(OverflowException), message);
+                        }
+                    }
                 }
             }
         }
@@ -976,6 +1131,14 @@ namespace Harness
     public enum SByteEnum : sbyte { NegativeOne = -1, One = 1 }
     public enum LongEnum : long { Big = 0x100000000 }
     public enum ULongEnum : ulong { Three = 3, Max = 0xFFFFFFFFFFFFFFFF }
+    [global::System.Flags]
+    public enum ByteEnum : byte { One = 1, Four = 4 }
+    [global::System.Flags]
+    public enum ShortEnum : short { One = 1, Four = 4 }
+    [global::System.Flags]
+    public enum UShortEnum : ushort { One = 1, Four = 4 }
+    [global::System.Flags]
+    public enum UIntEnum : uint { One = 1, Four = 4 }
     public enum ContentAlignment { Right, Left, Vertical }
     public delegate object CreateFromStringMethod(string input);
     public delegate object BoxInstanceMethod(object instance);
