@@ -715,7 +715,7 @@ namespace UnitTests
                     language);
 
                 Match keptField = Regex.Match(code,
-                    @"\bdouble\s+(?<field>(?<obj>obj\d+)LeftDeferredValue)\s*(?:\{\s*\})?\s*;");
+                    @"(?:\bdouble|::default::float64)\s+(?<field>(?<obj>obj\d+)LeftDeferredValue)\s*(?:\{\s*\})?\s*;");
                 Assert.IsTrue(keptField.Success,
                     language + " did not declare a double kept field:" + Environment.NewLine + code);
                 string field = Regex.Escape(keptField.Groups["field"].Value);
