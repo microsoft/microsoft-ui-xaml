@@ -199,6 +199,21 @@ winrt::FlowLayoutAnchorInfo UniformGridLayout::Algorithm_GetAnchorForTargetEleme
     return { -1, NAN };
 }
 
+float UniformGridLayout::Algorithm_GetAnchorMinorOffset(
+    int anchorIndex,
+    const winrt::Size& availableSize,
+    const winrt::VirtualizingLayoutContext& context)
+{
+    const int count = context.ItemCount();
+    if (anchorIndex >= 0 && anchorIndex < count && std::isfinite(Minor(availableSize)))
+    {
+        // Extent minor origin is always 0, so pass an empty Rect to compute the line-relative minor offset.
+        return MinorStart(GetLayoutRectForDataIndex(availableSize, anchorIndex, winrt::Rect{}, context));
+    }
+
+    return 0.0f;
+}
+
 winrt::Rect UniformGridLayout::Algorithm_GetExtent(
     const winrt::Size& availableSize,
     const winrt::VirtualizingLayoutContext& context,

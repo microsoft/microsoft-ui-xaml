@@ -558,6 +558,242 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies repeated distant forward and backward StartBringItemIntoView calls in an ItemsView with UniformGridLayout align the target row/column at the viewport edge without drifting extent or scrolling to the wrong index across vertical, horizontal, justified, and bounded-column layouts.")]
+        public void VerifyStartBringItemIntoViewWithUniformGridLayoutDistantJumps()
+        {
+            void RunScenario(
+                string label,
+                int itemCount,
+                Orientation orientation,
+                UniformGridLayoutItemsStretch stretch,
+                UniformGridLayoutItemsJustification justification,
+                int maxRowsOrColumns,
+                Thickness padding,
+                int[] jumps)
+            {
+                ItemsView itemsView = null;
+                ScrollView scrollView = null;
+                double baselineExtent = 0.0;
+                int itemsPerLine = 0;
+                int pendingCorrelationId = -1;
+                using var scrollCompletedEvent = new AutoResetEvent(false);
+
+                TypedEventHandler<ScrollView, ScrollingBringingIntoViewEventArgs> bringingIntoViewHandler = (sender, args) =>
+                {
+                    pendingCorrelationId = args.CorrelationId;
+                };
+                TypedEventHandler<ScrollView, ScrollingScrollCompletedEventArgs> scrollCompletedHandler = (sender, args) =>
+                {
+                    if (pendingCorrelationId != -1 && args.CorrelationId == pendingCorrelationId)
+                    {
+                        scrollCompletedEvent.Set();
+                    }
+                };
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var layout = new UniformGridLayout()
+                    {
+                        Orientation = orientation,
+                        ItemsStretch = stretch,
+                        ItemsJustification = justification,
+                        MinColumnSpacing = 2,
+                        MinRowSpacing = 2,
+                        MinItemWidth = 160,
+                        MinItemHeight = 160,
+                    };
+                    if (maxRowsOrColumns > 0)
+                    {
+                        layout.MaximumRowsOrColumns = maxRowsOrColumns;
+                    }
+
+                    itemsView = new ItemsView()
+                    {
+                        Width = 1134,
+                        Height = 600,
+                        SelectionMode = ItemsViewSelectionMode.None,
+                        Padding = padding,
+                        Layout = layout,
+                        ItemTemplate = (DataTemplate)XamlReader.Load(
+                            "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+                            "  <ItemContainer>" +
+                            "    <TextBlock Text='{Binding}' HorizontalAlignment='Center' VerticalAlignment='Center'/>" +
+                            "  </ItemContainer>" +
+                            "</DataTemplate>"),
+                        ItemsSource = CreateStringItems(itemCount),
+                    };
+                });
+
+                LoadContent(itemsView, itemsView);
+
+                try
+                {
+                    // UniformGridLayout.Orientation is the line-filling axis, opposite to the scroll axis.
+                    bool isVerticalScroll = (orientation == Orientation.Horizontal);
+                    if (!isVerticalScroll)
+                    {
+                        RunOnUIThread.Execute(() =>
+                        {
+                            scrollView = ItemsViewTestHooks.GetScrollViewPart(itemsView);
+                            Verify.IsNotNull(scrollView, $"{label}: ScrollView part exists");
+                            scrollView.ContentOrientation = ScrollingContentOrientation.Horizontal;
+                        });
+                        IdleSynchronizer.Wait();
+                    }
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        scrollView = ItemsViewTestHooks.GetScrollViewPart(itemsView);
+                        Verify.IsNotNull(scrollView, $"{label}: ScrollView part exists");
+                        scrollView.BringingIntoView += bringingIntoViewHandler;
+                        scrollView.ScrollCompleted += scrollCompletedHandler;
+                        baselineExtent = isVerticalScroll ? scrollView.ExtentHeight : scrollView.ExtentWidth;
+                        Verify.IsGreaterThan(baselineExtent, 10000.0, $"{label}: Baseline extent spans collection");
+
+                        // Derive itemsPerLine from realized line-0 geometry instead of hardcoding a column count.
+                        var repeater = GetItemsRepeater(itemsView);
+                        var firstElem = (FrameworkElement)repeater.TryGetElement(0);
+                        Verify.IsNotNull(firstElem, $"{label}: item 0 is realized");
+                        Point p0 = firstElem.TransformToVisual(scrollView).TransformPoint(new Point(0, 0));
+                        itemsPerLine = 1;
+                        for (int i = 1; i < 32; i++)
+                        {
+                            var elem = repeater.TryGetElement(i) as FrameworkElement;
+                            if (elem == null)
+                            {
+                                break;
+                            }
+                            Point pi = elem.TransformToVisual(scrollView).TransformPoint(new Point(0, 0));
+                            double majorDelta = isVerticalScroll ? Math.Abs(pi.Y - p0.Y) : Math.Abs(pi.X - p0.X);
+                            if (majorDelta > 1.0)
+                            {
+                                break;
+                            }
+                            itemsPerLine++;
+                        }
+                        Verify.IsGreaterThanOrEqual(itemsPerLine, 2, $"{label}: derived itemsPerLine={itemsPerLine}");
+                    });
+
+                    foreach (int targetIndex in jumps)
+                    {
+                        RunOnUIThread.Execute(() =>
+                        {
+                            pendingCorrelationId = -1;
+                            scrollCompletedEvent.Reset();
+                            var options = isVerticalScroll
+                                ? new BringIntoViewOptions() { VerticalAlignmentRatio = 0.0 }
+                                : new BringIntoViewOptions() { HorizontalAlignmentRatio = 0.0 };
+                            itemsView.StartBringItemIntoView(targetIndex, options);
+                        });
+
+                        WaitForEvent($"{label}: Waiting for ScrollView.ScrollCompleted on jump to {targetIndex}", scrollCompletedEvent);
+                        IdleSynchronizer.Wait();
+
+                        RunOnUIThread.Execute(() =>
+                        {
+                            double minorStartRatio = (justification == UniformGridLayoutItemsJustification.Start) ? 0.0 : 0.5;
+                            double minorEndRatio = (justification == UniformGridLayoutItemsJustification.Start) ? 1.0 : 0.5;
+                            double hFirst = isVerticalScroll ? minorStartRatio : 0.0;
+                            double vFirst = isVerticalScroll ? 0.0 : minorStartRatio;
+                            double hLast = isVerticalScroll ? minorEndRatio : 1.0;
+                            double vLast = isVerticalScroll ? 1.0 : minorEndRatio;
+
+                            int firstVisible = -1;
+                            int lastVisible = -1;
+                            Verify.IsTrue(itemsView.TryGetItemIndex(hFirst, vFirst, out firstVisible), $"{label}: TryGetItemIndex(start) after jump to {targetIndex}");
+                            Verify.IsTrue(itemsView.TryGetItemIndex(hLast, vLast, out lastVisible), $"{label}: TryGetItemIndex(end) after jump to {targetIndex}");
+                            double currentExtent = isVerticalScroll ? scrollView.ExtentHeight : scrollView.ExtentWidth;
+                            Log.Comment($"{label} target={targetIndex}: itemsPerLine={itemsPerLine}, first={firstVisible}, last={lastVisible}, extent={currentExtent:F2}");
+
+                            Verify.IsLessThanOrEqual(Math.Abs(currentExtent - baselineExtent), 1.0, $"{label}: extent stays constant on jump to {targetIndex}");
+
+                            var repeater = GetItemsRepeater(itemsView);
+                            var targetElem = repeater.TryGetElement(targetIndex) as FrameworkElement;
+                            Verify.IsNotNull(targetElem, $"{label}: target {targetIndex} container is realized");
+                            Point targetPos = targetElem.TransformToVisual(scrollView).TransformPoint(new Point(0, 0));
+
+                            int expectedLineStart = (targetIndex / itemsPerLine) * itemsPerLine;
+                            var lineStartElem = repeater.TryGetElement(expectedLineStart) as FrameworkElement;
+                            Verify.IsNotNull(lineStartElem, $"{label}: line start {expectedLineStart} is realized");
+                            Point lineStartPos = lineStartElem.TransformToVisual(scrollView).TransformPoint(new Point(0, 0));
+
+                            // Target and its line-start element must share the exact same major coordinate (same row/column),
+                            // and a non-zero column index must sit strictly past its line-start element on the minor axis.
+                            double sameLineMajorDelta = isVerticalScroll
+                                ? Math.Abs(targetPos.Y - lineStartPos.Y)
+                                : Math.Abs(targetPos.X - lineStartPos.X);
+                            Verify.IsLessThanOrEqual(sameLineMajorDelta, 1.0, $"{label}: target {targetIndex} shares major line with {expectedLineStart}");
+
+                            int columnIndex = targetIndex - expectedLineStart;
+                            double minorDelta = isVerticalScroll
+                                ? targetPos.X - lineStartPos.X
+                                : targetPos.Y - lineStartPos.Y;
+                            if (columnIndex == 0)
+                            {
+                                Verify.IsLessThanOrEqual(Math.Abs(minorDelta), 1.0, $"{label}: column-0 target aligns with line start");
+                            }
+                            else
+                            {
+                                Verify.IsGreaterThan(minorDelta, 0.0, $"{label}: mid-line target {targetIndex} (col {columnIndex}) is past line start");
+                            }
+
+                            // For unclamped jumps, the requested line sits at the start edge of the viewport.
+                            if (targetIndex < itemCount - itemsPerLine * 6)
+                            {
+                                if (justification == UniformGridLayoutItemsJustification.Start)
+                                {
+                                    Verify.IsGreaterThanOrEqual(targetIndex, firstVisible, $"{label}: target {targetIndex} >= first {firstVisible}");
+                                    Verify.IsLessThanOrEqual(targetIndex, lastVisible, $"{label}: target {targetIndex} <= last {lastVisible}");
+                                    Verify.AreEqual(expectedLineStart, firstVisible, $"{label}: first visible matches line start for {targetIndex}");
+                                }
+                                else
+                                {
+                                    Verify.IsGreaterThanOrEqual(firstVisible, expectedLineStart, $"{label}: top-center item is on target line");
+                                    Verify.IsLessThan(firstVisible, expectedLineStart + itemsPerLine, $"{label}: top-center item is on target line");
+                                }
+                                double targetMajorEdge = isVerticalScroll ? targetPos.Y : targetPos.X;
+                                Verify.IsLessThanOrEqual(Math.Abs(targetMajorEdge), 1.5, $"{label}: target {targetIndex} aligned to viewport start edge (actual={targetMajorEdge:F2})");
+                            }
+                            else
+                            {
+                                double targetMajorEdge = isVerticalScroll ? targetPos.Y : targetPos.X;
+                                double viewportMajor = isVerticalScroll ? scrollView.ViewportHeight : scrollView.ViewportWidth;
+                                Verify.IsGreaterThanOrEqual(targetMajorEdge, -1.5, $"{label}: clamped target inside viewport start");
+                                Verify.IsLessThanOrEqual(targetMajorEdge, viewportMajor, $"{label}: clamped target inside viewport end");
+                            }
+                        });
+                    }
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (scrollView != null)
+                        {
+                            scrollView.BringingIntoView -= bringingIntoViewHandler;
+                            scrollView.ScrollCompleted -= scrollCompletedHandler;
+                        }
+                        Content = null;
+                    });
+                    IdleSynchronizer.Wait();
+                }
+            }
+
+            RunScenario(
+                "Vertical_Uniform_Start", 20000, Orientation.Horizontal,
+                UniformGridLayoutItemsStretch.Uniform, UniformGridLayoutItemsJustification.Start,
+                0, new Thickness(0, 2, 0, 2), new[] { 5000, 18000, 2500, 19999, 0 });
+            RunScenario(
+                "Vertical_Max5_Center", 5000, Orientation.Horizontal,
+                UniformGridLayoutItemsStretch.None, UniformGridLayoutItemsJustification.Center,
+                5, new Thickness(0, 4, 0, 4), new[] { 1003, 3997, 502 });
+            RunScenario(
+                "Horizontal_Uniform_Start", 5000, Orientation.Vertical,
+                UniformGridLayoutItemsStretch.None, UniformGridLayoutItemsJustification.Start,
+                0, new Thickness(2, 0, 2, 0), new[] { 1003, 3997, 502 });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Calls TryGetItemIndex and StartBringItemIntoView on an ItemsView that has no template parts, and TryGetItemIndex on one templated outside the visual tree, and verifies they fail while the same calls succeed on a loaded ItemsView.")]
         public void VerifyItemsViewApisWithoutTemplateParts()
         {

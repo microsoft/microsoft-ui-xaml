@@ -61,6 +61,7 @@ winrt::Size FlowLayoutAlgorithm::Measure(
         TraceLoggingFloat32(realizationRect.Height, "Height"),
         TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
+    bool anchorWasJustMade = false;
     const auto suggestedAnchorIndex = m_context.get().RecommendedAnchorIndex();
     if (m_elementManager.IsIndexValidInData(suggestedAnchorIndex))
     {
@@ -68,6 +69,7 @@ winrt::Size FlowLayoutAlgorithm::Measure(
         if (!anchorRealized)
         {
             MakeAnchor(m_context.get(), suggestedAnchorIndex, availableSize);
+            anchorWasJustMade = true;
         }
     }
 
@@ -76,7 +78,7 @@ winrt::Size FlowLayoutAlgorithm::Measure(
         m_elementManager.OnBeginMeasure(orientation);
     }
 
-    const int anchorIndex = GetAnchorIndex(availableSize, isWrapping, minItemSpacing, isVirtualizationEnabled, layoutId);
+    const int anchorIndex = GetAnchorIndex(availableSize, isWrapping, minItemSpacing, anchorWasJustMade, isVirtualizationEnabled, layoutId);
     Generate(GenerateDirection::Forward, anchorIndex, availableSize, isWrapping, minItemSpacing, lineSpacing, maxItemsPerLine, isVirtualizationEnabled, layoutId);
     Generate(GenerateDirection::Backward, anchorIndex, availableSize, isWrapping, minItemSpacing, lineSpacing, maxItemsPerLine, isVirtualizationEnabled, layoutId);
     if (isWrapping && IsReflowRequired())
@@ -198,6 +200,7 @@ int FlowLayoutAlgorithm::GetAnchorIndex(
     const winrt::Size& availableSize,
     bool isWrapping,
     double minItemSpacing,
+    bool anchorWasJustMade,
     const bool isVirtualizationEnabled,
     const wstring_view& layoutId)
 {
@@ -251,12 +254,15 @@ int FlowLayoutAlgorithm::GetAnchorIndex(
             if (m_elementManager.IsDataIndexRealized(anchorIndex))
             {
                 const auto anchorBounds = m_elementManager.GetLayoutBoundsForDataIndex(anchorIndex);
-                if (needAnchorColumnReevaluation)
+                if (needAnchorColumnReevaluation || anchorWasJustMade)
                 {
-                    // We were provided a valid anchor, but its position might be incorrect because for example it is in
-                    // the wrong column. We do know that the anchor is the first element in the row, so we can force the minor position
-                    // to start at 0.
-                    anchorPosition = MinorMajorPoint(0, MajorStart(anchorBounds));
+                    // Position the anchor at its delegate-supplied minor column offset (0 for line-start
+                    // anchors such as FlowLayout, or the exact column offset for mid-line grid anchors).
+                    const float minorOffset = m_algorithmCallbacks->Algorithm_GetAnchorMinorOffset(
+                        anchorIndex,
+                        availableSize,
+                        context);
+                    anchorPosition = MinorMajorPoint(minorOffset, MajorStart(anchorBounds));
                 }
                 else
                 {
