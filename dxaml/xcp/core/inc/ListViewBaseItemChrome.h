@@ -813,11 +813,10 @@ private:
         _In_ XRECTF bounds
         );
 
-    // Draws the above-content layer, or only the item's BorderBrush/BorderThickness when controlBorderOnly is true.
+    // Draws the above-content layer
     _Check_return_ HRESULT DrawOverContentLayerNewStyle(
         _In_ IContentRenderer* pContentRenderer,
-        _In_ XRECTF bounds,
-        _In_ bool controlBorderOnly
+        _In_ XRECTF bounds
         );
 
     // Sets/clears content's foreground brush in Common visual states.

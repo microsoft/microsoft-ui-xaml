@@ -392,6 +392,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return none;
         }
 
+        // Must not run on the UI thread. True when pixel (0, 0) of any corner, in physical pixels, is close to (r, g, b).
+        // That pixel lies outside a CornerRadius=4 clip, so a rounded item never paints it.
+        bool AnyOuterCornerHasColor(xaml::UIElement^ item, const std::wstring& label, BYTE r, BYTE g, BYTE b)
+        {
+            auto capture = CaptureElement(item);
+            const double w = capture->width;
+            const double h = capture->height;
+            const struct { const wchar_t* corner; double fx; double fy; } points[] = {
+                { L"top-left", 0.5 / w, 0.5 / h }, { L"top-right", (w - 0.5) / w, 0.5 / h },
+                { L"bottom-left", 0.5 / w, (h - 0.5) / h }, { L"bottom-right", (w - 0.5) / w, (h - 0.5) / h } };
+            bool any = false;
+            for (const auto& point : points)
+            {
+                ::Windows::UI::Color color = {};
+                VERIFY_IS_TRUE(PixelAt(*capture, point.fx, point.fy, &color));
+                LOG_OUTPUT(L"%s: %s outer corner pixel ARGB=(%d,%d,%d,%d)", label.c_str(), point.corner, color.A, color.R, color.G, color.B);
+                any = any || (color.A > 200 && IsCloseTo(color, r, g, b));
+            }
+            return any;
+        }
         // Must not run on the UI thread. Pixel (1, 1) of every corner, in physical pixels: inside a CornerRadius=4 clip
         // and on a continuous rounded 1px outline, but outside the square 1px border the item chrome draws.
         bool AnyInnerCornerHasColor(xaml::UIElement^ item, const std::wstring& label, BYTE r, BYTE g, BYTE b)
@@ -1873,6 +1893,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_TRUE(AllEdgesHaveColor(squareItem, prefix + L" CornerRadius=0", 255, 0, 0, 1.5));
                 VERIFY_IS_TRUE(AllEdgesHaveColor(roundedItem, prefix + L" CornerRadius=4", 255, 0, 0, 1.5));
 
+                // The rounded item's border follows its rounded corners: the outermost corner pixels stay unpainted,
+                // while the square item paints them.
+                VERIFY_IS_TRUE(AnyOuterCornerHasColor(squareItem, prefix + L" CornerRadius=0", 255, 0, 0));
+                VERIFY_IS_FALSE(AnyOuterCornerHasColor(roundedItem, prefix + L" CornerRadius=4", 255, 0, 0));
+
                 // A BorderBrush set at runtime on the rounded item replaces the drawn border.
                 RunOnUIThread([&]() { roundedItem->BorderBrush = Solid(255, 0, 0, 255); });
                 TestServices::WindowHelper->WaitForIdle();
@@ -1911,6 +1936,57 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_TRUE(AllEdgesHaveColor(roundedItem, prefix + L" CornerRadius 4->0", 0, 0, 255, 1.5));
             }
         }
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::GridViewSelectionFrameStaysOnTopOfItemBorder()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+
+        auto list = LoadList(L"GridView", L"SelectionMode='Single'",
+            L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>"
+            L"<Setter Property='BorderBrush' Value='#FFFF0000'/><Setter Property='BorderThickness' Value='3'/>");
+        if (!list)
+        {
+            return;
+        }
+        xaml_primitives::SelectorItem^ item = nullptr;
+        xaml_primitives::ListViewItemPresenter^ presenter = nullptr;
+        RunOnUIThread([&]()
+        {
+            item = ItemAt(list, 0);
+            presenter = PresenterOf(item);
+            if (presenter)
+            {
+                presenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(4);
+                presenter->SelectedBorderThickness = xaml::ThicknessHelper::FromUniformLength(2);
+                presenter->SelectedBorderBrush = Solid(255, 0, 0, 255);
+                presenter->SelectedPointerOverBorderBrush = Solid(255, 0, 255, 0);
+            }
+        });
+        if (!item || !presenter)
+        {
+            return;
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Found by try-to-break: the rounded GridView selection frame is visible on main, and drawing the item border must not hide it.
+        const struct { const wchar_t* state; BYTE r; BYTE g; BYTE b; } steps[] = {
+            { L"Selected", 0, 0, 255 },
+            { L"PointerOverSelected", 0, 255, 0 },
+            { L"Selected", 0, 0, 255 } };
+        for (const auto& step : steps)
+        {
+            GoToState(item, step.state);
+            LOG_OUTPUT(L"%s: expect the 2px selection frame, not the red item border, at every edge midpoint.", step.state);
+            VERIFY_IS_TRUE(AllEdgesHaveColor(item, std::wstring(L"GridView CornerRadius=4, ") + step.state,
+                step.r, step.g, step.b, 1.5));
+        }
+
+        GoToState(item, L"Normal");
+        VERIFY_IS_TRUE(AllEdgesHaveColor(item, L"GridView Normal, item border", 255, 0, 0, 1.5));
+        VERIFY_IS_TRUE(NoEdgeHasColor(item, L"GridView Normal, selected frame removed", 0, 0, 255, 1.5));
+        VERIFY_IS_TRUE(NoEdgeHasColor(item, L"GridView Normal, pointer-over selected frame removed", 0, 255, 0, 1.5));
     }
 
     void ListViewItemChromeCoverageIntegrationTests::RoundedItemPresenterDrawsOnlyItemBorderOverContent()

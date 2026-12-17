@@ -94,6 +94,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"GitHub #6595, at 100% and at 125% right-to-left: a ListView or GridView item's BorderBrush and BorderThickness are drawn along all four edges when the item presenter's CornerRadius is 4 (the default templates' value) and when it is 0; a runtime BorderBrush change, a 1px border, BorderThickness 0, a null BorderBrush and CornerRadius 4->0 are drawn as expected; the inner corner pixels of a 1px border stay empty (continuous rounded outline tracked separately).")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(GridViewSelectionFrameStaysOnTopOfItemBorder)
+            TEST_METHOD_PROPERTY(L"Description", L"For a GridView item whose presenter has CornerRadius 4 and whose item has a 3px BorderBrush, the 2px rounded selection frame stays visible at every edge in Selected and PointerOverSelected, and the item border shows again in Normal.")
+        END_TEST_METHOD()
         BEGIN_TEST_METHOD(RoundedItemPresenterDrawsOnlyItemBorderOverContent)
             TEST_METHOD_PROPERTY(L"Description", L"For a ListView or GridView item whose presenter has CornerRadius 4, the item BorderBrush is drawn while dotted-line focus, the data placeholder fill and the reveal border stay undrawn as on main, and hit-testing at the item's edge and corner is the same with and without a BorderBrush.")
         END_TEST_METHOD()
