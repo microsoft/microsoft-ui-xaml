@@ -594,6 +594,277 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             return new[] { new WeakReference(repeater), new WeakReference(panel) };
         }
 
+        // Scenario: an ItemsRepeater with a NonVirtualizingLayout replaces its ItemsSource, so its elements are recycled
+        //           into the DataTemplate's pool without an owner and removed from its children; then items come back.
+        // Expected (pins main's behavior, not changed by this PR): each element in the pool still references its template
+        //           through OriginTemplate, and the pooled elements are reused for the new items. In an app without a
+        //           .NET garbage collector, DataTemplate -> pool -> element -> DataTemplate is then a cycle; that path is a
+        //           tracked follow-up to GH #10488.
+        // A failure means: the ownerless path changed; update the follow-up and this test together.
+        [TestMethod]
+        [TestProperty("Description", "Pins that elements pooled without an owner keep referencing their DataTemplate and are reused.")]
+        public void VerifyElementsPooledWithoutOwnerKeepTheirTemplate()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var template = (DataTemplate)XamlReader.Load(
+                    "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>");
+                var repeater = new ItemsRepeater()
+                {
+                    ItemTemplate = template,
+                    Layout = new ResetGenerationNonVirtualizingLayout(),
+                    ItemsSource = new string[0]
+                };
+                Content = repeater;
+                Content.UpdateLayout();
+
+                repeater.ItemsSource = new[] { "Old #0", "Old #1", "Old #2" };
+                Content.UpdateLayout();
+                var elements = Enumerable.Range(0, 3).Select(i => repeater.TryGetElement(i)).ToArray();
+                Verify.IsTrue(elements.All(e => e != null), "3 items are realized.");
+                int referencesWithRealizedElements = GetNativeRefCount(template);
+
+                repeater.ItemsSource = new string[0];
+                Content.UpdateLayout();
+                Verify.AreEqual(0, VisualTreeHelper.GetChildrenCount(repeater), "Replacing ItemsSource removed the elements from the repeater.");
+                int referencesWithPooledElements = GetNativeRefCount(template);
+                Log.Comment($"Template references: {referencesWithRealizedElements} with 3 realized elements, {referencesWithPooledElements} with 3 elements pooled without an owner.");
+                Verify.AreEqual(referencesWithRealizedElements, referencesWithPooledElements, "Elements pooled without an owner keep referencing their template, as on main.");
+
+                repeater.ItemsSource = new[] { "New #0", "New #1", "New #2" };
+                Content.UpdateLayout();
+                for (int i = 0; i < 3; i++)
+                {
+                    var element = (TextBlock)repeater.TryGetElement(i);
+                    Verify.IsTrue(elements.Contains(element), $"Item {i} reuses a pooled element.");
+                    Verify.AreEqual("New #" + i, element.Text);
+                }
+
+                Content = null;
+            });
+        }
+
+        // Scenario: a DataTemplateSelector returns a new pair of templates for each generation of items, and an
+        //           ItemsRepeater with a NonVirtualizingLayout replaces its ItemsSource 16 times; GC runs while the repeater
+        //           is still shown.
+        // Expected: the obsolete templates (whose elements are only in their pools, without an owner) are released.
+        // A failure means: the live repeater keeps every obsolete template and its pool alive in a .NET app.
+        //           (Written by the try-to-break review step.)
+        [TestMethod]
+        [TestProperty("Description", "Verifies repeated NonVirtualizingLayout ItemsSource replacements release obsolete selected templates and their ownerless pools while the ItemsRepeater remains alive.")]
+        public void VerifyItemsSourceResetReleasesObsoleteSelectedTemplates()
+        {
+            const int generationCount = 16;
+            const int itemCount = 8;
+            ItemsRepeater repeater = null;
+            ResetGenerationTemplateSelector selector = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    selector = new ResetGenerationTemplateSelector();
+                    selector.UseGeneration(0);
+                    repeater = new ItemsRepeater()
+                    {
+                        Width = 200,
+                        ItemTemplate = selector,
+                        Layout = new ResetGenerationNonVirtualizingLayout()
+                    };
+                    Content = repeater;
+
+                    for (int generation = 0; generation < generationCount; generation++)
+                    {
+                        if (generation != 0)
+                        {
+                            selector.UseGeneration(generation);
+                        }
+                        repeater.ItemsSource = Enumerable.Range(generation * itemCount, itemCount).ToArray();
+                        Content.UpdateLayout();
+
+                        Verify.AreEqual(itemCount, VisualTreeHelper.GetChildrenCount(repeater),
+                            "Replacing the source clears the previous generation's children.");
+                        for (int index = 0; index < itemCount; index++)
+                        {
+                            var element = (TextBlock)repeater.TryGetElement(index);
+                            Verify.IsNotNull(element);
+                            Verify.AreEqual((generation * itemCount + index).ToString(), element.Text);
+                            Verify.AreEqual(generation + (index % 2 == 0 ? ":even" : ":odd"), element.Tag);
+                        }
+                    }
+
+                    Verify.AreEqual(2 * generationCount, selector.TemplateReferences.Count,
+                        "Each generation used two distinct templates; the selector only keeps the current pair.");
+                });
+                IdleSynchronizer.Wait();
+
+                // Keep the repeater and its current selector in use. Every earlier source and
+                // its visual children have been released, and those template pairs can never
+                // be returned by this selector again.
+                for (int i = 0; i < 5; i++)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    IdleSynchronizer.Wait();
+                }
+
+                int obsoleteTemplatesAlive = -1;
+                RunOnUIThread.Execute(() =>
+                {
+                    int obsoleteTemplateCount = selector.TemplateReferences.Count - 2;
+                    obsoleteTemplatesAlive = selector.TemplateReferences
+                        .Take(obsoleteTemplateCount).Count(reference => reference.IsAlive);
+                    Verify.IsTrue(selector.TemplateReferences[obsoleteTemplateCount].IsAlive);
+                    Verify.IsTrue(selector.TemplateReferences[obsoleteTemplateCount + 1].IsAlive);
+                    Verify.AreEqual(((generationCount - 1) * itemCount).ToString(),
+                        ((TextBlock)repeater.TryGetElement(0)).Text,
+                        "The repeater is still displaying the latest source.");
+                    Log.Comment($"Obsolete selected templates alive after {generationCount - 1} source replacements and GC: {obsoleteTemplatesAlive}/{obsoleteTemplateCount}.");
+                });
+
+                Verify.AreEqual(0, obsoleteTemplatesAlive,
+                    "Replacing ItemsSource must not turn a live repeater into an ever-growing cache of obsolete template pairs and their ownerless element pools.");
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    Content = null;
+                    if (repeater != null)
+                    {
+                        repeater.ItemsSource = null;
+                        repeater.ItemTemplate = null;
+                    }
+                    selector?.Dispose();
+                });
+            }
+        }
+
+        private partial class ResetGenerationTemplateSelector : DataTemplateSelector, IDisposable
+        {
+            private DataTemplate evenTemplate;
+            private DataTemplate oddTemplate;
+
+            public ObservableCollection<ResetGenerationTemplateWeakProbe> TemplateReferences { get; }
+                = new ObservableCollection<ResetGenerationTemplateWeakProbe>();
+
+            [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            public void UseGeneration(int generation)
+            {
+                evenTemplate = CreateTemplate(generation, "even");
+                oddTemplate = CreateTemplate(generation, "odd");
+                TemplateReferences.Add(new ResetGenerationTemplateWeakProbe(evenTemplate));
+                TemplateReferences.Add(new ResetGenerationTemplateWeakProbe(oddTemplate));
+            }
+
+            private static DataTemplate CreateTemplate(int generation, string kind)
+            {
+                return (DataTemplate)XamlReader.Load(
+                    "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+                    "<TextBlock Text='{Binding}' Height='20' Tag='" + generation + ":" + kind + "'/>" +
+                    "</DataTemplate>");
+            }
+
+            protected override DataTemplate SelectTemplateCore(object item)
+            {
+                return (int)item % 2 == 0 ? evenTemplate : oddTemplate;
+            }
+
+            public void Dispose()
+            {
+                evenTemplate = null;
+                oddTemplate = null;
+                foreach (var reference in TemplateReferences)
+                {
+                    reference.Dispose();
+                }
+                TemplateReferences.Clear();
+            }
+        }
+
+        private partial class ResetGenerationNonVirtualizingLayout : NonVirtualizingLayout
+        {
+            protected override global::Windows.Foundation.Size MeasureOverride(
+                NonVirtualizingLayoutContext context, global::Windows.Foundation.Size availableSize)
+            {
+                foreach (var child in context.Children)
+                {
+                    child.Measure(new global::Windows.Foundation.Size(200, 20));
+                }
+                return new global::Windows.Foundation.Size(200, 20 * context.Children.Count);
+            }
+
+            protected override global::Windows.Foundation.Size ArrangeOverride(
+                NonVirtualizingLayoutContext context, global::Windows.Foundation.Size finalSize)
+            {
+                double top = 0;
+                foreach (var child in context.Children)
+                {
+                    child.Arrange(new global::Windows.Foundation.Rect(0, top, finalSize.Width, 20));
+                    top += 20;
+                }
+                return finalSize;
+            }
+        }
+
+        // A managed WeakReference could die while its native DataTemplate remains pooled.
+        private partial class ResetGenerationTemplateWeakProbe : IDisposable
+        {
+            private IntPtr weakReference;
+
+            [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+            private delegate int GetWeakReferenceAbi(IntPtr instance, out IntPtr value);
+
+            [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+            private delegate int ResolveWeakReferenceAbi(IntPtr instance, ref Guid iid, out IntPtr value);
+
+            public ResetGenerationTemplateWeakProbe(DataTemplate template)
+            {
+                var iid = new Guid("00000038-0000-0000-C000-000000000046");
+                IntPtr source;
+                Marshal.ThrowExceptionForHR(Marshal.QueryInterface(
+                    ((WinRT.IWinRTObject)template).NativeObject.ThisPtr, ref iid, out source));
+                try
+                {
+                    var getWeakReference = Marshal.GetDelegateForFunctionPointer<GetWeakReferenceAbi>(
+                        Marshal.ReadIntPtr(Marshal.ReadIntPtr(source), 3 * IntPtr.Size));
+                    Marshal.ThrowExceptionForHR(getWeakReference(source, out weakReference));
+                }
+                finally
+                {
+                    Marshal.Release(source);
+                }
+            }
+
+            public bool IsAlive
+            {
+                get
+                {
+                    var iid = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
+                    var resolve = Marshal.GetDelegateForFunctionPointer<ResolveWeakReferenceAbi>(
+                        Marshal.ReadIntPtr(Marshal.ReadIntPtr(weakReference), 3 * IntPtr.Size));
+                    IntPtr value;
+                    Marshal.ThrowExceptionForHR(resolve(weakReference, ref iid, out value));
+                    if (value == IntPtr.Zero)
+                    {
+                        return false;
+                    }
+
+                    Marshal.Release(value);
+                    return true;
+                }
+            }
+
+            public void Dispose()
+            {
+                if (weakReference != IntPtr.Zero)
+                {
+                    Marshal.Release(weakReference);
+                    weakReference = IntPtr.Zero;
+                }
+            }
+        }
+
         // Returns the native reference count of a projected WinRT object.
         private static int GetNativeRefCount(object value)
         {
