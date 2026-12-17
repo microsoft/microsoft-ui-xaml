@@ -1362,7 +1362,13 @@ CListViewBaseItemChrome::RenderLayer(
 
         if (ShouldDrawOverContentLayerHere(layer))
         {
-            IFC_RETURN(DrawOverContentLayerNewStyle(pContentRenderer, bounds));
+            // When the presenter has rounded corners, the post-children walk only asks for this layer so the item's
+            // BorderBrush/BorderThickness is drawn; the rest of the layer is not drawn in that case.
+            // This must match the RequiresCompNodeForRoundedCorners() branch in HWWalk's post-children phase (hwwalk.cpp).
+            const bool controlBorderOnly =
+                layer == ListViewBaseItemChromeLayerPosition_PrimaryChrome_Post && RequiresCompNodeForRoundedCorners();
+
+            IFC_RETURN(DrawOverContentLayerNewStyle(pContentRenderer, bounds, controlBorderOnly));
         }
     }
 
@@ -3458,42 +3464,14 @@ _Check_return_ HRESULT CListViewBaseItemChrome::DrawUnderContentLayerNewStyle(
         IFC_RETURN(DrawRevealBackground(pContentRenderer, controlBorderBounds));
     }
 
-    // For a presenter with rounded corners, HWWalk's post-children phase does not ask for the over-content layer, which
-    // draws the item's BorderBrush/BorderThickness otherwise. Draw that border here, under the children, so the rounded
-    // backplate and selection borders stay on top of it. While dragging, the secondary chrome draws it instead.
-    if (RequiresCompNodeForRoundedCorners() &&
-        ShouldDrawOverContentLayerHere(ListViewBaseItemChromeLayerPosition_PrimaryChrome_Post))
-    {
-        CContentControl* pParentListViewBaseItemNoRef = nullptr;
-
-        IFC_RETURN(GetParentListViewBaseItemNoRef(&pParentListViewBaseItemNoRef));
-
-        if (pParentListViewBaseItemNoRef->m_pBorderBrush)
-        {
-            XTHICKNESS controlBorderThickness = pParentListViewBaseItemNoRef->m_borderThickness;
-
-            if (ShouldUseLayoutRounding())
-            {
-                LayoutRoundHelper(&controlBorderThickness);
-            }
-
-            IFC_RETURN(AddBorder(
-                pContentRenderer,
-                controlBorderBounds,
-                controlBorderThickness,
-                pParentListViewBaseItemNoRef->m_pBorderBrush,
-                this
-                ));
-        }
-    }
-
     return S_OK;
 }
 
 // Draws the above-content layer
 _Check_return_ HRESULT CListViewBaseItemChrome::DrawOverContentLayerNewStyle(
     _In_ IContentRenderer* pContentRenderer,
-    _In_ XRECTF bounds
+    _In_ XRECTF bounds,
+    _In_ bool controlBorderOnly
     )
 {
     XRECTF controlBorderBounds = {};
@@ -3513,7 +3491,7 @@ _Check_return_ HRESULT CListViewBaseItemChrome::DrawOverContentLayerNewStyle(
     controlBorderBounds = bounds;
 
     // Placeholder
-    if (m_visualStates.HasState(DataVirtualizationStates_DataPlaceholder) && m_pPlaceholderBackground)
+    if (!controlBorderOnly && m_visualStates.HasState(DataVirtualizationStates_DataPlaceholder) && m_pPlaceholderBackground)
     {
         IFC_RETURN(AddRectangle(
             pContentRenderer,
@@ -3533,6 +3511,11 @@ _Check_return_ HRESULT CListViewBaseItemChrome::DrawOverContentLayerNewStyle(
             pParentListViewBaseItemNoRef->m_pBorderBrush,
             this
             ));
+    }
+
+    if (controlBorderOnly)
+    {
+        return S_OK;
     }
 
     // Border background
