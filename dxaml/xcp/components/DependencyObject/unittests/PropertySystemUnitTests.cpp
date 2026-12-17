@@ -344,8 +344,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         const XTHICKNESS thickness{ 1, 2, 3, 4 };
         const XCORNERRADIUS radius{ 5, 6, 7, 8 };
 
-        VERIFY_IS_TRUE(XTHICKNESS{} == PropertyValueHelpers::GetStructValue<valueThickness>(*obj, paddingDP.GetIndex()));
-        VERIFY_IS_TRUE(XCORNERRADIUS{} == PropertyValueHelpers::GetStructValue<valueCornerRadius>(*obj, radiusDP.GetIndex()));
+        VERIFY_IS_TRUE(XTHICKNESS{} == PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, paddingDP.GetIndex()));
+        VERIFY_IS_TRUE(XCORNERRADIUS{} == PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, radiusDP.GetIndex()));
 
         CValue value;
         value.SetThickness(new XTHICKNESS(thickness));
@@ -354,27 +354,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&radiusDP, value));
         value.Unset();
 
-        auto thicknessRead = PropertyValueHelpers::GetStructValue<valueThickness>(*obj, paddingDP.GetIndex());
-        const auto radiusRead = PropertyValueHelpers::GetStructValue<valueCornerRadius>(*obj, radiusDP.GetIndex());
+        auto thicknessRead = PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, paddingDP.GetIndex());
+        const auto radiusRead = PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, radiusDP.GetIndex());
         CValue retainedThickness;
         CValue retainedRadius;
         VERIFY_SUCCEEDED(obj->GetValueByIndex(paddingDP.GetIndex(), &retainedThickness));
         VERIFY_SUCCEEDED(obj->GetValueByIndex(radiusDP.GetIndex(), &retainedRadius));
 
         thicknessRead.left = 99;
-        VERIFY_IS_TRUE(thickness == PropertyValueHelpers::GetStructValue<valueThickness>(*obj, paddingDP.GetIndex()));
+        VERIFY_IS_TRUE(thickness == PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, paddingDP.GetIndex()));
         thicknessRead = thickness;
 
         value.SetThickness(new XTHICKNESS{ 9, 10, 11, 12 });
         VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&paddingDP, value));
         value.SetCornerRadius(new XCORNERRADIUS{ 13, 14, 15, 16 });
         VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&radiusDP, value));
-        VERIFY_IS_TRUE(*value.AsCornerRadius() == PropertyValueHelpers::GetStructValue<valueCornerRadius>(*obj, radiusDP.GetIndex()));
+        VERIFY_IS_TRUE(*value.AsCornerRadius() == PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, radiusDP.GetIndex()));
 
         VERIFY_SUCCEEDED(obj->ClearEffectiveValueInSparseStorage(&paddingDP));
         VERIFY_SUCCEEDED(obj->ClearEffectiveValueInSparseStorage(&radiusDP));
-        VERIFY_IS_TRUE(XTHICKNESS{} == PropertyValueHelpers::GetStructValue<valueThickness>(*obj, paddingDP.GetIndex()));
-        VERIFY_IS_TRUE(XCORNERRADIUS{} == PropertyValueHelpers::GetStructValue<valueCornerRadius>(*obj, radiusDP.GetIndex()));
+        VERIFY_IS_TRUE(XTHICKNESS{} == PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, paddingDP.GetIndex()));
+        VERIFY_IS_TRUE(XCORNERRADIUS{} == PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, radiusDP.GetIndex()));
 
         value.SetThickness(new XTHICKNESS{ 17, 18, 19, 20 });
         VERIFY_SUCCEEDED(obj->SetEffectiveValueInSparseStorage(&paddingDP, value));
@@ -411,8 +411,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         };
 
         auto obj = make_xref<StructValueObject>();
-        const auto thickness = PropertyValueHelpers::GetStructValue<valueThickness>(*obj, KnownPropertyIndex::Border_BorderThickness);
-        const auto radius = PropertyValueHelpers::GetStructValue<valueCornerRadius>(*obj, KnownPropertyIndex::Border_CornerRadius);
+        const auto thickness = PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, KnownPropertyIndex::Border_BorderThickness);
+        const auto radius = PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, KnownPropertyIndex::Border_CornerRadius);
         VERIFY_ARE_EQUAL(2u, obj->reads);
         VERIFY_IS_TRUE(thickness == obj->thickness);
         VERIFY_IS_TRUE(radius == obj->radius);
@@ -451,8 +451,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         const auto beforeReads = XcpAllocation::GetAllocationCount();
         for (unsigned i = 0; i < 1000; ++i)
         {
-            thickness = PropertyValueHelpers::GetStructValue<valueThickness>(*obj, paddingDP.GetIndex());
-            radius = PropertyValueHelpers::GetStructValue<valueCornerRadius>(*obj, radiusDP.GetIndex());
+            thickness = PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*obj, paddingDP.GetIndex());
+            radius = PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*obj, radiusDP.GetIndex());
         }
         const auto afterReads = XcpAllocation::GetAllocationCount();
         VERIFY_ARE_EQUAL(beforeReads, afterReads);

@@ -1659,7 +1659,7 @@ XTHICKNESS CGrid::GetBorderThickness() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::Grid_BorderThickness))
     {
-        return PropertyValueHelpers::GetStructValue<valueThickness>(*this, KnownPropertyIndex::Grid_BorderThickness);
+        return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::Grid_BorderThickness);
     }
     else
     {
@@ -1669,14 +1669,14 @@ XTHICKNESS CGrid::GetBorderThickness() const
 
 XTHICKNESS CGrid::GetPadding() const
 {
-    return PropertyValueHelpers::GetStructValue<valueThickness>(*this, KnownPropertyIndex::Grid_Padding);
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::Grid_Padding);
 }
 
 XCORNERRADIUS CGrid::GetCornerRadius() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::Grid_CornerRadius))
     {
-        return PropertyValueHelpers::GetStructValue<valueCornerRadius>(*this, KnownPropertyIndex::Grid_CornerRadius);
+        return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::Grid_CornerRadius);
     }
     else
     {

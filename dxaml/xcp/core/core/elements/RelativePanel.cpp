@@ -138,7 +138,7 @@ XTHICKNESS CRelativePanel::GetBorderThickness() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::RelativePanel_BorderThickness))
     {
-        return PropertyValueHelpers::GetStructValue<valueThickness>(*this, KnownPropertyIndex::RelativePanel_BorderThickness);
+        return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::RelativePanel_BorderThickness);
     }
     else
     {
@@ -149,14 +149,14 @@ XTHICKNESS CRelativePanel::GetBorderThickness() const
 
 XTHICKNESS CRelativePanel::GetPadding() const
 {
-    return PropertyValueHelpers::GetStructValue<valueThickness>(*this, KnownPropertyIndex::RelativePanel_Padding);
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::RelativePanel_Padding);
 }
 
 XCORNERRADIUS CRelativePanel::GetCornerRadius() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::RelativePanel_CornerRadius))
     {
-        return PropertyValueHelpers::GetStructValue<valueCornerRadius>(*this, KnownPropertyIndex::RelativePanel_CornerRadius);
+        return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::RelativePanel_CornerRadius);
     }
     else
     {

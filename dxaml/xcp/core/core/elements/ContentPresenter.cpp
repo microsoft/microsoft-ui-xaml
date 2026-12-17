@@ -1304,17 +1304,17 @@ xref_ptr<CBrush> CContentPresenter::GetBackgroundBrush() const
 
 XTHICKNESS CContentPresenter::GetBorderThickness() const
 {
-    return PropertyValueHelpers::GetStructValue<valueThickness>(*this, KnownPropertyIndex::ContentPresenter_BorderThickness);
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::ContentPresenter_BorderThickness);
 }
 
 XTHICKNESS CContentPresenter::GetPadding() const
 {
-    return PropertyValueHelpers::GetStructValue<valueThickness>(*this, KnownPropertyIndex::ContentPresenter_Padding);
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::ContentPresenter_Padding);
 }
 
 XCORNERRADIUS CContentPresenter::GetCornerRadius() const
 {
-    return PropertyValueHelpers::GetStructValue<valueCornerRadius>(*this, KnownPropertyIndex::ContentPresenter_CornerRadius);
+    return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::ContentPresenter_CornerRadius);
 }
 
 DirectUI::BackgroundSizing CContentPresenter::GetBackgroundSizing() const

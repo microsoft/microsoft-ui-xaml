@@ -498,10 +498,10 @@ xref_ptr<CBrush> CPanel::GetBorderBrush() const
 
 XTHICKNESS CPanel::GetBorderThickness() const
 {
-    return PropertyValueHelpers::GetStructValue<valueThickness>(*this, KnownPropertyIndex::Panel_BorderThicknessProtected);
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::Panel_BorderThicknessProtected);
 }
 
 XCORNERRADIUS CPanel::GetCornerRadius() const
 {
-    return PropertyValueHelpers::GetStructValue<valueCornerRadius>(*this, KnownPropertyIndex::Panel_CornerRadiusProtected);
+    return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::Panel_CornerRadiusProtected);
 }

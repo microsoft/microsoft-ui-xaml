@@ -10,7 +10,7 @@ namespace PropertyValueHelpers
     // Native layout getters need a struct copy, not an owning CValue. Copy it before
     // returning so no address into the sparse table survives a property mutation.
     template <ValueType valueType>
-    typename CValueDetails::ValueTypeInfo<valueType>::Type GetStructValue(
+    typename CValueDetails::ValueTypeInfo<valueType>::Type GetStructValueByIndex(
         const CDependencyObject& object,
         KnownPropertyIndex index)
     {
