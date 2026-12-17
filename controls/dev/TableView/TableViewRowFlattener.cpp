@@ -207,6 +207,12 @@ namespace
         // The type is part of the identity, so 1 and "1" stay distinct groups.
         return winrt::hstring{ L"cvgroup:v" + std::to_wstring(static_cast<int>(type)) + L":" + text };
     }
+
+    // IdentityForKey reads the key's Key property: app code.
+    bool KeyIdentityRunsAppCode(winrt::IInspectable const& key)
+    {
+        return key && !ScalarIdentity(key) && key.try_as<winrt::Microsoft::UI::Xaml::Data::ICustomPropertyProvider>();
+    }
 }
 
 TableViewRowFlattener::TableViewRowFlattener(
@@ -572,6 +578,11 @@ void TableViewRowFlattener::UpdateCore()
     else if (m_kind != Kind::Grouped)
     {
         DetachGroupRows();
+        // A bulk state requested before these rows were grouped (and published): no header is shown yet.
+        if (auto const staged = std::exchange(m_stagedBulkExpansion, std::nullopt))
+        {
+            m_groupExpansion.SetAllExpandedSilently(*staged);
+        }
         AttachGroupRows();
         SetKind(Kind::Grouped, m_groupRowsView.get());
     }
@@ -1227,6 +1238,8 @@ void TableViewRowFlattener::RebuildGroupRows()
         };
         auto slices = ReadGroupSlices(observe);
         revokePrevious.reset();
+        // App code, as the read above. The history and initial states below are computed without any.
+        ReadPendingGroupKeyIdentities();
 
         // A group object shown under another identity before (one of several groups with one key, after an earlier one
         // left) keeps its own expansion. The automation elements of the identity it takes (which named another group)
@@ -1268,6 +1281,7 @@ void TableViewRowFlattener::RebuildGroupRows()
         auto const initialStates = InitialGroupExpansionFor(slices);
         if (!m_rowsPublished)
         {
+            m_privateBuildVersion = m_initialGroupExpansion ? m_initialGroupExpansion->Version : 0;
             m_privateInitialStates.clear();
             m_privateShownGroups.clear();
         }
@@ -1433,16 +1447,95 @@ void TableViewRowFlattener::UpdateGroupHistory(std::vector<GroupSlice> const& sl
     }
 }
 
+bool TableViewRowFlattener::CanApplyInitialGroupExpansion() const noexcept
+{
+    return m_initialGroupExpansion && !m_initialGroupExpansion->Entries.empty() && !m_bulkExpansionRequested;
+}
+
+uint64_t TableViewRowFlattener::AddPendingGroupRequest(PendingGroupRequest::Target names, winrt::IInspectable const& object,
+    std::optional<winrt::hstring> identity, bool isExpanded)
+{
+    PendingGroupRequest request{ ++m_nextPendingGroupRequestId, names, isExpanded, tracker_ref<winrt::IInspectable>{ m_trackerOwner, object },
+        names == PendingGroupRequest::Target::GroupObject ? CanonicalAddress(object) : 0, std::move(identity),
+        tracker_ref<winrt::IInspectable>{ m_trackerOwner } };
+    m_pendingGroupRequests.push_back(std::move(request));
+    return m_pendingGroupRequests.back().Id;
+}
+
+uint64_t TableViewRowFlattener::AddPendingGroupKeyRequest(winrt::IInspectable const& key, bool isExpanded)
+{
+    // Read now unless that runs app code. The identity is then taken from the key itself (kept) or from a scalar.
+    std::optional<winrt::hstring> keyIdentity;
+    if (!KeyIdentityRunsAppCode(key))
+    {
+        keyIdentity = IdentityForKey(key);
+    }
+    return AddPendingGroupRequest(PendingGroupRequest::Target::Key, key, std::move(keyIdentity), isExpanded);
+}
+
+uint64_t TableViewRowFlattener::AddPendingGroupObjectRequest(winrt::IInspectable const& group, bool isExpanded)
+{
+    return AddPendingGroupRequest(PendingGroupRequest::Target::GroupObject, group, std::nullopt, isExpanded);
+}
+
+uint64_t TableViewRowFlattener::AddPendingGroupIdentityRequest(winrt::hstring const& groupIdentity, bool isExpanded)
+{
+    return AddPendingGroupRequest(PendingGroupRequest::Target::GroupIdentity, nullptr, groupIdentity, isExpanded);
+}
+
+void TableViewRowFlattener::RemovePendingGroupRequest(uint64_t id)
+{
+    auto const found = std::find_if(m_pendingGroupRequests.begin(), m_pendingGroupRequests.end(),
+        [id](PendingGroupRequest const& request) { return request.Id == id; });
+    if (found != m_pendingGroupRequests.end())
+    {
+        // Moved out first: the key's final release (app code that can call back in) runs once the list is consistent.
+        auto const removed = std::move(*found);
+        m_pendingGroupRequests.erase(found);
+    }
+}
+
+void TableViewRowFlattener::ReadPendingGroupKeyIdentities()
+{
+    if (!CanApplyInitialGroupExpansion())
+    {
+        return;
+    }
+
+    // A copy: a Key getter is app code, which can add or remove requests.
+    std::vector<std::pair<uint64_t, winrt::IInspectable>> unread;
+    for (auto const& request : m_pendingGroupRequests)
+    {
+        if (request.Names == PendingGroupRequest::Target::Key && !request.Identity)
+        {
+            unread.emplace_back(request.Id, request.Object.get());
+        }
+    }
+    for (auto const& [id, key] : unread)
+    {
+        winrt::IInspectable identityObject{ nullptr };
+        auto keyIdentity = IdentityForKey(key, identityObject);
+        auto const found = std::find_if(m_pendingGroupRequests.begin(), m_pendingGroupRequests.end(),
+            [id](PendingGroupRequest const& request) { return request.Id == id; });
+        if (found != m_pendingGroupRequests.end())
+        {
+            found->Identity = std::move(keyIdentity);
+            found->KeyIdentityObject.set(identityObject);
+        }
+    }
+}
+
 // A key names the first top-level group with it, else the only subgroup with it (as TryResolveGroupForKey). Reads only
-// the slices already read and the current entries: runs no app code.
+// the slices already read, the current entries and the pending requests: runs no app code.
 std::vector<std::optional<bool>> TableViewRowFlattener::InitialGroupExpansionFor(std::vector<GroupSlice> const& slices)
 {
     std::vector<std::optional<bool>> states;
-    auto const entries = m_initialGroupExpansion;
-    if (!entries || entries->empty() || m_bulkExpansionRequested)
+    if (!CanApplyInitialGroupExpansion())
     {
         return states;
     }
+    auto const shared = m_initialGroupExpansion;
+    auto const& entries = shared->Entries;
     states.resize(slices.size());
 
     std::unordered_set<winrt::hstring> topLevelKeys;
@@ -1466,8 +1559,8 @@ std::vector<std::optional<bool>> TableViewRowFlattener::InitialGroupExpansionFor
         {
             continue;
         }
-        auto const entry = entries->find(slice.KeyIdentity);
-        if (entry == entries->end())
+        auto const entry = entries.find(slice.KeyIdentity);
+        if (entry == entries.end())
         {
             continue;
         }
@@ -1477,6 +1570,42 @@ std::vector<std::optional<bool>> TableViewRowFlattener::InitialGroupExpansionFor
         if (matches)
         {
             states[i] = entry->second;
+        }
+    }
+
+    // A request posted out of layout that has not run yet names a group whose header is first shown here: an entry that
+    // disagrees with it does not apply, as the request changes the group right after it runs. The last request made for
+    // a group holds, as when they run. A key names the group its entry does.
+    auto const names = [](PendingGroupRequest const& request, GroupSlice const& slice)
+    {
+        switch (request.Names)
+        {
+        case PendingGroupRequest::Target::Key:
+            return request.Identity == slice.KeyIdentity;
+        case PendingGroupRequest::Target::GroupObject:
+            return request.ObjectAddress != 0 &&
+                (CanonicalAddress(slice.Group) == request.ObjectAddress || CanonicalAddress(slice.InnerGroup) == request.ObjectAddress);
+        default:
+            return request.Identity == slice.Identity;
+        }
+    };
+    for (size_t i = 0; i < slices.size() && !m_pendingGroupRequests.empty(); ++i)
+    {
+        if (!states[i])
+        {
+            continue;
+        }
+        std::optional<bool> requested;
+        for (auto const& request : m_pendingGroupRequests)
+        {
+            if (names(request, slices[i]))
+            {
+                requested = request.IsExpanded;
+            }
+        }
+        if (requested && *requested != *states[i])
+        {
+            states[i].reset();
         }
     }
     return states;
@@ -1589,17 +1718,51 @@ void TableViewRowFlattener::SetAllGroupsExpanded(bool isExpanded)
     }
 }
 
+void TableViewRowFlattener::RequestBulkExpansion(bool isExpanded)
+{
+    MUX_ASSERT(!m_rowsPublished);
+    m_bulkExpansionRequested = true;
+    if (m_groupRowsAttached)
+    {
+        m_stagedBulkExpansion.reset();
+        SetAllGroupsExpanded(isExpanded);
+    }
+    else
+    {
+        m_stagedBulkExpansion = isExpanded;
+    }
+}
+
 void TableViewRowFlattener::PublishRows()
 {
-    if (std::exchange(m_rowsPublished, true))
+    MUX_ASSERT(!m_groupRowsInFlight);
+    if (m_rowsPublished)
     {
         return;
     }
-    for (auto const& [identity, isExpanded] : std::exchange(m_privateInitialStates, {}))
+
+    // App code run after the last build (the previous source's SortDescriptions handler, removed while the adoption
+    // completes) can have changed the entries: the rows are built again, still privately, so the current ones apply.
+    for (int rebuilds = 0; rebuilds < c_maxPublishRebuilds && m_groupRowsAttached && !m_bulkExpansionRequested &&
+        m_initialGroupExpansion && m_initialGroupExpansion->Version != m_privateBuildVersion; ++rebuilds)
+    {
+        RebuildGroupRows();
+    }
+
+    m_rowsPublished = true;
+    // Flat rows: a bulk state requested for them is a no-op, as for published flat rows.
+    m_stagedBulkExpansion.reset();
+    auto const initialStates = std::exchange(m_privateInitialStates, {});
+    auto const shownGroups = std::exchange(m_privateShownGroups, {});
+    if (!m_groupRowsAttached)
+    {
+        return;
+    }
+    for (auto const& [identity, isExpanded] : initialStates)
     {
         m_groupExpansion.SetExpandedSilently(GroupIntentKey(identity), isExpanded);
     }
-    for (auto const& identity : std::exchange(m_privateShownGroups, {}))
+    for (auto const& identity : shownGroups)
     {
         m_seenGroupIdentities.insert(identity);
     }

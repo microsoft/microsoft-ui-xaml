@@ -3137,6 +3137,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Runs after a VectorChanged handler is added (app code in the event's add accessor).
         public Action VectorChangedAdded { get; set; }
 
+        // Runs after a VectorChanged handler is removed (app code in the event's remove accessor).
+        public Action VectorChangedRemoved { get; set; }
+
         public event global::Windows.Foundation.Collections.VectorChangedEventHandler<T> VectorChanged
         {
             add
@@ -3144,7 +3147,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 m_vectorChanged += value;
                 VectorChangedAdded?.Invoke();
             }
-            remove => m_vectorChanged -= value;
+            remove
+            {
+                m_vectorChanged -= value;
+                VectorChangedRemoved?.Invoke();
+            }
         }
 
         public T this[int index]

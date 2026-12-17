@@ -1117,7 +1117,7 @@ private:
     // Reassigned only by AdoptItemsSource.
     std::shared_ptr<TableViewRowFlattener> m_rowFlattener{};
     // The flattener AdoptItemsSource is building (not published yet) while it runs app code, so a bulk request made then
-    // reaches its rows. Restored when that adoption publishes it or returns, so a nested adoption does not keep it.
+    // reaches its rows. Restored when that adoption installs it or returns, so a nested adoption does not keep it.
     std::shared_ptr<TableViewRowFlattener> m_adoptingRowFlattener{};
 
     // SetInitialGroupExpansionByKey's keys, one per key identity. Key is the object the identity's address is taken
@@ -1134,9 +1134,10 @@ private:
         tracker_ref<winrt::IInspectable> Key;
     };
     std::vector<InitialGroupExpansionKey> m_initialGroupExpansionKeys;
-    // The entries by key identity. Shared with every flattener and edited in place, so a build in progress (while app
-    // code runs during an ItemsSource adoption) reads the current entries.
-    std::shared_ptr<std::unordered_map<winrt::hstring, bool>> m_initialGroupExpansion{ std::make_shared<std::unordered_map<winrt::hstring, bool>>() };
+    // The entries by key identity. Shared with every flattener and edited in place (Version bumped on every change), so a
+    // build in progress (while app code runs during an ItemsSource adoption) reads the current entries, and an adoption
+    // can tell they changed after its rows were built.
+    std::shared_ptr<TableViewRowFlattener::InitialGroupExpansionEntries> m_initialGroupExpansion{ std::make_shared<TableViewRowFlattener::InitialGroupExpansionEntries>() };
 
     // The view's shaping, when it has any; a header sort writes to it (SortDescriptions, or CustomSort for a
     // CustomSortComparer column). Null for a view that cannot be sorted this way (an app's own ICollectionView,

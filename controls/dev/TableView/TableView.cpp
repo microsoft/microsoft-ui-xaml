@@ -2163,7 +2163,7 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
     }
 
     std::shared_ptr<TableViewRowFlattener> flattener;
-    // Until this adoption publishes its flattener (or a nested one replaces it), a bulk request made by app code reaches
+    // Until this adoption installs its flattener (or a nested one replaces it), a bulk request made by app code reaches
     // its rows too. Restored on every return, so a nested adoption does not keep it.
     auto const previousAdopting = m_adoptingRowFlattener;
     auto restoreAdopting = wil::scope_exit([this, previousAdopting]() noexcept { m_adoptingRowFlattener = previousAdopting; });
@@ -2177,7 +2177,7 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
             },
             view);
         // Before the first rows are built, so the first projection honors them. Shared, not copied: entries changed by
-        // app code during Start reach this build.
+        // app code while this adoption runs reach its rows.
         flattener->SetInitialGroupExpansion(m_initialGroupExpansion);
         m_adoptingRowFlattener = flattener;
         flattener->Start();
@@ -2190,7 +2190,7 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
     }
 
     // Revoked through a local before anything is published: the remove accessor is app code, which can set ItemsSource
-    // again, and that adoption then owns the members below.
+    // again, and that adoption then owns the members below. It can also change the initial expansion entries.
     {
         auto previousSortChanged = std::move(m_collectionViewSortChangedRevoker);
         previousSortChanged.revoke();
@@ -2200,17 +2200,23 @@ void TableView::AdoptItemsSource(std::optional<TableSortIntent> sortIntent)
         return;
     }
 
+    if (flattener)
+    {
+        // The rows Start built are this table's rows from now on: their initial states are kept. Built again first if the
+        // entries changed since, which runs app code (the view's groups).
+        flattener->PublishRows();
+        if (adoption != m_itemsSourceAdoption)
+        {
+            return;
+        }
+    }
+
     if (auto const previous = std::exchange(m_rowFlattener, flattener))
     {
         previous->SetRowsChangedHandler(nullptr);
         previous->SetGroupsReassignedHandler(nullptr);
     }
     restoreAdopting.reset();
-    if (flattener)
-    {
-        // The rows Start built (the last of its builds) are this table's rows now: their initial states are kept.
-        flattener->PublishRows();
-    }
     m_internalViewSource.set(internalViewSource);
     m_telemetrySourceKinds = sourceKinds;
     m_collectionViewShaping.set(nullptr);
