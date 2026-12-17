@@ -607,13 +607,15 @@ void ViewportManager::OnOwnerArranged()
     // that axis's layout sequence has settled (even when a header-offset repeater retains
     // m_unshiftableShift); clear history so a later unrelated layout change at the same
     // scroll offset still receives its follow-up measure pass.
+    // Check exact zero because ConsumeAxisPendingShift still invalidates for nonzero shifts
+    // up to PendingViewportShiftTolerance (1 DIP) when EffectiveViewportChanged runs next.
     if (!resetUnshiftable)
     {
-        if (std::abs(m_pendingViewportShift.X) <= PendingViewportShiftTolerance)
+        if (m_pendingViewportShift.X == 0.0f)
         {
             m_lastUnfulfilledViewportShift.X = 0.0f;
         }
-        if (std::abs(m_pendingViewportShift.Y) <= PendingViewportShiftTolerance)
+        if (m_pendingViewportShift.Y == 0.0f)
         {
             m_lastUnfulfilledViewportShift.Y = 0.0f;
         }
@@ -698,24 +700,44 @@ void ViewportManager::OnLayoutUpdated(winrt::IInspectable const& sender, winrt::
     // that can scroll in the direction where the shift is expected.
     if (m_pendingViewportShift.X != 0.0f || m_pendingViewportShift.Y != 0.0f)
     {
-        const bool xNeedsMeasure = ConsumeAxisPendingShift(m_pendingViewportShift.X, false /*shifted*/, m_lastUnfulfilledViewportShift.X);
-        const bool yNeedsMeasure = ConsumeAxisPendingShift(m_pendingViewportShift.Y, false /*shifted*/, m_lastUnfulfilledViewportShift.Y);
+        const float pendingX = m_pendingViewportShift.X;
+        const float pendingY = m_pendingViewportShift.Y;
+        const bool xNeedsMeasure = ConsumeAxisPendingShift(pendingX, false /*shifted*/, m_lastUnfulfilledViewportShift.X);
+        const bool yNeedsMeasure = ConsumeAxisPendingShift(pendingY, false /*shifted*/, m_lastUnfulfilledViewportShift.Y);
 
-        const float unshiftableDeltaX = xNeedsMeasure ? m_pendingViewportShift.X : 0.0f;
-        const float unshiftableDeltaY = yNeedsMeasure ? m_pendingViewportShift.Y : 0.0f;
+        auto const reconcileSuppressedUnshiftable = [](float current, float suppressedPending) -> float
+        {
+            if (current != 0.0f && suppressedPending != 0.0f && ((current > 0.0f) != (suppressedPending > 0.0f)))
+            {
+                const float combined = current + suppressedPending;
+                return std::abs(combined) <= PendingViewportShiftTolerance ? 0.0f : combined;
+            }
+            return current;
+        };
+
+        const float nextUnshiftableX = xNeedsMeasure
+            ? (m_unshiftableShift.X + pendingX)
+            : reconcileSuppressedUnshiftable(m_unshiftableShift.X, pendingX);
+        const float nextUnshiftableY = yNeedsMeasure
+            ? (m_unshiftableShift.Y + pendingY)
+            : reconcileSuppressedUnshiftable(m_unshiftableShift.Y, pendingY);
 
         ResetPendingViewportShift();
         ResetExpectedViewportShift();
+
+        if (nextUnshiftableX != m_unshiftableShift.X || nextUnshiftableY != m_unshiftableShift.Y)
+        {
+            SetUnshiftableShift(nextUnshiftableX, nextUnshiftableY);
+        }
 
         if (xNeedsMeasure || yNeedsMeasure)
         {
             ITEMSREPEATER_TRACE_INFO_DBG(nullptr, TRACE_MSG_METH_STR_STR_FLT_FLT, METH_NAME, this,
                 GetLayoutId().data(), L"Layout Updated with pending shift - invalidating measure",
-                unshiftableDeltaX,
-                unshiftableDeltaY);
+                xNeedsMeasure ? pendingX : 0.0f,
+                yNeedsMeasure ? pendingY : 0.0f);
 
             // Assume this is never going to come.
-            SetUnshiftableShift(m_unshiftableShift.X + unshiftableDeltaX, m_unshiftableShift.Y + unshiftableDeltaY);
             TryInvalidateMeasure();
         }
     }

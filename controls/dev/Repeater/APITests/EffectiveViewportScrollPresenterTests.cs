@@ -1170,6 +1170,151 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies fractional (0.5/1.0 DIP) oscillations, header-offset same-sequence reversal reconciliation, asymmetric shifts (+40/-20), and horizontal X-axis oscillation/settle.")]
+        public void ViewportShiftEdgeCasesBreakCyclesAndPreserveRealizationWindows()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                // 1. Fractional (0.5 DIP) and exact 1.0 DIP oscillations on a stationary viewport must break cleanly.
+                foreach (double delta in new[] { 0.5, 1.0 })
+                {
+                    int measures = 0;
+                    bool flip = false;
+                    var layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            measures++;
+                            if (context.RealizationRect.Height > 0)
+                            {
+                                flip = !flip;
+                                context.LayoutOrigin = flip ? new Point(0, -delta) : new Point(0, 0);
+                            }
+                            return new Size(200, 600);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = repeater };
+                    Content.UpdateLayout();
+                    Verify.IsLessThanOrEqual(measures, 6, $"Stationary +/-{delta} DIP oscillation must break cleanly (observed {measures}).");
+                }
+
+                // 2. Repeater below a 20-DIP header oscillating 0 -> -40 -> 0 in one layout sequence must reconcile
+                //    retained m_unshiftableShift so subsequent measures see realization Y == -20 (not +20).
+                {
+                    int step = 0;
+                    double lastRealizationY = double.NaN;
+                    var layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            lastRealizationY = context.RealizationRect.Y;
+                            if (context.RealizationRect.Height > 0)
+                            {
+                                step++;
+                                context.LayoutOrigin = (step == 2) ? new Point(0, -40) : new Point(0, 0);
+                            }
+                            return new Size(200, 600);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    var nested = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
+                    var panel = new StackPanel();
+                    panel.Children.Add(new Border { Height = 20 });
+                    panel.Children.Add(nested);
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = panel };
+                    Content.UpdateLayout();
+
+                    // Trigger one fresh measure after settling to inspect the effective realization window Y.
+                    nested.InvalidateMeasure();
+                    Content.UpdateLayout();
+                    Verify.IsLessThan(Math.Abs(lastRealizationY - (-20.0)), 1.5,
+                        $"Header-offset repeater must reconcile suppressed unshiftable shift back to Y=-20 (observed {lastRealizationY}).");
+                }
+
+                // 3. Asymmetric reversal (+40 followed by -20) in one sequence must NOT be suppressed.
+                {
+                    int measures = 0;
+                    var origins = new[] { -40.0, -20.0 };
+                    int idx = 0;
+                    var layout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            measures++;
+                            if (context.RealizationRect.Height > 0)
+                            {
+                                double y = origins[Math.Min(idx, origins.Length - 1)];
+                                idx++;
+                                context.LayoutOrigin = new Point(0, y);
+                            }
+                            return new Size(200, 600);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    var repeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = layout };
+                    Content = new ScrollPresenter { Width = 200, Height = 300, Content = repeater };
+                    Content.UpdateLayout();
+                    Verify.IsGreaterThanOrEqual(measures, 4,
+                        $"Asymmetric reversal (+40 then -20) must still run its follow-up measure pass (observed {measures}).");
+                }
+
+                // 4. Horizontal (X-axis) oscillation breaks cleanly and separate settled X shifts both get follow-up measures.
+                {
+                    int oscMeasures = 0;
+                    var oscLayout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            oscMeasures++;
+                            if (context.RealizationRect.Width > 0)
+                            {
+                                context.LayoutOrigin = context.RealizationRect.X >= -10.0
+                                    ? new Point(-27, 0)
+                                    : new Point(0, 0);
+                            }
+                            return new Size(600, 200);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    var oscRepeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = oscLayout };
+                    Content = new ScrollPresenter { Width = 300, Height = 200, Content = oscRepeater };
+                    Content.UpdateLayout();
+                    Verify.IsLessThanOrEqual(oscMeasures, 6, $"Horizontal X-axis oscillation must break cleanly (observed {oscMeasures}).");
+
+                    double targetX = 0;
+                    int xMeasures = 0;
+                    var xLayout = new MockVirtualizingLayout
+                    {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            xMeasures++;
+                            context.LayoutOrigin = new Point(targetX, 0);
+                            return new Size(600, 200);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize,
+                    };
+                    var xRepeater = new ItemsRepeater { HorizontalCacheLength = 0, VerticalCacheLength = 0, Layout = xLayout };
+                    Content = new ScrollPresenter { Width = 300, Height = 200, Content = xRepeater };
+                    Content.UpdateLayout();
+
+                    xMeasures = 0;
+                    targetX = -40;
+                    xRepeater.InvalidateMeasure();
+                    Content.UpdateLayout();
+                    Verify.IsGreaterThanOrEqual(xMeasures, 2, $"Horizontal expand must run follow-up measure (observed {xMeasures}).");
+
+                    xMeasures = 0;
+                    targetX = 0;
+                    xRepeater.InvalidateMeasure();
+                    Content.UpdateLayout();
+                    Verify.IsGreaterThanOrEqual(xMeasures, 2, $"Horizontal collapse after settling must run follow-up measure (observed {xMeasures}).");
+                }
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies removing the first item at VerticalOffset 0 still triggers the follow-up measure pass to fill the viewport.")]
         public void RemovingFirstItemAtTopOfScrollPresenterStillFillsViewport()
         {
