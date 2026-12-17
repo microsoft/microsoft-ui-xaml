@@ -178,6 +178,39 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void FunctionBinding_LeavesCallAsOnMainWhenPathArgumentNeedsConversion()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribePathType(ObjectValue)}'/>", CodeGenLanguage.CSharp);
+
+            // Main calls DescribePathType<object>. Casting the object argument to string would
+            // throw at run time instead.
+            AssertGenerated(code, @"global::System\.String result = this\.dataRoot\.DescribePathType\(p0\);");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_PinsCallWhenPathArgumentHasParameterType()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribePathType(StringProperty)}'/>", CodeGenLanguage.CSharp);
+
+            AssertGenerated(code,
+                @"global::System\.String result = this\.dataRoot\.DescribePathType\(\(global::System\.String\)p0\);");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_PreservesImplicitConversionForObjectParameterGenericOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribeObjectPosition(ConversionValue, StringProperty)}'/>", CodeGenLanguage.CSharp);
+
+            // Main calls the selected overload through the implicit conversion, so the call shows
+            // "implicit". Casting the first argument would use the explicit conversion instead.
+            AssertGenerated(code,
+                @"global::System\.String result = this\.dataRoot\.DescribeObjectPosition\(p0, p1\);");
+        }
+
+        [TestMethod]
         public void FunctionBinding_PreservesImplicitConversionForRefGenericOverload()
         {
             string code = GenerateBindings(
@@ -387,6 +420,18 @@ namespace UnitTests
                 CodeGenLanguage.CSharp);
 
             AssertGenerated(code, @"this\.dataRoot\.SetWithGenericOverload\(\(global::System\.String\)p0\);");
+        }
+
+        [TestMethod]
+        public void BindBack_LeavesCallAsOnMainWhenMemberValueNeedsConversion()
+        {
+            string code = GenerateBindings(
+                "<TextBox Text='{x:Bind Rainbow[1].ToString(), BindBack=SetFromText, Mode=TwoWay}'/>",
+                CodeGenLanguage.CSharp);
+
+            // The string value only converts to TextTarget through a user defined operator, and main
+            // calls SetFromText<string>.
+            AssertGenerated(code, @"this\.dataRoot\.SetFromText\(p0\);");
         }
 
         /// <summary>

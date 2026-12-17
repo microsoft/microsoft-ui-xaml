@@ -190,6 +190,11 @@ namespace LibManagedDll
         public override string DescribeGenericVirtual<T>(T value) { return "override-generic"; }
     }
 
+    public class TextTarget
+    {
+        public static implicit operator TextTarget(string value) { return new TextTarget(); }
+    }
+
     public class ConversionTarget
     {
         public string Value { get; set; }
@@ -351,7 +356,21 @@ namespace LibManagedDll
         public string DescribeLiteralConversion(ConversionTarget value, double number) { return value.Value; }
         public string DescribeLiteralConversion<T>(T value, string text) { return "generic"; }
 
+        // An object path argument can't be passed to the string overload, so main calls the generic one.
+        public object ObjectValue { get; }
+        public string DescribePathType(string value) { return "string"; }
+        public string DescribePathType<T>(T value) { return "generic"; }
+
+        // The generic overload only applies through its object parameter, where the selected overload
+        // is the better conversion.
+        public string DescribeObjectPosition(ConversionTarget value, string text) { return value.Value; }
+        public string DescribeObjectPosition<T>(object value, T text) { return "generic"; }
+
         public ClassWithMoreSpecificOverload MoreSpecificOverloads { get; }
+
+        // BindBack passes the string member value, which only converts implicitly to TextTarget.
+        public void SetFromText(TextTarget value) { }
+        public void SetFromText<T>(T value) { }
 
         public ClassWithPrivateGenericOverload PrivateGenericOverloads { get; }
 
