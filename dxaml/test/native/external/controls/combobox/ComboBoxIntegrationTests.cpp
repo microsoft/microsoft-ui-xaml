@@ -4806,6 +4806,85 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         verifySelection(3, false);
     }
 
+    void ComboBoxIntegrationTests::ValidateEditableCancelAfterClearWhileOpen()
+    {
+        TestCleanupWrapper cleanup;
+        ValidateCancelAfterResetWhileOpenHelper(
+            true /*isEditable*/,
+            [](Platform::Collections::Vector<Platform::String^>^ items) { items->Clear(); });
+    }
+
+    void ComboBoxIntegrationTests::ValidateCancelAfterReplaceAllWithFewerItemsWhileOpen()
+    {
+        TestCleanupWrapper cleanup;
+        ValidateCancelAfterResetWhileOpenHelper(
+            false /*isEditable*/,
+            [](Platform::Collections::Vector<Platform::String^>^ items)
+            {
+                Platform::Array<Platform::String^>^ newItems = ref new Platform::Array<Platform::String^>(3);
+                newItems[0] = L"Other 1";
+                newItems[1] = L"Customer 3";
+                newItems[2] = L"Other 3";
+                items->ReplaceAll(newItems);
+            });
+    }
+
+    // The drop-down is opened (which records index 2 as the cancel-restore index), then the items are reset (Clear or
+    // ReplaceAll). The recorded index no longer refers to the item it was recorded for, so Escape must keep the
+    // selection the ComboBox has after the reset instead of selecting index 2.
+    void ComboBoxIntegrationTests::ValidateCancelAfterResetWhileOpenHelper(
+        bool isEditable,
+        std::function<void(Platform::Collections::Vector<Platform::String^>^)> resetItems)
+    {
+        auto comboBox = SetupBasicComboBoxTest(0, true, isEditable);
+        Platform::Collections::Vector<Platform::String^>^ items = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            items = ref new Platform::Collections::Vector<Platform::String^>();
+            items->Append(L"Customer 1");
+            items->Append(L"Customer 2");
+            items->Append(L"Customer 3");
+            items->Append(L"Customer 4");
+            comboBox->ItemsSource = items;
+            comboBox->SelectedIndex = 2;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
+
+        int indexAfterReset = -1;
+        Platform::String^ itemAfterReset = nullptr;
+
+        LOG_OUTPUT(L"Reset the items while the drop-down remains open.");
+        RunOnUIThread([&]()
+        {
+            resetItems(items);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            indexAfterReset = comboBox->SelectedIndex;
+            itemAfterReset = comboBox->SelectedItem ? comboBox->SelectedItem->ToString() : ref new Platform::String(L"<null>");
+            LOG_OUTPUT(L"After reset: SelectedIndex=%d SelectedItem=%s Count=%d IsDropDownOpen=%d",
+                indexAfterReset, itemAfterReset->Data(), items->Size, comboBox->IsDropDownOpen);
+            VERIFY_IS_TRUE(comboBox->IsDropDownOpen);
+        });
+
+        LOG_OUTPUT(L"Escape must keep the selection from after the reset, not select the recorded pre-reset index 2.");
+        ComboBoxHelper::CloseComboBox(comboBox, ComboBoxHelper::CloseMethod::Keyboard);
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"After Escape: SelectedIndex=%d SelectedItem=%s",
+                comboBox->SelectedIndex, comboBox->SelectedItem ? comboBox->SelectedItem->ToString()->Data() : L"<null>");
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(indexAfterReset, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(itemAfterReset, comboBox->SelectedItem ? comboBox->SelectedItem->ToString() : ref new Platform::String(L"<null>"));
+        });
+    }
+
     void ComboBoxIntegrationTests::ValidateRestoreOnCancelIndexResetOnClose()
     {
         TestCleanupWrapper cleanup;
