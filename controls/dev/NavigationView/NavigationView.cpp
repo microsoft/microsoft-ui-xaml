@@ -1365,13 +1365,29 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
             }();
             winrt::get_self<NavigationViewItem>(nvi)->PropagateDepthToChildren(childDepth);
 
-            SetNavigationViewItemRevokers(nvi);
+            auto item = MenuItemFromContainer(nvi);
 
             // A new or recycled container (e.g. after a PaneDisplayMode switch re-sources the repeaters) doesn't know
-            // whether its item is an ancestor of the selected item, so recompute IsChildSelected from the selection model.
-            UpdateIsChildSelectedForPreparedContainer(nvi);
+            // whether its item is selected or an ancestor of the selected item, so recompute both flags from the
+            // selection model in one pass. Sync IsSelected before hooking revokers so stale state from a recycled item
+            // neither leaks nor fires spurious selection-model updates, while preserving explicit IsSelected bindings.
+            const bool isInMenuTree = IsContainerInMenuItemsTree(nvi);
+            const auto selectionState = isInMenuTree ? ComputePreparedContainerSelectionState(nvi) : PreparedContainerSelectionState{};
 
-            auto item = MenuItemFromContainer(nvi);
+            if (item && item != nvi && isInMenuTree && !nvi.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()))
+            {
+                if (nvi.IsSelected() != selectionState.isSelected)
+                {
+                    nvi.IsSelected(selectionState.isSelected);
+                }
+            }
+
+            SetNavigationViewItemRevokers(nvi);
+
+            if (nvi.IsChildSelected() != selectionState.isChildSelected)
+            {
+                nvi.IsChildSelected(selectionState.isChildSelected);
+            }
 
             if (SelectedItem() == item && IsVisible(nvi))
             {
@@ -2959,36 +2975,38 @@ void NavigationView::UpdateIsChildSelected(const winrt::IndexPath& prevIP, const
     }
 }
 
-void NavigationView::UpdateIsChildSelectedForPreparedContainer(const winrt::NavigationViewItem& nvi)
+NavigationView::PreparedContainerSelectionState NavigationView::ComputePreparedContainerSelectionState(const winrt::NavigationViewItem& nvi)
 {
-    bool isChildSelected = false;
+    PreparedContainerSelectionState state{};
     auto const selectedIndex = m_selectionModel.SelectedIndex();
-    // Only a selection below the top level (block, index, child...) can make an item child-selected. Items nested under a
-    // NavigationViewItem in PaneFooter, PaneHeader, PaneCustomContent or Content aren't in the menu index space.
-    // The model's path can be stale (e.g. SelectedItem was cleared or set to an item outside the menu while the old
-    // selection had no realized container), so only use it while it still resolves to SelectedItem.
+    // Only consider paths that still resolve to SelectedItem: the selection model's path can be stale
+    // (e.g. SelectedItem was cleared or set outside the menu while the old selection had no realized container).
     auto const selectedItem = SelectedItem();
-    if (selectedItem && selectedIndex && selectedIndex.GetSize() > 2 && m_selectionModel.SelectedItem() == selectedItem && IsContainerInMenuItemsTree(nvi))
+    if (selectedItem && selectedIndex && selectedIndex.GetSize() >= 2 && m_selectionModel.SelectedItem() == selectedItem)
     {
         auto const ip = GetIndexPathForContainer(nvi);
-        if (ip.GetSize() >= 2 && ip.GetSize() < selectedIndex.GetSize())
+        if (ip.GetSize() >= 2)
         {
-            isChildSelected = true;
-            for (int i = 0; i < ip.GetSize(); i++)
+            if (ip.CompareTo(selectedIndex) == 0)
             {
-                if (ip.GetAt(i) != selectedIndex.GetAt(i))
+                state.isSelected = true;
+            }
+            else if (ip.GetSize() < selectedIndex.GetSize())
+            {
+                state.isChildSelected = true;
+                for (int i = 0; i < ip.GetSize(); i++)
                 {
-                    isChildSelected = false;
-                    break;
+                    if (ip.GetAt(i) != selectedIndex.GetAt(i))
+                    {
+                        state.isChildSelected = false;
+                        break;
+                    }
                 }
             }
         }
     }
 
-    if (nvi.IsChildSelected() != isChildSelected)
-    {
-        nvi.IsChildSelected(isChildSelected);
-    }
+    return state;
 }
 
 void NavigationView::UpdateIsChildSelectedForIndexPath(const winrt::IndexPath& ip, bool isChildSelected)

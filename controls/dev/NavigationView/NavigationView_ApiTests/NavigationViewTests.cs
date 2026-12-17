@@ -7421,17 +7421,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             WaitForSelectionIndicatorAnimation();
             CheckCollapsedDataBoundParent(navView, topLevelItems, parentCategory, childCategory, "Left, collapsed parent of selected child", failures);
 
-            var isFirstSwitchToTop = true;
             foreach (var mode in new[] { NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left })
             {
                 RunOnUIThread.Execute(() => navView.PaneDisplayMode = mode);
                 WaitForSelectionIndicatorAnimation();
-                // Known gap (pre-existing, verified on main 866ba81a1 + this test): on the first switch to Top after a data-bound child of a collapsed parent
-                // is selected, no pill is shown until the next switch or selection. See the "Known gap" notes in the #9812 PR
-                // (https://github.com/microsoft/microsoft-ui-xaml/pull/12328). IsChildSelected and the hidden child are still checked.
-                var checkPill = !(mode == NavigationViewPaneDisplayMode.Top && isFirstSwitchToTop);
-                isFirstSwitchToTop &= mode != NavigationViewPaneDisplayMode.Top;
-                CheckCollapsedDataBoundParent(navView, topLevelItems, parentCategory, childCategory, $"after switching to {mode}", failures, checkPill);
+                CheckCollapsedDataBoundParent(navView, topLevelItems, parentCategory, childCategory, $"after switching to {mode}", failures);
             }
 
             foreach (var failure in failures)
@@ -7440,6 +7434,141 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             Verify.AreEqual(0, failures.Count, "A collapsed data-bound parent should keep showing the selection indicator for its selected child");
+        }
+
+        [TestMethod]
+        public void VerifyDataBoundSelectedItemIsPreservedAcrossPaneDisplayModeSwitches()
+        {
+            var failures = new List<string>();
+            NavigationView navView = null;
+            ObservableCollection<Category> categories = null;
+            var allItems = new List<object>();
+            var loadedEvent = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                categories = new ObservableCollection<Category> {
+                    new Category("Menu 0", "Menu0", "Icon", null, true),
+                    new Category("Menu 1", "Menu1", "Icon", null, true),
+                    new Category("Menu 2", "Menu2", "Icon", null, true),
+                    new Category("Menu 3", "Menu3", "Icon", null, true)
+                };
+                allItems.AddRange(categories);
+
+                navView = new NavigationView {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 460,
+                    Content = new Grid { Height = 600 },
+                    MenuItemsSource = categories,
+                    MenuItemTemplate = (DataTemplate)XamlReader.Load(@"
+<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+  <NavigationViewItem Content='{Binding Content}'/>
+</DataTemplate>")
+                };
+                navView.Loaded += (sender, args) => loadedEvent.Set();
+                Content = navView;
+            });
+
+            loadedEvent.WaitOne();
+            WaitForSelectionIndicatorAnimation();
+
+            RunOnUIThread.Execute(() => navView.SelectedItem = categories[1]);
+            WaitForSelectionIndicatorAnimation();
+
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left })
+            {
+                RunOnUIThread.Execute(() => navView.PaneDisplayMode = mode);
+                WaitForSelectionIndicatorAnimation();
+                CheckSelectionIndicator(navView, allItems, categories[1], $"selected item after switching to {mode}", failures);
+                RunOnUIThread.Execute(() =>
+                {
+                    foreach (var item in categories)
+                    {
+                        var container = navView.ContainerFromMenuItem(item) as NavigationViewItem;
+                        bool expectedSelected = ReferenceEquals(item, categories[1]);
+                        if (container == null || container.IsSelected != expectedSelected)
+                        {
+                            failures.Add($"mode={mode}: {item.Content}.IsSelected={container?.IsSelected}, expected {expectedSelected}");
+                        }
+                    }
+                });
+            }
+
+            // Clearing SelectedItem and switching modes must not leave stale IsSelected on recycled containers.
+            RunOnUIThread.Execute(() => navView.SelectedItem = null);
+            WaitForSelectionIndicatorAnimation();
+            RunOnUIThread.Execute(() => navView.PaneDisplayMode = NavigationViewPaneDisplayMode.Top);
+            WaitForSelectionIndicatorAnimation();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(navView.SelectedItem, "SelectedItem remains null after switching to Top");
+                foreach (var item in categories)
+                {
+                    if (navView.ContainerFromMenuItem(item) is NavigationViewItem container && container.IsSelected)
+                    {
+                        failures.Add($"cleared selection in Top: {item.Content} retained stale IsSelected=True");
+                    }
+                }
+            });
+
+            // Explicit TwoWay {Binding} on IsSelected must survive mode switches without mutating the selected item's VM flag.
+            var boundLoadedEvent = new ManualResetEvent(false);
+            ObservableCollection<Category> boundCategories = null;
+            NavigationView boundNavView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                boundCategories = new ObservableCollection<Category> {
+                    new Category("Bound 0", "B0", "Icon", null, false),
+                    new Category("Bound 1", "B1", "Icon", null, false)
+                };
+                boundNavView = new NavigationView {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+                    IsSettingsVisible = false,
+                    Width = 800,
+                    Height = 460,
+                    Content = new Grid { Height = 600 },
+                    MenuItemsSource = boundCategories,
+                    MenuItemTemplate = (DataTemplate)XamlReader.Load(@"
+<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+  <NavigationViewItem Content='{Binding Content}' IsSelected='{Binding SelectsOnInvoked, Mode=TwoWay}'/>
+</DataTemplate>")
+                };
+                boundNavView.Loaded += (sender, args) => boundLoadedEvent.Set();
+                Content = boundNavView;
+            });
+
+            boundLoadedEvent.WaitOne();
+            WaitForSelectionIndicatorAnimation();
+
+            RunOnUIThread.Execute(() => boundNavView.SelectedItem = boundCategories[1]);
+            WaitForSelectionIndicatorAnimation();
+
+            foreach (var mode in new[] { NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.Left })
+            {
+                RunOnUIThread.Execute(() => boundNavView.PaneDisplayMode = mode);
+                WaitForSelectionIndicatorAnimation();
+                RunOnUIThread.Execute(() =>
+                {
+                    var selectedContainer = boundNavView.ContainerFromMenuItem(boundCategories[1]) as NavigationViewItem;
+                    if (selectedContainer == null || selectedContainer.GetBindingExpression(NavigationViewItemBase.IsSelectedProperty) == null)
+                    {
+                        failures.Add($"TwoWay mode={mode}: IsSelected BindingExpression was lost");
+                    }
+                    if (!boundCategories[1].SelectsOnInvoked)
+                    {
+                        failures.Add($"TwoWay mode={mode}: selected item VM flag was clobbered");
+                    }
+                });
+            }
+
+            foreach (var failure in failures)
+            {
+                Log.Error(failure);
+            }
+
+            Verify.AreEqual(0, failures.Count, "Data-bound IsSelected state and explicit bindings should stay accurate across PaneDisplayMode switches");
         }
 
         [TestMethod]
@@ -8302,19 +8431,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.AreEqual(0, failures.Count, "Only the selected item should show the selection indicator");
         }
 
-        private static void CheckCollapsedDataBoundParent(NavigationView navView, List<object> topLevelItems, object parentItem, object childItem, string step, List<string> failures, bool checkPill = true)
+        private static void CheckCollapsedDataBoundParent(NavigationView navView, List<object> topLevelItems, object parentItem, object childItem, string step, List<string> failures)
         {
-            if (checkPill)
-            {
-                CheckSelectionIndicator(navView, topLevelItems, childItem, step, failures, parentItem);
-            }
+            CheckSelectionIndicator(navView, topLevelItems, childItem, step, failures, parentItem);
             RunOnUIThread.Execute(() =>
             {
                 foreach (var item in topLevelItems)
                 {
-                    if (navView.ContainerFromMenuItem(item) is NavigationViewItem container && container.IsChildSelected != (item == parentItem))
+                    if (navView.ContainerFromMenuItem(item) is NavigationViewItem container)
                     {
-                        failures.Add($"{step}: container for {((Category)item).Content} has IsChildSelected={container.IsChildSelected}");
+                        if (container.IsChildSelected != (item == parentItem))
+                        {
+                            failures.Add($"{step}: container for {((Category)item).Content} has IsChildSelected={container.IsChildSelected}");
+                        }
+                        if (container.IsSelected)
+                        {
+                            failures.Add($"{step}: container for {((Category)item).Content} has stale IsSelected=True while a child is selected");
+                        }
                     }
                 }
             });
