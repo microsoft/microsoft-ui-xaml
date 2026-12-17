@@ -163,6 +163,20 @@ namespace UnitTests
         }
 
         /// <summary>
+        /// The generic overload takes the same number of arguments, but its type parameter only
+        /// appears in the return type, so it can't be inferred and never applies. The call keeps
+        /// the implicit conversion, as on main.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_PreservesImplicitConversionForReturnOnlyGenericOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribeReturnOnly(ConversionValue)}'/>", CodeGenLanguage.CSharp);
+
+            AssertGenerated(code, @"global::System\.String result = this\.dataRoot\.DescribeReturnOnly\(p0\);");
+        }
+
+        /// <summary>
         /// The binding from issue #9030, with the generic overloads declared first in the same order:
         /// a named CheckBox's IsChecked passed to the non generic bool overload.
         /// </summary>

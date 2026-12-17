@@ -245,6 +245,11 @@ namespace LibManagedDll
         public string DescribeConversion(ConversionTarget value) { return value.Value; }
         public string DescribeConversion<T>(T value, int unused) { return "generic"; }
 
+        // Same parameter count, but T only appears in the return type, so it can't be inferred and
+        // the generic overload never applies.
+        public string DescribeReturnOnly(ConversionTarget value) { return value.Value; }
+        public T DescribeReturnOnly<T>(object value) { return default(T); }
+
         // Excluding the generic overload must not rename the last one to collide with Collide1.
         public string Collide() { return "Collide()"; }
         public string Collide<T>(T value) { return "Collide<T>(T)"; }
