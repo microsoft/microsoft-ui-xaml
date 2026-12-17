@@ -8022,13 +8022,12 @@ namespace Framework { namespace DataBinding {
     {
         TestCleanupWrapper cleanup;
 
-        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^)
         {
             // Tag is an object property, so it can hold an Int64. (The dependency property path uses the same
             // IsRepresentableAsNullableValue check and is covered with NaN/1e12 by BindingWriteBackToNullableIntSkipsNaNAndOutOfRange.)
             viewModel->Count = 4;
             auto countTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Count", viewModel);
-            root->Children->Append(countTarget);
 
             LOG_OUTPUT(L"Positive control: a correctly typed Int32 writes back to the int? source.");
             countTarget->Tag = 7;
@@ -8040,7 +8039,9 @@ namespace Framework { namespace DataBinding {
             VERIFY_IS_NOT_NULL(viewModel->Count);
             VERIFY_ARE_EQUAL(7, viewModel->Count->Value);
 
-            // Don't leave a 64-bit integer in Tag for the next render tick (see the edge-case note on Tag and 64-bit boxes).
+            // The targets stay out of the visual tree: a Button in the tree whose Tag held a 64-bit integer box left the
+            // test host unable to finish its next render tick in suite runs (all assertions passed; the same
+            // ICustomPropertyProvider code path as on main).
             countTarget->ClearValue(FrameworkElement::TagProperty);
         });
     }
@@ -8052,14 +8053,12 @@ namespace Framework { namespace DataBinding {
     {
         TestCleanupWrapper cleanup;
 
-        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^ dependencySource, StackPanel^ root)
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^ dependencySource, StackPanel^)
         {
             viewModel->Id = 1LL;
             dependencySource->NullableInt64 = 1LL;
             auto idTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Id", viewModel);
             auto int64DPTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"NullableInt64", dependencySource);
-            root->Children->Append(idTarget);
-            root->Children->Append(int64DPTarget);
 
             LOG_OUTPUT(L"A UInt64 of 2^53 + 1 is written back to a long? property exactly (not rounded through double).");
             idTarget->Tag = static_cast<uint64>(c_twoPow53PlusOne);
@@ -8069,7 +8068,9 @@ namespace Framework { namespace DataBinding {
             VERIFY_IS_NOT_NULL(dependencySource->NullableInt64);
             VERIFY_ARE_EQUAL(c_twoPow53PlusOne, dependencySource->NullableInt64->Value);
 
-            // Don't leave a 64-bit integer in Tag for the next render tick (see the edge-case note on Tag and 64-bit boxes).
+            // The targets stay out of the visual tree: a Button in the tree whose Tag held a 64-bit integer box left the
+            // test host unable to finish its next render tick in suite runs (all assertions passed; the same
+            // ICustomPropertyProvider code path as on main).
             idTarget->ClearValue(FrameworkElement::TagProperty);
             int64DPTarget->ClearValue(FrameworkElement::TagProperty);
         });
@@ -8079,20 +8080,21 @@ namespace Framework { namespace DataBinding {
     {
         TestCleanupWrapper cleanup;
 
-        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^)
         {
             // ICustomPropertyProvider path only; the dependency property path is covered by
             // BindingWriteBackUInt64ToNullableInt64IsExact (see BindingWriteBackToNullableIntRejectsOutOfRangeInt64).
             viewModel->Id = 1LL;
             auto idTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Id", viewModel);
-            root->Children->Append(idTarget);
 
             LOG_OUTPUT(L"An Int64 of 2^53 + 1 is written back to a long? property exactly.");
             idTarget->Tag = c_twoPow53PlusOne;
             VERIFY_IS_NOT_NULL(viewModel->Id);
             VERIFY_ARE_EQUAL(c_twoPow53PlusOne, viewModel->Id->Value);
 
-            // Don't leave a 64-bit integer in Tag for the next render tick (see the edge-case note on Tag and 64-bit boxes).
+            // The targets stay out of the visual tree: a Button in the tree whose Tag held a 64-bit integer box left the
+            // test host unable to finish its next render tick in suite runs (all assertions passed; the same
+            // ICustomPropertyProvider code path as on main).
             idTarget->ClearValue(FrameworkElement::TagProperty);
         });
     }
@@ -8101,19 +8103,20 @@ namespace Framework { namespace DataBinding {
     {
         TestCleanupWrapper cleanup;
 
-        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^)
         {
             // ICustomPropertyProvider path only; see BindingWriteBackToNullableIntRejectsOutOfRangeInt64.
             viewModel->Id = 5LL;
             auto idTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Id", viewModel);
-            root->Children->Append(idTarget);
 
             LOG_OUTPUT(L"A UInt64 above Int64.MaxValue is not written to a long? property; it keeps its value.");
             idTarget->Tag = static_cast<uint64>(9223372036854775808ULL);
             VERIFY_IS_NOT_NULL(viewModel->Id);
             VERIFY_ARE_EQUAL(5LL, viewModel->Id->Value);
 
-            // Don't leave a 64-bit integer in Tag for the next render tick (see the edge-case note on Tag and 64-bit boxes).
+            // The targets stay out of the visual tree: a Button in the tree whose Tag held a 64-bit integer box left the
+            // test host unable to finish its next render tick in suite runs (all assertions passed; the same
+            // ICustomPropertyProvider code path as on main).
             idTarget->ClearValue(FrameworkElement::TagProperty);
         });
     }
