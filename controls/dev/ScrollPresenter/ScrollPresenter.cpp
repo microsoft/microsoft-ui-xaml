@@ -3421,7 +3421,7 @@ void ScrollPresenter::StartTransformExpressionAnimations(
         content.StartAnimation(m_translationExpressionAnimation);
         RaiseExpressionAnimationStatusChanged(true /*isExpressionAnimationStarted*/, scrollPropertyName /*propertyName*/);
 
-        if (IsZoomFactorExpressionAnimationNeeded())
+        if (IsZoomFactorExpressionAnimationNeeded(content))
         {
             StartZoomFactorExpressionAnimation(content);
         }
@@ -3451,8 +3451,9 @@ void ScrollPresenter::StopTransformExpressionAnimations(
 
 // The Scale facade is a strict-only UIElement property: animating it puts the Content in strict mode, where non-strict-only
 // APIs like ElementCompositionPreview::GetElementVisual fail with E_ACCESSDENIED. So the Content's Scale is only animated
-// once the zoom factor can differ from 1.
-bool ScrollPresenter::IsZoomFactorExpressionAnimationNeeded()
+// once the zoom factor can differ from 1, or when the app already set the Content's Scale.
+bool ScrollPresenter::IsZoomFactorExpressionAnimationNeeded(
+    const winrt::UIElement& content)
 {
     if (!m_isZoomFactorExpressionAnimationNeeded)
     {
@@ -3463,7 +3464,16 @@ bool ScrollPresenter::IsZoomFactorExpressionAnimationNeeded()
             MaxZoomFactor() < 1.0;
     }
 
-    return m_isZoomFactorExpressionAnimationNeeded;
+    if (m_isZoomFactorExpressionAnimationNeeded)
+    {
+        return true;
+    }
+
+    // UIElement.Scale can be read without a strictness check. A Scale other than 1 was set through its strict-only setter, so the
+    // Content is already in strict mode: the Scale animation then overrides the app's Scale with the zoom factor 1, as it always did.
+    const winrt::float3 contentScale = content.Scale();
+
+    return contentScale.x != 1.0f || contentScale.y != 1.0f || contentScale.z != 1.0f;
 }
 
 // Starts the Scale animation on the Content when it is needed and was not started yet, while the Translation animation is running.
@@ -3472,12 +3482,14 @@ void ScrollPresenter::EnsureZoomFactorExpressionAnimationStarted()
     if (!m_isZoomFactorExpressionAnimationStarted &&
         m_interactionTracker &&
         m_zoomFactorExpressionAnimation &&
-        m_translationAndZoomFactorAnimationsRestartTicksCountdown == 0 &&
-        IsZoomFactorExpressionAnimationNeeded())
+        m_translationAndZoomFactorAnimationsRestartTicksCountdown == 0)
     {
         if (const winrt::UIElement content = Content())
         {
-            StartZoomFactorExpressionAnimation(content);
+            if (IsZoomFactorExpressionAnimationNeeded(content))
+            {
+                StartZoomFactorExpressionAnimation(content);
+            }
         }
     }
 }

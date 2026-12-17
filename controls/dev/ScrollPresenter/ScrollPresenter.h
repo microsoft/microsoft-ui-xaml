@@ -410,7 +410,8 @@ private:
         const winrt::UIElement& content);
     void StopTransformExpressionAnimations(
         const winrt::UIElement& content);
-    bool IsZoomFactorExpressionAnimationNeeded();
+    bool IsZoomFactorExpressionAnimationNeeded(
+        const winrt::UIElement& content);
     void EnsureZoomFactorExpressionAnimationStarted();
     void StartZoomFactorExpressionAnimation(
         const winrt::UIElement& content);

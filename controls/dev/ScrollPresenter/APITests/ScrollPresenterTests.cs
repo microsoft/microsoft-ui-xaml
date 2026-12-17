@@ -1053,6 +1053,68 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return eventWaitHandle.WaitOne(TimeSpan.FromMilliseconds(c_MaxWaitDuration));
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Sets the Scale of a non-zooming ScrollPresenter's Content before loading and verifies it is rendered with the ScrollPresenter's zoom factor 1, as before GH #10974 (the app-set Scale makes the Content strict, so the Scale animation runs).")]
+        public void AppSetContentScaleBeforeLoadIsOverriddenByZoomFactor()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Rectangle rectangleScrollPresenterContent = null;
+            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+            Compositor compositor = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                rectangleScrollPresenterContent = new Rectangle();
+                rectangleScrollPresenterContent.Scale = new Vector3(2.0f, 2.0f, 1.0f);
+                scrollPresenter = new ScrollPresenter();
+
+                SetupDefaultUI(scrollPresenter, rectangleScrollPresenterContent, scrollPresenterLoadedEvent);
+                compositor = CompositionTarget.GetCompositorForCurrentThread();
+            });
+
+            WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
+            IdleSynchronizer.Wait();
+
+            float horizontalOffset, verticalOffset, zoomFactor;
+            SpyTranslationAndScale(scrollPresenter, compositor, out horizontalOffset, out verticalOffset, out zoomFactor);
+
+            Verify.AreEqual(1.0f, zoomFactor, "The Content is rendered with the ScrollPresenter's zoom factor 1, not the app-set Scale 2.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Sets the Scale of a loaded non-zooming ScrollPresenter's Content and verifies the rendered Scale. Before GH #10974 the ScrollPresenter's Scale animation kept it at 1; now the app-set Scale is rendered (documented behavior change).")]
+        public void AppSetContentScaleAfterLoadIsRendered()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Rectangle rectangleScrollPresenterContent = null;
+            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+            Compositor compositor = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                rectangleScrollPresenterContent = new Rectangle();
+                scrollPresenter = new ScrollPresenter();
+
+                SetupDefaultUI(scrollPresenter, rectangleScrollPresenterContent, scrollPresenterLoadedEvent);
+                compositor = CompositionTarget.GetCompositorForCurrentThread();
+            });
+
+            WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                rectangleScrollPresenterContent.Scale = new Vector3(2.0f, 2.0f, 1.0f);
+            });
+
+            IdleSynchronizer.Wait();
+
+            float horizontalOffset, verticalOffset, zoomFactor;
+            SpyTranslationAndScale(scrollPresenter, compositor, out horizontalOffset, out verticalOffset, out zoomFactor);
+
+            Verify.AreEqual(2.0f, zoomFactor, "The app-set Scale 2 is rendered: no Scale animation runs on the Content while zooming is impossible.");
+        }
+
         private static int CountScaleAnimationStarts(List<ExpressionAnimationStatusChange> statusChanges)
         {
             int scaleStartedCount = 0;
