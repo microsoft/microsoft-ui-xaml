@@ -244,6 +244,19 @@ namespace UnitTests
             AssertGenerated(code, @"instance\.DescribePrivate\(p0\)");
         }
 
+        [TestMethod]
+        public void FunctionBinding_NullLiteralRemainsNullWhenPinningOptionalGenericOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribeOptional(x:Null)}'/>", CodeGenLanguage.CSharp);
+
+            // A null literal has no type for inference, but its generated temporary is already
+            // Object. The added argument cast is an identity conversion and must preserve null.
+            AssertGenerated(code, @"global::System\.Object p0 = null;");
+            AssertGenerated(code,
+                @"global::System\.String result = this\.dataRoot\.DescribeOptional\(\(global::System\.Object\)p0\);");
+        }
+
         /// <summary>
         /// The binding from issue #9030, with the generic overloads declared first in the same order:
         /// a named CheckBox's IsChecked passed to the non generic bool overload.

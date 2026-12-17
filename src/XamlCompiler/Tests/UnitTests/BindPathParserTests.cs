@@ -460,6 +460,19 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void ParsePath_GenericOverloadHidesProtectedStaticMethod()
+        {
+            // Main reaches the public generic overload through the derived type. Pinning the
+            // static receiver to ProtectedStaticBase instead emits an inaccessible method call.
+            TestParsePathExpectOneError(
+                "<TextBlock Text='{x:Bind dll:GenericHidingProtectedStatic.DescribeStaticProtected(StringProperty)}'/>",
+                "WMC1110",
+                "Invalid binding path 'dll:GenericHidingProtectedStatic.DescribeStaticProtected(StringProperty)' : " +
+                "Cannot call protected method 'DescribeStaticProtected' because a generic overload on a class derived from " +
+                "'ProtectedStaticBase' hides it. Make the method public or give the generic overload another name.");
+        }
+
+        [TestMethod]
         public void ParsePath_FunctionPathParameterTypeIsNotChecked()
         {
             // Pins main's behavior: the type of a path argument is not checked against the parameter

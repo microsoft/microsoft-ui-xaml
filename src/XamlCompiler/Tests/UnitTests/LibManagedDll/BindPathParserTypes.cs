@@ -150,6 +150,18 @@ namespace LibManagedDll
         public string DescribeArity<T>(T value) { return "generic"; }
     }
 
+    public class ProtectedStaticBase
+    {
+        protected static string DescribeStaticProtected(object value) { return "protected"; }
+    }
+
+    public class GenericHidingProtectedStatic : ProtectedStaticBase
+    {
+        // The extra optional parameter lets main select the base overload by argument count
+        // without ever resolving the open generic parameter as a XAML type.
+        public static string DescribeStaticProtected<T>(T value, int unused = 0) { return "generic"; }
+    }
+
     public class GenericVirtualBase<T>
     {
         public virtual string DescribeTyped(T value) { return "base"; }
