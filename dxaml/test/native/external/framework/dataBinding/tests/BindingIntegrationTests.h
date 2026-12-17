@@ -562,6 +562,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"An Int64 value above Int32.MaxValue written back from an object property (Tag) is not written to an int? property of an ICustomPropertyProvider source; an Int32 value is.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(BindingWriteBackUInt64ToNullableInt64IsExact)
+                TEST_METHOD_PROPERTY(L"Description", L"A UInt64 of 2^53 + 1 written back from an object property (Tag) to a long? property (ICustomPropertyProvider and IReference<Int64> dependency property) is stored exactly, not rounded through double.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWriteBackInt64ToNullableInt64IsExact)
+                TEST_METHOD_PROPERTY(L"Description", L"An Int64 of 2^53 + 1 written back from Tag to a long? property (ICustomPropertyProvider and IReference<Int64> dependency property) is stored exactly.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(BindingWriteBackUInt64AboveInt64MaxToNullableInt64KeepsValue)
+                TEST_METHOD_PROPERTY(L"Description", L"A UInt64 above Int64.MaxValue written back from Tag to a long? property of an ICustomPropertyProvider source is not written; the property keeps its value.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(BindingWritesDoubleBackToNullableSourceWithoutMetadata)
                 TEST_METHOD_PROPERTY(L"Description", L"A TwoWay {Binding} writes a double back to a short? (IReference<Int16>) property of an ICustomPropertyProvider source as a short when the app's metadata provider has no entry for IReference<Int16>.")
             END_TEST_METHOD()

@@ -7753,7 +7753,7 @@ namespace Framework { namespace DataBinding {
     }
 
     // A view model reached through ICustomPropertyProvider, like a C# object without [Bindable]. Rate is a float?
-    // (IReference<Single>), Price a double? (IReference<Double>), Count an int? and Small a short?. Like a typed C#
+    // (IReference<Single>), Price a double? (IReference<Double>), Count an int?, Small a short? and Id a long?. Like a typed C#
     // setter, each setter takes only null or a box of exactly its type.
     ref class NullableNumbersSource sealed : public ICustomPropertyProvider, public INotifyPropertyChanged
     {
@@ -7762,6 +7762,7 @@ namespace Framework { namespace DataBinding {
         property IBox<double>^ Price;
         property IBox<int>^ Count;
         property IBox<int16>^ Small;
+        property IBox<int64>^ Id;
 
         virtual event PropertyChangedEventHandler^ PropertyChanged;
 
@@ -7795,6 +7796,12 @@ namespace Framework { namespace DataBinding {
                 return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Int16>"),
                     ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Small; }),
                     ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Small = safe_cast<IBox<int16>^>(value); })));
+            }
+            if (name == L"Id")
+            {
+                return ref new CustomProperty(ref new PropertyInfo(name, ReferenceTypeName(L"Windows.Foundation.IReference`1<Int64>"),
+                    ref new PropertyGetValue([](Object^ target) -> Object^ { return safe_cast<NullableNumbersSource^>(target)->Id; }),
+                    ref new PropertySetValue([](Object^ target, Object^ value) { safe_cast<NullableNumbersSource^>(target)->Id = safe_cast<IBox<int64>^>(value); })));
             }
             return nullptr;
         }
@@ -8032,6 +8039,73 @@ namespace Framework { namespace DataBinding {
             countTarget->Tag = static_cast<int64>(2147483648LL);
             VERIFY_IS_NOT_NULL(viewModel->Count);
             VERIFY_ARE_EQUAL(7, viewModel->Count->Value);
+        });
+    }
+
+    // 2^53 + 1: the smallest positive integer a double can't hold.
+    static const int64 c_twoPow53PlusOne = 9007199254740993LL;
+
+    void BindingIntegrationTests::BindingWriteBackUInt64ToNullableInt64IsExact()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^ dependencySource, StackPanel^ root)
+        {
+            viewModel->Id = 1LL;
+            dependencySource->NullableInt64 = 1LL;
+            auto idTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Id", viewModel);
+            auto int64DPTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"NullableInt64", dependencySource);
+            root->Children->Append(idTarget);
+            root->Children->Append(int64DPTarget);
+
+            LOG_OUTPUT(L"A UInt64 of 2^53 + 1 is written back to a long? property exactly (not rounded through double).");
+            idTarget->Tag = static_cast<uint64>(c_twoPow53PlusOne);
+            int64DPTarget->Tag = static_cast<uint64>(c_twoPow53PlusOne);
+            VERIFY_IS_NOT_NULL(viewModel->Id);
+            VERIFY_ARE_EQUAL(c_twoPow53PlusOne, viewModel->Id->Value);
+            VERIFY_IS_NOT_NULL(dependencySource->NullableInt64);
+            VERIFY_ARE_EQUAL(c_twoPow53PlusOne, dependencySource->NullableInt64->Value);
+        });
+    }
+
+    void BindingIntegrationTests::BindingWriteBackInt64ToNullableInt64IsExact()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^ dependencySource, StackPanel^ root)
+        {
+            viewModel->Id = 1LL;
+            dependencySource->NullableInt64 = 1LL;
+            auto idTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Id", viewModel);
+            auto int64DPTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"NullableInt64", dependencySource);
+            root->Children->Append(idTarget);
+            root->Children->Append(int64DPTarget);
+
+            LOG_OUTPUT(L"An Int64 of 2^53 + 1 is written back to a long? property exactly.");
+            idTarget->Tag = c_twoPow53PlusOne;
+            int64DPTarget->Tag = c_twoPow53PlusOne;
+            VERIFY_IS_NOT_NULL(viewModel->Id);
+            VERIFY_ARE_EQUAL(c_twoPow53PlusOne, viewModel->Id->Value);
+            VERIFY_IS_NOT_NULL(dependencySource->NullableInt64);
+            VERIFY_ARE_EQUAL(c_twoPow53PlusOne, dependencySource->NullableInt64->Value);
+        });
+    }
+
+    void BindingIntegrationTests::BindingWriteBackUInt64AboveInt64MaxToNullableInt64KeepsValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
+        {
+            // ICustomPropertyProvider path only; see BindingWriteBackToNullableIntRejectsOutOfRangeInt64.
+            viewModel->Id = 5LL;
+            auto idTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Id", viewModel);
+            root->Children->Append(idTarget);
+
+            LOG_OUTPUT(L"A UInt64 above Int64.MaxValue is not written to a long? property; it keeps its value.");
+            idTarget->Tag = static_cast<uint64>(9223372036854775808ULL);
+            VERIFY_IS_NOT_NULL(viewModel->Id);
+            VERIFY_ARE_EQUAL(5LL, viewModel->Id->Value);
         });
     }
 
