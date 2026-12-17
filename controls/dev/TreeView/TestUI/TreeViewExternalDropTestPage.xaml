@@ -60,6 +60,12 @@
             <CheckBox x:Name="OuterDropZoneRejectsCheckBox" AutomationProperties.Name="OuterDropZoneRejectsCheckBox" IsTabStop="False"
                       Content="Outer drop zone around the TreeView rejects drags" Checked="OuterDropZoneRejectsCheckBox_Changed"
                       Unchecked="OuterDropZoneRejectsCheckBox_Changed" />
+            <CheckBox x:Name="DeferDropCheckBox" AutomationProperties.Name="DeferDropCheckBox" IsTabStop="False"
+                      Content="Rows' Drop handler holds a deferral for 500 ms" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Drop deferral:" />
+                <TextBlock x:Name="DeferralTextBlock" AutomationProperties.Name="DeferralTextBlock" Text="none" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <TextBlock Text="Outer drop zone DragOver:" />
                 <TextBlock x:Name="OuterDropZoneTextBlock" AutomationProperties.Name="OuterDropZoneTextBlock" Text="none" />

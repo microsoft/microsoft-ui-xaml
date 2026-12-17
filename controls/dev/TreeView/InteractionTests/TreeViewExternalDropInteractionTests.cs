@@ -160,6 +160,45 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 button.InvokeAndWait();
                 Verify.AreEqual("PointerOver", GetText("Item1VisualStateTextBlock"),
                     "Item 1's CommonStates state after the drop, with the pointer still on it");
+
+                // PointerOver above also shows if the row were stuck as the list's dragged-over item; moving off the row
+                // must leave PointerOver.
+                InputHelper.MoveMouse(FindElement.ByName("Item 1"), 0, 0);
+                InputHelper.MoveMouse(FindElement.ByName("AwayArea"), 0, 0);
+                button.InvokeAndWait();
+                Verify.AreEqual("Normal", GetText("Item1VisualStateTextBlock"),
+                    "Item 1's CommonStates state after the pointer moved off it");
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "With TreeView's default AllowDrop and CanReorderItems, a row whose Drop handler holds a deferral across dispatcher turns ends in PointerOver with the pointer on it, as without the deferral: the list's own drop cleanup runs when routing resumes.")]
+        public void RowWithADeferredDropStaysInPointerOverInADefaultTreeView()
+        {
+            using (var setup = new TestSetupHelper("TreeView External Drop Tests"))
+            {
+                FindElement.ByName<CheckBox>("DefaultTreeViewSettingsCheckBox").Check();
+                FindElement.ByName<CheckBox>("DeferDropCheckBox").Check();
+                Wait.ForIdle();
+
+                DragTo("DragSource", "Item 1");
+                Verify.IsTrue(GetText("ItemEventsTextBlock").EndsWith("drop=1", System.StringComparison.Ordinal),
+                    "Precondition: the drop was delivered to Item 1");
+
+                // Wait until the handler completed its deferral and routing resumed to the TreeView list.
+                for (int i = 0; i < 20 && GetText("DeferralTextBlock") != "completed"; i++)
+                {
+                    System.Threading.Thread.Sleep(100);
+                    ElementCache.Refresh();
+                }
+                Verify.AreEqual("completed", GetText("DeferralTextBlock"), "Precondition: the Drop deferral was completed");
+                Wait.ForIdle();
+
+                // UIA invoke, so nothing moves after the drop, which happened on Item 1.
+                var button = new Button(FindElement.ByName("GetItem1VisualStateButton"));
+                button.InvokeAndWait();
+                Verify.AreEqual("PointerOver", GetText("Item1VisualStateTextBlock"),
+                    "Item 1's CommonStates state after the deferred drop, with the pointer still on it");
             }
         }
 

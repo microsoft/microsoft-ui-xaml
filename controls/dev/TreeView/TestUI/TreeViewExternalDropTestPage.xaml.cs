@@ -90,10 +90,19 @@ namespace MUXControlsTestApp
             ShowEvents();
         }
 
-        private void Item_Drop(object sender, DragEventArgs e)
+        private async void Item_Drop(object sender, DragEventArgs e)
         {
             GetEvents(sender).Drop++;
             ShowEvents();
+
+            if (DeferDropCheckBox.IsChecked == true)
+            {
+                // Hold the Drop across several dispatcher turns, like a handler that reads the dropped data asynchronously.
+                DragOperationDeferral deferral = e.GetDeferral();
+                await System.Threading.Tasks.Task.Delay(500);
+                deferral.Complete();
+                DeferralTextBlock.Text = "completed";
+            }
         }
 
         private ItemEvents GetEvents(object sender)
