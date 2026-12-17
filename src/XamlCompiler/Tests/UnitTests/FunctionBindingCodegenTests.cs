@@ -245,6 +245,20 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void FunctionBinding_ProtectedSelectedOverloadPreservesGenericArgumentType()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind ProtectedSelectedOverload.DescribeProtectedSelection(ConversionValue)}'/>",
+                CodeGenLanguage.CSharp);
+
+            // Neither call can reach the protected overload from this unrelated bindings class.
+            // Main calls the public generic with T=ConversionSource. An argument cast would still
+            // call the generic, but with T=ConversionTarget, changing the displayed type name.
+            AssertGenerated(code,
+                @"global::System\.String result = instance\.DescribeProtectedSelection\(p0\);");
+        }
+
+        [TestMethod]
         public void FunctionBinding_NullLiteralRemainsNullWhenPinningOptionalGenericOverload()
         {
             string code = GenerateBindings(
@@ -386,6 +400,17 @@ namespace UnitTests
             // Without the casts C# would infer HandlerWithGenericOverload<RoutedEventArgs>.
             AssertGenerated(code,
                 @"this\.dataRoot\.HandlerWithGenericOverload\(\(global::System\.Object\)p0, \(global::System\.Object\)p1\);");
+        }
+
+        [TestMethod]
+        public void EventBinding_ZeroParameterHandlerDoesNotPassGenericOverloadArguments()
+        {
+            string code = GenerateBindings(
+                "<Button Click='{x:Bind HandlerWithZeroParameters}'/>", CodeGenLanguage.CSharp);
+
+            // Event wrappers have two parameters, but a zero-parameter handler must receive
+            // neither. The generic overload only applies to the event signature, not this call.
+            AssertGenerated(code, @"this\.dataRoot\.HandlerWithZeroParameters\(\);");
         }
 
         [TestMethod]

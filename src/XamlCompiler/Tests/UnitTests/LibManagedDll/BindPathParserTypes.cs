@@ -38,6 +38,12 @@ namespace LibManagedDll
         private string DescribePrivate<T>(T value) { return "generic"; }
     }
 
+    public class ClassWithProtectedSelectedOverload
+    {
+        protected string DescribeProtectedSelection(ConversionTarget value) { return value.Value; }
+        public string DescribeProtectedSelection<T>(T value) { return typeof(T).Name; }
+    }
+
     public class ClassWithHiddenProperty
     {
         public string Hidden { get; }
@@ -310,6 +316,9 @@ namespace LibManagedDll
         public void HandlerWithGenericOverload<T>(object sender, T args) { }
         public void HandlerWithGenericOverload(object sender, object args) { }
 
+        public void HandlerWithZeroParameters() { }
+        public void HandlerWithZeroParameters<T>(object sender, T args) { }
+
         public T DescribeWithGenericOverload<T>(T value) { return value; }
         public string DescribeWithGenericOverload(object value) { return "object"; }
 
@@ -337,6 +346,8 @@ namespace LibManagedDll
         public ClassWithMoreSpecificOverload MoreSpecificOverloads { get; }
 
         public ClassWithPrivateGenericOverload PrivateGenericOverloads { get; }
+
+        public ClassWithProtectedSelectedOverload ProtectedSelectedOverload { get; }
 
         public ProtectedArityOverride ProtectedArity { get; }
 
