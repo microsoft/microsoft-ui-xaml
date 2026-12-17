@@ -1253,6 +1253,33 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void StaticResourceTypeCheckSkipsDeferredElements()
+        {
+            // Deferred content is created later; app code may replace the resource before then.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <Page.Resources>
+    <x:Double x:Key='MyMargin'>10</x:Double>
+  </Page.Resources>
+  <StackPanel>
+    <Grid x:Name='DeferredGrid' x:Load='False'>
+      <Button Margin='{StaticResource MyMargin}' />
+    </Grid>
+    <Button x:Name='DeferredButton' x:Load='False' Margin='{StaticResource MyMargin}' />
+    <Border x:Name='LazyBorder' x:DeferLoadStrategy='Lazy'>
+      <Button Padding='{StaticResource MyMargin}' />
+    </Border>
+  </StackPanel>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
         public void WMC0145_XamlValidationErrorStyleBasedOnBadStyleTargetType()
         {
             string xaml = @"
