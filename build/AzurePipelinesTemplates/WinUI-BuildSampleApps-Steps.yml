@@ -101,10 +101,13 @@ steps:
       Write-Host "##vso[task.setvariable variable=galleryTrimArg;]$galleryTrimArg"
     displayName: Set PublishAot variable
 
+  # Publish the WinUIGallery app project directly rather than WinUIGallery.slnx: the solution
+  # includes helper and test projects (such as CatalogExporter) without publish profiles or a
+  # RuntimeIdentifier, which fail native compilation when PublishAot=true on Release builds.
   - template: WinUI-BuildSampleApp-Steps.yml
     parameters:
       displayName: WinUIGallery
-      solution: Samples\WinUIGallery\WinUIGallery.slnx
+      solution: Samples\WinUIGallery\WinUIGallery\WinUIGallery.csproj
       artifactsRoot: ${{ parameters.artifactsRoot }}
       restoreConfigFile: $(Build.SourcesDirectory)\Samples\WinUIGallery\nuget.config
       msBuildArgs: '/p:PublishProfile=win-$(buildPlatform).pubxml /t:Publish /p:PublishAot=$(publishAotValue) $(galleryTrimArg)'
