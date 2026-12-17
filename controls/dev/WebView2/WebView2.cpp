@@ -1942,9 +1942,17 @@ void WebView2::UpdateParentWindow(HWND newParentWindow)
         // island's input site HWND. UI Automation then reports the input site (and so this WebView2 again) as the
         // next sibling of the web content, which makes the UIA tree recurse forever. Move it to the end, where it
         // is when the CoreWebView2 is created directly under the host window.
-        if (const HWND componentHwnd = GetComponentHwnd())
+        // GetComponentHwnd() asks the CoreWebView2's UIA provider to identify the HWND and can throw; the reparent
+        // above has already succeeded, so if the lookup fails, skip the reorder and finish initialization.
+        try
         {
-            SetWindowPos(componentHwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            if (const HWND componentHwnd = GetComponentHwnd())
+            {
+                SetWindowPos(componentHwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            }
+        }
+        catch (...)
+        {
         }
 
         DestroyWindow(m_tempHostHwnd);
