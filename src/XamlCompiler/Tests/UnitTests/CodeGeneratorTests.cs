@@ -378,8 +378,12 @@ namespace UnitTests
                 @"this\.(?<obj>obj\d+)IsActiveDeferredValue = obj;\s*" +
                 @"if \(this\.\k<obj> != null\)\s*\{\s*XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.\k<obj>, this\.\k<obj>IsActiveDeferredValue\);\s*\}\s*\}"),
                 "The state trigger binding is not deferred until the trigger exists:" + Environment.NewLine + code);
+            // Only the trigger's Connect case may apply the kept value without a fresh update, so look for
+            // the setter inside that case rather than anywhere (Update_ sets from the kept value too).
             Assert.IsTrue(Regex.IsMatch(code,
-                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.(?<obj>obj\d+), this\.\k<obj>IsActiveDeferredValue\);"),
+                @"case (?<id>\d+): //[^\r\n]*\s*\{?\s*this\.obj\k<id> = [^;]*target[^;]*;" +
+                @"(?:(?!\bbreak;)[\s\S])*?" +
+                @"XamlBindingSetters\.Set_Microsoft_UI_Xaml_StateTrigger_IsActive\(this\.obj\k<id>, this\.obj\k<id>IsActiveDeferredValue\);"),
                 "The kept value is not applied when the trigger connects:" + Environment.NewLine + code);
         }
 
