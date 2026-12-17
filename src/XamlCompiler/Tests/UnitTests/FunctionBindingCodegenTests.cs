@@ -105,10 +105,11 @@ namespace UnitTests
 
             // x:Bind cannot resolve or validate open generic method signatures, so generic method
             // definitions are excluded from overload selection and the call resolves to the non
-            // generic overload that returns a bool.
+            // generic overload that returns a bool. The generic overloads are constrained, so they
+            // aren't certain to apply and the arguments keep their types; C# prefers the non generic
+            // overload on the remaining tie (built by the GenericOverloadsCS regression project).
             AssertGenerated(code,
-                @"global::System\.Boolean result = this\.dataRoot\.UnwrapNullable\(" +
-                @"\(global::System\.Nullable<global::System\.Boolean>\)p0, \(global::System\.Boolean\)p1\);");
+                @"global::System\.Boolean result = this\.dataRoot\.UnwrapNullable\(p0, p1\);");
         }
 
         /// <summary>
@@ -215,8 +216,7 @@ namespace UnitTests
                 CodeGenLanguage.CSharp);
 
             AssertGenerated(code,
-                @"global::System\.Boolean result = instance\.UnwrapNullable\(" +
-                @"\(global::System\.Nullable<global::System\.Boolean>\)p0, \(global::System\.Boolean\)p1\);");
+                @"global::System\.Boolean result = instance\.UnwrapNullable\(p0, p1\);");
         }
 
         /// <summary>
@@ -235,8 +235,9 @@ namespace UnitTests
         }
 
         /// <summary>
-        /// A generic overload with an optional parameter or a params array can take the call even
-        /// though it declares a different number of parameters, so the call is still pinned.
+        /// A generic overload with an optional parameter, or a params array taking the single
+        /// argument, applies to any argument even though it declares a different signature, so the
+        /// call is still pinned.
         /// </summary>
         [TestMethod]
         public void FunctionBinding_PinsCallAgainstOptionalAndParamsGenericOverloads()
@@ -244,13 +245,30 @@ namespace UnitTests
             string code = GenerateBindings(
                 "<StackPanel>" +
                 "<TextBlock Text='{x:Bind DescribeOptional(IntValue)}'/>" +
-                "<TextBlock Text='{x:Bind DescribeParams(IntValue, IntValue)}'/>" +
+                "<TextBlock Text='{x:Bind DescribeParams(IntValue)}'/>" +
                 "</StackPanel>",
                 CodeGenLanguage.CSharp);
 
             AssertGenerated(code, @"this\.dataRoot\.DescribeOptional\(\(global::System\.Object\)p0\);");
-            AssertGenerated(code,
-                @"this\.dataRoot\.DescribeParams\(\(global::System\.Object\)p0, \(global::System\.Object\)p1\);");
+            AssertGenerated(code, @"this\.dataRoot\.DescribeParams\(\(global::System\.Object\)p0\);");
+        }
+
+        /// <summary>
+        /// Constrained generic overloads, and params arrays taking several arguments, are not
+        /// certain to apply, so the call is generated as on main.
+        /// </summary>
+        [TestMethod]
+        public void FunctionBinding_LeavesCallAsOnMainForGenericOverloadsThatMayNotApply()
+        {
+            string code = GenerateBindings(
+                "<StackPanel>" +
+                "<TextBlock Text='{x:Bind DescribeConstrained(StringProperty)}'/>" +
+                "<TextBlock Text='{x:Bind DescribeParamsPair(IntValue, IntValue)}'/>" +
+                "</StackPanel>",
+                CodeGenLanguage.CSharp);
+
+            AssertGenerated(code, @"this\.dataRoot\.DescribeConstrained\(p0\);");
+            AssertGenerated(code, @"this\.dataRoot\.DescribeParamsPair\(p0, p1\);");
         }
 
         [TestMethod]

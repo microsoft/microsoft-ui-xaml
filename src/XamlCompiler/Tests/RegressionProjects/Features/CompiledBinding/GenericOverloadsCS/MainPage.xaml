@@ -23,7 +23,7 @@
         <TextBlock Text="{x:Bind OverrideOfBase.DescribeVirtual(Title)}"/>
         <TextBlock Text="{x:Bind OverrideNextToGeneric.DescribeOverride(Title)}"/>
         <TextBlock Text="{x:Bind DescribeOptional(Count)}"/>
-        <TextBlock Text="{x:Bind DescribeParams(Count, Count)}"/>
+        <TextBlock Text="{x:Bind DescribeParams(Count)}"/>
         <TextBlock Text="{x:Bind DescribeReturnOnly(Title)}"/>
     </StackPanel>
 </Page>

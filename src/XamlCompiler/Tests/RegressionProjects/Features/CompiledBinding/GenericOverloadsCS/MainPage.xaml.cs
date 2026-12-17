@@ -89,7 +89,7 @@ namespace GenericOverloads
         public string DescribeOptional(object value) { return "object"; }
 
         [Obsolete(Generic.Message, true)] public string DescribeParams<T>(params T[] values) { return "generic"; }
-        public string DescribeParams(object first, object second) { return "object"; }
+        public string DescribeParams(object value) { return "object"; }
 
         // The type parameter only appears in the return type, so this overload never applies.
         public T DescribeReturnOnly<T>(object value) { return default(T); }

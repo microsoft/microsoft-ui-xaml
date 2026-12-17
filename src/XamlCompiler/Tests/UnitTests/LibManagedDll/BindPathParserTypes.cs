@@ -239,12 +239,17 @@ namespace LibManagedDll
         public void SetWithGenericOverload<T>(T value) { }
         public void SetWithGenericOverload(string value) { }
 
-        // Generic overloads that declare a different number of parameters than the call passes but
-        // can still take it, through an optional parameter or a params array.
+        // Generic overloads that take the call through an optional parameter or a params array.
         public string DescribeOptional<T>(T value, int extra = 0) { return "generic"; }
         public string DescribeOptional(object value) { return "object"; }
         public string DescribeParams<T>(params T[] values) { return "generic"; }
-        public string DescribeParams(object first, object second) { return "object"; }
+        public string DescribeParams(object value) { return "object"; }
+
+        // Not certain to apply: a constrained type parameter, and a params array taking two arguments.
+        public string DescribeConstrained(object value) { return "object"; }
+        public string DescribeConstrained<T>(T value) where T : struct { return "generic"; }
+        public string DescribeParamsPair(object first, object second) { return "object"; }
+        public string DescribeParamsPair<T>(params T[] values) { return "generic"; }
 
         public T GenericFunction<T>(T value) { return value; }
 
