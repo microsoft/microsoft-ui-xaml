@@ -271,6 +271,12 @@ namespace LibManagedDll
         public string DescribeReturnOnly(ConversionTarget value) { return value.Value; }
         public T DescribeReturnOnly<T>(object value) { return default(T); }
 
+        public string DescribeRefConversion(ConversionTarget value) { return value.Value; }
+        public string DescribeRefConversion<T>(ref T value) { return "generic"; }
+
+        public string DescribeEnumerableConversion(ConversionTarget value) { return value.Value; }
+        public string DescribeEnumerableConversion<T>(IEnumerable<T> value) { return "generic"; }
+
         // Excluding the generic overload must not rename the last one to collide with Collide1.
         public string Collide() { return "Collide()"; }
         public string Collide<T>(T value) { return "Collide<T>(T)"; }

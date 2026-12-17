@@ -176,6 +176,31 @@ namespace UnitTests
             AssertGenerated(code, @"global::System\.String result = this\.dataRoot\.DescribeReturnOnly\(p0\);");
         }
 
+        [TestMethod]
+        public void FunctionBinding_PreservesImplicitConversionForRefGenericOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribeRefConversion(ConversionValue)}'/>", CodeGenLanguage.CSharp);
+
+            // A call without ref cannot reach the generic overload. Casting its argument would
+            // change the displayed value from "implicit" to "explicit".
+            AssertGenerated(code,
+                @"global::System\.String result = this\.dataRoot\.DescribeRefConversion\(p0\);");
+        }
+
+        [TestMethod]
+        public void FunctionBinding_PreservesMainConversionForUninferableGenericOverload()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribeEnumerableConversion(ConversionValue)}'/>", CodeGenLanguage.CSharp);
+
+            // Main emits this uncast call: ConversionSource is not enumerable, so T cannot be
+            // inferred. Merely finding T in IEnumerable<T> must not replace the implicit
+            // conversion to DerivedConversionTarget with the explicit one to ConversionTarget.
+            AssertGenerated(code,
+                @"global::System\.String result = this\.dataRoot\.DescribeEnumerableConversion\(p0\);");
+        }
+
         /// <summary>
         /// The binding from issue #9030, with the generic overloads declared first in the same order:
         /// a named CheckBox's IsChecked passed to the non generic bool overload.
