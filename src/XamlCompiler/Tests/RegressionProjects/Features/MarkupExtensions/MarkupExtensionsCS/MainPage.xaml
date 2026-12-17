@@ -11,5 +11,11 @@
     mc:Ignorable="d">
 
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+        <!-- GH #7633: an app enum as an object element in an Object-typed property (EnableTypedEnumCreateFromString). -->
+        <Button Content="Enum parameter">
+            <Button.CommandParameter>
+                <local:PaneOrientation>VerticalPreviewRight</local:PaneOrientation>
+            </Button.CommandParameter>
+        </Button>
     </StackPanel>
 </Page>
