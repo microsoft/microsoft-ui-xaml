@@ -6,11 +6,13 @@ using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Windows.Foundation.Collections;
 using Windows.Foundation.Metadata;
 using Windows.System;
 using Windows.UI;
+using Windows.UI.ViewManagement;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -214,6 +216,82 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     RunOnUIThread.Execute(() => MUXControlsTestApp.App.DisableLongAnimations = disableLongAnimations);
                 }
+            }
+        }
+
+        // Scenario: with system animations and the expand animations of the default style on, open a CommandBarFlyout
+        //           with primary and secondary commands, then open its overflow (CommandBar.IsOpen, like the "..." button).
+        // Expected: once the overflow is open, the FlyoutPresenter has its shadow again.
+        // A failure means: the shadow the flyout removes for the expand animation is not put back when the expand is applied
+        //           without that animation; an overflow that opens upwards then leaves the flyout's bottom edge unshadowed.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the CommandBarFlyout presenter has its shadow back after the overflow opens.")]
+        public void VerifyFlyoutShadowAfterOverflowOpens()
+        {
+            const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
+            const uint SPI_SETCLIENTAREAANIMATION = 0x1043;
+            const uint SPIF_SENDCHANGE = 0x2;
+
+            CommandBarFlyout flyout = null;
+            Button target = null;
+            FlyoutPresenter presenter = null;
+            CommandBarFlyoutCommandBar commandBar = null;
+            bool disableLongAnimations = false;
+            int originalAnimations = 0;
+
+            // The flyout only removes its shadow for the expand animation when system animations are on.
+            Verify.IsTrue(SystemParametersInfoGet(SPI_GETCLIENTAREAANIMATION, 0, ref originalAnimations, 0), "SPI_GETCLIENTAREAANIMATION");
+            Verify.IsTrue(SystemParametersInfoSet(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(1), SPIF_SENDCHANGE), "SPI_SETCLIENTAREAANIMATION");
+            try
+            {
+                Verify.IsTrue(new UISettings().AnimationsEnabled, "Precondition: UISettings.AnimationsEnabled should be true");
+
+                SetupCommandBarFlyoutTest(out flyout, out target);
+                RunOnUIThread.Execute(() =>
+                {
+                    // The test app's long-animation overrides drop the expand storyboards.
+                    disableLongAnimations = MUXControlsTestApp.App.DisableLongAnimations;
+                    MUXControlsTestApp.App.DisableLongAnimations = false;
+                });
+
+                try
+                {
+                    OpenFlyout(flyout, target);
+                    RunOnUIThread.Execute(() =>
+                    {
+                        presenter = VisualTreeHelper.GetOpenPopupsForXamlRoot(target.XamlRoot)
+                            .SelectMany(popup => TestUtilities.FindDescendents<FlyoutPresenter>(popup)).Single();
+                        commandBar = TestUtilities.FindDescendents<CommandBarFlyoutCommandBar>(presenter).Single();
+                        Verify.IsNotNull(presenter.Shadow, "The collapsed flyout has a shadow");
+
+                        commandBar.IsOpen = true;
+                    });
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var templateRoot = (FrameworkElement)VisualTreeHelper.GetChild(commandBar, 0);
+                        var expansionState = VisualStateManager.GetVisualStateGroups(templateRoot)
+                            .Single(group => group.Name == "ExpansionStates").CurrentState;
+                        Log.Comment("Expansion state: " + expansionState?.Name);
+                        Verify.IsTrue(expansionState?.Name == "ExpandedUp" || expansionState?.Name == "ExpandedDown", "The overflow is expanded");
+                        Verify.IsNotNull(presenter.Shadow, "The expanded flyout has a shadow");
+                    });
+                }
+                finally
+                {
+                    bool isOpen = false;
+                    RunOnUIThread.Execute(() => isOpen = flyout.IsOpen);
+                    if (isOpen)
+                    {
+                        CloseFlyout(flyout);
+                    }
+                    RunOnUIThread.Execute(() => MUXControlsTestApp.App.DisableLongAnimations = disableLongAnimations);
+                }
+            }
+            finally
+            {
+                SystemParametersInfoSet(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(originalAnimations), SPIF_SENDCHANGE);
             }
         }
 
@@ -732,5 +810,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
             Log.Comment("Flyout closed.");
         }
+
+        [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SystemParametersInfoGet(uint action, uint param, ref int value, uint winIni);
+
+        [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SystemParametersInfoSet(uint action, uint param, IntPtr value, uint winIni);
     }
 }
