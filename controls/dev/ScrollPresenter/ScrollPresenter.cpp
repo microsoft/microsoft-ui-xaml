@@ -3440,15 +3440,7 @@ void ScrollPresenter::StopTransformExpressionAnimations(
 
         if (m_isZoomFactorExpressionAnimationStarted)
         {
-            if (m_isZoomFactorExpressionAnimationOnHandOffVisual)
-            {
-                winrt::ElementCompositionPreview::GetElementVisual(content).StopAnimation(GetVisualTargetedPropertyName(ScrollPresenterDimension::ZoomFactor));
-            }
-            else
-            {
-                content.StopAnimation(m_zoomFactorExpressionAnimation);
-            }
-
+            content.StopAnimation(m_zoomFactorExpressionAnimation);
             m_isZoomFactorExpressionAnimationStarted = false;
 #ifdef DBG
             RaiseExpressionAnimationStatusChanged(false /*isExpressionAnimationStarted*/, GetVisualTargetedPropertyName(ScrollPresenterDimension::ZoomFactor) /*propertyName*/);
@@ -3500,32 +3492,9 @@ void ScrollPresenter::StartZoomFactorExpressionAnimation(
 
     m_zoomFactorExpressionAnimation.Target(zoomFactorPropertyName);
 
-    if (!m_isZoomFactorExpressionAnimationOnHandOffVisual)
-    {
-        try
-        {
-            content.StartAnimation(m_zoomFactorExpressionAnimation);
-        }
-        catch (const winrt::hresult_error& e)
-        {
-            if (e.to_abi() != E_ACCESSDENIED)
-            {
-                throw;
-            }
-
-            // The Content is in non-strict mode, for example because the app called ElementCompositionPreview::GetElementVisual on it.
-            // The strict-only Scale facade cannot be animated, so the Scale property of the Content's handoff Visual is animated instead,
-            // until the Content changes.
-            // Limitation: XAML is not aware of that handoff Visual animation, so hit-testing, TransformToVisual and
-            // PointerPoint positions ignore the zoom factor in this case.
-            m_isZoomFactorExpressionAnimationOnHandOffVisual = true;
-        }
-    }
-
-    if (m_isZoomFactorExpressionAnimationOnHandOffVisual)
-    {
-        winrt::ElementCompositionPreview::GetElementVisual(content).StartAnimation(zoomFactorPropertyName, m_zoomFactorExpressionAnimation);
-    }
+    // Throws E_ACCESSDENIED when the Content is in non-strict mode, for example because the app called
+    // ElementCompositionPreview::GetElementVisual on it. Zooming such Content is not supported, as before.
+    content.StartAnimation(m_zoomFactorExpressionAnimation);
 
     m_isZoomFactorExpressionAnimationStarted = true;
     RaiseExpressionAnimationStatusChanged(true /*isExpressionAnimationStarted*/, zoomFactorPropertyName /*propertyName*/);
@@ -5379,7 +5348,6 @@ void ScrollPresenter::UpdateContent(
             if (m_translationExpressionAnimation && m_zoomFactorExpressionAnimation)
             {
                 StopTransformExpressionAnimations(oldContent);
-                m_isZoomFactorExpressionAnimationOnHandOffVisual = false;
             }
             ScrollToOffsets(0.0 /*zoomedHorizontalOffset*/, 0.0 /*zoomedVerticalOffset*/);
         }
@@ -5437,7 +5405,6 @@ void ScrollPresenter::UpdateTransformSource(
     MUX_ASSERT(m_interactionTracker);
 
     StopTransformExpressionAnimations(oldContent);
-    m_isZoomFactorExpressionAnimationOnHandOffVisual = false;
     StartTransformExpressionAnimations(newContent);
 }
 

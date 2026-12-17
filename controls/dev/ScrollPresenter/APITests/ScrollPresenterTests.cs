@@ -934,13 +934,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Calls ElementCompositionPreview.GetElementVisual on the ScrollPresenter.Content before it is loaded and verifies the ScrollPresenter loads, scrolls and zooms without error (GH #10974).")]
+        [TestProperty("Description", "Calls ElementCompositionPreview.GetElementVisual on the ScrollPresenter.Content before it is loaded and verifies the ScrollPresenter loads and scrolls without error (GH #10974).")]
         public void GetElementVisualOnContentBeforeLoaded()
         {
             ScrollPresenter scrollPresenter = null;
             Rectangle rectangleScrollPresenterContent = null;
             AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
-            AutoResetEvent zoomCompletedEvent = new AutoResetEvent(false);
 
             using (var unhandledErrorRecorder = new UnhandledErrorRecorder())
             {
@@ -963,37 +962,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 ScrollToWithoutAnimationAndVerify(scrollPresenter, 100.0);
 
-                using (ScrollPresenterTestHooksHelper scrollPresenterTestHooksHelper = new ScrollPresenterTestHooksHelper(
-                    enableAnchorNotifications: false,
-                    enableInteractionSourcesNotifications: false,
-                    enableExpressionAnimationStatusNotifications: true))
+                RunOnUIThread.Execute(() =>
                 {
-                    RunOnUIThread.Execute(() =>
-                    {
-                        scrollPresenterTestHooksHelper.ResetExpressionAnimationStatusChanges(scrollPresenter);
-                        scrollPresenter.ZoomCompleted += (sender, args) => zoomCompletedEvent.Set();
-                        scrollPresenter.ZoomTo(2.0f, null, new ScrollingZoomOptions(ScrollingAnimationMode.Disabled));
-                    });
+                    // The Content is still not locked into strict mode by the ScrollPresenter.
+                    Verify.IsNotNull(ElementCompositionPreview.GetElementVisual(rectangleScrollPresenterContent));
+                });
 
-                    WaitForEvent("Waiting for ZoomCompleted event", zoomCompletedEvent);
-                    IdleSynchronizer.Wait();
-
-                    RunOnUIThread.Execute(() =>
-                    {
-                        Verify.AreEqual(2.0f, scrollPresenter.ZoomFactor);
-
-                        if (PlatformConfiguration.IsDebugBuildConfiguration())
-                        {
-                            // The expression animation status notifications are only raised by DBG builds.
-                            List<ExpressionAnimationStatusChange> statusChanges = scrollPresenterTestHooksHelper.GetExpressionAnimationStatusChanges(scrollPresenter);
-                            ScrollPresenterTestHooksHelper.LogExpressionAnimationStatusChanges(statusChanges);
-
-                            Verify.IsGreaterThanOrEqual(CountScaleAnimationStarts(statusChanges), 1, "The Scale animation is started for the zoom factor change.");
-                        }
-                    });
-                }
-
-                unhandledErrorRecorder.VerifyNone("No unhandled error is raised while the ScrollPresenter scrolls and zooms.");
+                unhandledErrorRecorder.VerifyNone("No unhandled error is raised while the ScrollPresenter scrolls.");
             }
         }
 
@@ -1070,98 +1045,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() => { Content = null; });
                 IdleSynchronizer.Wait();
             }
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Zooms a ScrollPresenter.Content on which ElementCompositionPreview.GetElementVisual was called before loading, unloads and reloads the ScrollPresenter, zooms again, then replaces the Content and verifies the new Content's zoom uses the Scale facade again (GH #10974).")]
-        public void HandOffVisualZoomFallbackSurvivesReloadAndResetsOnContentChange()
-        {
-            ScrollPresenter scrollPresenter = null;
-            Rectangle rectangleScrollPresenterContent = null;
-            AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
-
-            using (var unhandledErrorRecorder = new UnhandledErrorRecorder())
-            {
-                RunOnUIThread.Execute(() =>
-                {
-                    rectangleScrollPresenterContent = new Rectangle();
-                    scrollPresenter = new ScrollPresenter();
-
-                    Verify.IsNotNull(ElementCompositionPreview.GetElementVisual(rectangleScrollPresenterContent));
-
-                    SetupDefaultUI(scrollPresenter, rectangleScrollPresenterContent, scrollPresenterLoadedEvent);
-                });
-
-                bool loaded = WaitForEventWithoutFailing("Waiting for Loaded event", scrollPresenterLoadedEvent);
-                IdleSynchronizer.Wait();
-                unhandledErrorRecorder.VerifyNone("No unhandled error is raised while the ScrollPresenter loads.");
-                Verify.IsTrue(loaded, "The Loaded event is raised.");
-
-                ZoomToWithoutAnimationAndVerify(scrollPresenter, 2.0f);
-                unhandledErrorRecorder.VerifyNone("No unhandled error is raised by the first zoom.");
-
-                Log.Comment("Unloading and reloading the ScrollPresenter.");
-                RunOnUIThread.Execute(() => { Content = null; });
-                IdleSynchronizer.Wait();
-                RunOnUIThread.Execute(() => { Content = scrollPresenter; });
-                WaitForEvent("Waiting for Loaded event", scrollPresenterLoadedEvent);
-                IdleSynchronizer.Wait();
-
-                ZoomToWithoutAnimationAndVerify(scrollPresenter, 1.5f);
-                unhandledErrorRecorder.VerifyNone("No unhandled error is raised by the zoom after the reload.");
-
-                Rectangle newContent = null;
-
-                RunOnUIThread.Execute(() =>
-                {
-                    Log.Comment("Replacing the Content with an element on which GetElementVisual was never called.");
-                    newContent = new Rectangle() { Width = c_defaultUIScrollPresenterContentWidth, Height = c_defaultUIScrollPresenterContentHeight };
-                    scrollPresenter.Content = newContent;
-                });
-
-                IdleSynchronizer.Wait();
-                ZoomToWithoutAnimationAndVerify(scrollPresenter, 2.5f);
-                unhandledErrorRecorder.VerifyNone("No unhandled error is raised by the zoom of the new Content.");
-
-                RunOnUIThread.Execute(() =>
-                {
-                    // The new Content is zoomed through its strict-only Scale facade, not its hand-off Visual: the fallback
-                    // does not carry over from the previous Content. So GetElementVisual on it is refused while zoom is in use.
-                    string error = null;
-
-                    try
-                    {
-                        ElementCompositionPreview.GetElementVisual(newContent);
-                    }
-                    catch (Exception ex)
-                    {
-                        error = ex.Message;
-                    }
-
-                    Log.Comment("GetElementVisual(new Content) error: " + error);
-                    Verify.IsNotNull(error, "The new Content's Scale facade is animated, so GetElementVisual is refused.");
-                    Verify.IsTrue(error.Contains("Scale"), "The error names the Scale property in use.");
-                });
-            }
-        }
-
-        private void ZoomToWithoutAnimationAndVerify(ScrollPresenter scrollPresenter, float zoomFactor)
-        {
-            AutoResetEvent zoomCompletedEvent = new AutoResetEvent(false);
-
-            RunOnUIThread.Execute(() =>
-            {
-                scrollPresenter.ZoomCompleted += (sender, args) => zoomCompletedEvent.Set();
-                scrollPresenter.ZoomTo(zoomFactor, null, new ScrollingZoomOptions(ScrollingAnimationMode.Disabled));
-            });
-
-            WaitForEvent("Waiting for ZoomCompleted event", zoomCompletedEvent);
-            IdleSynchronizer.Wait();
-
-            RunOnUIThread.Execute(() =>
-            {
-                Verify.AreEqual(zoomFactor, scrollPresenter.ZoomFactor);
-            });
         }
 
         private bool WaitForEventWithoutFailing(string logComment, EventWaitHandle eventWaitHandle)
