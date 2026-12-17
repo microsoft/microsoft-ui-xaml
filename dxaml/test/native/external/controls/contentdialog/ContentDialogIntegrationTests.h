@@ -540,6 +540,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that a RequestedTheme set on the SmokeLayerBackground part in the template is kept when the open ContentDialog's theme changes.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ValidateSmokeLayerKeepsRequestedThemeSetWhileOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that an app-set RequestedTheme on the smoke layer of an already open ContentDialog is preserved through subsequent dialog theme changes.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(ValidateRetemplateWithoutSmokeLayerPartWhileClosed)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that a ContentDialog placed in the tree, shown once and then given a template without a SmokeLayerBackground part while closed, survives a window resize and shows again with a smoke layer.")
     END_TEST_METHOD()

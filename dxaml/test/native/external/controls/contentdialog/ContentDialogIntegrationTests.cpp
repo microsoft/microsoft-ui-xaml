@@ -5138,6 +5138,107 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         isOpen = false;
     }
 
+    void ContentDialogIntegrationTests::ValidateSmokeLayerKeepsRequestedThemeSetWhileOpen()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([]()
+        {
+            xaml::Application::Current->Resources->MergedDictionaries->Append(safe_cast<xaml::ResourceDictionary^>(xaml_markup::XamlReader::Load(
+                LR"(<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                      <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Light">
+                          <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="Red" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Dark">
+                          <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="Blue" />
+                        </ResourceDictionary>
+                      </ResourceDictionary.ThemeDictionaries>
+                    </ResourceDictionary>)")));
+        });
+
+        auto resourceCleanup = wil::scope_exit([]()
+        {
+            RunOnUIThread([]()
+            {
+                auto mergedDictionaries = xaml::Application::Current->Resources->MergedDictionaries;
+                mergedDictionaries->RemoveAt(mergedDictionaries->Size - 1);
+            });
+        });
+
+        auto contentDialog = SetupContentDialogTest(ContentDialogContent::Default);
+        auto contentDialogTemplate = safe_cast<xaml_controls::ControlTemplate^>(LoadXamlFileOnUIThread(GetResourcesPath() + L"ContentDialogTemplate.xaml"));
+        xaml::XamlRoot^ xamlRoot = nullptr;
+        auto initialTheme = xaml::ElementTheme::Light;
+        auto partTheme = xaml::ElementTheme::Dark;
+        ::Windows::UI::Color initialColor = Microsoft::UI::Colors::Red;
+        ::Windows::UI::Color partColor = Microsoft::UI::Colors::Blue;
+
+        RunOnUIThread([&]()
+        {
+            if (xaml::Application::Current->RequestedTheme == xaml::ApplicationTheme::Dark)
+            {
+                std::swap(initialTheme, partTheme);
+                std::swap(initialColor, partColor);
+            }
+
+            contentDialog->Template = contentDialogTemplate;
+            contentDialog->RequestedTheme = initialTheme;
+            xamlRoot = safe_cast<xaml::FrameworkElement^>(TestServices::WindowHelper->WindowContent)->XamlRoot;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool isOpen = false;
+        auto hideDialogOnExit = wil::scope_exit([contentDialog, &isOpen]()
+        {
+            if (isOpen)
+            {
+                try
+                {
+                    CloseContentDialog(contentDialog);
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Cleanup: hiding the ContentDialog failed.");
+                }
+            }
+        });
+
+        OpenContentDialog(contentDialog);
+        isOpen = true;
+        VerifySmokeLayerColor(xamlRoot, initialColor, L"Opened in the application theme");
+
+        RunOnUIThread([&]()
+        {
+            auto smokeLayer = FindOpenSmokeLayer(xamlRoot);
+            VERIFY_IS_TRUE(smokeLayer->Name == L"SmokeLayerBackground");
+            smokeLayer->RequestedTheme = partTheme;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VerifySmokeLayerColor(xamlRoot, partColor, L"After the app sets the open smoke part's RequestedTheme");
+
+        // A runtime app value must be respected just like RequestedTheme set in the template.
+        for (auto theme : { partTheme, initialTheme })
+        {
+            RunOnUIThread([&]()
+            {
+                contentDialog->RequestedTheme = theme;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(theme, contentDialog->ActualTheme);
+                VERIFY_ARE_EQUAL(partTheme, FindOpenSmokeLayer(xamlRoot)->RequestedTheme);
+            });
+            VerifySmokeLayerColor(xamlRoot, partColor, L"After the dialog's theme change, the app-set part theme wins");
+        }
+
+        CloseContentDialog(contentDialog);
+        isOpen = false;
+    }
+
     void ContentDialogIntegrationTests::ValidateRetemplateWithoutSmokeLayerPartWhileClosed()
     {
         TestCleanupWrapper cleanup;
