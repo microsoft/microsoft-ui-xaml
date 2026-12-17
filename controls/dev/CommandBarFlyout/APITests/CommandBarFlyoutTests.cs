@@ -280,13 +280,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
                 finally
                 {
-                    bool isOpen = false;
-                    RunOnUIThread.Execute(() => isOpen = flyout.IsOpen);
-                    if (isOpen)
+                    try
                     {
-                        CloseFlyout(flyout);
+                        bool isOpen = false;
+                        RunOnUIThread.Execute(() => isOpen = flyout.IsOpen);
+                        if (isOpen)
+                        {
+                            CloseFlyout(flyout);
+                        }
                     }
-                    RunOnUIThread.Execute(() => MUXControlsTestApp.App.DisableLongAnimations = disableLongAnimations);
+                    finally
+                    {
+                        RunOnUIThread.Execute(() => MUXControlsTestApp.App.DisableLongAnimations = disableLongAnimations);
+                    }
                 }
             }
             finally
