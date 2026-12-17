@@ -8015,27 +8015,23 @@ namespace Framework { namespace DataBinding {
     {
         TestCleanupWrapper cleanup;
 
-        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^ dependencySource, StackPanel^ root)
+        RunNullableWriteBackScenario([](NullableNumbersSource^ viewModel, NullablePropertiesButton^, StackPanel^ root)
         {
+            // Tag is an object property, so it can hold an Int64. (The dependency property path uses the same
+            // IsRepresentableAsNullableValue check and is covered with NaN/1e12 by BindingWriteBackToNullableIntSkipsNaNAndOutOfRange.)
             viewModel->Count = 4;
-            dependencySource->NullableInt32 = 4;
             auto countTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"Count", viewModel);
-            auto dependencyTarget = MakeTwoWayTarget<Button>(FrameworkElement::TagProperty, L"NullableInt32", dependencySource);
             root->Children->Append(countTarget);
-            root->Children->Append(dependencyTarget);
 
-            LOG_OUTPUT(L"Positive control: a correctly typed Int32 writes back to the custom-property source.");
+            LOG_OUTPUT(L"Positive control: a correctly typed Int32 writes back to the int? source.");
             countTarget->Tag = 7;
             VERIFY_IS_NOT_NULL(viewModel->Count);
             VERIFY_ARE_EQUAL(7, viewModel->Count->Value);
 
-            LOG_OUTPUT(L"A boxed Int64 above Int32.MaxValue must not corrupt either nullable Int32 source.");
+            LOG_OUTPUT(L"An Int64 above Int32.MaxValue is not written to the int? source.");
             countTarget->Tag = static_cast<int64>(2147483648LL);
-            dependencyTarget->Tag = static_cast<int64>(2147483648LL);
             VERIFY_IS_NOT_NULL(viewModel->Count);
             VERIFY_ARE_EQUAL(7, viewModel->Count->Value);
-            VERIFY_IS_NOT_NULL(dependencySource->NullableInt32);
-            VERIFY_ARE_EQUAL(4, dependencySource->NullableInt32->Value);
         });
     }
 
