@@ -704,6 +704,78 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void CodeGenerator_VisualStateAttachedTwoWayBinding_KeepsTypedTargetValueAndReplayFlag_Cpp()
+        {
+            foreach (CodeGenLanguage language in new[] { CodeGenLanguage.Cpp, CodeGenLanguage.CppWinRT })
+            {
+                string code = GenerateVisualStatePage(
+                    "<VisualState.Setters><Setter Target='label.Tag'><Setter.Value>" +
+                    "<Border Canvas.Left='{x:Bind Double3dot0, Mode=TwoWay}'/>" +
+                    "</Setter.Value></Setter></VisualState.Setters>",
+                    language);
+
+                Match keptField = Regex.Match(code,
+                    @"\bdouble\s+(?<field>(?<obj>obj\d+)LeftDeferredValue)\s*(?:\{\s*\})?\s*;");
+                Assert.IsTrue(keptField.Success,
+                    language + " did not declare a double kept field:" + Environment.NewLine + code);
+                string field = Regex.Escape(keptField.Groups["field"].Value);
+                string obj = Regex.Escape(keptField.Groups["obj"].Value);
+
+                Assert.IsTrue(Regex.IsMatch(code,
+                    @"\bbool\s+" + field + @"Set\s*(?:=\s*false|\{\s*false\s*\})\s*;"),
+                    language + " did not initialize the kept-value flag to false:" + Environment.NewLine + code);
+                Assert.IsTrue(Regex.IsMatch(code,
+                    @"// Update Two Way binding\s*(?:this->)?" + field +
+                    @"\s*=\s*(?:::)?(?:\w+::)*Canvas::GetLeft\((?:this->)?" + obj + @"(?:\.get\(\))?\);\s*" +
+                    @"(?:this->)?" + field + @"Set\s*=\s*true;"),
+                    language + " did not keep the typed attached-property getter value and mark it set:" +
+                    Environment.NewLine + code);
+                Assert.IsTrue(Regex.IsMatch(code,
+                    @"if\s*\(\s*(?:this->)?" + field + @"Set\s*\)\s*\{[^}]*" +
+                    @"Set_Microsoft_UI_Xaml_Controls_Canvas_Left\(\s*(?:this->)?" + obj + @"(?:\.get\(\))?" +
+                    @"\s*,\s*(?:this->)?" + field + @"\s*\);"),
+                    language + " did not guard the attached-property Connect replay with its kept-value flag:" +
+                    Environment.NewLine + code);
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_LoadDeferredVisualStateContentAndOrdinaryTemplate_PreserveMainCacheContract_AllLanguages()
+        {
+            foreach (CodeGenLanguage language in new[]
+                { CodeGenLanguage.CSharp, CodeGenLanguage.VisualBasic, CodeGenLanguage.Cpp, CodeGenLanguage.CppWinRT })
+            {
+                string code = GenerateVisualStatePage(
+                    "<VisualState.Setters><Setter Target='label.Tag'><Setter.Value>" +
+                    "<TextBox x:Name='deferredText' x:Load='False' Text='{x:Bind StringProperty, Mode=TwoWay}' " +
+                    "AutomationProperties.Name='{x:Bind StringProperty}'/>" +
+                    "</Setter.Value></Setter></VisualState.Setters>",
+                    language,
+                    "<ContentControl><ContentControl.ContentTemplate><DataTemplate x:DataType='dll:BindPathParserClass'>" +
+                    "<TextBlock Text='{x:Bind StringProperty}'/>" +
+                    "</DataTemplate></ContentControl.ContentTemplate></ContentControl>");
+
+                Assert.IsFalse(code.Contains("DeferredValueSet"),
+                    language + " added visual-state replay flags to x:Load or an ordinary template:" +
+                    Environment.NewLine + code);
+                Assert.IsTrue(code.Contains("Recycle("),
+                    language + " did not generate the ordinary template's recycle path:" + Environment.NewLine + code);
+                Assert.IsTrue(Regex.IsMatch(code, @"\bobj\d+NameDeferredValue\b"),
+                    language + " changed the non-colliding attached property's main kept-field name:" +
+                    Environment.NewLine + code);
+
+                // x:Load keeps main's setter-first, save-only-when-absent update, even inside a visual state.
+                string mainUpdate = language == CodeGenLanguage.VisualBasic
+                    ? @"Set_Microsoft_UI_Xaml_Controls_TextBox_Text\([^\r\n]*\)\s*Else\s*" +
+                        @"Me\.obj\d+TextDeferredValue\s*=\s*obj"
+                    : @"Set_Microsoft_UI_Xaml_Controls_TextBox_Text\([^\r\n;]*\);\s*\}\s*else\s*\{\s*" +
+                        @"(?:this\.|this->)?obj\d+TextDeferredValue\s*=\s*obj;";
+                Assert.IsTrue(Regex.IsMatch(code, mainUpdate),
+                    language + " changed the main x:Load cache update or kept-field name:" + Environment.NewLine + code);
+            }
+        }
+
+        [TestMethod]
         public void CodeGenerator_LoadDeferredTwoWayBinding_KeepsMainReverseUpdate_CSharp()
         {
             // x:Load elements save the target value when they unload; their TwoWay update is unchanged.
