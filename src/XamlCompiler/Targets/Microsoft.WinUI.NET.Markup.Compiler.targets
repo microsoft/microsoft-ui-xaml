@@ -93,11 +93,12 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <_XbfPackageFolder Condition="'$(_XbfPackageFolder)'==''">$(AssemblyName)</_XbfPackageFolder>
     </PropertyGroup>
     <ItemGroup Condition="'$(_XbfIsEmbeddedInPri)'!='true'">
-      <_XbfPageToPack Include="@(Page)" Condition="'%(Page.Pack)'!='False' and '%(Page.ExcludedFromBuild)'!='true'" />
+      <!-- Pack=false only keeps the source .xaml out of the package; the compiled page is still in the .pri. -->
+      <_XbfPageToPack Include="@(Page)" Condition="'%(Page.ExcludedFromBuild)'!='true'" />
       <!--
-        Where the XAML compiler writes each XBF under $(XamlGeneratedOutputPath) (TaskItemFilenames): the page's Link,
-        unless it is rooted or goes up with ..\; otherwise the file name for a page outside the project folder, or the
-        project-relative path for a page inside it.
+        Where the XAML compiler writes each XBF under $(XamlGeneratedOutputPath) (TaskItemFilenames): in the folder of the
+        page's Link, unless the Link is rooted or goes up with ..\; otherwise at the root for a page outside the project
+        folder, or in the page's project-relative folder. The file name always comes from the source file.
       -->
       <_XbfPageToPack>
         <XbfProjectRelativePath>$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)\', '%(_XbfPageToPack.FullPath)'))</XbfProjectRelativePath>
@@ -120,10 +121,17 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
         <XbfApparentPath>%(_XbfPageToPack.XbfProjectRelativePath)</XbfApparentPath>
       </_XbfPageToPack>
       <_XbfPageToPack>
-        <XbfRelativePath>$([System.IO.Path]::ChangeExtension('%(_XbfPageToPack.XbfApparentPath)', '.xbf'))</XbfRelativePath>
+        <XbfSourceRelativePath>$([System.IO.Path]::Combine($([System.IO.Path]::GetDirectoryName('%(_XbfPageToPack.XbfApparentPath)')), '%(_XbfPageToPack.Filename).xbf'))</XbfSourceRelativePath>
       </_XbfPageToPack>
       <_XbfPageToPack>
-        <XbfSourcePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(XamlGeneratedOutputPath)', '%(_XbfPageToPack.XbfRelativePath)'))</XbfSourcePath>
+        <!-- The .pri names the XBF after the page's Link (Prep_ComputeProcessXamlFiles), even when the Link renames the file. -->
+        <XbfPackageRelativePath>%(_XbfPageToPack.XbfSourceRelativePath)</XbfPackageRelativePath>
+      </_XbfPageToPack>
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.Link)'!='' and '%(_XbfPageToPack.XbfLinkIsRooted)'!='true' and '%(_XbfPageToPack.XbfLinkGoesUp)'!='true'">
+        <XbfPackageRelativePath>$([System.IO.Path]::ChangeExtension('%(_XbfPageToPack.Link)', '.xbf'))</XbfPackageRelativePath>
+      </_XbfPageToPack>
+      <_XbfPageToPack>
+        <XbfSourcePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(XamlGeneratedOutputPath)', '%(_XbfPageToPack.XbfSourceRelativePath)'))</XbfSourcePath>
       </_XbfPageToPack>
     </ItemGroup>
     <!-- Skip an XBF that isn't there, so a path this target gets wrong can't fail the pack. -->
@@ -132,7 +140,7 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     <ItemGroup Condition="'$(_XbfIsEmbeddedInPri)'!='true'">
       <BuildOutputInPackage Include="%(_XbfPageToPack.XbfSourcePath)"
                             Condition="Exists('%(_XbfPageToPack.XbfSourcePath)')"
-                            TargetPath="$(_XbfPackageFolder)\%(_XbfPageToPack.XbfRelativePath)"
+                            TargetPath="$(_XbfPackageFolder)\%(_XbfPageToPack.XbfPackageRelativePath)"
                             FinalOutputPath="%(_XbfPageToPack.XbfSourcePath)" />
       <_XbfPageToPack Remove="@(_XbfPageToPack)" />
     </ItemGroup>

@@ -210,15 +210,29 @@ namespace UnitTests
         }
 
         [TestMethod]
-        public void Pack_XbfNotEmbeddedInPri_PageWithPackFalse_IsNotPacked()
+        public void Pack_XbfNotEmbeddedInPri_PageWithPackFalse_PacksXbfButNotXaml()
         {
+            // Pack=false keeps the source .xaml out of the package, as before. The page is still compiled into the .pri,
+            // which points to its loose .xbf, so the .xbf must be packed or the consuming app fails with MSB3030.
             var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
                 new[] { @"Themes\Generic.xbf", @"Hidden.xbf" },
                 @"Themes\Generic.xaml", @"Hidden.xaml|Pack=false");
 
             AssertPacked(files, AssemblyName + @"\Themes\Generic.xbf", @"obj\gen\Themes\Generic.xbf");
             AssertNotPacked(files, AssemblyName + @"\Hidden.xaml");
-            AssertNotPacked(files, AssemblyName + @"\Hidden.xbf");
+            AssertPacked(files, AssemblyName + @"\Hidden.xbf", @"obj\gen\Hidden.xbf");
+        }
+
+        [TestMethod]
+        public void Pack_XbfNotEmbeddedInPri_LinkRenamesFile_PacksCompilerXbfAtLinkPath()
+        {
+            // The XAML compiler takes the folder from the Link but the file name from the source file, so it writes
+            // Views\Shared.xbf. The .pri names the XBF after the Link (Views\Alias.xbf).
+            var files = Pack(new[] { "DisableEmbeddedXbf=true", "_SupportEmbedFileResources=true" },
+                new[] { @"Views\Shared.xbf" },
+                @"..\Shared\Shared.xaml|Link=Views\Alias.xaml");
+
+            AssertPacked(files, AssemblyName + @"\Views\Alias.xbf", @"obj\gen\Views\Shared.xbf");
         }
 
         [TestMethod]
