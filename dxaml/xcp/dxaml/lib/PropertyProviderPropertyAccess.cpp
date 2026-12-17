@@ -165,7 +165,15 @@ PropertyProviderPropertyAccess::SetValue(_In_ IInspectable *pValue)
     IFCEXPECT_RETURN(IsConnected());
 
     ctl::ComPtr<IInspectable> spConverted;
+    bool isIntegerConversion = false;
     if (m_pBoxedPropertyType && !PropertyValue::IsNullOrEmpty(pValue) &&
+        SUCCEEDED(DynamicValueConverter::TryConvertIntegerToNullableValue(pValue, m_pBoxedPropertyType, &isIntegerConversion, &spConverted)) &&
+        isIntegerConversion)
+    {
+        // An integer converted exactly to an integer T. (One that doesn't fit T goes to the setter unchanged, as before.)
+        pValue = spConverted.Get();
+    }
+    else if (m_pBoxedPropertyType && !isIntegerConversion && !PropertyValue::IsNullOrEmpty(pValue) &&
         DynamicValueConverter::IsRepresentableAsNullableValue(pValue, m_pBoxedPropertyType))
     {
         ctl::ComPtr<IValueConverterInternal> spConverter;
