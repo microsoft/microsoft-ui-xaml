@@ -226,26 +226,6 @@ class Executor:
             self.store.append("merges", {"pr": action["pr"], "sha": action.get("sha"), "at": utc_iso(self.now)},
                               utc_iso(self.now))
 
-    def _push_merge(self, action):
-        """True merge of an approved promotion PR into its base, pushed as the pipeline identity (GitHub then marks
-        the PR merged). Refuses if the PR head moved or the PR is closed; verifies the result is a merge commit."""
-        pr = self.github.get_pr(action["pr"])
-        head, expected = pr["head"]["sha"], action["expectedHeadSha"]
-        if pr.get("merged") or pr.get("state") == "closed":
-            self.log(f"promotion PR {action['pr']} is already {'merged' if pr.get('merged') else 'closed'}; skipping")
-            return
-        if head != expected:
-            raise ValueError(f"promotion PR {action['pr']} head {head} is not the approved {expected}; not merging")
-        base = pr["base"]["ref"]
-        message = f"Merge promotion #{action['pr']}: {pr.get('title') or 'staging LKG'}"
-        result = self.github.merge_branch(base, expected, message) or {}
-        if result.get("dryRun"):
-            return
-        parents = [p.get("sha") for p in result.get("parents") or []]
-        if len(parents) != 2 or parents[1] != expected:
-            raise ValueError(f"merge into {base} for PR {action['pr']} is not a true merge of {expected}: {parents}")
-        self.log(f"promotion PR {action['pr']}: merged {expected[:10]} into {base} as {result.get('sha', '')[:10]}")
-
     def _update_branch(self, action):
         self.github.update_branch(action["pr"], action["sha"])
 

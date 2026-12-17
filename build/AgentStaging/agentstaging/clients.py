@@ -167,10 +167,6 @@ class GitHub:
     def list_open_prs(self, base):
         return self._paged(f"{self.base}/pulls?state=open&base={quote(base, safe='')}")
 
-    def merge_branch(self, base, head, message):
-        """Merge commit of `head` (a SHA) into branch `base` (POST /merges). Subject to the base branch's rulesets."""
-        return self.http.request("POST", f"{self.base}/merges", {"base": base, "head": head, "commit_message": message})
-
     def merge_pr(self, number, sha, method="squash"):
         return self.http.request("PUT", f"{self.base}/pulls/{number}/merge", {"sha": sha, "merge_method": method})
 

@@ -67,6 +67,6 @@ type-specific fields. Modules return actions; `cli.py` executes them through `cl
   change-specific selectors run on x64fre (spec §15). arm64 is build-only, as in `main`.
 - Two reviewers: confirmed P0/P1 blocks, a disputed blocker or new P2 is `action_required`, verifier
   timeout stays pending (spec §4.2).
-- Promotion: daily 08:00 IST from the newest promotable LKG; no overlapping promotion PRs; true merge pushed by the
-  pipeline identity (merge-branch API) after approval, while every other PR into `main` stays squash-only.
+- Promotion: daily 08:00 IST from the newest promotable LKG; no overlapping promotion PRs; true merge by the pipeline
+  identity (a pull-request-only ruleset bypass), while every other PR into `main` stays squash-only.
 - The monitor reruns failed promotion test jobs up to 2 times; it never pushes to the PR.

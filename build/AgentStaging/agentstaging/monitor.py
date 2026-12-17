@@ -86,10 +86,8 @@ def monitor_step(pr, runs, record, now):
     checks = pr.get("checks") or {}
     green = bool(checks) and all(c == "success" for c in checks.values())
     if green and len(approvals) >= required and pr.get("mergeable") is not False and not run_failed:
-        # main allows only squash merges in its PR settings; the promotion keeps history with a true merge that the
-        # pipeline identity pushes through a promotion-only ruleset bypass (merge-branch API), not the PR merge button.
-        actions.append({"type": "push-merge", "pr": number, "expectedHeadSha": expected or pr.get("headSha")})
-        notes.append("All checks green; true merge into main requested.")
+        actions.append({"type": "merge", "pr": number, "method": "merge", "expectedHeadSha": expected or pr.get("headSha")})
+        notes.append("All checks green; merge requested.")
     else:
         pending = sorted(n for n, c in checks.items() if c != "success")
         if pending:

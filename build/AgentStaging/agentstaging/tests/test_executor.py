@@ -32,22 +32,6 @@ class Recorder:
         return [c[0] for c in self.calls]
 
 
-class FakePromotionGitHub(Recorder):
-    def __init__(self, head, merged=False, parents=None):
-        super().__init__()
-        self.head, self.merged, self.parents, self.merges = head, merged, parents, []
-
-    def get_pr(self, number):
-        self.calls.append(("get_pr", (number,), {}))
-        return {"number": number, "head": {"sha": self.head}, "base": {"ref": "main"}, "merged": self.merged,
-                "state": "closed" if self.merged else "open", "title": "Promote staging LKG"}
-
-    def merge_branch(self, base, head, message):
-        self.merges.append((base, head, message))
-        return {"sha": "m1", "parents": [{"sha": "m0"} for _ in self.parents] if self.parents else
-                [{"sha": "m0"}, {"sha": head}]}
-
-
 class ExecutorTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -119,25 +103,9 @@ class ExecutorTests(unittest.TestCase):
 
         pr = {"number": 55, "approvals": ["a", "b"], "requiredApprovals": 2, "mergeable": True, "headSha": "h1",
               "expectedHeadSha": "h1", "openedAt": utc_iso(NOW), "checks": {"WinUI-GitHub-PR (OneBranch)": "success"}}
-        self.github = FakePromotionGitHub(head="h1")
-        self.executor.github = self.github
         self.executor.run(monitor.monitor_step(pr, [], {"pr": 55}, NOW))
-        self.assertEqual(self.github.merges, [("main", "h1", "Merge promotion #55: Promote staging LKG")])
-        self.assertNotIn("merge_pr", self.github.names())
-
-    def test_push_merge_refuses_moved_head_and_skips_merged(self):
-        self.executor.github = moved = FakePromotionGitHub(head="h2")
-        with self.assertRaises(ValueError):
-            self.executor.run([{"type": "push-merge", "pr": 55, "expectedHeadSha": "h1"}])
-        self.assertEqual(moved.merges, [])
-        self.executor.github = done = FakePromotionGitHub(head="h1", merged=True)
-        self.executor.run([{"type": "push-merge", "pr": 55, "expectedHeadSha": "h1"}])
-        self.assertEqual(done.merges, [])
-
-    def test_push_merge_rejects_a_non_merge_result(self):
-        self.executor.github = FakePromotionGitHub(head="h1", parents=["m0"])
-        with self.assertRaises(ValueError):
-            self.executor.run([{"type": "push-merge", "pr": 55, "expectedHeadSha": "h1"}])
+        merge = [c for c in self.github.calls if c[0] == "merge_pr"]
+        self.assertEqual(merge[0][1], (55, "h1", "merge"))
 
     def test_classified_build_is_not_reclassified(self):
         from agentstaging import monitor

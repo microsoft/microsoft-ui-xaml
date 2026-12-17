@@ -37,8 +37,8 @@ use `/agent-review resolve confirm|refute <reason>`.
 
 The daily promotion PR is cut at 08:00 IST from the newest promotable LKG and is never pushed to. The Promotion
 Monitor reruns failed test jobs (3 attempts), keeps a pinned status comment, reminds reviewers at 8 h and
-escalates at 24 h, and merges it once checks and 2 area-expert approvals are in: a true merge of the approved head SHA into `main` through
-the merge-branch API (the PR merge button on `main` stays squash-only).
+escalates at 24 h, and merges it once checks and 2 area-expert approvals are in: a true merge of the approved head SHA, which only the pipeline
+identity may do (pull-request-only bypass); everyone else's PRs into `main` stay squash-only.
 
 - Batch-caused failure: the PR is closed, the LKGs from it on are marked not promotable, the culprit search runs
   and a re-cut happens the same day after the fix or revert lands in staging.
