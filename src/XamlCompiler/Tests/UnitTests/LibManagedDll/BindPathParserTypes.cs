@@ -321,6 +321,16 @@ namespace LibManagedDll
 
         public bool? NullableBoolProperty { get; set; }
 
+        public string DescribeNullableBox(object value)
+        {
+            return value == null ? "null" : value.GetType().Name;
+        }
+
+        public string DescribeNullableBox<T>(T value)
+        {
+            return DescribeNullableBox((object)value);
+        }
+
         public ClassHidingPropertyWithMethod HidingClass { get; }
 
         // Generic overloads are declared first so they come before the non generic ones in metadata.

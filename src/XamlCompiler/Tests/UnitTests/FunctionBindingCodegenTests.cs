@@ -319,6 +319,21 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void FunctionBinding_NullablePathBoxesWithoutUnwrapping()
+        {
+            string code = GenerateBindings(
+                "<TextBlock Text='{x:Bind DescribeNullableBox(NullableBoolProperty)}'/>", CodeGenLanguage.CSharp);
+
+            // Both overloads display "null" for an empty nullable and "Boolean" otherwise.
+            // Pinning may box the nullable, but must not unwrap it through Value or skip the call
+            // when HasValue is false.
+            AssertGenerated(code,
+                @"global::System\.Nullable<global::System\.Boolean> p0;\s*" +
+                @"if \(!TryGet_NullableBoolProperty\(out p0\)\) \{ return; \}\s*" +
+                @"global::System\.String result = this\.dataRoot\.DescribeNullableBox\(\(global::System\.Object\)p0\);");
+        }
+
+        [TestMethod]
         public void FunctionBinding_NullLiteralRemainsNullWhenPinningOptionalGenericOverload()
         {
             string code = GenerateBindings(
