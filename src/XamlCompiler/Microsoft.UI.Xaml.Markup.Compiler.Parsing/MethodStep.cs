@@ -75,12 +75,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             MethodName = selectedMethod.Name;
             IsOverloaded = memberInfos.Count(IsSelectableOverload) > 1;
 
-            // Only generic overloads that can take the call's arguments compete with the selected one.
-            // Pinning the call when none can would change how C# converts the arguments, for example
-            // to a user defined explicit operator instead of an implicit one.
+            // Only generic overloads that apply whatever the arguments are compete with the selected one.
+            // Main then called the generic overload, so pinning the call to the selected one is the fix.
+            // Any other generic overload is left alone, as casting the arguments because of it would
+            // change how C# converts them, for example to a user defined explicit operator.
             int argumentCount = selectedMethod.GetParameters().Length;
             MethodInfo[] competingGenericOverloads = memberInfos.OfType<MethodInfo>()
-                .Where(m => m.IsGenericMethodDefinition && CanTakeArgumentCount(m, argumentCount) && CanInferTypeArguments(m, argumentCount))
+                .Where(m => m.IsGenericMethodDefinition && AppliesToAnyArguments(m, argumentCount))
                 .ToArray();
             Type selectedType = CSharpDeclaringType(selectedMethod);
             CastsArgumentsInCSharp = competingGenericOverloads.Any(m => IsSameType(CSharpDeclaringType(m), selectedType));
@@ -203,38 +204,51 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             return first.Equals(second);
         }
 
-        // Errs towards true: optional parameters and a trailing array, which could be a params
-        // array, let a method take a different number of arguments than it declares.
-        private static bool CanTakeArgumentCount(MethodInfo method, int argumentCount)
+        // True when C# and VB can call the generic method with argumentCount arguments of any type:
+        // the arguments are passed by value to parameters in order (omitted ones being optional),
+        // and every type parameter is unconstrained and is the type of exactly one of those
+        // parameters, or the element type of a params array taking a single argument. Each type
+        // argument is then inferred as its argument's type. Anything else, such as a type parameter
+        // only used in the return type or inside another generic type, may not apply, so it doesn't
+        // count.
+        private static bool AppliesToAnyArguments(MethodInfo method, int argumentCount)
         {
             ParameterInfo[] methodParameters = method.GetParameters();
-            if (methodParameters.Length == argumentCount)
+            if (methodParameters.Length < argumentCount || methodParameters.Skip(argumentCount).Any(p => !p.IsOptional))
+            {
+                return false;
+            }
+            ParameterInfo[] receiving = methodParameters.Take(argumentCount).ToArray();
+            if (receiving.Any(p => p.ParameterType.IsByRef))
+            {
+                return false;
+            }
+            foreach (Type typeParameter in method.GetGenericArguments())
+            {
+                if ((typeParameter.GenericParameterAttributes & GenericParameterAttributes.SpecialConstraintMask) != 0 ||
+                    typeParameter.GetGenericParameterConstraints().Length > 0)
+                {
+                    return false;
+                }
+                ParameterInfo[] uses = receiving.Where(p => UsesMethodTypeParameter(p.ParameterType, typeParameter.GenericParameterPosition)).ToArray();
+                if (uses.Length != 1 || !IsDirectUse(uses[0], methodParameters.Length, typeParameter.GenericParameterPosition))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool IsDirectUse(ParameterInfo parameter, int parameterCount, int position)
+        {
+            Type type = parameter.ParameterType;
+            if (type.IsGenericParameter)
             {
                 return true;
             }
-
-            bool endsWithArray = methodParameters.Length > 0 && methodParameters[methodParameters.Length - 1].ParameterType.IsArray;
-            if (methodParameters.Length > argumentCount)
-            {
-                return methodParameters.Skip(argumentCount).All(p => p.IsOptional || (endsWithArray && p.Position == methodParameters.Length - 1));
-            }
-            return endsWithArray;
-        }
-
-        // The generated call passes no type arguments, so a generic overload only applies when every
-        // type parameter appears in a parameter that receives one of the call's arguments. A type
-        // parameter used only in the return type, or only in omitted optional parameters, can't be
-        // inferred.
-        private static bool CanInferTypeArguments(MethodInfo method, int argumentCount)
-        {
-            ParameterInfo[] methodParameters = method.GetParameters();
-            bool endsWithArray = methodParameters.Length > 0 && methodParameters[methodParameters.Length - 1].ParameterType.IsArray;
-            Type[] receivingTypes = methodParameters
-                .Where(p => p.Position < argumentCount || (endsWithArray && p.Position == methodParameters.Length - 1))
-                .Select(p => p.ParameterType)
-                .ToArray();
-            return method.GetGenericArguments().All(typeParameter =>
-                receivingTypes.Any(type => UsesMethodTypeParameter(type, typeParameter.GenericParameterPosition)));
+            return parameter.Position == parameterCount - 1 && type.IsArray && type.GetElementType().IsGenericParameter &&
+                type.GetElementType().GenericParameterPosition == position &&
+                parameter.GetCustomAttributesData().Any(a => a.Constructor.DeclaringType.FullName == "System.ParamArrayAttribute");
         }
 
         private static bool UsesMethodTypeParameter(Type type, int position)
