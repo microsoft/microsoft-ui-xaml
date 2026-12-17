@@ -371,6 +371,10 @@ namespace LibManagedDll
         public string DescribePathType(string value) { return "string"; }
         public string DescribePathType<T>(T value) { return "generic"; }
 
+        public string DescribeSharedCall() { return "unused"; }
+        public string DescribeSharedCall(string value) { return "string"; }
+        public string DescribeSharedCall<T>(T value) { return typeof(T).Name; }
+
         // The generic overload only applies through its object parameter, where the selected overload
         // is the better conversion.
         public string DescribeObjectPosition(ConversionTarget value, string text) { return value.Value; }

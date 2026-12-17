@@ -334,6 +334,26 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void FunctionBinding_SharedMethodStepKeepsArgumentTypesPerCall()
+        {
+            string code = GenerateBindings(
+                "<StackPanel>" +
+                "<TextBlock Text='{x:Bind DescribeSharedCall(StringProperty)}'/>" +
+                "<TextBlock Text='{x:Bind DescribeSharedCall(ObjectValue)}'/>" +
+                "</StackPanel>",
+                CodeGenLanguage.CSharp);
+
+            // Both calls must use GetOverload to leave the zero-argument overload, so
+            // EnsureUniquePathStep shares their M_DescribeSharedCall1 MethodStep. The second call
+            // must not overwrite the first one's argument types or inherit its permission to pin.
+            // Main displays "string" for the first binding and "Object" for the second.
+            AssertGenerated(code,
+                @"global::System\.String result = this\.dataRoot\.DescribeSharedCall\(\(global::System\.String\)p0\);");
+            AssertGenerated(code,
+                @"global::System\.String result = this\.dataRoot\.DescribeSharedCall\(p0\);");
+        }
+
+        [TestMethod]
         public void FunctionBinding_NullLiteralRemainsNullWhenPinningOptionalGenericOverload()
         {
             string code = GenerateBindings(
