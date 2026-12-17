@@ -45,6 +45,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(VerifyDataContextObserverFollowsTheAttachedComponent)
                 TEST_METHOD_PROPERTY(L"Description", L"Data context changes go only to the component currently attached to the element, once per change, and not to components that were replaced or cleared or that don't implement IDataTemplateDataContextObserver.")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VerifyDataContextObserverStopsWhenItNoLongerNeedsChanges)
+                TEST_METHOD_PROPERTY(L"Description", L"After IDataTemplateDataContextObserver.OnDataContextChanged returns false, as generated x:Bind code does once a host drives its bindings, the observer gets no more data context changes until a component is attached again.")
+            END_TEST_METHOD()
         };
 
     }

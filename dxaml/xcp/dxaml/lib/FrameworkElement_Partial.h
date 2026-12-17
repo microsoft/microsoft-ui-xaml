@@ -259,6 +259,7 @@ namespace DirectUI
         _Check_return_ HRESULT OnUnloaded(_In_ IInspectable* pSender, _In_ xaml::IRoutedEventArgs* pArgs);
 
         _Check_return_ HRESULT OnDataTemplateComponentChanged();
+        friend class DataContextObserverHandler;
 
         // static
         static _Check_return_ HRESULT PropagateDataContextChangedInCoreTree(

@@ -122,18 +122,19 @@ namespace BindTestbed
 
             // IDataTemplateDataContextObserver
 
-            public void OnDataContextChanged(global::System.Object newDataContext)
+            public bool OnDataContextChanged(global::System.Object newDataContext)
             {
                 // Once a host drives the bindings through ProcessBindings (ListView, ItemsRepeater), data context
-                // changes no longer update them.
+                // changes no longer update them, and the framework stops sending them.
                 if (removedDataContextHandler)
                 {
-                    return;
+                    return false;
                 }
                 if (this.SetDataRoot(newDataContext))
                 {
                     this.Update();
                 }
+                return true;
             }
 
             // IDataTemplateExtension
@@ -302,18 +303,19 @@ namespace BindTestbed
 
             // IDataTemplateDataContextObserver
 
-            public void OnDataContextChanged(global::System.Object newDataContext)
+            public bool OnDataContextChanged(global::System.Object newDataContext)
             {
                 // Once a host drives the bindings through ProcessBindings (ListView, ItemsRepeater), data context
-                // changes no longer update them.
+                // changes no longer update them, and the framework stops sending them.
                 if (removedDataContextHandler)
                 {
-                    return;
+                    return false;
                 }
                 if (this.SetDataRoot(newDataContext))
                 {
                     this.Update();
                 }
+                return true;
             }
 
             // IDataTemplateExtension

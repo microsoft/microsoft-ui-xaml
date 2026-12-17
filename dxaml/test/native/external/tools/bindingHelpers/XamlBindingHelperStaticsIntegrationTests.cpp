@@ -40,6 +40,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             DataContextObserverComponent(std::function<void(Platform::Object^)> onDataContextChanged)
                 : m_onDataContextChanged(std::move(onDataContextChanged))
             {
+                KeepObserving = true;
             }
 
         public:
@@ -50,10 +51,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 *nextPhase = -1;
             }
 
-            virtual void OnDataContextChanged(Platform::Object^ newDataContext)
+            virtual bool OnDataContextChanged(Platform::Object^ newDataContext)
             {
                 m_onDataContextChanged(newDataContext);
+                return KeepObserving;
             }
+
+            // What OnDataContextChanged returns. Generated code returns false once ListView or ItemsRepeater drives
+            // its bindings.
+            property bool KeepObserving;
 
         private:
             std::function<void(Platform::Object^)> m_onDataContextChanged;
@@ -670,6 +676,38 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 element->DataContext = L"e";
                 VERIFY_ARE_EQUAL(2u, second->size());
                 VERIFY_ARE_EQUAL(std::wstring(L"e"), second->back());
+            });
+        }
+
+        void XamlBindingHelperStaticsIntegrationTests::VerifyDataContextObserverStopsWhenItNoLongerNeedsChanges()
+        {
+            TestCleanupWrapper cleanup;
+
+            RunOnUIThread([&]()
+            {
+                auto log = std::make_shared<std::vector<std::wstring>>();
+                auto component = ref new DataContextObserverComponent([log](Platform::Object^ value) { log->push_back(DataContextText(value)); });
+                auto element = ref new Border();
+                XamlBindingHelper::SetDataTemplateComponent(element, component);
+
+                element->DataContext = L"a";
+                VERIFY_ARE_EQUAL(1u, log->size());
+
+                // Like generated code once a host drives its bindings: the change that returns false is the last one
+                // the observer gets.
+                component->KeepObserving = false;
+                element->DataContext = L"b";
+                element->DataContext = L"c";
+                VERIFY_ARE_EQUAL(2u, log->size());
+                VERIFY_ARE_EQUAL(std::wstring(L"b"), log->back());
+
+                // Attaching an observer again resumes delivery.
+                component->KeepObserving = true;
+                XamlBindingHelper::SetDataTemplateComponent(element, nullptr);
+                XamlBindingHelper::SetDataTemplateComponent(element, component);
+                element->DataContext = L"d";
+                VERIFY_ARE_EQUAL(3u, log->size());
+                VERIFY_ARE_EQUAL(std::wstring(L"d"), log->back());
             });
         }
 

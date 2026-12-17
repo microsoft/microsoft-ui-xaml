@@ -2282,7 +2282,7 @@ namespace Microsoft.UI.Xaml.Markup
     [webhosthidden]
     interface IDataTemplateDataContextObserver 
     {
-        void OnDataContextChanged(Object newDataContext);
+        Boolean OnDataContextChanged(Object newDataContext);
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
