@@ -5,6 +5,11 @@
   <Sdk Name="Microsoft.Build.CentralPackageVersions" Version="2.0.1" />
   <Import Project="$(CommonFilesPath)AppPreamble.cs.props" />
 
+  <PropertyGroup>
+    <!-- GH #7633: compile this project with the opt-in typed enum CreateFromString codegen. -->
+    <EnableTypedEnumCreateFromString>true</EnableTypedEnumCreateFromString>
+  </PropertyGroup>
+
   <ItemGroup>
     <Content Include="Assets\LockScreenLogo.scale-200.png" />
     <Content Include="Assets\SplashScreen.scale-200.png" />

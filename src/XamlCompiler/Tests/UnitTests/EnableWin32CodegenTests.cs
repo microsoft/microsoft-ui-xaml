@@ -27,6 +27,11 @@ namespace UnitTests
         // are imported, as an app's project file would set them.
         private static string Evaluate(params string[] properties)
         {
+            return EvaluateProject(project => project.GetPropertyValue("EnableWin32Codegen"), properties);
+        }
+
+        private static T EvaluateProject<T>(Func<Project, T> read, params string[] properties)
+        {
             Assert.IsTrue(File.Exists(TargetsPath), "Targets file not found: " + TargetsPath);
 
             string propertyXml = string.Concat(properties.Select(p =>
@@ -49,7 +54,7 @@ namespace UnitTests
                 using (var collection = new ProjectCollection())
                 {
                     var project = new Project(projectPath, null, null, collection);
-                    return project.GetPropertyValue("EnableWin32Codegen");
+                    return read(project);
                 }
             }
             finally
@@ -104,6 +109,35 @@ namespace UnitTests
         public void EnableWin32Codegen_CppWithoutAppContainerApplication_IsTrue()
         {
             Assert.AreEqual("true", Evaluate());
+        }
+
+        private static string[] FeatureControlFlags(params string[] properties)
+        {
+            return EvaluateProject(
+                project => project.GetItems("XamlFeatureControlFlags").Select(item => item.EvaluatedInclude).ToArray(),
+                properties);
+        }
+
+        // GH #7633: typed enum values from the generated C# CreateFromString are opt-in. A project that doesn't set
+        // EnableTypedEnumCreateFromString keeps main's behavior (the flag is not passed to the compiler).
+        [TestMethod]
+        public void EnableTypedEnumCreateFromString_Default_IsOffAndNotPassed()
+        {
+            Assert.AreEqual("false", EvaluateProject(project => project.GetPropertyValue("EnableTypedEnumCreateFromString")));
+            CollectionAssert.DoesNotContain(FeatureControlFlags(), "EnableTypedEnumCreateFromString");
+            CollectionAssert.DoesNotContain(FeatureControlFlags("EnableTypedEnumCreateFromString=false"), "EnableTypedEnumCreateFromString");
+        }
+
+        [TestMethod]
+        public void EnableTypedEnumCreateFromString_True_IsPassedAsFeatureControlFlag()
+        {
+            string[] flags = FeatureControlFlags("EnableTypedEnumCreateFromString=true");
+            CollectionAssert.Contains(flags, "EnableTypedEnumCreateFromString");
+
+            // The compiler parses each item with Enum.TryParse<FeatureCtrlFlags>; an unknown name is a build error.
+            Assembly compiler = Assembly.LoadFrom(Win8Xaml.CompilerProxies.ProxyHelper.XamlCompilerPath);
+            Type flagsType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.FeatureCtrlFlags", true);
+            Assert.IsTrue(Enum.IsDefined(flagsType, "EnableTypedEnumCreateFromString"));
         }
 
         // An app that picks up this change has EnableWin32Codegen flip to true with no XAML edits. A native design-time
