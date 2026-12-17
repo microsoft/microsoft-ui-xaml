@@ -98,6 +98,98 @@ namespace
         VERIFY_ARE_EQUAL(expectKeyUp, record.isKeyReleased);
         VERIFY_ARE_EQUAL(expectedSource, record.originalSource, L"The focused Button should be the OriginalSource.");
     }
+
+    struct RightTappedRecord
+    {
+        int count = 0;
+        IUnknown* originalSource = nullptr;
+        Microsoft::UI::Input::PointerDeviceType deviceType = Microsoft::UI::Input::PointerDeviceType::Touch;
+        ::Windows::Foundation::Point inSender{};
+        ::Windows::Foundation::Point inPanel{};
+        ::Windows::Foundation::Point inRoot{};
+    };
+
+    struct ContextMenuLog
+    {
+        RightTappedRecord target;
+        RightTappedRecord textBlock;
+        RightTappedRecord panel;
+        bool markTargetHandled = false;
+        int clickCount = 0;
+    };
+
+    void RecordRightTapped(RightTappedRecord& record, Platform::Object^ sender, Platform::WeakReference weakPanel, xaml_input::RightTappedRoutedEventArgs^ args)
+    {
+        ++record.count;
+        record.originalSource = IdentityOf(args->OriginalSource);
+        record.deviceType = args->PointerDeviceType;
+        if (auto senderElement = dynamic_cast<xaml::UIElement^>(sender))
+        {
+            record.inSender = args->GetPosition(senderElement);
+        }
+        if (auto panel = weakPanel.Resolve<xaml::UIElement>())
+        {
+            record.inPanel = args->GetPosition(panel);
+        }
+        record.inRoot = args->GetPosition(nullptr);
+    }
+
+    ::Windows::Foundation::Point Offset(::Windows::Foundation::Point point, float dx, float dy)
+    {
+        return ::Windows::Foundation::Point(point.X + dx, point.Y + dy);
+    }
+
+    void VerifyPointNear(::Windows::Foundation::Point expected, ::Windows::Foundation::Point actual, const wchar_t* what)
+    {
+        LOG_OUTPUT(L"%s: expected (%.2f, %.2f), actual (%.2f, %.2f)", what, expected.X, expected.Y, actual.X, actual.Y);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(expected.X - actual.X), 0.5f, what);
+        VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(expected.Y - actual.Y), 0.5f, what);
+    }
+
+    void VerifyRightTapped(
+        const RightTappedRecord& record,
+        int expectedCount,
+        IUnknown* expectedSource,
+        ::Windows::Foundation::Point expectedInSender,
+        ::Windows::Foundation::Point expectedInPanel,
+        ::Windows::Foundation::Point expectedInRoot)
+    {
+        VERIFY_ARE_EQUAL(expectedCount, record.count);
+        VERIFY_ARE_EQUAL(expectedSource, record.originalSource, L"The focused element (or the content root) should be the OriginalSource.");
+        VERIFY_ARE_EQUAL(Microsoft::UI::Input::PointerDeviceType::Mouse, record.deviceType, L"A context-menu RightTapped reports a mouse.");
+        VerifyPointNear(expectedInSender, record.inSender, L"Position relative to the handler's element");
+        VerifyPointNear(expectedInPanel, record.inPanel, L"Position relative to the panel");
+        VerifyPointNear(expectedInRoot, record.inRoot, L"Position relative to the root (null)");
+    }
+
+    // Injects WM_CONTEXTMENU as sent for the keyboard (lParam -1) and returns whether Xaml handled it. The message is
+    // handled when the raised RightTapped ends up handled; the content root's own RightTapped listener marks every
+    // unhandled mouse RightTapped handled, so the message is handled whether or not an app handler handles it.
+    bool InjectContextMenu(xaml::UIElement^ element)
+    {
+        bool hasHooks = false;
+        bool hasXamlRoot = false;
+        bool handled = false;
+        RunOnUIThread([&]()
+        {
+            auto hooks = HostingCoverageXamlTestHooks::GetForCurrentThread();
+            auto xamlRoot = GetAbiXamlRoot(element);
+            hasHooks = (hooks.Get() != nullptr);
+            hasXamlRoot = (xamlRoot.Get() != nullptr);
+            if (hasHooks && hasXamlRoot)
+            {
+                handled = InjectAndLog(hooks.Get(), xamlRoot.Get(), WM_CONTEXTMENU, 0, 0xFFFFFFFF, L"WM_CONTEXTMENU");
+            }
+        });
+        VERIFY_IS_TRUE(hasHooks, L"IXamlTestHooks should be available on the UI thread.");
+        VERIFY_IS_TRUE(hasXamlRoot, L"The element should have a XamlRoot.");
+        return handled;
+    }
+
+    ::Windows::Foundation::Point GetRootOrigin(xaml::UIElement^ element)
+    {
+        return element->TransformToVisual(nullptr)->TransformPoint(::Windows::Foundation::Point(0, 0));
+    }
 }
 
 bool JupiterControlInjectedMessageTests::ClassSetup()
@@ -327,6 +419,446 @@ void JupiterControlInjectedMessageTests::InjectedUpdateUIStateAndPaintMessagesAr
         VERIFY_ARE_EQUAL(160.0, *lastNewWidth);
         VERIFY_ARE_EQUAL(160.0, border->ActualWidth);
     });
+}
+
+void JupiterControlInjectedMessageTests::InjectedContextMenuRaisesRightTappedAtFocusedElement()
+{
+    TestCleanupWrapper cleanup;
+
+    // Non-square target at an asymmetric offset, so a swapped or untransformed center is detected.
+    const float buttonLeft = 32.0f;
+    const float buttonTop = 48.0f;
+    const float textBlockLeft = 32.0f;
+    const float textBlockTop = 120.0f;
+    const ::Windows::Foundation::Point buttonCenter(60.0f, 20.0f);
+
+    auto log = std::make_shared<ContextMenuLog>();
+    xaml_controls::Grid^ panel = nullptr;
+    xaml_controls::Button^ button = nullptr;
+    xaml_controls::TextBlock^ textBlock = nullptr;
+    xaml_docs::Hyperlink^ hyperlink = nullptr;
+    ::Windows::Foundation::Point panelOrigin{};
+    IUnknown* buttonIdentity = nullptr;
+    IUnknown* hyperlinkIdentity = nullptr;
+
+    auto buttonRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::Button, RightTapped);
+    auto textBlockRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::TextBlock, RightTapped);
+    auto panelRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, RightTapped);
+    auto clickRegistration = CreateSafeEventRegistration(xaml_controls::Button, Click);
+
+    RunOnUIThread([&]()
+    {
+        auto root = ref new xaml_controls::Grid();
+        panel = ref new xaml_controls::Grid();
+        panel->Margin = xaml::ThicknessHelper::FromLengths(24, 16, 0, 0);
+        panel->Width = 300;
+        panel->Height = 200;
+        panel->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        panel->VerticalAlignment = xaml::VerticalAlignment::Top;
+
+        button = ref new xaml_controls::Button();
+        button->Content = L"Context target";
+        button->Width = 120;
+        button->Height = 40;
+        button->Margin = xaml::ThicknessHelper::FromLengths(buttonLeft, buttonTop, 0, 0);
+        button->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        button->VerticalAlignment = xaml::VerticalAlignment::Top;
+
+        textBlock = ref new xaml_controls::TextBlock();
+        textBlock->Margin = xaml::ThicknessHelper::FromLengths(textBlockLeft, textBlockTop, 0, 0);
+        textBlock->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        textBlock->VerticalAlignment = xaml::VerticalAlignment::Top;
+        hyperlink = ref new xaml_docs::Hyperlink();
+        auto run = ref new xaml_docs::Run();
+        run->Text = L"Context link";
+        hyperlink->Inlines->Append(run);
+        textBlock->Inlines->Append(hyperlink);
+
+        panel->Children->Append(button);
+        panel->Children->Append(textBlock);
+        root->Children->Append(panel);
+        TestServices::WindowHelper->WindowContent = root;
+
+        Platform::WeakReference weakPanel(panel);
+        buttonRightTappedRegistration.Attach(button, ref new xaml_input::RightTappedEventHandler([log, weakPanel](Platform::Object^ sender, xaml_input::RightTappedRoutedEventArgs^ args)
+        {
+            RecordRightTapped(log->target, sender, weakPanel, args);
+            args->Handled = log->markTargetHandled;
+        }));
+        textBlockRightTappedRegistration.Attach(textBlock, ref new xaml_input::RightTappedEventHandler([log, weakPanel](Platform::Object^ sender, xaml_input::RightTappedRoutedEventArgs^ args)
+        {
+            RecordRightTapped(log->textBlock, sender, weakPanel, args);
+        }));
+        panelRightTappedRegistration.Attach(panel, ref new xaml_input::RightTappedEventHandler([log, weakPanel](Platform::Object^ sender, xaml_input::RightTappedRoutedEventArgs^ args)
+        {
+            RecordRightTapped(log->panel, sender, weakPanel, args);
+        }));
+        clickRegistration.Attach(button, [log]() { ++log->clickCount; });
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    FocusTestHelper::EnsureFocus(button, xaml::FocusState::Keyboard);
+    TestServices::WindowHelper->WaitForIdle();
+
+    double buttonWidth = 0.0;
+    double buttonHeight = 0.0;
+    IUnknown* focusedBeforeInjection = nullptr;
+    RunOnUIThread([&]()
+    {
+        buttonWidth = button->ActualWidth;
+        buttonHeight = button->ActualHeight;
+        buttonIdentity = IdentityOf(button);
+        hyperlinkIdentity = IdentityOf(hyperlink);
+        focusedBeforeInjection = IdentityOf(xaml_input::FocusManager::GetFocusedElement(button->XamlRoot));
+        panelOrigin = GetRootOrigin(panel);
+    });
+    LOG_OUTPUT(L"Panel origin in the root: (%.2f, %.2f)", panelOrigin.X, panelOrigin.Y);
+    VERIFY_ARE_EQUAL(120.0, buttonWidth);
+    VERIFY_ARE_EQUAL(40.0, buttonHeight);
+    VERIFY_ARE_EQUAL(buttonIdentity, focusedBeforeInjection);
+
+    const auto buttonCenterInPanel = Offset(buttonCenter, buttonLeft, buttonTop);
+    const auto buttonCenterInRoot = Offset(panelOrigin, buttonCenterInPanel.X, buttonCenterInPanel.Y);
+
+    LOG_OUTPUT(L"Not handled by the app: RightTapped is raised on the focused Button at its center and bubbles to the content root, which handles it.");
+    VERIFY_IS_TRUE(InjectContextMenu(button));
+    VerifyRightTapped(log->target, 1, buttonIdentity, buttonCenter, buttonCenterInPanel, buttonCenterInRoot);
+    VerifyRightTapped(log->panel, 1, buttonIdentity, buttonCenterInPanel, buttonCenterInPanel, buttonCenterInRoot);
+    VERIFY_ARE_EQUAL(0, log->textBlock.count);
+
+    LOG_OUTPUT(L"Handled by the app: the Button's handler handles RightTapped, so the message is handled and the panel is not reached.");
+    log->markTargetHandled = true;
+    VERIFY_IS_TRUE(InjectContextMenu(button));
+    VerifyRightTapped(log->target, 2, buttonIdentity, buttonCenter, buttonCenterInPanel, buttonCenterInRoot);
+    VERIFY_ARE_EQUAL(1, log->panel.count, L"A handled RightTapped should not reach the panel's handler.");
+    VERIFY_ARE_EQUAL(0, log->textBlock.count);
+
+    LOG_OUTPUT(L"Focused Hyperlink: it is the source, the point is the root origin, and the TextBlock receives the bubbling event.");
+    FocusTestHelper::EnsureFocus(hyperlink, xaml::FocusState::Keyboard);
+    TestServices::WindowHelper->WaitForIdle();
+
+    const ::Windows::Foundation::Point rootOrigin(0.0f, 0.0f);
+    const auto rootOriginInPanel = ::Windows::Foundation::Point(-panelOrigin.X, -panelOrigin.Y);
+    const auto rootOriginInTextBlock = Offset(rootOriginInPanel, -textBlockLeft, -textBlockTop);
+    VERIFY_IS_TRUE(InjectContextMenu(button));
+    VerifyRightTapped(log->textBlock, 1, hyperlinkIdentity, rootOriginInTextBlock, rootOriginInPanel, rootOrigin);
+    VerifyRightTapped(log->panel, 2, hyperlinkIdentity, rootOriginInPanel, rootOriginInPanel, rootOrigin);
+    VERIFY_ARE_EQUAL(2, log->target.count, L"The Button is not on the Hyperlink's route.");
+    VERIFY_ARE_EQUAL(0, log->clickCount, L"A context-menu RightTapped must not click the Button.");
+
+    IUnknown* focusedAfterInjection = nullptr;
+    RunOnUIThread([&]()
+    {
+        focusedAfterInjection = IdentityOf(xaml_input::FocusManager::GetFocusedElement(button->XamlRoot));
+    });
+    VERIFY_ARE_EQUAL(hyperlinkIdentity, focusedAfterInjection, L"Focus should stay on the Hyperlink.");
+}
+
+void JupiterControlInjectedMessageTests::InjectedContextMenuWithoutFocusTargetsPublicRoot()
+{
+    TestCleanupWrapper cleanup;
+
+    auto log = std::make_shared<ContextMenuLog>();
+    xaml_controls::Grid^ root = nullptr;
+    ::Windows::Foundation::Point rootOrigin{};
+    IUnknown* rootIdentity = nullptr;
+    bool hasFocusedElement = true;
+
+    auto rootRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, RightTapped);
+
+    RunOnUIThread([&]()
+    {
+        // Nothing in this content can take focus.
+        root = ref new xaml_controls::Grid();
+        root->Width = 300;
+        root->Height = 200;
+        root->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        root->VerticalAlignment = xaml::VerticalAlignment::Top;
+        auto textBlock = ref new xaml_controls::TextBlock();
+        textBlock->Text = L"Nothing focusable";
+        root->Children->Append(textBlock);
+        TestServices::WindowHelper->WindowContent = root;
+
+        Platform::WeakReference weakRoot(root);
+        rootRightTappedRegistration.Attach(root, ref new xaml_input::RightTappedEventHandler([log, weakRoot](Platform::Object^ sender, xaml_input::RightTappedRoutedEventArgs^ args)
+        {
+            RecordRightTapped(log->panel, sender, weakRoot, args);
+        }));
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    double rootWidth = 0.0;
+    double rootHeight = 0.0;
+    RunOnUIThread([&]()
+    {
+        hasFocusedElement = xaml_input::FocusManager::GetFocusedElement(root->XamlRoot) != nullptr;
+        rootOrigin = GetRootOrigin(root);
+        rootIdentity = IdentityOf(root);
+        rootWidth = root->ActualWidth;
+        rootHeight = root->ActualHeight;
+    });
+    VERIFY_IS_FALSE(hasFocusedElement, L"Nothing in this content can take focus.");
+    VERIFY_ARE_EQUAL(300.0, rootWidth);
+    VERIFY_ARE_EQUAL(200.0, rootHeight);
+
+    const ::Windows::Foundation::Point rootCenter(150.0f, 100.0f);
+    VERIFY_IS_TRUE(InjectContextMenu(root));
+    VerifyRightTapped(log->panel, 1, rootIdentity, rootCenter, rootCenter, Offset(rootOrigin, rootCenter.X, rootCenter.Y));
+}
+
+namespace
+{
+    xaml_primitives::Popup^ FindPopupInTemplate(xaml::DependencyObject^ element)
+    {
+        const int count = xaml_media::VisualTreeHelper::GetChildrenCount(element);
+        for (int i = 0; i < count; ++i)
+        {
+            auto child = xaml_media::VisualTreeHelper::GetChild(element, i);
+            if (auto popup = dynamic_cast<xaml_primitives::Popup^>(child))
+            {
+                return popup;
+            }
+            if (auto popup = FindPopupInTemplate(child))
+            {
+                return popup;
+            }
+        }
+        return nullptr;
+    }
+
+    // Right-button press and release on the center of an element; the button is released even if the press fails part-way.
+    void RightClick(xaml::FrameworkElement^ element)
+    {
+        bool released = false;
+        auto releaseButton = wil::scope_exit([&]()
+        {
+            if (!released)
+            {
+                try
+                {
+                    TestServices::InputHelper->MouseButtonUp(element, 0, 0, MouseButton::Right);
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Releasing the right mouse button failed.");
+                }
+            }
+        });
+        TestServices::InputHelper->MouseButtonDown(element, 0, 0, MouseButton::Right);
+        TestServices::InputHelper->MouseButtonUp(element, 0, 0, MouseButton::Right);
+        released = true;
+    }
+}
+
+void JupiterControlInjectedMessageTests::RightPressOutsideLightDismissEditableComboBoxClosesDropDown()
+{
+    TestCleanupWrapper cleanup;
+
+    struct ComboBoxLog
+    {
+        unsigned int dropDownOpenedCount = 0;
+        unsigned int dropDownClosedCount = 0;
+        unsigned int targetRightPressCount = 0;
+        std::shared_ptr<Event> dropDownOpened = std::make_shared<Event>();
+        std::shared_ptr<Event> dropDownClosed = std::make_shared<Event>();
+        std::shared_ptr<Event> targetRightPressed = std::make_shared<Event>();
+    };
+
+    auto log = std::make_shared<ComboBoxLog>();
+    xaml_controls::ComboBox^ comboBox = nullptr;
+    xaml_controls::Border^ target = nullptr;
+    xaml_primitives::Popup^ dropDownPopup = nullptr;
+    xaml::UIElement^ outsidePressCatcher = nullptr;
+
+    auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownOpened);
+    auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
+    auto targetPressedRegistration = CreateSafeEventRegistrationForHandledEvents(xaml::UIElement, PointerPressedEvent);
+
+    auto restoreState = wil::scope_exit([&]()
+    {
+        try
+        {
+            if (targetPressedRegistration.IsAttached()) { targetPressedRegistration.Detach(); }
+            if (closedRegistration.IsAttached()) { closedRegistration.Detach(); }
+            if (openedRegistration.IsAttached()) { openedRegistration.Detach(); }
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Detaching the ComboBox handlers failed.");
+        }
+
+        RunCleanupStepOnUIThread([&]()
+        {
+            if (comboBox)
+            {
+                comboBox->IsDropDownOpen = false;
+            }
+        });
+        RunCleanupStepOnUIThread([&]()
+        {
+            if (outsidePressCatcher)
+            {
+                outsidePressCatcher->IsHitTestVisible = true;
+            }
+            if (dropDownPopup)
+            {
+                dropDownPopup->IsLightDismissEnabled = false;
+            }
+        });
+    });
+
+    RunOnUIThread([&]()
+    {
+        auto root = ref new xaml_controls::Grid();
+
+        comboBox = ref new xaml_controls::ComboBox();
+        comboBox->IsEditable = true;
+        comboBox->Width = 200;
+        comboBox->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        comboBox->VerticalAlignment = xaml::VerticalAlignment::Top;
+        comboBox->Margin = xaml::ThicknessHelper::FromUniformLength(20);
+        comboBox->Items->Append(ref new Platform::String(L"One"));
+        comboBox->Items->Append(ref new Platform::String(L"Two"));
+        comboBox->Items->Append(ref new Platform::String(L"Three"));
+        root->Children->Append(comboBox);
+
+        // Bottom-right, away from the drop-down that opens below the ComboBox.
+        target = ref new xaml_controls::Border();
+        target->Width = 120;
+        target->Height = 60;
+        target->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+        target->HorizontalAlignment = xaml::HorizontalAlignment::Right;
+        target->VerticalAlignment = xaml::VerticalAlignment::Bottom;
+        target->Margin = xaml::ThicknessHelper::FromUniformLength(20);
+        root->Children->Append(target);
+
+        TestServices::WindowHelper->WindowContent = root;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    bool popupWasLightDismiss = true;
+    RunOnUIThread([&]()
+    {
+        dropDownPopup = FindPopupInTemplate(comboBox);
+        if (dropDownPopup)
+        {
+            popupWasLightDismiss = dropDownPopup->IsLightDismissEnabled;
+        }
+    });
+    VERIFY_IS_NOT_NULL(dropDownPopup);
+    VERIFY_IS_FALSE(popupWasLightDismiss, L"The stock template's Popup is not light-dismiss: ComboBox dismisses its drop-down itself.");
+
+    openedRegistration.Attach(comboBox, [log]() { ++log->dropDownOpenedCount; log->dropDownOpened->Set(); });
+    closedRegistration.Attach(comboBox, [log]() { ++log->dropDownClosedCount; log->dropDownClosed->Set(); });
+    targetPressedRegistration.Attach(target, ref new xaml_input::PointerEventHandler([log](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^ args)
+    {
+        if (args->GetCurrentPoint(dynamic_cast<xaml::UIElement^>(sender))->Properties->IsRightButtonPressed)
+        {
+            ++log->targetRightPressCount;
+            log->targetRightPressed->Set();
+        }
+    }));
+
+    auto openDropDown = [&]()
+    {
+        log->dropDownOpened->Reset();
+        RunOnUIThread([&]() { comboBox->IsDropDownOpen = true; });
+        log->dropDownOpened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+    };
+
+    LOG_OUTPUT(L"Control: stock template, right press on the element outside the open drop-down.");
+    openDropDown();
+    RightClick(target);
+    const bool controlPressReached = log->targetRightPressed->WaitForNoThrow(log->targetRightPressed->Timeout);
+    TestServices::WindowHelper->WaitForIdle();
+    ComboBoxLog controlSnapshot;
+    bool isDropDownOpen = false;
+    RunOnUIThread([&]()
+    {
+        controlSnapshot = *log;
+        isDropDownOpen = comboBox->IsDropDownOpen;
+    });
+    LOG_OUTPUT(L"Control: target right presses %u, drop-down closed count %u, open %d.", controlSnapshot.targetRightPressCount, controlSnapshot.dropDownClosedCount, isDropDownOpen);
+    VERIFY_IS_TRUE(controlPressReached, L"The right press passes through to the element outside the drop-down.");
+    VERIFY_ARE_EQUAL(1u, controlSnapshot.targetRightPressCount);
+    VERIFY_ARE_EQUAL(0u, controlSnapshot.dropDownClosedCount);
+    VERIFY_IS_TRUE(isDropDownOpen, L"With the stock template the right press does not close the drop-down.");
+
+    log->dropDownClosed->Reset();
+    RunOnUIThread([&]() { comboBox->IsDropDownOpen = false; });
+    log->dropDownClosed->WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+
+    LOG_OUTPUT(L"Template-modified: the drop-down Popup is light-dismiss and the ComboBox's outside-press catcher is not hit-testable.");
+    RunOnUIThread([&]() { dropDownPopup->IsLightDismissEnabled = true; });
+    openDropDown();
+
+    unsigned int popupChildCount = 0;
+    xaml::UIElement^ catcherCandidate = nullptr;
+    bool candidateIsCanvas = false;
+    unsigned int candidateChildCount = 0;
+    double candidateWidth = 0.0;
+    double candidateHeight = 0.0;
+    ::Windows::Foundation::Size rootSize{};
+    RunOnUIThread([&]()
+    {
+        // The ComboBox puts its full-size outside-press catcher first in the Panel it makes the Popup's child.
+        if (auto popupChild = dynamic_cast<xaml_controls::Panel^>(dropDownPopup->Child))
+        {
+            popupChildCount = popupChild->Children->Size;
+            if (popupChildCount > 1)
+            {
+                catcherCandidate = popupChild->Children->GetAt(0);
+                if (auto canvas = dynamic_cast<xaml_controls::Canvas^>(catcherCandidate))
+                {
+                    candidateIsCanvas = true;
+                    candidateChildCount = canvas->Children->Size;
+                    candidateWidth = canvas->Width;
+                    candidateHeight = canvas->Height;
+                }
+            }
+        }
+        rootSize = comboBox->XamlRoot->Size;
+    });
+    LOG_OUTPUT(L"Popup child count %u; first child: Canvas %d with %u children, %.1fx%.1f; XamlRoot %.1fx%.1f.",
+        popupChildCount, candidateIsCanvas, candidateChildCount, candidateWidth, candidateHeight, rootSize.Width, rootSize.Height);
+    VERIFY_IS_GREATER_THAN(popupChildCount, 1u);
+    VERIFY_IS_TRUE(candidateIsCanvas, L"The first child of the drop-down Popup's child is the ComboBox's light-dismiss Canvas.");
+    VERIFY_ARE_EQUAL(0u, candidateChildCount, L"The light-dismiss Canvas does not hold the drop-down content.");
+    VERIFY_IS_GREATER_THAN_OR_EQUAL(candidateWidth, static_cast<double>(rootSize.Width), L"The light-dismiss Canvas covers the XamlRoot.");
+    VERIFY_IS_GREATER_THAN_OR_EQUAL(candidateHeight, static_cast<double>(rootSize.Height), L"The light-dismiss Canvas covers the XamlRoot.");
+    RunOnUIThread([&]()
+    {
+        outsidePressCatcher = catcherCandidate;
+        outsidePressCatcher->IsHitTestVisible = false;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    log->targetRightPressed->Reset();
+    log->dropDownClosed->Reset();
+    RightClick(target);
+    const bool pressReached = log->targetRightPressed->WaitForNoThrow(log->targetRightPressed->Timeout);
+    const bool dropDownClosed = log->dropDownClosed->WaitForNoThrow(log->dropDownClosed->Timeout);
+    TestServices::WindowHelper->WaitForIdle();
+
+    ComboBoxLog snapshot;
+    bool popupOpen = true;
+    RunOnUIThread([&]()
+    {
+        snapshot = *log;
+        isDropDownOpen = comboBox->IsDropDownOpen;
+        popupOpen = dropDownPopup->IsOpen;
+    });
+    LOG_OUTPUT(L"Template-modified: target right presses %u, DropDownClosed raised by the press %d, drop-down open %d, popup open %d.",
+        snapshot.targetRightPressCount, dropDownClosed, isDropDownOpen, popupOpen);
+    VERIFY_IS_TRUE(pressReached, L"The right press still passes through to the element outside the drop-down.");
+    VERIFY_ARE_EQUAL(2u, snapshot.targetRightPressCount);
+    VERIFY_IS_TRUE(dropDownClosed, L"The right press outside the light-dismiss Popup closes it.");
+    VERIFY_ARE_EQUAL(2u, snapshot.dropDownClosedCount, L"One programmatic close after the control, one light-dismiss close.");
+    VERIFY_ARE_EQUAL(2u, snapshot.dropDownOpenedCount);
+    VERIFY_IS_FALSE(isDropDownOpen);
+    VERIFY_IS_FALSE(popupOpen);
 }
 
 }

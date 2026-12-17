@@ -78,6 +78,12 @@ namespace Private { namespace Tests {
                     useTransitions);
             }
 
+            if (state == nullptr && group != nullptr && GroupToWatchForReset != nullptr &&
+                group->Name == GroupToWatchForReset)
+            {
+                VisualStateManager::GoToState(control, StateToGoToOnGroupReset, false);
+            }
+
             return true;
         }
 

@@ -18,5 +18,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)GeneratedPropertyAccessorCoverageTests.cs" Condition="$(SolutionName) != 'MUXControlsInnerLoop'" />
     <Compile Include="$(MSBuildThisFileDirectory)XamlMetadataCoverageTests.cs" Condition="$(SolutionName) != 'MUXControlsInnerLoop'" />
     <Compile Include="$(MSBuildThisFileDirectory)RadioMenuFlyoutItemCoverageTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ControlsDllEntryPointTests.cs" />
   </ItemGroup>
 </Project>

@@ -44,5 +44,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(ReproWeakRefCrash)
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // The main validation for this test is that it doesn't crash.
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DependencyObjectCollectionValueLeavesTreeWithOwner)
+            TEST_METHOD_PROPERTY(L"Description", L"A DependencyObjectCollection set as a Button's AutomationProperties.DescribedBy is still the Button's DescribedBy value, with its one item, after the Button is removed from the live tree, and after it is added back.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 } } } } } }

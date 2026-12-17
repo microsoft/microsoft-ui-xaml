@@ -30,6 +30,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Scrolls a VirtualSurfaceImageSource so drawn tiles leave the desired region; recently used tiles stay valid, tiles unused for over two seconds are freed and requested again, and the visible tiles stay drawn after the trim.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(VerifyVirtualSurfaceImageSourceOnImageReportsVisibleBounds)
+        TEST_METHOD_PROPERTY(L"Description", L"A VirtualSurfaceImageSource shown by an Image that stretches it to half its pixel size reports the visible viewport of the Image, scaled into its own pixels, and follows ChangeView.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(VerifyDCompSurfaceTraceFeatureDumpsSurfaces)
         // The trace flags are read once per process, when the first DComp surface is created.
         TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")

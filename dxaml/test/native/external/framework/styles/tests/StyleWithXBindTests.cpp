@@ -613,4 +613,429 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void StyleWithXBindTests::VisualStateSetterValueConnectionIdRealizedBeforeLoading()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        VERIFY_IS_TRUE(xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
+
+        RunOnUIThread([]()
+        {
+            auto root = safe_cast<UserControl^>(XamlReader::Load(
+                L"<UserControl"
+                L"  xmlns='http://schemas.microsoft.com/client/2007'"
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <ListView>"
+                L"    <ListView.ItemContainerStyle>"
+                L"      <Style TargetType='ListViewItem'>"
+                L"        <Setter Property='Tag'>"
+                L"          <Setter.Value>"
+                L"            <Grid x:Name='setterGrid'>"
+                L"              <VisualStateManager.VisualStateGroups>"
+                L"                <VisualStateGroup>"
+                L"                  <VisualState>"
+                L"                    <VisualState.StateTriggers>"
+                L"                      <AdaptiveTrigger x:Name='boundTrigger' x:ConnectionId='1' MinWindowWidth='0' />"
+                L"                    </VisualState.StateTriggers>"
+                L"                  </VisualState>"
+                L"                </VisualStateGroup>"
+                L"              </VisualStateManager.VisualStateGroups>"
+                L"            </Grid>"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"        <Setter Property='Background'>"
+                L"          <Setter.Value>"
+                L"            <SolidColorBrush x:Name='unrelatedBrush' Color='Blue' />"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"      </Style>"
+                L"    </ListView.ItemContainerStyle>"
+                L"  </ListView>"
+                L"</UserControl>"));
+
+            VERIFY_IS_NOT_NULL(root->FindName(Platform::StringReference(L"setterGrid")),
+                L"The connection ID in the VSM stream should realize the containing setter value");
+            auto trigger = safe_cast<AdaptiveTrigger^>(root->FindName(Platform::StringReference(L"boundTrigger")));
+            VERIFY_IS_NOT_NULL(trigger,
+                L"The VSM fallback should connect the trigger before Loading can update its binding");
+            VERIFY_ARE_EQUAL(0.0, trigger->MinWindowWidth);
+            VERIFY_IS_NULL(root->FindName(Platform::StringReference(L"unrelatedBrush")),
+                L"A connection ID in VSM must not realize unrelated setter values");
+        });
+    }
+
+    void StyleWithXBindTests::DeferredElementSetterValueConnectionIdRealizedBeforeLoading()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        VERIFY_IS_TRUE(xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
+
+        RunOnUIThread([]()
+        {
+            auto root = safe_cast<UserControl^>(XamlReader::Load(
+                L"<UserControl"
+                L"  xmlns='http://schemas.microsoft.com/client/2007'"
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <ListView>"
+                L"    <ListView.ItemContainerStyle>"
+                L"      <Style TargetType='ListViewItem'>"
+                L"        <Setter Property='Tag'>"
+                L"          <Setter.Value>"
+                L"            <StackPanel x:Name='setterPanel'>"
+                L"              <Border x:Name='loadTarget' x:Load='False' x:ConnectionId='1' />"
+                L"              <Border x:Name='stayDeferred' x:Load='False' x:ConnectionId='2' />"
+                L"              <Border x:Name='initiallyLoaded' x:Load='True' x:ConnectionId='3' />"
+                L"            </StackPanel>"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"      </Style>"
+                L"    </ListView.ItemContainerStyle>"
+                L"  </ListView>"
+                L"</UserControl>"));
+
+            auto panel = safe_cast<StackPanel^>(root->FindName(Platform::StringReference(L"setterPanel")));
+            VERIFY_IS_NOT_NULL(panel,
+                L"The setter value must exist before a bound x:Load performs its Loading-time lookup");
+            VERIFY_ARE_EQUAL(1u, panel->Children->Size,
+                L"Only the x:Load=True child should be realized during initialization");
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"initiallyLoaded"),
+                safe_cast<FrameworkElement^>(panel->Children->GetAt(0))->Name);
+
+            // Generated code uses FindName when a bound x:Load evaluates to true.
+            auto target = safe_cast<Border^>(root->FindName(Platform::StringReference(L"loadTarget")));
+            VERIFY_IS_NOT_NULL(target,
+                L"The Loading-time lookup should find the placeholder and realize the requested child");
+            VERIFY_ARE_EQUAL(2u, panel->Children->Size,
+                L"Loading one child must leave the other x:Load=False child deferred");
+            VERIFY_ARE_EQUAL(target, panel->Children->GetAt(0));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"initiallyLoaded"),
+                safe_cast<FrameworkElement^>(panel->Children->GetAt(1))->Name);
+        });
+    }
+
+    void StyleWithXBindTests::ResourceDictionarySetterValueConnectionIdRealizedBeforeLoading()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        VERIFY_IS_TRUE(xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
+
+        RunOnUIThread([]()
+        {
+            auto root = safe_cast<UserControl^>(XamlReader::Load(
+                L"<UserControl"
+                L"  xmlns='http://schemas.microsoft.com/client/2007'"
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <ListView>"
+                L"    <ListView.ItemContainerStyle>"
+                L"      <Style TargetType='ListViewItem'>"
+                L"        <Setter Property='Tag'>"
+                L"          <Setter.Value>"
+                L"            <Border x:Name='setterBorder'>"
+                L"              <Border.Resources>"
+                L"                <SolidColorBrush x:Key='ItemBrush' x:Name='resourceBrush'"
+                L"                                 x:ConnectionId='1' Color='Blue' />"
+                L"              </Border.Resources>"
+                L"            </Border>"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"      </Style>"
+                L"    </ListView.ItemContainerStyle>"
+                L"  </ListView>"
+                L"</UserControl>"));
+
+            auto setterValueBeforeLoading = root->FindName(Platform::StringReference(L"setterBorder"));
+
+            auto listView = safe_cast<ListView^>(root->Content);
+            auto border = safe_cast<Border^>(safe_cast<Setter^>(listView->ItemContainerStyle->Setters->GetAt(0))->Value);
+            auto brush = safe_cast<SolidColorBrush^>(border->Resources->Lookup(Platform::StringReference(L"ItemBrush")));
+            VERIFY_ARE_EQUAL(Colors::Blue, brush->Color);
+            VERIFY_IS_NOT_NULL(setterValueBeforeLoading,
+                L"The resource connection ID should realize the containing setter value before Loading");
+        });
+    }
+
+    void StyleWithXBindTests::NestedStyleSetterValueConnectionIdRealizedBeforeLoading()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        VERIFY_IS_TRUE(xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
+
+        RunOnUIThread([]()
+        {
+            auto root = safe_cast<UserControl^>(XamlReader::Load(
+                L"<UserControl"
+                L"  xmlns='http://schemas.microsoft.com/client/2007'"
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <ListView>"
+                L"    <ListView.ItemContainerStyle>"
+                L"      <Style TargetType='ListViewItem'>"
+                L"        <Setter Property='Background'>"
+                L"          <Setter.Value>"
+                L"            <SolidColorBrush x:Name='unrelatedBrush' Color='Blue' />"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"        <Setter Property='Tag'>"
+                L"          <Setter.Value>"
+                L"            <Style TargetType='ListViewItem'>"
+                L"              <Setter Property='ContextFlyout'>"
+                L"                <Setter.Value>"
+                L"                  <MenuFlyout>"
+                L"                    <MenuFlyoutItem x:Name='flyoutItem' x:ConnectionId='1' Text='Remove' />"
+                L"                  </MenuFlyout>"
+                L"                </Setter.Value>"
+                L"              </Setter>"
+                L"            </Style>"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"      </Style>"
+                L"    </ListView.ItemContainerStyle>"
+                L"  </ListView>"
+                L"</UserControl>"));
+
+            VERIFY_IS_NOT_NULL(root->FindName(Platform::StringReference(L"flyoutItem")),
+                L"The nested style's binding target should be created before Loading");
+            VERIFY_IS_NULL(root->FindName(Platform::StringReference(L"unrelatedBrush")),
+                L"A connection ID in the nested style must not realize an unrelated setter value");
+        });
+    }
+
+    void StyleWithXBindTests::NestedStyleWithConnectionIdInTemplateRemainsDeferred()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        VERIFY_IS_TRUE(xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
+
+        RunOnUIThread([]()
+        {
+            auto root = safe_cast<UserControl^>(XamlReader::Load(
+                L"<UserControl"
+                L"  xmlns='http://schemas.microsoft.com/client/2007'"
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <ListView>"
+                L"    <ListView.ItemContainerStyle>"
+                L"      <Style TargetType='ListViewItem'>"
+                L"        <Setter Property='Tag'>"
+                L"          <Setter.Value>"
+                L"            <Style x:Name='nestedStyle' TargetType='ListViewItem'>"
+                L"              <Setter Property='Template'>"
+                L"                <Setter.Value>"
+                L"                  <ControlTemplate TargetType='ListViewItem'>"
+                L"                    <Border x:Name='templateRoot' x:ConnectionId='1' />"
+                L"                  </ControlTemplate>"
+                L"                </Setter.Value>"
+                L"              </Setter>"
+                L"            </Style>"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"      </Style>"
+                L"    </ListView.ItemContainerStyle>"
+                L"  </ListView>"
+                L"</UserControl>"));
+
+            VERIFY_IS_NULL(root->FindName(Platform::StringReference(L"nestedStyle")),
+                L"A connection ID in the nested style's template body must not realize the outer setter value");
+
+            auto listView = safe_cast<ListView^>(root->Content);
+            auto nestedStyle = safe_cast<Style^>(safe_cast<Setter^>(listView->ItemContainerStyle->Setters->GetAt(0))->Value);
+            auto controlTemplate = safe_cast<ControlTemplate^>(safe_cast<Setter^>(nestedStyle->Setters->GetAt(0))->Value);
+            auto item = ref new ListViewItem();
+            item->Template = controlTemplate;
+            VERIFY_ARE_EQUAL(0, VisualTreeHelper::GetChildrenCount(item));
+            item->ApplyTemplate();
+            auto templateRoot = safe_cast<Border^>(VisualTreeHelper::GetChild(item, 0));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"templateRoot"), templateRoot->Name);
+        });
+    }
+
+    void StyleWithXBindTests::NestedSetterValueConnectionIdRealizedBeforeLoading()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        VERIFY_IS_TRUE(xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
+
+        RunOnUIThread([]()
+        {
+            auto root = safe_cast<UserControl^>(XamlReader::Load(
+                L"<UserControl"
+                L"  xmlns='http://schemas.microsoft.com/client/2007'"
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <ListView>"
+                L"    <ListView.ItemContainerStyle>"
+                L"      <Style TargetType='ListViewItem'>"
+                L"        <Setter Property='ContextFlyout'>"
+                L"          <Setter.Value>"
+                L"            <MenuFlyout x:Name='flyout'>"
+                L"              <MenuFlyoutItem x:Name='flyoutItem' x:ConnectionId='1' Text='Remove' />"
+                L"            </MenuFlyout>"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"      </Style>"
+                L"    </ListView.ItemContainerStyle>"
+                L"  </ListView>"
+                L"</UserControl>"));
+
+            // Leave the control unhosted: no Loading event or item-container style application has occurred.
+            VERIFY_IS_NOT_NULL(root->FindName(Platform::StringReference(L"flyoutItem")),
+                L"The nested binding target should be created during style initialization");
+        });
+    }
+
+    void StyleWithXBindTests::SetterValueRootConnectionIdRealizedBeforeLoading()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        VERIFY_IS_TRUE(xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
+
+        RunOnUIThread([]()
+        {
+            auto root = safe_cast<UserControl^>(XamlReader::Load(
+                L"<UserControl"
+                L"  xmlns='http://schemas.microsoft.com/client/2007'"
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <ListView>"
+                L"    <ListView.ItemContainerStyle>"
+                L"      <Style TargetType='ListViewItem'>"
+                L"        <Setter Property='ContextFlyout'>"
+                L"          <Setter.Value>"
+                L"            <MenuFlyout x:Name='flyout' x:ConnectionId='1'>"
+                L"              <MenuFlyoutItem Text='Remove' />"
+                L"            </MenuFlyout>"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"      </Style>"
+                L"    </ListView.ItemContainerStyle>"
+                L"  </ListView>"
+                L"</UserControl>"));
+
+            VERIFY_IS_NOT_NULL(root->FindName(Platform::StringReference(L"flyout")),
+                L"The binding target at the setter value's root should be created during style initialization");
+        });
+    }
+
+    void StyleWithXBindTests::SetterValueWithoutConnectionIdRemainsDeferred()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        VERIFY_IS_TRUE(xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
+
+        RunOnUIThread([]()
+        {
+            auto root = safe_cast<UserControl^>(XamlReader::Load(
+                L"<UserControl"
+                L"  xmlns='http://schemas.microsoft.com/client/2007'"
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <ListView>"
+                L"    <ListView.ItemContainerStyle>"
+                L"      <Style TargetType='ListViewItem'>"
+                L"        <Setter Property='Tag'>"
+                L"          <Setter.Value>"
+                L"            <SolidColorBrush x:Name='deferredBrush' Color='Blue' />"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"        <Setter Property='ContextFlyout'>"
+                L"          <Setter.Value>"
+                L"            <MenuFlyout>"
+                L"              <MenuFlyoutItem x:Name='flyoutItem' x:ConnectionId='1' Text='Remove' />"
+                L"            </MenuFlyout>"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"        <Setter Property='Background'>"
+                L"          <Setter.Value>"
+                L"            <SolidColorBrush x:Name='sandwichedBrush' Color='Red' />"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"        <Setter Property='Foreground'>"
+                L"          <Setter.Value>"
+                L"            <SolidColorBrush x:ConnectionId='2' Color='Green' />"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"      </Style>"
+                L"    </ListView.ItemContainerStyle>"
+                L"  </ListView>"
+                L"</UserControl>"));
+
+            VERIFY_IS_NULL(root->FindName(Platform::StringReference(L"deferredBrush")),
+                L"A connection ID in a following setter value must not realize this brush");
+            VERIFY_IS_NULL(root->FindName(Platform::StringReference(L"sandwichedBrush")),
+                L"Connection IDs in preceding and following setter values must not realize this brush");
+
+            auto listView = safe_cast<ListView^>(root->Content);
+            auto setters = listView->ItemContainerStyle->Setters;
+            auto setter = safe_cast<Setter^>(setters->GetAt(0));
+            auto brush = safe_cast<SolidColorBrush^>(setter->Value);
+            VERIFY_IS_NOT_NULL(brush);
+            VERIFY_ARE_EQUAL(Colors::Blue, brush->Color);
+
+            auto sandwichedSetter = safe_cast<Setter^>(setters->GetAt(2));
+            auto sandwichedBrush = safe_cast<SolidColorBrush^>(sandwichedSetter->Value);
+            VERIFY_IS_NOT_NULL(sandwichedBrush);
+            VERIFY_ARE_EQUAL(Colors::Red, sandwichedBrush->Color);
+        });
+    }
+
+    void StyleWithXBindTests::SetterValueWithConnectionIdInTemplateRemainsDeferred()
+    {
+        TestCleanupWrapper cleanup;
+        RuntimeEnabledFeatureOverride featureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, true);
+        VERIFY_IS_TRUE(xaml_settings::XamlOptionalChanges::IsChangeEnabled(xaml_settings::XamlChangeId::OptimizeApplyStyles));
+
+        RunOnUIThread([]()
+        {
+            auto root = safe_cast<UserControl^>(XamlReader::Load(
+                L"<UserControl"
+                L"  xmlns='http://schemas.microsoft.com/client/2007'"
+                L"  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <ListView>"
+                L"    <ListView.ItemContainerStyle>"
+                L"      <Style TargetType='ListViewItem'>"
+                L"        <Setter Property='Tag'>"
+                L"          <Setter.Value>"
+                L"            <SolidColorBrush x:Name='precedingBrush' Color='Blue' />"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"        <Setter Property='Template'>"
+                L"          <Setter.Value>"
+                L"            <ControlTemplate x:Name='deferredTemplate' TargetType='ListViewItem'>"
+                L"              <Border x:Name='templateRoot' x:ConnectionId='1' />"
+                L"            </ControlTemplate>"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"        <Setter Property='Background'>"
+                L"          <Setter.Value>"
+                L"            <SolidColorBrush x:Name='followingBrush' Color='Red' />"
+                L"          </Setter.Value>"
+                L"        </Setter>"
+                L"      </Style>"
+                L"    </ListView.ItemContainerStyle>"
+                L"  </ListView>"
+                L"</UserControl>"));
+
+            VERIFY_IS_NULL(root->FindName(Platform::StringReference(L"deferredTemplate")),
+                L"A connection ID inside the template body must not realize the template setter value");
+            VERIFY_IS_NULL(root->FindName(Platform::StringReference(L"precedingBrush")),
+                L"A connection ID inside a following template must not realize this brush");
+            VERIFY_IS_NULL(root->FindName(Platform::StringReference(L"followingBrush")),
+                L"A connection ID inside a preceding template must not realize this brush");
+
+            auto listView = safe_cast<ListView^>(root->Content);
+            auto setters = listView->ItemContainerStyle->Setters;
+            auto precedingBrush = safe_cast<SolidColorBrush^>(safe_cast<Setter^>(setters->GetAt(0))->Value);
+            VERIFY_IS_NOT_NULL(precedingBrush);
+            VERIFY_ARE_EQUAL(Colors::Blue, precedingBrush->Color);
+            auto controlTemplate = safe_cast<ControlTemplate^>(safe_cast<Setter^>(setters->GetAt(1))->Value);
+            VERIFY_IS_NOT_NULL(controlTemplate);
+            auto followingBrush = safe_cast<SolidColorBrush^>(safe_cast<Setter^>(setters->GetAt(2))->Value);
+            VERIFY_IS_NOT_NULL(followingBrush);
+            VERIFY_ARE_EQUAL(Colors::Red, followingBrush->Color);
+
+            auto item = ref new ListViewItem();
+            item->Style = listView->ItemContainerStyle;
+            VERIFY_ARE_EQUAL(0, VisualTreeHelper::GetChildrenCount(item));
+            item->ApplyTemplate();
+            auto templateRoot = safe_cast<Border^>(VisualTreeHelper::GetChild(item, 0));
+            VERIFY_IS_NOT_NULL(templateRoot);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"templateRoot"), templateRoot->Name);
+        });
+    }
+
 } } } } } }

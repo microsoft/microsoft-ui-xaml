@@ -571,4 +571,138 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void PatternWrapperDirectProviderIntegrationTests::VerifyProvidersRejectNullOutputsAndMalformedArrayValues()
+    {
+        TestCleanupWrapper cleanup;
+        SourceScene scene;
+        wrl::ComPtr<IUIAutomationElement> element;
+        auto release = wil::scope_exit([&]()
+        {
+            ReleaseOnUiaThread(element);
+            RunOnUIThread([&]() { scene.Release(); });
+        });
+
+        BuildScene(scene, []() {});
+        element = FindOnUiaThread(L"DirectSource");
+        VERIFY_IS_NOT_NULL(element.Get());
+
+        struct Call
+        {
+            const wchar_t* name;
+            HRESULT result = E_PENDING;
+        };
+        struct
+        {
+            bool haveWindow = false;
+            bool haveElement = false;
+            std::vector<Call> nullOutputs;
+            std::vector<Call> malformedArrays;
+            bool malformedArraysAllocated = false;
+            HRESULT windowRuntimeId = E_PENDING;
+            HRESULT windowFirstChild = E_PENDING;
+            HRESULT windowFocus = E_PENDING;
+            int rangeCallsBefore = 0;
+            int rangeCallsAfter = 0;
+        } r;
+
+        RunOnUIThread([&]()
+        {
+            Platform::Object^ windowObject = nullptr;
+            TestServices::WindowHelper->GetUIAWindow(&windowObject);
+            wrl::ComPtr<::IRawElementProviderFragment> window;
+            wrl::ComPtr<::IRawElementProviderFragmentRoot> windowRoot;
+            if (windowObject)
+            {
+                reinterpret_cast<IInspectable*>(windowObject)->QueryInterface(IID_PPV_ARGS(&window));
+                reinterpret_cast<IInspectable*>(windowObject)->QueryInterface(IID_PPV_ARGS(&windowRoot));
+            }
+            r.haveWindow = window && windowRoot;
+
+            auto provider = GetRawProvider(scene.source);
+            wrl::ComPtr<::IRawElementProviderFragment> fragment;
+            if (provider)
+            {
+                provider.As(&fragment);
+            }
+            r.haveElement = fragment != nullptr;
+            if (!r.haveWindow || !r.haveElement)
+            {
+                return;
+            }
+
+            r.nullOutputs.push_back({ L"window GetRuntimeId", window->GetRuntimeId(nullptr) });
+            r.nullOutputs.push_back({ L"window Navigate(FirstChild)", window->Navigate(NavigateDirection_FirstChild, nullptr) });
+            r.nullOutputs.push_back({ L"window ElementProviderFromPoint", windowRoot->ElementProviderFromPoint(0.0, 0.0, nullptr) });
+            r.nullOutputs.push_back({ L"window GetFocus", windowRoot->GetFocus(nullptr) });
+            r.nullOutputs.push_back({ L"element Navigate(Parent)", fragment->Navigate(NavigateDirection_Parent, nullptr) });
+
+            SAFEARRAY* runtimeId = nullptr;
+            r.windowRuntimeId = window->GetRuntimeId(&runtimeId);
+            if (runtimeId)
+            {
+                SafeArrayDestroy(runtimeId);
+            }
+            wrl::ComPtr<::IRawElementProviderFragment> firstChild;
+            r.windowFirstChild = window->Navigate(NavigateDirection_FirstChild, &firstChild);
+            wrl::ComPtr<::IRawElementProviderFragment> focused;
+            r.windowFocus = windowRoot->GetFocus(&focused);
+
+            WrapperSet w;
+            w.Acquire(provider.Get());
+            r.rangeCallsBefore = scene.mocks.text->m_range->m_calls;
+
+            // FindAttribute converts an array value with SafeArrayAccessor, which only accepts a 1-D array of the
+            // VARIANT's element type.
+            SAFEARRAYBOUND bounds[2] = { { 2, 0 }, { 2, 0 } };
+            using OwnedSafeArray = wil::unique_any<SAFEARRAY*, decltype(&::SafeArrayDestroy), ::SafeArrayDestroy>;
+            OwnedSafeArray twoDimensional(SafeArrayCreate(VT_R8, 2, bounds));
+            OwnedSafeArray integers(SafeArrayCreateVector(VT_I4, 0, 2));
+            r.malformedArraysAllocated = twoDimensional && integers;
+            struct ArrayCase
+            {
+                const wchar_t* name;
+                SAFEARRAY* array;
+            };
+            const ArrayCase arrayCases[] = {
+                { L"null SAFEARRAY", nullptr },
+                { L"two-dimensional SAFEARRAY", twoDimensional.get() },
+                { L"Int32 SAFEARRAY declared as Double", integers.get() },
+            };
+            for (const auto& arrayCase : arrayCases)
+            {
+                VARIANT value;
+                VariantInit(&value);
+                value.vt = VT_ARRAY | VT_R8;
+                value.parray = arrayCase.array;
+                wrl::ComPtr<::ITextRangeProvider> found;
+                r.malformedArrays.push_back({ arrayCase.name, w.textRange->FindAttribute(UIA_FontSizeAttributeId, value, FALSE, &found) });
+            }
+            r.rangeCallsAfter = scene.mocks.text->m_range->m_calls;
+        });
+
+        VERIFY_IS_TRUE(r.haveWindow);
+        VERIFY_IS_TRUE(r.haveElement);
+        VERIFY_ARE_EQUAL(static_cast<size_t>(5), r.nullOutputs.size());
+        for (const auto& call : r.nullOutputs)
+        {
+            LOG_OUTPUT(L"%s with a null output pointer returned 0x%08X.", call.name, static_cast<unsigned int>(call.result));
+            VERIFY_ARE_EQUAL(E_INVALIDARG, call.result, call.name);
+        }
+
+        LOG_OUTPUT(L"Window GetRuntimeId 0x%08X, Navigate(FirstChild) 0x%08X, GetFocus 0x%08X with output pointers.",
+            static_cast<unsigned int>(r.windowRuntimeId), static_cast<unsigned int>(r.windowFirstChild), static_cast<unsigned int>(r.windowFocus));
+        VERIFY_SUCCEEDED(r.windowRuntimeId);
+        VERIFY_SUCCEEDED(r.windowFirstChild);
+        VERIFY_SUCCEEDED(r.windowFocus);
+
+        VERIFY_IS_TRUE(r.malformedArraysAllocated);
+        VERIFY_ARE_EQUAL(static_cast<size_t>(3), r.malformedArrays.size());
+        for (const auto& call : r.malformedArrays)
+        {
+            LOG_OUTPUT(L"FindAttribute with a %s returned 0x%08X.", call.name, static_cast<unsigned int>(call.result));
+            VERIFY_ARE_EQUAL(E_INVALIDARG, call.result, call.name);
+        }
+        VERIFY_ARE_EQUAL(r.rangeCallsBefore, r.rangeCallsAfter);
+    }
+
 } } } } } }

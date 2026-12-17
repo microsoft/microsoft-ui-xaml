@@ -533,6 +533,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyPageContentFollowsWindowClientResize)
+            TEST_METHOD_PROPERTY(L"Description", L"A Page that is the content of a Window fills the window, and after the window's client area is resized through its AppWindow the page is laid out to the new size.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
     };
 
 } } } } } }

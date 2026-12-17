@@ -19,6 +19,7 @@ namespace Private { namespace Infrastructure {
     public:
         IFACEMETHOD(LeftMouseClick)(_In_ xaml::IFrameworkElement* pElement) override;
         IFACEMETHOD(LeftMouseClickOnPoint)(wf::Point position) override;
+        IFACEMETHOD(LeftMouseDoubleClick)(wf::Point position) override;
         IFACEMETHOD(Tap)(_In_ xaml::IFrameworkElement* pElement) override;
         IFACEMETHOD(TapAtPercent)(_In_ xaml::IFrameworkElement* pElement, float fractionOfWidth, float fractionOfHeight) override;
         IFACEMETHOD(TapOnPoint)(_In_ wf::Point point) override;
