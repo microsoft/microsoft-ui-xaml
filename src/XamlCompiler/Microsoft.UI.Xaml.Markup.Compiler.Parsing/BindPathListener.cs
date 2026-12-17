@@ -363,6 +363,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Parsing
                 throw new ParseException(ErrorMessages.ExpectingStaticFunction, method.MethodName, method.OwnerType.Name);
             }
 
+            if (method.HiddenOverloadError != null)
+            {
+                throw new ParseException(method.HiddenOverloadError);
+            }
+
             return bindUniverse.EnsureUniquePathStep(new FunctionStep(method, parameters, apiInformation));
         }
 

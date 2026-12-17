@@ -95,6 +95,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                         XamlCompilerResources.BoundEventAssignment_NoOverloads)));
                     return false;
                 }
+                if (methodStep.HiddenOverloadError != null)
+                {
+                    issues.Add(new BindAssignmentValidationError(this.bindItem, methodStep.HiddenOverloadError));
+                    return false;
+                }
                 MethodInfo invokeMethod = this.MemberType.UnderlyingType.GetMethodLmr("Invoke");
                 var invokeArgs = invokeMethod.GetParameters();
 
