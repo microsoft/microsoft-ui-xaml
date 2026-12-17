@@ -282,6 +282,75 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel5), headingLevel);
     }
 
+    void HeadingLevelIntegrationTests::VerifyClearingPresenterHeadingRestoresImplicitTextBlockStyle()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        xaml_controls::ContentPresenter^ presenter = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                "<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                "    <StackPanel.Resources>"
+                "        <Style TargetType='TextBlock'>"
+                "            <Setter Property='AutomationProperties.HeadingLevel' Value='Level4' />"
+                "        </Style>"
+                "    </StackPanel.Resources>"
+                "    <ContentPresenter x:Name='ChangedPresenter' Content='StyledChangedHeading' />"
+                "    <ContentPresenter Content='StyledControlHeading' />"
+                "</StackPanel>"));
+            presenter = safe_cast<xaml_controls::ContentPresenter^>(root->FindName("ChangedPresenter"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto getHeadingLevel = [](const wchar_t* name)
+        {
+            HEADINGLEVELID headingLevel = 0;
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                Automation::AutomationClient::UIAElementInfo uiaInfo;
+                uiaInfo.m_Name = name;
+                uiaInfo.m_cType = UIA_TextControlTypeId;
+                auto automationClientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfo(uiaInfo);
+                wrl::ComPtr<IUIAutomationElement> element;
+                automationClientManager->GetCurrentUIAutomationElement(&element);
+                VERIFY_IS_NOT_NULL(element.Get());
+                if (!element) { return; }
+
+                wrl::ComPtr<IUIAutomationElement8> element8;
+                VERIFY_SUCCEEDED(element.As(&element8));
+                if (!element8) { return; }
+                VERIFY_SUCCEEDED(element8->get_CurrentHeadingLevel(&headingLevel));
+            });
+            LOG_OUTPUT(L"'%s' HeadingLevel: %d", name, headingLevel);
+            return headingLevel;
+        };
+
+        LOG_OUTPUT(L"The app's implicit TextBlock style supplies Level4 before the presenter is changed.");
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel4), getHeadingLevel(L"StyledChangedHeading"));
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel4), getHeadingLevel(L"StyledControlHeading"));
+
+        RunOnUIThread([&]()
+        {
+            xaml_automation::AutomationProperties::SetHeadingLevel(presenter, xaml_automation_peers::AutomationHeadingLevel::Level2);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            presenter->ClearValue(xaml_automation::AutomationProperties::HeadingLevelProperty);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"After ClearValue, the changed presenter must again match the untouched presenter's implicit TextBlock style.");
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel4), getHeadingLevel(L"StyledControlHeading"));
+        VERIFY_ARE_EQUAL(static_cast<HEADINGLEVELID>(HeadingLevel4), getHeadingLevel(L"StyledChangedHeading"));
+    }
+
     void HeadingLevelIntegrationTests::ExecuteScenarios(TestCase tc)
     {
         VerifyAutomationPropertiesMarkup(tc);
