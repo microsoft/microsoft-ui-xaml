@@ -51,7 +51,8 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
   <!-- Allow nuget pack task to pick up .xaml files -->
   <PropertyGroup>
     <IncludeXamlFilesInNugetPackage Condition="'$(OutputType)'=='Library' and '$(IncludeXamlFilesInNugetPackage)'==''">true</IncludeXamlFilesInNugetPackage>
-    <AllowedOutputExtensionsInPackageBuildOutputFolder Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">$(AllowedOutputExtensionsInPackageBuildOutputFolder);.xaml</AllowedOutputExtensionsInPackageBuildOutputFolder>
+    <AllowedOutputExtensionsInPackageBuildOutputFolder Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">$(AllowedOutputExtensionsInPackageBuildOutputFolder);.xaml;.xbf</AllowedOutputExtensionsInPackageBuildOutputFolder>
+    <TargetsForTfmSpecificBuildOutput Condition="'$(IncludeXamlFilesInNugetPackage)'=='true'">$(TargetsForTfmSpecificBuildOutput);AddXbfFilesToNugetPackage</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
 
     <!--
@@ -73,6 +74,37 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <BuiltProjectOutputGroupOutput Include="@(Page)" Condition="'%(Page.Pack)'!='False'" KeepMetadata="False"
                                      TargetPath="$(AssemblyName)\%(Identity)"
                                      FinalOutputPath="$(MSBuildProjectDirectory)\%(Identity)"/>
+    </ItemGroup>
+  </Target>
+
+  <!--
+    When XBF isn't embedded in the library's .pri (DisableEmbeddedXbf, which MRT Core sets for Debug builds), the .pri
+    points to loose $(AssemblyName)\...\*.xbf files. Pack them next to the .xaml files, so an app that references the
+    package can copy them to its output. The check matches _SupportXbfAsEmbedFileResources in the MRT Core targets,
+    which only a build computes, not the pack's call to _GetBuildOutputFilesWithTfm.
+  -->
+  <Target Name="AddXbfFilesToNugetPackage"
+          Condition="'$(IncludeXamlFilesInNugetPackage)'=='true' and '$(DisableXbfGeneration)'!='true'">
+    <PropertyGroup>
+      <_XbfIsEmbeddedInPri>false</_XbfIsEmbeddedInPri>
+      <_XbfIsEmbeddedInPri Condition="'$(_SupportEmbedFileResources)'=='true' and '$(DisableEmbeddedXbf)'!='true'">true</_XbfIsEmbeddedInPri>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_XbfIsEmbeddedInPri)'!='true'">
+      <_XbfPageToPack Include="@(Page)" Condition="'%(Page.Pack)'!='False' and '%(Page.ExcludedFromBuild)'!='true'" />
+      <!-- The XAML compiler writes each XBF under $(XamlGeneratedOutputPath) at the page's Link, or else its project-relative path. -->
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.Link)'!=''">
+        <XbfRelativePath>$([System.IO.Path]::ChangeExtension('%(_XbfPageToPack.Link)', '.xbf'))</XbfRelativePath>
+      </_XbfPageToPack>
+      <_XbfPageToPack Condition="'%(_XbfPageToPack.Link)'==''">
+        <XbfRelativePath>$([System.IO.Path]::ChangeExtension($([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)\', '%(_XbfPageToPack.FullPath)')), '.xbf'))</XbfRelativePath>
+      </_XbfPageToPack>
+      <_XbfPageToPack>
+        <XbfSourcePath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(XamlGeneratedOutputPath)', '%(_XbfPageToPack.XbfRelativePath)'))</XbfSourcePath>
+      </_XbfPageToPack>
+      <BuildOutputInPackage Include="%(_XbfPageToPack.XbfSourcePath)"
+                            TargetPath="$(AssemblyName)\%(_XbfPageToPack.XbfRelativePath)"
+                            FinalOutputPath="%(_XbfPageToPack.XbfSourcePath)" />
+      <_XbfPageToPack Remove="@(_XbfPageToPack)" />
     </ItemGroup>
   </Target>
 
