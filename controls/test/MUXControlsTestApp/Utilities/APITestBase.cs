@@ -67,6 +67,7 @@ namespace MUXControlsTestApp.Utilities
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.GamepadKeyRouting));
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.CollectionMoveNotifications));
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.SymbolIconNoGridOptimization));
+            Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.CollectPagesAfterNavigation));
         }
 
         public void UpdateXamlOptionalChanges()
@@ -184,6 +185,10 @@ namespace MUXControlsTestApp.Utilities
                         else if (string.Equals(name, "SymbolIconNoGridOptimization", StringComparison.OrdinalIgnoreCase))
                         {
                             changeId = XamlChangeId.SymbolIconNoGridOptimization;
+                        }
+                        else if (string.Equals(name, "CollectPagesAfterNavigation", StringComparison.OrdinalIgnoreCase))
+                        {
+                            changeId = XamlChangeId.CollectPagesAfterNavigation;
                         }
 
                         Verify.AreNotEqual(changeId, XamlChangeId._Reserved, "Unknown XamlChangeId: " + name);

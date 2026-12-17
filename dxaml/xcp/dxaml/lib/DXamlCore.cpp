@@ -113,6 +113,7 @@
 #include "RuntimeProfiler.h"
 #include <XamlProfilerTracing.h>
 #include "XamlOptionalChanges.g.h"
+#include "DispatcherTimer.g.h"
 
 #include "DXamlCoreTipTests.h"
 
@@ -929,6 +930,14 @@ _Check_return_ HRESULT DXamlCore::CommonShutdown()
     {
         m_spBuildTreeService->UpdatePeg(false);
         m_spBuildTreeService.Reset();
+    }
+
+    if (m_collectReleasedPagesTimer)
+    {
+        IGNOREHR(m_collectReleasedPagesTimer->Stop());
+        m_collectReleasedPagesTimer->UpdatePeg(false);
+        m_collectReleasedPagesTimer.Reset();
+        m_collectReleasedPagesSecondPass = false;
     }
 
     m_spCachedNullKeyedResource.Reset();
@@ -3124,6 +3133,68 @@ _Check_return_ HRESULT DXamlCore::GetBudgetManager(_Out_ ctl::ComPtr<BudgetManag
     }
 
     spManager = m_spBudgetManager;
+    return S_OK;
+}
+
+// A page that a Frame navigates away from is freed only when the .NET garbage collector finds it unreachable. Apps that
+// allocate little managed memory can go a long time without a collection, so those pages pile up. Once navigation has
+// settled, ask for one collection, and a second one if the first found unreachable objects: their wrappers are
+// finalized between the two collections, and the second one lets XAML free them.
+_Check_return_ HRESULT DXamlCore::RequestCollectionOfReleasedPages()
+{
+    // Wait long enough for the navigation's layout, rendering and transitions to finish.
+    constexpr INT64 c_settleDelayInTicks = 1000 * 10000; // 1 s
+    if (!ReferenceTrackerManager::HaveHost() || m_state != DXamlCore::Initialized)
+    {
+        return S_OK;
+    }
+
+    if (!m_collectReleasedPagesTimer)
+    {
+        ctl::ComPtr<DispatcherTimer> timer;
+        IFC_RETURN(ctl::make(&timer));
+
+        auto tickHandler = Microsoft::WRL::Callback<wf::IEventHandler<IInspectable*>>(
+            [this](IInspectable*, IInspectable*) -> HRESULT
+            {
+                return OnCollectReleasedPagesTimerTick();
+            });
+        IFCOOMFAILFAST(tickHandler);
+        EventRegistrationToken tickToken;
+        IFC_RETURN(timer->add_Tick(tickHandler.Get(), &tickToken));
+
+        // Special root on DXamlCore
+        timer->UpdatePeg(true);
+        m_collectReleasedPagesTimer = std::move(timer);
+    }
+
+    // Every navigation restarts the wait, so a burst of navigations is followed by a single collection.
+    m_collectReleasedPagesSecondPass = false;
+    IFC_RETURN(m_collectReleasedPagesTimer->Stop());
+    IFC_RETURN(m_collectReleasedPagesTimer->put_Interval(wf::TimeSpan{ c_settleDelayInTicks }));
+    IFC_RETURN(m_collectReleasedPagesTimer->Start());
+    return S_OK;
+}
+
+_Check_return_ HRESULT DXamlCore::OnCollectReleasedPagesTimerTick()
+{
+    // Give the finalizer thread time to finalize the wrappers that the first collection found unreachable.
+    constexpr INT64 c_finalizationDelayInTicks = 200 * 10000; // 200 ms
+
+    IFC_RETURN(m_collectReleasedPagesTimer->Stop());
+    IFC_RETURN(ReferenceTrackerManager::TriggerCollection());
+
+    if (!m_collectReleasedPagesSecondPass && ReferenceTrackerManager::GetUnreachableCount() > 0)
+    {
+        m_collectReleasedPagesSecondPass = true;
+        IFC_RETURN(m_collectReleasedPagesTimer->put_Interval(wf::TimeSpan{ c_finalizationDelayInTicks }));
+        IFC_RETURN(m_collectReleasedPagesTimer->Start());
+    }
+    else
+    {
+        m_collectReleasedPagesSecondPass = false;
+    }
+
     return S_OK;
 }
 

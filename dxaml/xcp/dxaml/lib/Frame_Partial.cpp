@@ -20,6 +20,7 @@
 #include "PageStackEntry.g.h"
 #include "FrameNavigationOptions.g.h"
 #include "ElementSoundPlayerService_Partial.h"
+#include <OptionalChangeState.h>
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -659,6 +660,18 @@ Frame::ChangeContent(
     }
 
     IFC(spNewIPage.Cast<Page>()->InvokeOnNavigatedTo(spNewIPage.Get(), pParameterIInspectable, pTransitionInfo, strDescriptor.Get(), navigationMode));
+
+    // The page this navigation left is freed only when the .NET garbage collector finds it unreachable. Unless the
+    // Frame keeps it in its cache, ask for that collection once navigation has settled.
+    if (spOldIPage && OptionalChangeState::IsCollectPagesAfterNavigationEnabled())
+    {
+        xaml::Navigation::NavigationCacheMode oldPageCacheMode = xaml::Navigation::NavigationCacheMode_Disabled;
+        if (SUCCEEDED(spOldIPage->get_NavigationCacheMode(&oldPageCacheMode)) &&
+            oldPageCacheMode == xaml::Navigation::NavigationCacheMode_Disabled)
+        {
+            IGNOREHR(DXamlCore::GetCurrent()->RequestCollectionOfReleasedPages());
+        }
+    }
 
 Cleanup:
     if (FAILED(hr))
