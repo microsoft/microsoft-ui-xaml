@@ -1905,10 +1905,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     ref new ::Windows::Foundation::EventHandler<Platform::Object ^>(
                         [this, storyboardCompletedEvent, valBeforeAnim, myControl](Platform::Object ^sender, Platform::Object ^e)
                 {
-                    storyboardCompletedEvent->Set();
-
                     wil::unique_propertychainvalue animationBaseValue = GetPropertyChainValue(myControl.Handle, L"CustomInt");
                     VERIFY_ARE_EQUAL(valBeforeAnim, std::stoi(animationBaseValue.Value));
+
+                    // The waiter also uses the diagnostics tap, so let this callback finish first.
+                    storyboardCompletedEvent->Set();
                 }));
 
                 myStoryboard->Begin();
