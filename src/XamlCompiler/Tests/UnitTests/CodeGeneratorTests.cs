@@ -545,6 +545,77 @@ namespace UnitTests
                 "The initial update does not set the bound MinWindowWidth:" + Environment.NewLine + code);
         }
 
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_TwoWayKeepsLatestTargetValue_CSharp()
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty, Mode=TwoWay}'/></VisualState.StateTriggers>",
+                CodeGenLanguage.CSharp);
+
+            Match keptValue = Regex.Match(code, @"this\.(?<field>obj\d+IsActiveDeferredValue) = obj;");
+            Assert.IsTrue(keptValue.Success,
+                "The visual state binding has no kept value:" + Environment.NewLine + code);
+            Match reverseUpdate = Regex.Match(code,
+                @"private void UpdateTwoWay_\d+_IsActive\(\)\s*\{(?<body>[^}]+)");
+            Assert.IsTrue(reverseUpdate.Success && Regex.IsMatch(reverseUpdate.Groups["body"].Value, @"\.BoolProperty\s*="),
+                "The trigger has no TwoWay source update:" + Environment.NewLine + code);
+
+            // BoolProperty has no change notification. After a target-side edit, a recreated
+            // trigger must not receive the older value saved by the last source-side update.
+            Assert.IsTrue(Regex.IsMatch(reverseUpdate.Groups["body"].Value,
+                @"this\." + Regex.Escape(keptValue.Groups["field"].Value) + @"\s*="),
+                "The TwoWay target update does not refresh the kept value replayed when the trigger reconnects:" +
+                Environment.NewLine + code);
+        }
+
+        private const string TwoWayStateTrigger =
+            "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty, Mode=TwoWay}'/></VisualState.StateTriggers>";
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_TwoWayKeepsLatestTargetValue_VisualBasic()
+        {
+            string code = GenerateVisualStatePage(TwoWayStateTrigger, CodeGenLanguage.VisualBasic);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"Private Sub UpdateTwoWay_(?<id>\d+)_IsActive\(\)\s*If Me\.initialized Then\s*" +
+                @"Me\.obj\k<id>IsActiveDeferredValue = [^\r\n]*IsActive[^\r\n]*\r?\n"),
+                "The TwoWay target update does not refresh the kept value:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_TwoWayKeepsLatestTargetValue_CppCX()
+        {
+            string code = GenerateVisualStatePage(TwoWayStateTrigger, CodeGenLanguage.Cpp);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"StateTrigger::IsActiveProperty,[\s\S]*?// Update Two Way binding\s*" +
+                @"this->obj\d+IsActiveDeferredValue = [^;\r\n]*IsActive[^;\r\n]*;"),
+                "The TwoWay target update does not refresh the kept value:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_StateTriggerBinding_TwoWayKeepsLatestTargetValue_CppWinRT()
+        {
+            string code = GenerateVisualStatePage(TwoWayStateTrigger, CodeGenLanguage.CppWinRT);
+            Assert.IsTrue(Regex.IsMatch(code,
+                @"StateTrigger::IsActiveProperty\(\),[\s\S]*?// Update Two Way binding\s*" +
+                @"obj\d+IsActiveDeferredValue = [^;\r\n]*IsActive\(\)[^;\r\n]*;"),
+                "The TwoWay target update does not refresh the kept value:" + Environment.NewLine + code);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_LoadDeferredTwoWayBinding_KeepsMainReverseUpdate_CSharp()
+        {
+            // x:Load elements save the target value when they unload; their TwoWay update is unchanged.
+            string code = GenerateVisualStatePage("", CodeGenLanguage.CSharp,
+                "<ToggleSwitch x:Name='toggle' x:Load='False' IsOn='{x:Bind BoolProperty, Mode=TwoWay}'/>");
+            Match reverseUpdate = Regex.Match(code, @"private void UpdateTwoWay_\d+_IsOn\(\)\s*\{(?<body>[^}]+)");
+            Assert.IsTrue(reverseUpdate.Success && reverseUpdate.Groups["body"].Value.Contains(".BoolProperty = "),
+                "The toggle has no TwoWay source update:" + Environment.NewLine + code);
+            Assert.IsFalse(reverseUpdate.Groups["body"].Value.Contains("DeferredValue"),
+                "The x:Load TwoWay update changed:" + Environment.NewLine + code);
+            Assert.IsTrue(Regex.IsMatch(code, @"this\.obj\d+IsOnDeferredValue = [^;\r\n]*\.IsOn;"),
+                "The x:Load disconnect no longer saves the target value:" + Environment.NewLine + code);
+        }
+
         private void AssertCppWinRTDeferredNamedStrings(string directive, string projectName)
         {
             // Cover resource, nonempty inline, and empty inline fields under one deferred ancestor.
