@@ -445,7 +445,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     removeFiles.Add(oldXamlFile);
                 }
             }
-            if (removeFiles.Count == 0 && SaveState.PendingOrphanedCodePrefixes.Count == 0)
+            if (removeFiles.Count == 0 && SaveState.PendingOrphanedCode.Count == 0)
             {
                 return;
             }
@@ -470,17 +470,26 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 SaveState.XamlPerFileInfo.Remove(badFile);
                 if (prefix != null)
                 {
-                    SaveState.PendingOrphanedCodePrefixes.Add(prefix);
+                    SaveState.AddPendingOrphanedCode(prefix, badFile);
                 }
             }
 
             // The saved record was the only place that says where the removed item's code went, so a prefix stays
             // pending until all of its files are deleted (for example when a file is locked by an editor).
-            foreach (string prefix in SaveState.PendingOrphanedCodePrefixes.ToList())
+            // A design-time build shares the output folder and saved state with the real build but can see a
+            // different set of XAML items, so only a real build, checking its own items, deletes anything.
+            if (!IsDesignTimeBuild)
             {
-                if (livePrefixes.Contains(prefix) || !IsInOutputFolder(prefix) || DeleteOrphanedGeneratedCodeFiles(prefix))
+                HashSet<string> liveXamlFiles = new HashSet<string>(
+                    SourceFileManager.ProjectXamlTaskItems.Select(tif => tif.XamlGivenPath), StringComparer.InvariantCultureIgnoreCase);
+                foreach (KeyValuePair<string, HashSet<string>> pending in SaveState.PendingOrphanedCode.ToList())
                 {
-                    SaveState.PendingOrphanedCodePrefixes.Remove(prefix);
+                    // A XAML file that is back in the project regenerates its own code at that path.
+                    if (pending.Value.Any(liveXamlFiles.Contains) || livePrefixes.Contains(pending.Key) ||
+                        !IsInOutputFolder(pending.Key) || DeleteOrphanedGeneratedCodeFiles(pending.Key))
+                    {
+                        SaveState.PendingOrphanedCode.Remove(pending.Key);
+                    }
                 }
             }
 

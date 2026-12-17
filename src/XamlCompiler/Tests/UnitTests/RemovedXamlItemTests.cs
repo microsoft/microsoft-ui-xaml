@@ -171,6 +171,46 @@ namespace UnitTests
             Assert.AreEqual(0, warnings.Count, "No warning expected once the file is deleted: " + string.Join(" | ", warnings));
         }
 
+        // A design-time build shares the output folder and saved state with the real build, but its @(Page) can
+        // miss a page that the real build still has. It must not delete that page's code.
+        [TestMethod]
+        public void RemovedPage_DesignTimeBuild_KeepsGeneratedCodePending()
+        {
+            WriteSavedState(Record("MainPage.xaml", "MainPage"), Record("EmptyPage.xaml", "EmptyPage"));
+            string[] emptyFiles = CreateOutputs("EmptyPage.xaml.g.h", "EmptyPage.xaml.g.hpp", "EmptyPage.xaml.g.hpp.backup");
+
+            object designTimeBuild = CreateCompiler("CppWinRT", isPass1: true, "MainPage.xaml");
+            Set(designTimeBuild, "IsDesignTimeBuild", true);
+            CleanUpSavedState(designTimeBuild);
+
+            foreach (string file in emptyFiles)
+            {
+                Assert.IsTrue(File.Exists(file), "A design-time build deleted generated code of a page it didn't see: " + Path.GetFileName(file));
+            }
+            CollectionAssert.Contains(PendingOrphanedCode(designTimeBuild).ToList(), Path.Combine(OutputDir, "EmptyPage"), "The code path should stay pending for the next real build.");
+        }
+
+        [TestMethod]
+        public void RemovedPage_DesignTimeBuildThenRealBuildWithPage_DeletesNothing()
+        {
+            WriteSavedState(Record("MainPage.xaml", "MainPage"), Record("EmptyPage.xaml", "EmptyPage"));
+            string[] emptyFiles = CreateOutputs("EmptyPage.xaml.g.h", "EmptyPage.xaml.g.hpp", "EmptyPage.xaml.g.hpp.backup");
+
+            object designTimeBuild = CreateCompiler("CppWinRT", isPass1: true, "MainPage.xaml");
+            Set(designTimeBuild, "IsDesignTimeBuild", true);
+            CleanUpSavedState(designTimeBuild);
+            SaveState(designTimeBuild);
+
+            object realBuild = CreateCompiler("CppWinRT", isPass1: true, "MainPage.xaml", "EmptyPage.xaml");
+            CleanUpSavedState(realBuild);
+
+            foreach (string file in emptyFiles)
+            {
+                Assert.IsTrue(File.Exists(file), "Generated code of a page the real build still has was deleted: " + Path.GetFileName(file));
+            }
+            Assert.AreEqual(0, PendingOrphanedCode(realBuild).Count, "The page is back in the project, so its code path should no longer be pending.");
+        }
+
         // Pass 1 drops the record and saves the state before pass 2 runs, so pass 2 (and the next real build
         // after a design-time build) must still learn that an item was removed.
         [TestMethod]
@@ -390,9 +430,9 @@ namespace UnitTests
         private static ICollection<string> PendingOrphanedCode(object compiler)
         {
             object state = GetSaveState(compiler);
-            PropertyInfo pending = state.GetType().GetProperty("PendingOrphanedCodePrefixes", Instance);
+            PropertyInfo pending = state.GetType().GetProperty("PendingOrphanedCode", Instance);
             Assert.IsNotNull(pending, "The saved state can't keep a removed item's code path pending, so a later build can't retry the delete.");
-            return new List<string>(((IEnumerable)pending.GetValue(state)).Cast<string>());
+            return new List<string>(((IDictionary)pending.GetValue(state)).Keys.Cast<string>());
         }
 
         private string Record(string xamlFile, string baseName)
