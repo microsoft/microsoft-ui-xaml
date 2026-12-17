@@ -97,12 +97,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(RoundedItemBorderMatchesSquareItemInStates)
             TEST_METHOD_PROPERTY(L"Description", L"For ListView and GridView items with a 3px BorderBrush, the item whose presenter has CornerRadius 4 shows the same edge pixels as the item whose presenter has CornerRadius 0 in Normal, PointerOver, Selected and PointerOverSelected (opaque pointer-over and selected backplates, a GridView selection frame), and shows the item border in Normal.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RoundedItemBorderMatchesSquareItemAcrossDragStates)
+            TEST_METHOD_PROPERTY(L"Description", L"For ListView and GridView items with an alpha-128 red border, CornerRadius 4 edge pixels match the CornerRadius 0 oracle through Dragging, Reordering, MultipleDraggingPrimary, DraggedPlaceholder, MultipleReorderingPrimary and ReorderedPlaceholder; every return to NotDragging restores the initial square item's border pixels.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(RoundedItemPresenterDrawsOnlyItemBorderOverContent)
             TEST_METHOD_PROPERTY(L"Description", L"For a ListView or GridView item whose presenter has CornerRadius 4, the item BorderBrush is drawn while dotted-line focus, the data placeholder fill and the reveal border stay undrawn as on main, and hit-testing at the item's edge and corner is the same with and without a BorderBrush.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ItemBorderBrushIsDrawnAfterRetemplate)
             TEST_METHOD_PROPERTY(L"Description", L"After the first show, re-templating a ListView or GridView item to a GridViewItemPresenter with CornerRadius 4, to a template without an item presenter, and back to a rounded ListViewItemPresenter keeps the item's BorderBrush drawn along its edges, including a BorderBrush changed in between.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GradientBottomOnlyBorderMatchesSquareItemWithMixedCorners)
+            TEST_METHOD_PROPERTY(L"Description", L"At 100% and 125% scale, a GridView item with a 1px bottom-only alpha-128 linear-gradient border and presenter CornerRadius 0,0,8,8 matches the CornerRadius 0 oracle at three straight bottom-edge positions, while the top, left and right edges remain transparent.")
         END_TEST_METHOD()
     };
 
