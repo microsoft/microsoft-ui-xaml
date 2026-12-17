@@ -91,7 +91,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ItemBorderBrushIsDrawnWithRoundedCorners)
-            TEST_METHOD_PROPERTY(L"Description", L"GitHub #6595: a ListView or GridView item's BorderBrush and BorderThickness are drawn along its edges both when the item presenter's CornerRadius is 4 (the value the default ListViewItem/GridViewItem templates use) and when it is 0, a BorderBrush changed at runtime on the rounded item is drawn, and a 1px BorderThickness on the rounded item is drawn along all four straight edges (its corners are a known limitation).")
+            TEST_METHOD_PROPERTY(L"Description", L"GitHub #6595, at 100% and at 125% right-to-left: a ListView or GridView item's BorderBrush and BorderThickness are drawn along all four edges when the item presenter's CornerRadius is 4 (the default templates' value) and when it is 0; a runtime BorderBrush change, a 1px border, BorderThickness 0, a null BorderBrush and CornerRadius 4->0 are drawn as expected; the inner corner pixels of a 1px border stay empty (continuous rounded outline tracked separately).")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RoundedItemPresenterDrawsOnlyItemBorderOverContent)
+            TEST_METHOD_PROPERTY(L"Description", L"For a ListView or GridView item whose presenter has CornerRadius 4, the item BorderBrush is drawn while dotted-line focus, the data placeholder fill and the reveal border stay undrawn as on main, and hit-testing at the item's edge and corner is the same with and without a BorderBrush.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ItemBorderBrushIsDrawnAfterRetemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"After the first show, re-templating a ListView or GridView item to a GridViewItemPresenter with CornerRadius 4, to a template without an item presenter, and back to a rounded ListViewItemPresenter keeps the item's BorderBrush drawn along its edges, including a BorderBrush changed in between.")
         END_TEST_METHOD()
     };
 
